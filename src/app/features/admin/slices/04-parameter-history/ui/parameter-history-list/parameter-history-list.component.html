@@ -9,7 +9,7 @@
           <span class="in-force">{{ 'admin.backoffice.parameters.history.inForce' | t }}</span>
         }
         <time class="when" [attr.datetime]="item.entry.changedAt">
-          {{ item.entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}
+          {{ item.entry.changedAt | appDateTime }}
         </time>
       </div>
 

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 import type { CreditPhysicalUsage } from '../../../../../../shared/ai-credits/data-access/ai-credit.models';
 
 const T = 'admin.aiConsumption.credits.tokens';
@@ -21,6 +22,7 @@ const T = 'admin.aiConsumption.credits.tokens';
 })
 export class AdminCreditTokenUsageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Usage as the service sent it. */
   readonly usage = input.required<CreditPhysicalUsage>();
@@ -28,7 +30,7 @@ export class AdminCreditTokenUsageComponent {
   protected readonly metrics = computed(() => {
     this.i18n.lang();
     const usage = this.usage();
-    const format = new Intl.NumberFormat(this.i18n.locale());
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
     return [
       { key: 'input', value: usage.tokensIn, known: usage.knownTokensIn },
       { key: 'output', value: usage.tokensOut, known: usage.knownTokensOut },

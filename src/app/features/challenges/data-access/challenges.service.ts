@@ -1,4 +1,4 @@
-import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpParams, HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Signal,
@@ -9,18 +9,23 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, catchError, defer, map, of, retry, switchMap, throwError, timer } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
+import { ApiError } from '../../../core/models/problem-details.model';
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
+import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
   ChallengeCatalog,
+  ChallengeLookup,
   ChallengeOpening,
   ChallengeOpeningMode,
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
+  ChallengeType,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -29,6 +34,70 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
+import { withWritableSettings } from '../types/challenge-settings';
+
+/** Answer of the engine to a publication freeze; only the status is read. */
+interface PublicationFreezeResponse {
+  status?: string;
+}
+
+/** Times a freeze that is still being confirmed is asked again before the publication fails. */
+const FREEZE_PENDING_RETRIES = 5;
+
+/** Wait between two asks of a freeze that is still being confirmed. */
+const FREEZE_PENDING_DELAY_MS = 1500;
+
+/**
+ * Problem codes of the freeze route that mean the challenge has nothing to freeze: the switch is off in
+ * this deployment, or the challenge is not practical. Publishing then goes on as before.
+ */
+const FREEZE_NOT_APPLICABLE_CODES: ReadonlySet<string> = new Set([
+  'ENGINE_PUBLICATION_FREEZE_DISABLED',
+  'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
+]);
+
+/**
+ * Whether publishing a challenge of this type asks the engine for a publication freeze first. Only a
+ * practical challenge is frozen: the engine requires the freeze for that type alone
+ * (`ChallengeLifecycle.requirePublishable`) and refuses it for any other with
+ * `ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL` (#2431). Only a theoretical challenge skips it: the type
+ * comes from the back unchecked, so an unknown or unexpected value (none, a new type, other casing)
+ * still asks, and that answer, like the one of a deployment with the switch off, keeps meaning
+ * "nothing to freeze". Skipping the freeze of a practical one is the mistake that matters.
+ * @param type the type of the challenge, when the caller knows it
+ * @returns false only for a theoretical challenge
+ */
+export function publicationNeedsFreeze(type: ChallengeType | undefined): boolean {
+  return type !== 'THEORETICAL';
+}
+
+/** Raised while the engine has not confirmed a freeze yet, so the ask is repeated. */
+class FreezePendingError extends Error {
+  constructor() {
+    super('The publication freeze is not confirmed yet');
+    this.name = 'FreezePendingError';
+  }
+}
+
+/** Stable `code` member of an engine problem, or an empty string when the error carries none. */
+function problemCodeOf(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.code ?? '';
+  }
+  const body: unknown = error instanceof HttpErrorResponse ? error.error : null;
+  const code = body && typeof body === 'object' ? (body as Record<string, unknown>)['code'] : null;
+  return typeof code === 'string' ? code : '';
+}
+
+/** GET /challenges/{id}/summary, after the case converter. */
+export interface ChallengeSummary {
+  challengeId: string;
+  title: string;
+  type: ChallengeType;
+  status: ChallengeStatus;
+  difficulty: ChallengeLookup['difficulty'];
+  currentVersion: number | null;
+}
 
 interface ChallengeCatalogResource {
   readonly value: WritableSignal<ChallengeResponse | undefined>;
@@ -181,6 +250,46 @@ export class ChallengesService {
     return this.httpService.get<ChallengeResponse>(this.endpoint, { ...options, params });
   }
 
+  /**
+   * Finds one challenge of the organization by id with the engine summary: one request that names
+   * the current version and never calls a content service.
+   *
+   * @param id Challenge UUID.
+   * @param options Optional request options, e.g. a context that silences the error toast.
+   * @returns The challenge, or undefined when it does not exist (404). Any other failure (a 5xx,
+   *   a timeout, a 403) is not "not found": it reaches the caller as an error.
+   */
+  findChallenge(id: string, options?: RequestOptions): Observable<ChallengeLookup | undefined> {
+    // The callers tell a failure in their own words, so the global toast must not tell it twice.
+    const quiet: RequestOptions = { ...options, context: skipErrorToast() };
+    return this.getChallengeSummary(id, quiet).pipe(
+      map((summary): ChallengeLookup => ({
+        id: summary.challengeId,
+        type: summary.type,
+        status: summary.status,
+        title: summary.title,
+        difficulty: summary.difficulty,
+      })),
+      // Only a challenge that does not exist is "not found"; the rest is a failure to retry
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of(undefined)
+          : throwError(() => error),
+      ),
+    );
+  }
+
+  /**
+   * Reads the name, lifecycle and current version of any challenge of the organization, with no
+   * ownership check and no content-service call.
+   */
+  getChallengeSummary(id: string, options?: RequestOptions): Observable<ChallengeSummary> {
+    return this.httpService.get<ChallengeSummary>(
+      `${this.endpoint}/${encodeURIComponent(id)}/summary`,
+      options,
+    );
+  }
+
   /** Reads the identity and type of a challenge, for callers that only need its modality. */
   getChallenge(id: string, options?: RequestOptions): Observable<ChallengeCatalog> {
     return this.httpService.get<ChallengeCatalog>(`${this.endpoint}/${id}`, options);
@@ -193,10 +302,11 @@ export class ChallengesService {
    */
   getChallengeResource(
     idFn: () => string | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeCatalog | undefined> {
     return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
-      return id ? `${this.endpoint}/${id}` : undefined;
+      return id ? { url: `${this.endpoint}/${id}`, context } : undefined;
     });
   }
 
@@ -229,6 +339,19 @@ export class ChallengesService {
       const id = idFn();
       return id ? { url: `${this.endpoint}/${id}/preview`, context: inlineErrors() } : undefined;
     });
+  }
+
+  /**
+   * Read-only preview for teaching staff (issue #302): statement, current version, retries and
+   * difficulty of any challenge, without the ownership the version history demands. It never
+   * opens an attempt, so a node that links a foreign challenge resolves its data without a 403.
+   *
+   * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast for a lookup
+   *   whose failure the caller already absorbs.
+   */
+  getChallengePreview(id: string, options?: RequestOptions): Observable<ChallengePreview> {
+    return this.httpService.get<ChallengePreview>(`${this.endpoint}/${id}/preview`, options);
   }
 
   /**
@@ -266,12 +389,24 @@ export class ChallengesService {
    * @param payload Challenge creation payload.
    * @param options Optional request options, e.g. silencing the global toast when the form shows
    *   the failure itself.
+   * @param idempotencyKey Key of this logical creation. Repeating it with the same payload after an
+   *   ambiguous failure replays the original answer instead of creating a second draft; omit it and
+   *   the engine creates a new challenge every time.
    */
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload, options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), {
+      ...options,
+      headers: idempotencyKey
+        ? {
+            ...(options?.headers as Record<string, string> | undefined),
+            'Idempotency-Key': idempotencyKey,
+          }
+        : options?.headers,
+    });
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -298,30 +433,87 @@ export class ChallengesService {
     payload: UpdateChallengeRequest,
     options?: RequestOptions,
   ): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
+    return this.httpService.put<Challenge>(
+      `${this.endpoint}/${id}`,
+      withWritableSettings(payload),
+      options,
+    );
+  }
+
+  /**
+   * Freezes the publication of a challenge in the engine, which pins its composition with the practical
+   * service. Calls POST /engine-challenge/challenges/{id}/publication/freeze.
+   *
+   * The engine requires this freeze before a practical challenge can be published whenever its
+   * publication revision switch is on. When the switch is off, or the challenge is not practical, the
+   * route answers a conflict with a code that means "there is nothing to freeze" and the publication
+   * goes on as it always did. A freeze that is still being confirmed (202) is asked again with the
+   * same operation id, a few times, because the engine replays the stored answer for it.
+   *
+   * @param id The challenge UUID.
+   * @returns completes when the challenge can be published; fails with the engine problem otherwise.
+   */
+  freezePublication(id: string): Observable<void> {
+    const operationId = generateUuidV4();
+    return defer(() =>
+      this.httpService.post<PublicationFreezeResponse>(
+        `${this.endpoint}/${id}/publication/freeze`,
+        { operation_id: operationId },
+        { context: inlineErrors() },
+      ),
+    ).pipe(
+      map(answer => {
+        if (answer?.status === 'FROZEN_PENDING') {
+          throw new FreezePendingError();
+        }
+      }),
+      retry({
+        count: FREEZE_PENDING_RETRIES,
+        delay: (error: unknown) =>
+          error instanceof FreezePendingError
+            ? timer(FREEZE_PENDING_DELAY_MS)
+            : throwError(() => error),
+      }),
+      catchError((error: unknown) => {
+        if (FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))) return of(undefined);
+        const rejection = PublicationFreezeRejectedError.from(error);
+        return throwError(() => rejection ?? error);
+      }),
+    );
   }
 
   /**
    * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
-   * Calls PATCH /engine-challenge/challenges/{id}/estado.
+   * Calls PATCH /engine-challenge/challenges/{id}/estado. Publishing a practical challenge, or one
+   * whose type the caller does not know, freezes the publication first (see {@link freezePublication}
+   * and {@link publicationNeedsFreeze}).
    *
    * @param id The challenge UUID.
    * @param status The new status (e.g. 'ARCHIVED').
    * @param opening When publishing a challenge with a future opening date: `NOW` opens it right
    *   away (the engine default), `SCHEDULED` keeps it closed until that date.
+   * @param options Extra request options for the status change.
+   * @param type The type of the challenge, when the caller knows it: a theoretical one is published
+   *   without asking for a freeze the engine would refuse.
    */
   updateChallengeStatus(
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
     options?: RequestOptions,
+    type?: ChallengeType,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
-    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
-      context: inlineErrors(),
-      ...options,
-    });
+    const patch$ = defer(() =>
+      this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
+        context: inlineErrors(),
+        ...options,
+      }),
+    );
+    return status === 'PUBLISHED' && publicationNeedsFreeze(type)
+      ? this.freezePublication(id).pipe(switchMap(() => patch$))
+      : patch$;
   }
 
   /**

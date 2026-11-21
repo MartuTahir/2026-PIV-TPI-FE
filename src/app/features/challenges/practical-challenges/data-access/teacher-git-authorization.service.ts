@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import {
   TeacherGitAuthorization,
@@ -29,9 +29,14 @@ export class TeacherGitAuthorizationService {
     challengeId: string,
     request: TeacherGitAuthorizationRequest,
   ): Observable<TeacherGitAuthorization> {
-    return this.http
-      .post<TeacherGitAuthorization>(teacherGitAuthorizationsEndpoint(challengeId), request)
-      .pipe(map(normalizeTeacherGitAuthorization));
+    return (
+      this.http
+        // The local clone panel shows a failed authorization (cloneError).
+        .post<TeacherGitAuthorization>(teacherGitAuthorizationsEndpoint(challengeId), request, {
+          context: skipErrorToast(),
+        })
+        .pipe(map(normalizeTeacherGitAuthorization))
+    );
   }
 
   list(challengeId: string): Observable<readonly TeacherGitAuthorizationSummary[]> {

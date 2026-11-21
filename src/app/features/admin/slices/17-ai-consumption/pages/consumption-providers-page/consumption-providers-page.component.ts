@@ -18,74 +18,81 @@ import {
   GenericPagination,
   GenericSelect,
   GenericSelectOption,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import {
   ConsumptionFilters,
   CredentialFunds,
+  CredentialsQuery,
   normalizeConsumptionFilters,
   ProviderConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { KeyFundsDrawerComponent } from '../../ui/key-funds-drawer/key-funds-drawer.component';
+import {
+  ProviderBalanceListComponent,
+  ProviderBalanceRow,
+  ProviderSortField,
+} from '../../ui/provider-balance-list/provider-balance-list.component';
 import {
   KeyFundsRequest,
   KeyFundsTableComponent,
 } from '../../ui/key-funds-table/key-funds-table.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
-export interface ProviderView {
-  providerKey: string;
-  displayName: string;
-  funded: string;
-  consumed: string;
-  remaining: string;
-  consumedPct: string;
-  /** What its keys spent in the period of the filter. */
-  periodSpent: string;
-  /** "+ US$ 0,02 sin key" when it also spent without a key in the period, else null. */
-  periodWithoutKey: string | null;
-  liveStatus: ProviderConsumption['liveStatus'];
-  /** Date and time of the last funds update, or null when it was never set. */
-  lastUpdate: string | null;
+export interface ProviderView extends ProviderBalanceRow {
   /** "2 keys · US$ 0,08 sin key": what the provider adds up, and its usage that has no balance. */
   keysSummary: string;
 }
 
 type SortDirection = 'asc' | 'desc';
 
-/** Table column key to the field the `sort` query param names (`<field>-<direction>`). */
-const SORT_FIELD_BY_COLUMN: Readonly<Record<string, string>> = {
-  provider: 'name',
+const DEFAULT_SORT = 'name-asc';
+
+/**
+ * Order of the keys table that matches an order of the providers, by field. The fields the keys
+ * do not have (status, % consumed) are left out: with them the keys keep their own order.
+ */
+const KEY_SORT_FIELDS: Readonly<Record<string, string>> = {
+  name: 'key',
   funded: 'funded',
   consumed: 'consumed',
   remaining: 'remaining',
-  consumedPct: 'consumedPct',
   periodSpent: 'periodSpent',
-  status: 'status',
-  lastUpdate: 'lastUpdate',
+  lastUpdate: 'lastMovement',
 };
 
-const DEFAULT_SORT = 'name-asc';
+/** The order of the keys that matches `sort` of the providers, or null when there is none. */
+function keySortFor(sort: string): string | null {
+  const { field, direction } = parseSort(sort);
+  const keyField = KEY_SORT_FIELDS[field];
+  return keyField ? `${keyField}-${direction}` : null;
+}
 
-/** How long the search waits before it writes the query to the URL (filtering is immediate). */
+/** How long the search waits before it updates the URL and the server-side credential query. */
 export const SEARCH_DEBOUNCE_MS = 350;
 
 /** Splits `funded-desc` into its field and direction; anything but `desc` is ascending. */
@@ -129,7 +136,9 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
  * calls) is shown apart, since it has no balance to come off. "Gasto del período" is what the
  * keys spent between the dates of the filter (the current month by default), per key and summed
  * by provider; the balances do not depend on it. The view (`view=cards`), period (`from`, `to`),
- * search, status and sort filters live in the URL; the search filters the keys too.
+ * search, status and sort filters live in the URL. The search box filters both lists, providers
+ * and keys, and says so; the order picked for the providers also orders the keys, which can then
+ * be reordered on their own column titles.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -141,58 +150,45 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
     GenericInput,
     GenericPagination,
     GenericSelect,
-    GenericTable,
-    GenericTableCell,
+    GenericTitle,
     GenericViewToggle,
+    ConsumptionPageHeadComponent,
     TPipe,
     ConsumptionStateComponent,
     HelpHintComponent,
     KeyFundsDrawerComponent,
     KeyFundsTableComponent,
+    ProviderBalanceListComponent,
   ],
   template: `
     <section class="providers-page" aria-labelledby="providers-page-title">
-      <header class="page-header">
-        <div class="header-intro">
-          <div class="title-row">
-            <h1 id="providers-page-title" class="page-title">
-              {{ 'admin.aiConsumption.providers.title' | t }}
-            </h1>
-            <app-help-hint [topic]="help.balanceByProvider" />
+      <app-consumption-page-head>
+        <generic-title id="providers-page-title" [level]="1">
+          {{ 'admin.aiConsumption.providers.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.balanceByProvider" />
+        <div
+          filters
+          class="filter-controls"
+          role="search"
+          [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
+        >
+          <div class="filter-search">
+            <generic-input
+              type="search"
+              [placeholder]="'admin.aiConsumption.providers.filters.searchPlaceholder' | t"
+              [ariaLabel]="'admin.aiConsumption.providers.filters.search' | t"
+              [value]="searchTerm()"
+              (valueChange)="onSearchChange($event)"
+            />
           </div>
-        </div>
 
-        <div class="header-actions">
-          <generic-view-toggle
-            [mode]="viewMode()"
-            (modeChange)="onViewModeChange($event)"
-            [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
-            [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
-            [listLabel]="'admin.aiConsumption.providers.viewList' | t"
-          />
-        </div>
-      </header>
-
-      <div
-        class="filters-bar"
-        role="search"
-        [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
-      >
-        <div class="filter-search">
-          <generic-input
-            type="search"
-            [placeholder]="'admin.aiConsumption.providers.filters.searchPlaceholder' | t"
-            [ariaLabel]="'admin.aiConsumption.providers.filters.search' | t"
-            [value]="searchTerm()"
-            (valueChange)="onSearchChange($event)"
-          />
-        </div>
-
-        <div class="filter-controls">
           <div class="filter-item filter-date">
             <generic-input
               type="date"
               [label]="'admin.aiConsumption.providers.filters.from' | t"
+              labelHidden
+              [prefix]="'admin.aiConsumption.providers.filters.from' | t"
               [value]="from()"
               [max]="to()"
               (valueChange)="onFromChange($event)"
@@ -203,6 +199,8 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             <generic-input
               type="date"
               [label]="'admin.aiConsumption.providers.filters.to' | t"
+              labelHidden
+              [prefix]="'admin.aiConsumption.providers.filters.to' | t"
               [value]="to()"
               [min]="from()"
               [max]="today"
@@ -210,15 +208,18 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             />
           </div>
 
-          <div class="filter-item">
-            <generic-select
-              variant="native"
-              [ariaLabel]="'admin.aiConsumption.providers.filters.status' | t"
-              [options]="statusOptions()"
-              [value]="statusFilter()"
-              (valueChange)="onStatusFilterChange($event)"
-            />
-          </div>
+          <!-- With every provider in the same state there is nothing to tell apart. -->
+          @if (hasSeveralStatuses()) {
+            <div class="filter-item">
+              <generic-select
+                variant="native"
+                [ariaLabel]="'admin.aiConsumption.providers.filters.status' | t"
+                [options]="statusOptions()"
+                [value]="statusFilter()"
+                (valueChange)="onStatusFilterChange($event)"
+              />
+            </div>
+          }
 
           <div class="filter-item">
             <generic-select
@@ -229,8 +230,16 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
               (valueChange)="onSortChange($event)"
             />
           </div>
+
+          <generic-view-toggle
+            [mode]="viewMode()"
+            (modeChange)="onViewModeChange($event)"
+            [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
+            [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
+            [listLabel]="'admin.aiConsumption.providers.viewList' | t"
+          />
         </div>
-      </div>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="query.isLoading()"
@@ -245,74 +254,11 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             <p>{{ 'admin.aiConsumption.providers.noFilteredResults' | t }}</p>
           </div>
         } @else if (viewMode() === 'list') {
-          <div class="table-container">
-            <generic-table
-              [columns]="columns()"
-              [rows]="rows()"
-              [searchable]="false"
-              [pageSize]="100"
-              [caption]="'admin.aiConsumption.providers.tableCaption' | t"
-              (sortChange)="onTableSortChange($event)"
-            >
-              <ng-template genericTableCell="provider" let-row>
-                <div class="provider-cell">
-                  <span class="provider-name">{{ row['displayName'] }}</span>
-                  @if (row['displayName'] !== row['providerKey']) {
-                    <span class="provider-key">{{ row['providerKey'] }}</span>
-                  }
-                </div>
-              </ng-template>
-
-              <ng-template genericTableCell="funded" let-row>
-                <span class="amount-cell">{{ row['fundedLabel'] }}</span>
-              </ng-template>
-
-              <ng-template genericTableCell="consumed" let-row>
-                <span class="amount-cell">{{ row['consumedLabel'] }}</span>
-              </ng-template>
-
-              <ng-template genericTableCell="remaining" let-row>
-                <span class="amount-cell remaining">{{ row['remainingLabel'] }}</span>
-              </ng-template>
-
-              <ng-template genericTableCell="consumedPct" let-row>
-                <span class="amount-cell">{{ row['consumedPctLabel'] }}</span>
-              </ng-template>
-
-              <ng-template genericTableCell="periodSpent" let-row>
-                <div class="period-cell">
-                  <span class="amount-cell">{{ row['periodSpentLabel'] }}</span>
-                  @if (row['periodWithoutKeyLabel']; as withoutKey) {
-                    <span class="period-without-key">{{ withoutKey }}</span>
-                  }
-                </div>
-              </ng-template>
-
-              <ng-template genericTableCell="status" let-row>
-                @if (row['liveStatus'] === 'LIVE') {
-                  <generic-badge tone="success" size="sm">
-                    {{ 'admin.aiConsumption.providers.status.live' | t }}
-                  </generic-badge>
-                } @else {
-                  <generic-badge tone="neutral" size="sm">
-                    {{ 'admin.aiConsumption.providers.status.declaredOnly' | t }}
-                  </generic-badge>
-                }
-              </ng-template>
-
-              <ng-template genericTableCell="lastUpdate" let-row>
-                @if (row['lastUpdateLabel']; as update) {
-                  <span class="update-date">{{ update }}</span>
-                } @else {
-                  <span class="muted">-</span>
-                }
-              </ng-template>
-
-              <ng-template genericTableCell="keys" let-row>
-                <span class="keys-cell">{{ row['keysSummary'] }}</span>
-              </ng-template>
-            </generic-table>
-          </div>
+          <app-provider-balance-list
+            [items]="cards()"
+            [sort]="sortState()"
+            (sortBy)="onColumnSort($event)"
+          />
         } @else {
           <div class="cards-grid" role="list">
             @for (item of cards(); track item.providerKey) {
@@ -389,15 +335,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           </div>
         }
 
-        @if (filteredItems().length > pageSize()) {
+        @if (filteredItems().length > pageSizeOptions[0]) {
           <div class="pagination-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[10, 12, 20]"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.providers.pagination.previous' | t"
               [nextLabel]="'admin.aiConsumption.providers.pagination.next' | t"
@@ -411,10 +359,12 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
       </app-consumption-state>
 
       <section class="keys-section" aria-labelledby="keys-section-title">
-        <h2 id="keys-section-title" class="section-title">
-          {{ 'admin.aiConsumption.keys.title' | t }}
-        </h2>
-        <p class="section-lede">{{ 'admin.aiConsumption.keys.lede' | t }}</p>
+        <div class="keys-head">
+          <h2 id="keys-section-title" class="section-title">
+            {{ 'admin.aiConsumption.keys.title' | t }}
+          </h2>
+          <app-help-hint [topic]="help.balanceByProvider" />
+        </div>
         <app-consumption-state
           [loading]="credentials.isLoading()"
           [problem]="credentialsProblem()"
@@ -422,9 +372,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           (retry)="credentials.reload()"
         >
           <app-key-funds-table
-            [items]="filteredKeys()"
+            [items]="allKeys()"
+            [total]="credentials.value()?.page?.totalItems ?? allKeys().length"
+            [page]="credentials.value()?.page?.number ?? keyPage()"
+            [pageSize]="credentials.value()?.page?.size ?? keyPageSize()"
+            [sort]="keySort()"
+            [query]="credentialsQuery().q"
             [editable]="canEditFunds()"
             (loadRequest)="onKeyLoad($event)"
+            (pageChange)="onKeyPageChange($event)"
+            (pageSizeChange)="onKeyPageSizeChange($event)"
+            (sortChange)="onKeySortChange($event)"
           />
         </app-consumption-state>
       </section>
@@ -436,6 +394,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConsumptionProvidersPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
@@ -481,7 +440,7 @@ export class ConsumptionProvidersPageComponent {
   /** Sort order */
   readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? DEFAULT_SORT);
 
-  private readonly table = viewChild(GenericTable);
+  readonly sortState = computed(() => parseSort(this.sortBy()));
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());
@@ -502,19 +461,11 @@ export class ConsumptionProvidersPageComponent {
         this.navigate({ status: null });
       }
     });
-    // The kit marks the sorted column from its own state; the URL (also set by the sort select)
-    // is the source of truth, so the header arrow follows it.
+    // Drop obsolete key filter bookmarks; credential search now uses the shared `search` query.
     effect(() => {
-      const table = this.table();
-      if (!table) {
-        return;
+      if (this.queryParamMap().has('key')) {
+        this.navigate({ key: null });
       }
-      const { field, direction } = parseSort(this.sortBy());
-      const column = Object.keys(SORT_FIELD_BY_COLUMN).find(
-        key => SORT_FIELD_BY_COLUMN[key] === field,
-      );
-      table.sortKey.set(column ?? '');
-      table.sortDir.set(direction);
     });
   }
 
@@ -527,7 +478,8 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly today = todayIsoDate();
 
@@ -543,10 +495,39 @@ export class ConsumptionProvidersPageComponent {
     normalizeConsumptionFilters({ from: this.from(), to: this.to(), includeNonAi: false }),
   );
 
-  /** Table by default; `view=cards` in the URL shows the cards. */
-  readonly viewMode = computed<ViewMode>(() =>
-    this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
-  );
+  readonly keyPage = computed(() => this.nonNegativeQueryInt('keys_page', 0));
+  readonly keyPageSize = computed(() => {
+    return parsePageSize(this.queryParamMap().get('keys_size'), PAGE_SIZE.dense);
+  });
+  readonly keySort = computed(() => {
+    const sort = this.queryParamMap().get('keys_sort') ?? 'key-asc';
+    return /^(key|funded|consumed|remaining|periodSpent|lastMovement)-(asc|desc)$/.test(sort)
+      ? sort
+      : 'key-asc';
+  });
+  /** Search applied to the keys: the one in the URL, written after the typing pause. */
+  private readonly keySearch = computed(() => (this.queryParamMap().get('search') ?? '').trim());
+
+  /**
+   * Query of the keys. It only changes when one of its values does: a URL change that is not about
+   * the keys (view, page or status of the providers) must not ask for them again.
+   */
+  readonly credentialsQuery = computed<CredentialsQuery>(() => ({
+    ...this.filters(),
+    page: this.keyPage(),
+    size: this.keyPageSize(),
+    q: this.keySearch(),
+    sort: this.keySort(),
+  }));
+
+  /** Table by default; `view=cards` in the URL or user default preference when omitted. */
+  readonly viewMode = computed<ViewMode>(() => {
+    const fromUrl = this.queryParamMap().get('view');
+    if (fromUrl === 'cards' || fromUrl === 'list') {
+      return fromUrl;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
+  });
 
   readonly query = this.service.providersResource(this.filters);
 
@@ -598,30 +579,21 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Global and course keys with their approximate balance. */
-  readonly credentials = this.service.credentialsResource(this.filters);
+  readonly credentials = this.service.credentialsResource(this.credentialsQuery);
 
   readonly credentialsProblem = computed<ConsumptionProblem | null>(() => {
     const error = this.credentials.error();
     return error ? toConsumptionProblem(error) : null;
   });
 
-  /** The keys the search finds, by key name, provider name or protocol. */
-  readonly filteredKeys = computed<CredentialFunds[]>(() => {
-    const items = this.credentials.hasValue() ? (this.credentials.value()?.items ?? []) : [];
-    const search = this.searchTerm().trim().toLowerCase();
-    if (!search) {
-      return items;
-    }
-    const providerNames = new Map(
-      this.rawItems().map(p => [p.providerKey, p.displayName.toLowerCase()]),
-    );
-    return items.filter(
-      key =>
-        key.displayName.toLowerCase().includes(search) ||
-        key.providerKey.toLowerCase().includes(search) ||
-        (providerNames.get(key.providerKey) ?? '').includes(search),
-    );
-  });
+  readonly allKeys = computed<CredentialFunds[]>(() =>
+    this.credentials.hasValue() ? (this.credentials.value()?.items ?? []) : [],
+  );
+
+  /** Whether the providers differ in their balance state: otherwise the state filter has no use. */
+  readonly hasSeveralStatuses = computed(
+    () => new Set(this.rawItems().map(provider => provider.liveStatus)).size > 1,
+  );
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -675,41 +647,6 @@ export class ConsumptionProvidersPageComponent {
     ];
   });
 
-  readonly columns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t(`admin.aiConsumption.providers.columns.${key}`);
-    return [
-      { key: 'provider', sortable: true, header: header('provider'), width: '18%' },
-      { key: 'funded', sortable: true, header: header('funded'), align: 'right', width: '10%' },
-      { key: 'consumed', sortable: true, header: header('consumed'), align: 'right', width: '10%' },
-      {
-        key: 'remaining',
-        sortable: true,
-        header: header('remaining'),
-        align: 'right',
-        width: '10%',
-      },
-      {
-        key: 'consumedPct',
-        sortable: true,
-        header: header('consumedPct'),
-        align: 'right',
-        width: '8%',
-      },
-      {
-        key: 'periodSpent',
-        sortable: true,
-        header: header('periodSpent'),
-        align: 'right',
-        width: '12%',
-      },
-      { key: 'status', sortable: true, header: header('status'), width: '10%' },
-      { key: 'lastUpdate', sortable: true, header: header('lastUpdate'), width: '11%' },
-      { key: 'keys', header: header('keys'), align: 'right', width: '11%' },
-    ];
-  });
-
   /** Every provider formatted once for the active locale; the table and the cards both read it. */
   readonly cards = computed<ProviderView[]>(() => {
     const locale = this.i18n.locale();
@@ -720,41 +657,12 @@ export class ConsumptionProvidersPageComponent {
       consumed: formatUsd(item.consumedUsd, locale),
       remaining: formatUsd(item.remainingUsd, locale),
       consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
+      consumedPercent: percentOf(item.consumedUsd, item.fundedUsd),
       periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
       periodWithoutKey: this.periodWithoutKey(item, locale),
       liveStatus: item.liveStatus,
-      lastUpdate: item.lastFundsUpdate ? formatDateTime(item.lastFundsUpdate.at, locale) : null,
+      lastUpdate: item.lastFundsUpdate ? this.format.dateTime(item.lastFundsUpdate.at) : null,
       keysSummary: this.keysSummary(item, locale),
-    }));
-  });
-
-  /**
-   * One row per card. The column keys hold the raw value the kit sorts the page by (numbers sort
-   * as numbers); what the cells show is the formatted `*Label` beside it.
-   */
-  readonly rows = computed<GenericTableRow[]>(() => {
-    const items = this.paginatedItems();
-    return this.cards().map((card, index) => ({
-      id: card.providerKey,
-      providerKey: card.providerKey,
-      displayName: card.displayName,
-      liveStatus: card.liveStatus,
-      provider: card.displayName,
-      funded: sortValue(items[index], 'funded'),
-      consumed: sortValue(items[index], 'consumed'),
-      remaining: sortValue(items[index], 'remaining'),
-      consumedPct: sortValue(items[index], 'consumedPct'),
-      periodSpent: sortValue(items[index], 'periodSpent'),
-      status: card.liveStatus,
-      lastUpdate: sortValue(items[index], 'lastUpdate'),
-      fundedLabel: card.funded,
-      consumedLabel: card.consumed,
-      remainingLabel: card.remaining,
-      consumedPctLabel: card.consumedPct,
-      periodSpentLabel: card.periodSpent,
-      periodWithoutKeyLabel: card.periodWithoutKey,
-      lastUpdateLabel: card.lastUpdate,
-      keysSummary: card.keysSummary,
     }));
   });
 
@@ -762,7 +670,7 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
   }
 
-  /** Filters on every keystroke; only the URL write waits for a pause in the typing. */
+  /** Providers filter immediately; the URL and server-side credential query update after a pause. */
   onSearchChange(search: string): void {
     this.searchTerm.set(search);
     this.cancelPendingSearch();
@@ -773,16 +681,24 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ status: status !== 'all' ? status : null, page: null });
   }
 
+  /**
+   * Orders the providers and, when the keys have the same field, the keys too: one order picked,
+   * one order on the whole screen. An order only the providers have leaves the keys as they are.
+   */
   onSortChange(sort: string): void {
-    this.navigate({ sort: sort !== DEFAULT_SORT ? sort : null, page: null });
+    const keySort = keySortFor(sort);
+    this.navigate({
+      sort: sort !== DEFAULT_SORT ? sort : null,
+      page: null,
+      ...(keySort ? { keys_sort: keySort === 'key-asc' ? null : keySort, keys_page: null } : {}),
+    });
   }
 
-  /** A click on a column header: the page orders every provider, not only the visible page. */
-  onTableSortChange(event: { key: string; direction: SortDirection }): void {
-    const field = SORT_FIELD_BY_COLUMN[event.key];
-    if (field) {
-      this.onSortChange(`${field}-${event.direction}`);
-    }
+  /** A click on a column title: ascending first, flipped when it already orders the list. */
+  onColumnSort(field: ProviderSortField): void {
+    const current = this.sortState();
+    const direction = current.field === field && current.direction === 'asc' ? 'desc' : 'asc';
+    this.onSortChange(`${field}-${direction}`);
   }
 
   onPageChange(page: number): void {
@@ -792,6 +708,18 @@ export class ConsumptionProvidersPageComponent {
   onPageSizeChange(size: number): void {
     this.pageSize.set(size);
     this.navigate({ page: null });
+  }
+
+  onKeyPageChange(page: number): void {
+    this.navigate({ keys_page: page > 0 ? String(page) : null });
+  }
+
+  onKeyPageSizeChange(size: number): void {
+    this.navigate({ keys_size: size === PAGE_SIZE.dense ? null : String(size), keys_page: null });
+  }
+
+  onKeySortChange(sort: string): void {
+    this.navigate({ keys_sort: sort === 'key-asc' ? null : sort, keys_page: null });
   }
 
   /** A new start, never after today; the end moves with it when it would be left before. */
@@ -874,7 +802,7 @@ export class ConsumptionProvidersPageComponent {
       return;
     }
     this.appliedSearch = query;
-    this.navigate({ search: query || null, page: null });
+    this.navigate({ search: query || null, page: null, keys_page: null });
   }
 
   private cancelPendingSearch(): void {
@@ -891,24 +819,11 @@ export class ConsumptionProvidersPageComponent {
       replaceUrl: true,
     });
   }
-}
 
-/**
- * Date and time of a funds update in the given locale (the update is a moment, not a day), or the
- * value as it came when it is not a date.
- */
-export function formatDateTime(isoString: string, locale: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
+  private nonNegativeQueryInt(name: string, fallback: number): number {
+    const value = Number.parseInt(this.queryParamMap().get(name) ?? '', 10);
+    return Number.isInteger(value) && value >= 0 ? value : fallback;
   }
-  return date.toLocaleString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 /** First day of the month of `now`, `yyyy-MM-dd` in local time. */

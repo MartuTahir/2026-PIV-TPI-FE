@@ -13,12 +13,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   CohortGroup,
   CohortParticipant,
@@ -49,6 +51,7 @@ interface ParticipantOption {
     GenericBadge,
     GenericButton,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -138,10 +141,11 @@ interface ParticipantOption {
           </generic-button>
           <generic-button
             class="remove-action"
-            variant="secondary"
+            variant="ghost"
+            destructive
             size="sm"
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
-            (click)="removeSelected()"
+            (click)="askRemove()"
           >
             @if (selectedMemberIds().size > 0) {
               {{ 'courses.groupMembers.remove' | t: { count: selectedMemberIds().size } }}
@@ -209,7 +213,9 @@ interface ParticipantOption {
             [page]="page()"
             (pageChange)="pageChange.emit($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="[]"
+            (pageSizeChange)="pageSizeChange.emit($event)"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [total]="totalElements()"
             [noun]="'courses.groupMembers.paginationNoun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -223,6 +229,16 @@ interface ParticipantOption {
         </fieldset>
       }
     </section>
+
+    <generic-confirm-modal
+      [(open)]="removeConfirmOpen"
+      [title]="'courses.groupMembers.removeConfirmTitle' | t"
+      [message]="'courses.groupMembers.removeConfirmBody' | t"
+      [confirmLabel]="'courses.groupMembers.removeConfirmAction' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="removeSelected()"
+    />
   `,
   styles: `
     :host {
@@ -369,7 +385,8 @@ export class CohortGroupMembersManagerComponent {
   readonly participants = input.required<CohortParticipant[]>();
   readonly search = input('');
   readonly page = input(0);
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly totalPages = input(0);
   readonly totalElements = input(0);
   readonly canWrite = input(false);
@@ -383,12 +400,15 @@ export class CohortGroupMembersManagerComponent {
   readonly removeParticipants = output<readonly string[]>();
   /** Emits the zero-based index of the page the user picked. */
   readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
 
   private readonly i18n = inject(I18nPort);
 
   readonly searchDraft = signal('');
   readonly selectedMemberIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCandidateIds = signal<ReadonlySet<string>>(new Set());
+  /** The removal waits for its confirmation: it takes people out of the group. */
+  readonly removeConfirmOpen = signal(false);
 
   readonly memberOptions = computed<ParticipantOption[]>(() =>
     this.participants()
@@ -492,6 +512,10 @@ export class CohortGroupMembersManagerComponent {
   addSelected(): void {
     const participantIds = [...this.selectedCandidateIds()];
     if (participantIds.length > 0 && !this.busy()) this.addParticipants.emit(participantIds);
+  }
+
+  askRemove(): void {
+    if (this.selectedMemberIds().size > 0 && !this.busy()) this.removeConfirmOpen.set(true);
   }
 
   removeSelected(): void {

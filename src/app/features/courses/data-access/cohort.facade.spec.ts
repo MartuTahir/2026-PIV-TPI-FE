@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PAGE_SIZE } from '../../../core/pagination';
 import { User } from '../../auth/data-access/auth.models';
 import { CohortFacade } from './cohort.facade';
 import { CohortStatus, CourseCohortItem, CourseCohortPageResponse } from './course-cohort.models';
@@ -33,12 +34,15 @@ class MockCoursesService {
   readonly mockLoading: WritableSignal<boolean> = signal(false);
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCalled = false;
+  searchSignal?: () => string;
 
   getMyCohortsResource(
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
     _sizeSignal?: () => number,
+    searchSignal?: () => string,
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    this.searchSignal = searchSignal;
     return {
       value: this.mockData,
       isLoading: this.mockLoading,
@@ -80,13 +84,21 @@ describe('CohortFacade', () => {
   it('initializes with default signals', () => {
     expect(facade.selectedTab()).toBe('ACTIVE');
     expect(facade.page()).toBe(0);
-    expect(facade.pageSize()).toBe(10);
+    // The course list shows the cohorts as cards, so it starts with the cards page size.
+    expect(facade.pageSize()).toBe(PAGE_SIZE.cards);
     expect(facade.cohorts().length).toBe(1);
     expect(facade.totalElements()).toBe(1);
     expect(facade.totalPages()).toBe(1);
     expect(facade.isLoading()).toBe(false);
     expect(facade.error()).toBeUndefined();
     expect(facade.isEmpty()).toBe(false);
+  });
+
+  it('applies server search only from three trimmed characters and clears shorter queries', () => {
+    for (const query of ['', 'a', 'al', ' al ', ' alg ', 'al', '']) {
+      facade.search.set(query);
+      expect(serviceMock.searchSignal?.()).toBe(query.trim().length >= 3 ? query.trim() : '');
+    }
   });
 
   describe('Tab Selection & Empty State Descriptions', () => {

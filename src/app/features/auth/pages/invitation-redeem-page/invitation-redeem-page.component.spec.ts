@@ -183,6 +183,34 @@ describe('InvitationRedeemPageComponent', () => {
     expect(host.textContent).not.toContain('Ingresando');
   });
 
+  it('keeps the joining spinner on while the session is being restored', () => {
+    const { fixture, host } = setup('NEW');
+    const restoring = new Subject<void>();
+    authService.restoreSessionResult = restoring.asObservable();
+
+    submit(fixture, 'PIV-2026');
+
+    expect(host.textContent).toContain('Ingresando');
+    expect(buttonByText(host, 'Ingresando')?.disabled).toBe(true);
+
+    authenticated = true;
+    restoring.next();
+    restoring.complete();
+    fixture.detectChanges();
+
+    expect(host.textContent).not.toContain('Ingresando');
+  });
+
+  it('stops the joining spinner when the session cannot be restored', () => {
+    const { fixture, host } = setup('NEW');
+    authenticated = false;
+
+    submit(fixture, 'PIV-2026');
+
+    expect(host.textContent).not.toContain('Ingresando');
+    expect(host.textContent).toContain('no pudimos iniciar tu sesión');
+  });
+
   it('keeps the flow and offers a retry when the session cannot be restored', () => {
     const { fixture, host, router } = setup('NEW');
     // restoreSession() completes without a session when /me and the refresh fail
@@ -255,6 +283,28 @@ describe('InvitationRedeemPageComponent', () => {
     expect(enrollmentWaitService.waitSubjects).toHaveLength(2);
     expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('says the enrollment could not be read when no check ever answered, and lets the student retry', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('unreachable');
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).toContain('No pudimos consultar tu matrícula');
+    expect(host.textContent).not.toContain('todavía no se refleja');
+    expect(host.querySelector('generic-input')).toBeNull();
+    expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    buttonByText(host, 'Reintentar')?.click();
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(2);
+    expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
   });
 
   it('reuses the baseline on retry and detects an enrollment that arrived late', () => {

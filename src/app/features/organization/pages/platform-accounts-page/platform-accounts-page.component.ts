@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
@@ -30,7 +31,10 @@ import type {
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -45,8 +49,6 @@ import { AccessAdminService } from '../../data-access/access-admin.service';
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 
-/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
-const PAGE_SIZE = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same limit as `PlatformAccountInviteRequest` in Users. */
 const EMAIL_MAX_LENGTH = 255;
@@ -100,6 +102,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
@@ -113,6 +116,8 @@ function lifecycleErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     LocalDateTimePipe,
     PageComponent,
     TPipe,
@@ -131,7 +136,8 @@ export class PlatformAccountsPageComponent {
   private readonly capabilities = inject(UserCapabilitiesService);
   private readonly toast = inject(ToastService);
 
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly inviteOpen = signal(false);
   readonly email = signal('');
   /** What the operator chose; until then the read-only pack is the one in force. */
@@ -160,7 +166,8 @@ export class PlatformAccountsPageComponent {
   });
   /**
    * Platform packs the invitation can carry. Only who can change access picks one; anyone else
-   * invites without a pack and the backend gives the new account the read-only one.
+   * invites without a pack and the backend gives the new account the read-only one. A failed read
+   * shows a callout with a retry and holds the invitation (packsFailed).
    */
   protected readonly packs = this.accessAdmin.packs(() =>
     this.canReadAccess() && this.canManageAccess() ? 'platform' : undefined,
@@ -190,7 +197,6 @@ export class PlatformAccountsPageComponent {
     this.invitePacks().map(pack => ({
       value: pack.id,
       label: this.packName(pack),
-      description: this.packDescription(pack) || undefined,
       disabled: !this.canGive(pack),
     })),
   );
@@ -209,7 +215,8 @@ export class PlatformAccountsPageComponent {
   });
   protected readonly invitationsResource = this.accountsService.invitations(() => this.canRead());
   protected readonly invitations = computed(() => this.invitationsResource.value() ?? []);
-  protected readonly page = this.accountsService.all(() => this.canRead());
+  /** Quiet: the page shows a failed read in its own error state, with a retry. */
+  protected readonly page = this.accountsService.all(() => this.canRead(), { quiet: true });
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
   protected readonly incomplete = computed(() => isIncomplete(this.page.value()));
@@ -301,6 +308,32 @@ export class PlatformAccountsPageComponent {
       });
     }
     return items;
+  }
+
+  protected invitationMenuItems(): GenericMenuItem[] {
+    const disabled = this.mutatingInvitationId() !== null;
+    return [
+      {
+        id: 'resend',
+        label: this.i18n.t('organization.platformAccounts.invitations.resend'),
+        disabled,
+      },
+      {
+        id: 'revoke',
+        label: this.i18n.t('organization.platformAccounts.invitations.revoke'),
+        danger: true,
+        disabled,
+      },
+    ];
+  }
+
+  protected invitationMenuLabel(invitation: PlatformAccountInvitation): string {
+    return this.i18n.t('organization.permissions.view.actionsFor', { name: invitation.email });
+  }
+
+  protected runInvitationMenu(invitation: PlatformAccountInvitation, item: GenericMenuItem): void {
+    if (item.id === 'resend') this.resendInvitation(invitation);
+    else if (item.id === 'revoke') this.revokeInvitation(invitation);
   }
 
   protected menuLabel(account: PlatformAccount): string {
@@ -401,10 +434,6 @@ export class PlatformAccountsPageComponent {
       'organization.platformAccounts.invitations.revoked',
       'revoke',
     );
-  }
-
-  protected invitationActionLabel(key: string, invitation: PlatformAccountInvitation): string {
-    return this.i18n.t(key, { email: invitation.email });
   }
 
   private mutateInvitation(

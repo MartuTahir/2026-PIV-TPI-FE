@@ -48,6 +48,10 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
+  const modalButton = (label: string): HTMLElement | undefined =>
+    [...host().querySelectorAll<HTMLElement>('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === label,
+    );
   const improve = (): HTMLElement | undefined =>
     [...host().querySelectorAll<HTMLElement>('generic-button')].find(element =>
       element.textContent?.includes('Mejorar con IA'),
@@ -150,6 +154,66 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
     expect(fixture.componentInstance.text()).toBe('Mi criterio');
     expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('swaps a predefined rubric the professor did not edit without asking', () => {
+    setup({ applyDefault: true });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('¿Reemplazar tu criterio?');
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(fixture.componentInstance.rubricRef()).toEqual({ id: 'comparison', version: 1 });
+  });
+
+  it('asks again once the professor edited the predefined rubric', () => {
+    setup({ applyDefault: true });
+    textarea().value.set('Criterio de general, ajustado');
+    fixture.detectChanges();
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de general, ajustado');
+    expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('replaces what the professor wrote once they confirm', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Reemplazar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(select()?.value()).toBe('comparison');
+  });
+
+  it('puts the select back on the applied rubric when the professor cancels', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Mi criterio');
+    expect(fixture.componentInstance.rubricRef()).toBeNull();
+    expect(select()?.value()).toBe('');
+  });
+
+  it('marks the replace confirmation as destructive, since it drops what was written', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    const confirm = [...host().querySelectorAll('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === 'Reemplazar',
+    );
+
+    expect(confirm?.classList.contains('tpi-btn-danger')).toBe(true);
   });
 
   it('drops the reference once the professor edits the text of a predefined rubric', () => {
@@ -307,6 +371,24 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(text()).not.toContain('Propuesta del asistente');
     });
 
+    it('puts the ghost discard before the primary use of the proposal', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      answer.next({
+        gradingInstructions: 'Criterio mejorado',
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.detectChanges();
+      const buttons = [...host().querySelectorAll('.proposal-actions generic-button')];
+
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Descartar', 'Usar esta']);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
+    });
+
     it('lets the professor cancel the wait', () => {
       setup();
 
@@ -359,6 +441,116 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(text()).toContain('El asistente no está disponible');
       expect(text()).not.toContain('generador');
       expect(improve()).toBeDefined();
+    });
+  });
+
+  describe('structure of the section', () => {
+    const status = (): string =>
+      [...host().querySelectorAll('.state > *')].map(each => each.textContent?.trim()).join(' ');
+
+    it('does not announce the summary on its own: the sum of the criteria already does', () => {
+      const state = host().querySelector('.state');
+
+      expect(state).not.toBeNull();
+      expect(state?.getAttribute('role')).toBeNull();
+      expect(state?.getAttribute('aria-live')).toBeNull();
+    });
+
+    it('puts the predefined rubric first, then the text, then the assistant', () => {
+      setup();
+      const order = [
+        host().querySelector('.section-head'),
+        host().querySelector('generic-select'),
+        host().querySelector('generic-textarea'),
+        host().querySelector('.assistant'),
+      ];
+
+      expect(order.every(each => each !== null)).toBe(true);
+      for (let i = 1; i < order.length; i++) {
+        expect(
+          order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+      expect(host().querySelector('h3')?.textContent).toContain('Qué mira la IA');
+    });
+
+    it('says a predefined rubric is predefined, with its title and whether it is recommended', () => {
+      setup({ applyDefault: true });
+
+      expect(status()).toBe('Predefinida Rúbrica general (recomendada)');
+    });
+
+    it('names a predefined rubric that is not the recommended one without the suffix', () => {
+      setup();
+
+      select()?.value.set('comparison');
+      fixture.detectChanges();
+
+      expect(status()).toBe('Predefinida Rúbrica comparison');
+    });
+
+    it('calls the criterion custom once the professor types', () => {
+      setup({ applyDefault: true });
+
+      textarea().value.set('Mi criterio');
+      fixture.detectChanges();
+
+      expect(status()).toBe('Criterio propio');
+    });
+
+    it('does not claim what the AI does without a criterion', () => {
+      setup();
+
+      expect(status()).toBe('Sin criterio de corrección');
+    });
+
+    it('sums the weighted criteria in the status line', () => {
+      setup();
+      fixture.componentRef.setInput('withCriteria', true);
+      fixture.componentRef.setInput('criteria', [
+        { key: 'a', name: 'A', description: 'a', weight: 60 },
+        { key: 'b', name: 'B', description: 'b', weight: 30 },
+      ]);
+      fixture.detectChanges();
+
+      expect(status()).toBe('2 criterios · 90 %');
+    });
+
+    it('shows the predefined rubrics without a "Más opciones" to open', () => {
+      setup();
+
+      expect(host().querySelector('generic-disclosure')).toBeNull();
+      expect(text()).not.toContain('Más opciones');
+      expect(select()).toBeDefined();
+    });
+
+    it('sizes the select to its longest option, not to the whole block', () => {
+      setup();
+
+      expect(select()?.chars()).toBe('Rúbrica general (recomendada)'.length);
+    });
+
+    it('warns when the catalog failed, where the select would be', () => {
+      setup({}, null, true);
+
+      expect(select()).toBeUndefined();
+      expect(text()).toContain('No pudimos traer las rúbricas predefinidas');
+    });
+
+    it('shows the problem of the back with the rubric reference under the select', () => {
+      setup();
+      fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
+      fixture.detectChanges();
+
+      expect(select()?.error()).toBe('La rúbrica no existe');
+    });
+
+    it('shows the problem of the back with the rubric reference even with no catalog', () => {
+      setup({}, null, true);
+      fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
+      fixture.detectChanges();
+
+      expect(text()).toContain('La rúbrica no existe');
     });
   });
 });

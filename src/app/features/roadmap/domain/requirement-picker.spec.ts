@@ -1419,8 +1419,12 @@ describe('draft model', () => {
       expect(canvas).not.toBeNull();
       const verdictOf = canvasVerdictOf(canvas!, 'node');
       expect(verdictOf('u1').allowed).toBe(true);
-      // The unit stays out of the picker's choices: only the saved leaf is judged.
-      expect(canvas!.units.every(u => !u.eligible)).toBe(true);
+      // Other units are available; the owner's own unit is refused.
+      expect(canvas!.units.map(u => [u.id, u.eligible])).toEqual([
+        ['u1', true],
+        ['u2', true],
+        ['u3', false],
+      ]);
       expect(verdictOf('missing').allowed).toBe(false);
     });
   });

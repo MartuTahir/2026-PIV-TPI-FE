@@ -49,23 +49,24 @@ The status is only posted when tracked files are clean, so it always describes t
 
 ### Rule → check map
 
-| Rule                                                           | Enforced by                                                                 |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| #1 No hardcoded hosts/ports                                    | ESLint `no-restricted-syntax` (`eslint.config.mjs`)                         |
-| #2 No `NgModule`                                               | ESLint `no-restricted-syntax`, `@angular-eslint/prefer-standalone`          |
-| #3 No `*ngIf/*ngFor/*ngSwitch`                                 | ESLint `@angular-eslint/template/prefer-control-flow`                       |
-| #4 No `@Input/@Output/@ViewChild/...`                          | ESLint `no-restricted-syntax`                                               |
-| #5 No constructor DI                                           | ESLint `@angular-eslint/prefer-inject`                                      |
-| #6 `readonly` on signals/inputs/outputs                        | ESLint `no-restricted-syntax`                                               |
-| #8 No `zone.js`                                                | ESLint `no-restricted-syntax`                                               |
-| #9 No `console.log`                                            | ESLint `no-console`                                                         |
-| #10 No tokens/roles in `localStorage`                          | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret) |
-| #11 No native `<button>/<table>/<input>/...`                   | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)           |
-| Design tokens (no hex/rgb, literal font sizes/families)        | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                 |
-| #12 No direct Transloco import, i18n keys in both dictionaries | ESLint `no-restricted-imports`, `dictionaries.spec.ts`, `check:i18n`        |
-| #13 Accessibility                                              | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`  |
-| Conventional Commits, no AI attribution                        | `.husky/commit-msg` (re-run in CI for every commit)                         |
-| OnPush change detection                                        | ESLint `prefer-on-push-component-change-detection`                          |
+| Rule                                                                    | Enforced by                                                                 |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| #1 No hardcoded hosts/ports                                             | ESLint `no-restricted-syntax` (`eslint.config.mjs`)                         |
+| #2 No `NgModule`                                                        | ESLint `no-restricted-syntax`, `@angular-eslint/prefer-standalone`          |
+| #3 No `*ngIf/*ngFor/*ngSwitch`                                          | ESLint `@angular-eslint/template/prefer-control-flow`                       |
+| #4 No `@Input/@Output/@ViewChild/...`                                   | ESLint `no-restricted-syntax`                                               |
+| #5 No constructor DI                                                    | ESLint `@angular-eslint/prefer-inject`                                      |
+| #6 `readonly` on signals/inputs/outputs                                 | ESLint `no-restricted-syntax`                                               |
+| #8 No `zone.js`                                                         | ESLint `no-restricted-syntax`                                               |
+| #9 No `console.log`                                                     | ESLint `no-console`                                                         |
+| #10 No tokens/roles in `localStorage`                                   | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret) |
+| #11 No native `<button>/<table>/<input>/...`                            | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)           |
+| Design tokens (no hex/rgb, literal font sizes/families)                 | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                 |
+| #12 No direct Transloco import, i18n keys in both dictionaries          | ESLint `no-restricted-imports`, `dictionaries.spec.ts`, `check:i18n`        |
+| #13 Accessibility                                                       | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`  |
+| #14 A request failure is told just once: by its screen, or by the toast | `scripts/harness/check-error-toasts.mjs` (`npm run check:error-toasts`)     |
+| Conventional Commits, no AI attribution                                 | `.husky/commit-msg` (re-run in CI for every commit)                         |
+| OnPush change detection                                                 | ESLint `prefer-on-push-component-change-detection`                          |
 
 Rules without a check (architecture, naming, import order) are reviewed in the PR. If you find yourself breaking one repeatedly, propose a check instead of relying on memory.
 
@@ -167,10 +168,14 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Dictionaries live in `src/assets/i18n/{es,en}.json` with English, nested, camelCase keys per domain (`navbar.items.aiTutor`). Every key must exist in both files (enforced by `dictionaries.spec.ts`).
     - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
     - **Backend error texts**: the user never sees a backend `detail` or `title`, with or without a `code`, and no exception: not for field validation (its `detail` names DTO fields in English) and not while the dictionary is loading (`ApiError` then uses the agreed Spanish text of the type, or `GENERIC_ERROR_MESSAGE`). `resolveErrorMessage()` (`core/models/problem-details.model.ts`, used by the auth interceptor and by `mapBlobProblem` for downloads) looks the text up in `errors.byCode.<CODE>` (the code exactly as the service sends it, e.g. `NOTIFICATIONS_CHAT_NOT_A_MEMBER`), then, for field validation, `errors.validation.byCode.<CODE>` of each item of `errors[]` (one sentence per distinct code, plus `errors.validation.retry`), then `errors.byType.<slug>`, then `errors.byStatus.<status>` (`5xx` for 500+), then `errors.unexpected`. Every `ErrorTypeSlug` but `validation` must have an agreed text in `ERROR_MESSAGES` (`satisfies` a `Record` over the slugs, so a slug without one does not compile) and in `errors.byType` of both dictionaries. To add or change a message, follow [`docs/skills/add-backend-error-messages/SKILL.md`](./docs/skills/add-backend-error-messages/SKILL.md): edit that entry in **both** `es.json` and `en.json`; no TypeScript changes. Write it as _what happened + why (if known) + what to do next_, never as a generic "an error occurred". Interpolate the contract `params` with `{{ name }}` (e.g. `{{ retryAfterSeconds }}`); both languages must use the same params (`problem-details.model.spec.ts`). Forms mark their fields from `ApiError.errors` (the `field` of each item), never from the message. A body without a `code` and without an agreed type (field validation of an unmigrated service included) gets the text of its status (`ApiError.hidesServerDetail` is `true`: use your own screen text if you have a better one).
-    - A call the screen makes on its own and whose failure it already absorbs (`catchError(() => of(null))`) must pass `SKIP_ERROR_TOAST`, or the interceptor toasts an error the person never asked for.
+    - Which channel tells a request failure (the screen or the global toast) is FORBIDDEN #14.
 13. **FORBIDDEN: Shipping Inaccessible UI**:
     - Never use `<div (click)>` instead of `<button>`/`<a>`, icon-only controls without a translated `aria-label`, `tabindex` > 0, `outline: none` without a visible `:focus-visible` replacement, or color as the only way to convey information.
     - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`docs/skills/accessibility/SKILL.md`](./docs/skills/accessibility/SKILL.md#1-rules-wcag-22-aa).
+14. **FORBIDDEN: Telling a request failure twice, or not at all**:
+    - The interceptor toasts every failure (`validation`, `access-denied` and `too-many-attempts` included) unless the request carries `skipErrorToast()` (`SKIP_ERROR_TOAST`). So a call whose failure the screen shows itself (an error signal, a callout, its own toast, a resource's `error()` in the template) must be quiet, or the person reads it twice. The same goes for a call the screen makes on its own and whose failure it absorbs (`catchError(() => of(null))`), or the interceptor toasts an error the person never asked for.
+    - The other way round, a quiet call must be told by its caller: a handler that only resets state, or no error handler at all, leaves the failure with nobody to tell it. A method that makes its request quiet for every caller has each of its callers checked, the ones added later included.
+    - `npm run check:error-toasts` finds both. When the toast is the only notice on purpose, or a background read fails without a word on purpose, write `error-toast-exempt: <reason>` on the line of the call or the one before. Existing cases live in `.harness/error-toasts-baseline.json`, which only goes down (`--update`).
 
 ---
 

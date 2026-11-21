@@ -22,6 +22,22 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* The step says what to do; its "i" explains the rules (help-hint: beside the text, never inside). */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.step-intro {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
 .full-note {
   margin: 0;
   font-size: var(--fs-small);
@@ -38,17 +54,64 @@
   outline-offset: 2px;
 }
 
-.filter-bar {
+/* Coins prize: the coin, what it is, and the amount with its button, in one row that wraps. */
+.coins-card,
+.xp-card {
+  flex: none;
+}
+
+.coins-prize {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
-.search {
-  flex: 1 1 14rem;
+.coins-text {
+  flex: 1 1 12rem;
   min-width: 0;
-  max-width: 20rem;
+}
+
+.coins-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.coins-desc {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.coins-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.coins-amount {
+  width: 14rem;
+  max-width: 100%;
+}
+
+/* The button lines up with the field, under its label; the hint and the error grow below. The
+   offset is one line of the label (the kit's .tpi-field: --fs-small, the inherited line height)
+   plus the kit's 5px field gap, so it follows a larger text size. Every card's button has the same
+   width, in em so it follows the text size, wide enough for the longest label ("Adicionar moedas"):
+   the forms match, so the coins and XP fields line up one under the other. */
+.coins-add generic-button {
+  min-width: 12em;
+  font-size: var(--fs-small);
+  margin-top: calc(1lh + 5px);
+}
+
+/* The frame of the shop takes the height the head, the coins and the XP leave; the grid fills the rest. */
+app-manage-market-frame {
+  flex: 1;
+  min-height: 0;
 }
 
 .offer-grid {
@@ -61,6 +124,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The list shows one offer per row, at its own height, as the shop does. */
+.offer-grid.is-list {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  align-content: start;
 }
 
 .offer {
@@ -76,6 +146,20 @@
 generic-offer-card {
   height: 100%;
   overflow-wrap: anywhere;
+}
+
+/* While the first page of a search loads, each placeholder takes the cell of the card it stands
+   for, so the grid keeps its size when the cards arrive. */
+.offer-placeholder generic-skeleton {
+  display: block;
+  height: 100%;
+}
+
+/* The server lists only the offers that can be a prize; this says why some are missing. */
+.excluded-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 /* A picked offer: a frame of the primary colour around the card, not only a colour change, so the
@@ -96,7 +180,7 @@ generic-offer-card {
 }
 
 @media (width <= 61.25rem) {
-  .offer-grid {
+  .offer-grid:not(.is-list) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
   }
@@ -106,8 +190,43 @@ generic-offer-card {
   .offer-grid {
     grid-template-columns: 1fr;
   }
+}
 
-  .search {
-    max-width: none;
-  }
+/* The compact row of a side panel: art, name and kind, price and the action on one line. */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md);
+  background: var(--tpi-surface);
+}
+
+.pick-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-name {
+  overflow: hidden;
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-meta {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
 }

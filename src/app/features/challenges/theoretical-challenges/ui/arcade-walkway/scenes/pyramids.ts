@@ -39,34 +39,42 @@ export const DESERT_SCENE: SceneArt = {
     accentInk: '#fff6e0',
     // The papyrus board and the gold ribbon of the pyramids, drawn with the desert's palette.
     art: {
-      board: `${ART}/pyramids/props/sign-board.png`,
+      board: `${ART}/pyramids/panels/results_frame.png`,
+      question: `${ART}/pyramids/panels/question_frame_v2.png`,
+      questionRibbon: `${ART}/pyramids/panels/header_banner_v2.png`,
+      resultsBoard: `${ART}/pyramids/panels/results_frame_v2.png`,
+      resultsRibbon: `${ART}/pyramids/panels/results_banner_v2.png`,
       boardSlice: 12,
-      ribbon: `${ART}/pyramids/props/sign-ribbon.png`,
+      ribbon: `${ART}/pyramids/panels/header_banner.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#10141c',
+      ribbonOutline: '#ffffff',
     },
   },
+  matchingBaseHeight: 16,
   props: {
     // One art pixel is 2 background pixels of the 250 px desert, as the desert's own grain: 100 / 250 × 2.
     pixel: 0.8,
-    chestClosed: `${ART}/pyramids/props/chest-closed.png`,
-    chestOpen: `${ART}/pyramids/props/chest-open.png`,
+    chestClosed: `${ART}/pyramids/props/obelisk-pending.png`,
+    chestOpen: `${ART}/pyramids/props/obelisk-answered.png`,
     plank: `${ART}/pyramids/props/plank.png`,
     bottle: `${ART}/pyramids/props/bottle.png`,
     anchor: `${ART}/pyramids/props/anchor.png`,
-    box: `${ART}/pyramids/props/box.png`,
-    barrel: `${ART}/pyramids/props/barrel.png`,
+    box: `${ART}/pyramids/props/matching-item.png`,
+    barrel: `${ART}/pyramids/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.
     pattern: [0, 1, 2, 1, 0],
     // A level is one 32 px tile: 32 × 100 / 250 × 2.
     levelStep: 25.6,
-    platformTop: `${ART}/pyramids/props/platform-top.png`,
-    platformFill: `${ART}/pyramids/props/platform-fill.png`,
-    platformTopLeft: `${ART}/pyramids/props/platform-top-left.png`,
-    platformTopRight: `${ART}/pyramids/props/platform-top-right.png`,
-    platformLeft: `${ART}/pyramids/props/platform-left.png`,
-    platformRight: `${ART}/pyramids/props/platform-right.png`,
+    platformTop: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformFill: `${ART}/pyramids/props/sand-platform-fill.png`,
+    platformTopLeft: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformTopRight: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformLeft: `${ART}/pyramids/props/sand-platform-fill.png`,
+    platformRight: `${ART}/pyramids/props/sand-platform-fill.png`,
     ladder: `${ART}/pyramids/props/ladder.png`,
     ladderWidth: 14,
     // The quicksand: the sand of the desert in a pit, swirling, over a dark sand going down.
@@ -78,7 +86,7 @@ export const DESERT_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/pyramids/props/finale.png`,
+    image: `${ART}/pyramids/sphinx-event/sphinx_closed.png`,
     // The 64 px pyramid entrance at 2 background pixels per art pixel: 64 × 100 / 250 × 2.
     size: 51.2,
     // It stands on the sand, so nothing goes under it.

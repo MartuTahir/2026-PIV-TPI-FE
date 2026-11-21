@@ -90,25 +90,43 @@ describe('ActiveSessionsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('identifies the current session and gives remote sessions accessible close labels', () => {
+  /** The ⋮ button of a remote session's row; the kit names it after the device. */
+  function rowMenuButton(device: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll<HTMLButtonElement>('generic-table button')).find(
+      button => button.getAttribute('aria-label')?.includes(device),
+    );
+  }
+
+  /** Opens the row menu of a device and clicks its Close entry. */
+  function closeFromMenu(device: string): void {
+    rowMenuButton(device)?.click();
+    fixture.detectChanges();
+    Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Cerrar')
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('identifies the current session and gives remote sessions an accessible actions menu', () => {
     expect(host.textContent).toContain('Sesión actual');
-    expect(
-      Array.from(host.querySelectorAll('button')).some(button =>
-        button.textContent?.includes('Cerrar Android · Chrome'),
-      ),
-    ).toBe(true);
-    expect(
-      Array.from(host.querySelectorAll('button')).some(button =>
-        button.textContent?.includes('Cerrar Windows · Chrome'),
-      ),
-    ).toBe(false);
+    expect(rowMenuButton('Android · Chrome')).toBeDefined();
+    expect(rowMenuButton('Windows · Chrome')).toBeUndefined();
   });
 
-  it('names the table search from the dictionary instead of the kit default', () => {
-    const search = host.querySelector<HTMLInputElement>('generic-table input[type="search"]');
+  it('names the search above the table from the dictionary', () => {
+    const search = host.querySelector<HTMLInputElement>('generic-search-field input');
 
     expect(search?.placeholder).toBe('Buscar sesión');
     expect(search?.getAttribute('aria-label')).toBe('Buscar sesión');
+  });
+
+  it('filters the table with the search above it', () => {
+    const search = host.querySelector<HTMLInputElement>('generic-search-field input');
+    search!.value = 'no-such-device';
+    search!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(rowMenuButton('Android · Chrome')).toBeUndefined();
   });
 
   it('pins the current session above a table of the others, most recently used first', () => {
@@ -140,14 +158,14 @@ describe('ActiveSessionsPageComponent', () => {
     ]);
   });
 
-  it('pages the other sessions 20 at a time', () => {
+  it('pages the other sessions 10 at a time', () => {
     resourceValue.set([
       sessions[0],
       ...Array.from({ length: 25 }, (_, i) => ({ ...sessions[1], id: `sid-${i}` })),
     ]);
     fixture.detectChanges();
 
-    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(20);
+    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(10);
   });
 
   it('does not show IP addresses', () => {
@@ -160,6 +178,35 @@ describe('ActiveSessionsPageComponent', () => {
 
     expect(host.textContent).toContain('Android · Chrome');
     expect(host.querySelector('.loading')).toBeNull();
+  });
+
+  it('shows skeletons, not a spinner, on the first load, and says it is loading', () => {
+    hasValue.set(false);
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    const region = host.querySelector('.loading');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(region?.querySelector('[role="status"]')?.textContent).toContain(
+      'Cargando sesiones activas',
+    );
+    expect(region?.querySelectorAll('generic-skeleton').length).toBeGreaterThan(1);
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('offers Close from the row menu as a danger entry, and keeps the main danger action', () => {
+    rowMenuButton('Android · Chrome')?.click();
+    fixture.detectChanges();
+    const closeEntry = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find(item => item.textContent?.trim() === 'Cerrar');
+    const closeAll = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button =>
+      button.textContent?.includes('Cerrar todas las demás'),
+    );
+
+    expect(closeEntry).toBeDefined();
+    expect(closeAll?.classList.contains('tpi-btn-danger')).toBe(true);
   });
 
   it('shows no data for epoch dates', () => {
@@ -186,11 +233,7 @@ describe('ActiveSessionsPageComponent', () => {
   });
 
   it('confirms one remote session and restores focus to the page heading', async () => {
-    const closeButton = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
-      button => button.textContent?.includes('Cerrar Android · Chrome'),
-    );
-    closeButton?.click();
-    fixture.detectChanges();
+    closeFromMenu('Android · Chrome');
 
     const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('Android · Chrome');

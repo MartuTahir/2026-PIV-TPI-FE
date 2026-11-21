@@ -17,22 +17,16 @@
                 {{ comment.createdAt | relativeTime }}
               </time>
 
-              @if (canDeleteComment(comment)) {
-                <generic-tooltip
+              @let menu = menuItems(comment);
+              @if (menu.length > 0) {
+                <generic-dropdown
                   class="comment-head-action"
-                  [text]="'community.thread.comments.delete' | t"
-                >
-                  <button
-                    type="button"
-                    class="comment-delete"
-                    genericIconButton
-                    size="sm"
-                    [attr.aria-label]="'community.thread.comments.delete' | t"
-                    (click)="deleteRequested.emit(comment)"
-                  >
-                    <generic-icon name="trash" [size]="14" aria-hidden="true" />
-                  </button>
-                </generic-tooltip>
+                  align="right"
+                  [iconOnly]="true"
+                  [label]="'community.thread.comments.actionsLabel' | t"
+                  [items]="menu"
+                  (itemSelect)="onMenuSelect(comment, $event)"
+                />
               }
             </div>
 
@@ -42,7 +36,12 @@
               @if (comment.isHidden) {
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
               }
-              <p class="comment-text">{{ comment.contentText }}</p>
+              <app-community-markdown
+                class="comment-text"
+                [source]="comment.contentText"
+                [format]="commentFormat(comment)"
+                [topHeadingLevel]="4"
+              />
               @if (comment.attachments && comment.attachments.length > 0) {
                 <app-post-attachments
                   [attachments]="comment.attachments"
@@ -59,17 +58,32 @@
       </ul>
     }
 
+    @if (cohortId() && visibleComments().length > 0) {
+      <!-- One dialog for every comment: the menu items open it, so it has no icon button of its own. -->
+      <app-community-report-button
+        [hideTrigger]="true"
+        targetType="COMMENT"
+        [cohortId]="cohortId()"
+        [targetId]="reportingComment()?.id ?? ''"
+        [author]="reportingComment()?.author?.displayName ?? null"
+        (dialogClosed)="onReportDialogClosed()"
+      />
+    }
+
     @if (composerOpen()) {
       <div class="comment-composer">
-        <generic-textarea
+        <!-- Markdown only (no HTML selector), with write / preview tabs and the formatting bar. -->
+        <app-community-content-editor
           (keydown.escape)="cancel()"
           [label]="'community.thread.comments.composerLabel' | t"
           [placeholder]="'community.thread.comments.placeholder' | t"
-          [rows]="3"
+          [rows]="4"
+          [allowHtml]="false"
           [showCount]="true"
           [maxLength]="maxLength"
           [disabled]="submitting()"
           [error]="errorKey() ? (errorKey() | t) : ''"
+          [topHeadingLevel]="4"
           [(value)]="draft"
         />
 

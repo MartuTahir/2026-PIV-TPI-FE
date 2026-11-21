@@ -12,10 +12,19 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import {
@@ -28,7 +37,6 @@ import {
   GenericIcon,
   type GenericMenuItem,
   GenericSkeleton,
-  GenericSpinner,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -41,10 +49,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { pollEvery } from '../../../../core/utils/poll-every';
-import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   communityAttachmentContentType,
@@ -59,6 +64,7 @@ import {
   AgentNote,
   PostAttachment,
   PostComment,
+  PostContentFormat,
   PostDetail,
   PostStatus,
   ThreadAnswer,
@@ -82,7 +88,8 @@ import {
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
-import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
+import { answerAgentNotes, postAgentNotes } from '../../data-access/agent-notes';
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
@@ -91,6 +98,8 @@ import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
+import { postMarkupFormat } from '../../data-access/content-format';
+import { CommunityContentEditorComponent } from '../../ui/community-content-editor/community-content-editor.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
@@ -123,7 +132,6 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
   providers: [
     ThreadAttachmentsCoordinator,
     ThreadReactionsCoordinator,
-    ThreadAgentCoordinator,
     ThreadModerationCoordinator,
   ],
   imports: [
@@ -138,13 +146,13 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     GenericDropdown,
     GenericIcon,
     GenericSkeleton,
-    GenericSpinner,
     GenericTextarea,
     GenericTooltip,
     ChallengeResolutionLinkComponent,
     CommentButtonComponent,
     CommentThreadComponent,
     CommunityAuthorComponent,
+    CommunityContentEditorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
     HiddenContentNoticeComponent,
@@ -176,6 +184,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   private readonly injector = inject(Injector);
 
   readonly helpTopics = COMMUNITY_HELP_TOPICS;
+
+  /** Format the kit view reads a post or an answer in, from the one the backend stored. */
+  protected readonly postMarkupFormat = postMarkupFormat;
 
   /** Active thread detail. */
   readonly post = signal<PostDetail | null>(null);
@@ -213,6 +224,30 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);
+
+  /**
+   * Status shown in the header badge. The backend never sets `SOLVED`, so an open post with an
+   * accepted answer reads as solved, like the feed card. Moderation states keep priority.
+   */
+  readonly displayStatus = computed<PostStatus | null>(() => {
+    const post = this.post();
+    if (!post) return null;
+    const isOpenLike = post.status === 'OPEN' || post.status === 'ANSWERED';
+    return isOpenLike && this.answers().some(a => a.isAccepted) ? 'SOLVED' : post.status;
+  });
+
+  /** The post is a challenge resolution, told apart from a question by its own badge. */
+  readonly isResolution = computed(() => this.post()?.postType === 'CHALLENGE_RESOLUTION');
+
+  /**
+   * Whether the header shows the status badge. A resolution is not a question that waits for an
+   * answer, so it hides the open, answered and solved states; moderation states always show.
+   */
+  readonly showStatusBadge = computed(() => {
+    const status = this.displayStatus();
+    if (!status) return false;
+    return !(this.isResolution() && ['OPEN', 'ANSWERED', 'SOLVED'].includes(status));
+  });
 
   /** Visible answers that have not been deleted. */
   readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
@@ -256,6 +291,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     return cause ? `community.errorState.${cause}` : 'community.errorState';
   });
 
+  /** A thread that does not exist stays missing: retrying only helps for the other failures. */
+  readonly canRetryLoad = computed(() => this.loadFailureCause() !== 'notFound');
+
   readonly reactions = inject(ThreadReactionsCoordinator);
 
   /** Double-click guard for accepting an answer. */
@@ -264,45 +302,18 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
 
-  readonly agent = inject(ThreadAgentCoordinator);
+  /** Format the new answer is written in. */
+  readonly answerFormat = signal<PostContentFormat>('MARKDOWN');
 
-  /** Notes of the course @agente in the thread, under the post or the answer that asked. */
-  readonly agentNotes = computed(() => this.agent.filterVisibleNotes(this.post()?.agentNotes));
-
-  /** Notes of the agent that answer the post itself or its comments. */
-  readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
-
-  /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(
-    () => this.agent.canMentionAgent(this.post()) && this.agentAvailable(),
-  );
-
-  /**
-   * What the one live region of the page says about the agent: that it is writing, that its note
-   * arrived or why it did not answer. The notes themselves are not live regions, so a long answer
-   * is never read out whole.
-   */
-  readonly agentAnnouncement = this.agent.agentAnnouncement;
-
-  /**
-   * The reads ran out with a note still pending: the notes say the agent is taking longer and
-   * offer to keep waiting. The backend fails a note that never gets an answer later on.
-   */
-  readonly agentTimedOut = this.agent.agentTimedOut;
-
-  /**
-   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
-   * "keep waiting" action on: the page offers it by itself.
-   */
-  readonly agentNoteMissing = this.agent.agentNoteMissing;
-
-  /** True while the notes are being read again. */
-  private readonly refreshingAgent = this.agent.refreshingAgent;
-  /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
-  private readonly waitingForAgent = this.agent.waitingForAgent;
+  /** Old notes of the course @agente that answer the post itself or its comments. */
+  readonly postAgentNotes = computed(() => postAgentNotes(this.post()?.agentNotes));
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
+
+  /** Editor of the answer being edited inline; only one answer is edited at a time. */
+  private readonly answerEditEditor =
+    viewChild<CommunityContentEditorComponent>('answerEditEditor');
 
   /** Tracks in-flight vote on the main post. */
   readonly isVotingPost = this.reactions.isVotingPost;
@@ -335,11 +346,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
-  );
-
-  /** Whether the teacher left the course @agente on, so the thread offers it. */
-  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
-    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */
@@ -460,6 +466,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   /** Form fields for editing answer. */
   readonly editAnswerContent = this.moderation.editAnswerContent;
+  readonly editAnswerFormat = this.moderation.editAnswerFormat;
   readonly editAnswerReason = this.moderation.editAnswerReason;
 
   /** Tracks whether submit was attempted for answer edit form. */
@@ -628,6 +635,8 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly confirmLeave = signal(false);
   private leaveDecision?: Promise<boolean>;
   private leaveResolver?: (leave: boolean) => void;
+  /** The person confirmed leaving: later checks of the same leaving flow pass without asking. */
+  private leaveApproved = false;
   /** Set once the post is deleted: the page leaves on its own and nothing is left to keep. */
   private postDeleted = false;
 
@@ -637,6 +646,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
    */
   canLeave(): boolean | Promise<boolean> {
     if (this.postDeleted || !this.hasUnsavedWork()) return true;
+    if (this.leaveApproved) return true;
     this.confirmLeave.set(true);
     this.leaveDecision ??= new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;
@@ -646,6 +656,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
+    this.leaveApproved = leave;
     this.leaveResolver?.(leave);
     this.leaveResolver = undefined;
     this.leaveDecision = undefined;
@@ -674,20 +685,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    afterNextRender(
-      () => {
-        const textarea =
-          this.document.querySelector<HTMLElement>(
-            `#edit-answer-content-input-${answer.id} textarea`,
-          ) ??
-          this.document.querySelector<HTMLElement>(`#edit-answer-content-input-${answer.id}`) ??
-          this.document.querySelector<HTMLElement>(
-            `#answer-${answer.id} .inline-edit-form textarea`,
-          );
-        textarea?.focus();
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.answerEditEditor()?.focus(), { injector: this.injector });
   }
 
   cancelEditAnswer(): void {
@@ -719,7 +717,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
-    const previousText = this.answers().find(a => a.id === answerId)?.contentMarkdown ?? '';
+    const editedAnswer = this.answers().find(a => a.id === answerId);
     this.moderation.submitEditAnswer(
       answerId,
       this.isAnswerReasonRequired(),
@@ -727,16 +725,11 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...updated } : a)));
         this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
         this.restoreAnswerFocus(answerId);
-        if (
-          this.canMentionAgent() &&
-          addedAgentMention(previousText, updated.contentMarkdown ?? '')
-        ) {
-          this.waitForAgent(answerId);
-        }
       },
       msg => {
         this.showPageToast('error', msg);
       },
+      editedAnswer?.isHidden === true,
     );
   }
 
@@ -785,7 +778,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
-            message: this.i18n.t(postDeleteErrorKey(err)),
+            message: errorCodeMessage(err, this.i18n) ?? this.i18n.t(postDeleteErrorKey(err)),
           });
         },
       });
@@ -929,14 +922,15 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
-        this.appendComment(target, created);
+        // Sent as Markdown: if the response does not say so, it still is.
+        this.appendComment(target, {
+          ...created,
+          contentFormat: created.contentFormat ?? 'MARKDOWN',
+        });
         this.isCommenting.set(false);
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
-        if (this.canMentionAgent() && mentionsAgent(text)) {
-          this.waitForAgent(created.id);
-        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1115,12 +1109,22 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       const communityLabel = this.i18n.t('community.title');
       this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
     });
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const redirected =
+        event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
+      if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationError ||
+        (event instanceof NavigationCancel && !redirected)
+      ) {
+        this.leaveApproved = false;
+      }
+    });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
       this.moderation.reset();
       this.reactions.reset();
-      this.agent.reset();
       this.attachments.reset();
     });
     // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
@@ -1134,15 +1138,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
     });
-    // The tick does nothing unless a note of the agent may still arrive.
-    pollEvery(
-      () => {
-        if (this.waitingForAgent()) {
-          this.refreshAgentNotes();
-        }
-      },
-      { isBusy: () => this.refreshingAgent() },
-    );
     // A link to an answer or a comment (`#answer-<id>`, `#comment-<id>`): once the thread is on
     // screen, bring that element into view. The answers are read too, so every page of them that
     // arrives is searched again.
@@ -1200,34 +1195,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   /** Whether there are more answers to paginate. */
   readonly hasMoreAnswers = computed(() => this.visibleAnswers().length < this.totalAnswersCount());
 
-  /** Notes of the agent under one answer. */
+  /** Old notes of the agent under one answer. */
   agentNotesOf(answerId: string): AgentNote[] {
-    return this.agent.agentNotesOf(this.post()?.agentNotes, answerId);
-  }
-
-  /** Adds "@agente" to the new answer, so the agent answers it with the course material. */
-  insertAgentMention(): void {
-    this.answerText.update(text => this.agent.insertAgentMention(text));
-  }
-
-  /**
-   * Reads the thread again while a note of the agent is being written, keeping the answers the
-   * person already paged in.
-   */
-  refreshAgentNotes(): void {
-    this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
-      this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
-    });
-  }
-
-  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
-  keepWaitingForAgent(): void {
-    this.agent.keepWaiting();
-  }
-
-  /** Starts waiting for a note of the agent and says so in the live region. */
-  private waitForAgent(triggerId: string | null = null): void {
-    this.agent.waitForAgent(triggerId);
+    return answerAgentNotes(this.post()?.agentNotes, answerId);
   }
 
   ngOnInit(): void {
@@ -1239,7 +1209,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       if (id) {
         this.moderation.reset();
         this.reactions.reset();
-        this.agent.reset();
         this.attachments.reset();
         this.postId.set(id);
         this.loadThread(id);
@@ -1296,9 +1265,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
           this.post.set(normalized.post);
           this.answers.set(normalized.answers);
           this.isLoading.set(false);
-          if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
-            this.waitForAgent();
-          }
         },
         error: err => {
           const cause = communityFailureCause(err);
@@ -1349,17 +1315,20 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
     this.answerError.set('');
     this.isSubmitting.set(true);
+    const format = this.answerFormat();
 
     this.communityService
-      .createAnswer(this.postId(), content)
+      .createAnswer(this.postId(), content, format)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: created => {
+        next: response => {
+          // If the response does not echo the format, the one that was sent still describes it.
+          const created = { ...response, contentFormat: response.contentFormat ?? format };
           const queued = this.answerAttachmentUploads().filter(item => item.status === 'queued');
           if (queued.length > 0) {
             this.uploadAnswerAttachments(created, queued, 0, []);
           } else {
-            this.finishAnswerCreation(created, content);
+            this.finishAnswerCreation(created);
           }
         },
         error: err => {
@@ -1382,7 +1351,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         attachments: [...(answer.attachments ?? []), ...uploaded],
       };
       this.answerAttachmentUploads.set([]);
-      this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      this.finishAnswerCreation(finalAnswer);
       if (failed.length > 0) {
         this.showPageToast(
           'error',
@@ -1421,12 +1390,10 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       });
   }
 
-  private finishAnswerCreation(created: ThreadAnswer, content: string): void {
+  private finishAnswerCreation(created: ThreadAnswer): void {
     this.answers.update(list => [...list, created]);
     this.answerText.set('');
-    if (this.canMentionAgent() && mentionsAgent(content)) {
-      this.waitForAgent(created.id);
-    }
+    this.answerFormat.set('MARKDOWN');
     this.isSubmitting.set(false);
     this.post.update(p =>
       p
@@ -1719,5 +1686,3 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     this.pageToastIds.add(this.toastService[kind](message));
   }
 }
-
-export { AGENT_MAX_CHECKS };

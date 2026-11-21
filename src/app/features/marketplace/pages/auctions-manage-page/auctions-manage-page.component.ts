@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -32,10 +33,12 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { nowDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -43,21 +46,23 @@ import {
 import { localDateTimeValue, toAuctionStart } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
-  AuctionListItem,
+  AuctionMode,
   AuctionResponse,
 } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   AUCTION_STATUS_GROUPS,
   AuctionAction,
   AuctionCardView,
-  auctionStatusGroup,
-  compareAuctionsBySchedule,
+  AuctionStatusGroup,
   formatAuctionDateTime,
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
-import { searchable } from '../../data-access/catalog-search';
+import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { AuctionCardComponent } from '../../ui/auction-card/auction-card.component';
 import { AuctionRowComponent } from '../../ui/auction-row/auction-row.component';
@@ -68,19 +73,23 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const PAGE_SIZE = 8;
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
-/** Staff lists are read whole (bounded per course) and filtered on the page. */
-const LIST_SIZE = 100;
+/** Minutes between the time options of the schedule dialog. */
+const SCHEDULE_MINUTE_STEP = 5;
+/**
+ * Margin of the suggested opening, so it is still in the future when the dialog is confirmed:
+ * tpi-market refuses a start that is not (MARKET_AUCTION_START_NOT_IN_FUTURE).
+ */
+const SCHEDULE_LEAD_MINUTES = 10;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
+const AUCTION_MODES: readonly AuctionMode[] = ['VISIBLE', 'BLIND'];
 const SORTS = ['schedule', 'updated', 'created'] as const;
 
-/** Status groups only the history of ended and cancelled auctions lists. */
-const HISTORY_GROUPS: ReadonlySet<string> = new Set(['ENDED', 'CANCELLED']);
 type AuctionSort = (typeof SORTS)[number];
 
-/** Server order of the drafts for each order of the page. */
+/** Server order for each order of the page. */
 const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
   schedule: 'schedule',
   updated: 'updated_desc',
@@ -88,9 +97,9 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 };
 
 /**
- * Subastas section of the professor market: open auctions (`GET /auctions`), drafts and scheduled
- * ones (`GET /auctions/drafts`) and the ended and cancelled ones (history, still missing in
- * tpi-market) in one list, with state and bidding filters, search, order, cards or rows, and the
+ * Subastas section of the professor market: every auction of the course (`GET /auctions/manage`)
+ * in one list the server filters by state and bidding mode, searches, orders and pages, in cards or
+ * rows, and the
  * actions of each state behind a confirmation: open a draft now, schedule it, discard it, cancel
  * a scheduled or open auction.
  */
@@ -132,12 +141,24 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.manage.cohortFailedAuctions' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
             <div class="auctions-grid" aria-hidden="true" [attr.data-view]="view()">
-              @for (placeholder of placeholders; track placeholder) {
+              @for (placeholder of placeholders(); track placeholder) {
                 @if (view() === 'list') {
                   <generic-skeleton variant="text" [lines]="2" />
                 } @else {
@@ -156,7 +177,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
             [retryLabel]="'common.actions.retry' | t"
             (retry)="reloadAll()"
           />
-        } @else if (auctions().length === 0) {
+        } @else if (courseEmpty()) {
           <generic-empty-state
             [title]="'marketplace.professor.auctions.emptyTitle' | t"
             [description]="'marketplace.professor.auctions.emptyDescription' | t"
@@ -224,14 +245,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               }
             </ng-container>
 
-            @if (historyUnavailable()) {
-              <!-- TODO(backend): GET /auctions/history is missing; ended ones cannot be listed. -->
-              <generic-callout tone="info" density="compact" [live]="false">
-                <p>{{ 'marketplace.professor.auctions.historyUnavailable' | t }}</p>
-              </generic-callout>
-            }
-
-            @if (displayed().length === 0) {
+            @if (total() === 0) {
               <generic-empty-state
                 [title]="'marketplace.professor.auctions.noMatch' | t"
                 [description]="'marketplace.professor.auctions.noMatchHint' | t"
@@ -248,10 +262,12 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                 @for (auction of pageItems(); track auction.id) {
                   <li>
                     <app-auction-card
+                      [attr.data-celebrate]="celebration.active().has(auction.id) ? true : null"
                       [auction]="auction"
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -269,6 +285,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -276,15 +293,16 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               </ul>
             }
 
-            @if (displayed().length > pageSize) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.professor.auctions.noun' | t"
-                  [total]="displayed().length"
-                  [pageSize]="pageSize"
-                  [pageSizeOptions]="[]"
-                  [page]="page()"
+                  [total]="total()"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
+                  [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
                   [navLabel]="'common.pagination.nav' | t"
@@ -293,6 +311,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -348,6 +367,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
             [required]="true"
             [label]="'marketplace.professor.auctions.modals.scheduleLabel' | t"
             [min]="minStart()"
+            [minuteStep]="scheduleMinuteStep"
             [error]="scheduleError()"
             [(value)]="scheduleAt"
           />
@@ -380,7 +400,9 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionsManagePageComponent {
+  readonly celebration = createMarketCelebration<string>();
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -394,6 +416,13 @@ export class AuctionsManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+
+  /** The course lookup failed: the page cannot say what the user may do, so it says so. */
+  protected readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  protected retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
   private readonly course = (): string | undefined =>
     this.canEdit() ? this.courseId() : undefined;
@@ -404,32 +433,89 @@ export class AuctionsManagePageComponent {
   readonly sort = signal<AuctionSort>('schedule');
   /** Cards by default; the choice is remembered for the next visit. */
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-  readonly pageSize = PAGE_SIZE;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
   /** One skeleton per auction of a page, shaped like the view. */
-  protected readonly placeholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly placeholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
-  readonly open = this.service.openAuctions(this.course);
-  readonly drafts = this.service.drafts(this.course, {
-    sort: () => DRAFT_SORT[this.sort()],
-    size: () => LIST_SIZE,
+  private readonly appliedSearch = debouncedTerm(() => this.searchQuery());
+  private readonly statusParam = (): AuctionStatusGroup | undefined =>
+    AUCTION_STATUS_GROUPS.find(group => group === this.statusFilter());
+  private readonly modeParam = (): AuctionMode | undefined =>
+    AUCTION_MODES.find(mode => mode === this.modeFilter());
+
+  private readonly filtersKey = computed(() =>
+    JSON.stringify([
+      this.course(),
+      this.statusParam(),
+      this.modeParam(),
+      this.appliedSearch(),
+      this.sort(),
+      this.pageSize(),
+    ]),
+  );
+  readonly requestedPage = linkedSignal({
+    source: this.filtersKey,
+    computation: () => 0,
   });
-  readonly history = this.service.history(this.course, { size: () => LIST_SIZE });
+
+  /** The server filters, orders and pages; the page shows the one it answers. */
+  readonly list = this.service.manageList(this.course, {
+    status: this.statusParam,
+    mode: this.modeParam,
+    q: () => this.appliedSearch(),
+    sort: () => DRAFT_SORT[this.sort()],
+    page: () => this.requestedPage(),
+    size: () => this.pageSize(),
+  });
+  /** Kept while the next page loads, so the list does not flash to skeletons. */
+  private readonly loaded = lastLoaded(this.list, this.courseId);
+
+  /** Auctions of each state group in the chosen mode: a page-of-one request per option. */
+  private readonly statusTotalRequests = (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value =>
+    this.service.manageList(this.course, {
+      status: () => (value === 'ALL' ? undefined : value),
+      mode: this.modeParam,
+      size: () => 1,
+    }),
+  );
+  /** Kept while the counts of another mode load, so the options do not flash to zero. */
+  private readonly statusTotals = this.statusTotalRequests.map(total =>
+    lastLoaded(total, this.courseId),
+  );
+  /** Auctions of each mode. */
+  private readonly modeTotals = MODES.map(value =>
+    this.service.manageList(this.course, {
+      mode: () => (value === 'ALL' ? undefined : value),
+      size: () => 1,
+    }),
+  );
+  /**
+   * Every auction of the course, whatever the filters: tells "no auctions yet" from "no match".
+   * The "Todas" mode count asks exactly that, so it is reused instead of a request of its own.
+   */
+  private readonly courseTotal = this.modeTotals[0];
 
   readonly forbidden = computed(
     () =>
       !this.canEdit() ||
-      isMarketForbidden(this.open.error()) ||
-      isMarketForbidden(this.drafts.error()),
+      isMarketForbidden(this.list.error()) ||
+      isMarketForbidden(this.courseTotal.error()),
   );
 
   readonly loadingFirstTime = computed(
     () =>
-      (this.open.isLoading() && !this.open.hasValue()) ||
-      (this.drafts.isLoading() && !this.drafts.hasValue()),
+      (this.list.isLoading() && this.loaded() === undefined) ||
+      (this.courseTotal.isLoading() && !this.courseTotal.hasValue()),
   );
 
   readonly errorMessage = computed(() => {
-    const error = this.open.error() ?? this.drafts.error();
+    const error = this.list.error() ?? this.courseTotal.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
     return marketErrorMessage(
@@ -439,64 +525,31 @@ export class AuctionsManagePageComponent {
     );
   });
 
-  /** The history is optional: while the backend lacks it, the list shows the rest. */
-  readonly historyUnavailable = computed(() => !!this.history.error());
+  /** The course has no auction at all, whatever the filters say. */
+  readonly courseEmpty = computed(
+    () => this.courseTotal.hasValue() && this.courseTotal.value()?.page.totalElements === 0,
+  );
 
-  /** Every auction of the course, in the chosen order. */
-  readonly auctions = computed((): AuctionListItem[] => {
-    const open = this.open.error() ? [] : (this.open.value() ?? []);
-    const drafts = this.drafts.error() ? [] : (this.drafts.value()?.content ?? []);
-    const ended = this.history.error() ? [] : (this.history.value()?.content ?? []);
-    const all: AuctionListItem[] = [...open, ...drafts, ...ended];
-    // TODO(backend): AuctionResponseDto has no created_at/updated_at, so only the drafts follow
-    // "Última edición" and "Más antiguas" (server order); the rest keep the schedule order.
-    return this.sort() === 'schedule'
-      ? [...all].sort(compareAuctionsBySchedule)
-      : [...drafts, ...[...open, ...ended].sort(compareAuctionsBySchedule)];
-  });
+  /** Auctions the server matched with the filters and the search, across every page. */
+  readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
 
-  private readonly ofMode = computed(() => {
-    const mode = this.modeFilter();
-    return mode === 'ALL'
-      ? this.auctions()
-      : this.auctions().filter(auction => auction.mode === mode);
-  });
-
-  /**
-   * Without the history (TODO(backend) in `AuctionManageService.history`) the ended and
-   * cancelled groups would always count 0 and filter to an empty list, as if there were none:
-   * they are left out unless another list brought one, or the person had already chosen it.
-   */
   readonly statusOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    const historyMissing = this.historyUnavailable();
-    return (['ALL', ...AUCTION_STATUS_GROUPS] as const)
-      .map(value => ({
-        value,
-        label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
-        count:
-          value === 'ALL'
-            ? this.ofMode().length
-            : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
-      }))
-      .filter(
-        option =>
-          !historyMissing ||
-          !HISTORY_GROUPS.has(option.value) ||
-          option.count > 0 ||
-          option.value === this.statusFilter(),
-      );
+    return (['ALL', ...AUCTION_STATUS_GROUPS] as const).map((value, index) => ({
+      value,
+      label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
+      count: this.statusTotals[index]()?.page.totalElements ?? 0,
+    }));
   });
 
   readonly modeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return MODES.map(value => ({
+    return MODES.map((value, index) => ({
       value,
       label: this.i18n.t(`marketplace.professor.auctions.modeFilter.${value}`),
-      count:
-        value === 'ALL'
-          ? this.auctions().length
-          : this.auctions().filter(auction => auction.mode === value).length,
+      count: this.modeTotals[index].hasValue()
+        ? (this.modeTotals[index].value()?.page.totalElements ?? 0)
+        : 0,
     }));
   });
 
@@ -520,38 +573,64 @@ export class AuctionsManagePageComponent {
     () => Number(this.statusFilter() !== 'ALL') + Number(this.modeFilter() !== 'ALL'),
   );
 
-  readonly displayed = computed((): AuctionCardView[] => {
+  /** The auctions of the page the server answered. */
+  readonly pageItems = computed((): AuctionCardView[] => {
     this.i18n.lang();
-    const status = this.statusFilter();
-    const query = searchable(this.searchQuery());
-    return this.ofMode()
-      .filter(
-        auction =>
-          (status === 'ALL' || auctionStatusGroup(auction.status) === status) &&
-          (!query || searchable(auction.lot?.name).includes(query)),
-      )
-      .map(auction => toAuctionCardView(this.i18n, auction));
+    return (this.loaded()?.content ?? []).map(auction =>
+      toAuctionCardView(this.i18n, this.format, auction),
+    );
   });
 
-  readonly requestedPage = linkedSignal({
-    source: () =>
-      `${this.statusFilter()}|${this.modeFilter()}|${this.searchQuery()}|${this.sort()}`,
-    computation: () => 0,
+  /** The page and filters of the last poll. A user query, command or retry starts a new baseline. */
+  private readonly listQuery = computed(() =>
+    JSON.stringify([this.filtersKey(), this.requestedPage()]),
+  );
+  private polledQuery: string | null = null;
+
+  /**
+   * What a background read may change in a card or row: its best bid and its status. Compared by
+   * auction, so another page, filter or sort never flashes; a command's own result does not either.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: this.listQuery,
+    fromBackground: () => {
+      const polled = this.polledQuery === this.listQuery();
+      this.polledQuery = null;
+      return polled;
+    },
+    snapshot: () => {
+      if (this.list.status() !== 'resolved') return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of untracked(this.pageItems)) {
+        values.set(`${auction.id}:bid`, auction.bidAmount ?? auction.bidText);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
   });
 
-  readonly page = computed(() => {
-    const last = Math.max(0, Math.ceil(this.displayed().length / PAGE_SIZE) - 1);
-    return Math.min(this.requestedPage(), last);
-  });
+  constructor() {
+    clampToLastPage(
+      this.requestedPage,
+      () => (this.list.hasValue() ? this.list.value()?.page.totalElements : undefined),
+      () => this.pageSize(),
+    );
 
-  readonly pageItems = computed(() => {
-    const start = this.page() * PAGE_SIZE;
-    return this.displayed().slice(start, start + PAGE_SIZE);
-  });
+    // Auctions get bids, open on schedule and end while the professor looks at the list: it and
+    // its totals are read again in the background. A tick is skipped while a read runs, while a
+    // command runs or while a dialog about one auction is open, so the list never shifts under it.
+    pollEvery(() => this.reloadInBackground(), {
+      intervalMs: AUCTION_LIST_POLL_MS,
+      isBusy: () =>
+        this.target() !== null ||
+        this.busyId() !== null ||
+        [this.list, ...this.statusTotalRequests, ...this.modeTotals].some(r => r.isLoading()),
+    });
+  }
 
   readonly countLabel = computed(() => {
     this.i18n.lang();
-    const count = this.displayed().length;
+    const count = this.total();
     return count === 1
       ? this.i18n.t('marketplace.professor.auctions.countOne')
       : this.i18n.t('marketplace.professor.auctions.countMany', { count });
@@ -586,9 +665,26 @@ export class AuctionsManagePageComponent {
     source: this.scheduleOpen,
     computation: () => localDateTimeValue(new Date()),
   });
+  protected readonly scheduleMinuteStep = SCHEDULE_MINUTE_STEP;
+
+  /**
+   * Opening the dialog suggests: today, `SCHEDULE_LEAD_MINUTES` ahead and on the next time option,
+   * never before `minStart`. The professor only moves what differs.
+   */
+  private suggestedScheduleAt(): string {
+    const lead = new Date(Date.now() + SCHEDULE_LEAD_MINUTES * 60_000);
+    const suggested = nowDateTimeValue(lead, SCHEDULE_MINUTE_STEP);
+    const min = this.minStart();
+    return suggested < min ? min : suggested;
+  }
 
   detailLink(id: string): readonly unknown[] {
     return this.link(this.courseId(), 'auctions', id);
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {
@@ -612,10 +708,22 @@ export class AuctionsManagePageComponent {
     this.modeFilter.set('ALL');
   }
 
+  /** Reads the list and its totals again after something the professor did (a command, a retry). */
   reloadAll(): void {
-    this.open.reload();
-    this.drafts.reload();
-    this.history.reload();
+    this.polledQuery = null;
+    this.reloadLists();
+  }
+
+  /** One tick of the poll: what it changes was done by someone else and flashes. */
+  private reloadInBackground(): void {
+    this.polledQuery = this.listQuery();
+    this.reloadLists();
+  }
+
+  private reloadLists(): void {
+    this.list.reload();
+    this.statusTotalRequests.forEach(total => total.reload());
+    this.modeTotals.forEach(total => total.reload());
   }
 
   onAction(auction: AuctionCardView, action: AuctionAction): void {
@@ -626,10 +734,11 @@ export class AuctionsManagePageComponent {
         this.openNowOpen.set(true);
         break;
       case 'schedule':
-        this.scheduleAt.set('');
         this.scheduleTried.set(false);
         this.scheduleFailure.set(null);
         this.scheduleOpen.set(true);
+        // Read after opening, so `minStart` is already the one of this open.
+        this.scheduleAt.set(this.suggestedScheduleAt());
         break;
       case 'cancel':
         this.cancelOpen.set(true);
@@ -684,7 +793,7 @@ export class AuctionsManagePageComponent {
         ),
       () =>
         this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(start),
+          date: formatAuctionDateTime(start, this.format),
         }),
       () => this.scheduleOpen.set(false),
       message => this.scheduleFailure.set(message),
@@ -715,7 +824,9 @@ export class AuctionsManagePageComponent {
     if (!auction || this.readOnly() || this.busyId() !== null) return;
     this.busyId.set(auction.id);
     command(this.courseId(), auction).subscribe({
-      next: () => {
+      next: updated => {
+        if (updated.status === 'OPEN' || updated.status === 'SCHEDULED')
+          this.celebration.play(auction.id);
         this.busyId.set(null);
         this.target.set(null);
         done();

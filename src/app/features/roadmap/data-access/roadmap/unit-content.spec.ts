@@ -13,13 +13,18 @@ import type {
   Section,
 } from './roadmap.models';
 import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
   contentNodeIdsOf,
+  effectiveAvailabilityWindowOf,
   isUnitLocked,
   loadUnitContent,
+  loadUnitContentFromRoadmap,
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
+  visibleRuleNamesOf,
   type UnitNodeEntry,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID, roadmapSeed } from '../mocks/seed';
@@ -59,6 +64,18 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(isUnitLocked(unitNodeEntriesOf(section, progress, unit.nodes))).toBe(false);
   });
 
+  it('loads node details from an existing roadmap without reading that roadmap again', async () => {
+    const section = seed.sections[0];
+    const getRoadmap = vi.spyOn(adapter, 'getRoadmap');
+
+    const unit = await firstValueFrom(
+      loadUnitContentFromRoadmap(adapter, seed, COURSE_SEED_ID, section.id),
+    );
+
+    expect(unit.unitId).toBe(section.id);
+    expect(getRoadmap).not.toHaveBeenCalled();
+  });
+
   it('lists a node as read once the student marked it', async () => {
     const section = seed.sections[0];
     const [nodeId] = contentNodeIdsOf(section);
@@ -83,6 +100,63 @@ describe('unit content (HU-05, T-05.4)', () => {
     const entries = unitNodeEntriesOf(section, progress, unit.nodes);
     expect(entries.every(entry => entry.status === 'locked')).toBe(true);
     expect(isUnitLocked(entries)).toBe(true);
+  });
+
+  it('reveals only a locked recovery challenge name so the student can recognize it', async () => {
+    const section = seed.sections[0];
+    const activity = section.activities.find(item => item.type === 'practical-challenge')!;
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const recoverySection: Section = {
+      ...section,
+      activities: [
+        {
+          ...activity,
+          name: 'Rescate de emergencia',
+          livesPolicy: 'RECOVERY',
+        },
+      ],
+    };
+    const lockedProgress: Progress = {
+      ...progress,
+      nodes: [
+        {
+          nodeId: activity.id,
+          status: 'locked',
+          blockReason: 'lives_available',
+        },
+      ],
+    };
+
+    expect(unitNodeEntriesOf(recoverySection, lockedProgress, [])[0]).toEqual(
+      expect.objectContaining({
+        title: 'Rescate de emergencia',
+        livesPolicy: 'RECOVERY',
+        status: 'locked',
+      }),
+    );
+  });
+
+  it('leaves out the nodes the teacher switched off or whose challenge was archived', async () => {
+    const section = seed.sections[0];
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const before = unitNodeEntriesOf(section, progress, []).map(entry => entry.id);
+    const [off, archived, kept] = before;
+    expect(kept).toBeDefined();
+
+    const edited: Section = {
+      ...section,
+      activities: section.activities.map(activity => {
+        if (activity.id === off) return { ...activity, available: false };
+        if (activity.id === archived) return { ...activity, challengeUnavailable: true };
+        return activity;
+      }),
+    };
+    const after = unitNodeEntriesOf(edited, progress, []).map(entry => entry.id);
+
+    expect(after).not.toContain(off);
+    expect(after).not.toContain(archived);
+    expect(after).toContain(kept);
+    expect(after).toHaveLength(before.length - 2);
   });
 
   it('fails with 404 when the unit is not in the roadmap', async () => {
@@ -240,6 +314,81 @@ describe('visibleNodeNamesOf (T-59.3)', () => {
 
     expect(names.size).toBe(0);
     expect(visibleNodeNamesOf(sections, undefined).size).toBe(0);
+  });
+});
+
+describe('visibleRuleNamesOf (issue #2733)', () => {
+  const section = (id: string, name: string, extra: Partial<Section> = {}): Section => ({
+    id,
+    name,
+    xpThreshold: 0,
+    order: 1,
+    activities: [],
+    ...extra,
+  });
+
+  it('names unfinished units and nested subsections without requiring node progress', () => {
+    const nested = section('zone', 'Nested section');
+    const names = visibleRuleNamesOf(
+      [section('unit', 'Required unit', { subsections: [nested] })],
+      undefined,
+    );
+    expect([...names]).toEqual([
+      ['unit', 'Required unit'],
+      ['zone', 'Nested section'],
+    ]);
+  });
+
+  it('does not name explicitly hidden sections or any descendant of a hidden parent', () => {
+    const names = visibleRuleNamesOf(
+      [
+        section('hidden', 'Secret unit', {
+          visible: false,
+          subsections: [section('child', 'Secret child')],
+        }),
+        section('open', 'Visible unit', {
+          subsections: [section('hidden-zone', 'Secret zone', { visible: false })],
+        }),
+      ],
+      undefined,
+    );
+    expect([...names]).toEqual([['open', 'Visible unit']]);
+  });
+
+  it('keeps visible node names and does not expose locked or hidden node titles', () => {
+    const activities = ['done', 'locked', 'hidden'].map(
+      id => ({ id, name: id + ' title', type: 'theory', isMandatory: true }) as Activity,
+    );
+    const progress: Progress = {
+      studentId: 's',
+      courseCohortId: 'c',
+      xpTotal: 0,
+      currentLives: 3,
+      currentStreak: 0,
+      maxStreak: 0,
+      nodes: [
+        { nodeId: 'done', status: 'completed' },
+        { nodeId: 'locked', status: 'locked' },
+        { nodeId: 'hidden', status: 'enabled', hidden: true },
+      ],
+    };
+    const names = visibleRuleNamesOf([section('unit', 'Unit', { activities })], progress);
+    expect(names.get('done')).toBe('done title');
+    expect(names.has('locked')).toBe(false);
+    expect(names.has('hidden')).toBe(false);
+    expect(names.get('unit')).toBe('Unit');
+  });
+
+  it('omits unnamed sections and never substitutes their identifiers as labels', () => {
+    expect(visibleRuleNamesOf([section('opaque-id', '  ')], undefined).size).toBe(0);
+  });
+
+  it('does not retain names when the selected roadmap changes', () => {
+    const first = visibleRuleNamesOf([section('a', 'First course unit')], undefined);
+    const second = visibleRuleNamesOf([section('b', 'Second course unit')], undefined);
+    expect(first.get('a')).toBe('First course unit');
+    expect(second.has('a')).toBe(false);
+    expect(second.get('b')).toBe('Second course unit');
   });
 });
 
@@ -503,5 +652,129 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     await firstValueFrom(loadUnitContent(adapter, COURSE_SEED_ID, section.id, 'g-2'));
 
     expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2', { quiet: true });
+  });
+});
+
+describe('availabilityNoticeOf', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  const hours = (n: number): string => new Date(now + n * 3_600_000).toISOString();
+  const format = {
+    translate: (key: string): string => key.replace('unitNodeList.availability.', ''),
+    dateTime: (value: string): string => value,
+    date: (value: string): string => value,
+  };
+
+  it('says nothing without a window', () => {
+    expect(availabilityNoticeOf({}, format, now)).toBeUndefined();
+  });
+
+  it('describes a window that has not opened yet', () => {
+    expect(availabilityNoticeOf({ availableFrom: hours(5) }, format, now)).toMatchObject({
+      state: 'scheduled',
+      label: 'availableFrom',
+      shortLabel: 'short.availableFrom',
+      tone: 'neutral',
+    });
+  });
+
+  it('raises the tone only as the closing instant approaches', () => {
+    const toneAt = (h: number): string | undefined =>
+      availabilityNoticeOf({ availableUntil: hours(h) }, format, now)?.tone;
+    expect(toneAt(200)).toBe('neutral');
+    expect(toneAt(48)).toBe('gold');
+    expect(toneAt(10)).toBe('danger');
+  });
+
+  it('describes a window that already closed', () => {
+    expect(availabilityNoticeOf({ availableUntil: hours(-1) }, format, now)).toMatchObject({
+      state: 'expired',
+      shortLabel: 'short.expired',
+      icon: 'clock',
+    });
+  });
+});
+
+describe('effectiveAvailabilityWindowOf', () => {
+  interface Bounds {
+    availableFrom?: string;
+    availableUntil?: string;
+  }
+  const windowOf = (unit: Bounds, node: Bounds): Bounds =>
+    effectiveAvailabilityWindowOf(unit as Section, node as Activity);
+
+  it('opens at the later of the unit and the node', () => {
+    const window = windowOf(
+      { availableFrom: '2026-11-01T00:00:00Z' },
+      { availableFrom: '2026-11-05T00:00:00Z' },
+    );
+    expect(window.availableFrom).toBe('2026-11-05T00:00:00Z');
+  });
+
+  it('closes at the earlier of the unit and the node', () => {
+    const window = windowOf(
+      { availableUntil: '2026-11-20T00:00:00Z' },
+      { availableUntil: '2026-11-10T00:00:00Z' },
+    );
+    expect(window.availableUntil).toBe('2026-11-10T00:00:00Z');
+  });
+
+  it('keeps the one bound that exists', () => {
+    expect(windowOf({ availableFrom: '2026-11-01T00:00:00Z' }, {})).toEqual({
+      availableFrom: '2026-11-01T00:00:00Z',
+    });
+    expect(windowOf({}, { availableUntil: '2026-11-10T00:00:00Z' })).toEqual({
+      availableUntil: '2026-11-10T00:00:00Z',
+    });
+  });
+
+  it('ignores a malformed date instead of letting it win', () => {
+    const window = windowOf(
+      { availableFrom: 'not-a-date', availableUntil: '2026-11-10T00:00:00Z' },
+      { availableFrom: '2026-11-05T00:00:00Z', availableUntil: 'also-bad' },
+    );
+    expect(window).toEqual({
+      availableFrom: '2026-11-05T00:00:00Z',
+      availableUntil: '2026-11-10T00:00:00Z',
+    });
+  });
+
+  it('is empty when neither has dates', () => {
+    expect(windowOf({}, {})).toEqual({});
+  });
+});
+
+describe('availabilityWindowStateOf', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  const at = (hoursFromNow: number, extraMs = 0): string =>
+    new Date(now + hoursFromNow * 3_600_000 + extraMs).toISOString();
+
+  it('treats exactly 72 hours left as expiring soon and one millisecond more as open', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(72) }, now)).toBe('expires-soon');
+    expect(availabilityWindowStateOf({ availableUntil: at(72, 1) }, now)).toBe('open');
+  });
+
+  it('treats exactly 24 hours left as the last hours and one millisecond more as expiring soon', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(24) }, now)).toBe('last-hours');
+    expect(availabilityWindowStateOf({ availableUntil: at(24, 1) }, now)).toBe('expires-soon');
+  });
+
+  it('is expired exactly at the closing instant', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(0) }, now)).toBe('expired');
+    expect(availabilityWindowStateOf({ availableUntil: at(0, 1) }, now)).toBe('last-hours');
+  });
+
+  it('is scheduled before the opening even when it also has a closing', () => {
+    expect(availabilityWindowStateOf({ availableFrom: at(5), availableUntil: at(200) }, now)).toBe(
+      'scheduled',
+    );
+  });
+
+  it('is open once it opened and nothing closes it', () => {
+    expect(availabilityWindowStateOf({ availableFrom: at(-5) }, now)).toBe('open');
+  });
+
+  it('says nothing for a malformed closing or no dates at all', () => {
+    expect(availabilityWindowStateOf({ availableUntil: 'not-a-date' }, now)).toBeUndefined();
+    expect(availabilityWindowStateOf({}, now)).toBeUndefined();
   });
 });

@@ -1,6 +1,8 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+import type { Observable } from 'rxjs';
+
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
@@ -10,6 +12,7 @@ import {
   AdminCreditPolicy,
 } from './admin-ai-credit.models';
 import { AI_CONSUMPTION_API_BASE } from './ai-consumption.service';
+import { AdminCourseBudgetSnapshot, AdminCourseCreditPool } from './admin-course-budget.models';
 
 /** Query parameters as the service names them (the case converter does not touch the query). */
 type QueryParams = Record<string, string>;
@@ -34,6 +37,36 @@ export function rangeParams(range: { from?: string; to?: string }): QueryParams 
 @Injectable({ providedIn: 'root' })
 export class AdminAiCreditsService {
   private readonly httpService = inject(HttpGenericService);
+
+  /** Current absolute USD total and its revision, independently of the usage period. */
+  budgetResource(course: () => string): HttpResourceRef<AdminCourseBudgetSnapshot | undefined> {
+    return this.httpService.resource<AdminCourseBudgetSnapshot>(() => {
+      const id = course();
+      return id
+        ? { url: `/llm/courses/${encodeURIComponent(id)}/ai-budget`, context: quietContext() }
+        : undefined;
+    });
+  }
+
+  /** Authoritative distributable credits; never derived from the student summary. */
+  poolResource(course: () => string): HttpResourceRef<AdminCourseCreditPool | undefined> {
+    return this.httpService.resource<AdminCourseCreditPool>(() => {
+      const id = course();
+      return id
+        ? {
+            url: courseCreditPoolPath(id),
+            context: quietContext(),
+          }
+        : undefined;
+    });
+  }
+
+  /** Fresh pool after a Market activation, to verify whether the server is allowing sales. */
+  readPool(cohortId: string): Observable<AdminCourseCreditPool> {
+    return this.httpService.get<AdminCourseCreditPool>(courseCreditPoolPath(cohortId), {
+      context: quietContext(),
+    });
+  }
 
   /**
    * Conversion policy, formula and rounding.
@@ -69,6 +102,10 @@ export class AdminAiCreditsService {
       );
     });
   }
+}
+
+function courseCreditPoolPath(cohortId: string): string {
+  return '/llm/courses/' + encodeURIComponent(cohortId) + '/ai-budget/credits';
 }
 
 /**

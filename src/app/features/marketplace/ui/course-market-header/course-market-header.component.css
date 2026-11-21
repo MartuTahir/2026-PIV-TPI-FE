@@ -43,16 +43,22 @@
   text-decoration: none;
 }
 
+.wallet-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+}
+
 .part {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* Reserved coins: muted, after a divider, so the available amount stays the headline. */
+/* Reserved coins chip; no leading divider when it is the sole part inside `.wallet`. */
 .reserved {
-  padding-left: var(--space-2);
-  border-left: var(--border-width) solid var(--border-subtle);
   color: var(--text-secondary);
   font-weight: 600;
 }
@@ -61,26 +67,31 @@
   border-color: var(--border-highlight);
 }
 
-.tpi-tabs {
-  justify-content: center;
-  margin-bottom: 0;
-}
-
 .navigation-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
 }
 
-.navigation-row .tpi-tabs {
+.navigation-row generic-nav-tabs {
   flex: 1;
   min-width: 0;
 }
 
+/* Its own line under the tabs: the purchase status comes and goes while buying, and beside the
+   tabs it squeezed them, so they jumped. Below them it never moves the tabs, and in the flow it
+   never covers the page. Empty (only the sr-only status), it takes no height; the projected
+   content brings its own top spacing. */
 .purchase-tracking {
-  margin-inline-start: auto;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */

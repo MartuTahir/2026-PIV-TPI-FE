@@ -1,3 +1,4 @@
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MyTermsHistoryPageResponse, TermsHistoryEvent } from '../../../../core/models/auth.model';
+import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
 import { TermsService } from '../../data-access/terms.service';
 import { MyTermsHistoryComponent } from './my-terms-history.component';
 
@@ -40,9 +42,15 @@ function eventsPage(events: TermsHistoryEvent[]): EventsPage {
   return { content: events, page: 0, size: 10, totalElements: events.length, totalPages: 1 };
 }
 
+/** The two counters the log listens to: the caller's own changes and the server's. */
+const ownChanges = signal(0);
+const serverChanges = signal(0);
+
 async function createFixture(
   resource: FakeResource<EventsPage>,
 ): Promise<ComponentFixture<MyTermsHistoryComponent>> {
+  ownChanges.set(0);
+  serverChanges.set(0);
   await TestBed.configureTestingModule({
     imports: [MyTermsHistoryComponent],
     providers: [
@@ -52,8 +60,10 @@ async function createFixture(
         useValue: {
           myHistoryResource: (): HttpResourceRef<EventsPage | undefined> =>
             resource as unknown as HttpResourceRef<EventsPage | undefined>,
+          ownAcceptanceChanges: ownChanges.asReadonly(),
         },
       },
+      { provide: TermsNoticeSyncService, useValue: { serverChanges: serverChanges.asReadonly() } },
     ],
   }).compileComponents();
   return TestBed.createComponent(MyTermsHistoryComponent);
@@ -74,7 +84,20 @@ describe('MyTermsHistoryComponent', () => {
   it('shows an empty state when the account never accepted or revoked anything', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
+    expect(elementOf(fixture).textContent).toContain('myTermsHistory.empty');
+    expect(elementOf(fixture).querySelector('.srow.stacked')).toBeNull();
+  });
+
+  it('puts the title on top and the events under it when there are events', async () => {
+    const fixture = await createFixture(
+      fakeResource({
+        value: eventsPage([
+          { versionCode: 'v1', eventType: 'ACCEPTED', occurredAt: '2025-01-01T00:00:00Z' },
+        ]),
+      }),
+    );
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked .events')).not.toBeNull();
   });
 
   it('lists ACCEPTED and REVOKED events with their version', async () => {
@@ -105,8 +128,8 @@ describe('MyTermsHistoryComponent', () => {
     );
     fixture.detectChanges();
 
-    const kinds = Array.from(elementOf(fixture).querySelectorAll('.kind')).map(node =>
-      node.textContent?.trim(),
+    const kinds = Array.from(elementOf(fixture).querySelectorAll('.event')).map(
+      node => node.textContent?.trim().split(' · ')[0],
     );
     expect(kinds).toEqual([
       'myTermsHistory.events.ACCEPTED',
@@ -123,7 +146,7 @@ describe('MyTermsHistoryComponent', () => {
   });
 
   it('hides the pager until there is more than a page, and counts the events meanwhile', async () => {
-    const events = Array.from({ length: 10 }, (_, i) => ({
+    const events = Array.from({ length: 20 }, (_, i) => ({
       versionCode: 'v1.0.' + i,
       eventType: 'ACCEPTED' as const,
       occurredAt: '2026-10-21T10:00:00Z',
@@ -153,13 +176,13 @@ describe('MyTermsHistoryComponent', () => {
   });
 
   it('shows the pager once the events do not fit on a page', async () => {
-    const events = Array.from({ length: 10 }, (_, i) => ({
+    const events = Array.from({ length: 20 }, (_, i) => ({
       versionCode: 'v1.0.' + i,
       eventType: 'ACCEPTED' as const,
       occurredAt: '2026-10-21T10:00:00Z',
     }));
     const fixture = await createFixture(
-      fakeResource({ value: { ...eventsPage(events), totalElements: 11, totalPages: 2 } }),
+      fakeResource({ value: { ...eventsPage(events), totalElements: 21, totalPages: 2 } }),
     );
     fixture.detectChanges();
 
@@ -167,11 +190,63 @@ describe('MyTermsHistoryComponent', () => {
     expect(elementOf(fixture).querySelector('.count')).toBeNull();
   });
 
-  it('lives inside its own collapsible section, like the other term histories', async () => {
+  it('is a row of the security tab, with its label and its help', async () => {
     const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
     fixture.detectChanges();
-    const disclosure = elementOf(fixture).querySelector('generic-disclosure');
-    expect(disclosure).toBeTruthy();
-    expect(disclosure?.querySelector('generic-empty-state')).toBeTruthy();
+    const row = elementOf(fixture).querySelector('.srow');
+    expect(row?.querySelector('.srow-label h3')?.textContent).toContain('myTermsHistory.title');
+    expect(row?.querySelector('app-help-hint')).toBeTruthy();
+  });
+
+  it('reads the log again after the caller accepts or withdraws, without a page reload', async () => {
+    const resource = fakeResource({ value: eventsPage([]) });
+    const fixture = await createFixture(resource);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(resource.reload).not.toHaveBeenCalled();
+
+    ownChanges.update(count => count + 1);
+    await fixture.whenStable();
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('takes a reader on a later page back to the first one, where the new entry lands', async () => {
+    const resource = fakeResource({ value: eventsPage([]) });
+    const fixture = await createFixture(resource);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = (fixture.componentInstance as unknown as { page: WritableSignal<number> }).page;
+    page.set(1);
+    await fixture.whenStable();
+
+    ownChanges.update(count => count + 1);
+    await fixture.whenStable();
+    expect(page()).toBe(0);
+    expect(resource.reload).not.toHaveBeenCalled();
+  });
+
+  it('reads the log again when the terms changed on the server behind the caller', async () => {
+    const resource = fakeResource({ value: eventsPage([]) });
+    const fixture = await createFixture(resource);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    serverChanges.update(count => count + 1);
+    await fixture.whenStable();
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the entries on screen while it reads them again', async () => {
+    const fixture = await createFixture(
+      fakeResource({
+        value: eventsPage([
+          { versionCode: 'v1.0.1', eventType: 'ACCEPTED', occurredAt: '2026-10-21T10:00:00Z' },
+        ]),
+        isLoading: true,
+      }),
+    );
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-spinner')).toBeNull();
+    expect(textOf(fixture)).toContain('v1.0.1');
   });
 });

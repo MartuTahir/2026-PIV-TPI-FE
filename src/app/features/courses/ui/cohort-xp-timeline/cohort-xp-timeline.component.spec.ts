@@ -248,6 +248,175 @@ describe('CohortXpTimelineComponent', () => {
     expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
   });
 
+  it('startOpen_opensTheSectionAndMountsTheChartWithoutAClick', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('startOpen', true);
+
+    // WHEN
+    show({ state: 'ready', timeline: timeline() });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    expect(isDisclosureOpen(el())).toBe(true);
+    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+  });
+
+  it('startOpen_leavesTheReaderFreeToCloseTheSectionAndKeepsTheChart', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('startOpen', true);
+    show({ state: 'ready', timeline: timeline() });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chart = el().querySelector('app-dashboard-accessible-chart');
+
+    // WHEN
+    await openSection();
+
+    // THEN
+    expect(isDisclosureOpen(el())).toBe(false);
+    expect(el().querySelector('app-dashboard-accessible-chart')).toBe(chart);
+  });
+
+  it('own_speaksToTheReaderInTheTitlePeriodAndCaption', async () => {
+    // GIVEN: the page also passes the name; the own texts never use it
+    fixture.componentRef.setInput('own', true);
+    fixture.componentRef.setInput('student', 'Ada Lovelace');
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+
+    // THEN
+    expect(el().querySelector('h2 .title-text')?.textContent).toContain('Tu XP por semana');
+    expect(text()).not.toContain('Ada Lovelace');
+    expect(text()).toContain('Últimas 2 semanas, hasta el 25 oct.');
+    expect(text()).not.toContain('alumno elegido');
+    const figure = el().querySelector('generic-chart, figure')?.outerHTML ?? '';
+    expect(figure).toContain('Tu XP por semana en las últimas 2 semanas');
+    expect(figure).not.toContain('XP generada por semana');
+  });
+
+  it('showFilters_rendersUnitAndTargetSelects_andEmitsChanges', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'ready', timeline: timeline() });
+
+    const emitted: { unit: string; target: string }[] = [];
+    fixture.componentInstance.filterRangeChange.subscribe(e => emitted.push(e));
+
+    // WHEN
+    await openSection();
+
+    // THEN: selects should be present in disclosureActions
+    const unitSelect = el().querySelector('.xp-filter-unit');
+    const targetSelect = el().querySelector('.xp-filter-target');
+    expect(unitSelect).not.toBeNull();
+    expect(targetSelect).not.toBeNull();
+
+    // WHEN: changing unit to month
+    (fixture.componentInstance as unknown as { onUnitChange: (u: string) => void }).onUnitChange(
+      'month',
+    );
+    fixture.detectChanges();
+
+    // THEN: should emit filterRangeChange with month unit
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].unit).toBe('month');
+    expect(fixture.componentInstance.periodUnit()).toBe('month');
+
+    // WHEN: changing target range
+    (
+      fixture.componentInstance as unknown as { onTargetChange: (t: string) => void }
+    ).onTargetChange('2');
+    fixture.detectChanges();
+
+    // THEN: should emit target change and caption should reflect the friendly label
+    expect(emitted.length).toBe(2);
+    expect(emitted[1]).toEqual({ unit: 'month', target: '2' });
+    expect(fixture.componentInstance.selectedTarget()).toBe('2');
+    const caption = (fixture.componentInstance as unknown as { caption: () => string }).caption();
+    expect(caption).toContain('Últimos 2 meses');
+  });
+
+  it('showFilters_whenYearSelected_switchesActiveChartTypeToLine', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    fixture.componentRef.setInput('chartType', 'bar-horizontal');
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    const instance = fixture.componentInstance as unknown as {
+      activeChartType: () => string;
+      onUnitChange: (u: string) => void;
+    };
+
+    // Default with week is bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+
+    // WHEN: changing unit to year
+    instance.onUnitChange('year');
+    fixture.detectChanges();
+
+    // THEN: activeChartType should switch to line
+    expect(instance.activeChartType()).toBe('line');
+
+    // WHEN: changing unit to month
+    instance.onUnitChange('month');
+    fixture.detectChanges();
+
+    // THEN: activeChartType switches back to bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+  });
+
+  it('showFilters_whenError_keepsFiltersVisibleInDisclosure', async () => {
+    // GIVEN: filters enabled, but request failed
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'error' });
+
+    // WHEN
+    await openSection();
+
+    // THEN: disclosure is still mounted and filters remain visible alongside the error
+    expect(el().querySelector('generic-disclosure')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-unit')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-target')).not.toBeNull();
+    expect(el().querySelector('app-error-state')).not.toBeNull();
+  });
+
+  it('own_noData_explainsItToTheReader', () => {
+    // GIVEN
+    fixture.componentRef.setInput('own', true);
+
+    // WHEN
+    show({ state: 'ready', timeline: timeline({ status: 'NO_DATA', points: [] }) });
+
+    // THEN
+    expect(summaryLine()).toBe('Todavía no hay XP en estas semanas');
+    expect(text()).toContain('Cuando sumes XP en el curso, la vas a ver acá semana a semana.');
+    expect(text()).not.toContain('Cuando los alumnos empiecen a sumar XP');
+  });
+
+  it('own_insufficientSample_keepsTheSharedExplanation', () => {
+    // GIVEN
+    fixture.componentRef.setInput('own', true);
+
+    // WHEN
+    show({
+      state: 'ready',
+      timeline: timeline({
+        status: 'INSUFFICIENT_SAMPLE',
+        points: [{ period: '2026-W43', xpTotal: null, activeStudents: null }],
+      }),
+    });
+
+    // THEN
+    expect(text()).toContain('Con pocos alumnos no se muestra la XP por semana');
+  });
+
   it('error_offersARetryThatAsksThePageToReadAgain', () => {
     // GIVEN
     show({ state: 'error' });

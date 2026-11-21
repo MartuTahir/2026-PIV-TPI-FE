@@ -7,6 +7,8 @@ import { vi } from 'vitest';
 import { AppearanceService, GenericPopover, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
+import type { Role } from '../../models/auth.model';
+import { TokenStoreService } from '../../services/token-store.service';
 import { HelpHintComponent } from './help-hint.component';
 import {
   HELP_MASCOT_SOURCE,
@@ -16,6 +18,7 @@ import {
   HelpTopic,
 } from './help-hint.models';
 import { HelpMascotStage } from './mascot/help-mascot-stage.service';
+import { StaffHintComponent } from './staff-hint.component';
 
 const DICTIONARY: Record<string, string> = {
   'core.helpHint.trigger': 'Ayuda: {{ topic }}',
@@ -27,6 +30,8 @@ const DICTIONARY: Record<string, string> = {
   'test.coins.s1': 'Primer paso.',
   'test.coins.s2': 'Segundo paso.',
   'test.coins.s3': 'Tercer paso.',
+  'test.coins.staff': 'Resumen para staff.',
+  'test.items.staff': 'Resumen de hasta {{ max }}.',
   'test.xp.title': 'XP',
   'test.xp.s1': 'Un solo paso.',
   'test.items.title': 'Hasta {{ max }} ítems',
@@ -38,6 +43,8 @@ const COINS: HelpTopic = {
   titleKey: 'test.coins.title',
   stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
 };
+
+const COINS_WITH_SUMMARY: HelpTopic = { ...COINS, staffKey: 'test.coins.staff' };
 
 const ITEMS: HelpTopic = {
   id: 'items',
@@ -60,6 +67,7 @@ describe('HelpHintComponent', () => {
     cheer: vi.fn<HelpMascotStage['cheer']>(),
     speak: vi.fn<HelpMascotStage['speak']>(),
     poke: vi.fn<HelpMascotStage['poke']>(),
+    preload: vi.fn<HelpMascotStage['preload']>(() => Promise.resolve()),
     /** True while a mascot is on stage; a real stage stays inactive when it could not draw one. */
     active: true,
   };
@@ -78,9 +86,11 @@ describe('HelpHintComponent', () => {
       topic?: HelpTopic;
       params?: Record<string, number>;
       mascot?: HelpMascot | null;
+      /** Roles of the session; none by default, like a page with nobody signed in. */
+      roles?: Role[];
     } = {},
   ): void {
-    const { topic = COINS, params, mascot = null } = options;
+    const { topic = COINS, params, mascot = null, roles = [] } = options;
     TestBed.configureTestingModule({
       providers: [
         provideFakeI18n(DICTIONARY),
@@ -89,6 +99,7 @@ describe('HelpHintComponent', () => {
           useValue: { mascot: signal(mascot), load: loadSpy },
         },
         { provide: HelpMascotStage, useValue: stage },
+        { provide: TokenStoreService, useValue: { roles: signal(roles) } },
       ],
     });
     fixture = TestBed.createComponent(HelpHintComponent);
@@ -612,7 +623,7 @@ describe('HelpHintComponent', () => {
     it('leaves room for it between the button and the pop', () => {
       create({ mascot: { kind: 'fox' } });
 
-      expect(gapOfPopover()).toBe(120);
+      expect(gapOfPopover()).toBe(160);
     });
 
     describe('distance between the button and the pop', () => {
@@ -646,7 +657,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('keeps it when only the other side has room, because the pop flips to it', async () => {
@@ -656,7 +667,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('does not push the pop away when there is no room on either side: it goes above or below', async () => {
@@ -698,7 +709,7 @@ describe('HelpHintComponent', () => {
         create({ mascot: { kind: 'fox' } });
         buttonAt(100, 124);
         await open();
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
 
         screenOf(500);
         window.dispatchEvent(new Event('resize'));
@@ -793,6 +804,84 @@ describe('HelpHintComponent', () => {
       expect(seconds).toBeLessThanOrEqual(2.4);
     });
 
+    describe('early load', () => {
+      const glyph = (): HTMLElement =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.glyph')!;
+
+      afterEach(() => {
+        Reflect.deleteProperty(window, 'requestIdleCallback');
+        Reflect.deleteProperty(window, 'cancelIdleCallback');
+      });
+
+      it('loads the mascot when the pointer reaches the "i"', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads the mascot when the "i" gets the focus', () => {
+        create({ mascot: { kind: 'chicken', variant: 'B' } });
+
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).toHaveBeenCalledWith('chicken', 'B');
+      });
+
+      it('asks the stage once, however many times the pointer or the focus come', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+      });
+
+      it('loads it by itself when the browser is idle, before anyone touches the "i"', () => {
+        Object.defineProperty(window, 'requestIdleCallback', {
+          configurable: true,
+          value: (callback: () => void): number => {
+            callback();
+            return 1;
+          },
+        });
+        Object.defineProperty(window, 'cancelIdleCallback', {
+          configurable: true,
+          value: (): void => undefined,
+        });
+
+        create({ mascot: { kind: 'fox' } });
+
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads nothing when there is no pet', () => {
+        create({ mascot: null });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).not.toHaveBeenCalled();
+      });
+
+      it('loads nothing when there is no room beside the pop for the mascot', () => {
+        const original = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+        try {
+          create({ mascot: { kind: 'fox' } });
+
+          glyph().dispatchEvent(new Event('pointerenter'));
+
+          expect(stage.preload).not.toHaveBeenCalled();
+        } finally {
+          Object.defineProperty(window, 'innerWidth', { value: original, configurable: true });
+        }
+      });
+    });
+
     describe('where it stands', () => {
       const rect = (left: number, width: number): DOMRect =>
         ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
@@ -806,21 +895,59 @@ describe('HelpHintComponent', () => {
       }
 
       it('stands between the button and the pop when the pop opens to the right', async () => {
+        // The column is 152 wide (92-244): the mascot takes 92-204, and 204-244 is left free.
         expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
-          left: 132,
-          top: 200,
+          left: 92,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
       });
 
       it('stands between them too when the pop flips to the left of the button', async () => {
+        // The column is 580-732: the free strip is next to the pop, so the mascot starts at 620.
         expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
-          left: 580,
-          top: 200,
+          left: 620,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
+      });
+
+      it('leaves a free strip between the mascot and the pop on either side', async () => {
+        const right = (await areaWith(rect(100, 24), rect(244, 360))) as {
+          left: number;
+          width: number;
+        };
+
+        expect(244 - (right.left + right.width)).toBe(40);
+      });
+
+      it('keeps its height with a tall pop, centred on it', async () => {
+        const tall = { ...rect(244, 360), top: 100, height: 400, bottom: 500 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), tall)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(190);
+      });
+
+      it('keeps the same height with a short pop, centred on it', async () => {
+        const short = { ...rect(244, 360), top: 100, height: 240, bottom: 340 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), short)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(110);
+      });
+
+      it('does not leave the screen when the pop is at the very top', async () => {
+        const atTop = { ...rect(244, 360), top: 0, height: 100, bottom: 100 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), atTop)) as { top: number; height: number };
+
+        expect(area.top).toBe(0);
+        expect(area.height).toBe(220);
       });
 
       it('has no place when the pop opens above or below the button', async () => {
@@ -836,7 +963,7 @@ describe('HelpHintComponent', () => {
       const box = (left: number, width: number): DOMRect =>
         ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
 
-      /** Opens the help with the pop to the right of the button: the mascot stands at x 132-244. */
+      /** Opens the help with the pop to the right of the button: the mascot stands at x 92-204. */
       async function openBesideTheButton(mascot: HelpMascot | null): Promise<void> {
         create({ mascot });
         await open();
@@ -984,18 +1111,198 @@ describe('HelpHintComponent', () => {
 
     expect([tooLong.id, valid.id, noSource.length]).toEqual(['a', 'a', 0]);
   });
-  it('draws the icon at 16 px by default and bigger when asked, inside the same touch target', () => {
+  it('draws the icon at 12 px by default and bigger when asked, inside the same touch target', () => {
     create();
     const icon = (): GenericStatusIcon =>
       fixture.debugElement.query(By.directive(GenericStatusIcon))
         .componentInstance as GenericStatusIcon;
-    expect(icon().size()).toBe(16);
+    const glyph = (): HTMLElement => trigger()!.querySelector<HTMLElement>('.glyph')!;
+    expect(icon().size()).toBe(12);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minWidth);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
 
     fixture.componentRef.setInput('iconSize', 20);
     fixture.detectChanges();
 
     expect(icon().size()).toBe(20);
     // The glyph wraps the icon and keeps the 24 x 24 px minimum target (help-hint.component.css).
-    expect(trigger()?.querySelector('.glyph generic-status-icon')).not.toBeNull();
+    expect(glyph().querySelector('generic-status-icon')).not.toBeNull();
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minWidth);
+    expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
+  });
+
+  describe('alignment of the pop', () => {
+    function popover(): GenericPopover {
+      return fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+    }
+
+    function placeButtonAt(top: number): void {
+      vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom: top + 24,
+        left: 100,
+        right: 124,
+        width: 24,
+        height: 24,
+        x: 100,
+        y: top,
+        toJSON: () => ({}),
+      });
+    }
+
+    it('grows downwards from a button in the upper part of the window', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.2);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('start');
+    });
+
+    it('grows upwards from a button in the lower part, so it does not flip above it', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.9);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('end');
+    });
+
+    it('measures again each time, because the button moves when the page scrolls', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.2);
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(popover().alignment()).toBe('start');
+
+      placeButtonAt(window.innerHeight * 0.8);
+      // pointerenter does not bubble: in a browser it reaches the host when the pointer enters it.
+      (fixture.nativeElement as HTMLElement).dispatchEvent(new Event('pointerenter'));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('end');
+    });
+
+    it('respects an alignment asked for by the screen', () => {
+      create();
+      fixture.componentRef.setInput('alignment', 'center');
+      placeButtonAt(window.innerHeight * 0.9);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('center');
+    });
+  });
+
+  describe('by role', () => {
+    function staffHint(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-staff-hint');
+    }
+
+    const staffCases: Role[][] = [['PROFESSOR'], ['GESTOR'], ['ADMIN'], ['STUDENT', 'PROFESSOR']];
+    for (const roles of staffCases) {
+      it(`shows the quiet tooltip, not the step-by-step help, to ${roles.join(' + ')}`, () => {
+        create({ roles });
+
+        expect(staffHint()).not.toBeNull();
+        expect(trigger()).toBeNull();
+        expect(fixture.debugElement.query(By.directive(GenericPopover))).toBeNull();
+      });
+    }
+
+    const studentCases: Role[][] = [['STUDENT'], []];
+    for (const roles of studentCases) {
+      it(`keeps the step-by-step help, with its mascot button, for ${roles.join(' + ') || 'nobody signed in'}`, () => {
+        create({ roles });
+
+        expect(staffHint()).toBeNull();
+        expect(trigger()).not.toBeNull();
+      });
+    }
+
+    it('gives the tooltip every step joined in one text, and the usual button name', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Primer paso. Segundo paso. Tercer paso.');
+      expect(staff.label()).toBe('Ayuda: Monedas');
+    });
+
+    it('keeps a topic of one step as it is', () => {
+      create({ roles: ['PROFESSOR'], topic: XP });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Un solo paso.');
+    });
+
+    it('opens the tooltip of staff on the side the screen asked for', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+      expect(staff.position()).toBe('right');
+
+      fixture.componentRef.setInput('placement', 'left');
+      fixture.detectChanges();
+
+      expect(staff.position()).toBe('left');
+    });
+
+    it('gives staff the short text of the topic when it has one, instead of the steps', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS_WITH_SUMMARY });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Resumen para staff.');
+    });
+
+    it('fills the params of the short text for staff', () => {
+      create({
+        roles: ['ADMIN'],
+        topic: { ...ITEMS, staffKey: 'test.items.staff' },
+        params: { max: 3 },
+      });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Resumen de hasta 3.');
+    });
+
+    it('ignores the short text for a student, who still goes through the steps', async () => {
+      create({ roles: ['STUDENT'], topic: COINS_WITH_SUMMARY });
+      await open();
+
+      expect(staffHint()).toBeNull();
+      expect(stepText()).toBe('Primer paso.');
+    });
+
+    it('follows the params of the topic in the tooltip text', () => {
+      create({ roles: ['ADMIN'], topic: ITEMS, params: { max: 3 } });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Se usan hasta 3.');
+    });
+
+    it('passes the icon size on, so staff and student see the same "i"', () => {
+      create({ roles: ['PROFESSOR'] });
+      fixture.componentRef.setInput('iconSize', 20);
+      fixture.detectChanges();
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.iconSize()).toBe(20);
+    });
+
+    it('does not ask for a mascot or put one on stage for staff', () => {
+      create({ roles: ['PROFESSOR'], mascot: { kind: 'fox' } });
+
+      expect(stage.show).not.toHaveBeenCalled();
+    });
   });
 });

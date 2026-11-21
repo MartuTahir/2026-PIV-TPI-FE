@@ -8,6 +8,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { GoogleLoginComponent } from './google-login.component';
 
@@ -72,13 +73,71 @@ describe('GoogleLoginComponent', () => {
     expect(fixture.debugElement.query(By.directive(GoogleButtonComponent))).toBeTruthy();
   });
 
-  it('a linked Google signs in and goes where a correct code would, never to the code screen', () => {
+  it('a trusted browser signs in and goes where a correct code would, without the code screen', () => {
     create();
     pick();
     expect(auth.loginWithGoogle).toHaveBeenCalledWith('token');
     expect(navigate).toHaveBeenCalledWith('/dashboard');
     expect(navigate).not.toHaveBeenCalledWith('/verify-code');
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('an untrusted browser is asked for the code on the same screen as after a password', () => {
+    create({ returnUrl: '/courses' });
+    auth.loginWithGoogle.mockReturnValue(
+      of({
+        challengeId: 'c-1',
+        maskedEmail: 'a***@utn.edu.ar',
+        channel: 'INSTITUTIONAL',
+        alternateAvailable: true,
+        secondFactor: 'EMAIL',
+        rememberDeviceAllowed: true,
+      }),
+    );
+    pick();
+
+    expect(TestBed.inject(LoginFlowState).pending()).toMatchObject({
+      challengeId: 'c-1',
+      maskedEmail: 'a***@utn.edu.ar',
+      channel: 'INSTITUTIONAL',
+      alternateAvailable: true,
+      secondFactor: 'EMAIL',
+      rememberDeviceAllowed: true,
+      returnUrl: '/courses',
+    });
+    expect(navigate).toHaveBeenCalledWith('/verify-code');
+    expect(navigate).not.toHaveBeenCalledWith('/courses');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('asks for the app code, not a mailed one, when the account has an authenticator app', () => {
+    create();
+    auth.loginWithGoogle.mockReturnValue(
+      of({
+        challengeId: 'c-2',
+        maskedEmail: null,
+        channel: null,
+        alternateAvailable: false,
+        secondFactor: 'TOTP',
+        rememberDeviceAllowed: false,
+      }),
+    );
+    pick();
+
+    expect(TestBed.inject(LoginFlowState).pending()).toMatchObject({
+      challengeId: 'c-2',
+      secondFactor: 'TOTP',
+      maskedEmail: null,
+    });
+    expect(navigate).toHaveBeenCalledWith('/verify-code');
+  });
+
+  it('does not leave a pending challenge behind when the sign-in fails', () => {
+    create();
+    auth.loginWithGoogle.mockReturnValue(throwError(() => problem('google-not-linked')));
+    pick();
+
+    expect(TestBed.inject(LoginFlowState).pending()).toBeNull();
   });
 
   it('goes back to the page the person was heading to', () => {
@@ -93,6 +152,16 @@ describe('GoogleLoginComponent', () => {
     pick();
     expect(toast.error).toHaveBeenCalledWith(
       'Entrá con tu correo institucional y vinculá Google desde el perfil',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says the account is suspended and does not enter', () => {
+    create();
+    auth.loginWithGoogle.mockReturnValue(throwError(() => problem('account-suspended', 403)));
+    pick();
+    expect(toast.error).toHaveBeenCalledWith(
+      'Tu cuenta está suspendida. Contactá a la administración de la plataforma para reactivarla.',
     );
     expect(navigate).not.toHaveBeenCalled();
   });

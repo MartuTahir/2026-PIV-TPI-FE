@@ -22,11 +22,20 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
-import { CourseCohortResponse } from '../../data-access/course-cohort.models';
+import {
+  CloneCourseCohortResult,
+  CourseCohortResponse,
+} from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { EnrollmentResponse, FinalAcademicStatusItem } from '../../data-access/enrollment.models';
+import type { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -52,6 +61,7 @@ class ExternalGroupsServiceStub {
 
 class CoursesServiceStub {
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortByIdProgressively = this.getCohortById;
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -60,8 +70,45 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
-  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
-    of({ id: 'cohort-2' }),
+  getValidatedEnrollments = vi.fn<(id: string) => Observable<EnrollmentResponse[]>>(() => of([]));
+  setFinalAcademicStatuses =
+    vi.fn<(id: string, items: FinalAcademicStatusItem[]) => Observable<EnrollmentResponse[]>>();
+  readonly rosterValue = signal<CohortRosterPageResponse | undefined>({
+    content: [],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1,
+  });
+  readonly rosterLoading = signal(false);
+  readonly rosterError = signal<unknown>(null);
+  getCohortRosterResource = vi.fn(
+    (): HttpResourceRef<CohortRosterPageResponse | undefined> =>
+      ({
+        value: this.rosterValue,
+        isLoading: this.rosterLoading,
+        error: this.rosterError,
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>,
+  );
+  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<CloneCourseCohortResult>>(
+    () =>
+      of({
+        id: 'cohort-2',
+        courseBaseId: 'base-1',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        cohort: {
+          id: 'cohort-2',
+          courseBaseId: 'base-1',
+          status: 'DRAFT',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        sectionIdMap: {},
+        materialIdMap: {},
+      }),
   );
   getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
     of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
@@ -108,6 +155,11 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let questionBank: {
+    fetchAll: ReturnType<typeof vi.fn>;
+    getItem: ReturnType<typeof vi.fn>;
+    createItem: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let routeCohortId: string | null = 'cohort-1';
@@ -168,6 +220,11 @@ describe('CohortSettingsPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    questionBank = {
+      fetchAll: vi.fn(() => of([])),
+      getItem: vi.fn(),
+      createItem: vi.fn(),
+    };
     service.getCohortById.mockReturnValue(of(cohort));
     routeCohortId = 'cohort-1';
     cohortList.reload.mockClear();
@@ -196,8 +253,23 @@ describe('CohortSettingsPageComponent', () => {
         { provide: ActivatedRoute, useValue: activatedRouteStub },
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
+        { provide: RoadmapDataPort, useValue: {} },
+        { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
+        { provide: TheoryBankService, useValue: questionBank },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            settingsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              error: (): null => null,
+              isLoading: (): boolean => false,
+              reload: vi.fn(),
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -220,6 +292,26 @@ describe('CohortSettingsPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-cohort-settings-form'),
     ).toBeTruthy();
+  });
+
+  it('sends casinoEnabled and applies the saved cohort', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, casinoEnabled: true }));
+
+    component.save({ casinoEnabled: true });
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      casinoEnabled: true,
+    });
+    expect(facade.cohort()?.casinoEnabled).toBe(true);
+  });
+
+  it('passes the saved casino flag to the form', () => {
+    facade.setCohort({ ...cohort, casinoEnabled: true });
+    fixture.detectChanges();
+
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+    expect(form.initialCasinoEnabled()).toBe(true);
   });
 
   describe('subject', () => {
@@ -513,11 +605,10 @@ describe('CohortSettingsPageComponent', () => {
     it('explains the pending check in the modal and keeps confirmation disabled', () => {
       // Even a cached approval must not allow confirmation while it is being refreshed.
       facade.setCohort({ ...draft, calibrationStatus: 'APPROVED' });
+      component.openConfirmation();
       const response = new Subject<CourseCohortDetail>();
       service.getCohortById.mockReturnValueOnce(response.asObservable());
-
-      openAnotherInstance();
-      component.openConfirmation();
+      facade.reload();
       fixture.detectChanges();
 
       const requirement = document.querySelector(
@@ -762,7 +853,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('El curso está archivado');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -772,7 +863,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('Tenés acceso de solo lectura');
+    expect(component.readOnlyReason()).toContain('Tenés acceso de solo lectura');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -1092,8 +1183,8 @@ describe('CohortSettingsPageComponent', () => {
     component.openConfirmation();
     fixture.detectChanges();
 
-    const question = [...document.querySelectorAll('generic-modal .modal-message')].find(node =>
-      node.textContent?.includes('querés activar'),
+    const question = [...document.querySelectorAll('[role="alertdialog"] .modal-message')].find(
+      node => node.textContent?.includes('querés activar'),
     );
     expect(question?.querySelector('strong')?.textContent?.trim()).toBe('Comisión 1');
   });
@@ -1325,6 +1416,96 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(true);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  describe('final academic status', () => {
+    const enrollment = (
+      id: string,
+      extra: Partial<EnrollmentResponse> = {},
+    ): EnrollmentResponse => ({
+      id,
+      courseCohortId: 'cohort-1',
+      studentId: `student-${id}`,
+      studentNumber: `4${id}`,
+      status: 'VALIDATED',
+      enrollmentType: 'INVITATION',
+      active: true,
+      createdAt: '2026-03-01T00:00:00Z',
+      ...extra,
+    });
+
+    function summary(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('app-final-status-summary');
+    }
+
+    function rerender(rows: EnrollmentResponse[]): void {
+      service.getValidatedEnrollments.mockReturnValue(of(rows));
+      fixture.destroy();
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('says how many students lack it and links to the grades page, without a form', () => {
+      rerender([enrollment('a'), enrollment('b', { finalAcademicStatus: 'REGULAR' })]);
+
+      expect(service.getValidatedEnrollments).toHaveBeenCalledWith('cohort-1');
+      expect(summary()?.textContent).toContain('falta 1 de 2 alumnos');
+      const link = summary()?.querySelector('a');
+      expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades?finalStatus=open');
+      // The status is set in Calificaciones: no selector lives in the settings page.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-cohort-final-status-card'),
+      ).toBeNull();
+    });
+
+    it('is not shown, nor read, without write access', () => {
+      service.getValidatedEnrollments.mockClear();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(summary()).toBeNull();
+      expect(service.getValidatedEnrollments).not.toHaveBeenCalled();
+    });
+
+    it('marks the archive refusal for missing final statuses and leads to the grades panel', () => {
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'MISSING_FINAL_ACADEMIC_STATUS' },
+            }),
+        ),
+      );
+      component.isArchiveConfirmationOpen.set(true);
+
+      component.archiveCohort();
+      expect(component.archiveMissingFinalStatus()).toBe(true);
+
+      component.openFinalStatus();
+
+      expect(component.isArchiveConfirmationOpen()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'grades'], {
+        queryParams: { finalStatus: 'open' },
+      });
+    });
+
+    it('does not offer that way for another refusal', () => {
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'PENDING_ENROLLMENTS' },
+            }),
+        ),
+      );
+
+      component.archiveCohort();
+
+      expect(component.archiveMissingFinalStatus()).toBe(false);
+    });
   });
 
   it('shows how many evaluations block the archive when the evaluator rejects it', () => {
@@ -1579,6 +1760,156 @@ describe('CohortSettingsPageComponent', () => {
       expect(component.cloneOptionsError()).toBe('');
       expect(text()).not.toContain(NOTICE);
       expect(component.isCloneModalOpen()).toBe(true);
+    });
+  });
+
+  describe('cohort cloning', () => {
+    it('copies a selected bank question before opening the cloned cohort', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+      questionBank.createItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(questionBank.fetchAll).toHaveBeenCalledWith({ cohortId: 'cohort-1' });
+      expect(questionBank.createItem).toHaveBeenCalledWith(
+        {
+          statement: 'Question seven',
+          type: 'TRUE_FALSE',
+          payload: {},
+          criterion: { correctValue: true },
+        },
+        'cohort-2',
+        false,
+      );
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+    });
+
+    it('opens the cloned cohort with a warning when a selected question cannot be copied', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: { name: 'Clonada', startDate: '2026-08-01', endDate: '2026-12-01' },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.isCloning()).toBe(false);
+    });
+
+    it('clones without roadmap inheritance and opens the new cohort', () => {
+      const payload = {
+        name: 'Clonada',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        inheritSections: false,
+      };
+
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload });
+
+      expect(service.cloneCourseCohort).toHaveBeenCalledWith('cohort-1', payload);
+      expect(component.isCloneModalOpen()).toBe(false);
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(cohortList.reload).toHaveBeenCalled();
+      expect(toastMessages().join(' ')).toContain('Curso clonado');
+    });
+
+    it('shows the clone request failure and clears the submitting state', () => {
+      component.isCloneModalOpen.set(true);
+      service.cloneCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: false,
+        },
+      });
+
+      expect(component.cloneError()).not.toBe('');
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('saves the origin roadmap before cloning and syncs the new cohort sections', () => {
+      const roadmap = TestBed.inject(RoadmapDataPort) as unknown as {
+        getRoadmap: (id: string) => Observable<{
+          courseCohortId: string;
+          name: string;
+          sections: [];
+          connections: [];
+        }>;
+        syncSections: (id: string) => Observable<unknown>;
+      };
+      const snapshot = {
+        courseCohortId: 'cohort-1',
+        name: 'Origin',
+        sections: [] as [],
+        connections: [] as [],
+      };
+      const getRoadmap = vi.fn(() => of(snapshot));
+      const syncSections = vi.fn(() => of(snapshot));
+      roadmap.getRoadmap = getRoadmap;
+      roadmap.syncSections = syncSections;
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: true,
+        },
+      });
+
+      expect(getRoadmap).toHaveBeenCalledWith('cohort-1');
+      expect(syncSections).toHaveBeenCalledWith('cohort-2');
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
     });
   });
 

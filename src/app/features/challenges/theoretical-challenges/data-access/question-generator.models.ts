@@ -147,6 +147,31 @@ export interface GenerationDocumentReference {
   pageTo?: number;
 }
 
+/** The shape asked for one multiple choice question. */
+export interface ChoiceConfig {
+  /** 2 to 6 options. */
+  options: number;
+  /** How many of them are right: at least one, and fewer than the options. */
+  correct: number;
+}
+
+/** The exact questions of one type, by difficulty. */
+export interface GenerationTypeDistribution {
+  type: GeneratedQuestionType;
+  easy: number;
+  medium: number;
+  hard: number;
+  /** `MULTIPLE_CHOICE` only: one shape per question, in order of difficulty. */
+  choices?: ChoiceConfig[];
+}
+
+/** The last version of the draft of a request, without its questions. Only in the list (E2). */
+export interface GenerationDraftSummary {
+  version: number;
+  status: DraftStatus;
+  counts: DraftCounts;
+}
+
 /** Body of `POST …/generation-requests` (E1). */
 export interface GenerationRequestPayload {
   /** Tema 04 always asks for theory questions. */
@@ -157,6 +182,8 @@ export interface GenerationRequestPayload {
   typePercent: TypePercent;
   /** Wire: `difficulty_percent`. */
   difficultyPercent: DifficultyPercent;
+  /** The exact questions by type and difficulty; the service prefers it to the percents. */
+  distribution?: GenerationTypeDistribution[];
   /** 1 to 5 documents, without repeats. */
   documents: GenerationDocumentReference[];
   /** Wire: `focus_topic`. Optional, up to 200 characters. */
@@ -196,6 +223,8 @@ export interface GenerationRequest {
    * does not return it yet; then the request cannot be repeated from the front.
    */
   parameters?: GenerationRequestParameters;
+  /** Only in the list, and only once the request has a draft. */
+  draft?: GenerationDraftSummary;
 }
 
 /** Body of `GET …/generation-requests` (E2): the professor's own requests, newest first. */
@@ -321,10 +350,12 @@ export interface DraftQuestion {
   type: GeneratedQuestionType;
   difficulty: GeneratedQuestionDifficulty;
   statement: string;
-  /** `MULTIPLE_CHOICE`: four options. */
+  /** `MULTIPLE_CHOICE`: the options, four unless the request asked for another shape. */
   options?: string[];
-  /** Wire: `correct_option_index`. `MULTIPLE_CHOICE`: index from 0. */
+  /** Wire: `correct_option_index`. `MULTIPLE_CHOICE` with one right option: index from 0. */
   correctOptionIndex?: number;
+  /** Wire: `correct_option_indexes`. `MULTIPLE_CHOICE` with several right options. */
+  correctOptionIndexes?: number[];
   /** Wire: `correct_answer`. `TRUE_FALSE`. */
   correctAnswer?: boolean;
   /** Wire: `expected_answer`. `SHORT_ANSWER` (one word) and `OPEN_ANSWER` (guide answer). */
@@ -386,6 +417,8 @@ export interface DraftQuestionEdit {
   options?: string[];
   /** Wire: `correct_option_index`. */
   correctOptionIndex?: number;
+  /** Wire: `correct_option_indexes`. */
+  correctOptionIndexes?: number[];
   /** Wire: `correct_answer`. */
   correctAnswer?: boolean;
   /** Wire: `expected_answer`. */

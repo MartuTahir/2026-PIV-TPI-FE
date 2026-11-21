@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
+import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   ChallengeType,
@@ -18,6 +21,9 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptPreparingPageComponent } from './attempt-preparing-page.component';
+
+const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
+const INSTALL = "curl -fsSL 'https://x.test/install-vm.sh' | sh";
 
 const CHALLENGE: PracticalChallengeDetail = {
   id: 'chal-1',
@@ -33,13 +39,19 @@ const CHALLENGE: PracticalChallengeDetail = {
 describe('AttemptPreparingPageComponent', () => {
   let fixture: ComponentFixture<AttemptPreparingPageComponent>;
   let handoff: PracticalLaunchHandoff;
+  let enableInstallCommand: ReturnType<typeof vi.fn<() => void>>;
   let navigate: MockInstance<Router['navigate']>;
   const isDesktop = signal(true);
   let requested: () => string | undefined;
   let challenge: PracticalChallengeDetail;
+  const detailLoading = signal(false);
+  let queryParams: Record<string, string>;
 
   beforeEach(() => {
+    enableInstallCommand = vi.fn<() => void>();
     isDesktop.set(true);
+    detailLoading.set(false);
+    queryParams = { courseId: 'c-1', sectionId: 's-1' };
     challenge = CHALLENGE;
     TestBed.configureTestingModule({
       imports: [AttemptPreparingPageComponent],
@@ -52,8 +64,7 @@ describe('AttemptPreparingPageComponent', () => {
           useValue: {
             snapshot: {
               queryParamMap: {
-                get: (k: string): string | null =>
-                  ({ courseId: 'c-1', sectionId: 's-1' })[k] ?? null,
+                get: (k: string): string | null => queryParams[k] ?? null,
               },
             },
           },
@@ -64,15 +75,25 @@ describe('AttemptPreparingPageComponent', () => {
             challengeContextResource: (id: () => string | undefined): HttpResourceRef<unknown> => {
               requested = id;
               return {
-                hasValue: () => id() !== undefined,
+                hasValue: () => id() !== undefined && !detailLoading(),
                 value: () => (id() === undefined ? undefined : challenge),
-                isLoading: () => false,
+                isLoading: () => detailLoading(),
                 error: () => undefined,
               } as unknown as HttpResourceRef<unknown>;
             },
           },
         },
         { provide: ViewportService, useValue: { isDesktop } },
+        {
+          provide: PracticalInstallCommandService,
+          useValue: { enable: enableInstallCommand, command: signal<string | null>(INSTALL) },
+        },
+        {
+          provide: PracticalEnvironmentService,
+          useValue: {
+            environment: { hasValue: () => true, value: () => ({ imageRef: IMAGE }) },
+          },
+        },
       ],
     });
     handoff = TestBed.inject(PracticalLaunchHandoff);
@@ -90,23 +111,151 @@ describe('AttemptPreparingPageComponent', () => {
   const query = (selector: string): HTMLElement | null =>
     elementOf(fixture).querySelector(selector);
 
-  it('shows the preparing state with a status region and what does not need an attempt', () => {
+  /** Presses a button of the wizard by its test id, as the student does. */
+  function press(testId: string): void {
+    const host = query(`[data-testid="${testId}"]`);
+    (host?.tagName === 'BUTTON' ? host : host?.querySelector('button'))?.click();
+    fixture.detectChanges();
+  }
+
+  it('offers a link back to the unit that opened the challenge', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-back-link a')?.getAttribute('href')).toBe('/roadmap/play/c-1/s-1');
+    expect(query('app-page app-back-link')).not.toBeNull();
+  });
+
+  it('preserves the return URL query and fragment for the unit', () => {
+    queryParams['returnUrl'] = '/roadmap/play/c-1/s-1?view=map#challenge-42';
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-back-link a')?.getAttribute('href')).toBe(
+      '/roadmap/play/c-1/s-1?view=map#challenge-42',
+    );
+  });
+
+  it('keeps the wizard visible while the challenge type is loading', () => {
+    detailLoading.set(true);
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-launch-wizard')).not.toBeNull();
+    expect(query('generic-page-loading')).toBeNull();
+    expect(query('[data-testid="stage-computer"]')).not.toBeNull();
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    detailLoading.set(false);
+    fixture.detectChanges();
+    expect(query('app-launch-wizard')).not.toBeNull();
+    expect(query('[data-testid="preparing-inline"]')).toBeNull();
+  });
+
+  it('switches to the inline waiting state when the loaded type is solved in the browser', () => {
+    detailLoading.set(true);
+    challenge = { ...CHALLENGE, type: ChallengeType.BugHunting };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    expect(query('app-launch-wizard')).not.toBeNull();
+
+    detailLoading.set(false);
+    fixture.detectChanges();
+    expect(query('app-launch-wizard')).toBeNull();
+    expect(query('generic-page-loading')).not.toBeNull();
+  });
+
+  it('opens the wizard on the computer level: the statement was read on the introduction', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
     expect(query('h1')?.textContent).toContain('Suma de números pares');
-    expect(query('[data-testid="preparing-status"]')?.getAttribute('role')).toBe('status');
-    expect(textOf(fixture)).toContain('Estamos preparando tu intento');
-    expect(textOf(fixture)).toContain('Escribí sumaPares.');
+    expect(
+      elementOf(fixture).querySelectorAll('h1, [role="heading"][aria-level="1"]'),
+    ).toHaveLength(1);
+    expect(query('app-page')?.classList.contains('viewport')).toBe(true);
+    expect(query('[data-testid="stage-computer"]')).not.toBeNull();
     expect(textOf(fixture)).toContain('Java');
-    expect(query('[data-testid="preparing-command"]')).not.toBeNull();
     expect(query('[data-testid="preparing-retry"]')).toBeNull();
+
+    press('wizard-back');
+    expect(textOf(fixture)).toContain('Escribí sumaPares.');
+  });
+
+  it('waits for the attempt on the link level, in a status region', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    press('level-3');
+
+    const pending = query('[data-testid="link-pending"]');
+    expect(pending?.getAttribute('role')).toBe('status');
+    expect(pending?.textContent).toContain('Generando tu código');
+    expect(query('[data-testid="request-command"]')).toBeNull();
+  });
+
+  describe('download stage', () => {
+    function openDownload(platform: string): void {
+      vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(platform);
+      handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+      render();
+      press('wizard-next');
+    }
+
+    it('shows the installer command on macOS', () => {
+      openDownload('MacIntel');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(INSTALL);
+      expect(textOf(fixture)).not.toContain('todavía no está publicado');
+    });
+
+    it('reads the installer command only on macOS', () => {
+      openDownload('Win32');
+      expect(enableInstallCommand).not.toHaveBeenCalled();
+      fixture.destroy();
+
+      openDownload('MacIntel');
+      expect(enableInstallCommand).toHaveBeenCalled();
+    });
+
+    it('shows the docker pull on Windows', () => {
+      openDownload('Win32');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(`docker pull`);
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(IMAGE);
+    });
+
+    it('shows the docker pull on Linux', () => {
+      openDownload('Linux x86_64');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain('docker pull');
+    });
+
+    it('remembers the system picked here for the attempt screen', () => {
+      openDownload('Win32');
+      query('[data-testid="wizard-os"]')?.querySelectorAll('button')[1]?.click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(LaunchWizardProgressService).os('chal-1')).toBe('macos');
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(INSTALL);
+    });
+  });
+
+  it('goes on from the level the student was on before leaving the screen', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    press('wizard-next');
+    fixture.destroy();
+
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    expect(query('[data-testid="stage-download"]')).not.toBeNull();
   });
 
   it('renders the statement as Markdown for the algorithms type, whose statement is a README', () => {
     challenge = { ...CHALLENGE, statement: '# Plantilla\n\nUsá **Node 22**.' };
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
+    press('wizard-back');
 
     const statement = query('[data-testid="statement"]');
     expect(statement?.querySelector('h1')?.textContent).toBe('Plantilla');
@@ -121,6 +270,7 @@ describe('AttemptPreparingPageComponent', () => {
     };
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
+    press('wizard-back');
 
     const statement = query('[data-testid="statement"]');
     expect(statement?.querySelector('h1')).toBeNull();
@@ -134,7 +284,7 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(query('[data-testid="preparing-failure"]')?.textContent).toContain('todos tus intentos');
-    expect(query('[data-testid="preparing-status"]')).toBeNull();
+    expect(query('[data-testid="link-pending"]')).toBeNull();
 
     query('[data-testid="preparing-retry"]')?.click();
     expect(retry).toHaveBeenCalledTimes(1);
@@ -151,6 +301,29 @@ describe('AttemptPreparingPageComponent', () => {
     expect(query('[data-testid="preparing-retry"]')).not.toBeNull();
   });
 
+  it('shows an unavailable challenge without a waiting promise and with a secondary retry', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail(
+      'Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique.',
+      false,
+      true,
+    );
+    render();
+
+    expect(query('[data-testid="preparing-failure"]')?.textContent).not.toMatch(/minuto/i);
+    const retry = query('[data-testid="preparing-retry"]');
+    expect(retry?.querySelector('.tpi-btn-secondary')).not.toBeNull();
+    expect(retry?.querySelector('.tpi-btn-primary')).toBeNull();
+  });
+
+  it('keeps the retry primary for an ordinary refusal', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail('Ya usaste todos tus intentos');
+    render();
+
+    expect(query('[data-testid="preparing-retry"] .tpi-btn-primary')).not.toBeNull();
+  });
+
   it('offers no Git link for any other refusal, nor after a retry', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     handoff.fail('Ya usaste todos tus intentos');
@@ -162,23 +335,10 @@ describe('AttemptPreparingPageComponent', () => {
     expect(handoff.progress()?.gitLinkRequired).toBe(false);
   });
 
-  it('leads back to the unit and to the courses through the trail', () => {
+  it('keeps the help at hand while the attempt is being prepared', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
-    const crumbs = Array.from(
-      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-breadcrumb button'),
-    );
-
-    crumbs.find(crumb => crumb.textContent?.includes('Unidad del roadmap'))?.click();
-    crumbs.find(crumb => crumb.textContent?.includes('Mis cursos'))?.click();
-
-    expect(navigate).toHaveBeenNthCalledWith(1, ['/roadmap/play', 'c-1', 's-1']);
-    expect(navigate).toHaveBeenNthCalledWith(2, ['/courses']);
-  });
-
-  it('keeps the help next to the command that is being prepared', () => {
-    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
-    render();
+    press('wizard-help');
 
     expect(textOf(fixture)).toContain('Si la terminal muestra un error');
     expect(query('app-launch-help [data-testid="pair-code-pending"]')).not.toBeNull();
@@ -199,7 +359,11 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(textOf(fixture)).toContain('No se pudo abrir el intento');
-    expect(query('[data-testid="preparing-status"]')).toBeNull();
+    expect(
+      elementOf(fixture).querySelectorAll('h1, [role="heading"][aria-level="1"]'),
+    ).toHaveLength(1);
+    expect(query('app-page')?.classList.contains('viewport')).toBe(false);
+    expect(query('[data-testid="link-pending"]')).toBeNull();
     expect(requested()).toBeUndefined();
   });
 
@@ -207,7 +371,7 @@ describe('AttemptPreparingPageComponent', () => {
     handoff.begin('other', { retry: vi.fn(), leave: vi.fn() });
     render('chal-1');
 
-    expect(query('[data-testid="preparing-status"]')).toBeNull();
+    expect(query('[data-testid="link-pending"]')).toBeNull();
   });
 
   it('shows the desktop-only notice on a phone', () => {
@@ -225,7 +389,7 @@ describe('AttemptPreparingPageComponent', () => {
 
     expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
     expect(query('[data-testid="preparing-command"]')).toBeNull();
-    expect(query('app-launch-flow')).toBeNull();
+    expect(query('app-launch-wizard')).toBeNull();
     expect(textOf(fixture)).not.toContain('app de escritorio');
   });
 
@@ -251,12 +415,13 @@ describe('AttemptPreparingPageComponent', () => {
     it('goes failed -> retry -> preparing again, and fails again with the new reason', () => {
       const retry = vi.fn(() => handoff.resume());
       handoff.begin('chal-1', { retry, leave: vi.fn() });
+      TestBed.inject(LaunchWizardProgressService).save('chal-1', 3);
       render();
-      expect(query('[data-testid="preparing-status"]')).not.toBeNull();
+      expect(query('[data-testid="link-pending"]')).not.toBeNull();
 
       handoff.fail('No te quedan intentos disponibles para este desafío.');
       fixture.detectChanges();
-      expect(query('[data-testid="preparing-status"]')).toBeNull();
+      expect(query('[data-testid="link-pending"]')).toBeNull();
       expect(query('[data-testid="preparing-failure"]')?.textContent).toContain('No te quedan');
 
       query('[data-testid="preparing-retry"]')?.click();
@@ -265,7 +430,7 @@ describe('AttemptPreparingPageComponent', () => {
       expect(retry).toHaveBeenCalledTimes(1);
       expect(query('[data-testid="preparing-failure"]')).toBeNull();
       expect(query('[data-testid="preparing-retry"]')).toBeNull();
-      expect(query('[data-testid="preparing-status"]')).not.toBeNull();
+      expect(query('[data-testid="link-pending"]')).not.toBeNull();
 
       handoff.fail('El servicio de desafíos no responde en este momento.');
       fixture.detectChanges();
@@ -275,8 +440,9 @@ describe('AttemptPreparingPageComponent', () => {
 
     it('announces the failure as an alert and moves focus to the retry only on that swap', () => {
       handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+      TestBed.inject(LaunchWizardProgressService).save('chal-1', 3);
       render();
-      expect(query('[data-testid="preparing-status"]')?.getAttribute('role')).toBe('status');
+      expect(query('[data-testid="link-pending"]')?.getAttribute('role')).toBe('status');
       expect(elementOf(fixture).contains(document.activeElement)).toBe(false);
 
       handoff.fail('No pudimos abrir el intento.');

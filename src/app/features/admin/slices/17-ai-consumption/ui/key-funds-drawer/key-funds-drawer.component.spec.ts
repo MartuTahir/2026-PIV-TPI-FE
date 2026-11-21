@@ -98,7 +98,90 @@ describe('KeyFundsDrawerComponent', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('Corregir saldo — Mi Groq');
     expect(text).toContain('Saldo actual de la key (USD)');
-    expect(text).toContain('el consumo se cuenta desde este momento');
+    // The explanation is not a line under the title: it opens from the (i) of the balance block.
+    expect(text).not.toContain('el consumo se cuenta desde este momento');
+    document.body
+      .querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')
+      ?.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('el consumo se cuenta desde este momento');
+  });
+
+  it('aKeyNeverLoaded_keepsTheExplanationAsSubtitleBecauseThereIsNoBalanceBlockForTheInfoButton', () => {
+    component.openFor({ ...KEY, funds: null }, 'TOP_UP');
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Suma un monto al saldo de la key');
+  });
+
+  it('theReasonGrowsWithTheText_noHandleNoScrollBar_andStopsAtTheLimit', async () => {
+    component.openFor(KEY, 'TOP_UP');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const area = document.body.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+    expect(area.getAttribute('rows')).toBe('3');
+    expect(getComputedStyle(area).resize).toBe('none');
+    // It grows (the directive hides the bar) and the 500 characters are its cap.
+    expect(area.style.overflowY).toBe('hidden');
+    expect(area.maxLength).toBe(500);
+  });
+
+  it('theSummaryShowsOnlyTheBalance_andTheRestIsInTheInfoButton', () => {
+    component.openFor(KEY, 'TOP_UP');
+    fixture.detectChanges();
+
+    const summary = document.body.querySelector('.current-summary')?.textContent ?? '';
+    expect(summary).toMatch(/Saldo aproximado: US\$\s?15,50/);
+    expect(summary).not.toContain('Cargado');
+    expect(summary).not.toContain('Consumido');
+
+    document.body
+      .querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')
+      ?.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toMatch(/Cargado: US\$\s?20,00/);
+    expect(document.body.textContent).toMatch(/Consumido desde la última corrección: US\$\s?4,50/);
+  });
+
+  it('whenAdding_previewsWhatTheBalanceWillBe_onceTheAmountIsValid', () => {
+    component.openFor(KEY, 'TOP_UP');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.preview')).toBeNull();
+
+    component.amount.set('10');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.preview')?.textContent).toMatch(/Quedará en US\$\s?25,50/);
+
+    component.amount.set('abc');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.preview')).toBeNull();
+  });
+
+  it('whenCorrecting_previewsTheDifferenceWithTheEstimate_signed', () => {
+    component.openFor(KEY, 'SET');
+    fixture.detectChanges();
+
+    component.amount.set('14');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.preview')?.textContent).toMatch(
+      /Diferencia con el estimado: -US\$\s?1,50/,
+    );
+
+    component.amount.set('16');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.preview')?.textContent).toMatch(
+      /Diferencia con el estimado: \+US\$\s?0,50/,
+    );
+  });
+
+  it('aKeyNeverLoaded_hasNoPreviewBecauseThereIsNoBalanceToStartFrom', () => {
+    component.openFor({ ...KEY, funds: null }, 'TOP_UP');
+    component.amount.set('10');
+    fixture.detectChanges();
+
+    expect(document.body.querySelector('.preview')).toBeNull();
   });
 
   it('openFor_aKeyNeverLoaded_hasNoSummaryToShow', () => {

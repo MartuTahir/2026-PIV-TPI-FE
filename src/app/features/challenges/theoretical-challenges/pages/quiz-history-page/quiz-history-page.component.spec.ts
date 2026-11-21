@@ -98,14 +98,17 @@ describe('QuizHistoryPageComponent', () => {
     );
     expect(fixture.componentInstance.canRestore()).toBe(true);
     fixture.componentInstance.restore(entry);
-    expect(restore).toHaveBeenCalledWith('challenge-1', 'content-1');
+    expect(restore).toHaveBeenCalledWith('challenge-1', 'content-1', 1);
     expect(reload).toHaveBeenCalled();
     context.canWrite.set(false);
     expect(fixture.componentInstance.canRestore()).toBe(false);
   });
 
-  it('names the editor it came from as the way back, with the course and the way out it had', () => {
-    const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
+  const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
+
+  /** The crumb back from the history, opened with these query params. */
+  let lastFixture: { nativeElement: unknown } | undefined;
+  function crumbFor(query: Record<string, string>): PageCrumb | null | undefined {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -115,11 +118,7 @@ describe('QuizHistoryPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              queryParamMap: convertToParamMap({
-                courseCohortId: cohortId,
-                origin: 'course',
-                returnUrl: '/courses/course-1',
-              }),
+              queryParamMap: convertToParamMap(query),
             },
           },
         },
@@ -158,10 +157,20 @@ describe('QuizHistoryPageComponent', () => {
       parent = answer;
     });
     const fixture = TestBed.createComponent(QuizHistoryPageComponent);
+    lastFixture = fixture;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
-    const crumb = parent?.() as PageCrumb | null | undefined;
+    return parent?.() as PageCrumb | null | undefined;
+  }
+
+  it('names the editor it came from as the way back, with the course and the way out it had', () => {
+    const crumb = crumbFor({
+      courseCohortId: cohortId,
+      origin: 'course',
+      returnUrl: '/courses/course-1',
+    });
+
     expect(crumb?.label).toBe('Mi cuestionario');
     const url = new URL(crumb?.path ?? '', 'http://x');
     expect(url.pathname).toBe('/challenges/theoretical/authoring/challenge-1');
@@ -171,6 +180,18 @@ describe('QuizHistoryPageComponent', () => {
       courseCohortId: cohortId,
       returnUrl: '/courses/course-1',
     });
+  });
+
+  it('goes back to «Contenido» of the challenge steps when it was opened from there', () => {
+    const steps = '/courses/course-1/general/challenge/node-1/edit?resume=content';
+
+    const crumb = crumbFor({ courseCohortId: cohortId, returnUrl: steps, returnTo: 'content' });
+
+    expect(crumb?.path).toBe(steps);
+    expect(crumb?.label).toBe('Volver a la edición del desafío');
+    // The link above the title keeps the query as a query, not as part of the path.
+    const back = (lastFixture?.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe(steps);
   });
 
   function render(entries: ChallengeHistoryEntry[]): HTMLElement {

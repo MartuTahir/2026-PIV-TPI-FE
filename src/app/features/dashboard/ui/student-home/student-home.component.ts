@@ -1,217 +1,618 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
-  GenericBadge,
-  GenericButton,
+  GenericAttendanceItem,
+  GenericAttendanceWidget,
+  GenericBackpackGroup,
+  GenericBackpackWidget,
   GenericButtonStyle,
-  GenericCard,
+  GenericCourseCard,
+  GenericDrawer,
   GenericEmptyState,
-  GenericListItem,
+  GenericGradedWorkItem,
+  GenericGradedWorkWidget,
+  GenericIcon,
+  GenericPendingSurvey,
+  GenericPendingSurveysWidget,
   GenericSkeleton,
   GenericTitle,
+  GenericWidgetGrid,
+  GenericWidgetLabels,
+  GenericWidgetPicker,
+  GenericWidgetPickerOption,
+  GenericWidgetPickerSelection,
+  GenericWidgetSize,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
-import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
-import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
+import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { toStudentCourse } from '../../../courses/data-access/student-courses.models';
-import { StudentCourseCardComponent } from '../../../courses/ui/student-course-card/student-course-card.component';
-import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendance-row.component';
+import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
+import {
+  StudentCourse,
+  courseCategoryOf,
+  hasXpMetrics,
+  toStudentCourse,
+  xpPercent,
+} from '../../../courses/data-access/student-courses.models';
+import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
+import {
+  HOME_WIDGET_KINDS,
+  HomeWidget,
+  HomeWidgetKind,
+  attendancePercent,
+  groupBackpack,
+  nextWidgetSize,
+  parseWidgetLayout,
+} from '../../data-access/home-widgets';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
 
-/** Student preview composed from the existing course carousel, attendance and attempt history. */
+const STORAGE_FEATURE = 'student-home';
+const LAYOUT_KEY = 'widgets';
+const KEY = 'homeSummary.student';
+
+/** Where the "see all" action of each widget goes; attendance has no page across courses. */
+const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
+  grades: '/attempts',
+  surveys: '/courses/surveys',
+  backpack: '/accounting/inventory',
+};
+
+/** Student home: the courses of the student and the widgets they chose for their summary. */
 @Component({
   selector: 'app-student-home',
   standalone: true,
   imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButton,
+    CdkDrag,
+    CdkDropList,
+    GenericAttendanceWidget,
+    GenericBackpackWidget,
     GenericButtonStyle,
-    GenericCard,
+    GenericCourseCard,
+    GenericDrawer,
     GenericEmptyState,
-    GenericListItem,
+    GenericGradedWorkWidget,
+    GenericIcon,
+    GenericPendingSurveysWidget,
     GenericSkeleton,
     GenericTitle,
-    HomeAttendanceRowComponent,
-    StudentCourseCardComponent,
+    GenericWidgetGrid,
+    GenericWidgetPicker,
+    OverlayFocusDirective,
+    PendingSurveyNoticeComponent,
     TPipe,
+    VisionColorPipe,
   ],
-  template: `
-    <section class="courses" aria-labelledby="recent-courses-heading">
-      <generic-title [level]="2" id="recent-courses-heading">
-        {{ 'dashboard.recentCourses.title' | t }}
-      </generic-title>
-      @if (courseCards().length === 0) {
-        <generic-empty-state
-          [title]="'dashboard.recentCourses.emptyTitle' | t"
-          [description]="'dashboard.recentCourses.emptyDescription' | t"
-        />
-      } @else {
-        <div class="courses-grid">
-          @for (course of courseCards(); track course.id) {
-            <app-student-course-card
-              [course]="course"
-              view="summary"
-              [enterLabel]="'courses.list.student.enterFormal' | t"
-              (opened)="openCourse($event)"
-              (openRoadmap)="openRoadmap($event)"
-            />
-          }
-        </div>
-      }
-    </section>
-    <div class="details">
-      <generic-card padding="md">
-        <section aria-labelledby="my-attendance-heading">
-          <div class="panel-head">
-            <generic-title [level]="2" id="my-attendance-heading">
-              {{ 'homeSummary.student.attendanceTitle' | t }}
-            </generic-title>
-            <a genericButton variant="ghost" size="sm" routerLink="/courses">
-              {{ 'dashboard.viewCourses' | t }}
-            </a>
-          </div>
-          @if (visibleCourses().length === 0) {
-            <generic-empty-state [description]="'homeSummary.student.noCourses' | t" />
-          } @else {
-            <ul class="rows">
-              @for (course of visibleCourses(); track course.id) {
-                <li>
-                  <app-home-attendance-row
-                    [cohortId]="course.id"
-                    [name]="course.courseBaseName"
-                    [isStudent]="true"
-                  />
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      </generic-card>
-
-      <generic-card padding="md">
-        <section aria-labelledby="my-results-heading" [attr.aria-busy]="attempts.isLoading()">
-          <div class="panel-head">
-            <generic-title [level]="2" id="my-results-heading">
-              {{ 'homeSummary.student.resultsTitle' | t }}
-            </generic-title>
-            <a genericButton variant="ghost" size="sm" routerLink="/attempts">
-              {{ 'homeSummary.student.viewAttempts' | t }}
-            </a>
-          </div>
-          @if (attempts.isLoading()) {
-            <generic-skeleton variant="text" [lines]="3" />
-          } @else if (attempts.error()) {
-            <generic-empty-state [description]="'homeSummary.loadError' | t" />
-            <generic-button variant="ghost" size="sm" (click)="attempts.reload()">
-              {{ 'homeSummary.retry' | t }}
-            </generic-button>
-          } @else if (completed().length === 0 && inProgress().length === 0) {
-            <generic-empty-state [description]="'homeSummary.student.noAttempts' | t" />
-          } @else {
-            <ul class="rows">
-              @for (attempt of completed().slice(0, 2); track attempt.detail.attemptId) {
-                <li>
-                  <generic-list-item
-                    [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
-                    [meta]="'homeSummary.student.completed' | t"
-                    [link]="attemptRoute(attempt)"
-                    [clickable]="attemptNeedsNavigation(attempt)"
-                    (itemClick)="openAttempt(attempt)"
-                  >
-                    <generic-badge trailing tone="primary" size="sm">
-                      {{ attempt.detail.effectiveScore ?? attempt.detail.score }} / 100
-                    </generic-badge>
-                  </generic-list-item>
-                </li>
-              }
-              @if (inProgress()[0]; as attempt) {
-                <li>
-                  <generic-list-item
-                    [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
-                    [meta]="'homeSummary.student.continue' | t"
-                    [link]="attemptRoute(attempt)"
-                  >
-                    <generic-badge trailing tone="gold" size="sm">
-                      {{ 'homeSummary.student.inProgress' | t }}
-                    </generic-badge>
-                  </generic-list-item>
-                </li>
-              }
-            </ul>
-          }
-          <p class="caption">{{ 'homeSummary.student.scoreNote' | t }}</p>
-        </section>
-      </generic-card>
-    </div>
-  `,
+  templateUrl: './student-home.component.html',
   styleUrl: './student-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
-  private readonly stats = inject(CourseStudentStatsService).statsByCourse;
+  private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly statsService = inject(CourseStudentStatsService);
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
+  private readonly attendanceService = inject(AttendanceService);
+  private readonly accounting = inject(AccountingApiService);
+  private readonly announcer = inject(LiveAnnouncer);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly tour = inject(StudentTourService);
+
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
-  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
-  protected readonly courseCards = computed(() =>
-    this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id))),
-  );
 
-  // Quiet: the results card shows its own error with a retry.
-  protected readonly attempts = inject(MyAttemptsService).resource(
-    () => ({
-      page: 0,
-      size: 10,
-      search: '',
-      status: '',
-      type: '',
-    }),
-    skipErrorToast,
-  );
-  protected readonly completed = computed(() =>
-    (this.attempts.hasValue() ? this.attempts.value().data : []).filter(
-      attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null,
-    ),
-  );
-  protected readonly inProgress = computed(() =>
-    (this.attempts.hasValue() ? this.attempts.value().data : []).filter(attempt =>
-      ['STARTED', 'PROVISIONING'].includes(attempt.detail.status),
+  // ── Courses ──────────────────────────────────────────────
+
+  protected readonly statsLoading = this.statsService.isLoading;
+  protected readonly courses = computed(() =>
+    this.cohorts().map(cohort =>
+      toStudentCourse(
+        cohort,
+        this.statsService.statsByCourse().get(cohort.id),
+        undefined,
+        undefined,
+        undefined,
+        this.i18n.locale(),
+        this.format,
+      ),
     ),
   );
 
-  protected attemptRoute(attempt: MyAttempt): string | undefined {
-    const action = myAttemptAction(attempt);
-    return action?.queryParams ? undefined : (action?.url ?? '/attempts');
+  private readonly track = viewChild<ElementRef<HTMLElement>>('track');
+  protected readonly atStart = signal(true);
+  protected readonly atEnd = signal(true);
+
+  constructor() {
+    afterNextRender(() => {
+      const hasCourses = this.cohorts().length > 0;
+      if (this.tour.startIfPending(hasCourses)) return;
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL. It is
+      // read from the route: on a hard load `router.url` is not set yet when the page first renders.
+      if (this.route.snapshot.queryParamMap.get('tour') !== '1') return;
+      void this.router.navigate([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      this.tour.start(hasCourses);
+    });
+    // The arrows only show when the row overflows, and each one dims at its end.
+    // A resize changes the cards per view, so it is watched too.
+    afterRenderEffect(onCleanup => {
+      this.courses();
+      this.updateEdges();
+      const el = this.track()?.nativeElement;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.updateEdges());
+      observer.observe(el);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
-  protected attemptNeedsNavigation(attempt: MyAttempt): boolean {
-    return myAttemptAction(attempt)?.queryParams !== undefined;
+  protected updateEdges(): void {
+    const el = this.track()?.nativeElement;
+    if (!el) return;
+    this.atStart.set(el.scrollLeft <= 1);
+    this.atEnd.set(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
   }
 
-  protected openAttempt(attempt: MyAttempt): void {
-    const action = myAttemptAction(attempt);
-    if (!action) return;
+  protected scrollCourses(direction: 1 | -1): void {
+    const el = this.track()?.nativeElement;
+    // The arrow at its end stays focusable (aria-disabled), so a click there does nothing.
+    if (!el || (direction === -1 ? this.atStart() : this.atEnd())) return;
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+  }
 
-    if (!action.queryParams) {
-      void this.router.navigateByUrl(action.url);
+  /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
+  protected categoryOf(courseId: string): number {
+    return courseCategoryOf(courseId);
+  }
+
+  protected courseHref(course: StudentCourse): string {
+    return this.router.serializeUrl(this.router.createUrlTree(['/courses', course.id]));
+  }
+
+  /** In-app navigation for a plain click; modified clicks open a new tab as the link would. */
+  protected openCourse(event: MouseEvent, course: StudentCourse): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return;
     }
+    event.preventDefault();
+    void this.router.navigate(['/courses', course.id]);
+  }
 
-    const urlTree = this.router.createUrlTree(['/', ...action.url.split('/').filter(Boolean)], {
-      queryParams: action.queryParams,
+  /**
+   * The line under the title: the period, and for a course whose enrollment still waits for
+   * approval, that it does. Such a course has no level, lives or XP to show yet.
+   */
+  protected datesOf(course: StudentCourse): string {
+    return this.isPending(course)
+      ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
+      : course.period;
+  }
+
+  /** The enrollment still waits for approval: the student is not a member of the course yet. */
+  protected isPending(course: StudentCourse): boolean {
+    return this.statsService.pendingCourseIds()?.has(course.id) === true;
+  }
+
+  protected progressOf(course: StudentCourse): number {
+    return course.stats ? xpPercent(course.stats) : 0;
+  }
+
+  protected progressLabelOf(course: StudentCourse): string {
+    const stats = course.stats;
+    if (!stats || !hasXpMetrics(stats)) return '';
+    return this.i18n.t(`${KEY}.courses.progress`, {
+      percent: xpPercent(stats),
+      xp: Math.max(0, (stats.levelXp ?? 0) - (stats.currentXp ?? 0)),
     });
-    void this.router.navigateByUrl(urlTree);
   }
 
-  protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'general']);
+  // ── Widgets ──────────────────────────────────────────────
+
+  // Re-read when the organization or account scope resolves or changes, so a late scope
+  // never leaves an empty grid whose next save would overwrite the stored layout.
+  protected readonly layout = linkedSignal<HomeWidget[]>(() => {
+    this.storage.scope();
+    return parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY));
+  });
+  protected readonly pickerOpen = signal(false);
+
+  private has(kind: HomeWidgetKind): boolean {
+    return this.layout().some(widget => widget.id === kind);
   }
 
-  protected openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+  protected readonly pickerOptions = computed<GenericWidgetPickerOption[]>(() =>
+    HOME_WIDGET_KINDS.filter(kind => !this.has(kind)).map(kind => ({
+      id: kind,
+      title: this.i18n.t(`${KEY}.widgets.${kind}.title`),
+      description: this.i18n.t(`${KEY}.widgets.${kind}.description`),
+    })),
+  );
+
+  protected addWidget(selection: GenericWidgetPickerSelection): void {
+    const id = HOME_WIDGET_KINDS.find(kind => kind === selection.id);
+    if (!id || this.has(id)) return;
+    this.saveLayout([...this.layout(), { id, size: selection.size }]);
+    this.pickerOpen.set(false);
   }
+
+  protected resizeWidget(id: HomeWidgetKind): void {
+    this.saveLayout(
+      this.layout().map(widget =>
+        widget.id === id ? { ...widget, size: nextWidgetSize(widget.size) } : widget,
+      ),
+    );
+  }
+
+  protected removeWidget(id: HomeWidgetKind): void {
+    const index = this.layout().findIndex(widget => widget.id === id);
+    const layout = this.layout().filter(widget => widget.id !== id);
+    this.saveLayout(layout);
+    void this.announcer.announce(
+      this.i18n.t(`${KEY}.widgets.removed`, { title: this.titleOf(id) }),
+    );
+    // The menu that removed it is gone; focus the widget now in its place, or the empty box.
+    const next = layout[Math.min(index, layout.length - 1)];
+    this.focusAfterRender(
+      next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid[empty] button',
+    );
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** A widget dropped in another place of the grid. */
+  protected dropWidget(event: CdkDragDrop<unknown>): void {
+    if (event.previousIndex === event.currentIndex) return;
+    const layout = [...this.layout()];
+    moveItemInArray(layout, event.previousIndex, event.currentIndex);
+    this.saveLayout(layout);
+  }
+
+  /** Keyboard alternative to dragging: the arrows on the grip move the widget one place. */
+  protected onGripKey(event: KeyboardEvent, id: HomeWidgetKind): void {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    // Alt/Ctrl/Meta + arrow belong to the browser (back, forward, word jumps).
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const layout = [...this.layout()];
+    const from = layout.findIndex(widget => widget.id === id);
+    if (from < 0) return;
+    // At either end it stays put, and the announcement says where it is.
+    const to = Math.min(Math.max(from + step, 0), layout.length - 1);
+    if (to !== from) {
+      moveItemInArray(layout, from, to);
+      this.saveLayout(layout);
+      // Moving the widget in the DOM drops focus; give it back to the same grip.
+      this.focusAfterRender(`[data-widget="${id}"] .grip`);
+    }
+    void this.announcer.announce(
+      this.i18n.t(`${KEY}.widgets.moved`, {
+        title: this.titleOf(id),
+        position: to + 1,
+        total: layout.length,
+      }),
+    );
+  }
+
+  protected moveLabelOf(id: HomeWidgetKind, index: number): string {
+    return this.i18n.t(`${KEY}.widgets.move`, {
+      title: this.titleOf(id),
+      position: index + 1,
+      total: this.layout().length,
+    });
+  }
+
+  /** Example data of the picker previews, with the student's own course names when there are. */
+  protected readonly samples = computed(() => {
+    const t = (key: string): string => this.i18n.t(`${KEY}.widgets.preview.${key}`);
+    const names = this.courses().map(course => course.name);
+    const course = (index: number): string => names[index] ?? t('course');
+    return {
+      grades: [
+        { id: 'g1', title: t('grade1'), subtitle: course(0), score: 95, maxScore: 100 },
+        { id: 'g2', title: t('grade2'), subtitle: course(1), score: 78, maxScore: 100 },
+      ] satisfies GenericGradedWorkItem[],
+      attendance: [
+        { id: 'a1', course: course(0), percent: 92, category: 1 },
+        { id: 'a2', course: course(1), percent: 75, category: 2 },
+      ] satisfies GenericAttendanceItem[],
+      surveys: [
+        { id: 's1', title: t('survey'), detail: course(0) },
+      ] satisfies GenericPendingSurvey[],
+      backpack: [
+        {
+          id: 'b1',
+          course: course(0),
+          category: 1,
+          items: [
+            { id: 'i1', label: t('item1'), quantity: 2 },
+            { id: 'i2', label: t('item2'), quantity: 1 },
+          ],
+        },
+      ] satisfies GenericBackpackGroup[],
+    };
+  });
+
+  protected openWidgetPage(id: HomeWidgetKind): void {
+    const link = WIDGET_LINKS[id];
+    if (link) void this.router.navigateByUrl(link);
+  }
+
+  protected actionLabelOf(id: HomeWidgetKind): string {
+    return WIDGET_LINKS[id] ? this.i18n.t(`${KEY}.widgets.${id}.action`) : '';
+  }
+
+  private saveLayout(layout: HomeWidget[]): void {
+    this.layout.set(layout);
+    this.storage.setItem(STORAGE_FEATURE, LAYOUT_KEY, JSON.stringify(layout));
+  }
+
+  protected readonly widgetLabels = computed<GenericWidgetLabels>(() => ({
+    menu: (title: string): string => this.i18n.t(`${KEY}.widgets.menu`, { title }),
+    resize: this.i18n.t(`${KEY}.widgets.resize`),
+    remove: this.i18n.t(`${KEY}.widgets.remove`),
+    sizes: {
+      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
+      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
+      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
+    },
+  }));
+
+  protected readonly pickerLabels = computed(() => {
+    const sizes: Record<GenericWidgetSize, string> = {
+      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
+      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
+      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
+    };
+    return {
+      sizeGroup: (title: string): string => this.i18n.t(`${KEY}.widgets.sizeGroup`, { title }),
+      sizes,
+      add: this.i18n.t(`${KEY}.widgets.addOne`),
+      addFor: (title: string, size: string): string =>
+        this.i18n.t(`${KEY}.widgets.addFor`, { title, size }),
+      empty: this.i18n.t(`${KEY}.widgets.allAdded`),
+    };
+  });
+
+  /** Texts every widget needs: its empty message and the name of its loading state. */
+  protected labelsOf(id: HomeWidgetKind): { empty: string; loading: string } {
+    return {
+      empty: this.i18n.t(`${KEY}.widgets.${id}.empty`),
+      loading: this.i18n.t(`${KEY}.widgets.loading`, {
+        title: this.i18n.t(`${KEY}.widgets.${id}.title`),
+      }),
+    };
+  }
+
+  protected titleOf(id: HomeWidgetKind): string {
+    return this.i18n.t(`${KEY}.widgets.${id}.title`);
+  }
+
+  private courseNameOf(cohortId: string): string {
+    return this.courses().find(course => course.id === cohortId)?.name ?? '';
+  }
+
+  // Each widget reads its data only while it is on the home. A widget that cannot load shows
+  // its empty state and the rest of the home stays usable, so these reads are quiet.
+
+  // error-toast-exempt: a failed read leaves the grades widget empty on purpose.
+  private readonly gradedAttempts = inject(MyAttemptsService).resource(
+    () =>
+      this.has('grades')
+        ? { page: 0, size: 10, search: '', status: 'COMPLETED', type: '' }
+        : undefined,
+    skipErrorToast,
+  );
+  private readonly gradeCandidates = computed(() =>
+    (this.gradedAttempts.hasValue() ? (this.gradedAttempts.value()?.data ?? []) : []).filter(
+      attempt => attempt.detail.score !== null,
+    ),
+  );
+  /** A score counts only once its life outcome is confirmed, as in the attempts list. */
+  private readonly confirmedGrades = rxResource({
+    params: () => this.gradeCandidates(),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly gradesLoading = computed(
+    () => this.gradedAttempts.isLoading() || this.confirmedGrades.isLoading(),
+  );
+  protected readonly grades = computed<GenericGradedWorkItem[]>(() => {
+    const confirmed = this.confirmedGrades.hasValue() ? this.confirmedGrades.value() : [];
+    return this.gradeCandidates()
+      .filter(attempt => confirmed.includes(attempt.detail.attemptId))
+      .map(attempt => {
+        const day = attempt.detail.completedAt ?? attempt.detail.submittedAt;
+        const course = this.courseNameOf(attempt.courseId);
+        return {
+          id: attempt.detail.attemptId,
+          title: attempt.title ?? this.i18n.t(`${KEY}.widgets.grades.untitled`),
+          subtitle: day ? `${course} · ${this.format.date(day)}` : course,
+          score: attempt.detail.effectiveScore ?? attempt.detail.score,
+          maxScore: 100,
+        };
+      });
+  });
+
+  /**
+   * Courses a per-course widget reads: the ones whose enrollment is validated. A pending one is
+   * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
+   * which ones are pending.
+   */
+  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
+    const pending = this.statsService.pendingCourseIds();
+    if (!this.has(kind) || !pending) return undefined;
+    return this.cohorts()
+      .map(cohort => cohort.id)
+      .filter(id => !pending.has(id));
+  };
+
+  /** A per-course widget on the home that still waits to know which courses are pending. */
+  private waitsForCourses(kind: HomeWidgetKind): boolean {
+    return this.has(kind) && this.statsService.pendingCourseIds() === undefined;
+  }
+
+  private readonly attendanceHistory = rxResource({
+    params: this.cohortIdsFor('attendance'),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(id =>
+              // error-toast-exempt: a course whose attendance cannot be read is left out.
+              this.attendanceService.getMyHistory(id).pipe(
+                map(history => ({ id, history })),
+                catchError(() => of(null)),
+              ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly attendance = computed<GenericAttendanceItem[]>(() => {
+    if (!this.attendanceHistory.hasValue()) return [];
+    return this.courses().flatMap(course => {
+      const entry = (this.attendanceHistory.value() ?? []).find(item => item?.id === course.id);
+      const percent = entry ? attendancePercent(entry.history) : null;
+      if (!entry || percent === null) return [];
+      return [
+        {
+          id: course.id,
+          course: course.name,
+          percent,
+          detail: this.i18n.t(`${KEY}.widgets.attendance.detail`, {
+            absences: entry.history.absences,
+            classes: entry.history.classesGiven,
+          }),
+          category: this.categoryOf(course.id),
+        },
+      ];
+    });
+  });
+  protected readonly attendanceLabels = computed(() => ({
+    ...this.labelsOf('attendance'),
+    barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
+  }));
+
+  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
+  });
+  protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
+    (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
+      id: survey.surveyId,
+      title: survey.title,
+      detail: survey.subjectName,
+    })),
+  );
+  protected readonly surveysLabels = computed(() => ({
+    ...this.labelsOf('surveys'),
+    pending: this.i18n.t(`${KEY}.widgets.surveys.pending`),
+    subtitle: this.i18n.t(`${KEY}.widgets.surveys.subtitle`),
+  }));
+
+  private readonly inventories = rxResource({
+    params: this.cohortIdsFor('backpack'),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(id =>
+              this.accounting.getMyItems(id).pipe(
+                map(inventory => ({ id, items: groupBackpack(inventory.items ?? []) })),
+                // error-toast-exempt: a course whose items cannot be read is left out.
+                catchError(() => of(null)),
+              ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly backpack = computed<GenericBackpackGroup[]>(() => {
+    if (!this.inventories.hasValue()) return [];
+    return this.courses().flatMap(course => {
+      const entry = (this.inventories.value() ?? []).find(item => item?.id === course.id);
+      return entry?.items.length
+        ? [
+            {
+              id: course.id,
+              course: course.name,
+              category: this.categoryOf(course.id),
+              items: entry.items,
+            },
+          ]
+        : [];
+    });
+  });
+  protected readonly backpackLabels = computed(() => ({
+    ...this.labelsOf('backpack'),
+    total: (count: number): string => this.i18n.t(`${KEY}.widgets.backpack.total`, { count }),
+    more: (count: number): string => this.i18n.t(`${KEY}.widgets.backpack.more`, { count }),
+    itemsOf: (course: string): string => this.i18n.t(`${KEY}.widgets.backpack.itemsOf`, { course }),
+  }));
+
+  protected readonly gradesLabels = computed(() => ({
+    ...this.labelsOf('grades'),
+    delivered: this.i18n.t(`${KEY}.widgets.grades.delivered`),
+  }));
+
+  protected readonly attendanceLoading = computed(
+    () => this.waitsForCourses('attendance') || this.attendanceHistory.isLoading(),
+  );
+  protected readonly surveysLoading = this.pendingSurveys.isLoading;
+  protected readonly backpackLoading = computed(
+    () => this.waitsForCourses('backpack') || this.inventories.isLoading(),
+  );
 }

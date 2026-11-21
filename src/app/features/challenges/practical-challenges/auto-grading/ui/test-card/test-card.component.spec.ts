@@ -81,14 +81,38 @@ describe('TestCardComponent', () => {
     return field?.querySelector('input') ?? null;
   };
 
+  it('says in the header which type of test the card is, open or collapsed', () => {
+    render();
+    const typeBadge = (): string | undefined =>
+      host.querySelector('[data-testid="card-type"]')?.textContent?.trim();
+    expect(typeBadge()).toBe('Métodos específicos');
+
+    fixture.componentRef.setInput('card', { ...CARD, collapsed: true });
+    fixture.detectChanges();
+    expect(typeBadge()).toBe('Métodos específicos');
+  });
+
+  it('shows the errors its badge counted once a collapsed card is opened', () => {
+    render({ card: { collapsed: true, methods: [] } });
+    expect(host.querySelector('.test-card-meta generic-badge')?.textContent?.trim()).toBe(
+      '1 error',
+    );
+
+    button('toggle')?.click();
+    fixture.componentRef.setInput('card', { ...CARD, methods: [], collapsed: false });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Elegí al menos un método');
+  });
+
   it('shows the local errors as text under their fields when touched', () => {
     render({
-      errors: { name: 'required', points: 'notInteger' },
+      errors: { name: 'required', points: 'min' },
       allTouched: true,
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('El puntaje tiene que ser un número entero.');
+    expect(host.textContent).toContain('El peso mínimo es 1 %.');
   });
 
   it('does not show required errors prematurely on a fresh untouched card and keeps emphasis="none"', () => {
@@ -110,13 +134,13 @@ describe('TestCardComponent', () => {
       card: { points: null },
       errors: { points: 'required' },
     });
-    expect(host.textContent).not.toContain('Indicá el puntaje.');
+    expect(host.textContent).not.toContain('Indicá el peso.');
 
-    const pointsInput = inputByLabel('Puntos');
+    const pointsInput = inputByLabel('Peso (%)');
     pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
   });
 
   it('reveals all required errors when allTouched is true', () => {
@@ -127,7 +151,7 @@ describe('TestCardComponent', () => {
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
   });
 
   it('shows the type not available error', () => {
@@ -147,10 +171,58 @@ describe('TestCardComponent', () => {
 
     const row = host.querySelector('.test-card-title-row');
     expect(row?.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
-    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe(
-      'ar.edu.utn.SumaTest',
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe('SumaTest');
+    expect(host.querySelector('.test-card-meta')).toBeNull();
+  });
+
+  it('shows the simple class name and the component after the card name, like "SumaTest · api"', () => {
+    render({ card: { className: 'ar.edu.utn.SumaTest' } });
+    fixture.componentRef.setInput('treeStatus', 'tree');
+    fixture.componentRef.setInput('classes', [
+      { name: 'ar.edu.utn.SumaTest', methods: ['testUno'], component: 'api' },
+    ]);
+    fixture.detectChanges();
+
+    const row = host.querySelector('.test-card-title-row');
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe('SumaTest');
+    expect(row?.querySelector('[data-testid="component-name"]')?.textContent?.trim()).toBe('· api');
+  });
+
+  it('shows no component after the class name when the class has none', () => {
+    render({ card: { className: 'ar.edu.utn.SumaTest' } });
+
+    expect(host.querySelector('[data-testid="component-name"]')).toBeNull();
+  });
+
+  it('describes the chosen scoring mode under the select', () => {
+    render({ card: { scoring: 'proportional' } });
+    const select = (): string => host.querySelector('generic-select')?.textContent ?? '';
+    expect(select()).toContain('Suma según las pruebas que pasan.');
+
+    render({ card: { scoring: 'all_or_nothing' } });
+    expect(select()).toContain('Suma solo si pasan todos los métodos.');
+    expect(select()).not.toContain('Suma según las pruebas que pasan.');
+  });
+
+  it('shows "Qué ve el alumno" and its three options in one fieldset row', () => {
+    render();
+
+    const fieldset = host.querySelector('fieldset.field-visibility');
+    expect(fieldset?.querySelector('legend')?.textContent?.trim()).toBe('Qué ve el alumno');
+    const labels = Array.from(fieldset?.querySelectorAll('generic-radio-group label') ?? []).map(
+      label => label.textContent?.trim(),
     );
-    expect(host.querySelector('.test-card-meta')?.textContent).not.toContain('ar.edu.utn.SumaTest');
+    expect(labels).toEqual(['Todo el detalle', 'Solo si pasó o falló', 'Solo el puntaje']);
+  });
+
+  it('keeps the card menu and the toggle working', () => {
+    render();
+
+    button('toggle')?.click();
+    expect(toggles).toBe(1);
+    fixture.componentInstance.onMenuSelect({ id: 'duplicate', label: '' });
+    fixture.componentInstance.onMenuSelect({ id: 'remove', label: '' });
+    expect([duplicates, deletes]).toEqual([1, 1]);
   });
 
   it('shows the card number and name in header and error count in badge when collapsed', () => {
@@ -164,9 +236,39 @@ describe('TestCardComponent', () => {
     expect(host.querySelector('.card-num')?.textContent?.trim()).toBe('2');
     expect(host.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
     const header = host.querySelector('.test-card-header')?.textContent ?? '';
-    expect(header).toContain('30 pts');
+    expect(header).toContain('Peso 30');
+    expect(header).not.toContain('pts');
     expect(header).toContain('2 errores');
     expect(inputByLabel('Nombre')).toBeNull();
+  });
+
+  it('labels the field "Peso (%)" and shows the collapsed weight as "Peso 40 %", with no ≈', () => {
+    render({ card: { points: 40 } });
+    expect(inputByLabel('Peso (%)')).not.toBeNull();
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
+    expect(host.textContent).not.toContain('≈');
+
+    render({ card: { collapsed: true, points: 40 } });
+    const header = host.querySelector('.test-card-header')?.textContent ?? '';
+    expect(header).toContain('Peso 40 %');
+    expect(header).not.toContain('≈');
+  });
+
+  it('reveals the weight errors for a weight above 100 and for more than 2 decimals', () => {
+    render({ card: { points: 150 }, errors: { points: 'max' }, allTouched: true });
+    expect(host.textContent).toContain('El peso máximo es 100 %.');
+
+    render({ card: { points: 33.333 }, errors: { points: 'decimals' }, allTouched: true });
+    expect(host.textContent).toContain('Usá hasta 2 decimales.');
+
+    render({ card: { points: 0.5 }, errors: { points: 'min' }, allTouched: true });
+    expect(host.textContent).toContain('El peso mínimo es 1 %.');
+  });
+
+  it('hides the summary line while expanded and keeps the manual notice out of the card', () => {
+    render({ card: { collapsed: false, points: 1 } });
+    expect(host.querySelector('.test-card-meta')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
   });
 
   it('counts the class and method errors too', () => {
@@ -179,7 +281,7 @@ describe('TestCardComponent', () => {
     render();
 
     const name = inputByLabel('Nombre');
-    const points = inputByLabel('Puntos');
+    const points = inputByLabel('Peso (%)');
     if (!name || !points) {
       throw new Error('fields not rendered');
     }
@@ -217,7 +319,7 @@ describe('TestCardComponent', () => {
     ]);
     render({ errors: { points: 'required' }, allTouched: true });
 
-    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).toContain('Indicá el peso.');
     expect(host.textContent).not.toContain('El puntaje debe ser al menos 1.');
   });
 
@@ -268,13 +370,19 @@ describe('TestCardComponent', () => {
     expect(scoringLabel).toContain('Modo de puntaje');
   });
 
-  it('organizes card in three groups and places methods block below them', () => {
+  it('lays the fields out in one flat row, with the visibility group named, and the methods below', () => {
     render();
 
-    const groups = host.querySelectorAll('.test-card-groups .test-group');
-    expect(groups.length).toBe(3);
-    const legends = Array.from(groups).map(g => g.querySelector('legend')?.textContent?.trim());
-    expect(legends).toEqual(['Qué prueba es', 'Cuánto vale', 'Qué ve el alumno']);
+    const fields = host.querySelector('.test-card-fields');
+    expect(fields).not.toBeNull();
+    expect(
+      fields?.querySelectorAll('.field-name, .field-class, .field-weight, .field-scoring').length,
+    ).toBe(4);
+    // No boxed groups around the fields: the visibility keeps its named group, and the shared
+    // radio group inside it keeps its own legend, as before.
+    const visibility = fields?.querySelector('fieldset.field-visibility');
+    expect(visibility?.querySelector(':scope > legend')?.textContent?.trim()).toBeTruthy();
+    expect(fields?.querySelectorAll('fieldset').length).toBe(2);
 
     const methodsBlock = host.querySelector('.methods-block');
     expect(methodsBlock).not.toBeNull();

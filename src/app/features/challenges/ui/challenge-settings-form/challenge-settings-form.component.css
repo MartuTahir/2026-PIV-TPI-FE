@@ -44,6 +44,12 @@
   min-width: 0;
 }
 
+.xp-unavailable {
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .field-help-slot {
   position: absolute;
   top: -0.125rem;

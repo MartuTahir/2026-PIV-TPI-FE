@@ -1,17 +1,20 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
+import { map } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericSkeleton,
   GenericStep,
   GenericStepper,
@@ -19,6 +22,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -48,6 +52,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
     GenericButton,
     GenericBadge,
     GenericCallout,
+    GenericConfirmModal,
     GenericSkeleton,
     GenericStepper,
     GenericTextarea,
@@ -214,27 +219,68 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
         </footer>
       }
     </div>
+
+    <!-- Leaving with answers not sent loses them: the route guard asks here first. -->
+    <generic-confirm-modal
+      destructive
+      [open]="leaving()"
+      [title]="'surveys.respond.leave.title' | t"
+      [message]="'surveys.respond.leave.message' | t"
+      [confirmLabel]="'surveys.respond.leave.confirm' | t"
+      [cancelLabel]="'surveys.respond.leave.cancel' | t"
+      (confirmed)="answerLeave(true)"
+      (cancelled)="answerLeave(false)"
+    />
   `,
   styleUrl: './survey-respond-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SurveyRespondPageComponent implements OnInit {
+export class SurveyRespondPageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly surveysService = inject(SurveysService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
-  readonly submitting = signal(false);
+  /** A send in flight for the cohort on screen; another cohort opens with its buttons enabled. */
+  readonly submitting = linkedSignal({ source: () => this.cohortId(), computation: () => false });
+  /** Whether the leave confirmation is open. */
+  readonly leaving = signal(false);
+  /** Answers the route guard's pending question; set while the confirmation is open. */
+  private leaveAnswer?: (canLeave: boolean) => void;
+  /** The answers were sent: leaving loses nothing. */
+  private sent = false;
 
-  readonly form = signal<EvaluationFormResponse | null>(null);
-  readonly cohortId = signal<string>('');
-  readonly currentStepIndex = signal(0);
+  /**
+   * Cohort of the survey, from the route (`cohortId`, or the older `surveyId`). It follows the
+   * route: Angular may reuse this page when only the cohort changes, and the form must change too.
+   */
+  readonly cohortId = toSignal(this.route.paramMap.pipe(map(cohortIdOf)), {
+    initialValue: cohortIdOf(this.route.snapshot.paramMap),
+  });
+  /** Evaluation form of the cohort; idle without a cohort in the route. */
+  private readonly formResource = this.surveysService.surveyForm(
+    () => this.cohortId() || undefined,
+  );
+
+  readonly loading = computed(() => this.formResource.isLoading());
+  readonly loadError = computed<string | null>(() => {
+    this.i18n.lang();
+    if (!this.cohortId()) return this.i18n.t('surveys.respond.noCohort');
+    const failure: unknown = this.formResource.error();
+    return failure ? surveyErrorMessage(failure, this.i18n, 'surveys.respond.loadError') : null;
+  });
+  readonly form = computed<EvaluationFormResponse | null>(() =>
+    this.formResource.hasValue() ? (this.formResource.value() ?? null) : null,
+  );
+  /** The step and the answers belong to one cohort: another cohort starts the survey over. */
+  readonly currentStepIndex = linkedSignal({ source: this.cohortId, computation: () => 0 });
 
   /** Map of answers keyed by `${questionId}` or `${questionId}_${targetProfessorId}` */
-  readonly answers = signal<Record<string, AnswerSubmission>>({});
+  readonly answers = linkedSignal<string, Record<string, AnswerSubmission>>({
+    source: this.cohortId,
+    computation: () => ({}),
+  });
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -301,36 +347,9 @@ export class SurveyRespondPageComponent implements OnInit {
     return this.requiredMissingCount() === 0;
   });
 
-  ngOnInit(): void {
-    const param =
-      this.route.snapshot.paramMap.get('cohortId') ??
-      this.route.snapshot.paramMap.get('surveyId') ??
-      '';
-    this.cohortId.set(param);
-    this.loadForm();
-  }
-
+  /** Reads the form again, from the retry button. */
   loadForm(): void {
-    const id = this.cohortId();
-    if (!id) {
-      this.loadError.set(this.i18n.t('surveys.respond.noCohort'));
-      this.loading.set(false);
-      return;
-    }
-
-    this.loading.set(true);
-    this.loadError.set(null);
-
-    this.surveysService.getSurveyForm(id).subscribe({
-      next: data => {
-        this.form.set(data);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
-        this.loading.set(false);
-      },
-    });
+    if (this.cohortId()) this.formResource.reload();
   }
 
   getStandardQuestions(section: FormSection): FormQuestion[] {
@@ -401,14 +420,39 @@ export class SurveyRespondPageComponent implements OnInit {
     }
   }
 
+  /**
+   * Asked by the route guard before any navigation leaves the page. With answers not sent yet it
+   * asks first: leaving drops them, staying keeps them.
+   * @returns true when the page can be left right away, otherwise the answer of the confirmation
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.sent || Object.keys(this.answers()).length === 0) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  /** The leave confirmation answered: leave (true) or stay with the answers (false). */
+  answerLeave(leave: boolean): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(leave);
+    this.leaveAnswer = undefined;
+  }
+
   submitSurvey(): void {
     if (!this.canSubmit() || this.submitting()) return;
 
     this.submitting.set(true);
     const answersList = Object.values(this.answers());
+    const cohortId = this.cohortId();
 
-    this.surveysService.submitResponses(this.cohortId(), { answers: answersList }).subscribe({
+    this.surveysService.submitResponses(cohortId, { answers: answersList }).subscribe({
       next: () => {
+        // The student moved to another cohort's survey meanwhile: that one is still to answer.
+        if (this.cohortId() !== cohortId) return;
+        this.sent = true;
         this.toast.success(
           this.i18n.t('surveys.respond.successToastTitle'),
           // Only this survey: others may still be pending, and the guard sends the student there.
@@ -417,6 +461,7 @@ export class SurveyRespondPageComponent implements OnInit {
         void this.router.navigate(['/dashboard']);
       },
       error: (err: unknown) => {
+        if (this.cohortId() !== cohortId) return;
         this.submitting.set(false);
         this.toast.error(
           this.i18n.t('surveys.respond.errorToastTitle'),
@@ -425,4 +470,9 @@ export class SurveyRespondPageComponent implements OnInit {
       },
     });
   }
+}
+
+/** The cohort a survey route names: `cohortId`, or the older `surveyId`; empty without either. */
+function cohortIdOf(params: ParamMap): string {
+  return params.get('cohortId') ?? params.get('surveyId') ?? '';
 }

@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockOverlayLayout } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -243,6 +244,32 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Nuevo roadmap')).toBeDefined();
   });
 
+  it('reads the setting quietly and shows its failure next to the switch, once', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/teacher/course/c-1/roadmaps');
+    harness.detectChanges();
+    http.expectOne(LIST_URL).flush(envelope([PRIMARY]));
+    const settings = http.expectOne(SETTINGS_URL);
+    expect(settings.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    settings.flush(problem('internal'), { status: 500, statusText: 'Server Error' });
+    http.expectOne(GROUPS_URL).flush(GROUPS);
+    await settle();
+
+    expect(page().textContent).toContain('No se pudo leer el ajuste del curso');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('sends the change of the setting without the global toast: the page explains it', async () => {
+    await open([PRIMARY], false);
+
+    page().querySelector<HTMLInputElement>('input[role="switch"]')?.click();
+    harness.detectChanges();
+    const request = http.expectOne(SETTINGS_URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: true }));
+    await settle();
+  });
+
   it('puts the switch back when the change fails', async () => {
     await open([PRIMARY], false);
 
@@ -265,6 +292,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
     expect(control('Nuevo roadmap')).toBeUndefined();
     expect(page().textContent).toContain('activá «Permitir varios roadmaps»');
+    expect(page().querySelector('app-help-hint')).toBeTruthy();
   });
 
   it('creates a roadmap with POST and reads the list again', async () => {
@@ -430,6 +458,36 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(component().editOpen()).toBe(false);
   });
 
+  it('closes the edit drawer at once when nothing was changed', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(false);
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('asks before the edit drawer drops unsaved changes, and keeps them to go on', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().editName.set('Práctico 2');
+    harness.detectChanges();
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(true);
+    expect(component().editOpen()).toBe(true);
+
+    component().resolveEditDiscard(false);
+    expect(component().editOpen()).toBe(true);
+    expect(component().editName()).toBe('Práctico 2');
+
+    component().closeEdit();
+    component().resolveEditDiscard(true);
+    expect(component().editOpen()).toBe(false);
+  });
+
   it('explains in the edit drawer that the XP mode applies from now on', async () => {
     await open([PRIMARY, PRACTICE]);
 
@@ -458,6 +516,15 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       expect(page().querySelector('thead')?.textContent).toContain('Lo ven');
       expect(rows[0].textContent).toContain('Todos los alumnos');
       expect(rows[1].textContent).toContain('2W1, 2W2');
+    });
+
+    it('shows that a hidden roadmap is not visible to students', async () => {
+      await open([PRIMARY, { ...PRACTICE, isHidden: true }]);
+
+      const row = page().querySelectorAll('tbody tr')[1];
+      expect(row.textContent).toContain('Oculto a alumnos');
+      expect(row.textContent).toContain('Ningún alumno (oculto)');
+      expect(row.textContent).not.toContain('Todos los alumnos');
     });
 
     it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
@@ -781,13 +848,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Hacer principal Práctico')).toBeUndefined();
   });
 
-  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+  it('rejects an OWN roadmap in the primary action without sending a write', async () => {
     await open([PRIMARY, OWN_PRACTICE]);
-    expect(control('Hacer principal Práctico')).toBeUndefined();
-
-    component().viewMode.set('cards');
+    component().makePrimary(OWN_PRACTICE);
     await settle();
-    expect(control('Hacer principal Práctico')).toBeUndefined();
+    http.expectNone(request => request.method !== 'GET');
+    expect(component().saving()).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   describe('clone dialog (T-71.3)', () => {

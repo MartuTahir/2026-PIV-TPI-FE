@@ -3,13 +3,19 @@ export {
   FALLBACK_DATE_TIME_PATTERN,
   FALLBACK_TIME_PATTERN,
   datePartOf,
+  dayKeyOf,
   formatAmount,
   formatInstant,
+  formatPlatformNumber,
+  numberSeparators,
   offsetAt,
+  previousDayKey,
+  storedDayOf,
   supportedLocale,
   timePartOf,
+  withSeconds,
 } from './regional-format';
-export type { DateInput, NumberInput } from './regional-format';
+export type { DateInput, NumberInput, NumberSeparators } from './regional-format';
 export { formatRelativeParts, formatRelativeTime, relativeTimeParts } from './relative-time';
 export type {
   RelativeTimeLimits,
@@ -19,6 +25,12 @@ export type {
   RelativeTimeUnit,
 } from './relative-time';
 export { LocalDateTimePipe, LocalDayPipe } from './local-date.pipes';
+export {
+  endOfTodayDateTimeValue,
+  localDateValue,
+  nowDateTimeValue,
+  todayDateValue,
+} from './date-input-value';
 export { formatInstantDay, formatIsoDay } from './day-format';
 export { PLATFORM_TIME_ZONE } from './platform-time-zone';
 export { RegionalFormatService } from './regional-format.service';

@@ -1,8 +1,10 @@
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../data-access/attempt-life-outcome.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, ReplaySubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericTextarea } from '@2026-p4-fe/ui';
@@ -17,6 +19,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
 import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
 
 describe('AttemptReviewPageComponent', () => {
@@ -107,15 +110,102 @@ describe('AttemptReviewPageComponent', () => {
       of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
     );
     appeals.list.mockReturnValue(of([]));
-    service.load.mockReturnValue(of({ view, result: result() }));
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id }) }),
+    );
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
         { provide: CoursesService, useValue: courses },
         provideSpanishI18n(),
         provideRouter([]),
       ],
+    });
+  });
+
+  it('withholds grade and corrections until the life outcome is confirmed, then reveals both', async () => {
+    const reply = new ReplaySubject<AttemptLifeOutcomeState>();
+    vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(reply);
+    render();
+    expect(text()).not.toContain('Tu nota: 50,00 / 100');
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).toBeNull();
+    reply.next({
+      kind: 'confirmed',
+      attemptId: ATTEMPT,
+      status: 'CONFIRMED_LOSS',
+      outcome: 'loss',
+      lifeDelta: -1,
+      reason: null,
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(text()).toContain('Tu nota: 50,00 / 100');
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).not.toBeNull();
+  });
+
+  it('keeps feedback hidden after an error and lets the student retry', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValueOnce(of({ kind: 'error', statusCode: 503, retryable: true }));
+    render();
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).toBeNull();
+    fixture.componentInstance.retryLifeOutcome();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).not.toBeNull();
+  });
+
+  describe('embedded in the result tabs of the attempt', () => {
+    const renderEmbedded = (embedded: boolean): void => {
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.componentRef.setInput('embedded', embedded);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('has its own back link and title when it is the page', () => {
+      renderEmbedded(false);
+
+      expect(root().querySelector('app-back-link')).not.toBeNull();
+      expect(root().querySelector('generic-title')).not.toBeNull();
+    });
+
+    it('drops the back link and the title, and keeps the questions', () => {
+      renderEmbedded(true);
+
+      expect(root().querySelector('app-back-link')).toBeNull();
+      expect(root().querySelector('generic-title')).toBeNull();
+      expect(root().querySelectorAll('li.question').length).toBeGreaterThan(0);
+    });
+
+    it('is not a second main landmark, and the region it becomes has a name', () => {
+      renderEmbedded(true);
+
+      const region = root().querySelector('main');
+      expect(region?.getAttribute('role')).toBe('region');
+      expect(region?.getAttribute('aria-label')).toBeTruthy();
     });
   });
 
@@ -198,6 +288,69 @@ describe('AttemptReviewPageComponent', () => {
     render();
 
     expect(text()).toContain('En corrección');
+    expect(text()).toContain('queda reservada hasta entonces');
+    expect(text()).not.toContain('Tu nota');
+  });
+
+  // #2433, review: the back does not mask the points of a challenge whose results show after its
+  // close, and Motor does not confirm its lives while they are hidden. The page keeps the review
+  // hidden while the professor grades it instead of trusting the state alone.
+  it('keeps the questions and their points hidden while the professor grades the attempt', () => {
+    service.load.mockReturnValue(
+      of({ view, result: result({ status: 'UNDER_REVIEW', grade: null }) }),
+    );
+    render();
+
+    expect(questionAt(0)).toBeUndefined();
+    expect(text()).not.toContain('pts');
+    expect(text()).not.toContain('Tu nota');
+  });
+
+  // #2433: Motor answers the life outcome PENDING on purpose until the professor grades it, which
+  // can take days. The page shows the state of the attempt instead of a lives wait with a retry.
+  it('does not wait for the life outcome of an attempt a professor is still grading', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValue(
+      of({
+        kind: 'pending',
+        attemptId: ATTEMPT,
+        status: 'PENDING',
+        pendingReason: null,
+        lifeDelta: null,
+        reason: null,
+        resultRevision: null,
+        confirmedAt: null,
+      }),
+    );
+    service.load.mockReturnValue(
+      of({ view, result: result({ status: 'UNDER_REVIEW', grade: null }) }),
+    );
+    render();
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(text()).toContain('En corrección');
+    expect(text()).not.toContain('Confirmando el resultado de tus vidas');
+    expect(text()).not.toContain('Todavía no pudimos confirmar el resultado de tus vidas');
+  });
+
+  it('waits for the life outcome again once the professor graded the attempt', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValue(
+      of({
+        kind: 'pending',
+        attemptId: ATTEMPT,
+        status: 'PENDING',
+        pendingReason: null,
+        lifeDelta: null,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      }),
+    );
+    render();
+
+    expect(resolve).toHaveBeenCalledWith(ATTEMPT);
+    expect(text()).toContain('Confirmando el resultado de tus vidas');
     expect(text()).not.toContain('Tu nota');
   });
 
@@ -218,6 +371,41 @@ describe('AttemptReviewPageComponent', () => {
     expect(text()).toContain('No pudimos abrir tus respuestas');
     expect(text()).toContain('no respondió');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
+  });
+
+  it('offers to retry a load that failed for a reason that may pass, and reads it again', () => {
+    service.load.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    render();
+    const state = (fixture.nativeElement as HTMLElement).querySelector('app-error-state');
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(retry).toBeDefined();
+
+    retry!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(service.load).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('No pudimos abrir tus respuestas');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does not offer to retry when the attempt is forbidden or missing', () => {
+    for (const status of [403, 404]) {
+      service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      render();
+
+      expect(text()).toContain('No pudimos abrir tus respuestas');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-error-state button'),
+      ).toBeNull();
+    }
   });
 
   it('explains permission and availability without asserting ownership or existence', () => {
@@ -309,6 +497,28 @@ describe('AttemptReviewPageComponent', () => {
     });
   });
 
+  it('goes back to the attempts of the course with a real query and names that destination', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('challengeId', 'ch 1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts?challengeId=ch%201');
+    expect(link?.textContent?.trim()).toBe('Mis intentos');
+  });
+
+  it('keeps the course attempts link without a filter when no challenge came with it', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts');
+  });
+
   it('offers a link back to the attempt', () => {
     render();
 
@@ -367,7 +577,9 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     fixture.detectChanges();
   };
   const render = (feedback: unknown = { questions: [] }, result: AttemptResult = graded): void => {
-    service.load.mockReturnValue(of({ view, result, feedback }));
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: { ...result, attemptId: id }, feedback }),
+    );
     fixture = TestBed.createComponent(AttemptReviewPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -401,6 +613,22 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     appeals.list.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
         provideSpanishI18n(),
@@ -414,22 +642,39 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       questions: [{ itemVersionId: 4, teacherFeedback: 'Faltó un ejemplo', aiAssisted: true }],
     });
 
-    expect(text()).toContain('Devolución de tu docente');
+    expect(text()).toContain('Justificación de tu nota');
     expect(text()).toContain('Faltó un ejemplo');
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
+  });
+
+  it('shows an annulled question as annulled without a reason, not as incorrect', () => {
+    render({
+      annulled: false,
+      questions: [{ itemVersionId: 4, annulled: true }],
+    });
+
+    expect(text()).toContain('Anulada');
+    expect(text()).not.toContain('Motivo de la anulación');
+    expect(text()).not.toContain('Incorrecta');
+  });
+
+  it('says the whole attempt was annulled by the professor', () => {
+    render({ annulled: true, questions: [] });
+
+    expect(text()).toContain('Este intento fue anulado por el profesor.');
   });
 
   it('shows the AI help without a feedback section when the professor wrote nothing', () => {
     render({ questions: [{ itemVersionId: 4, teacherFeedback: null, aiAssisted: true }] });
 
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
-    expect(text()).not.toContain('Devolución de tu docente');
+    expect(text()).not.toContain('Justificación de tu nota');
   });
 
   it('shows neither when the review could not be read for the feedback', () => {
     render(null);
 
-    expect(text()).not.toContain('Devolución de tu docente');
+    expect(text()).not.toContain('Justificación de tu nota');
     expect(text()).not.toContain('Corregida con ayuda de IA');
     expect(text()).toContain('Explica la JVM');
   });
@@ -683,9 +928,9 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/progress/attempts' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
@@ -703,5 +948,147 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(crumbs).toEqual([{ label: 'Mis intentos', path: '/attempts' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
+  });
+});
+
+describe('AttemptReviewPageComponent key view and hidden correction (S3)', () => {
+  const ATTEMPT = 'att-key';
+  const view: StudentContent = {
+    contentId: 'c-1',
+    questions: [
+      {
+        itemVersionId: 1,
+        statement: 'Java compila a bytecode',
+        type: 'TRUE_FALSE',
+        points: 50,
+        payload: {},
+      },
+      {
+        itemVersionId: 3,
+        statement: 'Elegi dos',
+        type: 'MULTIPLE_CHOICE',
+        points: 50,
+        payload: { options: ['A', 'B', 'C'], multipleAnswers: true },
+      },
+    ],
+    draft: {
+      savedAt: 'x',
+      answers: [
+        { itemVersionId: 1, response: { value: true } },
+        { itemVersionId: 3, response: { selectedIndexes: [0, 1] } },
+      ],
+    },
+  };
+  const graded: AttemptResult = {
+    attemptId: ATTEMPT,
+    status: 'GRADED',
+    submitted: true,
+    correction: 'DEFERRED',
+    grade: 50,
+    submittedAt: null,
+    items: [
+      { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
+      { itemVersionId: 3, pointsObtained: 0, pointsPossible: 50 },
+    ],
+    manuallyAdjusted: false,
+  };
+  const keys = {
+    answersRevealed: true,
+    questions: [
+      { itemVersionId: 1, correctAnswer: { correctValue: true } },
+      { itemVersionId: 3, correctAnswer: { correctIndexes: [1, 2] } },
+    ],
+  };
+  const service = { load: vi.fn() };
+  const appeals = { list: vi.fn(), appeal: vi.fn() };
+  let fixture: ComponentFixture<AttemptReviewPageComponent>;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
+  const questionAt = (index: number): HTMLElement =>
+    host().querySelectorAll<HTMLElement>('li.question')[index];
+  const render = (feedback: unknown): void => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: { ...graded, attemptId: id }, feedback }),
+    );
+    fixture = TestBed.createComponent(AttemptReviewPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    service.load.mockReset();
+    appeals.list.mockReset();
+    appeals.appeal.mockReset();
+    appeals.list.mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
+        { provide: AttemptReviewService, useValue: service },
+        { provide: StudentAppealService, useValue: appeals },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
+    });
+  });
+
+  it('shows a choice question whole, with its key marked, when the answers are revealed', () => {
+    render(keys);
+
+    const answers = fixture.debugElement.queryAll(By.directive(TheoryQuestionAnswerComponent));
+    expect(answers.length).toBe(2);
+    expect(questionAt(0).querySelector('app-theory-question-answer')).not.toBeNull();
+    expect(questionAt(0).querySelector('ul.answer')).toBeNull();
+    // The answer component draws the statement in its own header, so the review drops its copy.
+    expect(questionAt(0).querySelector('.question-head .statement')).toBeNull();
+  });
+
+  it('keeps "Tu respuesta" for every question while the answers are not revealed', () => {
+    render({ answersRevealed: false, questions: [] });
+
+    expect(fixture.debugElement.queryAll(By.directive(TheoryQuestionAnswerComponent)).length).toBe(
+      0,
+    );
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(text()).toContain('Por ahora no se muestra la respuesta correcta.');
+  });
+
+  it('keeps "Tu respuesta" for an answer whose type has no key view', () => {
+    render({ answersRevealed: true, questions: [{ itemVersionId: 1, correctAnswer: null }] });
+
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+  });
+
+  it('hides the questions and says so when the professor did not enable the correction', () => {
+    render({ ...keys, correctionVisible: false });
+
+    expect(host().querySelector('ol.questions')).toBeNull();
+    expect(text()).not.toContain('Java compila a bytecode');
+    expect(text()).toContain('El profesor no habilitó la corrección de este desafío.');
+    expect(text()).not.toContain('Por ahora no se muestra la respuesta correcta.');
+  });
+
+  it('lists the questions as before when the backend does not send the field', () => {
+    render({ answersRevealed: false, questions: [] });
+
+    expect(host().querySelector('ol.questions')).not.toBeNull();
+    expect(text()).not.toContain('El profesor no habilitó la corrección');
   });
 });

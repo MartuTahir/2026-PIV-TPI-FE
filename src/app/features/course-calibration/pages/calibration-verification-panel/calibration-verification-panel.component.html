@@ -12,6 +12,15 @@
     <p class="muted">{{ 'courses.calibration.verification.intro' | t }}</p>
   }
 
+  @if (readFailed()) {
+    <generic-callout tone="danger">
+      {{ 'courses.calibration.verification.errors.statusUnavailable' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="detail.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   @if (canWrite()) {
     <div class="actions">
       <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="openDrawer()">

@@ -2,9 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,43 +16,79 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
+  GenericChartPoint,
   GenericEmptyState,
   GenericInput,
+  GenericPagination,
+  GenericSearchField,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  MAX_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistedViewPageSize,
+} from '../../../../../../core/pagination';
+import { foldText } from '../../../../../../core/utils/fold-text';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  MAX_PERIOD_DAYS,
-  MIN_PERIOD_DAYS,
-  defaultPeriodStartIsoDate,
-  periodDays as countPeriodDays,
-  todayIsoDate,
-} from '../../../../utils/date-range.util';
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CourseLookupService, isCohortId } from '../../../../data-access/course-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { isCourseInRange } from '../../../../utils/date-range.util';
 import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
-import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
-import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
+import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
   KpiExportRequest,
   kpiExportFileName,
 } from '../../data-access/kpi-dashboard.service';
+import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
+import {
+  CourseKpiSort,
+  CourseKpiTableComponent,
+} from '../../ui/course-kpi-table/course-kpi-table.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
+import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
+
+/** Height in pixels of the charts: without it the kit stretches them to the width of the page. */
+const CHART_HEIGHT = 240;
+
+/** Fixed height in pixels of each chart view (drawing + caption), so both side-by-side blocks stay aligned across views. */
+const CHART_VIEW_HEIGHT = 293;
+
+/** NPS scores of each group, as the Backoffice counts them: promoters 9-10, passives 7-8, detractors 1-6. */
+const NPS_PROMOTER_SCORES = ['9', '10'];
+const NPS_PASSIVE_SCORES = ['7', '8'];
+const NPS_DETRACTOR_SCORES = ['1', '2', '3', '4', '5', '6'];
+
+/** Answers of a group of NPS scores; a score nobody gave counts as zero. */
+const countScores = (distribution: Partial<Record<string, number>>, scores: string[]): number =>
+  scores.reduce((total, score) => total + (distribution[score] ?? 0), 0);
 
 /** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
 export type KpiTab = 'general' | 'courses';
@@ -56,29 +96,43 @@ export type KpiTab = 'general' | 'courses';
 /** Ids of the tabs, in order; each one has its label under `admin.kpiDashboard.tabs`. */
 const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 
+/** Storage key for the per-course layout preference; falls back to the System Settings default. */
+export const KPI_COURSES_VIEW_KEY = 'tpi.view.admin.kpiCourses';
+
+/** Storage key suffix for per-view page sizes in Cursos, synced with System Settings default limit. */
+export const KPI_COURSES_PAGE_SIZE_KEY = 'admin.kpiCourses';
+
 /**
  * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
  * sample-insufficient and course-close warnings, plus the per-star distribution and the
  * "Descargar" menu (CSV, PDF, Excel) of the course on screen or of the whole platform. The
  * "General" tab shows the consolidated ones of the platform until the admin picks a course by
- * its name, which shows that course's; the "Cursos" tab shows one card per course. Data comes
- * from the Backoffice platform endpoint, which already answers one entry per course.
+ * its name, which shows that course's; the "Cursos" tab shows one card or table row per course.
+ * Data comes from the Backoffice platform endpoint, which already answers one entry per course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
+    AnnouncePaginationDirective,
+    GenericSubtitle,
     CourseKpiCardComponent,
+    CourseKpiTableComponent,
     CoursePickerComponent,
+    DashboardAccessibleChartComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    GenericPagination,
+    GenericSearchField,
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    GenericViewToggle,
     HelpHintComponent,
     KpiExportMenuComponent,
     KpiStatCardComponent,
+    SurveyCommentsBlockComponent,
     TPipe,
   ],
   providers: [CourseLookupService],
@@ -87,18 +141,25 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KpiDashboardPageComponent {
+  private readonly commentsEnabled = inject(SURVEY_COMMENTS_ENABLED);
   private readonly service = inject(KpiDashboardService);
   private readonly courses = inject(CourseLookupService);
+  private readonly courseCatalog = inject(AdminCourseCatalogService, { optional: true });
   private readonly exportService = inject(ExportService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
-  /** Star keys of the distribution. */
-  readonly stars = STAR_KEYS;
+  /** Height of the star chart and of the NPS chart. */
+  protected readonly chartHeight = CHART_HEIGHT;
+
+  /** Shared view height of both charts across bar, donut, horizontal and table modes. */
+  protected readonly chartViewHeight = CHART_VIEW_HEIGHT;
 
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;
@@ -127,6 +188,131 @@ export class KpiDashboardPageComponent {
       .filter((id): id is string => id !== null),
   );
 
+  /** Courses view layout, initialized from the per-screen preference or System Settings default. */
+  readonly coursesViewMode = signal<ViewMode>(readPersistedViewMode(KPI_COURSES_VIEW_KEY, 'cards'));
+
+  /** Items per page for the active Cursos layout, synchronized with System Settings. */
+  readonly coursesPageSize = persistedViewPageSize(
+    () => this.coursesViewMode(),
+    KPI_COURSES_PAGE_SIZE_KEY,
+  );
+
+  /** Preset page-size options offered in the Cursos pager alongside custom input. */
+  protected readonly coursesPageSizeOptions = computed<number[]>(() =>
+    this.coursesViewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
+
+  /** Search query filtering the Cursos list by resolved course name. */
+  readonly courseSearch = signal('');
+
+  /** Inclusive lower cohort date bound (`yyyy-MM-dd`) filtering the Cursos list. */
+  readonly courseFromDate = signal('');
+
+  /** Inclusive upper cohort date bound (`yyyy-MM-dd`) filtering the Cursos list. */
+  readonly courseToDate = signal('');
+
+  /** Validation key when the Cursos date range is inverted (`to < from`). */
+  readonly coursePeriodError = computed<string | null>(() => {
+    const from = this.courseFromDate();
+    const to = this.courseToDate();
+    return from !== '' && to !== '' && to < from ? 'admin.kpiDashboard.period.reversed' : null;
+  });
+
+  /** Catalog metadata keyed by course id for cohort start/end date filtering. */
+  private readonly catalogByCourseId = computed<ReadonlyMap<string, CourseCatalogEntry>>(() => {
+    const entries = this.courseCatalog?.entries() ?? [];
+    return new Map(entries.map(entry => [entry.id, entry]));
+  });
+
+  /** Resolved course names keyed by course id for both cards and list table views. */
+  protected readonly courseNamesMap = computed<ReadonlyMap<string, string>>(() => {
+    const map = new Map<string, string>();
+    for (const entry of this.courseKpis()) {
+      if (entry.courseId !== null) {
+        map.set(entry.courseId, this.courseName(entry.courseId));
+      }
+    }
+    return map;
+  });
+
+  /**
+   * Courses in the Cursos tab filtered by course name and catalog date bounds.
+   * When the date range is reversed (`coursePeriodError() !== null`), only the search
+   * filter applies so the user sees the warning without losing the visible results.
+   */
+  readonly filteredCourseKpis = computed<CsatKpi[]>(() => {
+    const query = foldText(this.courseSearch());
+    const periodInvalid = this.coursePeriodError() !== null;
+    const from = periodInvalid ? '' : this.courseFromDate();
+    const to = periodInvalid ? '' : this.courseToDate();
+    const catalog = this.catalogByCourseId();
+
+    return this.courseKpis().filter(entry => {
+      if (query !== '') {
+        const name = foldText(this.courseName(entry.courseId));
+        if (!name.includes(query)) {
+          return false;
+        }
+      }
+      if (from !== '' || to !== '') {
+        const catalogEntry = entry.courseId !== null ? catalog.get(entry.courseId) : undefined;
+        if (catalogEntry && !isCourseInRange(catalogEntry, from, to)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  });
+
+  /** Sort applied to the whole filtered collection, shared by list and card views. */
+  readonly coursesSort = signal<CourseKpiSort>({ key: '', direction: 'asc' });
+
+  /** All matching courses ordered before the current page is selected. Null metrics stay last. */
+  readonly sortedCourseKpis = computed<CsatKpi[]>(() => {
+    const { key, direction } = this.coursesSort();
+    const items = this.filteredCourseKpis();
+    const language = this.i18n.lang();
+    if (key === '') {
+      return items;
+    }
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...items].sort((left, right) => {
+      const a = this.courseSortValue(left, key);
+      const b = this.courseSortValue(right, key);
+      if (a === null || b === null) {
+        return a === b ? 0 : a === null ? 1 : -1;
+      }
+      return (
+        sign *
+        (typeof a === 'number' && typeof b === 'number'
+          ? a - b
+          : String(a).localeCompare(String(b), language, { sensitivity: 'base', numeric: true }))
+      );
+    });
+  });
+
+  /** Zero-based current page in Cursos; resets to 0 whenever filters, sort or page size change. */
+  readonly coursesPage = linkedSignal({
+    source: () => ({ items: this.sortedCourseKpis(), size: this.coursesPageSize() }),
+    computation: () => 0,
+  });
+
+  /** Courses shown on the active page in Cursos. */
+  readonly visibleCourseKpis = computed<CsatKpi[]>(() => {
+    const size = this.coursesPageSize();
+    const start = this.coursesPage() * size;
+    return this.sortedCourseKpis().slice(start, start + size);
+  });
+
+  /** Shows the pager only once items exceed the smallest preset option or the chosen size. */
+  protected readonly showCoursesPagination = computed(
+    () =>
+      this.filteredCourseKpis().length > this.coursesPageSizeOptions()[0] ||
+      this.filteredCourseKpis().length > this.coursesPageSize(),
+  );
+
   /** Course the "General" menu downloads: the one picked, or null for the whole platform. */
   readonly generalExportCourseId = computed(() => (this.course() === '' ? null : this.course()));
 
@@ -143,40 +329,54 @@ export class KpiDashboardPageComponent {
       : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
   });
 
-  /** Start of the period selector: the last 30 days by default (S3-24). The KPIs have no period. */
-  readonly fromDate = signal<string>(defaultPeriodStartIsoDate());
-
-  /** End of the period selector. */
-  readonly toDate = signal<string>(todayIsoDate());
-
-  /** Calendar days of the selected period, both ends included, as the backend counts them. */
-  readonly periodDays = computed(() => countPeriodDays(this.fromDate(), this.toDate()));
-
-  /** Validation error message for the selected period, or null when valid. */
-  readonly periodError = computed<string | null>(() => {
+  /** Points of the star chart, one per star, with the same labels as the text list under it. */
+  readonly starChartPoints = computed<GenericChartPoint[]>(() => {
+    const distribution = this.kpi()?.distribution ?? {};
+    // `lang()` makes the labels follow the language, which `t()` alone does not.
     this.i18n.lang();
-    if (!this.fromDate() || !this.toDate()) {
-      return this.i18n.t('admin.kpiDashboard.period.missing');
-    }
-    if (this.toDate() < this.fromDate()) {
-      // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
-      return this.i18n.t('admin.kpiDashboard.period.reversed');
-    }
-    if (this.periodDays() < MIN_PERIOD_DAYS) {
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
-        min: MIN_PERIOD_DAYS,
-      });
-    }
-    if (this.periodDays() > MAX_PERIOD_DAYS) {
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, {
-        max: MAX_PERIOD_DAYS,
-      });
-    }
-    return null;
+    return STAR_KEYS.map(star => ({
+      label: this.i18n.t(
+        star === '1'
+          ? 'admin.kpiDashboard.distribution.oneStar'
+          : 'admin.kpiDashboard.distribution.stars',
+        { count: star },
+      ),
+      value: distribution[star] ?? 0,
+    }));
   });
 
-  /** Whether the current date range is invalid. */
-  readonly isPeriodInvalid = computed(() => this.periodError() !== null);
+  /**
+   * Points of the NPS donut, in answers: the donut writes the sum of its points in the center, so
+   * counts show the real total, where rounded shares would add up to 99.9 %. Empty while any share
+   * is hidden, so no chart shows partial data.
+   */
+  readonly npsChartPoints = computed<GenericChartPoint[]>(() => {
+    const nps: Partial<NpsKpi> = this.kpi()?.nps ?? {};
+    const {
+      promotersPct = null,
+      passivesPct = null,
+      detractorsPct = null,
+      distribution = {},
+    } = nps;
+    this.i18n.lang();
+    if (promotersPct === null || passivesPct === null || detractorsPct === null) {
+      return [];
+    }
+    return [
+      {
+        label: this.i18n.t('admin.kpiDashboard.npsChart.promoters'),
+        value: countScores(distribution, NPS_PROMOTER_SCORES),
+      },
+      {
+        label: this.i18n.t('admin.kpiDashboard.npsChart.passives'),
+        value: countScores(distribution, NPS_PASSIVE_SCORES),
+      },
+      {
+        label: this.i18n.t('admin.kpiDashboard.npsChart.detractors'),
+        value: countScores(distribution, NPS_DETRACTOR_SCORES),
+      },
+    ];
+  });
 
   /** Whether a KPI file is being downloaded. */
   readonly isDownloading = signal(false);
@@ -213,6 +413,19 @@ export class KpiDashboardPageComponent {
     () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
   );
 
+  /**
+   * Cohort whose open comments are shown: the course picked, when it is a cohort id (T02 reads a
+   * cohort by UUID only) and its values are visible. T02 would answer an empty page otherwise, so
+   * the block is not offered at all while the sample is short or the survey is still open, nor while
+   * the {@link SURVEY_COMMENTS_ENABLED} flag is off (then nothing is asked of T02).
+   */
+  protected readonly commentsCohortId = computed<string | null>(() => {
+    const id = this.course();
+    return this.commentsEnabled && id !== '' && isCohortId(id) && this.status() === 'AVAILABLE'
+      ? id
+      : null;
+  });
+
   constructor() {
     // The picker names each course: ask for the names of the ones that have KPIs.
     effect(() => this.courses.request(this.courseIds()));
@@ -229,6 +442,63 @@ export class KpiDashboardPageComponent {
     }
   }
 
+  /** Switches between card grid and list table layouts in Cursos and persists the preference. */
+  protected setCoursesViewMode(mode: ViewMode): void {
+    this.coursesViewMode.set(mode);
+    persistViewMode(KPI_COURSES_VIEW_KEY, mode);
+  }
+
+  /** Moves to another Cursos page and returns keyboard focus to the results container. */
+  protected changeCoursesPage(nextPage: number): void {
+    this.coursesPage.set(nextPage);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.courses-results')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Updates the page size for the active Cursos layout and persists it via System Settings. */
+  protected changeCoursesPageSize(nextSize: number): void {
+    this.coursesPageSize.set(nextSize);
+  }
+
+  /** Values match the table columns, including translated status labels. */
+  private courseSortValue(entry: CsatKpi, key: string): string | number | null {
+    switch (key) {
+      case 'courseName':
+        return this.courseName(entry.courseId);
+      case 'satisfiedPct':
+        return entry.satisfiedPct;
+      case 'detractorPct':
+        return entry.detractorPct;
+      case 'responses':
+        return entry.responses;
+      case 'abstentions':
+        return entry.abstentions;
+      case 'npsScore':
+        return entry.nps?.score ?? null;
+      case 'participationPct':
+        return entry.participation?.ratePct ?? null;
+      case 'status': {
+        const status = csatKpiStatus(entry);
+        return status === 'INSUFFICIENT_SAMPLE'
+          ? this.i18n.t('admin.kpiDashboard.insufficientSample.title')
+          : status === 'AVAILABLE_AFTER_COURSE_CLOSE'
+            ? this.i18n.t('admin.kpiDashboard.availableAfterClose.title')
+            : '\u2014';
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** Resets the search and cohort date filters in the Cursos tab. */
+  clearCourseFilters(): void {
+    this.courseSearch.set('');
+    this.courseFromDate.set('');
+    this.courseToDate.set('');
+  }
+
   /**
    * Name the card of a course shows: the one the lookup gives, never a piece of the id.
    *
@@ -241,7 +511,7 @@ export class KpiDashboardPageComponent {
 
   /**
    * Downloads the KPIs of a course, or of the platform, in the format picked (HU22). The KPIs
-   * have no period, so the period selector neither travels nor blocks the download.
+   * have no period: cohort dates filter the Courses collection, not the exported metrics.
    *
    * @param request the course (null for the platform) and the format.
    */

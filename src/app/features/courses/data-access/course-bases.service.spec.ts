@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { CourseBaseCourse, CourseBaseResponse } from './course-base.models';
+import { CourseBaseCourse, CourseBasePageResponse, CourseBaseResponse } from './course-base.models';
 import { CourseBasesService } from './course-bases.service';
 
 describe('CourseBasesService', () => {
@@ -29,17 +29,114 @@ describe('CourseBasesService', () => {
       r => r.method === 'GET' && r.url === '/api/course/course-base/institution/institution-1',
     );
     expect(request.request.params.get('include_inactive')).toBe('true');
-    request.flush([
-      {
-        id: 'piv',
-        institutionId: 'institution-1',
-        name: 'Programación IV',
-        createdAt: '2026-03-01T00:00:00Z',
-        active: false,
-      },
-    ]);
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('100');
+    request.flush({
+      content: [
+        {
+          id: 'piv',
+          institutionId: 'institution-1',
+          name: 'Programación IV',
+          createdAt: '2026-03-01T00:00:00Z',
+          active: false,
+        },
+      ],
+      page: 0,
+      size: 100,
+      total_elements: 1,
+      total_pages: 1,
+    });
 
     expect(answer?.[0]).toMatchObject({ id: 'piv', active: false });
+  });
+
+  it('walks every page when an institution has more than one page of subjects', () => {
+    let answer: CourseBaseResponse[] | undefined;
+    service.listAll('institution-1').subscribe(value => (answer = value));
+
+    const req0 = http.expectOne(
+      r =>
+        r.method === 'GET' &&
+        r.url === '/api/course/course-base/institution/institution-1' &&
+        r.params.get('page') === '0',
+    );
+    expect(req0.request.params.get('include_inactive')).toBe('true');
+    expect(req0.request.params.get('size')).toBe('100');
+    req0.flush({
+      content: [
+        {
+          id: 'piv-1',
+          institutionId: 'institution-1',
+          name: 'Programación IV - Parte 1',
+          createdAt: '2026-03-01T00:00:00Z',
+          active: true,
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    });
+
+    const req1 = http.expectOne(
+      r =>
+        r.method === 'GET' &&
+        r.url === '/api/course/course-base/institution/institution-1' &&
+        r.params.get('page') === '1',
+    );
+    expect(req1.request.params.get('include_inactive')).toBe('true');
+    expect(req1.request.params.get('size')).toBe('100');
+    req1.flush({
+      content: [
+        {
+          id: 'piv-2',
+          institutionId: 'institution-1',
+          name: 'Programación IV - Parte 2',
+          createdAt: '2026-03-02T00:00:00Z',
+          active: true,
+        },
+      ],
+      page: 1,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    });
+
+    expect(answer).toHaveLength(2);
+    expect(answer?.[0].id).toBe('piv-1');
+    expect(answer?.[1].id).toBe('piv-2');
+  });
+
+  it('lists paginated subjects of the institution', () => {
+    let page: CourseBasePageResponse | undefined;
+    service
+      .listPage('institution-1', { page: 1, size: 10, includeInactive: false })
+      .subscribe(res => (page = res));
+
+    const request = http.expectOne(
+      r => r.method === 'GET' && r.url === '/api/course/course-base/institution/institution-1',
+    );
+    expect(request.request.params.get('include_inactive')).toBe('false');
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({
+      content: [
+        {
+          id: 'piv',
+          institutionId: 'institution-1',
+          name: 'Programación IV',
+          createdAt: '2026-03-01T00:00:00Z',
+          active: true,
+        },
+      ],
+      page: 1,
+      size: 10,
+      totalElements: 11,
+      totalPages: 2,
+    });
+
+    expect(page?.content).toHaveLength(1);
+    expect(page?.totalElements).toBe(11);
   });
 
   it('edits a subject sending every field, so an emptied text is cleared', () => {

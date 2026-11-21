@@ -44,3 +44,9 @@ proxy.conf.community-local.cjs
 
 # ui-review reports are generated per run
 docs/skills/ui-review/reports/
+
+# Local prototypes and notes, not product code
+scratchpad/
+
+# Agent skill pointers generated locally
+.agents/

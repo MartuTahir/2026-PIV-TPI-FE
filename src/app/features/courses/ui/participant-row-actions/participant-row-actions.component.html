@@ -9,6 +9,9 @@
       (itemSelect)="onSelect($event)"
     />
   } @else {
-    <span class="no-actions-indicator" [title]="'courses.participantsTable.withdrawn' | t">—</span>
+    <span class="no-actions-indicator">
+      <span aria-hidden="true">—</span>
+      <span class="tpi-sr-only">{{ 'courses.participantsTable.withdrawn' | t }}</span>
+    </span>
   }
 </div>

@@ -7,6 +7,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { vi } from 'vitest';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -16,6 +18,7 @@ import {
   ChallengeOpening,
   ChallengeOpeningMode,
   ChallengeStatus,
+  ChallengeType,
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
@@ -25,6 +28,9 @@ import { provideFakeAuthoringParameters } from '../../data-access/authoring-para
 
 /** Deadline of the loaded version; the engine requires one on every edit. */
 const LOADED_DUE_DATE = '2099-12-31T23:59:00';
+
+/** Success and notices travel as toasts; the spec asserts them instead of the DOM. */
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
 
 const mockUpdatedChallenge: Challenge = {
   id: 'test-challenge-id',
@@ -130,6 +136,7 @@ class ChallengesServiceStub {
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
   lastUpdateStatusOpening: ChallengeOpeningMode | undefined;
+  lastUpdateStatusType: ChallengeType | undefined;
   shouldFailUpdateStatus = false;
   updateStatusResponse: Observable<Challenge> | undefined;
   updateStatusError: unknown = {
@@ -141,11 +148,14 @@ class ChallengesServiceStub {
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
+    _options?: unknown,
+    type?: ChallengeType,
   ): Observable<Challenge> {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
     this.lastUpdateStatusOpening = opening;
+    this.lastUpdateStatusType = type;
     if (this.updateStatusResponse) {
       return this.updateStatusResponse;
     }
@@ -174,6 +184,7 @@ describe('ChallengeDetailPageComponent', () => {
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     routerStub = new RouterStub();
+    toast.success.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [ChallengeDetailPageComponent],
@@ -181,6 +192,7 @@ describe('ChallengeDetailPageComponent', () => {
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: routerStub },
+        { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -291,6 +303,8 @@ describe('ChallengeDetailPageComponent', () => {
 
       expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
       expect(serviceStub.lastUpdateStatusOpening).toBeUndefined();
+      // #2431: with the type, the service spares a theoretical challenge the refused freeze.
+      expect(serviceStub.lastUpdateStatusType).toBe('THEORETICAL');
     });
 
     it('asks how to open a challenge whose opening date is still ahead', () => {
@@ -493,7 +507,7 @@ describe('ChallengeDetailPageComponent', () => {
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero mayor o igual a 0.',
+      'La cantidad de intentos que no consumen vidas debe ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.updateCalls).toBe(0);
   });
@@ -566,7 +580,8 @@ describe('ChallengeDetailPageComponent', () => {
     });
 
     expect(component.isSubmitting()).toBe(false);
-    expect(component.successMessage()).toBe('Los cambios se guardaron exitosamente.');
+    // Success is a toast; the form keeps its callout only for failures.
+    expect(toast.success).toHaveBeenCalledWith('Los cambios se guardaron exitosamente.');
     expect(component.errorMessage()).toBeNull();
     expect(component.baseVersion()).toBe(2);
   });
@@ -853,11 +868,10 @@ describe('ChallengeDetailPageComponent', () => {
       expect(component.resolvedChallenge()?.status).toBe('PUBLISHED');
       expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
       expect(root.querySelector('#challenge-publish-title')).toBeNull();
-      expect(root.querySelector('[role="status"]')?.textContent).toContain(
-        'Desafío publicado correctamente.',
-      );
+      expect(toast.success).toHaveBeenCalledWith('Desafío publicado correctamente.');
+      // The success callout no longer renders; only the failure callouts remain.
+      expect(root.textContent).not.toContain('Desafío publicado correctamente.');
       expect(root.querySelector('#challenge-basic-title')).not.toBeNull();
-      expect(document.activeElement?.getAttribute('role')).toBe('status');
 
       component.onPublishChallenge();
       expect(serviceStub.updateStatusCalls).toBe(1);

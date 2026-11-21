@@ -2,8 +2,7 @@ import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
-import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, withSkipErrorToast, skipErrorToast } from '../../../../core/http';
 import {
   CourseAttemptItem,
   courseAttemptsEndpoint,
@@ -36,7 +35,8 @@ export class TeacherAttemptReviewService {
   review(attemptId: () => string): HttpResourceRef<TeacherAttemptReviewWire | undefined> {
     return this.http.resource<TeacherAttemptReviewWire>(() => {
       const id = attemptId();
-      return id ? teacherReviewEndpoint(id) : undefined;
+      // The attempt detail shows a failed read in its own error state.
+      return id ? withSkipErrorToast(teacherReviewEndpoint(id)) : undefined;
     });
   }
 

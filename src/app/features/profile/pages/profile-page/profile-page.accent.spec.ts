@@ -4,7 +4,7 @@ import { AccentService, AppearanceService } from '@2026-p4-fe/ui';
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
+import { ACCENT_PRESETS, moderateAccent } from '../../../../core/accent/accent-color';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
@@ -124,6 +124,21 @@ describe('ProfilePageComponent accent colour', () => {
     fixture.detectChanges();
   }
 
+  /**
+   * `--accent-primary` the kit writes for `hex`. The page hands the colour to `AccentService`,
+   * which may move that token lighter or darker until it reads on the theme surfaces, so the
+   * expected value comes from the kit and not from the colour itself. The colour on screen is
+   * put back afterwards.
+   */
+  function accentPrimaryFor(hex: string): string {
+    const shown = accent.active();
+    accent.preview(hex);
+    const token = root.style.getPropertyValue('--accent-primary');
+    if (shown) accent.preview(shown);
+    else accent.discardPreview();
+    return token;
+  }
+
   it('shows the picker only in the appearance tab', () => {
     expect(host.querySelector('app-accent-picker')).toBeNull();
     openTab('Apariencia y color');
@@ -134,7 +149,9 @@ describe('ProfilePageComponent accent colour', () => {
     openTab('Apariencia y color');
     pickPreset(2);
 
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[2].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(
+      moderateAccent(ACCENT_PRESETS[2].hex),
+    );
     expect(accent.accent()).toBeNull();
     expect(localStorage.getItem('generic-ui-accent')).toBeNull();
     expect(toasts).toEqual([]);
@@ -146,8 +163,8 @@ describe('ProfilePageComponent accent colour', () => {
     button('Guardar').click();
     fixture.detectChanges();
 
-    expect(accent.accent()).toBe(ACCENT_PRESETS[2].hex);
-    expect(localStorage.getItem('generic-ui-accent')).toBe(ACCENT_PRESETS[2].hex);
+    expect(accent.accent()).toBe(moderateAccent(ACCENT_PRESETS[2].hex));
+    expect(localStorage.getItem('generic-ui-accent')).toBe(moderateAccent(ACCENT_PRESETS[2].hex));
     expect(toasts).toEqual([
       {
         kind: 'success',
@@ -180,18 +197,23 @@ describe('ProfilePageComponent accent colour', () => {
 
   it('drops an unsaved preview when leaving the appearance tab', () => {
     accent.set(ACCENT_PRESETS[3].hex);
+    const saved = accentPrimaryFor(ACCENT_PRESETS[3].hex);
+    const previewed = accentPrimaryFor(moderateAccent(ACCENT_PRESETS[4].hex));
+    expect(previewed).not.toBe(saved);
     openTab('Apariencia y color');
     pickPreset(4);
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[4].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(previewed);
 
     openTab('Mi cuenta');
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[3].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(saved);
   });
 
   it('drops an unsaved preview when the page is destroyed', () => {
+    const previewed = accentPrimaryFor(moderateAccent(ACCENT_PRESETS[4].hex));
+    expect(previewed).not.toBe('');
     openTab('Apariencia y color');
     pickPreset(4);
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[4].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(previewed);
 
     fixture.destroy();
     expect(root.style.getPropertyValue('--accent-primary')).toBe('');

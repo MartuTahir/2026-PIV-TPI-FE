@@ -112,6 +112,8 @@ describe('TestCardsSectionComponent', () => {
     const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
     expect(addBtn).not.toBeNull();
     expect(addBtn?.disabled).toBe(false);
+    // Figma 7.1: the single "Agregar prueba" button leads with a "+" icon.
+    expect(addBtn?.querySelector('generic-icon')).not.toBeNull();
 
     addBtn?.click();
     fixture.detectChanges();
@@ -124,10 +126,22 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     const trigger = host.querySelector<HTMLButtonElement>(
-      '.test-cards-section > .title-row app-help-hint button',
+      '.test-cards-section .title-row app-help-hint button',
     );
     expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Pruebas');
     expect(trigger?.closest('h1, h2, h3, h4, h5, h6, generic-title')).toBeNull();
+  });
+
+  it('puts the heading and its subtitle on the left of the add and split actions', () => {
+    fixture.detectChanges();
+
+    const head = host.querySelector('.test-totals-head');
+    expect(head?.querySelector('.test-totals-title .title-row generic-title')).not.toBeNull();
+    expect(
+      head?.querySelector('.test-totals-title [data-testid="totals-subtitle"]'),
+    ).not.toBeNull();
+    expect(head?.querySelector('.test-totals-split [data-testid="split-evenly"]')).not.toBeNull();
+    expect(head?.querySelector('.test-totals-split [data-testid="add-card"]')).not.toBeNull();
   });
 
   it('labels each section instance with its own title id', () => {
@@ -172,7 +186,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('splits the points evenly across the cards', async () => {
+  it('splits evenly so the weights add up to exactly 100: 33,34 / 33,33 / 33,33', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -181,7 +195,47 @@ describe('TestCardsSectionComponent', () => {
 
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button')?.click();
 
-    expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
+    fixture.detectChanges();
+
+    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
+    const weights = Array.from(
+      host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
+      input => input.value,
+    );
+    expect(weights).toEqual(['33.34', '33.33', '33.33']);
+    expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
+  });
+
+  it('shows the sum error with how much is over, and clears it once the weights add up to 100', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Uno');
+    store.addCard('methods', 'Dos');
+    const [first, second] = store.cards().map(card => card.uid);
+    store.updateCard(first, { points: 51 });
+    store.updateCard(second, { points: 50 });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="weights-sum-error"]')?.textContent?.trim()).toBe(
+      'Los pesos suman 101 %: sobra 1 %.',
+    );
+
+    store.updateCard(second, { points: 49 });
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+  });
+
+  it('blocks adding a test at the cap of 100 and says why', async () => {
+    await loadProfiles();
+    for (let index = 0; index < 100; index++) {
+      store.addCard('methods', `Prueba ${index}`);
+    }
+    fixture.detectChanges();
+
+    expect(store.cards().length).toBe(100);
+    expect(fixture.componentInstance.addDisabledReason()).not.toBe('');
+    store.addCard('methods', 'Una más');
+    expect(store.cards().length).toBe(100);
   });
 
   it('offers the private test classes of the template files in the cards', async () => {
@@ -206,6 +260,52 @@ describe('TestCardsSectionComponent', () => {
     expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
     expect(options).not.toContain('ar.edu.utn.visible.PublicTest');
     http.verify();
+  });
+
+  it('validates each component card with the dialect of its own test file', async () => {
+    fixture.componentRef.setInput('language', {
+      javaTestSelectors: true,
+      gradingProfile: 'java21-junit',
+    });
+    fixture.componentRef.setInput('testFiles', [
+      {
+        path: 'tests/components/api/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    await loadProfiles();
+    store.markAllTouched();
+    store.addCard('methods', 'Node');
+    store.updateCard(store.cards()[0].uid, {
+      className: 'src/sum.spec.ts',
+      methods: ['adds, but slowly'],
+    });
+    store.addCard('methods', 'Java');
+    store.updateCard(store.cards()[1].uid, {
+      className: 'ar.edu.utn.OrdersTest',
+      methods: ['placesOrder'],
+    });
+    fixture.detectChanges();
+
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('app-test-card'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('adds, but slowly');
+    expect(cards[0].textContent).not.toContain('no es un nombre de método válido');
+    expect(cards[1].textContent).not.toContain('no es un nombre de método válido');
+  });
+
+  it('shows the manual-class notice once for all the cards, not once per card', async () => {
+    await loadProfiles();
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('[data-testid="manual-notice"]').length).toBe(1);
+    expect(host.querySelectorAll('app-test-card generic-callout[tone="warning"]').length).toBe(0);
   });
 
   it('switches the cards to typed names when the template has no private test class', async () => {
@@ -391,5 +491,152 @@ describe('TestCardsSectionComponent when the language changes', () => {
     expect(fixture.componentInstance.addDisabledReason()).toBe(
       '[en] Elegí un perfil de ejecución para agregar pruebas.',
     );
+  });
+});
+
+describe('TestCardsSectionComponent nouns', () => {
+  function create(
+    language: { javaTestSelectors: boolean; gradingProfile: string | null },
+    testFiles: { path: string; content: string }[],
+  ): TestCardsSectionComponent {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
+      ],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    fixture.componentRef.setInput('language', language);
+    fixture.componentRef.setInput('testFiles', testFiles);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('names Vitest test files and tests as files and tests, even with a test tree', () => {
+    const section = create({ javaTestSelectors: false, gradingProfile: 'node22-vitest' }, [
+      { path: 'tests/hidden/index.spec.js', content: "it('adds', () => {});" },
+    ]);
+
+    expect(section.classNoun()).toBe('archivo');
+    expect(section.methodNoun()).toBe('test');
+  });
+
+  it('keeps naming Java test classes and methods as classes and methods', () => {
+    const section = create({ javaTestSelectors: true, gradingProfile: 'java21-junit' }, [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+    ]);
+
+    expect(section.classNoun()).toBe('clase');
+    expect(section.methodNoun()).toBe('método');
+  });
+});
+
+describe('TestCardsSectionComponent card type names', () => {
+  function profiles(cardTypes: { id: string; label: string }[]): GradingProfilesWire {
+    return {
+      profiles: [
+        {
+          id: 'p',
+          display_name: 'P',
+          desktop_toolchain_image: null,
+          card_types: cardTypes.map(item => ({ ...item, selectors: [] })),
+          limits: {
+            default_timeout_sec: 120,
+            max_timeout_sec: 120,
+            timeout_options_sec: [120],
+            default_memory_mb: 1024,
+            max_memory_mb: 1024,
+            memory_options_mb: [1024],
+          },
+        },
+      ],
+    };
+  }
+
+  async function create(
+    language: { javaTestSelectors: boolean; gradingProfile: string | null },
+    cardTypes: { id: string; label: string }[],
+    testFiles: { path: string; content: string }[] = [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+    ],
+  ): Promise<TestCardsSectionComponent> {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideLangTaggedI18n()],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const store = TestBed.inject(AutoGradingStore);
+    fixture.componentRef.setInput('language', language);
+    fixture.componentRef.setInput('testFiles', testFiles);
+    store.loadProfiles();
+    store.profilesStatus();
+    TestBed.tick();
+    http.expectOne(request => request.url.endsWith('/grading/profiles')).flush(profiles(cardTypes));
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  const BACKEND = [
+    { id: 'methods', label: 'Methods (backend)' },
+    { id: 'class', label: 'Class (backend)' },
+  ];
+  const JAVA = { javaTestSelectors: true, gradingProfile: 'java21-junit' };
+  const VITEST = { javaTestSelectors: false, gradingProfile: 'node22-vitest' };
+
+  afterEach(() => {
+    TestBed.inject(AutoGradingStore).reset();
+  });
+
+  it('names the card types with class wording for a Java profile', async () => {
+    const section = await create(JAVA, BACKEND);
+
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+    expect(section.typeLabels().get('methods')).toBe('Métodos específicos');
+    expect(section.addItems().map(item => item.label)).toEqual([
+      'Métodos específicos',
+      'Clase completa',
+    ]);
+  });
+
+  it('keeps class wording for a Java profile whose test classes are typed by hand', async () => {
+    const section = await create(JAVA, BACKEND, []);
+
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+    expect(section.typeLabels().get('methods')).toBe('Métodos específicos');
+  });
+
+  it('names the card types with file wording for a Vitest profile', async () => {
+    const section = await create(VITEST, BACKEND);
+
+    expect(section.typeLabels().get('class')).toBe('Archivo completo');
+    expect(section.typeLabels().get('methods')).toBe('Tests específicos');
+  });
+
+  it('keeps the backend label of an unknown card type', async () => {
+    const section = await create(JAVA, [{ id: 'custom', label: 'Custom (backend)' }]);
+
+    expect(section.typeLabels().get('custom')).toBe('Custom (backend)');
+    expect(section.addItems().map(item => item.label)).toEqual(['Custom (backend)']);
+  });
+
+  it('rewrites the card type names when the language changes', async () => {
+    const section = await create(JAVA, BACKEND);
+    expect(section.typeLabels().get('class')).toBe('Clase completa');
+
+    await TestBed.inject(I18nPort).setLang('en');
+
+    expect(section.typeLabels().get('class')).toBe('[en] Clase completa');
+    expect(section.addItems()[0].label).toBe('[en] Métodos específicos');
   });
 });

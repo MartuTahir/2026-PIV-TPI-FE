@@ -9,12 +9,13 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -33,13 +34,17 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   BreadcrumbService,
   PageCrumb,
   ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -47,6 +52,7 @@ import { challengeErrorStatus } from '../../data-access/challenge-error-message'
 import {
   TrackingContext,
   TrackingRow,
+  TrackingSnapshot,
   canAnnulAttempt,
   isVariantAttempt,
   trackingRows,
@@ -54,11 +60,19 @@ import {
   trackingSummary,
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import {
+  CourseIntegrityRow,
+  similarityPercent,
+} from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
 import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+
+/** How often an open tracking reads the cohort again, to show deliveries that just arrived. */
+const TRACKING_REFRESH_MS = 10_000;
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 // ui-review: student submission tracking is a dense data table; a cards view adds nothing.
@@ -92,6 +106,8 @@ export class SubmissionTrackingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
+  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly integrityBoard = inject(IntegrityBoardService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -122,6 +138,7 @@ export class SubmissionTrackingPageComponent {
     }
     return null;
   });
+
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -144,11 +161,25 @@ export class SubmissionTrackingPageComponent {
       : this.router.createUrlTree(['/courses']);
   });
   readonly resource = this.service.resource(this.context);
+  /**
+   * The tracking with its attempts read again by {@link refreshQuietly}; every read in front of the
+   * user drops it. A failed background read leaves it as it was, so the table stays on screen.
+   */
+  private readonly refreshed = signal<TrackingSnapshot | undefined>(undefined);
+  /** Whether a background read of the attempts is running. */
+  protected readonly refreshing = signal(false);
+  private refreshRead?: Subscription;
   readonly snapshot = computed(() =>
-    this.resource.hasValue() && !this.resource.isLoading() ? this.resource.value() : undefined,
+    this.resource.hasValue() && !this.resource.isLoading()
+      ? (this.refreshed() ?? this.resource.value())
+      : undefined,
   );
+  /** The tracking is being read in front of the user: the first read, a retry or a new course. */
+  readonly loadingInFront = computed(() => this.resource.isLoading());
   readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
   readonly summary = computed(() => trackingSummary(this.rows()));
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly selected = signal<TrackingRow | null>(null);
   readonly reason = signal('');
   readonly submitted = signal(false);
@@ -197,15 +228,22 @@ export class SubmissionTrackingPageComponent {
     const keys = this.showsVariants()
       ? ['student', 'variant', 'state', 'started', 'score']
       : ['student', 'state', 'started', 'score'];
+    // The signals sit next to the attempts for who may read the evidence of a practical challenge.
+    const withSignals = this.showsEvidence() ? [...keys, 'signals', 'similarity'] : keys;
     // Capability-only reviewers need the action column for the evidence hand-off.
     const hasActions = this.canWrite() || this.showsEvidence() || this.showsTeacherReview();
-    return (hasActions ? [...keys, 'action'] : keys).map(key => ({
+    return (hasActions ? [...withSignals, 'action'] : withSignals).map(key => ({
       key,
       header: this.i18n.t(
         key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,
       ),
     }));
   });
+  /** The signals of each attempt of the challenge, by attempt id; empty until they are read. */
+  private readonly board = signal<ReadonlyMap<string, CourseIntegrityRow>>(new Map());
+  /** Whether the signals are being read, were read, or could not be read. */
+  readonly boardState = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  private boardRead?: Subscription;
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
 
@@ -216,7 +254,93 @@ export class SubmissionTrackingPageComponent {
       this.selected.set(null);
       this.mutationError.set('');
     });
+    effect(() => {
+      const tracked = this.context();
+      const wanted = this.showsEvidence();
+      untracked(() => this.readBoard(wanted ? tracked : undefined));
+    });
+    effect(() => {
+      if (this.resource.isLoading()) untracked(() => this.dropRefresh());
+    });
+    this.destroyRef.onDestroy(() => {
+      this.boardRead?.unsubscribe();
+      this.refreshRead?.unsubscribe();
+    });
+    // Students deliver while the professor has this page open. Nothing on screen announces a new
+    // delivery, so the attempts are read again in the background; a correction that lands is noticed
+    // the same way. The table stays on screen during the read.
+    pollEvery(() => this.refreshQuietly(), {
+      intervalMs: TRACKING_REFRESH_MS,
+      isBusy: () => this.resource.isLoading() || this.refreshing(),
+    });
     afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /**
+   * Reads the attempts again in the background, keeping the table on screen meanwhile: for a
+   * screen that refreshes itself, where a skeleton on every read would make it blink. Only the
+   * attempts change with a delivery or a correction, so the challenge, cohort and students are kept.
+   */
+  protected refreshQuietly(): void {
+    const current = this.snapshot();
+    if (!current || this.refreshing()) return;
+    this.refreshing.set(true);
+    // error-toast-exempt: a background read nobody asked for; the table keeps the last good read.
+    this.refreshRead = this.service
+      .refreshAttempts(current)
+      .pipe(finalize(() => this.refreshing.set(false)))
+      .subscribe({
+        next: snapshot => {
+          if (this.sameContext(snapshot.context)) this.refreshed.set(snapshot);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** Cancels a background read and forgets its answer, for a read in front of the user. */
+  private dropRefresh(): void {
+    this.refreshRead?.unsubscribe();
+    this.refreshing.set(false);
+    this.refreshed.set(undefined);
+  }
+
+  /** Reads the signals of the challenge in the background, so a slow read never holds the table. */
+  private readBoard(tracked: TrackingContext | undefined): void {
+    this.boardRead?.unsubscribe();
+    this.board.set(new Map());
+    if (!tracked) {
+      this.boardState.set('idle');
+      return;
+    }
+    this.boardState.set('loading');
+    this.boardRead = this.integrityBoard.board(tracked.cohortId, tracked.challengeId).subscribe({
+      next: board => {
+        this.board.set(board);
+        this.boardState.set('ready');
+      },
+      error: () => this.boardState.set('failed'),
+    });
+  }
+
+  /** Signals to review of an attempt, a dash while unknown. */
+  signalsLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    return signals ? String(signals.priorityCount) : this.pendingLabel(row);
+  }
+
+  /** Highest similarity of an attempt with another submission of the course, a dash when it has none. */
+  similarityLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    if (!signals) return this.pendingLabel(row);
+    return signals.maxSimilarity === null ? '—' : `${similarityPercent(signals.maxSimilarity)} %`;
+  }
+
+  private signalsOf(row: TrackingRow): CourseIntegrityRow | undefined {
+    return row.attempt ? this.board().get(row.attempt.attemptId) : undefined;
+  }
+
+  private pendingLabel(row: TrackingRow): string {
+    return row.attempt && this.boardState() === 'loading' ? '…' : '—';
   }
 
   rowFor(row: GenericTableRow): TrackingRow {
@@ -278,15 +402,7 @@ export class SubmissionTrackingPageComponent {
     const date = row.attempt?.startedAt;
     if (!date) return '—';
     const parsed = new Date(date);
-    return Number.isNaN(parsed.getTime())
-      ? '—'
-      : new Intl.DateTimeFormat(
-          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
-          {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          },
-        ).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? '—' : this.regionalFormat.dateTime(date);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */
@@ -306,7 +422,7 @@ export class SubmissionTrackingPageComponent {
   }
 
   private formatScore(score: number): string {
-    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return this.regionalFormat.number(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */

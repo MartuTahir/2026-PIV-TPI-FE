@@ -17,12 +17,17 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericCombobox,
+  GenericDrawer,
+  GenericIcon,
   GenericSelect,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CITY_MAX_LENGTH,
@@ -45,12 +50,12 @@ import {
 } from '../../data-access/profile-details.options';
 import { ProfileDetailsViewComponent } from '../profile-details-view/profile-details-view.component';
 
-/** Form fields drawn with the kit's select. */
+/** Form fields drawn with a kit picker: the combobox (country, time zone) or the select (province). */
 type KitSelectField = 'country' | 'city' | 'timeZone';
 
 /**
- * Presentational card for the caller's extended profile: a read view and an
- * edit form. The page owns the request and the `editing` flag; this component
+ * Presentational card for the caller's extended profile: a read view with an
+ * edit drawer. The page owns the request and the `editing` flag; this component
  * only builds the partial update and emits it.
  */
 @Component({
@@ -59,10 +64,15 @@ type KitSelectField = 'country' | 'city' | 'timeZone';
   imports: [
     ReactiveFormsModule,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericCombobox,
+    GenericDrawer,
+    GenericIcon,
     GenericSelect,
     GenericSwitch,
+    OverlayFocusDirective,
     TPipe,
     ProfileDetailsViewComponent,
   ],
@@ -83,7 +93,7 @@ export class ProfileDetailsCardComponent {
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
-  // The kit's select: focus goes to the control that opens its listbox.
+  // The kit's searchable combobox: focus goes to its text field, which opens the listbox.
   private readonly countrySelect = viewChild<string, ElementRef<HTMLElement>>('countrySelect', {
     read: ElementRef,
   });
@@ -102,7 +112,7 @@ export class ProfileDetailsCardComponent {
     return new Date();
   });
 
-  /** The select's list, named in the language of the page; only built while the editor is open. */
+  /** The combobox lists, named in the language of the page; only built while the editor is open. */
   protected readonly countries = computed(() => countryOptions(this.i18n.locale()));
   protected readonly timeZones = computed(() =>
     timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
@@ -156,26 +166,26 @@ export class ProfileDetailsCardComponent {
     // return it to the form (after render, once the fields are enabled again).
     afterRenderEffect(() => {
       if (this.editing() && !this.saving() && this.errorMessage()) {
-        // The kit's trigger carries role="combobox" (pinned by a spec); a <button> is the fallback
-        // so focus still returns to the form if the kit ever drops the role.
+        // The combobox's text field carries role="combobox" (pinned by a spec); an <input> is the
+        // fallback so focus still returns to the form if the kit ever drops the role.
         this.countrySelect()
-          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"], button')
+          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"], input')
           ?.focus();
       }
     });
   }
 
   /**
-   * What a kit select shows: the form's value, read through its signal so a reset reaches it.
-   * The kit's select is not a form control, so each one is wired by hand to its form field
-   * with this and {@link setSelect}.
+   * What a kit picker shows: the form's value, read through its signal so a reset reaches it.
+   * The kit's combobox and select are not form controls, so each one is wired by hand to its form
+   * field with this and {@link setSelect}.
    */
   protected selectValue(name: KitSelectField): string {
     return this.formValue()[name] ?? '';
   }
 
   /**
-   * The kit's select only emits `valueChange`: copy it into the form field as the user's edit.
+   * The kit's pickers only emit `valueChange`: copy it into the form field as the user's edit.
    * A value the field already holds is not an edit, so it leaves the field pristine.
    */
   protected setSelect(name: KitSelectField, value: string): void {
@@ -190,9 +200,9 @@ export class ProfileDetailsCardComponent {
   }
 
   /**
-   * Marks the field touched when focus leaves the select: not when it moves inside it (from the
+   * Marks the field touched when focus leaves the picker: not when it moves inside it (from the
    * trigger to its listbox), and not when the window itself loses focus (alt-tab), which also
-   * fires `focusout` with no related target while the focus is still on the select. Choosing an
+   * fires `focusout` with no related target while the focus is still on the picker. Choosing an
    * option marks it touched through {@link setSelect}.
    */
   protected touchSelectOnLeave(name: KitSelectField, event: FocusEvent): void {
@@ -257,6 +267,13 @@ export class ProfileDetailsCardComponent {
       return;
     }
     this.saved.emit(body);
+  }
+
+  /** Emits cancellation when the drawer closes itself, unless a save is in flight. */
+  protected onDrawerOpenChange(open: boolean): void {
+    if (!open && !this.saving()) {
+      this.cancelled.emit();
+    }
   }
 
   /** Mirrors the backend rules so the user finds out before the round trip. */

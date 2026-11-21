@@ -129,7 +129,9 @@ describe('AiConsumptionSystemsPageComponent', () => {
     const host = await open();
 
     // THEN
-    expect(host.querySelector('app-estimated-amounts-note')).not.toBeNull();
+    // Each block explains itself with its own info button, so no line of notes is left on the page.
+    expect(host.querySelector('app-estimated-amounts-note')).toBeNull();
+    expect(host.querySelectorAll('.blocks app-help-hint').length).toBe(3);
     expect(host.querySelector('app-provider-tokens')?.textContent).toContain(
       'Tokens por proveedor',
     );
@@ -153,7 +155,7 @@ describe('AiConsumptionSystemsPageComponent', () => {
 
     // THEN
     expect(callout?.textContent).toContain('Faltan dominios');
-    expect(callout?.textContent).toContain('RAG');
+    expect(callout?.textContent).toContain('Búsqueda en el material');
     expect(reloads).toBe(1);
     expect(host.querySelector('app-domain-latency')).not.toBeNull();
   });

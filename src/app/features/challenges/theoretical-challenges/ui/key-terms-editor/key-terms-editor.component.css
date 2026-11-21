@@ -1,0 +1,55 @@
+:host {
+  display: block;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tpi-space-3, 0.75rem);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.terms,
+.synonyms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tpi-space-2, 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tpi-space-2, 0.5rem);
+  padding-block-end: var(--tpi-space-3, 0.75rem);
+  border-block-end: 1px solid var(--tpi-border);
+}
+
+.term-head,
+.synonym,
+.add-row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tpi-space-2, 0.5rem);
+}
+
+.term-head,
+.synonym {
+  align-items: center;
+}
+
+.synonyms {
+  flex-flow: row wrap;
+}
+
+.add-row generic-input {
+  flex: 1 1 14rem;
+}

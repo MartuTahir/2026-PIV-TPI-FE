@@ -1,10 +1,12 @@
 import { I18nPort } from '../../../../core/i18n';
+import type { RegionalFormatService } from '../../../../core/format';
 import {
   MarketplaceOffer,
+  isAiCreditsPoolEmpty,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
-import { CatalogOfferView, TYPE_KINDS, TYPE_TONES } from './catalog-offer-view';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, aiCreditsStock } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
@@ -24,6 +26,10 @@ function stockOf(
   offer: MarketplaceOffer,
   soldOut: boolean,
 ): { text: string; urgent: boolean } {
+  if (offer.itemType === 'AI_CREDITS') {
+    // Stock is unlimited in Mercado: the packages LLM still holds are what the student can buy.
+    return aiCreditsStock(i18n, offer.configuration?.packagesAvailable);
+  }
   if (soldOut) {
     return { text: i18n.t('marketplace.shop.soldOut'), urgent: true };
   }
@@ -53,11 +59,14 @@ export function toShopOffer(
   i18n: I18nPort,
   offer: MarketplaceOffer,
   balance: number | null | undefined,
+  format?: Pick<RegionalFormatService, 'date'>,
 ): ShopOffer {
-  const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
+  // An AI credits offer also runs out when LLM has no package left in its pool.
+  const soldOut =
+    (offer.limitedStock && (offer.availableStock ?? 0) <= 0) || isAiCreditsPoolEmpty(offer);
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(i18n, offer, soldOut);
-  const expiry = formatPublicationExpiry(i18n, offer.publicationExpiresAt);
+  const expiry = format ? formatPublicationExpiry(i18n, format, offer.publicationExpiresAt) : null;
   const icon = itemIconOf(offer.itemType, offer, offer.configuration);
   return {
     offer,
@@ -80,7 +89,6 @@ export function toShopOffer(
       stock,
       sold: '',
       publicationExpiry: expiry,
-      facts: [stock, ...(expiry ? [expiry] : [])],
     },
   };
 }

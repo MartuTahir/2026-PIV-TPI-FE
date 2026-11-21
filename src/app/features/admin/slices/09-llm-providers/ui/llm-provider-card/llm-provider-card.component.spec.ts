@@ -1,6 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { it } from 'vitest';
+
+import { GenericProgress } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ANTHROPIC_CARD, GROQ_CARD, ONNX_CARD } from '../../data-access/llm-provider.fixture';
@@ -51,6 +54,37 @@ describe('LlmProviderCardComponent', () => {
   }
 
   describe('content', () => {
+    it('anOwnKeyLeadsWithWhatItSpentThisMonth_andShowsItsBalanceAsABar', () => {
+      const host = render({ ...GROQ_CARD, funds: FUNDS }, { spent: 'US$ 7,50' });
+
+      expect(text(host)).toContain('Gastado este mes');
+      expect(text(host)).toContain('US$ 7,50');
+      expect(text(host)).not.toContain('Usado por');
+      const bar = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(bar.value()).toBe(38);
+      expect(bar.tone()).toBe('primary');
+    });
+
+    it('anOwnKeyWithNoBalanceLeftTurnsItsBarAndBalanceRed', () => {
+      const host = render(
+        { ...GROQ_CARD, funds: { ...FUNDS, remainingUsd: '0.0000' } },
+        { spent: 'US$ 20,00' },
+      );
+
+      const bar = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(bar.tone()).toBe('danger');
+      expect(host.querySelector('.balance')?.classList.contains('spent')).toBe(true);
+    });
+
+    it('aKeyWithoutSpendingKeepsTheUsageLine', () => {
+      const host = render(GROQ_CARD);
+
+      expect(text(host)).toContain('Usado por 2 funciones');
+      expect(host.querySelector('generic-progress')).toBeNull();
+    });
+
     it('showsOnlyTheEssentials_nameProtocolDestinationAndHowManyFunctionsUseIt', () => {
       const host = render(GROQ_CARD);
 
@@ -279,16 +313,107 @@ describe('LlmProviderCardComponent', () => {
       expect(picked).toEqual([]);
     });
 
-    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
-      const host = render(GROQ_CARD);
-      const picked = actions();
+    function selectDestination(host: HTMLElement): void {
       const range = document.createRange();
       range.selectNodeContents(host.querySelector('.mono')!);
       document.getSelection()!.addRange(range);
+    }
+    const withTime = <T extends Event>(event: T, timeStamp: number | undefined): T => {
+      if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      return event;
+    };
+    const pointerDown = (host: HTMLElement, x = 0): boolean =>
+      host.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x }));
+    const pointerUp = (timeStamp: number, x = 0): boolean =>
+      document.dispatchEvent(withTime(new MouseEvent('pointerup', { clientX: x }), timeStamp));
+    // A mouse click has detail >= 1; element.click() and keyboard activation have detail 0.
+    const mouseClick = (el: HTMLElement, timeStamp?: number): boolean =>
+      el.dispatchEvent(withTime(new MouseEvent('click', { bubbles: true, detail: 1 }), timeStamp));
+
+    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+
+      // The gesture starts with nothing selected and ends with the destination selected.
+      pointerDown(host);
+      selectDestination(host);
+      mouseClick(openButton(host));
+
+      expect(picked).toEqual([]);
+    });
+
+    it('opensTheDetailWhenASelectionMadeBeforeTheClickIsStillThere', () => {
+      // QA F1: a double click left a word selected and a button click does not clear it, so every
+      // card stayed shut until the person clicked somewhere else.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+
+      pointerDown(host);
+      mouseClick(openButton(host));
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardDespiteAnOldSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
 
       openButton(host).click();
 
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardAfterAPointerGestureThatNeverClickedTheName', () => {
+      // Review: a drag-select on the card ends outside the name, so the gesture is never closed.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      selectDestination(host);
+
+      openButton(host).click();
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('doesNotOpenWhenTheClickFollowsTheGestureThatSelectedText', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      selectDestination(host);
+      pointerUp(1000);
+
+      mouseClick(openButton(host), 1004);
+
       expect(picked).toEqual([]);
+    });
+
+    it('doesNotOpenWhenTheGestureDraggedOverTheSameTextThatWasAlreadySelected', () => {
+      // Review #2444: the selection after the drag equals the one before, but the pointer moved.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+      pointerDown(host, 0);
+      pointerUp(1000, 40);
+
+      mouseClick(openButton(host), 1004);
+
+      expect(picked).toEqual([]);
+    });
+
+    it('opensWhenTheClickComesLongAfterAGestureThatEndedElsewhere', () => {
+      // Review #2444: a gesture that ended off the name (menu, card body) leaves nothing to compare
+      // a later synthetic or assistive click against. Event times, not timers, tell them apart.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      pointerUp(1000);
+      selectDestination(host);
+
+      mouseClick(openButton(host), 5000);
+
+      expect(picked).toEqual(['detail']);
     });
 
     it('givesFocusBackToTheProviderNameWhenItsDetailCloses', async () => {
@@ -358,5 +483,11 @@ describe('LlmProviderCardComponent', () => {
     fixture.detectChanges();
     expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
+  });
+
+  it('shows the usage line of the host instead of its own when it gives one', () => {
+    const host = render(GROQ_CARD, { usageText: 'Se usa en 2 cursos' });
+
+    expect(host.querySelector('.usage-line')?.textContent).toContain('Se usa en 2 cursos');
   });
 });

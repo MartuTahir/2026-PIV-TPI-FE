@@ -126,6 +126,14 @@ describe('SqlSetupWizardComponent', () => {
     expect(textOf(fixture)).toContain('Paso 2 de 3 · Tablas y datos');
   });
 
+  it('does not ask for the answer file: the desktop app always solves it', async () => {
+    buttonWithText('Corrección', 'generic-list-item button').click();
+    await settle();
+
+    expect(elementOf(fixture).querySelector('input[placeholder="solution.sql"]')).toBeNull();
+    expect(textOf(fixture)).not.toContain('Archivo de la respuesta en el repositorio');
+  });
+
   it('jumps to a step from the list of steps', async () => {
     buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();

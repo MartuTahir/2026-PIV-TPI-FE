@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
-import { provideSpanishI18n } from './core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from './core/i18n/i18n-testing';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { Role } from './core/models/auth.model';
 import { TokenStoreService } from './core/services/token-store.service';
@@ -49,7 +49,17 @@ async function navigateAs(
     ],
   });
   const router = TestBed.inject(Router);
-  await router.navigateByUrl(url);
+  const http = TestBed.inject(HttpTestingController);
+  let settled = false;
+  const navigation = router.navigateByUrl(url).finally(() => (settled = true));
+  // A student's course shortcuts ask for their active courses: this student has none.
+  while (!settled) {
+    http
+      .match(req => req.url.includes('/course/course-cohorts/me'))
+      .forEach(req => req.flush({ content: [] }));
+    await new Promise(resolve => setTimeout(resolve));
+  }
+  await navigation;
   return router.url;
 }
 
@@ -145,9 +155,12 @@ describe('app routes', () => {
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
-      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
+      // The wallet is a global page that picks the course on its own: a student who opened no
+      // course stays on it instead of being sent to their courses.
+      it(`keeps a student on the global wallet page ${url} when they opened no course`, async () => {
         expect(await navigateAs(true, url)).toBe(url);
-        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
+        // Titled by its section, so it is the wallet page and not the not-found page.
+        expect(TestBed.inject(Title).getTitle()).toBe(spanishI18n().t('navbar.items.wallet'));
       });
     }
 

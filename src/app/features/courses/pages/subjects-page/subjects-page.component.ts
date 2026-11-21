@@ -25,12 +25,16 @@ import {
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { formatIsoDay } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -38,6 +42,7 @@ import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseBaseCourse,
   CourseBaseResponse,
+  CourseBaseSortOrder,
   CourseBaseStatusFilter,
   CreateCourseBaseRequest,
   filterCourseBases,
@@ -53,8 +58,6 @@ import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/co
 /** Institution whose subjects are managed, the same one the course list uses. */
 // i18n-exempt: a proper noun used to look the institution up, never shown on screen.
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-/** Subjects per page. */
-const PAGE_SIZE = 10;
 
 /** Badge tone and label of each course status inside a subject. */
 const COURSE_STATUS_TONES: Readonly<Record<string, 'success' | 'gold' | 'neutral'>> = {
@@ -100,6 +103,7 @@ interface Feedback {
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
+    GenericSelect,
     GenericSkeleton,
     PageComponent,
     TPipe,
@@ -138,6 +142,16 @@ export class SubjectsPageComponent {
 
   readonly query = signal('');
   readonly status = signal<CourseBaseStatusFilter>('ACTIVE');
+  readonly sort = signal<CourseBaseSortOrder>('NAME');
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'NAME', label: this.i18n.t('courses.subjects.sort.name') },
+      { value: 'NEWEST', label: this.i18n.t('courses.subjects.sort.newest') },
+      { value: 'OLDEST', label: this.i18n.t('courses.subjects.sort.oldest') },
+    ];
+  });
   readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return (['ACTIVE', 'INACTIVE', 'ALL'] as const).map(value => ({
@@ -146,35 +160,56 @@ export class SubjectsPageComponent {
     }));
   });
 
-  readonly filtered = computed(() =>
-    filterCourseBases(this.subjects(), this.status(), this.query()),
-  );
+  readonly filtered = computed(() => {
+    const list = filterCourseBases(this.subjects(), this.status(), this.query());
+    return sortCourseBases(list, this.sort());
+  });
   readonly total = computed(() => this.filtered().length);
   readonly activeCount = computed(() => this.subjects().filter(isCourseBaseActive).length);
   /** Filters or search hide every subject, although the institution has some. */
   readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
   readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
 
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /**
    * Back to the first page when the search or the filter changes; otherwise the page is kept,
    * clamped to the last one when subjects leave the list.
    */
   readonly page = linkedSignal<
-    { query: string; status: CourseBaseStatusFilter; total: number },
+    {
+      query: string;
+      status: CourseBaseStatusFilter;
+      sort: CourseBaseSortOrder;
+      total: number;
+      size: number;
+    },
     number
   >({
-    source: () => ({ query: this.query(), status: this.status(), total: this.total() }),
+    source: () => ({
+      query: this.query(),
+      status: this.status(),
+      sort: this.sort(),
+      total: this.total(),
+      size: this.pageSize(),
+    }),
     computation: (current, previous) => {
       if (!previous) return 0;
-      const { query, status } = previous.source;
-      if (query !== current.query || status !== current.status) return 0;
-      const lastPage = Math.max(0, Math.ceil(current.total / PAGE_SIZE) - 1);
+      const { query, status, sort, size } = previous.source;
+      if (
+        query !== current.query ||
+        status !== current.status ||
+        sort !== current.sort ||
+        size !== current.size
+      ) {
+        return 0;
+      }
+      const lastPage = Math.max(0, Math.ceil(current.total / current.size) - 1);
       return Math.min(previous.value, lastPage);
     },
   });
   readonly visible = computed(() =>
-    this.filtered().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE),
+    this.filtered().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
 
   /** Ids of the subjects on screen; the same ids keep the courses already read. */
@@ -232,9 +267,14 @@ export class SubjectsPageComponent {
     if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') this.status.set(value);
   }
 
+  onSortChange(value: string): void {
+    this.sort.set(value as CourseBaseSortOrder);
+  }
+
   clearFilters(): void {
     this.query.set('');
     this.status.set('ACTIVE');
+    this.sort.set('NAME');
   }
 
   /** @param subject a subject @returns its name with its short name beside it, if it has one */
@@ -275,6 +315,15 @@ export class SubjectsPageComponent {
     return cohortDisplayName(course);
   }
 
+  /** @param course a course of a subject @returns its start and end dates, or '' without them */
+  courseDates(course: CourseBaseCourse): string {
+    const locale = this.i18n.locale();
+    const start = formatIsoDay(course.startDate, locale);
+    const end = formatIsoDay(course.endDate, locale);
+    if (!start || !end) return '';
+    return this.i18n.t('courses.subjects.courses.dates', { start, end });
+  }
+
   /** @param course a course of a subject @returns the badge tone of its status */
   courseTone(course: CourseBaseCourse): 'success' | 'gold' | 'neutral' {
     return COURSE_STATUS_TONES[course.status] ?? 'neutral';
@@ -303,8 +352,11 @@ export class SubjectsPageComponent {
     if (!isCourseBaseActive(subject)) {
       return [{ id: ACTIVATE, label: this.i18n.t('courses.subjects.actions.activate'), disabled }];
     }
+    const edit = { id: EDIT, label: this.i18n.t('courses.subjects.actions.edit'), disabled };
+    // The backend refuses it while the subject has a course: offer it only when it is free of them.
+    if (!this.canDeactivate(subject)) return [edit];
     return [
-      { id: EDIT, label: this.i18n.t('courses.subjects.actions.edit'), disabled },
+      edit,
       {
         id: DEACTIVATE,
         label: this.i18n.t('courses.subjects.actions.deactivate'),
@@ -312,6 +364,15 @@ export class SubjectsPageComponent {
         disabled,
       },
     ];
+  }
+
+  /**
+   * @param subject a subject
+   * @returns whether it can be deactivated: its courses were read and there are none. The list
+   *   holds the active courses, the same ones the backend counts to refuse the deactivation.
+   */
+  private canDeactivate(subject: CourseBaseResponse): boolean {
+    return this.coursesOf(subject)?.length === 0;
   }
 
   onAction(subject: CourseBaseResponse, item: GenericMenuItem): void {

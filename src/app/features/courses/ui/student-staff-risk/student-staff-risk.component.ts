@@ -9,6 +9,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { RiskLevel } from '../../../admin/data-access/reports.models';
@@ -40,6 +41,7 @@ type RiskTone = 'success' | 'gold' | 'danger';
 })
 export class StudentStaffRiskComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Risk of the student; `null` when Backoffice has no row for them. */
   readonly risk = input.required<RiskProgress | null>();
@@ -68,14 +70,7 @@ export class StudentStaffRiskComponent {
 
   /** The instant the risk was computed, short date and time in the active language. */
   protected formatDate(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime())
-      ? ''
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'short',
-          timeStyle: 'short',
-          hourCycle: 'h23',
-        }).format(date);
+    return Number.isNaN(Date.parse(iso)) ? '' : this.regionalFormat.dateTime(iso);
   }
 
   /** Tone of the badge of a level. */

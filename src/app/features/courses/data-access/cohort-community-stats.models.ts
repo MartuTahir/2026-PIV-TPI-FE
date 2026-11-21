@@ -20,6 +20,12 @@ export interface CohortCommunityStats {
   /** People who posted, answered or commented in the last seven days. */
   activeParticipants7d: number | null;
   medianFirstResponseSeconds: number | null;
+  /**
+   * Share of the questions that have an accepted answer, from 0 to 100 with one decimal (tpi-community
+   * #238); Community sends it with `INSUFFICIENT_SAMPLE` too. `null` when the cohort has no question
+   * yet; absent when Community did not report it (a version before #238).
+   */
+  questionsResolvedPct?: number | null;
 }
 
 const STATUSES: readonly DashboardDataStatus[] = ['OK', 'NO_DATA', 'INSUFFICIENT_SAMPLE'];
@@ -30,6 +36,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** A count as Community sent it; anything that is not a finite number is a missing value. */
 const countOf = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+/**
+ * A number Community may leave out on purpose: `null` is its own answer ("nothing to measure"), and
+ * anything else that is not a finite number (absent, a text) was not reported.
+ */
+const reportedNumberOf = (value: unknown): number | null | undefined =>
+  value === null ? null : (countOf(value) ?? undefined);
 
 /**
  * Reads the body of the community stats. The wire key `active_participants_7d` reaches the front
@@ -64,5 +77,6 @@ export function parseCohortCommunityStats(raw: unknown): CohortCommunityStats {
     openReports: countOf(raw['openReports']),
     activeParticipants7d: countOf(raw['activeParticipants7d'] ?? raw['activeParticipants_7d']),
     medianFirstResponseSeconds: countOf(raw['medianFirstResponseSeconds']),
+    questionsResolvedPct: reportedNumberOf(raw['questionsResolvedPct']),
   };
 }

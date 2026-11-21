@@ -22,15 +22,24 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   GenericMenuItem,
+  GenericPagination,
   GenericSearchField,
-  GenericSpinner,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericTabs,
+  GenericTabItem,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericLabelInfo,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -51,9 +60,15 @@ import {
   GlobalParameter,
   PARAMETERS_EDITED_IN_SETTINGS,
   isDynamicParameterKey,
+  isSystemParameter,
+  parameterCode,
+  parameterDisplayName,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
+  PARAMETER_FILE_EXTENSIONS,
+  ParameterExportTab,
+  ParameterFileFormat,
   parameterExportFilename,
   toExportRows,
 } from '../../data-access/parameter-export';
@@ -78,16 +93,6 @@ import {
 } from '../../data-access/parameter-definition-creation.models';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
-/** Rows per page of the catalog table. */
-const PAGE_SIZE = 10;
-
-const COLUMNS: GenericTableColumn[] = [
-  { key: 'key', header: 'Clave', width: '6rem' },
-  { key: 'name', header: 'Parámetro', width: '42%' },
-  { key: 'value', header: 'Valor vigente', width: '46%' },
-  { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
-];
-
 /**
  * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
  * with the external ones, searchable by key, name and description. It does not split them by
@@ -98,16 +103,21 @@ const COLUMNS: GenericTableColumn[] = [
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericDropdown,
     GenericSearchField,
-    GenericSpinner,
+    GenericSegmented,
+    GenericSkeleton,
+    GenericPagination,
+    GenericTabs,
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    GenericLabelInfo,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
@@ -138,13 +148,37 @@ export class ParameterCatalogPageComponent {
   /** Help beside the page heading (HC-05). */
   protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
+  /** "Clave" of a dynamic parameter, whose key is a technical id and not a code to show. */
+  protected readonly missingValue = '—';
+
   readonly parametersResource = this.parametersService.parametersResource();
 
-  /** Formats the catalog can be downloaded in. */
-  readonly exportFormats: GenericMenuItem[] = [
-    { id: 'json', label: 'JSON' },
-    { id: 'csv', label: 'CSV' },
-  ];
+  /** Whether a PDF or Excel file is on its way from the Backoffice. */
+  readonly isDownloading = signal(false);
+
+  /** "Exportar", or "Descargando…" while a file is on its way. */
+  readonly exportLabel = computed(() =>
+    this.i18n.t(
+      this.isDownloading()
+        ? 'admin.backoffice.parameters.download.inProgress'
+        : 'admin.backoffice.parameters.export',
+    ),
+  );
+
+  /**
+   * Formats the open tab can be downloaded in. JSON and CSV are built here; PDF and Excel come
+   * from the Backoffice. The kit dropdown has no disabled trigger, so while one of them is on its
+   * way its entries are disabled instead: picking one again would ask for the same file twice.
+   */
+  readonly exportFormats = computed<GenericMenuItem[]>(() => {
+    const busy = this.isDownloading();
+    return [
+      { id: 'json', label: 'JSON' },
+      { id: 'csv', label: 'CSV' },
+      { id: 'pdf', label: 'PDF', disabled: busy },
+      { id: 'xlsx', label: 'Excel (XLSX)', disabled: busy },
+    ];
+  });
 
   /** Actions of every table row, in the three-dots menu. */
   readonly rowActions: GenericMenuItem[] = [
@@ -153,24 +187,60 @@ export class ParameterCatalogPageComponent {
     { id: 'delete', label: 'Eliminar', danger: true },
   ];
 
+  readonly courseRowActions: GenericMenuItem[] = [
+    { id: 'edit', label: 'Editar' },
+    { id: 'history', label: 'Historial' },
+    { id: 'restore', label: 'Restaurar valor compartido' },
+  ];
+
   /**
    * Row menu entries computed per row:
+   * - In course tab: edit, history, restore shared value (no deletion of base course parameters).
+   * - In system tab: edit, history, delete.
    * - read-only sessions see all items disabled.
    * - organization administrators cannot change platform-only parameters.
-   * - deprecated parameters disable edit and delete actions while keeping history accessible.
+   * - deprecated parameters disable edit and delete/restore actions while keeping history accessible.
    */
   rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
     const isPlatformOnlyInOrganization = this.organizationMode() && row['scope'] === 'PLATFORM';
-    return this.rowActions.map(item => {
+    const isOrganizationCustom = row['scope'] === 'ORGANIZATION';
+    const hasOrgMode = this.organizationMode();
+
+    if (this.activeTab() === 'system') {
+      return this.rowActions.map(item => {
+        if (isReadOnly) {
+          return { ...item, disabled: true };
+        }
+        if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        return item;
+      });
+    }
+
+    // In course tab: if scope is ORGANIZATION, show delete instead of restore.
+    // For shared parameters, offer restore only if in organization mode (in platform mode there is no override to restore).
+    let baseItems = isOrganizationCustom ? this.rowActions : this.courseRowActions;
+    if (!isOrganizationCustom && !hasOrgMode) {
+      baseItems = baseItems.filter(item => item.id !== 'restore');
+    }
+
+    return baseItems.map(item => {
       if (isReadOnly) {
         return { ...item, disabled: true };
       }
-      if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+      if (
+        isPlatformOnlyInOrganization &&
+        (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')
+      ) {
         return { ...item, disabled: true };
       }
-      if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+      if (isDeprecated && (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')) {
         return { ...item, disabled: true };
       }
       return item;
@@ -179,27 +249,140 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice.
+   * (PAR-26): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
-    (this.parametersResource.value() ?? []).filter(
+    (valueOr(this.parametersResource, undefined) ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
 
-  /** What a download contains: the registry the backend returned, without the static references. */
-  readonly exportableRows = computed(() => toExportRows(this.registryParameters()));
+  readonly activeTab = signal<'course' | 'system'>('course');
 
-  readonly columns = COLUMNS;
-  readonly pageSize = PAGE_SIZE;
+  /**
+   * What a download contains: the registry the backend returned for the open tab, whatever the
+   * search or the status filter show, without the static references. It comes in the order of the
+   * table (the number in the key), as the PDF and Excel files the Backoffice builds do; the
+   * registry itself has no order.
+   */
+  readonly exportableRows = computed(() => {
+    const system = this.activeTab() === 'system';
+    return toExportRows(
+      this.registryParameters()
+        .filter(param => isSystemParameter(param) === system)
+        .sort((a, b) => keyNumber(a.key) - keyNumber(b.key) || a.key.localeCompare(b.key)),
+    );
+  });
+
+  readonly pageTitle = computed(() =>
+    this.activeTab() === 'system'
+      ? this.i18n.t('admin.backoffice.parameters.tabs.system')
+      : this.i18n.t('admin.backoffice.parameters.tabs.course'),
+  );
+
+  readonly currentHelpTopic = computed(() =>
+    this.activeTab() === 'system' ? this.help.systemCatalog : this.help.catalog,
+  );
+
+  readonly tabs = computed<GenericTabItem[]>(() => [
+    {
+      id: 'course',
+      label: this.i18n.t('admin.backoffice.parameters.tabs.course'),
+    },
+    {
+      id: 'system',
+      label: this.i18n.t('admin.backoffice.parameters.tabs.system'),
+    },
+  ]);
+
+  readonly courseColumns = computed<GenericTableColumn[]>(() => [
+    {
+      // The table sorts by the column key: `code` is the text the cell shows, so a dynamic
+      // parameter (no code) never sorts by its hidden technical key.
+      key: 'code',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.key'),
+      width: '6rem',
+      sortable: true,
+    },
+    {
+      key: 'name',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.name'),
+      width: '42%',
+      sortable: true,
+    },
+    {
+      key: 'value',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.value'),
+      width: '46%',
+      sortable: true,
+    },
+    {
+      key: 'actions',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.actions'),
+      align: 'right',
+      width: '1%',
+    },
+  ]);
+
+  readonly systemColumns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'name',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.name'),
+      width: '48%',
+      sortable: true,
+    },
+    {
+      key: 'value',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.value'),
+      width: '51%',
+      sortable: true,
+    },
+    {
+      key: 'actions',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.actions'),
+      align: 'right',
+      width: '1%',
+    },
+  ]);
+
+  readonly columns = computed(() =>
+    this.activeTab() === 'system' ? this.systemColumns() : this.courseColumns(),
+  );
+
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.parameters');
+  /** The standard page sizes of a list (`list-views`). */
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
 
   readonly searchQuery = signal('');
+  readonly statusFilter = signal<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
 
-  /** Resets table pagination to page 1 whenever the search query changes. */
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'ACTIVE',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.active'),
+      },
+      {
+        value: 'INACTIVE',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.inactive'),
+      },
+      {
+        value: 'ALL',
+        label: this.i18n.t('admin.backoffice.parameters.catalog.filter.all'),
+      },
+    ];
+  });
+
+  /** Resets table pagination to page 0 whenever search, status filter or tab changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
+    this.statusFilter();
+    this.activeTab();
+    this.page.set(0);
     this.tableRef()?.page.set(1);
   });
 
@@ -222,9 +405,10 @@ export class ParameterCatalogPageComponent {
   readonly capabilities = computed<ParameterCapability[]>(() => {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
+    const targetType = this.activeTab() === 'system' ? 'SYSTEM' : 'COURSE';
     return response?.owner_microservice === this.capabilityOwner()
       ? response.parameters.filter(
-          capability => capability.status === 'OFFERED' && capability.parameter_type === 'COURSE',
+          capability => capability.status === 'OFFERED' && capability.parameter_type === targetType,
         )
       : [];
   });
@@ -241,7 +425,9 @@ export class ParameterCatalogPageComponent {
     return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
   });
   /** Keys already in the registry: the drawer must not offer them again. */
-  readonly registeredKeys = computed(() => (this.parametersResource.value() ?? []).map(p => p.key));
+  readonly registeredKeys = computed(() =>
+    (valueOr(this.parametersResource, undefined) ?? []).map(p => p.key),
+  );
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
@@ -259,6 +445,8 @@ export class ParameterCatalogPageComponent {
     this.capabilityOwner.set('T12_BACKOFFICE');
     this.paramToDelete.set(null);
     this.deleteError.set(null);
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
     this.selectedParamForEdit.set(null);
     this.historyKey.set(null);
     this.saveError.set('');
@@ -270,10 +458,39 @@ export class ParameterCatalogPageComponent {
   readonly isDeleting = signal(false);
   readonly deleteError = signal<string | null>(null);
 
+  /** Parameter whose shared value is pending restore confirmation; null keeps the modal closed. */
+  readonly paramToRestore = signal<GlobalParameter | null>(null);
+  readonly isRestoring = signal(false);
+  readonly restoreError = signal<string | null>(null);
+
+  readonly restoreModalTitle = computed(() => {
+    const param = this.paramToRestore();
+    return param
+      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', {
+          name: parameterDisplayName(param),
+        })
+      : '';
+  });
+
+  readonly affectedMicroservicesForRestore = computed<string[]>(() => {
+    const param = this.paramToRestore();
+    if (!param) return [];
+    const rawServices: string[] = [];
+    if (param.ownerMicroservice) {
+      rawServices.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      rawServices.push(...param.consumers);
+    }
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
+  });
+
   readonly deleteModalTitle = computed(() => {
     const param = this.paramToDelete();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', {
+          name: parameterDisplayName(param),
+        })
       : '';
   });
 
@@ -294,6 +511,14 @@ export class ParameterCatalogPageComponent {
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
   /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
+  /** Name of the parameter whose history is open, as its catalog declares it; its key otherwise. */
+  readonly historyName = computed(() => {
+    const key = this.historyKey();
+    if (key === null) {
+      return '';
+    }
+    return parameterDisplayName(this.allParameters().find(param => param.key === key) ?? { key });
+  });
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
   /**
    * Versions of the history open in the drawer; none while it is closed. value() throws while
@@ -373,16 +598,33 @@ export class ParameterCatalogPageComponent {
     return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
+  readonly tabParameters = computed<GlobalParameter[]>(() => {
+    const isSystem = this.activeTab() === 'system';
+    return this.allParameters().filter(param =>
+      isSystem ? isSystemParameter(param) : !isSystemParameter(param),
+    );
+  });
+
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    return this.allParameters().filter(param => matchesQuery(param, query));
+    const filter = this.statusFilter();
+    return this.tabParameters().filter(param => {
+      if (filter === 'ACTIVE' && param.status === 'DEPRECATED') {
+        return false;
+      }
+      if (filter === 'INACTIVE' && param.status !== 'DEPRECATED') {
+        return false;
+      }
+      return matchesQuery(param, query);
+    });
   });
 
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
-      name: param.name ?? param.key,
+      code: parameterCode(param.key),
+      name: parameterDisplayName(param),
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
@@ -395,6 +637,37 @@ export class ParameterCatalogPageComponent {
       isDeprecated: param.status === 'DEPRECATED',
     })),
   );
+
+  /** Paged slice of rows rendered in `generic-table`. */
+  readonly pagedRows = computed<GenericTableRow[]>(() => {
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  selectTab(tabId: string): void {
+    if (tabId === 'course' || tabId === 'system') {
+      this.activeTab.set(tabId);
+      this.page.set(0);
+      if (tabId === 'course') {
+        this.statusFilter.set('ACTIVE');
+      }
+    }
+  }
+
+  setStatusFilter(value: string): void {
+    if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') {
+      this.statusFilter.set(value);
+    }
+  }
+
+  onPageChange(newPage: number): void {
+    this.page.set(newPage);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
+  }
 
   /** Names a pending area without exposing internal codes or leaving an empty badge. */
   private plannedLabel(owner: string | null | undefined): string {
@@ -421,6 +694,8 @@ export class ParameterCatalogPageComponent {
       opened = this.viewHistory(key);
     } else if (action === 'delete') {
       opened = this.openDeleteConfirm(key);
+    } else if (action === 'restore') {
+      opened = this.openRestoreConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -468,7 +743,10 @@ export class ParameterCatalogPageComponent {
     this.parametersResource.reload();
   }
 
-  /** Opens the create parameter definition drawer if the user is ADMIN. */
+  /**
+   * Opens the create parameter definition drawer if the user is ADMIN. The drawer creates a
+   * SYSTEM or a COURSE parameter, depending on the tab the page is showing.
+   */
   openCreateDrawer(): void {
     if (this.isReadOnly()) {
       return;
@@ -508,7 +786,7 @@ export class ParameterCatalogPageComponent {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              key: payload.param_key,
+              name: parameterDisplayName({ key: payload.param_key, name: payload.name }),
             }),
           );
           this.loadCatalog();
@@ -605,7 +883,7 @@ export class ParameterCatalogPageComponent {
           this.paramToDelete.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.delete.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();
@@ -615,6 +893,65 @@ export class ParameterCatalogPageComponent {
           this.deleteError.set(
             parameterErrorMessage(error, this.i18n, {
               403: 'admin.backoffice.parameters.delete.forbidden',
+            }),
+          );
+        },
+      });
+  }
+
+  openRestoreConfirm(key: string): boolean {
+    if (this.isReadOnly()) {
+      return false;
+    }
+    const param = this.allParameters().find(p => p.key === key);
+    if (
+      !param ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
+      return false;
+    }
+    this.restoreError.set(null);
+    this.paramToRestore.set(param);
+    return true;
+  }
+
+  cancelRestore(): void {
+    if (this.isRestoring()) {
+      return;
+    }
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
+  }
+
+  confirmRestore(): void {
+    const param = this.paramToRestore();
+    if (!param || this.isReadOnly() || this.isRestoring()) {
+      return;
+    }
+    this.isRestoring.set(true);
+    this.restoreError.set(null);
+
+    this.mutationService
+      .deleteParameter(param.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isRestoring.set(false);
+          this.paramToRestore.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.restore.successToast', {
+              name: parameterDisplayName(param),
+            }),
+          );
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.isRestoring.set(false);
+          this.restoreError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.restore.forbidden',
+              409: 'admin.backoffice.parameters.restore.noOverride',
             }),
           );
         },
@@ -635,9 +972,19 @@ export class ParameterCatalogPageComponent {
       .update(param.key, payload, this.idempotencyKey)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: updated => {
           this.saving.set(false);
           this.selectedParamForEdit.set(null);
+          // A rename is confirmed with the new name: the one the server answers, else the one sent,
+          // else the name it had (a change of value only).
+          const name = [updated?.name, payload.name, param.name].find(
+            candidate => (candidate?.trim() ?? '') !== '',
+          );
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.edit.successToast', {
+              name: parameterDisplayName({ key: param.key, name }),
+            }),
+          );
           this.parametersResource.reload();
         },
         error: (error: unknown) => {
@@ -676,21 +1023,112 @@ export class ParameterCatalogPageComponent {
   }
 
   /**
-   * Downloads the registry in the chosen format; with nothing to export it does nothing.
+   * Downloads the parameters of the open tab in the chosen format; with nothing to export it does
+   * nothing. JSON and CSV are built in the browser; PDF and Excel are asked of the Backoffice.
    *
-   * @param format id of the menu item picked: `json` or `csv`.
+   * @param format id of the menu item picked: `json`, `csv`, `pdf` or `xlsx`.
    */
   exportCatalog(format: string): void {
     const rows = this.exportableRows();
     if (rows.length === 0) {
       return;
     }
-    const filename = parameterExportFilename(new Date());
+    const tab = this.activeTab();
+    const filename = parameterExportFilename(new Date(), tab);
     if (format === 'json') {
       this.exportService.exportToJson(rows, filename);
     } else if (format === 'csv') {
       this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    } else if (format === 'pdf') {
+      this.downloadFile(tab, 'PDF', filename);
+    } else if (format === 'xlsx') {
+      this.downloadFile(tab, 'XLSX', filename);
     }
+  }
+
+  /**
+   * Asks the Backoffice for the file of a tab and saves it. A second request waits until the
+   * first one ends.
+   *
+   * @param tab tab of the catalog the file holds.
+   * @param format file format the Backoffice builds.
+   * @param filename name of the saved file, without extension.
+   */
+  private downloadFile(
+    tab: ParameterExportTab,
+    format: ParameterFileFormat,
+    filename: string,
+  ): void {
+    if (this.isDownloading()) {
+      return;
+    }
+    this.isDownloading.set(true);
+    this.parametersService
+      .downloadParametersExport(tab === 'system' ? 'SYSTEM' : 'COURSE', format)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          this.isDownloading.set(false);
+          this.saveDownload(blob, `${filename}.${PARAMETER_FILE_EXTENSIONS[format]}`, tab, format);
+        },
+        error: () => {
+          this.isDownloading.set(false);
+          this.downloadFailed('requestFailed');
+        },
+      });
+  }
+
+  /**
+   * Saves the file the Backoffice answered, or tells the admin why there is none to save.
+   *
+   * @param blob body of the answer.
+   * @param filename name of the saved file, with extension.
+   * @param tab tab of the catalog the file holds.
+   * @param format file format of the file.
+   */
+  private saveDownload(
+    blob: Blob | null,
+    filename: string,
+    tab: ParameterExportTab,
+    format: ParameterFileFormat,
+  ): void {
+    if (!blob || blob.size === 0) {
+      this.downloadFailed('emptyFile');
+      return;
+    }
+    // An error answered as JSON is not a file.
+    if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
+      this.downloadFailed('notFile');
+      return;
+    }
+    try {
+      this.exportService.saveBlob(blob, filename);
+      this.toast.success(
+        this.i18n.t('admin.backoffice.parameters.download.toast.downloaded.title'),
+        this.i18n.t('admin.backoffice.parameters.download.toast.downloaded.body', {
+          scope: this.i18n.t(`admin.backoffice.parameters.download.scope.${tab}`),
+          format: format === 'PDF' ? 'PDF' : 'Excel',
+        }),
+      );
+    } catch {
+      this.toast.error(
+        this.i18n.t('admin.backoffice.parameters.download.toast.saveFailed.title'),
+        this.i18n.t('admin.backoffice.parameters.download.toast.saveFailed.body'),
+      );
+    }
+  }
+
+  /**
+   * Tells the admin that the file could not be downloaded.
+   *
+   * @param reason which failure it was; its text lives under
+   *   `admin.backoffice.parameters.download.toast.downloadFailed`.
+   */
+  private downloadFailed(reason: 'emptyFile' | 'notFile' | 'requestFailed'): void {
+    this.toast.error(
+      this.i18n.t('admin.backoffice.parameters.download.toast.downloadFailed.title'),
+      this.i18n.t(`admin.backoffice.parameters.download.toast.downloadFailed.${reason}`),
+    );
   }
 }
 

@@ -1,11 +1,14 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterNextRender,
   computed,
   effect,
-  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -14,14 +17,21 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericDisclosure,
+  GenericDropdown,
+  GenericIcon,
+  GenericMenuItem,
+  GenericStatusLabel,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
+  DEFAULT_SECTION_SETTINGS,
   SectionBlockedBy,
   SectionResponse,
   VisibilityConfig,
@@ -33,8 +43,10 @@ import { RichContentComponent } from '../../ui/rich-content/rich-content.compone
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { resourceCountOf } from '../../data-access/section-resource-counts';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
+import { sectionBodyContent } from './section-body-content';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 /** A menu action picked on a section or on one of its subsections. */
@@ -55,9 +67,11 @@ export interface SectionCardAction {
   imports: [
     CdkDragHandle,
     GenericBadge,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
-    HelpHintComponent,
+    GenericStatusLabel,
+    NgTemplateOutlet,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
@@ -97,6 +111,8 @@ export class GeneralSectionCardComponent {
   readonly isDragging = input(false);
   /** Published resources per section id, read once by the page; null while they load. */
   readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
+  /** Contents of every section read once by the page; see the resources container. */
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>();
   /** Opens or closes all root sections when the overview page requests a bulk action. */
   readonly bulkExpanded = input<boolean | null>(null);
 
@@ -105,30 +121,31 @@ export class GeneralSectionCardComponent {
   private pointerDownTime = 0;
   private wasDragged = false;
 
+  /** A student only starts with the section they are on open; the rest wait closed. */
+  readonly collapsedForStudent = input(false);
   /** Emitted when an entry of a section (or subsection) menu is picked. */
   readonly action = output<SectionCardAction>();
   /** Student requested toggling the backend-persisted completion of this node. */
   readonly completionRequested = output<SectionResponse>();
+  /** A material changed while the page supplies the contents: the page reads them again. */
+  readonly contentsChanged = output<void>();
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
+  private readonly injector = inject(Injector);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
-
+  /** Kit disclosure of the student view: it keeps its own open state. */
+  private readonly studentDisclosure = viewChild(GenericDisclosure);
   constructor() {
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
-      if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
         this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
         this.sectionExpanded.set(state);
-        const el = this.disclosureRef()?.nativeElement;
-        if (el && el.open !== state) {
-          el.open = state;
-        }
       });
     });
   }
@@ -156,13 +173,18 @@ export class GeneralSectionCardComponent {
   });
 
   /** HTML or plain text body for the expanded section body. */
-  readonly sectionContent = computed(() => {
-    const html = this.section().settings.content.html?.trim() || '';
-    const desc = this.section().description?.trim() || '';
-    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
-      return '';
-    }
-    return html;
+  readonly sectionContent = computed(() => sectionBodyContent(this.section()));
+
+  /** Design the professor picked for the unit; the student sees the same one. */
+  readonly displayStyle = computed(() => this.section().settings.presentation.displayStyle);
+
+  /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
+  readonly accentColor = computed(() => {
+    const color = this.section().settings.presentation.accentColor;
+    return !color ||
+      color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+      ? null
+      : color;
   });
 
   readonly sectionExpanded = linkedSignal({
@@ -170,8 +192,8 @@ export class GeneralSectionCardComponent {
       id: this.section().id,
       defaultExpanded:
         !this.section().settings.presentation.collapsible ||
-        !this.section().settings.presentation.collapsedByDefault ||
-        this.holdsWaitingDraft(),
+        (!this.collapsedForStudent() &&
+          (!this.section().settings.presentation.collapsedByDefault || this.holdsWaitingDraft())),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -180,13 +202,6 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
-  });
-
-  private readonly applyBulkExpansion = effect(() => {
-    const expanded = this.bulkExpanded();
-    if (expanded === null) return;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
-    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {
@@ -199,6 +214,21 @@ export class GeneralSectionCardComponent {
   activityCount(section: SectionResponse): number {
     return section.activeActivityCount ?? 0;
   }
+
+  /** What a student reads on the right of the row. */
+  readonly studentStatus = computed<{ label: string; tone: 'success' | 'info' | 'neutral' } | null>(
+    () => {
+      this.i18n.lang();
+      const section = this.section();
+      if (section.isCompleted) {
+        return { label: this.i18n.t('courses.studentOverview.sectionDone'), tone: 'success' };
+      }
+      if (this.isLocked(section)) return { label: this.lockedMessage(section), tone: 'neutral' };
+      return this.collapsedForStudent()
+        ? null
+        : { label: this.i18n.t('courses.studentOverview.sectionCurrent'), tone: 'info' };
+    },
+  );
 
   /** Descriptive stats list for the section (subsections, resources, challenges). */
   readonly statsList = computed<readonly string[]>(() => {
@@ -326,36 +356,23 @@ export class GeneralSectionCardComponent {
   }
 
   onSummaryClick(event: MouseEvent): void {
-    if (!this.section().settings.presentation.collapsible) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
-
     if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
   }
 
-  setSectionExpanded(event: Event): void {
-    if (!this.section().settings.presentation.collapsible) {
-      const target = event.currentTarget as HTMLDetailsElement;
-      if (!target.open) {
-        target.open = true;
-      }
-      this.sectionExpanded.set(true);
-      return;
-    }
-    const open = (event.currentTarget as HTMLDetailsElement).open;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
+  setSectionExpanded(value: boolean | Event): void {
+    const open =
+      typeof value === 'boolean' ? value : (value.currentTarget as HTMLDetailsElement).open;
+    const next = this.section().settings.presentation.collapsible ? open : true;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: next }));
+    this.sectionExpanded.set(next);
   }
 
   private readonly i18n = inject(I18nPort);
@@ -412,10 +429,29 @@ export class GeneralSectionCardComponent {
 
   /**
    * An entry of the section menu. Every entry is the page's business; the card only keeps the
-   * resource shortcuts that need the roadmap editor of the section.
+   * resource shortcuts that need the roadmap editor of the section, and the unit rules, which the
+   * roadmap of the section opens (the page has no case for them).
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.openUnitRules();
+      return;
+    }
     this.action.emit({ section, item });
+  }
+
+  /**
+   * The rules open from the resources container, which only exists while the section is open and
+   * drawn: a collapsed card opens first and asks once the container is there.
+   */
+  private openUnitRules(): void {
+    const ask = (): void => this.resources()?.openUnitRules();
+    if (this.resources()) {
+      ask();
+      return;
+    }
+    this.sectionExpanded.set(true);
+    afterNextRender(ask, { injector: this.injector });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

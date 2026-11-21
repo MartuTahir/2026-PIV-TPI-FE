@@ -23,7 +23,18 @@ export interface PrerequisiteRef {
  *   or node cannot require something that waits for the unit around it (a deadlock).
  */
 export type PrerequisiteRejection =
-  'missing' | 'self' | 'optional' | 'boundary' | 'containment' | 'cycle';
+  'missing' | 'self' | 'optional' | 'boundary' | 'recovery' | 'containment' | 'cycle';
+
+/**
+ * Whether a node can block another one, the same rule the backend applies to a rule leaf: it must
+ * exist in the graph (a boundary is system bookkeeping), be mandatory and not be a recovery node.
+ * A recovery node only opens when the student runs out of lives, so it can never be a requirement.
+ */
+export function canBePrerequisite(activity: Activity): boolean {
+  return (
+    isEditableActivity(activity) && activity.isMandatory && activity.livesPolicy !== 'RECOVERY'
+  );
+}
 
 /** The policy's answer for one owner/candidate pair. */
 export interface PrerequisiteVerdict {
@@ -238,6 +249,8 @@ export function prerequisitePolicy(
       const node = nodes.get(candidate.id)!.activity;
       if (!node.isMandatory) reasons.push('optional');
       if (!isEditableActivity(node)) reasons.push('boundary');
+      // A life-recovery node is only offered with no free lives, so it can never block another.
+      if (node.livesPolicy === 'RECOVERY') reasons.push('recovery');
     }
     // Containment and cycle are skipped for `self`: a ref trivially holds and reaches itself.
     const distinct = key(owner) !== key(candidate);

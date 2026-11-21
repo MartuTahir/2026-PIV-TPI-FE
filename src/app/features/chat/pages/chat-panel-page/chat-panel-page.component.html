@@ -1,10 +1,102 @@
 <app-chat-panel
   [view]="state.view()"
   [heading]="openRoomTitle()"
+  [subheading]="panelSubheading()"
+  [presenceDot]="panelPresenceDot()"
   (back)="goBack()"
   (closed)="state.close()"
   (expand)="setExpanded(true)"
 >
+  @if (panelConversationTarget(); as target) {
+    <ng-container chatPanelActions>
+      @if (panelIsDirectIndividual() && panelDirectPage(); as direct) {
+        @if (direct.blockable() && direct.blockState() !== 'BY_ME') {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="direct.blockBusy()"
+            [attr.aria-label]="'chat.block.action' | t"
+            [attr.title]="'chat.block.action' | t"
+            (click)="direct.confirmingBlock.set(true)"
+          >
+            <generic-icon name="lock" [size]="16" />
+          </button>
+        }
+      }
+      @if (target.kind === 'course' && panelCoursePage(); as channel) {
+        @if (!channel.readOnly()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="channel.clearing()"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            (click)="channel.confirmingClear.set(true)"
+          >
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        }
+        <app-chat-mute-toggle
+          class="panel-header-action"
+          [muted]="channel.muted()"
+          [busy]="channel.muteBusy()"
+          (mutedChange)="channel.setMuted($event)"
+        />
+      } @else if (
+        (target.kind === 'direct' || target.kind === 'friend') && panelDirectPage();
+        as direct
+      ) {
+        @if (!direct.readOnly()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="direct.clearing()"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            (click)="direct.confirmingClear.set(true)"
+          >
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        }
+        @if (direct.isFriendGroup()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [attr.aria-label]="'chat.friendGroup.invite' | t"
+            [attr.title]="'chat.friendGroup.invite' | t"
+            (click)="direct.openInvite()"
+          >
+            <generic-icon name="users" [size]="16" />
+          </button>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [attr.aria-label]="'chat.friendGroup.leave' | t"
+            [attr.title]="'chat.friendGroup.leave' | t"
+            (click)="direct.confirmingLeave.set(true)"
+          >
+            <generic-icon name="logout" [size]="16" />
+          </button>
+        }
+        <app-chat-mute-toggle
+          class="panel-header-action"
+          [muted]="direct.muted()"
+          [busy]="direct.muteBusy()"
+          (mutedChange)="direct.setMuted($event)"
+        />
+      }
+    </ng-container>
+  }
   <div chatPanelTools class="panel-tools-row">
     <div class="panel-search-row">
       <generic-search-field
@@ -101,6 +193,7 @@
         [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
         (write)="writeTo($event)"
+        (back)="closeNewGroup()"
         (create)="createGroup($event)"
       />
     } @else if (isSearching()) {
@@ -119,6 +212,8 @@
         [invitations]="invitations.invitations()"
         [spamCount]="requests.spam().total"
         [pendingIds]="answering()"
+        [failed]="requestsFailed()"
+        (retry)="retryRequests()"
         (folderChange)="requestsFolder.set($event)"
         (acceptRequest)="acceptRequest($event)"
         (declineRequest)="declineRequest($event)"
@@ -143,6 +238,7 @@
         [individualRows]="data.allIndividualRows()"
         [groupRows]="groupRows()"
         [status]="listStatus()"
+        [partial]="data.coursesIncomplete()"
         [presence]="presenceByUser()"
         [directory]="null"
         (rowSelect)="state.openTarget($event.target)"
@@ -153,14 +249,20 @@
   } @else if (state.isOpen()) {
     <div class="panel-conversation">
       @if (directConversationId(); as conversationId) {
-        <app-direct-conversation-page [conversationId]="conversationId" />
+        <app-direct-conversation-page #panelDirectPage [conversationId]="conversationId" />
       } @else if (friendGroup(); as group) {
         <app-direct-conversation-page
+          #panelDirectPage
           [conversationId]="group.conversationId"
           [groupTitle]="group.title"
         />
       } @else if (courseRoomId(); as courseId) {
-        <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
+        <app-course-channel-page
+          #panelCoursePage
+          [courseId]="courseId"
+          [focusMessageId]="courseRoomMessageId()"
+          (expandRequested)="onExpandRequested()"
+        />
       }
     </div>
   }
@@ -316,6 +418,7 @@
             [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
             (write)="writeTo($event)"
+            (back)="closeNewGroup()"
             (create)="createGroup($event)"
           />
         } @else if (expandedTab() === 'difusion') {
@@ -328,7 +431,7 @@
               (selectionChange)="setDifusionCourses($event)"
             />
             <header class="difusion-people-head">
-              <p class="difusion-card-meta">
+              <p class="difusion-card-meta" role="status">
                 @if (difusionSelectedRecipients().size === 1) {
                   {{ 'chat.difusion.selectedSingular' | t: { count: 1 } }}
                 } @else {
@@ -355,7 +458,7 @@
               @if (difusionFilteredPeople().length === 0) {
                 <li class="difusion-empty">{{ 'chat.difusion.emptyPeople' | t }}</li>
               }
-              @for (person of difusionFilteredPeople(); track person.userId + person.courseId) {
+              @for (person of difusionFilteredPeople(); track person.userId) {
                 <li>
                   <div class="difusion-person">
                     <generic-checkbox
@@ -384,13 +487,15 @@
                               ? ('chat.panel.role.professor' | t)
                               : ('chat.panel.role.student' | t)
                           }}
-                          @if (person.courseName) {
-                            · {{ person.courseName }}
+                          @for (course of person.courses; track course.id; let first = $first) {
+                            {{ first ? '·' : ',' }} {{ course.name }}
                           }
                         </span>
                       </span>
-                      @if (person.courseTag) {
-                        <span class="difusion-tag">{{ person.courseTag }}</span>
+                      @for (course of person.courses; track course.id) {
+                        @if (course.tag) {
+                          <span class="difusion-tag">{{ course.tag }}</span>
+                        }
                       }
                     </button>
                   </div>
@@ -407,6 +512,8 @@
             [invitations]="invitations.invitations()"
             [spamCount]="requests.spam().total"
             [pendingIds]="answering()"
+            [failed]="requestsFailed()"
+            (retry)="retryRequests()"
             (folderChange)="requestsFolder.set($event)"
             (acceptRequest)="acceptRequest($event)"
             (declineRequest)="declineRequest($event)"
@@ -438,6 +545,7 @@
             [individualRows]="data.allIndividualRows()"
             [groupRows]="groupRows()"
             [status]="listStatus()"
+            [partial]="data.coursesIncomplete()"
             [presence]="presenceByUser()"
             [directory]="null"
             (rowSelect)="state.openTarget($event.target)"
@@ -463,6 +571,8 @@
                 [label]="'chat.difusion.namePlaceholder' | t"
                 [placeholder]="'chat.difusion.namePlaceholder' | t"
                 [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                [hint]="'chat.difusion.nameHint' | t: { max: difusionNameMaxLength }"
+                [maxlength]="difusionNameMaxLength"
                 [value]="difusionName()"
                 (valueChange)="difusionName.set($event)"
               />
@@ -474,16 +584,19 @@
             </h3>
             <div class="difusion-compose">
               <generic-textarea
-                label=""
+                [label]="'chat.difusion.draftLabel' | t"
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
+                [maxLength]="difusionBodyMaxLength"
+                [showCount]="true"
+                [countLabel]="'chat.difusion.draftCount' | t"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
                 (keydown)="onDifusionDraftKeydown($event)"
               />
             </div>
             <footer class="difusion-sendbar">
-              <p class="difusion-count">
+              <p class="difusion-count" role="status">
                 {{ 'chat.difusion.recipients' | t: { count: difusionRecipientCount() } }}
               </p>
               <button
@@ -496,6 +609,21 @@
                 {{ (difusionSending() ? 'chat.difusion.sending' : 'chat.difusion.send') | t }}
               </button>
             </footer>
+            @if (difusionExtraRecipients() > 0) {
+              <generic-callout tone="warning" [title]="'chat.difusion.tooMany.title' | t">
+                <p>
+                  {{
+                    'chat.difusion.tooMany.body'
+                      | t
+                        : {
+                            count: difusionRecipientCount(),
+                            max: difusionMaxRecipients,
+                            extra: difusionExtraRecipients(),
+                          }
+                  }}
+                </p>
+              </generic-callout>
+            }
             @if (difusionError(); as message) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.title' | t">
                 <p>{{ message }}</p>
@@ -525,6 +653,11 @@
             [attr.aria-label]="'chat.difusion.messageHistory' | t"
           >
             <h3 class="difusion-card-title">{{ 'chat.difusion.messageHistory' | t }}</h3>
+            <p class="tpi-sr-only" role="status">
+              @if (difusionThreadLoading()) {
+                {{ 'chat.difusion.loading' | t }}
+              }
+            </p>
             @if (difusionThreadFailed()) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.threadTitle' | t">
                 <p>{{ 'chat.difusion.errors.thread' | t }}</p>
@@ -539,9 +672,11 @@
                 </button>
               </generic-callout>
             } @else if (difusionThreadLoading() && difusionVisibleMessages().length === 0) {
-              <p class="difusion-empty" role="status">{{ 'chat.difusion.loading' | t }}</p>
+              <div aria-busy="true">
+                <generic-skeleton variant="text" [lines]="3" />
+              </div>
             } @else if (difusionVisibleMessages().length === 0) {
-              <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+              <generic-empty-state [title]="'chat.difusion.historyEmpty' | t" />
             } @else {
               <ul class="difusion-message-list" [attr.aria-busy]="difusionThreadLoading()">
                 @for (message of difusionVisibleMessages(); track message.messageId) {
@@ -560,36 +695,24 @@
                   </li>
                 }
               </ul>
-              <p class="difusion-pager">
-                <button
-                  genericIconButton
-                  type="button"
-                  [disabled]="difusionMessagePage() === 0 || difusionThreadLoading()"
-                  [attr.aria-label]="'chat.difusion.previousPage' | t"
-                  [attr.title]="'chat.difusion.previousPage' | t"
-                  (click)="shiftDifusionPage(-1)"
-                >
-                  <generic-icon name="chevron" [size]="14" />
-                </button>
-                <span>
-                  {{
-                    'chat.difusion.page'
-                      | t: { page: difusionMessagePage() + 1, total: difusionPageCount() }
-                  }}
-                </span>
-                <button
-                  genericIconButton
-                  type="button"
-                  [disabled]="
-                    difusionMessagePage() + 1 >= difusionPageCount() || difusionThreadLoading()
-                  "
-                  [attr.aria-label]="'chat.difusion.nextPage' | t"
-                  [attr.title]="'chat.difusion.nextPage' | t"
-                  (click)="shiftDifusionPage(1)"
-                >
-                  <generic-icon class="difusion-pager-next" name="chevron" [size]="14" />
-                </button>
-              </p>
+              @if (difusionPageCount() > 1) {
+                <generic-pagination
+                  [page]="difusionMessagePage()"
+                  (pageChange)="showDifusionPage($event)"
+                  [pageSize]="difusionPageSize"
+                  [pageSizeOptions]="[]"
+                  [total]="difusionThread()?.messageCount ?? 0"
+                  [noun]="'chat.difusion.messagesNoun' | t"
+                  [showSummary]="false"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                />
+              }
             }
           </section>
         </div>
@@ -606,6 +729,8 @@
             <app-course-channel-page
               [courseId]="courseId"
               [focusMessageId]="courseRoomMessageId()"
+              [initialPanel]="expandedOpenPoll() ? 'poll' : 'none'"
+              (expandRequested)="setExpanded(true)"
             />
           }
         </div>
@@ -633,6 +758,11 @@
             <generic-icon name="plus" [size]="16" />
           </button>
         </header>
+        <p class="tpi-sr-only" role="status">
+          @if (difusionHistoryStatus() === 'loading') {
+            {{ 'chat.difusion.loading' | t }}
+          }
+        </p>
         @if (difusionHistoryStatus() === 'error') {
           <generic-callout tone="danger" [title]="'chat.difusion.errors.historyTitle' | t">
             <p>{{ 'chat.difusion.errors.history' | t }}</p>
@@ -647,9 +777,11 @@
             </button>
           </generic-callout>
         } @else if (difusionHistoryStatus() !== 'ready' && difusionHistory().length === 0) {
-          <p class="difusion-empty" role="status">{{ 'chat.difusion.loading' | t }}</p>
+          <div aria-busy="true">
+            <generic-skeleton variant="text" [lines]="3" />
+          </div>
         } @else if (difusionHistory().length === 0) {
-          <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+          <generic-empty-state [title]="'chat.difusion.historyEmpty' | t" />
         } @else {
           <ul class="difusion-rail-list">
             @for (item of difusionHistory(); track item.broadcastId) {

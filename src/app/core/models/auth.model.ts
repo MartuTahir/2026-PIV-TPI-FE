@@ -1,8 +1,9 @@
+import type { MascotKind } from '../mascot/mascot.models';
 import type { SpringPage } from '../pagination';
 
 export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 export type AccountStatus =
-  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
+  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | (string & {});
 
 /**
  * Estado de sesión derivado de GET /api/users/me, no de un JWT decodificado.
@@ -26,6 +27,8 @@ export interface SessionClaims {
   termsEnforcementDate: string | null;
   /** This account must link a git provider to finish onboarding (always false outside students). */
   gitLinkRequired: boolean;
+  /** Mascot this account sees; `NONE` outside an organization or when its group has none. */
+  mascot: MascotKind;
 }
 
 export interface LoginRequest {
@@ -238,6 +241,8 @@ export interface MeResponse {
   guidedTourCompleted: boolean;
   /** Absent in answers from a backend that predates the switch, which means required. */
   gitLinkRequired?: boolean;
+  /** Absent in answers from a backend that predates the mascot, which means none. */
+  mascot?: MascotKind;
   githubUsername?: string;
   avatarRef?: string | null;
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */

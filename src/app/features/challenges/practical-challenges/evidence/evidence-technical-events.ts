@@ -16,8 +16,42 @@ export const TECHNICAL_EVENT_TYPES: ReadonlySet<string> = new Set([
 /** The trigger of a push the client made on its own schedule, not because the student asked. */
 export const AUTO_PERIODIC_TRIGGER = 'AUTO_PERIODIC';
 
-/** Whether the row is capture bookkeeping: a technical type or a push the client made by itself. */
-export function isTechnicalEvent(item: Pick<TimelineItem, 'type' | 'preview'>): boolean {
+/**
+ * Milliseconds after a session opens in which a `CREATE` of a file is the starter of the challenge being
+ * loaded, not something the student did. The backend treats those first seconds as the baseline of the
+ * session too.
+ */
+export const STARTER_LOAD_WINDOW_MS = 30_000;
+
+/** The moment each session opened, by session id, to tell the starter being loaded from the work. */
+export type SessionStarts = ReadonlyMap<string, number>;
+
+/** Whether the row is a file of the starter loaded when its session opened. */
+export function isStarterLoad(
+  item: Pick<TimelineItem, 'type' | 'preview' | 'sessionId' | 'serverTs'>,
+  starts: SessionStarts,
+): boolean {
+  if (item.type !== 'FILE_CHANGED' || item.preview?.detail !== 'CREATE') return false;
+  const started = starts.get(item.sessionId);
+  if (started === undefined) return false;
+  const elapsed = Date.parse(item.serverTs) - started;
+  return elapsed >= 0 && elapsed <= STARTER_LOAD_WINDOW_MS;
+}
+
+/**
+ * Whether the row is capture bookkeeping: a technical type, a push the client made by itself or the starter
+ * being loaded. Without the session starts the starter cannot be told apart, so it stays visible.
+ */
+export function isTechnicalEvent(
+  item: Pick<TimelineItem, 'type' | 'preview'> &
+    Partial<Pick<TimelineItem, 'sessionId' | 'serverTs'>>,
+  starts: SessionStarts = new Map(),
+): boolean {
   if (TECHNICAL_EVENT_TYPES.has(item.type)) return true;
-  return item.type === 'GIT_PUSH_ACCEPTED' && item.preview?.detail === AUTO_PERIODIC_TRIGGER;
+  if (item.type === 'GIT_PUSH_ACCEPTED' && item.preview?.detail === AUTO_PERIODIC_TRIGGER) {
+    return true;
+  }
+  return item.sessionId !== undefined && item.serverTs !== undefined
+    ? isStarterLoad({ ...item, sessionId: item.sessionId, serverTs: item.serverTs }, starts)
+    : false;
 }

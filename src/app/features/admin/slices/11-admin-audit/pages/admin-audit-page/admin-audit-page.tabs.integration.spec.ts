@@ -15,6 +15,10 @@ import {
 } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AUDIT_URL } from '../../data-access/admin-audit.service';
 import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
@@ -28,7 +32,8 @@ const EMPTY_USERS_PAGE = { items: [], total: 0 };
 /**
  * The two audit tabs share one page, and the hidden one must not keep asking its service: these
  * specs run the real page, panel, services and HTTP layer with the refresh timer faked, and read
- * every request that leaves. Only the permission is stubbed, so a spec can revoke it live.
+ * every request that leaves. The permission can be revoked live; the course catalog is stubbed
+ * because these specs count audit reads, not the picker's catalog request.
  */
 describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
   let fixture: ComponentFixture<AdminAuditPageComponent>;
@@ -88,6 +93,16 @@ describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
     TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([]),
+            names: signal<ReadonlyMap<string, string>>(new Map()),
+            state: signal('ready'),
+            ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
+          },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -96,7 +111,9 @@ describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: Capability): boolean =>
-              capability === 'readUsersAudit' ? usersAuditGranted() : true,
+              capability === 'readUsersAudit'
+                ? usersAuditGranted()
+                : capability !== 'viewOrganizationEconomy',
           },
         },
       ],

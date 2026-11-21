@@ -1,13 +1,16 @@
 <section
   class="auto-grading-page"
+  [attr.aria-label]="'autoGrading.title' | t"
   [attr.aria-busy]="store.profilesStatus() === 'loading' ? 'true' : null"
 >
-  <generic-title [level]="2">{{ 'autoGrading.title' | t }}</generic-title>
+  <generic-title class="auto-grading-page-heading" [id]="titleId" [level]="2">
+    {{ 'autoGrading.executionTitle' | t }}
+  </generic-title>
 
   @switch (store.profilesStatus()) {
     @case ('loading') {
       <div class="auto-grading-page-loading" role="status" aria-live="polite">
-        <p class="auto-grading-page-loading-text">
+        <p class="tpi-sr-only">
           {{ 'autoGrading.loading' | t }}
         </p>
         <div class="auto-grading-skeleton" aria-hidden="true">
@@ -56,73 +59,63 @@
           />
         </div>
       } @else {
-        <section class="auto-grading-summary" [attr.aria-label]="'autoGrading.title' | t">
-          <div class="auto-grading-summary-list">
-            <div class="auto-grading-summary-item">
-              <div class="title-row">
-                <span class="auto-grading-summary-term">{{ 'autoGrading.profile' | t }}</span>
-                <app-help-hint [topic]="help.profile" />
-              </div>
-              <p class="auto-grading-summary-value">
+        <section class="auto-grading-summary" [attr.aria-labelledby]="titleId">
+          <div class="auto-grading-summary-main">
+            <p class="auto-grading-summary-primary" data-testid="execution-primary">
+              <span class="auto-grading-summary-item">
                 {{ selectedProfileName() ?? ('autoGrading.notConfigured' | t) }}
-              </p>
-              <app-validation-errors [errors]="executionErrors().profile" />
-            </div>
-            <div class="auto-grading-summary-item">
-              <div class="title-row">
-                <span class="auto-grading-summary-term">{{ 'autoGrading.timeout' | t }}</span>
-                <app-help-hint [topic]="help.limits" />
-              </div>
-              <p class="auto-grading-summary-value">
+              </span>
+              <span class="auto-grading-summary-separator" aria-hidden="true">·</span>
+              <span class="auto-grading-summary-item">
                 <!-- ui-review: @let declaration, not visible text -->
                 @let seconds = store.timeoutSec();
                 {{
                   seconds !== null
-                    ? ('autoGrading.summary.seconds' | t: { value: seconds })
+                    ? ('autoGrading.summary.secondsLong' | t: { value: seconds })
                     : ('autoGrading.summary.notSet' | t)
                 }}
-              </p>
-              <app-validation-errors [errors]="executionErrors().timeoutSec" />
-            </div>
-            <div class="auto-grading-summary-item">
-              <div class="title-row">
-                <span class="auto-grading-summary-term">{{ 'autoGrading.memory' | t }}</span>
-                <app-help-hint [topic]="help.limits" />
-              </div>
-              <p class="auto-grading-summary-value">
+              </span>
+              <span class="auto-grading-summary-separator" aria-hidden="true">·</span>
+              <span class="auto-grading-summary-item">
                 <!-- ui-review: @let declaration, not visible text -->
                 @let megabytes = store.memoryMb();
                 {{
                   megabytes !== null
-                    ? ('autoGrading.summary.megabytes' | t: { value: megabytes })
+                    ? ('autoGrading.summary.megabytesLong' | t: { value: megabytes })
                     : ('autoGrading.summary.notSet' | t)
                 }}
-              </p>
+              </span>
+            </p>
+            <p class="auto-grading-summary-secondary" data-testid="execution-secondary">
+              @if (targetSummary(); as summary) {
+                <span class="auto-grading-summary-item">
+                  {{ 'autoGrading.summary.runsOn' | t: { target: summary } }}
+                </span>
+              }
+              {{ 'autoGrading.summary.configureHint' | t }}
+            </p>
+            <div class="auto-grading-summary-errors">
+              <app-validation-errors [errors]="executionErrors().profile" />
+              <app-validation-errors [errors]="executionErrors().timeoutSec" />
               <app-validation-errors [errors]="executionErrors().memoryMb" />
             </div>
-            @if (targetSummary(); as summary) {
-              <div class="auto-grading-summary-item">
-                <div class="title-row">
-                  <span class="auto-grading-summary-term">
-                    {{ 'autoGrading.target.label' | t }}
-                  </span>
-                  <app-help-hint [topic]="help.target" />
-                </div>
-                <p class="auto-grading-summary-value">{{ summary }}</p>
-              </div>
-            }
           </div>
           <div class="auto-grading-summary-actions">
-            <generic-button variant="secondary" (click)="yamlDrawerOpen.set(true)">
-              {{ 'autoGrading.yamlPanel.open' | t }}
-            </generic-button>
             <generic-button
-              variant="primary"
+              data-testid="configure"
+              variant="secondary"
               [disabled]="editingLimits()"
               (click)="openLimitsEditor()"
             >
               {{ 'autoGrading.configure' | t }}
             </generic-button>
+            <generic-dropdown
+              align="right"
+              [iconOnly]="true"
+              [label]="'autoGrading.executionActionsMore' | t"
+              [items]="executionMenuItems()"
+              (itemSelect)="onExecutionMenuSelect($event)"
+            />
           </div>
         </section>
 
@@ -150,9 +143,13 @@
               [memoryOptions]="store.memoryOptions()"
               [timeoutMax]="timeoutMax()"
               [memoryMax]="memoryMax()"
+              [timeoutMin]="timeoutMin()"
+              [memoryMin]="memoryMin()"
+              [limitsRaised]="store.limitsRaised()"
               [profileServerError]="executionErrorTexts().profile"
               [timeoutServerError]="executionErrorTexts().timeoutSec"
               [memoryServerError]="executionErrorTexts().memoryMb"
+              [targetsLoading]="targetsFirstLoad()"
               [targetOptions]="targetOptions()"
               [selectedTarget]="draftTarget()"
               [targetLockedReason]="targetLockedReason()"
@@ -162,20 +159,6 @@
               (timeoutChange)="onTimeoutChange($event)"
               (memoryChange)="onMemoryChange($event)"
             />
-
-            @if (profileNote(); as note) {
-              <generic-callout tone="info" class="auto-grading-profile-note-callout">
-                @if (note.lines.length === 1) {
-                  <p class="auto-grading-profile-note">{{ note.lines[0] }}</p>
-                } @else {
-                  <ul class="auto-grading-profile-note-list">
-                    @for (line of note.lines; track line) {
-                      <li>{{ line }}</li>
-                    }
-                  </ul>
-                }
-              </generic-callout>
-            }
           </generic-edit-view>
         }
 
@@ -192,7 +175,6 @@
             [compiledYaml]="yamlToShow()"
             [publishedYaml]="publishedGradingYaml()"
             [cardsCount]="store.cards().length"
-            [pointsTotal]="pointsTotal()"
             [cardErrors]="cardErrorsSummary()"
             [targetChange]="targetChange()"
             (review)="reviewFirstError()"
@@ -204,23 +186,25 @@
           </div>
         </generic-drawer>
 
-        @if (javaTestSelectors()) {
-          <app-test-cards-section [testFiles]="testFiles()" />
+        @if (showsTestCards()) {
+          <app-test-cards-section [testFiles]="testFiles()" [language]="selectorLanguage()" />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
 
-        <app-save-bar
-          [status]="saveBarStatus()"
-          [dirty]="isDirty()"
-          [blockerKey]="saveBlocker()?.key ?? null"
-          [blockerText]="saveBlocker()?.text ?? ''"
-          [showToTop]="showToTop()"
-          (save)="onSave()"
-          (blockedSave)="onBlockedSave()"
-          (review)="reviewFirstError()"
-          (toTop)="scrollToTop()"
-        />
+        @if (showSaveBar()) {
+          <app-save-bar
+            [status]="saveBarStatus()"
+            [dirty]="isDirty()"
+            [blockerKey]="saveBlocker()?.key ?? null"
+            [blockerText]="saveBlocker()?.text ?? ''"
+            [showToTop]="showToTop()"
+            (save)="onSave()"
+            (blockedSave)="onBlockedSave()"
+            (review)="reviewFirstError()"
+            (toTop)="scrollToTop()"
+          />
+        }
       }
     }
   }

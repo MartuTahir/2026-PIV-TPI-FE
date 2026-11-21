@@ -2,8 +2,5 @@
 <router-outlet />
 
 @if (!isDesktop()) {
-  <div class="desktop-gate" role="alert">
-    <p class="desktop-gate-title title-font">{{ 'roadmapShell.desktopTitle' | t }}</p>
-    <p class="desktop-gate-note ui-font">{{ 'roadmapShell.desktopNote' | t }}</p>
-  </div>
+  <app-desktop-gate />
 }

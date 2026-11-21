@@ -59,6 +59,7 @@ export class TermsNoticeSyncService {
     }
     this.checking = true;
     const requestedFor = this.tokenStore.userId();
+    // error-toast-exempt: a background read; a failure changes nothing, the next check retries.
     this.auth.me({ silent: true }).subscribe({
       next: me => {
         // The session changed hands while the read was in flight: that answer is not for this one.

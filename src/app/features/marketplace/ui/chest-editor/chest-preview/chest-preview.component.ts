@@ -19,11 +19,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { ChestEditorFormValue } from '../../../data-access/chest-editor-form';
 import { ChestEditorPrizeItem } from '../../../data-access/chest-editor-prizes';
+import { ChestRaritiesView } from '../../../data-access/chest-editor-rarities';
 import { chestIconOf } from '../../../data-access/chest-icon';
 import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers';
-import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
+import { formatProbability } from '../../../data-access/chest.models';
+import { formatCoinAmount } from '../../../data-access/coin-amount.format';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
+import { ItemArtComponent } from '../../item-art/item-art.component';
 
 /**
  * Presentational live preview of the chest being built in the wizard.
@@ -34,19 +39,33 @@ import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 @Component({
   selector: 'app-chest-preview',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, GenericItemIcon, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    TPipe,
+    ItemArtComponent,
+  ],
   templateUrl: './chest-preview.component.html',
   styleUrl: './chest-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestPreviewComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
   readonly form = input.required<ChestEditorFormValue>();
   /** The prizes, in their order, with the name and icon to show. */
   readonly prizes = input<readonly ChestEditorPrizeItem[]>([]);
+  /**
+   * Probability of each prize and average value of a draw, from the rarities step; `null` while a
+   * weight is not valid or nothing can be drawn.
+   */
+  readonly summary = input<ChestRaritiesView['summary']>(null);
   /** Whether each prize shows its "Quitar" button: not in a published or deactivated chest. */
   readonly canRemove = input(false);
 
@@ -60,7 +79,7 @@ export class ChestPreviewComponent {
     const raw = this.form().coinPrice.trim();
     if (!raw) return null;
     const num = Number(raw);
-    return Number.isFinite(num) && num > 0 ? num.toLocaleString() : raw;
+    return Number.isFinite(num) && num > 0 ? this.regionalFormat.number(num) : raw;
   });
 
   readonly limitText = computed<string>(() => {
@@ -81,7 +100,35 @@ export class ChestPreviewComponent {
 
   readonly prizesCount = computed<number>(() => this.form().prizes.length);
 
+  /** Probability of each prize, by editor id, as the student would see it. */
+  private readonly probabilities = computed<ReadonlyMap<number, string>>(() => {
+    const locale = this.i18n.locale();
+    return new Map(
+      (this.summary()?.groups ?? []).flatMap(group =>
+        group.prizes.map(prize => [prize.id, formatProbability(prize.probability, locale)]),
+      ),
+    );
+  });
+
+  /** Average value of a draw and how it compares with the price, as the chest detail shows it. */
+  protected readonly averageView = computed(() => {
+    const average = this.summary()?.average;
+    if (!average) return null;
+    return {
+      value: formatCoinAmount(this.i18n, average.valueHundredths / 100),
+      ofPrice: this.i18n.t('marketplace.chests.manage.detail.groups.averageOfPrice', {
+        percent: formatProbability(average.percentOfPriceHundredths / 100, this.i18n.locale()),
+      }),
+      abovePrice: average.abovePrice,
+    };
+  });
+
+  protected probabilityOf(item: ChestEditorPrizeItem): string {
+    return this.probabilities().get(item.id) ?? '';
+  }
+
   protected readonly rarityTone = chestRarityTone;
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
 
   protected rarityLabel(item: ChestEditorPrizeItem): string {
     return this.i18n.t(chestRarityLabelKey(item.rarity));

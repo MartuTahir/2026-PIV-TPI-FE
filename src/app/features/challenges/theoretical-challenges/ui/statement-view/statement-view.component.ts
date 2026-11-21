@@ -9,7 +9,7 @@ import {
 
 import { GenericCodeBlock } from '@2026-p4-fe/ui';
 
-import { statementText } from '../../data-access/statement-code';
+import { statementSummary } from '../../data-access/statement-code';
 import { parseStatementSegments } from '../../data-access/statement-segments';
 
 /**
@@ -24,6 +24,13 @@ import { parseStatementSegments } from '../../data-access/statement-segments';
     @for (segment of segments(); track $index; let index = $index) {
       @if (segment.kind === 'code') {
         <generic-code-block [code]="segment.value" [language]="segment.lang ?? ''" />
+      } @else if (segment.kind === 'reading') {
+        <!-- The text to read is always shown: a heading holds the statement's text, not this. -->
+        <div class="statement-reading" [attr.lang]="segment.lang || null">
+          @for (paragraph of paragraphsOf(segment.value); track $index) {
+            <p>{{ paragraph }}</p>
+          }
+        </div>
       } @else if (showText()) {
         <p class="statement-text">{{ textOf(index, segment.value) }}</p>
       }
@@ -32,6 +39,9 @@ import { parseStatementSegments } from '../../data-access/statement-segments';
   styles: `
     :host {
       display: grid;
+
+      /* A wide line of code scrolls inside its block instead of stretching the whole statement. */
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.75rem;
       min-width: 0;
     }
@@ -40,6 +50,33 @@ import { parseStatementSegments } from '../../data-access/statement-segments';
       margin: 0;
       font: inherit;
       white-space: pre-line;
+    }
+
+    /*
+     * A text to read, like a page of a book: a flat paper with its ink (the arcade gives the colors
+     * of the scene, checked for contrast; elsewhere it is a light tint of the surface), a reading
+     * font, a line no longer than 70 characters and room between lines and paragraphs.
+     */
+    .statement-reading {
+      box-sizing: border-box;
+      max-width: 70ch;
+      padding: 1rem 1.25rem;
+      color: var(--sign-paper-ink, inherit);
+      font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+      font-size: 1.0625rem;
+      line-height: 1.7;
+      hyphens: auto;
+      overflow-wrap: anywhere;
+      background: var(--sign-paper, color-mix(in srgb, currentcolor 8%, transparent));
+      border-left: 0.25rem solid var(--sign-accent, currentcolor);
+    }
+
+    .statement-reading p {
+      margin: 0 0 0.9em;
+    }
+
+    .statement-reading p:last-child {
+      margin-bottom: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,12 +108,21 @@ export class StatementViewComponent {
   protected textOf(index: number, value: string): string {
     return index === this.firstTextIndex() ? `${this.prefix()}${value}` : value;
   }
+
+  /**
+   * The paragraphs of a text to read, split where the professor left a blank line.
+   * @param passage the text inside the reading fence
+   * @returns the paragraphs, trimmed
+   */
+  protected paragraphsOf(passage: string): string[] {
+    return passage.split(/\n\s*\n/).map(paragraph => paragraph.trim());
+  }
 }
 
-/** The text of a statement without its code block, for one-line summaries. */
+/** The text of a statement without any code block, for headings and labels. */
 @Pipe({ name: 'statementText' })
 export class StatementTextPipe implements PipeTransform {
   transform(statement: string): string {
-    return statementText(statement);
+    return statementSummary(statement);
   }
 }

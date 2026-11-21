@@ -1,18 +1,34 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concat,
+  defer,
+  filter,
+  forkJoin,
+  ignoreElements,
+  map,
+  of,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  ContentReplaceProgress,
   CourseContent,
   CourseContentCreated,
   CourseContentDownload,
   CourseContentDraft,
   CreateCourseContentRequest,
+  ReplaceCourseContentRequest,
+  UpdateCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
 import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
@@ -29,6 +45,9 @@ const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
  * - GET    /course/course-sections/{courseSectionId}/contents
  * - POST   /course/course-cohorts/{courseCohortId}/contents
  * - POST   /course/course-contents/{courseContentId}/confirm
+ * - GET    /course/course-contents/{courseContentId}
+ * - PATCH  /course/course-contents/{courseContentId}
+ * - POST   /course/course-contents/{courseContentId}/replace
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
  * - GET    /course/course-contents/{courseContentId}/repository/tree[?path=]
@@ -107,38 +126,89 @@ export class CourseContentService {
   }
 
   /**
-   * Query resource listing the contents of several sections at once, keyed by section id: one
-   * read per section, all in parallel. It feeds summaries, so a failure shows no toast. Paused
-   * while the cohort is unknown; without sections it holds an empty record.
+   * Query resource listing the contents of several sections at once, keyed by section id. It
+   * feeds summaries, so a failure shows no toast. Paused while the cohort is unknown; without
+   * sections it holds an empty record.
    *
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    * @param courseSectionIds Signal returning the identifiers of the sections to read.
+   * @param options `allSections` chooses how to read, see {@link readContentsBySection}; while it
+   * returns undefined (the role of the user is not known yet) nothing is requested.
    */
   listContentsBySection(
     courseCohortId: () => string | undefined,
     courseSectionIds: () => readonly string[],
+    options: { allSections?: () => boolean | undefined } = {},
   ): ResourceRef<Record<string, CourseContent[]> | undefined> {
     return rxResource({
-      params: () => ({ cohortId: courseCohortId(), sectionIds: courseSectionIds() }),
+      params: () => ({
+        cohortId: courseCohortId(),
+        sectionIds: courseSectionIds(),
+        allSections: options.allSections ? options.allSections() : false,
+      }),
       stream: ({ params }) => {
-        if (!params.cohortId) {
+        if (!params.cohortId || params.allSections === undefined) {
           return of(undefined);
         }
-        if (params.sectionIds.length === 0) {
-          return of({});
-        }
-        const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
-        const reads = params.sectionIds.map(sectionId =>
+        return this.readContentsBySection(params.cohortId, params.sectionIds, params.allSections);
+      },
+    });
+  }
+
+  /**
+   * Reads the contents of several sections, keyed by section id; a section without content gets
+   * an empty list.
+   *
+   * With `allSections` it is a single request for the whole cohort, whatever the number of
+   * sections. Courses answers it to the teaching staff only, so a student must read section by
+   * section (one request each, in parallel). If the single request is refused (403) the sections
+   * are read one by one instead, so a role the page got wrong costs requests, not content.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   * @param courseSectionIds Identifiers of the sections to read.
+   * @param allSections True to read the whole cohort in one request (teaching staff only).
+   */
+  readContentsBySection(
+    courseCohortId: string,
+    courseSectionIds: readonly string[],
+    allSections = false,
+  ): Observable<Record<string, CourseContent[]>> {
+    if (courseSectionIds.length === 0) {
+      return of({});
+    }
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const cohortUrl = `/course/course-cohorts/${courseCohortId}/contents`;
+    const sectionBySection = (): Observable<Record<string, CourseContent[]>> =>
+      forkJoin(
+        courseSectionIds.map(sectionId =>
           this.httpService
             .get<CourseContent[]>(
-              `/course/course-cohorts/${params.cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`,
+              `${cohortUrl}?course_section_id=${encodeURIComponent(sectionId)}`,
               { context },
             )
             .pipe(map(contents => [sectionId, contents ?? []] as const)),
-        );
-        return forkJoin(reads).pipe(map(entries => Object.fromEntries(entries)));
-      },
-    });
+        ),
+      ).pipe(map(entries => Object.fromEntries(entries)));
+    if (!allSections) {
+      return sectionBySection();
+    }
+    return this.httpService
+      .get<CourseContent[]>(`${cohortUrl}?all_sections=true`, { context })
+      .pipe(
+        map(contents => {
+          const bySection: Record<string, CourseContent[]> = Object.fromEntries(
+            courseSectionIds.map(sectionId => [sectionId, []]),
+          );
+          for (const content of contents ?? []) {
+            // The cohort's own content (no section) and sections not asked for are left out.
+            if (content.courseSectionId) bySection[content.courseSectionId]?.push(content);
+          }
+          return bySection;
+        }),
+        catchError((error: unknown) =>
+          httpStatusOf(error) === 403 ? sectionBySection() : throwError(() => error),
+        ),
+      );
   }
 
   /**
@@ -172,20 +242,7 @@ export class CourseContentService {
    * @param contentType The exact Content-Type returned by {@link create}.
    */
   uploadBytes(uploadUrl: string, file: File, contentType: string): Observable<void> {
-    return from(
-      fetch(uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': contentType },
-        credentials: 'omit',
-      }),
-    ).pipe(
-      map(response => {
-        if (!response.ok) {
-          throw new Error(`File upload failed with status ${response.status}`);
-        }
-      }),
-    );
+    return putFileToPresignedUrl(uploadUrl, file, contentType);
   }
 
   /**
@@ -216,7 +273,7 @@ export class CourseContentService {
     draft: CourseContentDraft,
     courseSectionId?: string,
   ): Observable<CourseContent> {
-    if (draft.type === 'FILE') {
+    if (draft.type === 'FILE' || draft.type === 'HTML_INTERACTIVE') {
       return this.publishFile(courseCohortId, draft, courseSectionId);
     }
     return this.create(courseCohortId, {
@@ -230,11 +287,145 @@ export class CourseContentService {
   }
 
   /**
-   * Publishes a replacement file, moves every reading node that used the previous content to it,
-   * and removes the previous file. If relinking fails, the new file is discarded and the original
-   * content remains linked.
+   * Asks for a new version of a published file, link or external video, keeping its id, so the
+   * roadmap nodes that read it and its position stay as they are. A link or a video is replaced at
+   * once; a file answers with where to upload the new bytes and keeps the previous version
+   * available until {@link confirm}. The dialogs that replace show the failure themselves.
+   *
+   * @param courseContentId Identifier of the content to replace.
+   * @param payload The new file's metadata, or the new address.
    */
-  replaceFile(
+  replace(
+    courseContentId: string,
+    payload: ReplaceCourseContentRequest,
+  ): Observable<CourseContentCreated> {
+    return this.httpService.post<CourseContentCreated, ReplaceCourseContentRequest>(
+      `/course/course-contents/${courseContentId}/replace`,
+      payload,
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * Replaces the file of a published content in three steps (ask for the URL, PUT the bytes,
+   * confirm), telling where it is at each one. Until the confirmation the students keep reading
+   * the previous version; a failed upload leaves that version untouched.
+   *
+   * @param courseContentId Identifier of the FILE content.
+   * @param file The new file.
+   * @param title New title; omitted to keep the current one.
+   */
+  replaceFileWithProgress(
+    courseContentId: string,
+    file: File,
+    title?: string,
+  ): Observable<ContentReplaceProgress> {
+    const contentType = mimeTypeFor(file.name);
+    if (!contentType) {
+      return throwError(() => new Error('A file with an accepted type is required.'));
+    }
+    const request = this.replace(courseContentId, {
+      fileName: file.name,
+      contentType,
+      size: file.size,
+      ...(title ? { title } : {}),
+    }).pipe(
+      switchMap(created => {
+        const upload = created.upload;
+        if (!upload) {
+          return throwError(() => new Error('The backend did not return an upload URL.'));
+        }
+        // Each step starts only once the previous one succeeded: a failed upload never confirms.
+        return concat(
+          of<ContentReplaceProgress>({ stage: 'uploading' }),
+          defer(() => this.uploadBytes(upload.uploadUrl, file, upload.contentType)).pipe(
+            ignoreElements(),
+          ),
+          of<ContentReplaceProgress>({ stage: 'confirming' }),
+          defer(() => this.confirm(courseContentId)).pipe(
+            map((content): ContentReplaceProgress => ({ stage: 'done', content })),
+          ),
+        );
+      }),
+    );
+    return concat(of<ContentReplaceProgress>({ stage: 'preparing' }), request);
+  }
+
+  /**
+   * Replaces the file of a published content and emits it once confirmed, with its new version.
+   *
+   * @param courseContentId Identifier of the FILE content.
+   * @param file The new file.
+   * @param title New title; omitted to keep the current one.
+   */
+  replaceFile(courseContentId: string, file: File, title?: string): Observable<CourseContent> {
+    return this.replaceFileWithProgress(courseContentId, file, title).pipe(
+      filter(
+        (event): event is Extract<ContentReplaceProgress, { stage: 'done' }> =>
+          event.stage === 'done',
+      ),
+      map(event => event.content),
+    );
+  }
+
+  /** Reads one content with its description and current revision. */
+  getContent(courseContentId: string): Observable<CourseContent> {
+    return this.httpService.get<CourseContent>(`/course/course-contents/${courseContentId}`, {
+      context: QUIET(),
+    });
+  }
+
+  /**
+   * Changes the title and the description of a content without replacing it, so its id and the
+   * reading nodes that use it stay as they are. The revision read with {@link getContent} travels
+   * as a quoted `If-Match`; a 412 means someone else saved first.
+   */
+  updateContent(
+    courseContentId: string,
+    request: UpdateCourseContentRequest,
+    rowVersion: number,
+  ): Observable<CourseContent> {
+    return this.httpService.patch<CourseContent, UpdateCourseContentRequest>(
+      `/course/course-contents/${courseContentId}`,
+      request,
+      { headers: { 'If-Match': `"${rowVersion}"` }, context: QUIET() },
+    );
+  }
+
+  /**
+   * Replaces the address of a published link or external video, which is available at once.
+   *
+   * @param courseContentId Identifier of the LINK or VIDEO_EXTERNAL content.
+   * @param externalUrl The new address.
+   * @param title New title; omitted to keep the current one.
+   */
+  replaceExternal(
+    courseContentId: string,
+    externalUrl: string,
+    title?: string,
+  ): Observable<CourseContent> {
+    return this.replace(courseContentId, { externalUrl, ...(title ? { title } : {}) }).pipe(
+      map(created => created.content),
+    );
+  }
+
+  /**
+   * Publishes a content of another type in place of a previous one (a link that becomes a file),
+   * which the replace endpoint cannot do: it moves every reading node that used the previous
+   * content to the new one and removes the previous one. If relinking fails, the new content is
+   * discarded and the original stays linked. A replacement of the same type uses {@link replace}.
+   */
+  republishAs(
+    courseCohortId: string,
+    courseSectionId: string | undefined,
+    previousContentId: string,
+    draft: CourseContentDraft,
+  ): Observable<CourseContent> {
+    return this.replaceLinkedContent(courseCohortId, courseSectionId, previousContentId, draft);
+  }
+
+  /** Publishes a replacement and moves every reading node before deleting the previous content. */
+  private replaceLinkedContent(
     courseCohortId: string,
     courseSectionId: string | undefined,
     previousContentId: string,
@@ -300,8 +491,8 @@ export class CourseContentService {
    * storage down the call fails and the content is kept.
    *
    * @param courseContentId Identifier of the content.
-   * @param options `quiet` for a best-effort cleanup whose failure the caller absorbs: the
-   *   person never asked for it, so it must not toast.
+   * @param options `quiet` when the caller says the failure itself, or for a best-effort cleanup
+   *   whose failure it absorbs: the person never asked for it, so it must not toast.
    */
   deleteContent(courseContentId: string, options: { quiet?: boolean } = {}): Observable<void> {
     return this.httpService.delete<void>(
@@ -442,12 +633,16 @@ export class CourseContentService {
     courseSectionId?: string,
   ): Observable<CourseContent> {
     const file = draft.file;
-    const contentType = file ? mimeTypeFor(file.name) : null;
+    const contentType = file
+      ? draft.type === 'HTML_INTERACTIVE' && /\.html?$/i.test(file.name)
+        ? 'text/html'
+        : mimeTypeFor(file.name)
+      : null;
     if (!file || !contentType) {
       return throwError(() => new Error('A file with an accepted type is required.'));
     }
     return this.create(courseCohortId, {
-      type: 'FILE',
+      type: draft.type,
       title: draft.title,
       fileName: file.name,
       contentType: contentType,

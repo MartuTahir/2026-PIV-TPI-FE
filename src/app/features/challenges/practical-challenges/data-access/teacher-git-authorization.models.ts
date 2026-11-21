@@ -27,6 +27,7 @@ export interface TeacherGitAuthorization {
   readonly bootstrapCode: string;
   readonly cloneUrl: string;
   readonly exchangeUrl: string;
+  /** Bootstrap expiry: always required and finite, never a credential `null`. */
   readonly expiresAt: string;
   readonly command: TeacherGitCommand;
   readonly bashCommand: TeacherGitCommand;
@@ -44,13 +45,40 @@ export interface TeacherGitAuthorizationSummary {
   readonly deviceLabel: string;
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
-  readonly expiresAt: string;
+  /** Null means the credential never expires; it is not an expired or unknown date. */
+  readonly expiresAt: string | null;
   readonly revokedAt: string | null;
 }
 
-/** Request body of a new authorization; the interceptor writes `device_label` on the wire. */
+/** Access a newly issued credential grants. Read access includes the teacher-private tests. */
+export type TeacherGitAccessMode = 'READ_ONLY' | 'READ_WRITE';
+
+/**
+ * Expiration chosen once at issuance, a strict union (contract v1).
+ *
+ * `DAYS` is an elapsed duration from the successful exchange. `DATE` is a
+ * date-only local calendar date, usable through the end of that day in
+ * `timeZone`; it must never be built with `new Date('YYYY-MM-DD')`. `NEVER`
+ * carries no sibling fields and yields a null credential `expiresAt`.
+ */
+export type TeacherGitExpirationSelection =
+  | { readonly mode: 'DAYS'; readonly days: 7 | 15 | 30 | 90 | 180 }
+  | { readonly mode: 'DATE'; readonly expiresOn: string; readonly timeZone: string }
+  | { readonly mode: 'NEVER' };
+
+/**
+ * Request body of a new authorization; the interceptor writes snake_case on the wire.
+ *
+ * The additive fields are optional for compatibility: omitted `groupId` means
+ * ungrouped, omitted `accessMode` means READ_WRITE and omitted `expiration`
+ * retains the configured server default. The drawer always sends its visible
+ * selection (DAYS 180 by default). Nothing here may carry a free-text group name.
+ */
 export interface TeacherGitAuthorizationRequest {
   readonly deviceLabel: string;
+  readonly groupId?: string | null;
+  readonly accessMode?: TeacherGitAccessMode;
+  readonly expiration?: TeacherGitExpirationSelection;
 }
 
 export type TeacherGitCommandPlatform = 'windows' | 'bash';

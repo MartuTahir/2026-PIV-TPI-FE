@@ -39,10 +39,6 @@ const row = (over: object = {}): object => ({
   ...over,
 });
 
-const settle = async (): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 20));
-};
-
 describe('ImportDrawerComponent', () => {
   let fixture: ComponentFixture<ImportDrawerComponent>;
   let component: ImportDrawerComponent;
@@ -85,6 +81,56 @@ describe('ImportDrawerComponent', () => {
     expect(text()).toContain('Descargar plantilla CSV');
     expect(confirm()?.disabled).toBe(true);
     expect(confirm()?.textContent?.trim()).toBe('Importar');
+  });
+
+  it('opens as a centered kit modal, not as a side drawer', () => {
+    setup();
+
+    expect(host().querySelector('generic-drawer')).toBeNull();
+    expect(host().querySelector('generic-modal [role="dialog"]')).not.toBeNull();
+  });
+
+  it('is a medium modal until a preview shows and a large one while the preview is shown', async () => {
+    setup();
+    const panel = (): Element | null => host().querySelector('[role="dialog"]');
+
+    expect(panel()?.classList.contains('size-md')).toBe(true);
+
+    await load(json([row()]));
+    expect(panel()?.classList.contains('size-lg')).toBe(true);
+
+    await load('{');
+    expect(panel()?.classList.contains('size-md')).toBe(true);
+  });
+
+  it('explains the import in one sentence and keeps the details in a help hint', () => {
+    setup();
+
+    const help = host().querySelector('.import-help');
+    expect(help?.textContent?.trim()).toBe('Cargá varias pruebas de una vez desde un archivo.');
+    expect(host().querySelector('.import-intro app-help-hint')).not.toBeNull();
+  });
+
+  it('tells the accepted formats inside the drop zone, right after the prompt', () => {
+    setup();
+
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
+    const lines = Array.from(zone.querySelectorAll('.import-dropzone-text > span')).map(node =>
+      node.textContent?.trim(),
+    );
+    expect(lines).toEqual([
+      'Arrastrá un archivo acá o elegilo desde tu equipo',
+      'Formatos aceptados: .json o .csv',
+    ]);
+  });
+
+  it('stacks the drop zone like the other file pickers: upload icon, prompt, then the button', () => {
+    setup();
+
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
+    const order = Array.from(zone.children).map(node => node.tagName.toLowerCase());
+    expect(order).toEqual(['generic-icon', 'div', 'generic-import-button']);
+    expect(zone.querySelector('generic-icon')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('previews a valid file: one row per test, what happens to each and the count to import', async () => {
@@ -235,11 +281,13 @@ describe('ImportDrawerComponent', () => {
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
 
     host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
-    await settle();
-    fixture.detectChanges();
-
     expect(event.defaultPrevented).toBe(true);
-    expect(text()).toContain('1 prueba');
+    // The file is read with FileReader, so the row shows up after a macrotask: wait for it
+    // instead of sleeping a fixed amount that a loaded machine can outrun.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('1 prueba');
+    });
   });
 
   it('highlights the drop zone while a file is dragged over it', () => {

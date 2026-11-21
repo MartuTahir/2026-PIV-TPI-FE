@@ -10,7 +10,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 
 import {
@@ -18,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericDropdown,
@@ -33,14 +33,17 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { LegalTextComponent } from '../../../../../../core/ui/legal-text/legal-text.component';
 import { valueOr } from '../../../../../../core/http';
 import {
   I18nParams,
@@ -49,9 +52,10 @@ import {
   SUPPORTED_LANGS,
   TPipe,
 } from '../../../../../../core/i18n';
-import { PAGE_SIZE } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LocalePickerComponent } from '../../ui/locale-picker/locale-picker.component';
 import { TermsAuditComponent } from '../../ui/terms-audit/terms-audit.component';
@@ -84,9 +88,6 @@ function touchedAt(version: AdminTermsVersion): number {
   const at = Date.parse(version.updatedAt ?? version.createdAt ?? '');
   return Number.isNaN(at) ? 0 : at;
 }
-
-/** Rows per page in each list, the same as the rest of the backoffice lists. */
-const LIST_PAGE_SIZE = PAGE_SIZE.list;
 
 /** What a section drawer edits: the change summary, or the text of one role. */
 type EditingSection = 'summary' | Role;
@@ -203,12 +204,12 @@ function statusRank(status: string): number {
 }
 
 /** The page index (0-based) kept inside what the list still has. */
-function clampPage(page: number, total: number): number {
-  return Math.min(page, Math.max(0, Math.ceil(total / LIST_PAGE_SIZE) - 1));
+function clampPage(page: number, total: number, size: number): number {
+  return Math.min(page, Math.max(0, Math.ceil(total / size) - 1));
 }
 
-function pageOf<T>(list: readonly T[], page: number): T[] {
-  return list.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
+function pageOf<T>(list: readonly T[], page: number, size: number): T[] {
+  return list.slice(page * size, (page + 1) * size);
 }
 
 /** A parsed semantic version (`major.minor.patch`). */
@@ -248,16 +249,16 @@ function semVerOf(code: string | null | undefined): SemVer {
 }
 
 /**
- * TyC admin panel (DEC-T07, ADMIN only — `manageTerms`). Create/edit a draft with every
- * role's text in every supported locale, schedule/cancel it (scenario 7c: only one
- * `SCHEDULED` at a time), delete a draft that never left `DRAFT`.
+ * TyC admin panel (DEC-T07): platform only, behind `manageTerms`, mounted under
+ * `/platform/legal/terms`. Create/edit a draft with every role's text in every supported
+ * locale, schedule/cancel it (scenario 7c: only one `SCHEDULED` at a time), delete a draft
+ * that never left `DRAFT`.
  */
 @Component({
   selector: 'app-legal-terms-page',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
     OverlayFocusDirective,
     FillDrawerHeightDirective,
     HelpHintBesideTitleDirective,
@@ -266,6 +267,7 @@ function semVerOf(code: string | null | undefined): SemVer {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -278,18 +280,22 @@ function semVerOf(code: string | null | undefined): SemVer {
     GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    LegalTextComponent,
     LocalePickerComponent,
     TermsAuditComponent,
     GenericTextarea,
     TPipe,
+    GenericSubtitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './legal-terms-page.component.html',
   styleUrl: './legal-terms-page.component.css',
 })
 export class LegalTermsPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   protected readonly roles = ROLES;
   protected readonly supportedLangs = SUPPORTED_LANGS;
@@ -324,19 +330,29 @@ export class LegalTermsPageComponent {
       ),
   );
 
-  protected readonly pageSize = LIST_PAGE_SIZE;
+  /** Rows per page, shared by the drafts and the published versions. */
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly draftsPage = signal(0);
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.draftsPage.set(0);
+    this.publishedPage.set(0);
+  }
+
   protected readonly publishedPage = signal(0);
   /** The page shown, pulled back when a delete or a cancel leaves the list shorter. */
   protected readonly draftsCurrentPage = computed(() =>
-    clampPage(this.draftsPage(), this.drafts().length),
+    clampPage(this.draftsPage(), this.drafts().length, this.pageSize()),
   );
   protected readonly publishedCurrentPage = computed(() =>
-    clampPage(this.publishedPage(), this.published().length),
+    clampPage(this.publishedPage(), this.published().length, this.pageSize()),
   );
-  protected readonly pagedDrafts = computed(() => pageOf(this.drafts(), this.draftsCurrentPage()));
+  protected readonly pagedDrafts = computed(() =>
+    pageOf(this.drafts(), this.draftsCurrentPage(), this.pageSize()),
+  );
   protected readonly pagedPublished = computed(() =>
-    pageOf(this.published(), this.publishedCurrentPage()),
+    pageOf(this.published(), this.publishedCurrentPage(), this.pageSize()),
   );
 
   /**
@@ -904,13 +920,28 @@ export class LegalTermsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
-          error instanceof ApiError && error.slug === 'validation'
-            ? this.i18n.t('admin.legalTerms.errors.validation')
-            : this.i18n.t('admin.legalTerms.errors.saveFailed'),
-        );
+        this.saveError.set(this.saveFailureText(error));
       },
     });
+  }
+
+  /**
+   * Text for a failed save. A body past the limit also has the `validation` type, so it is told
+   * apart first: asking to complete the fallback language would send the person the wrong way.
+   */
+  private saveFailureText(error: unknown): string {
+    if (!(error instanceof ApiError)) return this.i18n.t('admin.legalTerms.errors.saveFailed');
+    if (error.code === 'PAYLOAD_TOO_LARGE') {
+      const max = error.params['max'];
+      return typeof max === 'number'
+        ? this.i18n.t('admin.legalTerms.errors.tooLarge', { maxKb: Math.floor(max / 1024) })
+        : error.message;
+    }
+    return this.i18n.t(
+      error.slug === 'validation'
+        ? 'admin.legalTerms.errors.validation'
+        : 'admin.legalTerms.errors.saveFailed',
+    );
   }
 
   /**
@@ -1091,6 +1122,7 @@ export class LegalTermsPageComponent {
         this.cancellingSchedule.set(false);
         this.cancelScheduleCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.scheduleCancelled'));
       },
       // E.g. a 409 because the version went ACTIVE in the meantime: without this the admin
       // would believe the schedule was cancelled.
@@ -1157,8 +1189,13 @@ export class LegalTermsPageComponent {
     if (!at || Number.isNaN(at.getTime())) return null;
     return {
       edited,
-      date: at.toLocaleString(this.i18n.lang(), { dateStyle: 'short', timeStyle: 'short' }),
+      date: this.format.dateTime(at),
     };
+  }
+
+  /** Formats a calendar day stored as midnight UTC without moving it to SYS-02. */
+  protected dateAtUtc(value: string | null | undefined): string {
+    return this.format.date(value, 'UTC');
   }
 
   /** The line under a draft's summary: "Edited on …" once it was edited, otherwise "Created on …". */
@@ -1257,6 +1294,7 @@ export class LegalTermsPageComponent {
         this.deleting.set(false);
         this.deleteCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.draftDeleted'));
       },
       error: (error: unknown) => {
         this.deleting.set(false);

@@ -9,7 +9,7 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 
-import { TrustedDevice, TrustedDevicesApi, TrustedDevicesList } from './trusted-devices.api';
+import { TrustedDevice, TrustedDevicesApi } from './trusted-devices.api';
 
 describe('TrustedDevicesApi', () => {
   let api: TrustedDevicesApi;
@@ -28,9 +28,9 @@ describe('TrustedDevicesApi', () => {
 
   afterEach(() => http.verify());
 
-  it('reads the list in camelCase', () => {
-    let list: TrustedDevicesList | undefined;
-    api.list().subscribe(value => (list = value));
+  it('reads the list in camelCase', async () => {
+    const resource = TestBed.runInInjectionContext(() => api.listResource());
+    TestBed.tick();
 
     const req = http.expectOne('/api/users/auth/trusted-devices');
     expect(req.request.method).toBe('GET');
@@ -55,11 +55,33 @@ describe('TrustedDevicesApi', () => {
       ],
     });
 
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(resource.hasValue()).toBe(true);
+    });
+    const list = resource.value();
     expect(list?.maxDevices).toBe(5);
     expect(list?.trimmed).toBe(1);
     expect(list?.items[0].ipAddress).toBe('10.0.0.1');
     expect(list?.items[0].lastUsedAt).toBe('2026-10-02T10:00:00Z');
   });
+
+  it.each([401, 500])(
+    'exposes a failed list read (status %i) as the resource error',
+    async status => {
+      const resource = TestBed.runInInjectionContext(() => api.listResource());
+      TestBed.tick();
+
+      http
+        .expectOne('/api/users/auth/trusted-devices')
+        .flush({ code: 'DEVICE_ERROR' }, { status, statusText: 'Request failed' });
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(resource.error()).toBeInstanceOf(HttpErrorResponse);
+      });
+      expect(resource.hasValue()).toBe(false);
+    },
+  );
 
   it('renames a device with a PATCH and reads the updated item', () => {
     let item: TrustedDevice | undefined;
@@ -126,15 +148,12 @@ describe('TrustedDevicesApi', () => {
   });
 
   it.each([
-    { operation: 'list', status: 401, url: '/api/users/auth/trusted-devices' },
-    { operation: 'list', status: 500, url: '/api/users/auth/trusted-devices' },
     { operation: 'rename', status: 422, url: '/api/users/auth/trusted-devices/d1' },
     { operation: 'rename', status: 404, url: '/api/users/auth/trusted-devices/d1' },
     { operation: 'revoke', status: 403, url: '/api/users/auth/trusted-devices/d1' },
     { operation: 'revokeAll', status: 409, url: '/api/users/auth/trusted-devices' },
   ] as const)('propagates $operation errors with status $status', ({ operation, status, url }) => {
     const request: Observable<unknown> = {
-      list: () => api.list(),
       rename: () => api.rename('d1', 'Work'),
       revoke: () => api.revoke('d1'),
       revokeAll: () => api.revokeAll(),
@@ -161,11 +180,12 @@ describe('TrustedDevicesApi', () => {
 
   it('routes every operation through the shared HTTP service', () => {
     const shared = TestBed.inject(HttpGenericService);
-    const get = vi.spyOn(shared, 'get');
+    const readResource = vi.spyOn(shared, 'resource');
     const patch = vi.spyOn(shared, 'patch');
     const remove = vi.spyOn(shared, 'delete');
 
-    api.list().subscribe();
+    TestBed.runInInjectionContext(() => api.listResource());
+    TestBed.tick();
     http
       .expectOne('/api/users/auth/trusted-devices')
       .flush({ max_devices: 0, trimmed: 0, items: [] });
@@ -176,7 +196,7 @@ describe('TrustedDevicesApi', () => {
     api.revokeAll().subscribe();
     http.expectOne('/api/users/auth/trusted-devices').flush(null);
 
-    expect(get).toHaveBeenCalledOnce();
+    expect(readResource).toHaveBeenCalledOnce();
     expect(patch).toHaveBeenCalledOnce();
     expect(patch.mock.calls[0].slice(0, 2)).toEqual([
       '/api/users/auth/trusted-devices/d1',

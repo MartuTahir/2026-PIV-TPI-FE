@@ -1,66 +1,6 @@
+/* Projected into the header of the app shell, which already lays out and sizes the bar. */
 :host {
   display: contents;
-}
-
-/* The kit bar lays out the breadcrumb and the actions; this only makes it the sticky shell bar. */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  height: 3.5rem;
-  padding-inline: var(--space-5);
-  background: var(--tpi-surface);
-  border-bottom: var(--border-width) solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-}
-
-/* The kit bar only sets a min-height: stretch it so its rows center on the whole bar height. */
-.topbar ::ng-deep .tpi-campus-breadcrumb {
-  /* The breadcrumb keeps a bottom margin for page flow; in the bar it would push it off the actions' center. */
-  margin: 0;
-}
-
-.topbar ::ng-deep .start,
-.topbar ::ng-deep .trail {
-  /* The kit lays these out as inline text, which sits on the baseline instead of the bar's center. */
-  display: flex;
-  align-items: center;
-  line-height: 1;
-}
-
-/* The kit sets `direction: rtl` on the start so a long trail clips on its left; that flips the
-   flex main axis, so the end of the line is the visual left. */
-.topbar ::ng-deep .start {
-  justify-content: flex-end;
-}
-
-.topbar ::ng-deep .bar {
-  flex: 1;
-  align-self: stretch;
-}
-
-.brand {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  min-width: 0;
-  max-width: min(18rem, 28vw);
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-/* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
-@media (width > 820px) {
-  .brand {
-    display: none;
-  }
-}
-
-@media (width <= 820px) {
-  .brand {
-    max-width: 8rem;
-  }
 }
 
 .actions {
@@ -70,18 +10,24 @@
   margin-left: auto;
 }
 
+.inbox {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
 .account {
   position: relative;
 }
 
+/* Only the avatar: it opens the account menu, which carries the name and the role. */
 .me-chip {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 4px;
+  padding: 2px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 50%;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -104,35 +50,6 @@
 
 .item-dot {
   margin-left: auto;
-}
-
-.me-name {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-  text-align: left;
-}
-
-.me-role {
-  font-family: var(--font-display);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  color: var(--accent-gold);
-}
-
-:host-context([data-appearance='sober']) .me-role {
-  font-family: inherit;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.chev {
-  color: var(--text-muted);
-  transition: transform 0.2s var(--ease-out);
-}
-
-.me-chip[aria-expanded='true'] .chev {
-  transform: rotate(180deg);
 }
 
 .menu {
@@ -311,12 +228,6 @@ button.menu-item.character-btn:active {
   background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
 }
 
-@media (width <= 820px) {
-  .me-name {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .menu {
     animation: none;
@@ -332,4 +243,11 @@ button.menu-item.character-btn:active {
    unread bubble pins on the corner of that frame. */
 .chat-trigger {
   position: relative;
+}
+
+/* At 200% zoom the bar is ~190px wide; tighten the gaps so nothing overflows. */
+@media (width <= 240px) {
+  .actions {
+    gap: var(--space-1);
+  }
 }

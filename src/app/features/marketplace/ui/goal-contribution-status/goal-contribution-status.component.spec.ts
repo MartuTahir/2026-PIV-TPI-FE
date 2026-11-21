@@ -15,6 +15,8 @@ describe('GoalContributionStatusComponent', () => {
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const buttons = (): HTMLButtonElement[] =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-button button'));
+  const buttonNamed = (label: string): HTMLButtonElement | undefined =>
+    buttons().find(button => button.textContent?.trim() === label);
   const show = (state: Partial<ContributionState>): void => {
     fixture.componentRef.setInput('state', {
       goalId: 10,
@@ -69,15 +71,25 @@ describe('GoalContributionStatusComponent', () => {
   it('offers to refresh a slow contribution without contributing again', () => {
     show({ phase: 'slow', effectiveAmount: 60 });
     expect(text()).toContain('No hace falta que vuelvas a aportar');
-    buttons()[0].click();
+    buttonNamed('Actualizar')?.click();
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('puts the ghost close before the action in the slow and the failed states', () => {
+    show({ phase: 'slow', effectiveAmount: 60 });
+    expect(buttons().map(b => b.textContent?.trim())).toEqual(['Cerrar', 'Actualizar']);
+    expect(buttons()[0].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons()[1].classList.contains('tpi-btn-secondary')).toBe(true);
+
+    show({ phase: 'failed', message: 'No sabemos si tu aporte llegó.', retryable: true });
+    expect(buttons().map(b => b.textContent?.trim())).toEqual(['Cerrar', 'Reintentar']);
   });
 
   it('offers to retry only a failure that may have reached the backend', () => {
     show({ phase: 'failed', message: 'No sabemos si tu aporte llegó.', retryable: true });
     expect(text()).toContain('No pudimos hacer el aporte');
     expect(text()).toContain('No sabemos si tu aporte llegó.');
-    buttons()[0].click();
+    buttonNamed('Reintentar')?.click();
     expect(retry).toHaveBeenCalledOnce();
 
     show({ phase: 'failed', message: 'La meta ya no recibe aportes.', retryable: false });

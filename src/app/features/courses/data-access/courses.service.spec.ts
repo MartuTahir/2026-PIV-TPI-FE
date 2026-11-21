@@ -5,15 +5,16 @@ import {
   HttpResourceRequest,
 } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
+import { EnrollmentResponse } from './enrollment.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
 import { CoursesService } from './courses.service';
 
@@ -44,25 +45,37 @@ class HttpGenericServiceStub {
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
+    if (endpoint.includes('/course-base/institution')) {
+      return of({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 0,
+      } as T);
+    }
     if (endpoint.includes('/users')) {
-      return of([
-        {
-          id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-          firstNames: 'Carlos',
-          lastNames: 'Casamayor',
-          email: 'carlos@frc.utn.edu.ar',
-          role: 'PROFESSOR',
-          accountStatus: 'ACTIVE',
-        },
-        {
-          id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-          firstNames: 'Joaquín',
-          lastNames: 'Almada',
-          email: 'joaquin@frc.utn.edu.ar',
-          role: 'PROFESSOR',
-          accountStatus: 'ACTIVE',
-        },
-      ] as T);
+      return of({
+        totalPages: 1,
+        items: [
+          {
+            id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+            firstNames: 'Carlos',
+            lastNames: 'Casamayor',
+            email: 'carlos@frc.utn.edu.ar',
+            role: 'PROFESSOR',
+            accountStatus: 'ACTIVE',
+          },
+          {
+            id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+            firstNames: 'Joaquín',
+            lastNames: 'Almada',
+            email: 'joaquin@frc.utn.edu.ar',
+            role: 'PROFESSOR',
+            accountStatus: 'ACTIVE',
+          },
+        ],
+      } as T);
     }
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
   }
@@ -95,11 +108,14 @@ class HttpGenericServiceStub {
 
   putEndpoint = '';
   putBody: unknown;
+  putOptions: RequestOptions | undefined;
+  putResponse: unknown = { id: 'cohort-1', invitationCode: 'MI-CODIGO' };
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putEndpoint = endpoint;
     this.putBody = body;
-    return of({ id: 'cohort-1', invitationCode: 'MI-CODIGO' } as T);
+    this.putOptions = options;
+    return of(this.putResponse as T);
   }
 }
 
@@ -113,6 +129,44 @@ describe('CoursesService', () => {
       providers: [provideSpanishI18n(), { provide: HttpGenericService, useValue: httpService }],
     });
     service = TestBed.inject(CoursesService);
+  });
+
+  it('sends trimmed server search with pagination and omits undefined status', () => {
+    service.getMyCohortsResource(
+      () => undefined,
+      () => 2,
+      () => 10,
+      () => '  PIV & SQL  ',
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=2&size=10&search=PIV+%26+SQL',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('omits searches shorter than three trimmed characters', () => {
+    for (const query of ['', 'a', 'al', ' al ', '   ']) {
+      service.getMyCohortsResource(
+        () => 'ALL',
+        () => 0,
+        () => 10,
+        () => query,
+      );
+      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    }
+  });
+
+  it('sends a search with exactly three trimmed characters', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      () => ' alg ',
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=0&size=10&search=alg',
+    );
   });
 
   it('queries an institution by name', () => {
@@ -149,6 +203,38 @@ describe('CoursesService', () => {
     service.getCourseBasesByInstitution('inst-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-base/institution/inst-1');
+  });
+
+  it('walks all pages when institution has multiple pages of course bases', async () => {
+    const base1 = {
+      id: 'cb-1',
+      institutionId: 'inst-1',
+      name: 'Base 1',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    const base2 = {
+      id: 'cb-2',
+      institutionId: 'inst-1',
+      name: 'Base 2',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+
+    let callCount = 0;
+    httpService.get = vi.fn().mockImplementation((endpoint: string, options?: RequestOptions) => {
+      httpService.getEndpoint = endpoint;
+      httpService.getOptions = options;
+      callCount++;
+      return of({
+        content: callCount === 1 ? [base1] : [base2],
+        page: callCount - 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+    });
+
+    const result = await firstValueFrom(service.getCourseBasesByInstitution('inst-1'));
+    expect(result).toEqual([base1, base2]);
   });
 
   it('sends the Course Cohort payload as an object for the interceptor to convert', () => {
@@ -348,6 +434,47 @@ describe('CoursesService', () => {
     );
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
     expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('loads every page of my cohorts without a status filter', async () => {
+    const pageZero: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-active',
+          courseBaseName: 'Programación',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-07-31',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+      page: 0,
+      size: 1,
+      totalElements: 2,
+      totalPages: 2,
+    };
+    const pageOne: CourseCohortPageResponse = {
+      ...pageZero,
+      content: [
+        {
+          id: 'cohort-archived',
+          courseBaseName: 'Programación anterior',
+          status: 'ARCHIVED',
+          startDate: '2025-03-01',
+          endDate: '2025-07-31',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+      page: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?page=0&size=1', of(pageZero));
+    httpService.getResponses.set('/course/course-cohorts/me?page=1&size=1', of(pageOne));
+
+    const cohorts = await firstValueFrom(service.getAllMyCohorts({ quiet: true }, 1));
+
+    expect(cohorts.map(cohort => cohort.id)).toEqual(['cohort-active', 'cohort-archived']);
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/me?page=1&size=1');
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the roster resource with pagination and search parameters', () => {
@@ -649,47 +776,6 @@ describe('CoursesService', () => {
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 
-  it('queries membership directly by cohort ID when available', () => {
-    const mockMembership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-99',
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    };
-    httpService.getResponses.set('/course/course-cohorts/cohort-99/membership', of(mockMembership));
-
-    let result: CohortMembershipResponse | undefined;
-    service.getMembership('cohort-99').subscribe(m => (result = m));
-
-    expect(result).toEqual(mockMembership);
-  });
-
-  it('falls back to deriving membership from cohort data when /membership is not exposed', () => {
-    httpService.getResponses.set(
-      '/course/course-cohorts/cohort-derivation/membership',
-      throwError(() => new Error('404 Not Found')),
-    );
-
-    const mockDetail: CourseCohortDetail = {
-      id: 'cohort-derivation',
-      courseBaseId: 'base-2',
-      courseBaseName: 'Bases de Datos',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-07-01',
-      professorRole: 'PROFESSOR_READ_ONLY',
-    };
-    httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
-
-    let result: CohortMembershipResponse | undefined;
-    service.getMembership('cohort-derivation').subscribe(m => (result = m));
-
-    expect(result?.courseCohortId).toBe('cohort-derivation');
-    expect(result?.role).toBe('PROFESSOR_READ_ONLY');
-    expect(result?.canRead).toBe(true);
-    expect(result?.canWrite).toBe(false);
-  });
-
   it('builds the enrollments query resource with the PENDING status filter', () => {
     service.getCohortEnrollmentsResource(
       () => 'cohort-1',
@@ -757,7 +843,7 @@ describe('CoursesService', () => {
     );
   });
 
-  it('omits the invitation status when the filter is ALL or empty', () => {
+  it('excludes enrolled entries when the invitation filter is ALL', () => {
     service.getCohortInvitationRosterResource(
       () => 'cohort-101',
       () => '',
@@ -831,6 +917,90 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
     // The modal shows the failure next to the reason, so the interceptor must not toast it too.
     expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  describe('final academic status', () => {
+    const enrollment = (
+      id: string,
+      extra: Partial<EnrollmentResponse> = {},
+    ): EnrollmentResponse => ({
+      id,
+      courseCohortId: 'cohort 1',
+      studentId: `student-${id}`,
+      status: 'VALIDATED',
+      enrollmentType: 'INVITATION',
+      active: true,
+      createdAt: '2026-03-01T00:00:00Z',
+      ...extra,
+    });
+
+    it('reads every page of the validated enrollments, quietly', async () => {
+      const calls: { endpoint: string; options?: RequestOptions }[] = [];
+      vi.spyOn(httpService, 'get').mockImplementation(
+        <T>(endpoint: string, options?: RequestOptions): Observable<T> => {
+          calls.push({ endpoint, options });
+          const page = Number((options?.params as Record<string, unknown> | undefined)?.['page']);
+          const content = page === 0 ? [enrollment('e1'), enrollment('e2')] : [enrollment('e3')];
+          return of({ content, page, size: 100, totalElements: 3, totalPages: 2 } as T);
+        },
+      );
+
+      const rows = await firstValueFrom(service.getValidatedEnrollments('cohort 1'));
+
+      expect(rows.map(row => row.id)).toEqual(['e1', 'e2', 'e3']);
+      expect(calls.map(call => call.endpoint)).toEqual([
+        '/course/course-cohorts/cohort%201/enrollments',
+        '/course/course-cohorts/cohort%201/enrollments',
+      ]);
+      expect(calls.map(call => call.options?.params)).toEqual([
+        { status: 'VALIDATED', page: 0, size: 100 },
+        { status: 'VALIDATED', page: 1, size: 100 },
+      ]);
+      // The card shows the load failure itself.
+      expect(calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only the active validated enrollments the backend returns', async () => {
+      vi.spyOn(httpService, 'get').mockReturnValue(
+        of({
+          content: [
+            enrollment('e1'),
+            enrollment('e2', { active: false }),
+            enrollment('e3', { status: 'PENDING' }),
+          ],
+          page: 0,
+          size: 100,
+          totalElements: 3,
+          totalPages: 1,
+        }),
+      );
+
+      const rows = await firstValueFrom(service.getValidatedEnrollments('cohort-1'));
+
+      expect(rows.map(row => row.id)).toEqual(['e1']);
+    });
+
+    it('puts the batch of final statuses and returns the updated enrollments', async () => {
+      httpService.putResponse = {
+        items: [enrollment('e1', { finalAcademicStatus: 'REGULAR' })],
+      };
+
+      const rows = await firstValueFrom(
+        service.setFinalAcademicStatuses('cohort 1', [
+          { enrollmentId: 'e1', finalAcademicStatus: 'REGULAR' },
+        ]),
+      );
+
+      expect(httpService.putEndpoint).toBe(
+        '/course/course-cohorts/cohort%201/final-academic-statuses',
+      );
+      expect(httpService.putBody).toEqual({
+        items: [{ enrollmentId: 'e1', finalAcademicStatus: 'REGULAR' }],
+      });
+      expect(rows[0].finalAcademicStatus).toBe('REGULAR');
+      // The card shows the refusal next to the list.
+      expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
   });
 
   it('posts to reactivate an enrollment or roster entry', () => {

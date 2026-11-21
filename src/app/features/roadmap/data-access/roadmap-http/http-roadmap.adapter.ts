@@ -18,6 +18,8 @@ import {
   toArray,
 } from 'rxjs';
 
+import { pollUntil } from '../../../../core/http/polling';
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import {
   HttpGenericService,
   type RequestOptions,
@@ -35,6 +37,7 @@ import {
   type ItemEffect,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
   NewSection,
   NodeDetail,
   NodeEditLogEntry,
@@ -55,7 +58,7 @@ import {
   withSubsections,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
-import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
   type NewTypedRelation,
@@ -75,6 +78,7 @@ import {
   BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
+  BackendSyncJobResponse,
   BackendRulesResponse,
   BackendSectionResponse,
   BackendStudentLevel,
@@ -94,7 +98,6 @@ import {
   effectiveModeOf,
   toBackendNodeBody,
   toBackendNodePatchBody,
-  toBackendRulesBody,
   toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
@@ -181,6 +184,23 @@ function groupRequestOptions(
     ...(quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : {}),
   };
 }
+
+/**
+ * Options of a write, and of the reads and the sync whose failure the screen already shows: the
+ * store reports a failed write in its own toast, which says what failed, and the sync and the
+ * materials show theirs next to the units. The interceptor must not add a second message.
+ */
+function quietRequest(): RequestOptions {
+  return { context: skipErrorToast() };
+}
+
+/** The read of the roadmap a write makes first: its failure is the write's failure. */
+const QUIET_READ: RoadmapReadOptions = { quiet: true };
+
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
+const SYNC_POLL_MS = 1000;
+const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
 function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
@@ -404,18 +424,84 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   override syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The sync is queued: the POST answers 202 with a job and the client polls it. A Gateway
+    // timeout can no longer cut the work, and the unit sync does not block the response.
     return this.http
-      .post<ApiResponse<BackendRoadmapResponse>>(
+      .post<ApiResponse<BackendSyncJobResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync`,
         {},
+        // The course status shows a failed sync above the units, with a retry.
+        quietRequest(),
       )
       .pipe(
-        // POST /sections/sync returns the whole roadmap, already reconciled.
-        map((response: ApiResponse<BackendRoadmapResponse>) =>
-          backendRoadmapToRoadmap(courseCohortId, response.data),
-        ),
+        map((response: ApiResponse<BackendSyncJobResponse>) => response.data),
+        switchMap((job: BackendSyncJobResponse) => this.awaitSyncJob(courseCohortId, job)),
+        switchMap(() => this.getRoadmap(courseCohortId, undefined, QUIET_READ)),
         this.fail('syncSections'),
       );
+  }
+
+  /**
+   * Polls the sync job until it reaches a terminal state. `DONE` lets the caller read the roadmap;
+   * `FAILED` becomes a `RoadmapApiError` with the job's status and code, so the store explains it
+   * exactly like a synchronous failure.
+   */
+  private awaitSyncJob(
+    courseCohortId: string,
+    job: BackendSyncJobResponse,
+  ): Observable<BackendSyncJobResponse> {
+    if (job.status === 'FAILED') return this.failedSyncJob(job);
+    if (job.status === 'DONE') return of(job);
+    return pollUntil(
+      () =>
+        this.http
+          .get<ApiResponse<BackendSyncJobResponse>>(
+            `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync/${job.id}`,
+            quietRequest(),
+          )
+          .pipe(map((response: ApiResponse<BackendSyncJobResponse>) => response.data)),
+      (current: BackendSyncJobResponse) =>
+        current.status === 'QUEUED' || current.status === 'RUNNING',
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
+    ).pipe(
+      switchMap((current: BackendSyncJobResponse) =>
+        current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
+      ),
+    );
+  }
+
+  /** A failed (or abandoned) job as the same error type the HTTP failures use. */
+  private failedSyncJob(
+    job: BackendSyncJobResponse,
+    timedOut = false,
+  ): Observable<BackendSyncJobResponse> {
+    if (timedOut && (job.status === 'QUEUED' || job.status === 'RUNNING')) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'syncSections',
+            504,
+            'SYNC_TIMEOUT',
+            'The roadmap request could not be completed',
+            {},
+          ),
+      );
+    }
+    return throwError(
+      () =>
+        new RoadmapApiError(
+          'syncSections',
+          job.lastErrorStatus ?? 500,
+          job.lastErrorCode ?? 'INTERNAL_ERROR',
+          'The roadmap request could not be completed',
+          {},
+        ),
+    );
   }
 
   override getRoadmap(
@@ -443,7 +529,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     dto: NewSection,
     sortOrder?: number,
   ): Observable<Section> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       // The backend creates the roadmap on the first section (GraphService.createSection):
       // a course with none yet 404s here, and that means 0 existing sections, not a failure.
       catchError((error: unknown) =>
@@ -461,6 +547,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             {},
             dto.parentSectionId,
           ),
+          quietRequest(),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -487,7 +574,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     dto: NewSection,
   ): Observable<Section> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         // A zone at any depth is edited the same way as a unit (HU-58)
         const current = withSubsections(roadmap.sections).find(
@@ -502,6 +589,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
           // Full replacement: without a biome in the edit, keep the one it has
           toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome, current),
+          quietRequest(),
         );
       }),
       // PUT /sections/{id} returns the updated section itself, not the whole roadmap.
@@ -528,9 +616,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     isVisible: boolean,
   ): Observable<Section> {
     return this.http
-      .patch<ApiResponse<BackendSectionResponse>>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`, {
-        isVisible,
-      })
+      .patch<ApiResponse<BackendSectionResponse>>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
+        { isVisible },
+        quietRequest(),
+      )
       .pipe(
         map((response: ApiResponse<BackendSectionResponse>) =>
           backendSectionToSection(response.data),
@@ -542,7 +632,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override removeSection(courseCohortId: string, sectionId: string): Observable<void> {
     void courseCohortId;
     return this.http
-      .delete<void>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`)
+      .delete<void>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`, quietRequest())
       .pipe(this.fail('removeSection'));
   }
 
@@ -551,9 +641,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     direction: 'up' | 'down',
   ): Observable<void> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
-        const ordered = [...roadmap.sections].sort((a: Section, b: Section) => a.order - b.order);
+        const allSections = withSubsections(roadmap.sections);
+        const currentSection = allSections.find(section => section.id === sectionId);
+        const siblings = currentSection?.parentSectionId
+          ? (allSections.find(section => section.id === currentSection.parentSectionId)
+              ?.subsections ?? [])
+          : roadmap.sections;
+        const ordered = [...siblings].sort((a: Section, b: Section) => a.order - b.order);
         const index = ordered.findIndex((section: Section) => section.id === sectionId);
         const neighbor = direction === 'up' ? ordered[index - 1] : ordered[index + 1];
         if (index < 0 || !neighbor) {
@@ -567,6 +663,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
             // A move is a PUT too (full replacement): send the biome so it is not lost
             toBackendSectionBody(current.name, neighbor.order, current.biome, current),
+            quietRequest(),
           )
           .pipe(map((): void => undefined));
       }),
@@ -575,7 +672,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   override reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const allSections = withSubsections(roadmap.sections);
         const first = allSections.find(section => section.id === orderedIds[0]);
@@ -604,6 +701,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             .patch<ApiResponse<BackendSectionResponse>>(
               `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
               { sortOrder: siblings[index].order },
+              quietRequest(),
             )
             .pipe(map((): void => undefined));
         }
@@ -617,6 +715,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
               .patch<ApiResponse<BackendSectionResponse>>(
                 `${ROADMAP_API_PREFIX}/sections/${moved.id}`,
                 { sortOrder: rootSiblings[index].order },
+                quietRequest(),
               )
               .pipe(map((): void => undefined));
           }
@@ -641,6 +740,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             this.http.put<ApiResponse<BackendSectionResponse>>(
               `${ROADMAP_API_PREFIX}/sections/${update.id}`,
               toBackendSectionBody(update.name, update.newOrder, update.biome),
+              quietRequest(),
             ),
           ),
           toArray(),
@@ -658,7 +758,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sortOrder?: number,
     rule?: RuleGroup,
   ): Observable<Activity> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         // A unit or one of its subsections (HU-58)
         const section = withSubsections(roadmap.sections).find(
@@ -674,7 +774,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           {
             ...toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
             ...(rule ? toBackendRuleTreeBody(rule) : {}),
+            // Read only on the create, in the same transaction as the rule: a node that has to
+            // wait is never startable, not even between two requests.
+            ...(dto.available !== undefined ? { available: dto.available } : {}),
           },
+          quietRequest(),
         );
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
@@ -710,7 +814,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     void sectionId;
     // Material linked before the edit, to call the content endpoint only when it changes (HU-04).
     let previousContentId: string | undefined;
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const activities = activitiesOf(roadmap.sections);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
@@ -740,6 +844,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
                 },
                 sortOrderOf(current, index),
               ),
+              quietRequest(),
             )
             .pipe(
               map((response: ApiResponse<BackendNodeResponse>) =>
@@ -753,6 +858,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
             toBackendNodePatchBody(patch),
+            quietRequest(),
           )
           .pipe(
             map((response: ApiResponse<BackendNodeResponse>) =>
@@ -783,6 +889,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/content`,
         body,
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
@@ -800,7 +907,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     void courseCohortId;
     void sectionId;
     return this.http
-      .delete<void>(`${ROADMAP_API_PREFIX}/nodes/${activityId}`)
+      .delete<void>(`${ROADMAP_API_PREFIX}/nodes/${activityId}`, quietRequest())
       .pipe(this.fail('removeActivity'));
   }
 
@@ -810,7 +917,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     activityId: string,
     direction: 'up' | 'down',
   ): Observable<void> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         // Only the node's own unit takes part: `sortOrder` is per unit, so resolving the node in a
         // global list would target the order of a node of another unit and make the move jump.
@@ -842,6 +949,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
             toBackendNodePatchBody({ sortOrder: to }),
+            quietRequest(),
           )
           .pipe(map((): void => undefined));
       }),
@@ -861,7 +969,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     targetActivityId: string,
     before: boolean,
   ): Observable<void> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const activities = section ? section.activities : activitiesOf(roadmap.sections);
@@ -888,6 +996,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
             toBackendNodePatchBody({ sortOrder: to }),
+            quietRequest(),
           )
           .pipe(map((): void => undefined));
       }),
@@ -905,7 +1014,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     firstActivityId: string,
     secondActivityId: string,
   ): Observable<void> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const activities = section?.activities ?? [];
@@ -925,12 +1034,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${firstActivityId}`,
             toBackendNodePatchBody({ sortOrder: secondOrder }),
+            quietRequest(),
           )
           .pipe(
             switchMap(() =>
               this.http.patch<ApiResponse<BackendNodeResponse>>(
                 `${ROADMAP_API_PREFIX}/nodes/${secondActivityId}`,
                 toBackendNodePatchBody({ sortOrder: firstOrder }),
+                quietRequest(),
               ),
             ),
             map((): void => undefined),
@@ -954,8 +1065,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
         { sectionId },
-        // The store explains the failure itself, so the global toast is not shown twice.
-        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        quietRequest(),
       )
       .pipe(
         map((): void => undefined),
@@ -977,6 +1087,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/availability`,
         body,
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
@@ -992,11 +1103,20 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     usesAi: boolean | null,
+    mode?: NodeAiMode,
   ): Observable<Activity> {
     void courseCohortId;
-    const body: BackendAiUsageRequest = { usesAi };
+    const body: BackendAiUsageRequest = {
+      usesAi,
+      aiMode: usesAi ? (mode?.aiMode ?? null) : null,
+      agentLevel: usesAi && mode?.aiMode === 'AGENT' ? (mode.agentLevel ?? null) : null,
+    };
     return this.http
-      .patch<ApiResponse<BackendNodeResponse>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`, body)
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`,
+        body,
+        quietRequest(),
+      )
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAiUsage'),
@@ -1006,14 +1126,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity> {
     void courseCohortId;
     // The case converter turns this key into `allowed_item_effects` on the wire.
     return this.http
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/allowed-item-effects`,
-        { allowedItemEffects: [...effects] },
+        { allowedItemEffects: effects === null ? null : [...effects] },
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
@@ -1032,17 +1153,20 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>> {
     const cohortUrl = `${COURSES_API_PREFIX}/course-cohorts/${courseCohortId}`;
-    return this.http.get<CoursesContent[]>(`${cohortUrl}/contents?include_sections=true`).pipe(
-      map((contents: CoursesContent[]) =>
-        Object.fromEntries(
-          sections.map(section => [
-            section.id,
-            { matched: true, materials: toLinkableMaterials(contents ?? []) },
-          ]),
+    // The editor shows a failure next to the material selector, with a retry.
+    return this.http
+      .get<CoursesContent[]>(`${cohortUrl}/contents?include_sections=true`, quietRequest())
+      .pipe(
+        map((contents: CoursesContent[]) =>
+          Object.fromEntries(
+            sections.map(section => [
+              section.id,
+              { matched: true, materials: toLinkableMaterials(contents ?? []) },
+            ]),
+          ),
         ),
-      ),
-      this.fail('listSectionMaterials'),
-    );
+        this.fail('listSectionMaterials'),
+      );
   }
 
   override moveNode(
@@ -1072,7 +1196,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     nodeOriginId: string,
     nodeDestinationId: string,
   ): Observable<Connection> {
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
@@ -1126,7 +1250,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     }
     const nodeOriginId = connectionId.slice(0, separator);
     const nodeDestinationId = connectionId.slice(separator + 2);
-    return this.getRoadmap(courseCohortId).pipe(
+    return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
@@ -1207,6 +1331,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .post<ApiResponse<BackendTypedRelationResponse>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations`,
         body,
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendTypedRelationResponse>) => {
@@ -1259,6 +1384,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendTypedRelationResponse>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
         body,
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendTypedRelationResponse>) => {
@@ -1288,6 +1414,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .delete<void>(
         `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+        quietRequest(),
       )
       .pipe(this.fail('removeRelation'));
   }
@@ -1309,11 +1436,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           ),
       );
     }
-    // The case converter turns `hiddenTypes` into `hidden_types` on the wire.
+    // The case converter turns `hiddenTypes` into `hidden_types` on the wire. The store says a
+    // failure in its own toast, so the global one would repeat it.
     return this.http
-      .put<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`, {
-        hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]),
-      })
+      .put<unknown>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`,
+        { hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]) },
+        quietRequest(),
+      )
       .pipe(
         map(() => undefined),
         this.fail('setHiddenRelationTypes'),
@@ -1332,6 +1462,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<unknown>(
         `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
         toBackendSectionRulesBody(mode, prerequisiteSectionIds),
+        quietRequest(),
       )
       .pipe(
         map((): void => undefined),
@@ -1350,6 +1481,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<unknown>(
         `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
         toBackendRuleTreeBody(rule),
+        quietRequest(),
       )
       .pipe(
         map((): void => undefined),
@@ -1367,7 +1499,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .patch<ApiResponse<BackendRulesResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
-        toBackendRulesBody(mode, prerequisiteNodeIds),
+        // The live backend rejects the flat body (`ROADMAP_RULE_REQUEST_INCOMPLETE`); the same
+        // rule is accepted as a one-level tree, which is what the flat rule is.
+        toBackendRuleTreeBody(flatRule(mode, prerequisiteNodeIds)),
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendRulesResponse>) =>
@@ -1388,6 +1523,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .patch<ApiResponse<BackendRulesResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
         toBackendRuleTreeBody(rule),
+        quietRequest(),
       )
       .pipe(
         map((response: ApiResponse<BackendRulesResponse>) =>
@@ -1504,12 +1640,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     );
   }
 
-  /**
-   * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
-   * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
-   * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
-   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`.
-   */
   /** GET /nodes/{nodeId}/edit-log: the edits of the node, the most recent first (HU-41 CA6). */
   override getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]> {
     return this.http
@@ -1520,14 +1650,34 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
+  /**
+   * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
+   * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
+   * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
+   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Some backend versions
+   * answer a closed availability window with 403 `ROADMAP_DATE_RESTRICTED` instead of the locked
+   * representation; normalize that expected access state here so every reader sees the same
+   * locked node. Quiet: both readers explain actual failures themselves.
+   */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
-      .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)
+      .get<ApiResponse<BackendNodeDetail>>(
+        `${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`,
+        quietRequest(),
+      )
       .pipe(
         map((response: ApiResponse<BackendNodeDetail>) =>
           backendNodeDetailToNodeDetail(response.data),
         ),
-        this.fail('getNodeDetail'),
+        catchError((error: unknown) => {
+          const failure =
+            error instanceof RoadmapApiError ? error : toRoadmapApiError('getNodeDetail', error);
+          return failure.backendCode === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'date.restricted'
+            ? of({ id: nodeId, status: 'locked' as const })
+            : throwError(() => failure);
+        }),
       );
   }
 
@@ -1560,7 +1710,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     nodeId: string,
   ): Observable<Progress> {
     return this.http
-      .post<ApiResponse<BackendContentRead>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/read`, {})
+      .post<ApiResponse<BackendContentRead>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/read`,
+        {},
+        quietRequest(),
+      )
       .pipe(
         tap(response => this.badgeAwards.announce(courseCohortId, response.data?.awardedBadgeIds)),
         switchMap(() => this.getProgress(studentId, courseCohortId)),

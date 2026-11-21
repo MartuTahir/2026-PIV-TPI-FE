@@ -16,7 +16,7 @@ import {
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -32,7 +32,6 @@ import { StudentCourseStats } from '../../data-access/student-courses.models';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortStudentPanelComponent } from '../cohort-student-panel/cohort-student-panel.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
-import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 
 interface StatusConfig {
   /** i18n key of the status label. */
@@ -77,12 +76,12 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     CohortStudentPanelComponent,
     CourseTeamChipsComponent,
     HelpHintComponent,
-    PracticalEnvironmentButtonComponent,
     TPipe,
   ],
   templateUrl: './cohort-professor-header.component.html',
   styleUrl: './cohort-professor-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
 })
 export class CohortProfessorHeaderComponent {
   readonly cohort = input.required<CourseCohortDetail>();
@@ -95,6 +94,12 @@ export class CohortProfessorHeaderComponent {
   readonly roleLabel = input<string>('');
   /** The cohort has a Git organization, so the student panel offers the practical environment. */
   readonly hasGitOrganization = input<boolean>(false);
+  /** Whether the question bank is on screen: its button would only open the same page. */
+  readonly questionBankOpen = input<boolean>(false);
+  /** #204: the host resolves the bank capability, independently of practical authoring. */
+  readonly canOpenQuestionBank = input<boolean>(false);
+  /** The small form: the name, its colour and badges only, for a tab that needs the room. */
+  readonly compact = input<boolean>(false);
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
@@ -115,6 +120,7 @@ export class CohortProfessorHeaderComponent {
   protected readonly help = COURSES_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
@@ -187,8 +193,7 @@ export class CohortProfessorHeaderComponent {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
       items.push({ id: 'parameters', label: this.i18n.t('courses.nav.parameters') });
-      // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
-      items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
+      // The question bank is not here: it is a daily tool, so it has its own header button.
     }
     return items;
   });
@@ -214,15 +219,11 @@ export class CohortProfessorHeaderComponent {
     }
     if (item.id === 'parameters') {
       this.openParameters.emit();
-      return;
-    }
-    if (item.id === 'question-bank') {
-      this.openQuestionBank.emit();
     }
   }
 
   private formatDate(dateStr: string): string {
     if (!dateStr) return '—';
-    return formatIsoDay(dateStr, this.i18n.locale()) ?? dateStr;
+    return this.regionalFormat.date(dateStr, 'UTC') || dateStr;
   }
 }

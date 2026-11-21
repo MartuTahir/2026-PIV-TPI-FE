@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -19,10 +20,30 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  ReportLimits,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  createLinkedDateRange,
+  defaultPeriodStartIsoDate,
+  periodBoundsErrorKey,
+  todayIsoDate,
+  weekAgoIsoDate,
+} from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
-import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
+import {
+  GROUPED_EVENT_CATEGORIES,
+  canonicalEntityTypes,
+  entityTypesForGroup,
+} from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
 const FILTER_KEYS = 'admin.backoffice.audit.filters';
@@ -77,7 +98,15 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle, TPipe],
+  imports: [
+    GenericSearchField,
+    GenericSelect,
+    GenericButton,
+    GenericButtonStyle,
+    MultiSelectDropdownComponent,
+    CoursePickerComponent,
+    TPipe,
+  ],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,6 +114,20 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
 export class AdminAuditFiltersComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
+
+  readonly reportLimits = computed(
+    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
+  );
+
+  private readonly defaultCustomRangeSignal = computed(() =>
+    defaultCustomRange(new Date(), this.reportLimits().defaultDays),
+  );
+
+  private readonly customRange = createLinkedDateRange(this.defaultCustomRangeSignal, {
+    from: '',
+    to: '',
+  });
 
   /** Emitted with trimmed values on start and every time the filters change. */
   readonly filtersApplied = output<AuditFilters>();
@@ -105,10 +148,24 @@ export class AdminAuditFiltersComponent {
   });
 
   readonly search = signal('');
+  /** Selected course cohort identifier, or empty for all courses; resets on organization change. */
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
+  readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly selectedEvents = signal<string[]>([]);
+  readonly selectedEntityTypes = signal<string[]>([]);
+  readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return entityTypesForGroup(this.entity()).map(({ value, labelKey }) => ({
+      value,
+      label: this.i18n.t(labelKey),
+    }));
+  });
   readonly period = signal(DEFAULT_PERIOD);
-  readonly customFrom = signal('');
-  readonly customTo = signal('');
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
+  readonly customFrom = this.customRange.from;
+  readonly customTo = this.customRange.to;
   /** Local today (`yyyy-MM-dd`): caps the custom range pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
 
@@ -144,8 +201,13 @@ export class AdminAuditFiltersComponent {
   /** i18n key of the range error, or '' when the range is valid. */
   readonly rangeError = computed(() =>
     this.period() === 'custom'
-      ? customRangeError(this.customFrom(), this.customTo(), this.today())
+      ? customRangeError(this.customFrom(), this.customTo(), this.today(), this.reportLimits())
       : '',
+  );
+
+  /** Interpolation parameters for `rangeError`, passing only the relevant bound. */
+  readonly rangeErrorParams = computed(() =>
+    customRangeErrorParams(this.rangeError(), this.reportLimits()),
   );
 
   /** Refreshes the today cap, so a screen left open past midnight keeps working. */
@@ -159,7 +221,15 @@ export class AdminAuditFiltersComponent {
     const hasEvents = this.selectedEvents().length > 0;
     const hasNonDefaultPeriod = this.period() !== DEFAULT_PERIOD && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
-    return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
+    return (
+      hasSearch ||
+      this.courseId() !== '' ||
+      hasEntity ||
+      hasEvents ||
+      this.selectedEntityTypes().length > 0 ||
+      hasNonDefaultPeriod ||
+      hasCustomDates
+    );
   });
 
   @HostListener('document:click', ['$event'])
@@ -191,6 +261,10 @@ export class AdminAuditFiltersComponent {
       const allowed = category ? category.events.map(e => e.value) : [];
       this.selectedEvents.update(prev => prev.filter(t => allowed.includes(t)));
     }
+    const allowedEntityTypes = entityTypesForGroup(value).map(option => option.value);
+    this.selectedEntityTypes.update(prev =>
+      canonicalEntityTypes(prev.filter(t => allowedEntityTypes.includes(t))),
+    );
   }
 
   toggleEvent(value: string): void {
@@ -216,15 +290,18 @@ export class AdminAuditFiltersComponent {
   setPeriod(value: string): void {
     this.period.set(value);
     if (value !== 'custom') {
-      this.customFrom.set('');
-      this.customTo.set('');
+      this.customRange.clear();
       return;
     }
-    // The range starts as the last week, so the date fields open filled in and already valid.
-    const week = lastWeekRange();
+    // The custom range starts with the configured SYS-05 default reporting period.
     this.refreshToday();
-    this.customFrom.update(from => from || week.from);
-    this.customTo.update(to => to || week.to);
+    if (!this.customFrom() && !this.customTo()) {
+      this.customRange.reset();
+      return;
+    }
+    const range = this.defaultCustomRangeSignal();
+    this.customFrom.update(from => from || range.from);
+    this.customTo.update(to => to || range.to);
   }
 
   /**
@@ -243,7 +320,9 @@ export class AdminAuditFiltersComponent {
       resource: '',
       q: this.search().trim(),
       actorId: '',
+      courseId: this.courseId(),
       eventType: this.eventTypesFor(entity),
+      entityType: canonicalEntityTypes(this.selectedEntityTypes()).join(','),
       entity,
       from,
       to,
@@ -279,11 +358,12 @@ export class AdminAuditFiltersComponent {
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
     this.search.set('');
+    this.courseId.set('');
     this.entity.set('all');
     this.selectedEvents.set([]);
+    this.selectedEntityTypes.set([]);
     this.period.set(DEFAULT_PERIOD);
-    this.customFrom.set('');
-    this.customTo.set('');
+    this.customRange.clear();
   }
 
   /**
@@ -314,8 +394,11 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     a.resource === b.resource &&
     (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.eventType === b.eventType &&
+    (a.entityType ?? '') === (b.entityType ?? '') &&
     a.entity === b.entity &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.from === b.from &&
     a.to === b.to
   );
@@ -323,23 +406,62 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
 
 /**
  * i18n key of what is wrong with a custom date range, or '' when it is valid: a day in the future
- * (the history has nothing there yet) or a "from" after the "to". Both tabs share it.
+ * (the history has nothing there yet), a "from" after the "to", or a period outside the SYS-05
+ * min/max bounds. Both tabs share it.
  *
  * @param from first day, `yyyy-MM-dd` in local time, or ''
  * @param to last day, `yyyy-MM-dd` in local time, or ''
  * @param today local today, `yyyy-MM-dd`
+ * @param limits SYS-05 reporting period limits
  */
-export function customRangeError(from: string, to: string, today: string): string {
+export function customRangeError(
+  from: string,
+  to: string,
+  today: string,
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): string {
   // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
   if (from > today || to > today) {
     return FUTURE_DATE_KEY;
   }
-  return from && to && from > to ? INVERTED_RANGE_KEY : '';
+  if (!from || !to) {
+    return '';
+  }
+  if (from > to) {
+    return INVERTED_RANGE_KEY;
+  }
+  return periodBoundsErrorKey(from, to, limits) ?? '';
 }
 
 /**
- * The custom range a bar opens with: the last week, from the day `calculatePeriodBounds('7d')`
- * starts on up to today. Both tabs share it.
+ * Returns the i18n interpolation parameters needed by a `customRangeError` key.
+ */
+export function customRangeErrorParams(
+  errorKey: string,
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): Record<string, number> | undefined {
+  if (errorKey === PERIOD_TOO_SHORT_KEY) {
+    return { min: limits.minDays };
+  }
+  if (errorKey === PERIOD_TOO_LONG_KEY) {
+    return { max: limits.maxDays };
+  }
+  return undefined;
+}
+
+/**
+ * The custom range a bar opens with when "Rango de fechas" is selected: the last N configured days
+ * from SYS-05 (`defaultDays`, 30 by default), both ends included.
+ */
+export function defaultCustomRange(
+  today: Date = new Date(),
+  defaultDays: number = DEFAULT_SYSTEM_SETTINGS.reportLimits.defaultDays,
+): { from: string; to: string } {
+  return { from: defaultPeriodStartIsoDate(today, defaultDays), to: todayIsoDate(today) };
+}
+
+/**
+ * The 7-day range helper from a week ago up to `today`.
  *
  * @param today the day the range ends on; defaults to the current one
  * @returns both days, `yyyy-MM-dd` in local time

@@ -5,7 +5,11 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
-import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
+import {
+  platformAuthoringScope,
+  platformCalibrationScope,
+} from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+import { adminToAcademicSummaryGuard } from './slices/16-teacher-panel/teacher-panel.routes';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -62,7 +66,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'settings',
         canMatch: [permissionGuard('openSystemSettings')],
-        canDeactivate: [unsavedSettingsGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,
@@ -97,6 +101,24 @@ export const ADMIN_ROUTES: Routes = [
       },
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
+        path: 'llm/models/:function',
+        // The function crumb comes from the page, after the section: Models LLM > <function>.
+        data: { breadcrumbHidden: true },
+        title: route =>
+          inject(I18nPort).t(
+            `admin.llm.functions.${route.paramMap.get('function')?.toUpperCase().replaceAll('-', '_')}.name`,
+          ),
+        canMatch: [permissionGuard('viewAiModels')],
+        // The tabs and the function switch change only params: the guard must ask on them too, or
+        // the unsaved edits of the Configuración tab would vanish with it.
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/llm-function-page/llm-function-page.component').then(
+            m => m.LlmFunctionPageComponent,
+          ),
+      },
+      {
         path: 'llm/models',
         canMatch: [permissionGuard('viewAiModels')],
         loadComponent: () =>
@@ -104,69 +126,82 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
-      // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
+      // 10-llm-models: the organization's switch, providers and catalog of student keys.
       {
-        path: 'llm/golden-set/cases',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
+        path: 'llm/student-keys',
+        canMatch: [permissionGuard('viewAiModels')],
         loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
-            m => m.GoldenSetCasesPageComponent,
+          import('./slices/10-llm-models/pages/student-keys-page/student-keys-page.component').then(
+            m => m.StudentKeysPageComponent,
+          ),
+      },
+      // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
+      // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
+      // golden set) when it changed and starts the run with the chosen model as `deployment_id`;
+      // the global calibration target is never changed from here.
+      {
+        path: 'llm/golden-set',
+        pathMatch: 'full',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+            m => m.CalibrationHubPageComponent,
           ),
       },
       {
-        path: 'llm/golden-set/cases/:versionId',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
+        path: 'llm/golden-set/launch',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformCalibrationScope()],
         loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
-            m => m.GoldenSetVersionPageComponent,
+          import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
+            m => m.LaunchCalibrationPageComponent,
           ),
       },
+      // The teacher's creation flow and new test cases, over the platform authoring (llm-service
+      // P8): the rubric is the institutional template that every course is offered.
+      {
+        path: 'llm/golden-set/create',
+        // Confirming also starts the calibration, so both capabilities are needed.
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+            m => m.AuthoringFlowPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/new-cases',
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+            m => m.NewCasesPageComponent,
+          ),
+      },
+      { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
+      // The test cases and rubric templates screens were removed: old links land on the hub.
+      { path: 'llm/golden-set/cases', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/cases/:versionId', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       {
         path: 'llm/golden-set/cases/:versionId/cases/:caseId',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
-            m => m.GoldenSetCasePageComponent,
-          ),
+        redirectTo: 'llm/golden-set',
+        pathMatch: 'full',
       },
-      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
-      {
-        path: 'llm/golden-set/profile',
-        canMatch: [permissionGuard('viewAiCalibration')],
-        loadComponent: () =>
-          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
-            m => m.GoldenSetProfilePageComponent,
-          ),
-      },
-      // 13-golden-set-runs (ADMIN-only)
-      {
-        path: 'llm/golden-set/runs',
-        canMatch: [permissionGuard('viewAiCalibration')],
-        loadComponent: () =>
-          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
-            m => m.GoldenSetRunsPageComponent,
-          ),
-      },
-      // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
-      // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
-      {
-        path: 'llm/golden-set/rubric-templates',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
-        loadComponent: () =>
-          import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
-            m => m.RubricTemplatesPageComponent,
-          ),
-      },
+      { path: 'llm/golden-set/rubric-templates', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       {
         path: 'llm/golden-set/rubric-templates/:id',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
-            m => m.RubricTemplateEditorPageComponent,
-          ),
+        redirectTo: 'llm/golden-set',
+        pathMatch: 'full',
       },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
@@ -211,6 +246,15 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
+        path: 'ai-consumption/users/course/:courseId',
+        canMatch: [permissionGuard('viewAiConsumption')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { usageDetail: true },
+      },
+      {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
@@ -229,6 +273,8 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('viewAiConsumption')],
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
@@ -253,15 +299,14 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen of a course; T02
-      // verifies cohort membership for each request, so a professor can only load their own courses.
-      // `reports/teacher` has no course yet: it also opens with only the organization-wide code
-      // (`backoffice.org-reports.read`, the panel of every course together), which a course never
-      // does, so that account is not left without the panel it can read (#1716).
-      // The page asks for the course, then goes to the next path.
+      // 16-teacher-panel (HU12), a screen of the course staff (PROFESSOR, GESTOR), never of the
+      // ADMIN (`openTeacherPanel` is closed to its role): an ADMIN that follows an old link lands on
+      // the academic summary of that course. `backoffice.reports.read` grants the screen of a
+      // course; T02 verifies cohort membership for each request. `reports/teacher` asks for the
+      // course, then goes to the next path.
       {
         path: 'reports/teacher',
-        canMatch: [permissionGuard('openTeacherPanel')],
+        canMatch: [adminToAcademicSummaryGuard, permissionGuard('openTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
@@ -269,10 +314,25 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'reports/teacher/:courseId',
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        // The entry too: it is what keeps the ADMIN out of the panel, whose course code it holds.
+        canMatch: [
+          adminToAcademicSummaryGuard,
+          permissionGuard('openTeacherPanel'),
+          permissionGuard('viewTeacherPanel'),
+        ],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
+          ),
+      },
+      // 22-academic-summary: consolidated course indicators for the ADMIN, who reads its courses
+      // here instead of in the teacher panel.
+      {
+        path: 'reports/academic-summary',
+        canMatch: [permissionGuard('viewAcademicSummary')],
+        loadComponent: () =>
+          import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
+            m => m.AcademicSummaryPageComponent,
           ),
       },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)
@@ -301,16 +361,6 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
             m => m.AlertsPageComponent,
-          ),
-      },
-      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
-      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
-      {
-        path: 'legal/terms',
-        canMatch: [permissionGuard('manageTerms')],
-        loadComponent: () =>
-          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
-            m => m.LegalTermsPageComponent,
           ),
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
@@ -377,11 +427,13 @@ export const ADMIN_ROUTES: Routes = [
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
-      { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      { path: 'calibration', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       // Accounts live on the single users list now; /admin/admins is a legacy deep link
       { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now
       { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
+      // The terms are platform-wide now: an old link or bookmark lands on the platform screen
+      { path: 'legal/terms', redirectTo: '/platform/legal/terms', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
       { path: '**', redirectTo: '', pathMatch: 'full' },
     ],

@@ -145,20 +145,20 @@ describe('CommunityFeedStore', () => {
       expect(params.get('forum_id')).toBe(FORUM);
       expect(params.get('tab')).toBe('recent');
       expect(params.get('page')).toBe('0');
-      expect(params.get('size')).toBe('12');
+      expect(params.get('size')).toBe('10');
       expect(params.has('q')).toBe(false);
       expect(params.has('tag')).toBe(false);
     });
 
     it('opens a shared link as it was: tab, search, tag, page and size come from the URL', async () => {
-      await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=12');
+      await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=20');
 
       const params = feedRequest().request.params;
       expect(params.get('tab')).toBe('popular');
       expect(params.get('q')).toBe('jpa');
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
-      expect(params.get('size')).toBe('12');
+      expect(params.get('size')).toBe('20');
     });
 
     it('turns the page into cards and keeps the total of every match', async () => {
@@ -224,23 +224,80 @@ describe('CommunityFeedStore', () => {
       const store = await createStore('/?page=4');
       feedRequest().flush(page());
 
-      store.setPageSize(10);
-      await vi.waitFor(() => expect(urlParams().get('size')).toBe('10'));
+      store.setPageSize(20);
+      await vi.waitFor(() => expect(urlParams().get('size')).toBe('20'));
 
       expect(urlParams().has('page')).toBe(false);
-      await nextRequest('size', '10');
+      await nextRequest('size', '20');
     });
 
     it('touching a tag filters by it from the first page, and clearing it removes it', async () => {
       const store = await createStore('/?page=2');
       feedRequest().flush(page());
 
-      store.setTag('spring');
+      store.addTag('spring');
       await vi.waitFor(() => expect(urlParams().get('tag')).toBe('spring'));
       expect(urlParams().has('page')).toBe(false);
       await nextRequest('tag', 'spring');
 
-      store.clearTag();
+      store.clearTags();
+      await vi.waitFor(() => expect(urlParams().has('tag')).toBe(false));
+      await nextRequest('tag', null);
+    });
+
+    it('addTag appends to the filter from the first page and sends every tag', async () => {
+      const store = await createStore('/?tag=java&page=2');
+      feedRequest().flush(page());
+
+      store.addTag('parcial');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['java', 'parcial']));
+
+      expect(urlParams().has('page')).toBe(false);
+      await vi.waitFor(() => {
+        TestBed.tick();
+        const open = http.match(request => request.url === FEED_URL);
+        expect(open).toHaveLength(1);
+        expect(open[0]?.request.params.getAll('tag')).toEqual(['java', 'parcial']);
+        open[0]?.flush(page());
+      });
+    });
+
+    it('addTag ignores a tag already on, whatever its case, and the sixth tag', async () => {
+      const store = await createStore('/?tag=java&tag=a&tag=b&tag=c');
+      feedRequest().flush(page());
+
+      store.addTag('JAVA');
+      store.addTag('d');
+      await vi.waitFor(() =>
+        expect(urlParams().getAll('tag')).toEqual(['java', 'a', 'b', 'c', 'd']),
+      );
+      expect(store.isTagLimitReached()).toBe(true);
+      await nextRequest('tag', 'java');
+      store.addTag('e');
+      await Promise.resolve();
+      expect(urlParams().getAll('tag')).toEqual(['java', 'a', 'b', 'c', 'd']);
+    });
+
+    it('toggleTag removes a tag that is on and adds one that is not', async () => {
+      const store = await createStore('/?tag=java&tag=parcial');
+      feedRequest().flush(page());
+
+      store.toggleTag('java');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial']));
+      await nextRequest('tag', 'parcial');
+      store.toggleTag('spring');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial', 'spring']));
+      await nextRequest('tag', 'parcial');
+    });
+
+    it('removeTag leaves the other tags and clearTags removes them all', async () => {
+      const store = await createStore('/?tag=java&tag=parcial');
+      feedRequest().flush(page());
+
+      store.removeTag('java');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial']));
+      await nextRequest('tag', 'parcial');
+      store.clearTags();
       await vi.waitFor(() => expect(urlParams().has('tag')).toBe(false));
       await nextRequest('tag', null);
     });

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -16,6 +17,7 @@ import type { CohortParticipant } from '../../courses/data-access/cohort-groups.
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
+import { ChatRecencyService } from './chat-recency.service';
 import type {
   ChatRoom,
   ChatUnreadBreakdown,
@@ -224,6 +226,57 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.complete();
   }
 
+  describe('courses that could not be read', () => {
+    const status = (code: number): HttpErrorResponse =>
+      new HttpErrorResponse({ status: code, url: '/x' });
+
+    it('says which course failed to give its people or its room, instead of leaving them out silently', () => {
+      httpStub.handler = (endpoint: string): Observable<unknown> =>
+        endpoint.includes('role=STUDENT')
+          ? throwError(() => status(503))
+          : of({ content: [participant('profe', 'Luis', 'PROFESSOR')] });
+      chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+        courseId === 'c-2'
+          ? throwError(() => status(0))
+          : of(channel(`g-${courseId}`, courseId, 1));
+
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática'), cohort('c-2', 'Física')]);
+      coursesStub.cohorts$.complete();
+
+      expect(service.status()).toBe('ready');
+      expect([...service.failedCourses()].sort()).toEqual(['c-1', 'c-2']);
+      expect(service.coursesIncomplete()).toBe(true);
+    });
+
+    it('does not count a refusal as a failure: a role may not list that roster', () => {
+      httpStub.handler = (endpoint: string): Observable<unknown> =>
+        endpoint.includes('role=PROFESSOR')
+          ? throwError(() => status(403))
+          : of({ content: [participant('ana', 'Ana', 'STUDENT')] });
+      chatStub.channelHandler = (): Observable<CourseChannel> => throwError(() => status(404));
+
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+      coursesStub.cohorts$.complete();
+
+      expect(service.failedCourses().size).toBe(0);
+      expect(service.coursesIncomplete()).toBe(false);
+    });
+
+    it('forgets the failures when it loads again', () => {
+      httpStub.handler = (): Observable<unknown> => throwError(() => status(500));
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+      coursesStub.cohorts$.complete();
+      expect(service.coursesIncomplete()).toBe(true);
+
+      service.reload();
+
+      expect(service.failedCourses().size).toBe(0);
+    });
+  });
+
   it('walks idle -> loading -> ready and hydrates every signal', () => {
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('role=STUDENT')
@@ -415,6 +468,60 @@ describe('ChatPanelDataService', () => {
     expect(coursesStub.calls).toBe(1);
     expect(httpStub.calls).toEqual([]);
     expect(service.status()).toBe('loading');
+  });
+
+  describe('most recent message first', () => {
+    it('puts the chat with the newest message on top, across courses, and the silent ones last', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-silent', null, ['me', 'bruno']), lastMessageAt: null },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-b',
+        'direct:conv-a',
+        'direct:conv-silent',
+      ]);
+    });
+
+    it('moves a chat to the top as soon as a message arrives live', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      TestBed.inject(ChatRecencyService).touch('conv-a', '2026-11-06T13:00:00Z');
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+      expect(service.rowsFor('c-1', 'individual').map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+    });
+
+    it('orders the course room and the friend groups by their newest message too', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        {
+          ...direct('fg-1', null, ['me', 'ana', 'bruno']),
+          kind: 'FRIEND_GROUP',
+          lastMessageAt: '2026-11-06T09:00:00Z',
+        },
+      ]);
+      chatStub.setRooms([{ id: 'fg-1', name: 'Estudio' }]);
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['friend:fg-1', 'course:c-1']);
+
+      TestBed.inject(ChatRecencyService).touch('g-c-1', '2026-11-06T11:00:00Z');
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['course:c-1', 'friend:fg-1']);
+    });
   });
 
   it('builds the individual rows of a course from the loaded data', () => {
@@ -698,7 +805,7 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('ready');
   });
 
-  it('adds the organization administrators to the staff of a professor', () => {
+  it('leaves the organization administrators out of the staff of a professor', () => {
     tokenStub.roles.set(['PROFESSOR']);
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/notifications/chat/directory')
@@ -734,7 +841,8 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.complete();
 
     expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
-    expect(directory.roleOf('ada')).toBe('ADMIN');
+    // Admins have no chat, so they are not offered; only professors are kept.
+    expect(directory.roleOf('ada')).toBeNull();
     expect(directory.roleOf('luis')).toBe('PROFESSOR');
     // Only staff is kept: a student of the directory is not offered to a professor here.
     expect(directory.roleOf('ana')).toBeNull();

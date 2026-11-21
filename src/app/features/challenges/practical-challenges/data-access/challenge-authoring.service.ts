@@ -9,8 +9,10 @@ import {
   filter,
   map,
   of,
+  retry,
   switchMap,
   take,
+  finalize,
   tap,
   throwError,
   timeout,
@@ -43,6 +45,12 @@ import {
   WorkspaceFileDto,
   WorkspaceSyncResult,
 } from './practical-challenges.models';
+import {
+  TEMPLATE_SYNC_RETRY_BUDGET_MS,
+  isRepeatableSaveFailure,
+  repeatSameSave,
+} from './template-sync-retry';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import { ChallengeComposition } from './technology-selection.models';
 import {
@@ -58,6 +66,12 @@ import {
  * @returns the challenge collection endpoint
  */
 export const challengeListEndpoint = (): string => `${PRACTICAL_CHALLENGE_API_PATH}/challenges`;
+
+/** Answers of the idempotent creation that are worth one more try: a dependency briefly unavailable or slow. */
+const ENSURE_RETRY_STATUSES: ReadonlySet<number> = new Set([503, 504]);
+
+/** Wait before the creation is asked once more, in milliseconds. */
+const ENSURE_RETRY_DELAY_MS = 1500;
 
 /**
  * Endpoint that reads the authoring template files of a challenge, without the
@@ -161,6 +175,13 @@ export class ChallengeAuthoringService {
    * old files, and a save with the new sha over the old content would overwrite another writer.
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
+  /**
+   * Save whose retry budget ran out without a final answer: a manual save of the very same
+   * payload reuses its operation id so the backend replays it instead of committing again.
+   */
+  /** True while a save waits to send the same request again. */
+  readonly saveRetrying = signal(false);
+  private unresolvedSave: { fingerprint: string; operationId: string } | undefined;
   private readonly refactoringPreviewId = signal<string | undefined>(undefined);
   private readonly refactoringPreviewSignatureState = signal<string | null>(null);
   /** Whether an editor preview is the one currently shown for the selected challenge. */
@@ -239,16 +260,29 @@ export class ChallengeAuthoringService {
   });
 
   /**
-   * Last run of the hidden tests against the original code of the selected challenge. Only a
-   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   * Where the baseline of the selected challenge is read, or undefined while it must not be. It is
+   * a computed string on purpose: the capabilities snapshot is refreshed on a timer and publishes
+   * a new permission set each time, and the resource would cancel its in-flight read and send it
+   * again for every such refresh, endlessly for a challenge whose baseline answers 404.
    */
-  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+  private readonly bugFixBaselineUrl = computed<string | undefined>(() => {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
     return id && isBugFixing && this.permissions.can('readBugFixBaseline')
+      ? bugFixBaselineEndpoint(id)
+      : undefined;
+  });
+
+  /**
+   * Last run of the hidden tests against the original code of the selected challenge. Only a
+   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   */
+  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+    const url = this.bugFixBaselineUrl();
+    return url
       ? {
-          url: bugFixBaselineEndpoint(id),
+          url,
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
         }
       : undefined;
@@ -457,6 +491,9 @@ export class ChallengeAuthoringService {
    *        execution function of that answer; the service resolves them again and refuses fields
    *        that disagree with them. It also carries the web stack the professor chose for the
    *        backend, sent as `stack_id` only when one was chosen.
+   * @param ideTutorial true when the Motor challenge was created with `ide_tutorial`: the same mark goes to
+   *        Practical so the desktop opens the guided IDE. It must match what Motor was given (Motor is the
+   *        side that guarantees no rewards), so the caller passes the value it created the draft with.
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -468,6 +505,7 @@ export class ChallengeAuthoringService {
     language?: string,
     frontendKind?: string,
     composition?: ChallengeComposition,
+    ideTutorial = false,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>(
@@ -478,6 +516,7 @@ export class ChallengeAuthoringService {
         courseId,
         type,
         ...(courseCohortId ? { courseCohortId } : {}),
+        ...(ideTutorial ? { ideTutorial: true } : {}),
         ...(language ? { language } : {}),
         ...(selectedFrontend && selectedFrontend !== 'NONE'
           ? { frontendKind: selectedFrontend }
@@ -500,6 +539,15 @@ export class ChallengeAuthoringService {
       },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
+      // The call is idempotent, so a dependency that was briefly unavailable (503) or slow (504) is asked once more
+      // before the professor sees "the challenge was created but its content was not prepared".
+      retry({
+        count: 1,
+        delay: (error: unknown) =>
+          error instanceof WriteHttpError && ENSURE_RETRY_STATUSES.has(error.status)
+            ? timer(ENSURE_RETRY_DELAY_MS)
+            : throwError(() => error),
+      }),
       tap(created => {
         this.provisioningHintState.set(
           created.provisioningStatus
@@ -642,7 +690,7 @@ export class ChallengeAuthoringService {
     }
     // The body is the snapshot of this save: a caller that keeps editing the same arrays while the
     // fresh validation runs cannot change what the continuation sends.
-    const body: TemplateSyncRequest = {
+    const content = {
       files: files.map(file => ({ ...file })),
       deletedPaths: [...deletedPaths],
       expectedRefs: (this.baselineRefs ?? templateRefsFromHeaders(undefined)).map(ref => ({
@@ -650,34 +698,49 @@ export class ChallengeAuthoringService {
       })),
       commitMessage,
     };
+    const fingerprint = JSON.stringify(content);
+    // One id per save: every repeat of this request carries it, so the backend answers the
+    // stored result instead of committing twice. A new save is a new id, except a manual repeat
+    // of a save whose retries ran out with an identical payload.
+    const operationId =
+      this.unresolvedSave?.fingerprint === fingerprint
+        ? this.unresolvedSave.operationId
+        : generateUuidV4();
+    this.unresolvedSave = { fingerprint, operationId };
+    const body: TemplateSyncRequest = { ...content, operationId };
     const path = templateSyncEndpoint(id);
     const quiet = (): RequestOptions => ({
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
-      'POST',
-      path,
-      body,
-      quiet(),
+    const markRetrying = (): void => this.saveRetrying.set(true);
+    return repeatSameSave(
+      () => this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body, quiet()),
+      TEMPLATE_SYNC_RETRY_BUDGET_MS,
+      markRetrying,
     ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
+        this.unresolvedSave = { fingerprint, operationId: result.operationId };
+        const validationEndpoint =
+          this.challenge.value()?.type === ChallengeType.Refactoring
+            ? refactoringPreviewEndpoint(id, result.validationId)
+            : bugFixPreviewEndpoint(id, result.validationId);
         return timer(0, 4000).pipe(
-          exhaustMap(() =>
-            this.httpService.get<BugFixPreview>(
-              bugFixPreviewEndpoint(id, result.validationId),
-              quiet(),
-            ),
-          ),
+          exhaustMap(() => this.httpService.get<BugFixPreview>(validationEndpoint, quiet())),
           filter(validation => validation.status !== 'PENDING'),
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>(
-              'POST',
-              path,
-              { ...body, operationId: result.operationId },
-              quiet(),
+            repeatSameSave(
+              () =>
+                this.writeJson<WorkspaceSyncResult>(
+                  'POST',
+                  path,
+                  { ...body, operationId: result.operationId },
+                  quiet(),
+                ),
+              TEMPLATE_SYNC_RETRY_BUDGET_MS,
+              markRetrying,
             ),
           ),
           catchError((failure: unknown) => {
@@ -700,6 +763,14 @@ export class ChallengeAuthoringService {
             );
           }),
         );
+      }),
+      finalize(() => this.saveRetrying.set(false)),
+      tap({
+        next: () => (this.unresolvedSave = undefined),
+        error: (failure: unknown) => {
+          // Only an answer that says nothing about whether the save landed keeps its id.
+          if (!isRepeatableSaveFailure(failure)) this.unresolvedSave = undefined;
+        },
       }),
     );
   }

@@ -53,6 +53,40 @@
   stroke-linejoin: round;
 }
 
+/* The touch pad: hidden where there is a keyboard and a fine pointer, a cross on touch screens. */
+.pad {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .pad {
+    display: grid;
+    grid-template-areas:
+      '. up .'
+      'left . right'
+      '. down .';
+    grid-template-columns: repeat(3, auto);
+    gap: var(--space-2);
+    justify-content: center;
+  }
+
+  .pad [data-direction='up'] {
+    grid-area: up;
+  }
+
+  .pad [data-direction='left'] {
+    grid-area: left;
+  }
+
+  .pad [data-direction='right'] {
+    grid-area: right;
+  }
+
+  .pad [data-direction='down'] {
+    grid-area: down;
+  }
+}
+
 .blocks {
   display: flex;
   flex: 1;

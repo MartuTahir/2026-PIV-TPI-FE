@@ -70,9 +70,13 @@ export class UserDeleteDialogComponent {
   readonly deleted = output();
   readonly closed = output();
 
-  protected readonly me = toSignal(this.authService.me().pipe(catchError(() => of(null))), {
-    initialValue: null,
-  });
+  // Only who is deleting: a failed read leaves it unknown (catchError), with no toast.
+  protected readonly me = toSignal(
+    this.authService.me({ silent: true }).pipe(catchError(() => of(null))),
+    {
+      initialValue: null,
+    },
+  );
 
   protected readonly step = signal<Step>('confirm');
   protected readonly confirmForm = this.fb.nonNullable.group({

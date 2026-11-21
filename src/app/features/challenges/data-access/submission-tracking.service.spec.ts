@@ -29,17 +29,19 @@ describe('SubmissionTrackingService', () => {
   });
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
-  function flushContext(): void {
-    http.expectOne(root).flush({
-      id: 'challenge-1',
-      status: 'PUBLISHED',
-      current_version: 2,
-      type: 'PRACTICAL',
-    });
-    http
-      .expectOne(root + '/versiones')
-      .flush([{ id: 'version-2', version_number: 2, title: 'Real challenge' }]);
+  const participants = courses + '/participants?page=0&size=100&role=STUDENT';
+  const summary = root + '/summary';
+  const summaryBody = {
+    challenge_id: 'challenge-1',
+    title: 'Real challenge',
+    status: 'PUBLISHED',
+    current_version: 2,
+    type: 'PRACTICAL',
+  };
+  function flushContext(people: object[] = []): void {
+    http.expectOne(summary).flush(summaryBody);
     http.expectOne(courses).flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({ content: people, page: 0, total_pages: 1 });
   }
   function flushPage(suffix: string, content: unknown[]): void {
     http
@@ -52,7 +54,9 @@ describe('SubmissionTrackingService', () => {
     status: 'VALIDATED',
     ...extra,
   });
-  const attempts = '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/attempts';
+  const attemptsPath = '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/attempts';
+  const attemptsPage = (page: number): string => `${attemptsPath}?page=${page}&size=500`;
+  const attempts = attemptsPage(0);
   const attempt = (id: string, studentId: string, extra: object = {}): object => ({
     attempt_id: id,
     student_id: studentId,
@@ -110,6 +114,30 @@ describe('SubmissionTrackingService', () => {
       }),
     ]);
   });
+  it('names the students by user id from the participants list, whatever the legajo', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext([
+      { user_id: 's1', full_name: 'Ana Perez', role: 'STUDENT' },
+      { user_id: 's2', first_name: 'Luis', last_name: 'Gomez', role: 'STUDENT' },
+    ]);
+    flushPage('students', []);
+    flushPage('enrollments', [enrolled('s1')]);
+    http.expectOne(attempts).flush([]);
+    expect(result?.names.get('s1')).toBe('Ana Perez');
+    expect(result?.names.get('s2')).toBe('Luis Gomez');
+  });
+  it('degrades to the roster names when the participants list is refused', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    http.expectOne(summary).flush(summaryBody);
+    http.expectOne(courses).flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({}, { status: 403, statusText: 'Forbidden' });
+    flushPage('students', []);
+    flushPage('enrollments', []);
+    expect(result?.names.size).toBe(0);
+    expect(result?.rosterUnavailable).toBe(false);
+  });
   it('resolves a cohort with no students without a fabricated fallback', () => {
     let result: TrackingSnapshot | undefined;
     service.load(context).subscribe(value => (result = value));
@@ -143,17 +171,55 @@ describe('SubmissionTrackingService', () => {
   });
   it('keeps the challenge, cohort and attempts reads out of the global toast', () => {
     service.load(context).subscribe();
-    const catalog = http.expectOne(root);
+    const catalog = http.expectOne(summary);
     const cohort = http.expectOne(courses);
     // The page shows the load failure in its own callout, so the toast would repeat it.
     expect(catalog.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(cohort.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    catalog.flush({ id: 'challenge-1', current_version: 2, type: 'PRACTICAL' });
-    http.expectOne(root + '/versiones').flush([]);
+    catalog.flush(summaryBody);
     cohort.flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({ content: [], page: 0, total_pages: 0 });
     flushPage('students', []);
     flushPage('enrollments', [enrolled('s1')]);
     expect(http.expectOne(attempts).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+  it('reads every page of the attempts list announced by X-Total-Count', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext();
+    flushPage('enrollments', [enrolled('s1')]);
+    flushPage('students', []);
+    const firstPage = Array.from({ length: 500 }, (_, index) =>
+      attempt(`a${index}`, 's1', { started_at: '2026-10-01T10:00:00' }),
+    );
+    http.expectOne(attemptsPage(0)).flush(firstPage, { headers: { 'X-Total-Count': '501' } });
+    http
+      .expectOne(attemptsPage(1))
+      .flush([attempt('last', 's1', { started_at: '2026-10-02T10:00:00' })], {
+        headers: { 'X-Total-Count': '501' },
+      });
+    expect(result?.attempts).toHaveLength(501);
+    expect(result?.attempts[0]?.attemptId).toBe('last');
+  });
+  it('refreshes only the attempts of a loaded tracking, keeping the rest', () => {
+    let loaded: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (loaded = value));
+    flushContext();
+    flushPage('enrollments', [enrolled('s1')]);
+    flushPage('students', []);
+    http.expectOne(attempts).flush([], { headers: { 'X-Total-Count': '0' } });
+
+    let refreshed: TrackingSnapshot | undefined;
+    service.refreshAttempts(loaded!).subscribe(value => (refreshed = value));
+    const read = http.expectOne(attempts);
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush([attempt('a1', 's1', { status: 'SUBMITTED' })], {
+      headers: { 'X-Total-Count': '1' },
+    });
+
+    // No summary, cohort, roster or enrollment read: http.verify() fails on any of them.
+    expect(refreshed?.attempts.map(item => item.attemptId)).toEqual(['a1']);
+    expect(refreshed?.cohort).toBe(loaded?.cohort);
   });
   it('rejects a repeated pagination page instead of looping indefinitely', () => {
     const error = vi.fn();
@@ -192,7 +258,7 @@ describe('SubmissionTrackingService', () => {
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    // Catalogue, version history, cohort, roster and enrollments.
+    // Challenge summary, cohort, participants, roster and enrollments.
     expect(pending.length).toBe(5);
     selected.set(undefined);
     TestBed.tick();

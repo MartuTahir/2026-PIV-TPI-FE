@@ -2,25 +2,16 @@ import { PRACTICAL_CHALLENGE_API_PATH } from '../../data-access/practical-challe
 
 /**
  * The teacher reads that help decide what to open and what to ask: the submissions that look like an
- * attempt, where its code came from, how it changed and what to ask in an oral defense, and the board of a
+ * attempt, where its code came from, how it changed, and the board of a
  * challenge in a course. None of them is a verdict: the backend never sends a fraud score and these models
  * have no field for one. The wire is snake_case; the shared case converter makes it camelCase here.
  */
-
-/** Page size of the replay; the backend accepts up to 100. */
-export const EVIDENCE_REPLAY_PAGE_SIZE = 20;
 
 export const evidenceSimilarityEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/similarity`;
 
 export const evidenceProvenanceEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/provenance`;
-
-export const evidenceReplayEndpoint = (attemptId: string): string =>
-  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/replay`;
-
-export const evidenceDefensePointsEndpoint = (attemptId: string): string =>
-  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/defense-points`;
 
 export const courseIntegrityEndpoint = (courseId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/courses/${courseId}/attempts/integrity`;
@@ -42,12 +33,24 @@ export interface MatchedFragment {
   readonly snippetB?: string | null;
 }
 
+/**
+ * The attention a similarity asks for, decided by the backend with its calibrated thresholds: NONE when no
+ * similar submission was stored, LOW when one was stored below them, MEDIUM worth a look, HIGH to open first.
+ */
+export type SimilarityLevel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+
 export interface SimilarityPair {
   readonly otherAttemptId: string;
   readonly otherStudentId: string | null;
-  /** From 0 to 1. */
+  /** From 0 to 1: the share of the smaller submission's own code found in the other. */
   readonly score: number;
+  /** Absent from a backend older than the calibrated levels. */
+  readonly level?: SimilarityLevel;
   readonly computedAt: string;
+  /** Which attempt of its student the other one is; absent from a backend that does not send it yet. */
+  readonly otherAttemptOrdinal?: number | null;
+  /** When the other attempt was submitted; absent from a backend that does not send it yet. */
+  readonly otherSubmittedAt?: string | null;
   readonly fragments: readonly MatchedFragment[];
 }
 
@@ -66,10 +69,12 @@ export interface CodeProvenance {
   readonly pastedChars: number;
   readonly aiSimilarChars: number;
   readonly unexplainedChars: number;
+  /** Characters an agent edit added that nobody typed or pasted; absent in older responses. */
+  readonly agentAppliedChars?: number;
   readonly totalChars: number;
 }
 
-export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained';
+export type ProvenanceKey = 'typed' | 'pasted' | 'aiSimilar' | 'unexplained' | 'agentApplied';
 
 export interface ProvenanceShare {
   readonly key: ProvenanceKey;
@@ -80,13 +85,14 @@ export interface ProvenanceShare {
 
 const PERCENT = 100;
 
-/** The four origins in display order, each with its share of the total. */
+/** The five origins in display order, each with its share of the total. */
 export function provenanceShares(provenance: CodeProvenance): readonly ProvenanceShare[] {
   const parts: readonly (readonly [ProvenanceKey, number])[] = [
     ['typed', provenance.typedChars],
     ['pasted', provenance.pastedChars],
     ['aiSimilar', provenance.aiSimilarChars],
     ['unexplained', provenance.unexplainedChars],
+    ['agentApplied', provenance.agentAppliedChars ?? 0],
   ];
   const total = parts.reduce((sum, [, chars]) => sum + Math.max(0, chars), 0);
   return parts.map(([key, chars]) => ({
@@ -101,60 +107,6 @@ export function similarityPercent(score: number): number {
   return Math.min(PERCENT, Math.max(0, Math.round(score * PERCENT)));
 }
 
-export interface ReplayStep {
-  readonly eventId: string;
-  readonly at: string;
-  readonly op: string | null;
-  readonly linesAdded: number;
-  readonly linesRemoved: number;
-  /** The whole file after the change; null when it was erased or not recorded. */
-  readonly content: string | null;
-  /** The recorded text was cut at the agent limit, so the content is incomplete. */
-  readonly partial: boolean;
-  readonly erased: boolean;
-}
-
-export interface ReplayFile {
-  readonly path: string;
-  readonly steps: readonly ReplayStep[];
-}
-
-export interface CodeReplayPage {
-  readonly attemptId: string;
-  readonly totalSteps: number;
-  readonly nextCursor: string | null;
-  readonly files: readonly ReplayFile[];
-}
-
-/** One change of one file in the order the replay shows it. */
-export interface ReplayEntry extends ReplayStep {
-  readonly path: string;
-}
-
-/** Flattens the pages the replay has loaded into one list ordered by time. */
-export function replayEntries(pages: readonly CodeReplayPage[]): readonly ReplayEntry[] {
-  return pages
-    .flatMap(page =>
-      page.files.flatMap(file => file.steps.map(step => ({ ...step, path: file.path }))),
-    )
-    .sort((left, right) => Date.parse(left.at) - Date.parse(right.at));
-}
-
-export interface DefensePoint {
-  /** The signal that picked it, a flag code. */
-  readonly reasonCode: string;
-  readonly file: string | null;
-  /** The first lines of the text; null when it was never recorded. */
-  readonly fragment: string | null;
-  readonly chars: number;
-  readonly eventIds: readonly string[];
-}
-
-export interface DefensePoints {
-  readonly attemptId: string;
-  readonly points: readonly DefensePoint[];
-}
-
 export type IntegrityOrigin = 'ENVIRONMENT' | 'LEGACY' | 'UNKNOWN' | (string & {});
 
 export interface CourseIntegrityRow {
@@ -166,8 +118,22 @@ export interface CourseIntegrityRow {
   /** Review signals plus a chain break: what sets the order to open the attempts. */
   readonly priorityCount: number;
   readonly maxSimilarity: number | null;
+  /** Attention the highest similarity asks for; absent from a backend older than the calibrated levels. */
+  readonly similarityLevel?: SimilarityLevel | null;
   readonly similarityStatus: SimilarityStatus;
   readonly origin: IntegrityOrigin | null;
+  /** Which attempt of its student this is; absent from a backend that does not send it yet. */
+  readonly attemptOrdinal?: number | null;
+  /** When the attempt was submitted; absent from a backend that does not send it yet. */
+  readonly submittedAt?: string | null;
+  /** How the last correction ended (`COMPLETED`, `NO_COMPILE`, `ERROR`, ...); null without one. */
+  readonly correctionStatus?: string | null;
+  /** Technical quality 0-100 of the last correction; null without one. */
+  readonly quality?: number | null;
+  /** The attempt it looks most like; absent from a backend that does not send it yet. */
+  readonly mostSimilarAttemptId?: string | null;
+  /** The student of the attempt it looks most like. */
+  readonly mostSimilarStudentId?: string | null;
 }
 
 export interface CourseIntegrity {
@@ -176,14 +142,4 @@ export interface CourseIntegrity {
   readonly generatedAt: string;
   readonly nextCursor: string | null;
   readonly attempts: readonly CourseIntegrityRow[];
-}
-
-/** The board ordered by what to open first; ties keep a stable order by student. */
-export function sortByPriority(rows: readonly CourseIntegrityRow[]): readonly CourseIntegrityRow[] {
-  return [...rows].sort(
-    (left, right) =>
-      right.priorityCount - left.priorityCount ||
-      (right.maxSimilarity ?? -1) - (left.maxSimilarity ?? -1) ||
-      (left.studentId ?? left.attemptId).localeCompare(right.studentId ?? right.attemptId),
-  );
 }

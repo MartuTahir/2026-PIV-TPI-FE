@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import { parameterDisplayName } from '../../01-parameters-catalog/data-access/global-parameter.model';
 import { PARAMETERS_ENDPOINT } from '../../01-parameters-catalog/data-access/parameters.service';
 import {
   CourseParameterView,
@@ -42,7 +43,7 @@ interface WireValidation {
 export function toDefaultView(wire: WireCourseDefault): CourseParameterView {
   return {
     key: wire.key,
-    name: wire.name ?? wire.key,
+    name: parameterDisplayName({ key: wire.key, name: wire.name }),
     description: wire.description ?? '',
     valueType: wire.value_type ?? '',
     lifecycleStatus: wire.lifecycle_status ?? 'ACTIVE',
@@ -83,7 +84,8 @@ export class CourseParametersService {
       .post<WireValidation, { value: unknown }>(
         `${PARAMETERS_ENDPOINT}/${encodeURIComponent(key)}/validate`,
         { value },
-        { context: skipCaseConversion() },
+        // The editor explains a failed validation in its own error (fail()).
+        { context: skipErrorToast(skipCaseConversion()) },
       )
       .pipe(
         map(raw => ({

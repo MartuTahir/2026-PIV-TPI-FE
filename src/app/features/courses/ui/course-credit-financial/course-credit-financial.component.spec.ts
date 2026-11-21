@@ -8,7 +8,7 @@ import type { ProfessorCreditSummary } from '../../data-access/course-ai-credit.
 import { CourseCreditFinancialComponent } from './course-credit-financial.component';
 
 describe('CourseCreditFinancialComponent', () => {
-  it('renders credits and exact USD from the backend without adding top-ups or reconstructing charges', async () => {
+  it('renders the backend credits without USD, adding top-ups or reconstructing charges', async () => {
     await TestBed.configureTestingModule({
       imports: [CourseCreditFinancialComponent],
       providers: [provideSpanishI18n()],
@@ -35,9 +35,8 @@ describe('CourseCreditFinancialComponent', () => {
     expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     expect(panels[0].hidden).toBe(true);
     expect(panels[1].hidden).toBe(false);
-    expect(text).toContain('US$ 0,42');
+    expect(text).not.toMatch(/US\$|USD/);
     expect(text).toContain('no garantiza');
-    expect(text).not.toContain('US$ 0,0601');
     const next = {
       ...data.financial.balance,
       debt: { credits: '1', exactCredits: '0.001', usd: '0.00000001' },
@@ -46,6 +45,6 @@ describe('CourseCreditFinancialComponent', () => {
     fixture.componentRef.setInput('balance', next);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Deuda');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('US$ 0,00000001');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/US\$|USD/);
   });
 });

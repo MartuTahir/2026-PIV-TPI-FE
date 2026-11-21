@@ -4,6 +4,7 @@ import { GenericDataItem, GenericDataList, GenericDrawer, GenericEmptyState } fr
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { ConsumptionProblem } from '../../data-access/consumption-error';
@@ -26,9 +27,9 @@ interface CourseLine {
 
 /**
  * Detail of one professor ("Ver detalle" of the Profesores tab), in a right drawer so the table
- * stays in sight. It shows the professor's totals, what each course took of them, and the monthly
- * history section. llm-service 3.7.0 only brings totals per user and course, so the history says
- * plainly that the month-by-month breakdown is not published yet instead of inventing one. The
+ * stays in sight. It shows the professor's totals and what each course took of them. llm-service
+ * only brings totals per user and course, so the monthly history section is hidden
+ * (`showMonthlyHistory`) until there is a month-by-month breakdown to show. The
  * page fetches the rows; this component only lays them out (loading and failures go through the
  * shared consumption state, with its retry).
  */
@@ -95,17 +96,20 @@ interface CourseLine {
               </ul>
             </section>
 
-            <section class="block" aria-labelledby="professor-detail-history">
-              <h3 id="professor-detail-history" class="block-title">
-                {{ 'admin.aiConsumption.users.professors.drawer.history' | t }}
-              </h3>
-              <generic-empty-state
-                [title]="'admin.aiConsumption.users.professors.drawer.historyPendingTitle' | t"
-                [description]="
-                  'admin.aiConsumption.users.professors.drawer.historyPendingDescription' | t
-                "
-              />
-            </section>
+            <!-- Off until llm-service has a month-by-month breakdown: see showMonthlyHistory. -->
+            @if (showMonthlyHistory()) {
+              <section class="block" aria-labelledby="professor-detail-history">
+                <h3 id="professor-detail-history" class="block-title">
+                  {{ 'admin.aiConsumption.users.professors.drawer.history' | t }}
+                </h3>
+                <generic-empty-state
+                  [title]="'admin.aiConsumption.users.professors.drawer.historyPendingTitle' | t"
+                  [description]="
+                    'admin.aiConsumption.users.professors.drawer.historyPendingDescription' | t
+                  "
+                />
+              </section>
+            }
           </div>
         }
       </app-consumption-state>
@@ -116,6 +120,14 @@ interface CourseLine {
 })
 export class ProfessorDetailDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
+
+  /**
+   * Whether the "Historial mensual" section is shown. Off by default: llm-service has no monthly
+   * endpoint per professor, so the section was only a placeholder in plain sight. Bind it to true
+   * from the page once that data exists.
+   */
+  readonly showMonthlyHistory = input(false);
 
   /** Whether the drawer is on display. */
   readonly open = input(false);
@@ -149,7 +161,7 @@ export class ProfessorDetailDrawerComponent {
       return [];
     }
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     return [
       {
         label: this.t('cost'),
@@ -165,7 +177,7 @@ export class ProfessorDetailDrawerComponent {
   readonly courseLines = computed<CourseLine[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const names = this.courseNames();
     const unnamed = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return (this.detail()?.courses ?? []).map(course => ({

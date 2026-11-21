@@ -1,5 +1,18 @@
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
+
+  /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
+  scroll-margin-top: 9rem;
+}
+
+/* The student's section is the kit disclosure: a long title (even one unbroken word) wraps
+   inside it instead of pushing the row off the screen. The kit's title inherits the wrap. */
+.student-section {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .section-heading,
@@ -21,17 +34,32 @@
   border: 0;
 }
 
-/* The kit's tpi-card/tpi-studs carry the look of each appearance: square with studs and a hard
-   shadow in arcade, rounded in sober. The unit keeps its own padding and the accent on the left. */
+/* The designs of a unit, the same for the professor and the student. The order number and the
+   featured banner are drawn by the kit disclosure (`accent`, `accentHeader`); the painted one is
+   drawn here, around the flush disclosure. */
+.section-card,
+.student-section {
+  /* Without a chosen color the painted design tints with a neutral. The inline binding overrides it. */
+  --section-accent: var(--tpi-text);
+
+  /* How much of the color the painted design mixes in. A light background washes a tint out, so
+     light uses about twice what dark needs; the dark theme puts back the values it was made with. */
+  --tint-header: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+}
+
+/* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
-  --section-accent: var(--tpi-primary);
+  min-width: 0;
+  max-width: 100%;
+
+  /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
+  --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
 
   position: relative;
   padding: 0;
-  border: 1px solid var(--tpi-border);
-  border-left: 5px solid var(--section-accent);
-  border-radius: var(--radius-card);
-  background-color: var(--tpi-bg);
+  border-bottom: 1px solid var(--tpi-border);
   overflow: visible;
 }
 
@@ -39,31 +67,19 @@
   z-index: 10;
 }
 
-/* Arcade adopts the kit's square geometry, studs and hard shadow while the sober
-   appearance keeps the existing rounded, low-emphasis surface. */
-:root:not([data-appearance='sober']) .section-card {
-  border: var(--border-width) solid var(--section-accent);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
+/* The painted unit carries the color everywhere: the header (the background shows through the
+   flush disclosure), the sheet of the content and the rows of its nodes. */
+.section-card.painted,
+.student-section.painted {
+  --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
+  --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 
-:root:not([data-appearance='sober']) .section-card:focus-within {
-  box-shadow:
-    var(--shadow-card),
-    0 0 0 3px var(--focus-glow);
-}
-
-.section-card.banner {
-  background-color: var(--tpi-bg);
-  background-image: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
-    var(--tpi-bg)
-  );
+  background: color-mix(in srgb, var(--section-accent) var(--tint-header), var(--tpi-bg));
 }
 
 .section-disclosure {
   min-width: 0;
+  max-width: 100%;
 }
 
 .locked-node {
@@ -92,34 +108,6 @@
   margin: 0 0 0.75rem;
 }
 
-.section-summary {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  padding: 0.95rem 3.75rem 0.95rem 1.1rem;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.locked-node .section-summary,
-.section-summary.not-collapsible {
-  cursor: default;
-}
-
-.section-summary:not(.has-menu) {
-  padding-right: 0.9rem;
-}
-
-.section-summary::-webkit-details-marker {
-  display: none;
-}
-
-.section-summary:focus-visible {
-  outline: 2px solid var(--section-accent);
-  outline-offset: -3px;
-}
-
 /* The only place a drag starts: a 44 × 44 touch target around the 16px grip. The negative margins
    take back the 1.65rem the wider box adds, so the row keeps the 1.1rem it used before. */
 .drag-handle {
@@ -146,34 +134,14 @@
   fill: currentcolor;
 }
 
-.section-summary.can-drag:hover .drag-handle {
+.section-disclosure:hover .drag-handle {
   opacity: 1;
 }
 
-.section-summary-copy {
-  min-width: 0;
-  flex: 1;
-}
-
-/* Right column of the header: stats and biome on the title line, the unlock rule under them. */
-.section-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.section-side-top {
-  display: flex;
+.section-header-actions {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-}
-
-.section-unit-settings {
-  flex-shrink: 0;
-  cursor: default;
-  user-select: auto;
+  gap: var(--space-2);
 }
 
 .section-stats {
@@ -186,47 +154,25 @@
   white-space: nowrap;
 }
 
-/* The locked header has no right column: its stats stay centered on their own. */
-.locked-node .section-stats {
-  align-self: center;
-}
-
 .stat-separator {
   color: var(--tpi-text-secondary);
   opacity: 0.6;
 }
 
-.section-chevron {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--tpi-text-secondary);
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition:
-    transform 0.2s ease,
-    stroke 0.15s ease;
-  flex-shrink: 0;
-  align-self: center;
-}
-
-.section-summary:hover .section-chevron {
-  stroke: var(--tpi-primary);
-}
-
-.section-disclosure[open] .section-chevron {
-  transform: rotate(180deg);
-}
-
 .section-expanded {
-  padding: 0.9rem 0.9rem 1rem;
   border-top: 1px solid var(--tpi-border);
 }
 
-.section-card.compact .section-summary,
-.section-card.compact .section-expanded {
-  padding-block: 0.55rem;
+/* The open unit sits on a tinted sheet so it reads as "inside": a touch darker on a light theme,
+   a touch lighter on a dark one, because the tint is the text color mixed into the background. */
+.section-body {
+  padding: 0.5rem 0.9rem 0.6rem 3.5rem;
+  background: var(--body-tint, transparent);
+}
+
+.section-card.compact .section-body,
+.student-section.compact .section-body {
+  padding-block: 0.3rem 0.4rem;
 }
 
 .section-index {
@@ -241,6 +187,8 @@
 .section-heading {
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .section-title {
@@ -249,6 +197,9 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.25;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 :root:not([data-appearance='sober']) .section-title {
@@ -264,24 +215,16 @@
   line-height: 1.45;
 }
 
+/* First thing in the open unit, with room before the content or the resources below it. */
 .section-description {
   display: block;
-  margin-top: 0.3rem;
+  margin-block-end: var(--space-3);
   font-size: var(--fs-small);
-}
-
-/* A collapsed header shows one line of the description; opening the section shows it whole. */
-.section-disclosure:not([open]) .section-summary .section-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
 }
 
 .section-content {
   margin: 0;
-  color: var(--tpi-text);
+  color: var(--tpi-text-secondary);
 
   /* Break at any character so long unspaced runs fill the row instead of leaving a gap. */
   word-break: break-all;
@@ -319,15 +262,10 @@
 
 .subsection-list {
   display: grid;
-  gap: 0.75rem;
 }
 
-/* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
-.section-menu-slot {
-  position: absolute;
-  top: 1.25rem;
-  right: 0.5rem;
-  z-index: 5;
+.subsection-list > app-general-subsection-card + app-general-subsection-card {
+  border-top: 1px solid var(--tpi-border);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -344,12 +282,38 @@
 }
 
 @media (width <= 560px) {
-  .section-summary {
-    gap: 0.5rem;
-  }
-
-  .section-index,
   .section-stats {
     display: none;
   }
+}
+
+app-section-resources-container {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
+/* The gap above the nodes is kept for the professor and, in both views, after the text of the unit. */
+.section-card app-section-resources-container,
+.section-content + app-section-resources-container {
+  margin-block-start: var(--space-4);
+}
+
+/* The node rows paint themselves with the surface token: the painted section tints it. */
+.section-card.painted app-section-resources-container,
+.student-section.painted app-section-resources-container {
+  --tpi-surface: var(--node-surface);
+}
+
+/* The dark theme keeps the tints the designs were made with (see .section-card). */
+:host-context([data-theme='dark']) .section-card,
+:host-context([data-theme='dark']) .student-section {
+  --tint-header: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
+}
+
+/* The kit's disclosure title never breaks a long word, so it spills over the status and the
+   chevron (TODO(ui-kit#401): drop once GenericDisclosure wraps its own title). */
+generic-disclosure ::ng-deep .title-text {
+  overflow-wrap: anywhere;
 }

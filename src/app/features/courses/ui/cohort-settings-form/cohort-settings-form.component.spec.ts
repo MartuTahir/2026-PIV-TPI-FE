@@ -1,4 +1,7 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import {
@@ -27,6 +30,7 @@ describe('CohortSettingsFormComponent', () => {
     generalLinks: [],
     color: '#3A86FF',
     modality: 'PRESENTIAL',
+    classDays: [],
     startTime: '18:30',
     endTime: '22:30',
     classroom: 'Aula 304',
@@ -85,6 +89,10 @@ describe('CohortSettingsFormComponent', () => {
     component = fixture.componentInstance;
     emitted = [];
     component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('explains the enrollment and the invitations inside their section', () => {
@@ -169,26 +177,61 @@ describe('CohortSettingsFormComponent', () => {
 
   it('blocks a display name longer than the backend limit', () => {
     render();
-    component.displayName.set('x'.repeat(101));
+    component.displayName.set('x'.repeat(51));
+    fixture.detectChanges();
+    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-input .tpi-err')?.textContent,
+    ).toContain('Usá como máximo 50 caracteres.');
 
     submit();
-
-    expect(component.displayNameError()).toBe('Usá como máximo 100 caracteres.');
     expect(emitted).toEqual([]);
   });
 
-  it('limits the display name to 100 characters and shows how many are used', () => {
+  it('allows the display name to reach its 50-character limit without an error', () => {
     render();
     const general = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-section="general"]',
     )!;
     const input = general.querySelector<HTMLInputElement>('generic-input input')!;
+    component.displayName.set('x'.repeat(50));
+    fixture.detectChanges();
+    fixture.detectChanges();
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
-    expect(input.maxLength).toBe(100);
+    expect(input.maxLength).toBe(50);
     expect(input.placeholder).toBe('Ej. PROGRAMACION');
-    expect(count).toContain('10/100');
-    expect(count).toContain('10 de 100 caracteres');
+    expect(count).toContain('50/50');
+    expect(general.querySelector('generic-input .tpi-err')).toBeNull();
+  });
+
+  it('allows descriptions to reach their character limits without errors', () => {
+    render();
+    component.shortDescription.set('x'.repeat(150));
+    component.longDescription.set('x'.repeat(1500));
+    fixture.detectChanges();
+
+    const textareas = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea');
+    expect(textareas[0]?.querySelector('.tpi-err')).toBeNull();
+    expect(textareas[1]?.querySelector('.tpi-err')).toBeNull();
+
+    expect(component.shortDescription().length).toBe(150);
+    expect(component.longDescription().length).toBe(1500);
+  });
+
+  it('allows tags to reach their 100-character maximum without an error', () => {
+    render();
+    component.tags.set(`${'x'.repeat(50)}, ${'y'.repeat(48)}`);
+    fixture.detectChanges();
+
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      '[data-section="general"] generic-input input',
+    );
+    expect(inputs[1]?.maxLength).toBe(100);
+    expect(component.tagsError()).toBe('');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input .tpi-err').length,
+    ).toBe(0);
   });
 
   it('never emits while read-only or saving', () => {
@@ -215,6 +258,27 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
+  it('asks before «Descartar cambios» drops the changes, and keeps them when cancelled', () => {
+    render();
+    component.displayName.set('Otra');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const discardButton = Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Descartar cambios',
+    );
+
+    discardButton?.click();
+    fixture.detectChanges();
+
+    expect(component.confirmingDiscard()).toBe(true);
+    expect(component.displayName()).toBe('Otra');
+
+    component.confirmingDiscard.set(false);
+    fixture.detectChanges();
+    expect(component.displayName()).toBe('Otra');
+    expect(component.hasChanges()).toBe(true);
+  });
+
   it('starts with the saved modality and enrollment rules', () => {
     render();
 
@@ -225,6 +289,8 @@ describe('CohortSettingsFormComponent', () => {
   });
 
   it('emits the modality and the enrollment rules that changed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 10, 12));
     render();
     component.modality.set('HYBRID');
     component.enrollmentDeadline.set('2026-03-31');
@@ -330,6 +396,91 @@ describe('CohortSettingsFormComponent', () => {
     expect(emitted).toEqual([]);
   });
 
+  describe('enrollment deadline in the past', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 2, 25, 12));
+    });
+
+    it('blocks moving the deadline to a day that already passed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-03-24');
+
+      submit();
+
+      expect(component.enrollmentDatesError()).toBe(
+        'El cierre de la inscripción no puede ser una fecha que ya pasó.',
+      );
+      expect(emitted).toEqual([]);
+    });
+
+    it('keeps a saved deadline that already passed valid so other settings still save', () => {
+      render();
+      component.modality.set('HYBRID');
+
+      submit();
+
+      expect(component.enrollmentDatesError()).toBe('');
+      expect(emitted).toEqual([{ settings: { modality: 'HYBRID' } }]);
+    });
+
+    /** The text input of the deadline field, the one the teacher types into and leaves. */
+    function deadlineInput(): HTMLInputElement {
+      component.toggleSection('enrollment', true);
+      fixture.detectChanges();
+      const field = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-date-field'),
+      ].find(candidate =>
+        candidate.querySelector('label')?.textContent?.includes('Fecha límite de inscripción'),
+      );
+      const input = field?.querySelector<HTMLInputElement>('input.tpi-control');
+      if (!input) throw new Error('deadline input not found');
+      return input;
+    }
+
+    it('does not mark an untouched saved deadline that already passed as out of range', () => {
+      render();
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('focus'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-03-20');
+      expect(input.getAttribute('aria-invalid')).toBeNull();
+      expect(component.enrollmentDatesError()).toBe('');
+    });
+
+    it('offers today as the earliest deadline once the saved one is changed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-04-10');
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-03-25');
+    });
+
+    it('still refuses another past day typed over a saved deadline that passed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-03-22');
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(component.enrollmentDatesError()).toBe(
+        'El cierre de la inscripción no puede ser una fecha que ya pasó.',
+      );
+    });
+
+    it('keeps the enrollment opening as the floor when it is later than today', () => {
+      render();
+      component.enrollmentStartDate.set('2026-04-01');
+      component.enrollmentDeadline.set('2026-04-10');
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-04-01');
+    });
+  });
+
   it('blocks an enrollment period that closes after the cohort ends', () => {
     render();
     component.enrollmentDeadline.set('2026-08-01');
@@ -413,8 +564,8 @@ describe('CohortSettingsFormComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea .count'),
     ).map(counter => counter.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 
-    expect(counters.some(counter => counter.includes('/150'))).toBe(true);
-    expect(counters.some(counter => counter.includes('/1500'))).toBe(true);
+    expect(counters.some(counter => counter.includes('150'))).toBe(true);
+    expect(counters.some(counter => counter.includes('1500'))).toBe(true);
   });
 
   it('lets the long description be emptied without bringing the short one back', () => {
@@ -452,7 +603,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the nine sections in order', () => {
+  it('renders the sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -464,6 +615,8 @@ describe('CohortSettingsFormComponent', () => {
       'schedule',
       'enrollment',
       'links',
+      'streaks',
+      'gameRoom',
       'integrations',
       'danger',
     ]);
@@ -638,6 +791,19 @@ describe('CohortSettingsFormComponent', () => {
     });
   });
 
+  describe('an initial section asked by a link', () => {
+    it('opens that section on the first render', () => {
+      fixture.componentRef.setInput('initialSection', 'integrations');
+      render();
+      expect(component.openSection()).toBe('integrations');
+    });
+
+    it('keeps every section closed when no section is asked', () => {
+      render();
+      expect(component.openSection()).toBeNull();
+    });
+  });
+
   describe('section indicators', () => {
     function section(id: string): HTMLElement {
       return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
@@ -697,7 +863,7 @@ describe('CohortSettingsFormComponent', () => {
 
     it('marks every section that holds an error', () => {
       render();
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
       component.registrationAlertDays.set('0');
 
       expect([...component.invalidSections()]).toEqual(['general', 'enrollment']);
@@ -705,7 +871,7 @@ describe('CohortSettingsFormComponent', () => {
 
     it('draws the danger zone in its own tone and never marks it', () => {
       render();
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
       fixture.detectChanges();
 
       expect(section('danger').classList).toContain('is-danger');
@@ -730,7 +896,7 @@ describe('CohortSettingsFormComponent', () => {
     it('moves from the open section to the one with the error', () => {
       render();
       component.toggleSection('appearance', true);
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
 
       submit();
 
@@ -891,6 +1057,124 @@ describe('CohortSettingsFormComponent', () => {
       });
 
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
+    });
+  });
+  describe('game room', () => {
+    function renderWithCasino(initialCasinoEnabled: boolean): void {
+      fixture.componentRef.setInput('initialCasinoEnabled', initialCasinoEnabled);
+      render();
+    }
+
+    function warningModal(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal[data-modal="casino-warning"]',
+      );
+    }
+
+    it('asks for the 18+ warning when the game room is turned on', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(true);
+      expect(component.casinoEnabled()).toBe(true);
+      expect(warningModal()?.textContent).toContain(
+        'La sala de juegos es solo para personas mayores de 18 años.',
+      );
+    });
+
+    it('emits casinoEnabled after the warning is confirmed', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.confirmCasino();
+      submit();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(emitted).toEqual([{ casinoEnabled: true }]);
+    });
+
+    function warningModalInstance(): GenericConfirmModal {
+      return fixture.debugElement.query(
+        By.css('generic-confirm-modal[data-modal="casino-warning"]'),
+      ).componentInstance as GenericConfirmModal;
+    }
+
+    it('reverts the game room switch when the warning is dismissed without confirming', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().open.set(false);
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('keeps the game room on when the warning is confirmed from the dialog', () => {
+      renderWithCasino(false);
+      component.setCasino(true);
+      fixture.detectChanges();
+
+      warningModalInstance().confirm();
+      fixture.detectChanges();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(true);
+      expect(component.changes()).toEqual({ casinoEnabled: true });
+    });
+
+    it('reverts the game room switch when the warning is cancelled', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.cancelCasino();
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('turns the game room off without a warning', () => {
+      renderWithCasino(true);
+
+      component.setCasino(false);
+
+      expect(component.casinoWarningOpen()).toBe(false);
+      expect(component.changes()).toEqual({ casinoEnabled: false });
+      expect(component.sectionState('gameRoom')).toBe('modified');
+    });
+
+    it('does not send casinoEnabled when it did not change', () => {
+      renderWithCasino(true);
+
+      component.displayName.set('Comisión 2');
+
+      expect('casinoEnabled' in component.changes()).toBe(false);
+    });
+
+    it('restores the saved game room value when the changes are discarded', () => {
+      renderWithCasino(false);
+
+      component.setCasino(true);
+      component.confirmCasino();
+      component.discard();
+
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('does not change the game room while the form is locked', () => {
+      fixture.componentRef.setInput('initialCasinoEnabled', false);
+      render({ readOnly: true });
+
+      component.setCasino(true);
+
+      expect(component.casinoEnabled()).toBe(false);
+      expect(component.casinoWarningOpen()).toBe(false);
     });
   });
 });

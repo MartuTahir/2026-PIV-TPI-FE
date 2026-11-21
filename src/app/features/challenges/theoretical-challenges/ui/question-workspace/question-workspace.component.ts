@@ -1,20 +1,33 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  untracked,
+} from '@angular/core';
+import { GenericDrawer, GenericEmptyState, GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import {
-  QUESTION_TYPE_PAGE_SIZE,
   QuestionTypeChoice,
   QuestionTypePickerComponent,
 } from '../question-type-picker/question-type-picker.component';
 
+let nextSidebarId = 0;
+
 /**
  * Where a question is written (HU122), the same in the quiz and in the bank. It opens like any
- * drawer of the platform, over the page that stays blurred behind: the panel on the right lists
- * the types, and once one is chosen the form shows on the left, in a card that starts at the
- * first type and ends at the last one. The page puts the form in `[editor]` and its actions in
- * `[editorActions]`; it keeps one form per type so switching never loses what was written.
+ * drawer of the platform, over the page that stays blurred behind. A header on top names the
+ * question; below it the form shows on the left, in a card, and the types are on the right in a
+ * sidebar that folds into an icon rail. The sidebar opens wide when there is no type yet and
+ * folds by itself once the first one is picked; an existing question opens with it folded. The
+ * page puts the form in `[editor]` and its actions in `[editorActions]`; it keeps one form per
+ * type so switching never loses what was written.
  */
 @Component({
   selector: 'app-question-workspace',
@@ -22,7 +35,9 @@ import {
   // below by itself, and check-overlay-focus-coverage fails the build when the import is missing.
   imports: [
     GenericDrawer,
-    GenericPagination,
+    GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     OverlayFocusDirective,
     QuestionTypePickerComponent,
     TPipe,
@@ -38,60 +53,83 @@ import {
       [closeLabel]="closeLabel()"
       (closed)="closed.emit()"
     >
-      <div class="workspace-grid">
-        <div class="panel-surface" aria-hidden="true"></div>
-        <header class="types-head">
-          <h2>{{ title() }}</h2>
+      <div class="workspace-shell">
+        <header class="workspace-head">
+          <h2 class="workspace-title">
+            {{ title() }}
+            @if (typeName(); as name) {
+              <span class="workspace-type">· {{ name }}</span>
+            }
+          </h2>
           @if (subtitle()) {
-            <p>{{ subtitle() }}</p>
+            <p class="workspace-subtitle">{{ subtitle() }}</p>
           }
         </header>
-        <app-question-type-picker
-          class="types-list"
-          [label]="typesLabel()"
-          [choices]="choices()"
-          [value]="value()"
-          [locked]="locked()"
-          [(page)]="page"
-          (picked)="picked.emit($event)"
-        />
-        @if (choices().length > pageSize) {
-          <!-- ui-kit#223: the pager cannot hide its summary yet. -->
-          <generic-pagination
-            class="types-pager"
-            [(page)]="page"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="choices().length"
-            [noun]="typesNoun()"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [pageSizeLabel]="'common.pagination.pageSize' | t"
-            [navLabel]="'common.pagination.nav' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-          />
-        }
-        @if (value()) {
-          <section class="editor-card" [attr.aria-label]="editorLabel()">
-            <div class="editor-body">
-              <ng-content select="[editor]" />
+        <div class="workspace-body" [class.collapsed]="collapsed()">
+          <!--
+            The drawer is stretched over the whole window (ui-kit#223), so the space around the form
+            is its own panel and not the backdrop: pressing that empty space closes it like the X.
+            Keyboard users close it with Escape or the X; this only mirrors the backdrop for a pointer.
+          -->
+          <div class="main" (pointerdown)="pressStart($event)" (pointerup)="pressEnd($event)">
+            @if (value()) {
+              <section class="editor-card" [attr.aria-label]="editorLabel()">
+                <div class="editor-body">
+                  <ng-content select="[editor]" />
+                </div>
+                <footer class="editor-foot">
+                  <ng-content select="[editorActions]" />
+                </footer>
+              </section>
+            } @else {
+              <generic-empty-state
+                class="types-empty"
+                appearance="plain"
+                [title]="'theoryForm.workspace.emptyTitle' | t"
+                [description]="'theoryForm.workspace.emptyBody' | t"
+              />
+            }
+          </div>
+          <aside class="types-sidebar" [id]="sidebarId">
+            <div class="types-head">
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                class="types-toggle"
+                [attr.aria-controls]="sidebarId"
+                [attr.aria-expanded]="!collapsed()"
+                [attr.aria-label]="
+                  (collapsed() ? 'theoryForm.workspace.show' : 'theoryForm.workspace.hide') | t
+                "
+                (click)="collapsed.set(!collapsed())"
+              >
+                <generic-icon class="toggle-icon" name="chevron" [size]="16" />
+              </button>
+              @if (!collapsed()) {
+                <h3 class="types-heading">{{ 'theoryForm.workspace.heading' | t }}</h3>
+              }
             </div>
-            <footer class="editor-foot">
-              <ng-content select="[editorActions]" />
-            </footer>
-          </section>
-        }
+            <app-question-type-picker
+              class="types-list"
+              [label]="typesLabel()"
+              [choices]="choices()"
+              [value]="value()"
+              [locked]="locked()"
+              [collapsed]="collapsed()"
+              (picked)="onPicked($event)"
+            />
+          </aside>
+        </div>
       </div>
     </generic-drawer>
   `,
   styles: `
     /*
-     * ui-kit#223: the drawer has no size that leaves room for a form beside its panel.
+     * ui-kit#223: the drawer has no size that leaves room for a form beside its sidebar.
      * TODO(ui-kit#223): these ::ng-deep rules lean on the kit's inner classes (.panel,
-     * .tpi-drawer-body, .tpi-pager-summary); drop them when the kit ships a full-width drawer
-     * and a pager without summary, and check them on every kit upgrade.
+     * .tpi-drawer-body); drop them when the kit ships a full-width drawer, and check them on
+     * every kit upgrade.
      */
     .workspace ::ng-deep .panel.side-right.size-xl {
       width: 100vw;
@@ -103,75 +141,73 @@ import {
       padding: 0;
     }
 
-    /*
-     * One grid for the whole screen: the panel of types on the right, and the form on the left
-     * in the same row as the list, so it starts at the first type and ends at the last one.
-     */
-    .workspace-grid {
+    .workspace-shell {
       flex: 1;
       min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 36rem;
-      grid-template-rows: auto minmax(min-content, 1fr) auto;
-      column-gap: 2rem;
-
-      /* Nothing scrolls inside the card: when the form is taller than the window, the page does. */
-      overflow-y: auto;
-      row-gap: var(--space-4);
-      padding: var(--space-5) var(--space-5) var(--space-5) 4rem;
+      display: flex;
+      flex-direction: column;
     }
 
-    /* The panel of types keeps the drawer look: its own surface from top to bottom. */
-    .panel-surface {
-      grid-column: 2;
-      grid-row: 1 / -1;
-      margin: calc(-1 * var(--space-5));
-      border-left: var(--border-width) solid var(--border-subtle);
+    /* Over the page: the title on its own surface, with room left for the close button of the drawer. */
+    .workspace-head {
+      flex: none;
+      padding: var(--space-4) 4rem var(--space-4) var(--space-5);
       background: var(--bg-surface);
+      border-bottom: var(--border-width) solid var(--border-subtle);
     }
 
-    .types-head,
-    .types-list,
-    .types-pager {
-      grid-column: 2;
-      position: relative;
-    }
-
-    .types-head {
-      grid-row: 1;
-      padding-right: 2.5rem;
-    }
-
-    .types-head h2 {
+    .workspace-title {
       margin: 0;
-      font-size: var(--fs-title-2);
+      font-size: var(--fs-title-3);
+      line-height: 1.2;
     }
 
-    .types-head p {
-      margin: var(--space-1) 0 0;
-      font-size: var(--fs-ui);
+    .workspace-type {
+      font-weight: 400;
       color: var(--text-secondary);
     }
 
-    .types-list {
-      grid-row: 2;
+    .workspace-subtitle {
+      margin: var(--space-1) 0 0;
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
     }
 
-    .types-pager {
-      grid-row: 3;
+    /* The form on the left, the types on the right; the sidebar's width is what animates. */
+    .workspace-body {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      transition: grid-template-columns var(--duration-base) var(--ease-out);
     }
 
-    .types-pager ::ng-deep .tpi-pager-summary {
-      display: none;
+    .workspace-body.collapsed {
+      grid-template-columns: minmax(0, 1fr) 4rem;
+    }
+
+    /*
+     * The card sits in the middle of what is left. Auto margins center it while it is shorter than
+     * the window and never cut its top when it is taller: then this column scrolls.
+     */
+    .main {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      overflow-y: auto;
+      padding: var(--space-5);
+    }
+
+    .types-empty {
+      flex: 1;
+      align-self: stretch;
+      color: var(--text-secondary);
     }
 
     .editor-card {
-      grid-column: 1;
-      grid-row: 2;
-
-      /* As tall as its form: a short form leaves no empty card, a long one grows the page. */
-      align-self: start;
-      min-height: 0;
+      width: min(100%, 80rem);
+      margin: auto;
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
@@ -179,7 +215,7 @@ import {
       border: var(--border-width) solid var(--border-subtle);
       border-radius: var(--radius-card);
       background: var(--bg-surface);
-      animation: editor-in var(--duration-base) ease-out;
+      animation: editor-in var(--duration-base) var(--ease-out);
     }
 
     @keyframes editor-in {
@@ -189,16 +225,6 @@ import {
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .editor-card {
-        animation: none;
-      }
-    }
-
-    /*
-     * The answer column always keeps the room of its scrollbar; the body takes that room from
-     * the padding of the card, so the rows still end where the footer does.
-     */
     .editor-body {
       flex: 1;
       min-height: 0;
@@ -207,56 +233,111 @@ import {
       gap: var(--space-3);
     }
 
+    /* Cancel and the main action together on the right. */
     .editor-foot {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
+      flex-wrap: wrap;
       gap: var(--space-3);
       padding-top: var(--space-4);
       border-top: var(--border-width) solid var(--border-subtle);
     }
 
-    /* A narrow screen stacks the form under the list instead of squeezing both. */
+    /* Full height of the window: the list scrolls inside, the head stays on top. */
+    .types-sidebar {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-left: var(--border-width) solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+
+    .types-head {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 3.5rem;
+      padding: var(--space-3);
+    }
+
+    .collapsed .types-head {
+      justify-content: center;
+    }
+
+    .types-heading {
+      margin: 0;
+      font-size: var(--fs-ui);
+      white-space: nowrap;
+    }
+
+    .types-toggle:focus-visible {
+      outline: var(--focus-ring-width) solid var(--focus-ring-color);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    /* The kit chevron points right: it hides the sidebar open, and points back to open it. */
+    .toggle-icon {
+      transition: transform var(--duration-base) var(--ease-out);
+    }
+
+    .collapsed .toggle-icon {
+      transform: scaleX(-1);
+    }
+
+    .types-list {
+      flex: 1;
+      min-height: 0;
+    }
+
+    /*
+     * A narrow screen keeps the rail beside the form; opening the sidebar lays it over the form
+     * instead of squeezing both, and nothing overflows sideways.
+     */
     @media (width <= 64rem) {
-      .workspace-grid {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+      .workspace-body,
+      .workspace-body.collapsed {
+        grid-template-columns: minmax(0, 1fr) 4rem;
+      }
+
+      .main {
         padding: var(--space-4);
-        overflow-y: auto;
       }
 
-      .panel-surface {
-        display: none;
+      .workspace-body:not(.collapsed) .types-sidebar {
+        position: absolute;
+        inset-block: 0;
+        right: 0;
+        z-index: 1;
+        width: min(22rem, 100%);
+        box-shadow: var(--shadow-card);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .workspace-body,
+      .toggle-icon {
+        transition: none;
       }
 
-      .types-head,
-      .types-list,
-      .types-pager,
       .editor-card {
-        grid-column: 1;
-      }
-
-      .editor-card {
-        grid-row: 4;
-      }
-
-      /* Stacked, the answer does not scroll on its own, so it keeps no room for a scrollbar. */
-      .editor-body {
-        margin-right: 0;
+        animation: none;
       }
     }
   `,
 })
 export class QuestionWorkspaceComponent {
-  readonly pageSize = QUESTION_TYPE_PAGE_SIZE;
+  readonly sidebarId = `question-types-${nextSidebarId++}`;
 
   readonly open = input(false);
   readonly title = input.required<string>();
   readonly subtitle = input('');
   readonly closeLabel = input('');
-  /** Accessible name of the list of types and plural noun of its pager. */
+  /** Accessible name of the list of types (the radiogroup inside the sidebar). */
   readonly typesLabel = input('');
-  readonly typesNoun = input('');
   /** Accessible name of the card with the form. */
   readonly editorLabel = input('');
   readonly choices = input.required<readonly QuestionTypeChoice[]>();
@@ -267,5 +348,68 @@ export class QuestionWorkspaceComponent {
   readonly picked = output<TheoryItemType>();
   readonly closed = output<void>();
 
-  readonly page = signal(0);
+  /** The name of the type being written, for the title. */
+  readonly typeName = computed(
+    () => this.choices().find(choice => choice.type === this.value())?.title ?? '',
+  );
+
+  /** Wide on a new question, folded on an existing one; each opening starts over. */
+  readonly collapsed = linkedSignal({
+    source: this.open,
+    computation: () => untracked(this.value) !== null,
+  });
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Puts the focus on the first enabled field of the editor card, e.g. after a blank form shows. */
+  focusEditor(): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>(
+        '.editor-card :is(textarea:not([disabled]), input:not([type="hidden"]):not([disabled]))',
+      )
+      ?.focus();
+  }
+
+  /** The first type of the session folds the sidebar; after that only the toggle moves it. */
+  onPicked(type: TheoryItemType): void {
+    if (this.value() === null) this.collapsed.set(true);
+    this.picked.emit(type);
+  }
+
+  /** Whether the current press started on the empty space itself, not on the form inside it. */
+  private pressedOutside = false;
+
+  /**
+   * Remembers where a press started, so a text selection that begins in the form and is released
+   * outside it does not close the drawer.
+   * @param event the press on the space around the form
+   */
+  protected pressStart(event: Event): void {
+    this.pressedOutside = this.isEmptySpace(event);
+  }
+
+  /**
+   * Closes like the X when the press started and ended on the empty space around the form. The
+   * host decides as with the X: it may ask before discarding what was written.
+   * @param event the release on the space around the form
+   */
+  protected pressEnd(event: Event): void {
+    const outside = this.pressedOutside && this.isEmptySpace(event);
+    this.pressedOutside = false;
+    if (outside) this.closed.emit();
+  }
+
+  /**
+   * A main-button press on the space itself: not on the form, not a right or middle click, and not
+   * on the scrollbar of the space (it belongs to the same element, past its client width).
+   * @param event the press or release
+   * @returns whether it counts as pressing the empty space
+   */
+  private isEmptySpace(event: Event): boolean {
+    if (event.target !== event.currentTarget) return false;
+    const press = event as MouseEvent;
+    if (press.button > 0) return false;
+    const space = event.currentTarget as HTMLElement;
+    return !(space.clientWidth > 0 && press.offsetX >= space.clientWidth);
+  }
 }

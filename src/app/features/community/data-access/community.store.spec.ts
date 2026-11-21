@@ -343,6 +343,50 @@ describe('CommunityStore', () => {
       expect(store.forums().map(f => f.id)).toEqual(['a']);
     });
 
+    it('reorderForums applies the order, rewrites displayOrder 0..n-1 and keeps the selection', () => {
+      store.setForums([forum('a', 1), forum('b', 2), forum('c', 3, true)]);
+      store.setSelectedForumId('b');
+
+      store.reorderForums(['c', 'a', 'b']);
+
+      expect(store.forums().map(f => f.id)).toEqual(['c', 'a', 'b']);
+      expect(store.forums().map(f => f.displayOrder)).toEqual([0, 1, 2]);
+      expect(store.forums()[0].isArchived).toBe(true);
+      expect(store.selectedForumId()).toBe('b');
+      expect(store.selectedForum()?.id).toBe('b');
+    });
+
+    it('reorderForums returns the previous list so the order can be restored', () => {
+      const original = [forum('a', 1), forum('b', 2), forum('c', 3)];
+      store.setForums(original);
+
+      const snapshot = store.reorderForums(['b', 'c', 'a']);
+      expect(snapshot).toBe(original);
+      expect(store.forums().map(f => f.id)).toEqual(['b', 'c', 'a']);
+
+      store.restoreForums(snapshot);
+
+      expect(store.forums()).toBe(original);
+      expect(store.forums().map(f => f.displayOrder)).toEqual([1, 2, 3]);
+    });
+
+    it('reorderForums ignores unknown and repeated ids and keeps unlisted forums at the end', () => {
+      store.setForums([forum('a', 1), forum('b', 2), forum('c', 3)]);
+
+      store.reorderForums(['c', 'gone', 'c']);
+
+      expect(store.forums().map(f => f.id)).toEqual(['c', 'a', 'b']);
+      expect(store.forums().map(f => f.displayOrder)).toEqual([0, 1, 2]);
+    });
+
+    it('activeForums follows the new order after reorderForums', () => {
+      store.setForums([forum('a', 1), forum('b', 2, true), forum('c', 3)]);
+
+      store.reorderForums(['c', 'b', 'a']);
+
+      expect(store.activeForums().map(f => f.id)).toEqual(['c', 'a']);
+    });
+
     it('removeForum drops the forum and sends the selection to all forums only if it was that one', () => {
       store.setForums([forum('a', 1), forum('b', 2)]);
       store.setSelectedForumId('a');

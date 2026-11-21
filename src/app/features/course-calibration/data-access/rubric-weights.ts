@@ -48,3 +48,40 @@ export function weightTotal(dimensions: readonly { weight?: number | null }[]): 
       total === WEIGHT_TOTAL,
   };
 }
+
+/**
+ * "Ajustar a 100" for whole weights: scales them proportionally so they add up to exactly 100,
+ * giving the rounding leftovers to the largest fractions. A weight that would end below 1 gets 1,
+ * taken from the largest ones. While every weight is empty or 0 they stay as they are.
+ *
+ * @param weights the typed weights, null when empty
+ * @returns the adjusted weights, in the same order
+ */
+export function adjustToWholeTotal(weights: readonly (number | null)[]): (number | null)[] {
+  const values = weights.map(weight => Math.max(0, weight ?? 0));
+  const sum = values.reduce((total, value) => total + value, 0);
+  if (sum === 0) return [...weights];
+  const parts = values.map((value, index) => {
+    const exact = (value * WEIGHT_TOTAL) / sum;
+    return { index, units: Math.floor(exact), fraction: exact - Math.floor(exact) };
+  });
+  const missing = WEIGHT_TOTAL - parts.reduce((total, part) => total + part.units, 0);
+  [...parts]
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index)
+    .slice(0, missing)
+    .forEach(part => part.units++);
+  let lifted = 0;
+  for (const part of parts) {
+    if (part.units < MIN_WEIGHT) {
+      lifted += MIN_WEIGHT - part.units;
+      part.units = MIN_WEIGHT;
+    }
+  }
+  while (lifted > 0) {
+    const biggest = parts.reduce((max, part) => (part.units > max.units ? part : max));
+    if (biggest.units <= MIN_WEIGHT) break;
+    biggest.units--;
+    lifted--;
+  }
+  return parts.map(part => part.units);
+}

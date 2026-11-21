@@ -65,6 +65,13 @@ export class MultiSelectDropdownComponent {
    */
   readonly showNames = input(false);
 
+  /**
+   * One choice instead of many: the options are radios without "select all" or "clear", picking
+   * one closes the popover, and the trigger shows its label. Lets a single-choice filter (a
+   * period) look like the multi-select ones beside it.
+   */
+  readonly single = input(false);
+
   /** Emitted with the full selection every time a checkbox changes. */
   readonly selectionChange = output<string[]>();
 
@@ -90,7 +97,7 @@ export class MultiSelectDropdownComponent {
     if (count === 0) {
       return this.emptyLabel();
     }
-    if (this.showNames()) {
+    if (this.showNames() || this.single()) {
       const labels = new Map(
         this.viewGroups().flatMap(group =>
           group.options.map(option => [option.value, option.label]),
@@ -129,6 +136,10 @@ export class MultiSelectDropdownComponent {
     }
   }
 
+  /**
+   * Closes when the focus moves to another control. A press inside the panel never moves it there
+   * (see `keepFocus`), so only leaving the dropdown closes it.
+   */
   @HostListener('focusout', ['$event'])
   onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
@@ -137,11 +148,28 @@ export class MultiSelectDropdownComponent {
     }
   }
 
+  /**
+   * A press on what takes no focus inside the panel (the text of an option, a heading, the gaps)
+   * keeps the focus where it is. Otherwise the browser sends it to the nearest focusable ancestor
+   * (the panel of a popover around the dropdown), the focusout closes the dropdown, and the click
+   * on the text never checks its box. A press on a checkbox or a button focuses it as usual.
+   */
+  keepFocus(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (!target?.closest('input, button')) event.preventDefault();
+  }
+
   toggleMenu(): void {
     this.isOpen.update(open => !open);
   }
 
   toggle(value: string): void {
+    if (this.single()) {
+      this.selectionChange.emit([value]);
+      this.isOpen.set(false);
+      this.trigger()?.nativeElement.focus();
+      return;
+    }
     const current = this.selected();
     this.selectionChange.emit(
       current.includes(value) ? current.filter(v => v !== value) : [...current, value],

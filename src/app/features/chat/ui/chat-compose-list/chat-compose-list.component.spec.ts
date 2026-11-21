@@ -34,6 +34,30 @@ describe('ChatComposeListComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('offers a way back that asks the container to close the directory', () => {
+    const back = vi.fn();
+    fixture.componentInstance.back.subscribe(back);
+
+    const button = Array.from(element().querySelectorAll('button')).find(candidate =>
+      candidate.textContent?.includes('Volver'),
+    );
+    button?.click();
+
+    expect(button).toBeDefined();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the way back blocked while a group is being created', () => {
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    const button = Array.from(element().querySelectorAll('button')).find(candidate =>
+      candidate.textContent?.includes('Volver'),
+    );
+
+    expect(button?.disabled).toBe(true);
+  });
+
   it('lists every person it is given, without filtering them again by name', () => {
     expect(names()).toHaveLength(2);
     expect(names()[0]).toContain('Ana Gómez');

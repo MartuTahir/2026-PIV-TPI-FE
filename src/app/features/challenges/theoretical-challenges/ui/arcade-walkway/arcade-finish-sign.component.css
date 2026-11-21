@@ -1,9 +1,9 @@
-﻿/*
+/*
  * The sign hangs from the top of the scene once the tour back ends: a pixel
  * board in the scene's colors (SceneSign), which keep their contrast on a
  * flat fill. It falls in with a swing.
  */
-:host(.finish-sign) {
+:host {
   position: absolute;
   z-index: 5;
   top: max(8cqh, 4.5rem);
@@ -28,8 +28,8 @@
 }
 
 /* The two ropes it hangs from, up to the top of the scene. */
-:host(.finish-sign)::before,
-:host(.finish-sign)::after {
+:host::before,
+:host::after {
   content: '';
   position: absolute;
   bottom: 100%;
@@ -38,11 +38,11 @@
   background: var(--sign-edge);
 }
 
-:host(.finish-sign)::before {
+:host::before {
   left: 20%;
 }
 
-:host(.finish-sign)::after {
+:host::after {
   right: 20%;
 }
 
@@ -64,27 +64,22 @@
   }
 }
 
-.finish-title {
-  margin: 0;
-  font-family: var(--font-retro, monospace);
-  font-size: 3.6cqh;
-  color: var(--sign-accent);
-}
-
 .finish-score {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3cqh;
+  font-size: 3cqh; /* ui-kit#322 */
 }
 
 .finish-grade,
-.finish-reward {
+.finish-reward,
+.finish-items {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
 }
 
-.finish-reward {
+.finish-reward,
+.finish-items {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -107,29 +102,12 @@
   justify-content: center;
 }
 
-:host(.finish-sign) .finish-detail {
-  margin-top: 0.5cqh;
-  font-family: var(--font-retro, monospace);
-  cursor: pointer;
-  font-size: 2.4cqh;
-  padding: 1cqh 2cqh;
-  color: var(--sign-accent-ink);
-  background: var(--sign-accent);
-  border: 0.6cqh solid var(--sign-edge);
-  text-shadow: none;
-}
-
-:host(.finish-sign) .finish-detail:focus-visible {
-  outline: 0.6cqh solid var(--sign-ink);
-  outline-offset: 0.4cqh;
-}
-
 /*
  * A scene with its own sign art draws the board with its frame stretched
  * from the edges, and the title on a paper ribbon over the top frame. The
  * planks are not flat, so the texts get an outline that contrasts with the ink.
  */
-:host(.finish-sign.art) {
+:host(.art) {
   --sign-line: 0.5cqh;
 
   text-shadow:
@@ -145,36 +123,73 @@
   image-rendering: pixelated;
 }
 
-:host(.finish-sign.art)::before,
-:host(.finish-sign.art)::after {
+:host(.art)::before,
+:host(.art)::after {
   bottom: calc(100% + var(--px) * 12);
 }
 
-/* The ribbon goes over the ropes, which hang from the board behind it. */
-:host(.finish-sign.art) .finish-title {
-  position: relative;
-  z-index: 1;
-  margin-top: calc(var(--px) * -20);
-  padding: 0 1cqh;
-  height: calc(var(--px) * 12);
-  line-height: calc(var(--px) * 12);
-  color: var(--sign-edge);
-  text-shadow: none;
-  border: solid transparent;
-  border-width: 0 calc(var(--px) * 20);
-  border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  :host(.finish-sign) {
+  :host {
     animation: none;
   }
 }
 
-@media (forced-colors: active) {
-  :host(.finish-sign) .finish-detail:focus-visible {
-    outline: 3px solid Highlight;
-    outline-offset: 2px;
+/* The plaques of the desert, the city, the cemetery and the snow: the board art stretched in place. */
+:host(.art.plaque) {
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  top: max(12cqh, 7rem);
+  width: min(46rem, 92cqw);
+  max-width: 92cqw;
+  padding: 1.5rem 1.25rem;
+  gap: 1.25rem;
+  border-width: 48px 48px 28px;
+  border-image: var(--sign-art-board) 48 48 28 48 fill / 1 stretch round;
+  text-shadow: none;
+}
+
+:host(.art.plaque)::before,
+:host(.art.plaque)::after {
+  display: none;
+}
+
+:host(.art.plaque) .finish-score {
+  font-size: clamp(1.25rem, 3cqh, 1.75rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(.art.plaque) .finish-grade,
+:host(.art.plaque) :is(.finish-reward, .finish-items) {
+  font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(.art.plaque) .finish-actions {
+  width: 100%;
+  gap: 0.75rem 1rem;
+  margin-top: 0.5rem;
+}
+
+@container (max-width: 40rem) {
+  :host(.art.plaque) {
+    padding: 1.25rem 0.5rem;
+    gap: 1rem;
+    border-width: 36px 36px 21px;
+  }
+}
+
+:host(.art[data-scene='CYBERPUNK']) {
+  border-width: 40px;
+  border-image: var(--sign-art-board) 48 fill / 1 round;
+}
+
+@container (max-width: 40rem) {
+  :host(.art[data-scene='CYBERPUNK']) {
+    border-width: 28px;
   }
 }
 
@@ -186,4 +201,233 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:host(.art[data-scene='SNOW']) {
+  border-width: 48px 39px 25px;
+  border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;
+}
+
+@container (max-width: 40rem) {
+  :host(.art[data-scene='SNOW']) {
+    border-width: 36px 29.25px 18.75px;
+  }
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) {
+  top: 108px;
+  width: min(46rem, 94cqw);
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: calc(100cqh - 160px);
+  padding: 64px 48px 48px;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  overflow: visible;
+  isolation: isolate;
+  image-rendering: pixelated;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND'])::before,
+:host(.art[data-scene='PIRATE_ISLAND'])::after,
+:host(.art[data-scene='JAPAN'])::before,
+:host(.art[data-scene='JAPAN'])::after {
+  display: none;
+}
+
+:host(.art[data-scene='JAPAN']) {
+  top: 1rem;
+  box-sizing: border-box;
+  width: var(--japan-panel-width);
+  height: calc(var(--japan-panel-width) * 3 / 4);
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  align-content: center;
+  gap: 0.5rem;
+  background: var(--sign-art-board) center / contain no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  animation: none;
+
+  --japan-panel-width: min(62rem, 98cqw, (100cqh - 2rem) * 4 / 3);
+
+  padding: 0;
+}
+
+.finish-body {
+  display: contents;
+}
+
+/* Keep both complete skull caps outside the repeating center strip.
+ * Repeating a rail from the original picture must not draw a separator through the message. */
+:host(.art[data-scene='CEMETERY']) {
+  border-width: 60px 36px 42px;
+  border-image: var(--sign-art-board) 80 48 56 48 fill / 1 stretch round;
+}
+
+@container (max-width: 40rem) {
+  :host(.art[data-scene='CEMETERY']) {
+    border-width: 45px 27px 31.5px;
+  }
+}
+
+/* A flat reading surface covers the illustration's decorative rows, not its outer frame. */
+:host(.art[data-scene='JAPAN']) .finish-body {
+  position: absolute;
+  inset: 38% 20.5% 24.5%;
+  display: grid;
+  align-content: safe center;
+  gap: 1rem;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  color: var(--sign-ink);
+  background: var(--sign-board);
+  text-shadow: none;
+}
+
+:host(.art[data-scene='JAPAN']) :is(.finish-score, .finish-grade, .finish-reward, .finish-items) {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:host(.art[data-scene='JAPAN']) .finish-score {
+  font-size: var(--fs-h2);
+}
+
+:host(.art[data-scene='JAPAN']) .finish-actions {
+  position: absolute;
+  inset: 87% 20% 5%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 33%;
+  align-items: stretch;
+  margin: 0;
+}
+
+.items-status,
+.items-hint {
+  font-size: var(--fs-small);
+  opacity: 0.85;
+}
+
+/*
+ * The modular art of the space and the meadow: the frame is drawn by its own component, so the
+ * board drops its fill and its ropes. These rules outweigh the ones above.
+ * ui-kit#321: the approved scene palette skins existing institutional controls.
+ */
+:host(.space-panel.art[data-scene='SPACE']),
+:host(.meadow-panel.art[data-scene='MEADOW']) {
+  box-sizing: border-box;
+  left: 50%;
+  right: auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(48rem, 94cqw);
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  gap: 0.75rem;
+  color: var(--walk-ink);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+  animation: none;
+  isolation: isolate;
+  overflow: visible;
+  image-rendering: pixelated;
+}
+
+:host(.space-panel.art[data-scene='SPACE']) {
+  --space-metal: #674777; /* ui-kit#321 */
+  --space-metal-edge: #a181b4; /* ui-kit#321 */
+  --space-metal-dark: #291e3d; /* ui-kit#321 */
+  --space-cyan: #36ddeb; /* ui-kit#321 */
+
+  position: absolute;
+  top: max(8cqh, 6.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(100cqh - max(8cqh, 6.5rem) - 3.5rem);
+  padding: 72px 32px 32px;
+}
+
+:host(.space-panel.art[data-scene='SPACE'])::before,
+:host(.space-panel.art[data-scene='SPACE'])::after,
+:host(.meadow-panel.art[data-scene='MEADOW'])::before,
+:host(.meadow-panel.art[data-scene='MEADOW'])::after {
+  content: none;
+}
+
+:host(.space-panel.art[data-scene='SPACE']) .finish-body,
+:host(.meadow-panel.art[data-scene='MEADOW']) .finish-body {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+:host(.space-panel.art[data-scene='SPACE']) .finish-body {
+  scrollbar-color: var(--space-metal-edge) var(--sign-board);
+}
+
+:host(.space-panel.art[data-scene='SPACE']) :is(p, .finish-score, .finish-grade, .finish-reward),
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(p, .finish-score, .finish-grade, .finish-reward) {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+:host(.space-panel.art[data-scene='SPACE']) .finish-actions {
+  gap: 0.75rem;
+  margin: 0;
+}
+
+/* ui-kit#321: scene artwork composes the existing accessible controls. */
+:host(.meadow-panel.art[data-scene='MEADOW']) {
+  --sign-ink: var(--walk-ink);
+
+  top: 108px;
+  max-height: calc(100cqh - 168px);
+  padding: 64px 64px 56px;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) .finish-actions {
+  gap: 0.75rem;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+@container (max-width: 40rem) {
+  :host(.space-panel.art[data-scene='SPACE']) {
+    padding: 80px 24px 24px;
+  }
+
+  :host(.meadow-panel.art[data-scene='MEADOW']) {
+    width: 96cqw;
+    padding: 52px 46px 48px;
+  }
+
+  :host(.space-panel.art[data-scene='SPACE']) .finish-actions,
+  :host(.meadow-panel.art[data-scene='MEADOW']) .finish-actions {
+    flex-direction: column;
+  }
 }

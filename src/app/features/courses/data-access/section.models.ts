@@ -1,7 +1,7 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 
 export type SectionContentFormat = 'HTML' | 'PLAIN_TEXT' | 'MARKDOWN';
-export type SectionDisplayStyle = 'CARD' | 'BANNER' | 'COMPACT';
+export type SectionDisplayStyle = 'CARD' | 'BANNER' | 'COMPACT' | 'PAINTED';
 export type SectionOpenMode = 'INLINE' | 'SEPARATE_PAGE';
 export type SectionAccessState = 'AVAILABLE' | 'LOCKED';
 

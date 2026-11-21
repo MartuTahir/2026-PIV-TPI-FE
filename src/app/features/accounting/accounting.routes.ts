@@ -1,6 +1,10 @@
-import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
-import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../core/organization/organization-route.util';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
 const SECTION_PATHS = new Set(['movements', 'inventory']);
@@ -24,9 +28,50 @@ export function accountingViewMatcher(segments: UrlSegment[]): UrlMatchResult | 
 }
 
 /**
+ * The old course inventory (`/courses/:cohortId/inventory`): the wallet at the root, then
+ * `equipment` and `movements`. Billetera is a global page now, so these paths only redirect there.
+ */
+export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length === 0) {
+    return { consumed: [] };
+  }
+  const [section] = segments;
+  if (segments.length !== 1 || !['equipment', 'movements'].includes(section.path)) return null;
+  const view = section.path === 'equipment' ? new UrlSegment('inventory', {}) : section;
+  return { consumed: segments, posParams: { view } };
+}
+
+/**
+ * Sends the old course inventory to the same view of the global page, naming its course in
+ * `?course=` and keeping the rest of the link.
+ */
+const toGlobalInventory: CanActivateFn = (route, state) => {
+  const course: unknown = route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'];
+  const view = route.paramMap.get('view');
+  const base = scopeOrganizationPath(organizationPathPrefix(state.url), '/accounting');
+  return inject(Router).createUrlTree([base, ...(view ? [view] : [])], {
+    queryParams: {
+      ...route.queryParams,
+      ...(typeof course === 'string' && course ? { course } : {}),
+    },
+    fragment: route.fragment ?? undefined,
+  });
+};
+
+export const COURSE_INVENTORY_ROUTES: Routes = [
+  { matcher: courseInventoryMatcher, canActivate: [toGlobalInventory], children: [] },
+];
+
+/**
  * `/accounting` is the wallet of Economía, `/accounting/movements` the full list of its movements
  * (`?scope=auctions` for the auctions only) and `/accounting/inventory` its inventory.
  */
 export const ACCOUNTING_ROUTES: Routes = [
-  { matcher: accountingViewMatcher, component: AccountingPageComponent },
+  {
+    matcher: accountingViewMatcher,
+    loadComponent: () =>
+      import('./pages/accounting-page/accounting-page.component').then(
+        m => m.AccountingPageComponent,
+      ),
+  },
 ];

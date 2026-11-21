@@ -2,7 +2,11 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
+import { PAGE_SIZE, persistPageSize, readPersistedPageSize } from '../../../core/pagination';
+import {
+  isParticipantActive,
+  type CohortParticipant,
+} from '../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { describeCommunityFailure } from './community.errors';
@@ -31,7 +35,7 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
 
 /** Assignments per page of the history, like the reports and the audit. */
-export const MODERATORS_PAGE_SIZE = 10;
+export const MODERATORS_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Students per request: only the first page is read, the rest is reached by searching. */
 const STUDENTS_PAGE_SIZE = 20;
@@ -63,7 +67,7 @@ export class CohortModeratorsStore {
   private readonly assignments = signal<readonly CohortModerator[]>([]);
   private readonly query = signal<ModeratorQuery>({
     page: 0,
-    size: MODERATORS_PAGE_SIZE,
+    size: readPersistedPageSize(MODERATORS_PAGE_SIZE, 'community.moderators'),
     sort: 'ASSIGNED_AT',
     direction: 'DESC',
   });
@@ -151,11 +155,14 @@ export class CohortModeratorsStore {
     }));
   });
 
-  /** Students without an active assignment, ready for the select. */
+  /**
+   * Validated students without an active assignment, ready for the select. An invited student
+   * who has not signed up yet arrives pending and without a user id, so it cannot be assigned.
+   */
   readonly studentOptions = computed(() => {
     const taken = this.activeIds();
     return this.studentResults()
-      .filter(s => !taken.has(s.userId))
+      .filter(s => isParticipantActive(s.status) && !!s.userId?.trim() && !taken.has(s.userId))
       .map(s => ({
         value: s.userId,
         label: s.fullName ?? '',
@@ -240,6 +247,13 @@ export class CohortModeratorsStore {
   selectPage(page: number): void {
     if (page === untracked(this.query).page) return;
     this.requery({ page });
+  }
+
+  /** Changes how many assignments a page holds, from the first page; the active size is a no-op. */
+  setPageSize(size: number): void {
+    if (size === untracked(this.query).size) return;
+    persistPageSize(size, MODERATORS_PAGE_SIZE, 'community.moderators');
+    this.requery({ size, page: 0 });
   }
 
   private requery(change: Partial<ModeratorQuery>): void {

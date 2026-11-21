@@ -19,6 +19,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
     | 'courseUsage'
     | 'creditsBalance'
     | 'creditsCourse'
+    | 'creditsCommitments'
     | 'creditsUsage'
     | 'domainUsage'
     | 'monthSummary'
@@ -37,6 +38,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.balanceByProvider.step2',
       'admin.aiConsumption.help.balanceByProvider.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.balanceByProvider.staff',
   },
   courseUsage: {
     id: 'courseUsage',
@@ -45,6 +47,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.courseUsage.step1',
       'admin.aiConsumption.help.courseUsage.step2',
     ],
+    staffKey: 'admin.aiConsumption.help.courseUsage.staff',
   },
   creditsBalance: {
     id: 'creditsBalance',
@@ -54,6 +57,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.creditsBalance.step2',
       'admin.aiConsumption.help.creditsBalance.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.creditsBalance.staff',
   },
   creditsCourse: {
     id: 'creditsCourse',
@@ -62,6 +66,16 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.creditsCourse.step1',
       'admin.aiConsumption.help.creditsCourse.step2',
     ],
+    staffKey: 'admin.aiConsumption.help.creditsCourse.staff',
+  },
+  creditsCommitments: {
+    id: 'creditsCommitments',
+    titleKey: 'admin.aiConsumption.help.creditsCommitments.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsCommitments.step1',
+      'admin.aiConsumption.help.creditsCommitments.step2',
+    ],
+    staffKey: 'admin.aiConsumption.help.creditsCommitments.staff',
   },
   creditsUsage: {
     id: 'creditsUsage',
@@ -71,6 +85,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.creditsUsage.step2',
       'admin.aiConsumption.help.creditsUsage.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.creditsUsage.staff',
   },
   domainUsage: {
     id: 'domainUsage',
@@ -80,6 +95,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.domainUsage.step2',
       'admin.aiConsumption.help.domainUsage.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.domainUsage.staff',
   },
   monthSummary: {
     id: 'monthSummary',
@@ -89,6 +105,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.monthSummary.step2',
       'admin.aiConsumption.help.monthSummary.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.monthSummary.staff',
   },
   monthMetrics: {
     id: 'monthMetrics',
@@ -98,6 +115,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.monthMetrics.step2',
       'admin.aiConsumption.help.monthMetrics.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.monthMetrics.staff',
   },
   ceilingUsage: {
     id: 'ceilingUsage',
@@ -107,6 +125,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.ceilingUsage.step2',
       'admin.aiConsumption.help.ceilingUsage.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.ceilingUsage.staff',
   },
   providersBalance: {
     id: 'providersBalance',
@@ -116,6 +135,7 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.providersBalance.step2',
       'admin.aiConsumption.help.providersBalance.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.providersBalance.staff',
   },
   systems: {
     id: 'systems',
@@ -125,5 +145,6 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.systems.step2',
       'admin.aiConsumption.help.systems.step3',
     ],
+    staffKey: 'admin.aiConsumption.help.systems.staff',
   },
 };

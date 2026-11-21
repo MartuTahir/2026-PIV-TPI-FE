@@ -27,7 +27,11 @@ import { feedCardMenuItems } from '../../data-access/feed-card-permissions';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
+import { tagTone } from '../tag-tone/tag-tone';
 import { VoteButtonsComponent } from '../vote-buttons/vote-buttons.component';
+
+// Kept here so the editor and the thread page keep importing it from the post card.
+export { tagTone };
 
 /** Kit tone of each status badge: text always says the status, the tone only supports it. */
 const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
@@ -35,32 +39,6 @@ const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
   answered: 'primary',
   unanswered: 'neutral',
 };
-
-/**
- * Kit tones a tag can take. `danger` is left out on purpose (red reads as an error, not as a topic),
- * `neutral` is the status of an unanswered post and `secondary` renders exactly like `primary` in
- * the kit, so it would only skew the draw. The `outline` appearance is not an option either: it
- * ignores the tone and paints every badge grey. What is left is three hues, and two of them
- * (`primary` and `success`) are also the colors of the answered and resolved status badges: the
- * text of the status always says it, but a categorical palette would need a kit issue.
- */
-const TAG_TONES = ['primary', 'success', 'gold'] as const;
-
-type TagTone = (typeof TAG_TONES)[number];
-
-/**
- * Tone of a tag. It comes from the name, not from the position, so a tag has the same color in
- * every card. The back sends no color for tags: this is presentation only.
- * @param name the name of the tag
- * @returns the kit tone for that name
- */
-export function tagTone(name: string): TagTone {
-  let hash = 0;
-  for (const char of name.trim().toLowerCase()) {
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  }
-  return TAG_TONES[hash % TAG_TONES.length] ?? 'primary';
-}
 
 /**
  * One post of the feed, as a list row: a vote column on the left and, on the right, the meta row
@@ -146,6 +124,11 @@ export class CommunityPostCardComponent {
     () => this.canFeature() && this.card().postType === 'QUESTION',
   );
 
+  /** Key of the star's accessible name; the tooltip reads the same one (WCAG 2.5.3). */
+  protected readonly featureKey = computed(() =>
+    this.card().isFeatured ? 'community.feed.card.unfeature' : 'community.feed.card.feature',
+  );
+
   protected readonly menuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const viewer = this.viewer();
@@ -153,6 +136,9 @@ export class CommunityPostCardComponent {
   });
 
   protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
+
+  /** A challenge resolution shows its type instead of a state; a question keeps its state badge. */
+  protected readonly isResolution = computed(() => this.card().postType === 'CHALLENGE_RESOLUTION');
 
   protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
 

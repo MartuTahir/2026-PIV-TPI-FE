@@ -1,7 +1,21 @@
 import { AvatarConfig } from '../../../roadmap/data-access/avatar/avatar.models';
+import { sanitizeAvatarDance } from '../../../harbor/data-access/avatar-dances';
 import { placeholderAvatar } from '../placeholder-avatar';
-import { RankingAnonRow, RankingRow, RankingView, TiebreakCriterion } from '../ranking.models';
-import { BackendRankingRow, BackendRankingView, BackendTiebreak } from './backend-ranking.dto';
+import {
+  CelebrationLook,
+  RankingAnonRow,
+  RankingCutoff,
+  RankingOrder,
+  RankingRow,
+  RankingView,
+  TiebreakCriterion,
+} from '../ranking.models';
+import {
+  BackendRankingCutoff,
+  BackendRankingRow,
+  BackendRankingView,
+  BackendTiebreak,
+} from './backend-ranking.dto';
 
 /** Name and file number of a student, as Courses lists the cohort (staff view only). */
 export interface StudentIdentity {
@@ -38,22 +52,35 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   shared: 'shared',
 };
 
+/** Keeps only the plain values of the look: anything else is not part of the contract. */
+function lookOf(raw: Record<string, unknown> | null | undefined): CelebrationLook | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const look = Object.fromEntries(
+    Object.entries(raw).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'boolean',
+    ),
+  ) as Record<string, string | boolean>;
+  return Object.keys(look).length > 0 ? look : null;
+}
+
 /** Fields every row has, identified or not. Lives and coins are not part of this endpoint. */
 function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnonRow, 'pseudonym'> {
   return {
+    celebrationDance: sanitizeAvatarDance(row.celebrationDance),
+    celebrationAvatar: lookOf(row.celebrationAvatar),
     position: row.position,
     avatar,
-    xpTotal: row.xpTotal,
-    nodeLevel: row.stats.level,
-    percentile: row.percentile,
-    zone: row.zone,
-    badges: row.stats.badges,
+    xpTotal: row.xpTotal ?? 0,
+    nodeLevel: row.stats.level ?? null,
+    percentile: row.percentile ?? 0,
+    zone: row.zone ?? 'none',
+    badges: row.stats.badges ?? 0,
     lives: null,
     coins: null,
     lostLives: row.stats.lostLives,
-    completedExercises: row.stats.completedExercises,
+    completedExercises: row.stats.completedExercises ?? 0,
     xpReachedAt: row.stats.xpReachedAt ?? null,
-    mandatoryPassedPct: row.stats.mandatoryPassedPct,
+    mandatoryPassedPct: row.stats.mandatoryPassedPct ?? 0,
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,
     avgScore:
@@ -91,10 +118,19 @@ function toAnonymous(row: BackendRankingRow): RankingAnonRow {
   return { ...statsOf(row, placeholderAvatar(pseudonym)), pseudonym };
 }
 
+function toCutoff(cutoff: BackendRankingCutoff, order: RankingOrder): RankingCutoff {
+  const score = cutoff.stats?.avgScore;
+  return {
+    position: cutoff.position,
+    zone: cutoff.zone,
+    xpTotal: order === 'XP' ? (cutoff.xpTotal ?? null) : null,
+    avgScore: order === 'SCORE' && score != null ? Math.round(score * 10) / 10 : null,
+  };
+}
+
 /**
- * Row of the student view. Only the caller's own row may be identified (RF-RNK-03): a row of
- * somebody else stays anonymous even if the backend sent its `studentId` or `profile`, so no
- * name, file number or photo of another student ever reaches the screen.
+ * Legacy student responses keep peers anonymous. Configured responses may identify peers when
+ * Roadmap disclosed their names; a redacted row has no student id and stays anonymous.
  */
 function toRow(row: BackendRankingRow, self: SelfProfile): RankingRow | RankingAnonRow {
   return row.studentId && row.studentId === self.id
@@ -125,22 +161,30 @@ export function toRankingView(
       roadmapId: view.roadmapId,
     };
   }
-  // In the student view the only identified row is the caller's own one: `toRow` enforces it.
+  // In the student view the only identified row is the caller's own one: `toRow` enforces it
+  // even when the backend sends the whole list identified and the visibility is COMPACT or FULL.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
+  const order = view.rankingOrder ?? 'XP';
+  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow => toRow(row, own);
   return {
     role: 'STUDENT',
+    visibility: view.visibility,
+    hiddenFields: view.hiddenFields ?? [],
     me: view.me ? toIdentified(view.me, own.id ?? '', own) : null,
     top3: view.top3.map(toAnonymous),
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
-      ? { p90: toAnonymous(view.cutoffs.p90), p10: toAnonymous(view.cutoffs.p10) }
+      ? {
+          p90: view.cutoffs.p90 ? toCutoff(view.cutoffs.p90, order) : null,
+          p10: toCutoff(view.cutoffs.p10, order),
+        }
       : null,
-    list: view.list.map(row => toRow(row, own)),
+    list: view.list.map(mapRow),
     totalEnrolled: view.totalEnrolled,
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
     availableGroups,
-    rankingOrder: view.rankingOrder ?? 'XP',
+    rankingOrder: order,
     roadmapId: view.roadmapId,
   };
 }

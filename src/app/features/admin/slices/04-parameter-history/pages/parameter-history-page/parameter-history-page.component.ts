@@ -4,14 +4,21 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import {
+  parameterCode,
+  parameterDisplayName,
+} from '../../../01-parameters-catalog/data-access/global-parameter.model';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import { historyLoadErrorMessage } from '../../data-access/history-load-error';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
@@ -28,9 +35,11 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
@@ -54,6 +63,20 @@ export class ParameterHistoryPageComponent {
   readonly key = input('');
 
   readonly historyResource = this.historyService.historyResource(() => this.key());
+
+  /** The catalog, read once, only to call the parameter by the name it declares. */
+  private readonly catalog = inject(ParametersService).parametersResource();
+  /**
+   * What the title and the empty state call the parameter: its catalog name, else its key (also
+   * while the catalog loads or when it cannot be read), like the history drawer of the catalog.
+   */
+  readonly displayName = computed(() => {
+    const key = this.key();
+    const parameters = this.catalog.hasValue() ? (this.catalog.value() ?? []) : [];
+    return parameterDisplayName(parameters.find(parameter => parameter.key === key) ?? { key });
+  });
+  /** `PAR-`/`SYS-` code beside the title; a dynamic key is not a code, so it shows none. */
+  readonly code = computed(() => parameterCode(this.key()));
 
   // value() throws while a resource is in error, so it is only read once hasValue() says so.
   readonly historyEntries = computed<ParameterHistoryEntry[]>(() =>

@@ -1,13 +1,18 @@
-import { HttpContext, HttpResourceRequest, provideHttpClient } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import { EditImpactPreview, isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
@@ -152,14 +157,38 @@ describe('TheoryBankService', () => {
 
     service.setPageSize(5);
 
-    // Page 3 of 8 starts at the 17th question, which is on page 4 of 5.
-    expect(service.currentPage()).toBe(3);
-    expect(listing().params).toEqual({ page: 3, size: 5 });
+    // Page 3 of 10 (the shared list size) starts at the 21st question, which is on page 5 of 5.
+    expect(service.currentPage()).toBe(4);
+    expect(listing().params).toEqual({ page: 4, size: 5 });
 
     service.setPageSize(500);
     expect(service.pageSize()).toBe(50);
     service.setPageSize(0);
     expect(service.pageSize()).toBe(1);
+  });
+
+  it('loads every page of one source course for the clone selector', async () => {
+    httpStub.get
+      .mockReturnValueOnce(
+        of({ content: [{ itemId: 1 }], page: 0, size: 50, totalElements: 2, totalPages: 2 }),
+      )
+      .mockReturnValueOnce(
+        of({ content: [{ itemId: 2 }], page: 1, size: 50, totalElements: 2, totalPages: 2 }),
+      );
+    const service = TestBed.inject(TheoryBankService);
+
+    const questions = await firstValueFrom(service.fetchAll({ cohortId: 'source-course' }));
+
+    expect(questions.map(question => question.itemId)).toEqual([1, 2]);
+    const requests = httpStub.get.mock.calls as unknown as [
+      string,
+      { params: Record<string, string | number>; context: HttpContext },
+    ][];
+    expect(requests.map(([, options]) => options.params)).toEqual([
+      { page: 0, size: 50, cohortId: 'source-course' },
+      { page: 1, size: 50, cohortId: 'source-course' },
+    ]);
+    expect(requests.every(([, options]) => options.context.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
   it('ignores a negative page', () => {
@@ -227,7 +256,21 @@ describe('TheoryBankService', () => {
     expect(previewOptions.context).not.toBe(putOptions.context);
 
     service.deleteItem(42).subscribe();
-    expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    // The editor and the bank say a failed discard themselves: no toast.
+    const [url, options] = httpStub.delete.mock.calls.at(-1) as [string, { context: HttpContext }];
+    expect(url).toBe('/theoretical-challenge/items/42');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('reloads the list after a delete, unless a bulk action asks to do it once at the end', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const reload = vi.spyOn(service, 'reload');
+
+    service.deleteItem(42).subscribe();
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    service.deleteItem(43, false).subscribe();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('resets filters and page to default values', () => {
@@ -244,6 +287,66 @@ describe('TheoryBankService', () => {
     expect(service.search()).toBe('');
     expect(service.sort()).toBeUndefined();
   });
+});
+
+describe('TheoryBankService saved AI correction (HTTP wire contract)', () => {
+  let controller: HttpTestingController;
+  let service: TheoryBankService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TheoryBankService);
+  });
+
+  afterEach(() => controller.verify());
+
+  for (const savedAiCorrection of [true, false]) {
+    it(`reads and saves ai_correction=${savedAiCorrection} independently of the rubric`, async () => {
+      const wireItem = {
+        item_id: 42,
+        version_number: 2,
+        total_versions: 2,
+        type: 'OPEN_ANSWER',
+        statement: 'Explain inheritance',
+        author_id: 'prof-1',
+        created_at: '2026-09-01T10:00:00Z',
+        payload: {},
+        criterion: {
+          criteria: [{ key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 }],
+        },
+        ai_correction: savedAiCorrection,
+      };
+      const loaded = firstValueFrom(service.getItem(42));
+      controller.expectOne('/api/theoretical-challenge/items/42').flush(wireItem);
+      const item = await loaded;
+      expect(item.aiCorrection).toBe(savedAiCorrection);
+
+      service
+        .updateItem(42, {
+          statement: item.statement,
+          type: item.type,
+          payload: item.payload,
+          criterion: item.criterion,
+          aiCorrection: item.aiCorrection,
+        })
+        .subscribe();
+      const updated = controller.expectOne('/api/theoretical-challenge/items/42');
+      expect(updated.request.method).toBe('PUT');
+      const body = updated.request.body as {
+        ai_correction: boolean;
+        criterion: typeof wireItem.criterion;
+      };
+      expect(body.ai_correction).toBe(savedAiCorrection);
+      expect(body.criterion).toEqual(wireItem.criterion);
+      updated.flush(wireItem);
+    });
+  }
 });
 
 describe('TheoryBankService.previewEditsImpact (HttpTestingController)', () => {

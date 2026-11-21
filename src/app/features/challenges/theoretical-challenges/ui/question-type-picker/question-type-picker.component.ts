@@ -2,13 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
+  ElementRef,
+  inject,
   input,
-  model,
+  linkedSignal,
   output,
 } from '@angular/core';
+import { GenericTooltip, GenericTooltipContent } from '@2026-p4-fe/ui';
+import { TPipe } from '../../../../../core/i18n';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
+
+let nextPickerId = 0;
 
 /** One type of question the professor can pick: its name and what it asks for, in a line. */
 export interface QuestionTypeChoice {
@@ -18,8 +23,8 @@ export interface QuestionTypeChoice {
 }
 
 /**
- * The types in the order a professor is likely to use them (HU122): the first page holds the
- * six of every theory exam, the second one the rest. A type not listed goes last.
+ * The types in the order a professor is likely to use them (HU122): the first six are the ones
+ * of every theory exam ("most used"), the rest follow. A type not listed goes last.
  */
 export const QUESTION_TYPE_PRIORITY: readonly TheoryItemType[] = [
   'TRUE_FALSE',
@@ -36,82 +41,159 @@ export const QUESTION_TYPE_PRIORITY: readonly TheoryItemType[] = [
   'CALCULATED_MULTIPLE_CHOICE',
 ];
 
-/** Types per page: the most used on the first one, the rest on the second. */
-export const QUESTION_TYPE_PAGE_SIZE = 6;
+/** How many types of the priority list go under "most used". */
+export const QUESTION_TYPE_POPULAR_COUNT = 6;
 
 const priorityOf = (type: TheoryItemType): number => {
   const at = QUESTION_TYPE_PRIORITY.indexOf(type);
   return at < 0 ? QUESTION_TYPE_PRIORITY.length : at;
 };
 
+const ARROW_STEP: Readonly<Record<string, number>> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+};
+
 /**
- * Picks the type of a question (HU122): one row per type, with its icon, its name and a short
- * description. The most used types are on the first page and the rest on the second, and the
- * parent shows the pager; the rows of a page share the whole height, so nothing is left empty
- * below them. The chosen type stays marked while the professor writes it.
+ * Picks the type of a question (HU122): one radio per type, all of them in one scrolling list,
+ * "most used" first. Expanded, each row has its icon, name and a line of description; collapsed
+ * (the rail), only the icon stays and the kit tooltip gives the name. The chosen type stays
+ * checked while the professor writes it; the arrow keys move and pick within the group.
  */
 @Component({
   selector: 'app-question-type-picker',
-  imports: [QuestionTypeIconComponent],
+  imports: [GenericTooltip, GenericTooltipContent, QuestionTypeIconComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.collapsed]': 'collapsed()' },
   template: `
-    <div class="type-list" role="group" [attr.aria-label]="label()">
-      @for (choice of shown(); track choice.type) {
-        <!-- Plain buttons with aria-pressed: a radio group would need the arrow keys and one tab stop. -->
-        <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
-        <button
-          type="button"
-          class="type-row"
-          [class.selected]="choice.type === value()"
-          [attr.aria-pressed]="choice.type === value()"
-          [disabled]="locked() && choice.type !== value()"
-          (click)="picked.emit(choice.type)"
-        >
-          <span class="type-icon" aria-hidden="true">
-            <app-question-type-icon [type]="choice.type" [size]="26" />
-          </span>
-          <span class="type-text">
-            <span class="type-title">{{ choice.title }}</span>
-            <span class="type-description">{{ choice.description }}</span>
-          </span>
-        </button>
+    <div
+      class="type-list"
+      role="radiogroup"
+      [attr.aria-label]="label()"
+      (pointerleave)="tipsArmed.set(true)"
+    >
+      @for (group of groups(); track group.key) {
+        <div class="group" role="presentation">
+          <div class="group-label" role="presentation">{{ group.labelKey | t }}</div>
+          @for (choice of group.choices; track choice.type) {
+            <generic-tooltip
+              class="type-tip"
+              position="left"
+              appearance="surface"
+              [text]="choice.title"
+              [disabled]="!tipsOn()"
+            >
+              <!-- The rail shows the name and, under it, what the type is for. -->
+              <ng-template genericTooltipContent>
+                <span class="tip-title">{{ choice.title }}</span>
+                <span class="tip-description">{{ choice.description }}</span>
+              </ng-template>
+              <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
+              <button
+                type="button"
+                role="radio"
+                class="type-row"
+                [class.selected]="choice.type === value()"
+                [attr.aria-checked]="choice.type === value()"
+                [attr.aria-label]="choice.title"
+                [attr.aria-describedby]="collapsed() ? null : describedBy(choice.type)"
+                [attr.tabindex]="choice.type === tabStop() ? 0 : -1"
+                [disabled]="locked() && choice.type !== value()"
+                (click)="picked.emit(choice.type)"
+                (keydown)="onKeydown($event)"
+              >
+                <span class="type-icon" aria-hidden="true">
+                  <app-question-type-icon [type]="choice.type" [size]="20" />
+                </span>
+                @if (!collapsed()) {
+                  <span class="type-text">
+                    <span class="type-title">{{ choice.title }}</span>
+                    <span class="type-description" [id]="describedBy(choice.type)">
+                      {{ choice.description }}
+                    </span>
+                  </span>
+                }
+              </button>
+            </generic-tooltip>
+          }
+        </div>
       }
     </div>
   `,
   styles: `
+    /* The tooltip of the rail: the name in bold and, under it, one line of what the type is for. */
+    .tip-title {
+      display: block;
+      font-weight: 700;
+    }
+
+    .tip-description {
+      display: block;
+      margin-block-start: 2px;
+      font-weight: 400;
+      color: var(--tpi-text-secondary);
+    }
+
     :host {
       display: flex;
       flex-direction: column;
       min-height: 0;
     }
 
-    /* The rows share the height of the column: none is left empty below the last one. */
+    /* The list scrolls inside the sidebar when it is taller than the window. */
     .type-list {
       flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      overflow-x: hidden;
       overflow-y: auto;
+      padding: 0 var(--space-3) var(--space-4);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-highlight) transparent;
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .group-label {
+      padding: var(--space-3) var(--space-2) var(--space-1);
+      font-size: var(--fs-micro);
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .group:first-child .group-label {
+      padding-top: 0;
+    }
+
+    .type-tip {
+      display: flex;
     }
 
     .type-row {
-      flex: 1 1 0;
-      min-height: 64px;
+      flex: 1;
+      min-width: 0;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: var(--space-3);
-      padding: 0 var(--space-4);
-      border: var(--border-width) solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface-alt);
-      color: var(--text-primary);
+      padding: var(--space-2) var(--space-3);
+      border: var(--border-width) solid transparent;
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: var(--text-secondary);
       font: inherit;
       text-align: left;
       cursor: pointer;
       transition:
-        border-color var(--duration-fast),
-        background var(--duration-fast);
+        background var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out);
     }
 
     .type-row:disabled {
@@ -120,133 +202,171 @@ const priorityOf = (type: TheoryItemType): number => {
     }
 
     .type-row:hover:not(:disabled) {
-      border-color: var(--border-highlight);
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
     }
 
-    /* The type being written: a strong border and the accent behind its icon. */
+    /* The type being written: a full border and a surface, never a colored edge. */
     .type-row.selected {
-      border: 2px solid var(--accent-secondary);
       background: var(--bg-surface);
-    }
-
-    .type-row.selected .type-icon {
-      background: var(--accent-secondary);
-      color: var(--on-accent-secondary);
-    }
-
-    /*
-     * Arcade: each type is a key of a calculator. It stands on its edge, rises a little under
-     * the pointer and sinks when pressed; the chosen one stays pressed while it is written.
-     */
-    :host-context(html:not([data-appearance='sober'])) .type-list {
-      gap: 16px;
-      padding: 6px 0 10px;
-    }
-
-    :host-context(html:not([data-appearance='sober'])) .type-row {
-      transform: translateY(-4px);
-      box-shadow:
-        0 8px 0 var(--tpi-border),
-        0 10px 0 var(--bg-app);
-      transition:
-        transform 90ms ease-out,
-        box-shadow 90ms ease-out,
-        border-color var(--duration-fast);
-    }
-
-    :host-context(html:not([data-appearance='sober'])) .type-row:hover:not(:disabled) {
-      transform: translateY(-6px);
-      box-shadow:
-        0 10px 0 var(--tpi-border),
-        0 12px 0 var(--bg-app);
-    }
-
-    :host-context(html:not([data-appearance='sober'])) .type-row:active,
-    :host-context(html:not([data-appearance='sober'])) .type-row.selected {
-      transform: translateY(4px);
-      box-shadow:
-        0 2px 0 var(--accent-secondary-fill),
-        inset 0 4px 0 var(--bg-app);
-    }
-
-    :host-context(html:not([data-appearance='sober'])) .type-row.selected {
-      border: 2px solid var(--accent-secondary);
-      background: var(--bg-surface-alt);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .type-row,
-      :host-context(html:not([data-appearance='sober'])) .type-row {
-        transition: none;
-      }
+      border-color: var(--border-highlight);
+      color: var(--text-primary);
     }
 
     .type-row:focus-visible {
-      outline: 2px solid var(--border-highlight);
-      outline-offset: 2px;
+      outline: var(--focus-ring-width) solid var(--focus-ring-color);
+      outline-offset: var(--focus-ring-offset);
     }
 
     .type-icon {
       flex: none;
       display: inline-grid;
       place-items: center;
-      width: 48px;
-      height: 48px;
-      border-radius: var(--radius-control);
-      background: var(--bg-surface);
-      color: var(--accent-secondary);
+      width: 24px;
+      height: 24px;
+      color: var(--text-muted);
+    }
+
+    .type-row.selected .type-icon {
+      color: var(--accent-primary-text);
     }
 
     .type-text {
       display: flex;
       flex-direction: column;
-      gap: var(--space-1);
       min-width: 0;
     }
 
     .type-title {
-      font-size: var(--fs-lead);
+      font-size: var(--fs-ui);
       font-weight: 600;
     }
 
     .type-description {
-      font-size: var(--fs-ui);
+      font-size: var(--fs-small);
+      font-weight: 400;
       line-height: 1.35;
-      color: var(--text-secondary);
+      color: var(--text-muted);
+    }
+
+    /* The rail: icon-only 44px targets, and the group label turns into a thin divider. */
+    :host(.collapsed) .type-list {
+      align-items: center;
+      padding-inline: var(--space-2);
+    }
+
+    :host(.collapsed) .group {
+      align-items: center;
+    }
+
+    :host(.collapsed) .group-label {
+      width: 24px;
+      margin: var(--space-2) var(--space-1);
+      padding: 0;
+      border-top: var(--border-width) solid var(--border-subtle);
+      font-size: 0;
+    }
+
+    :host(.collapsed) .group:first-child .group-label {
+      display: none;
+    }
+
+    :host(.collapsed) .type-row {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      justify-content: center;
+      align-items: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .type-row {
+        transition: none;
+      }
     }
   `,
 })
 export class QuestionTypePickerComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly uid = nextPickerId++;
+
   readonly choices = input.required<readonly QuestionTypeChoice[]>();
-  /** The type being written, marked in the list. */
+  /** The type being written, checked in the list. */
   readonly value = input<TheoryItemType | null>(null);
   readonly label = input('');
   /** An existing question keeps its type: the others show but cannot be picked. */
   readonly locked = input(false);
+  /** The rail: icons only, the name comes from the tooltip. */
+  readonly collapsed = input(false);
   readonly picked = output<TheoryItemType>();
-
-  /** Zero-based page, two-way with the pager the parent shows. */
-  readonly page = model(0);
 
   readonly ordered = computed(() =>
     [...this.choices()].sort((a, b) => priorityOf(a.type) - priorityOf(b.type)),
   );
 
-  readonly shown = computed(() =>
-    this.ordered().slice(
-      this.page() * QUESTION_TYPE_PAGE_SIZE,
-      (this.page() + 1) * QUESTION_TYPE_PAGE_SIZE,
-    ),
+  /** "Most used" and "other types"; a group with no type is left out. */
+  readonly groups = computed(() =>
+    [
+      {
+        key: 'popular',
+        labelKey: 'theoryForm.workspace.popular',
+        choices: this.ordered().slice(0, QUESTION_TYPE_POPULAR_COUNT),
+      },
+      {
+        key: 'others',
+        labelKey: 'theoryForm.workspace.others',
+        choices: this.ordered().slice(QUESTION_TYPE_POPULAR_COUNT),
+      },
+    ].filter(group => group.choices.length > 0),
   );
 
-  constructor() {
-    // A type chosen from elsewhere (an edit, a change of type) shows the page it is on.
-    effect(() => {
-      const value = this.value();
-      const at = this.ordered().findIndex(choice => choice.type === value);
-      if (at >= 0) {
-        this.page.set(Math.floor(at / QUESTION_TYPE_PAGE_SIZE));
-      }
-    });
+  /** The id of the description of a type, unique per picker, for `aria-describedby`. */
+  protected describedBy(type: TheoryItemType): string {
+    return `question-type-desc-${this.uid}-${type}`;
+  }
+
+  /**
+   * Workaround: whether the rail may show its tooltips. The kit `GenericTooltip` keeps the position
+   * where it opened and does not follow its origin during a layout animation, so folding the panel
+   * under the pointer would open the tooltip of the row just clicked while the panel is still
+   * shrinking, at a place the row has left. After folding they wait until the pointer leaves the
+   * list or the keyboard is used; a rail that opens already folded shows them.
+   * TODO(ui-kit): drop when GenericTooltip repositions on layout changes.
+   */
+  protected readonly tipsArmed = linkedSignal<boolean, boolean>({
+    source: this.collapsed,
+    computation: (collapsed, previous) => !collapsed || previous === undefined,
+  });
+
+  /**
+   * Tooltips show on the rail once armed. Both signals are read every time: reading `tipsArmed`
+   * only while folded would compute it for the first time at the fold and take it for a rail that
+   * opened folded.
+   */
+  protected readonly tipsOn = computed(() => {
+    const armed = this.tipsArmed();
+    return this.collapsed() && armed;
+  });
+
+  /** The one radio in the tab order: the checked one, or the first when none is. */
+  readonly tabStop = computed(() => {
+    const value = this.value();
+    return this.ordered().some(choice => choice.type === value) ? value : this.ordered()[0]?.type;
+  });
+
+  /** Arrow keys move to the next enabled radio, wrapping around, and pick it. */
+  onKeydown(event: KeyboardEvent): void {
+    this.tipsArmed.set(true);
+    const step = ARROW_STEP[event.key];
+    if (!step) return;
+    const radios = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+    );
+    const at = radios.indexOf(event.target as HTMLButtonElement);
+    if (at < 0 || radios.length < 2) return;
+    event.preventDefault();
+    const next = radios[(at + step + radios.length) % radios.length];
+    next.focus();
+    next.click();
   }
 }

@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http';
 
 import {
   ComposeContentRequest,
+  DrawRule,
   ComposeQuestionRequest,
   ComposedContent,
   ChallengeHistoryEntry,
@@ -51,6 +52,8 @@ export class ContentCatalogService {
    * @param levelKind the shape of the arcade level (HU74)
    * @param shuffleQuestions whether each attempt draws its own question order (HU100)
    * @param courseCohortId HU51: the course cohort of the authoring context, if any
+   * @param drawRules question pool: the rules of a quiz where each student gets some of its questions
+   * @param showCorrection whether the student sees the correction when finished
    * @returns the created content
    */
   compose(
@@ -61,6 +64,8 @@ export class ContentCatalogService {
     levelKind: LevelKind = 'WALKWAY',
     shuffleQuestions = false,
     courseCohortId?: string,
+    drawRules?: readonly DrawRule[],
+    showCorrection = true,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
@@ -69,8 +74,11 @@ export class ContentCatalogService {
       navigation,
       levelKind,
       shuffleQuestions,
+      showCorrection,
       // HU51: the course the challenge is published in; the backend validates it with Cursos.
       ...(courseCohortId ? { courseCohortId } : {}),
+      // Question pool: absent keeps every question fixed, as before.
+      ...(drawRules?.length ? { drawRules: [...drawRules] } : {}),
     };
     // The composer shows every composition failure on the page (HU51 adds the course ones).
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
@@ -119,10 +127,15 @@ export class ContentCatalogService {
     });
   }
 
-  restore(challengeId: string, contentId: string): Observable<ComposedContent> {
+  /**
+   * Restores a version of the quiz.
+   * @param historyId the history entry being restored; CREATE and EDIT_POINTS entries share a content,
+   * so the back restores the points of this entry's own snapshot
+   */
+  restore(challengeId: string, contentId: string, historyId: number): Observable<ComposedContent> {
     return this.httpService.post<ComposedContent>(
       `${contentByChallengeEndpoint(challengeId)}/restore`,
-      { contentId },
+      { contentId, history_id: historyId },
       { context: inlineErrors() },
     );
   }

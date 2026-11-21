@@ -54,7 +54,16 @@ describe('OfferPurchaseComponent', () => {
     );
   });
 
-  it('emits cancelled from the quiet Cancelar button', () => {
+  it('draws Cancelar as a ghost button, as the standard asks of a secondary action', () => {
+    const cancel = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-quiet')).toBe(false);
+  });
+
+  it('emits cancelled from the Cancelar button', () => {
     let cancelled = 0;
     fixture.componentInstance.cancelled.subscribe(() => (cancelled += 1));
 

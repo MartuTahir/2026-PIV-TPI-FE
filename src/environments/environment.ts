@@ -2,6 +2,9 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
+  // Off until the endpoints are deployed; `npm run dev:help-mock` turns it on against `npm run mock:auth`.
+  helpFromManual: false,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
@@ -12,10 +15,24 @@ export const environment = {
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
   gradingPlanEnabled: false,
-  // Step editor of course chests (US-14145). It cannot save until Taiga #14156, so it only opens here,
-  // with `?wizard=true` on the create or edit page.
-  chestStepEditorEnabled: true,
+  // Coins prizes in chests (DEC-035 H6): the professor's form offers them. Turn it on together with
+  // tpi-market `market.chests.coin-prizes.enabled`; with that one off the backend answers 400.
+  chestCoinPrizesEnabled: true,
+  // XP prizes in chests (DEC-033): the professor's editor offers them. Turn it on together with
+  // tpi-market `market.chests.xp-prizes.enabled`; with that one off the backend answers 400.
+  chestXpPrizesEnabled: true,
+  // Mock AI credits template in the publish form while tpi-market keeps `market.ai-credits.enabled`
+  // off: the professor can walk the form, nothing is saved. Remove it when that flag is turned on.
+  aiCreditsMockEnabled: true,
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: true,
+  // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
+  // sends them in an order that does not tell when each one was written (tpi-course#287).
+  surveyCommentsEnabled: true,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
 };

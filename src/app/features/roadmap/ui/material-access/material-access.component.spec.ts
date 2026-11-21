@@ -145,14 +145,94 @@ describe('MaterialAccessComponent', () => {
     expect(root.querySelector('a[download]')?.textContent).toContain('Descargar material');
   });
 
-  it('opens a LINK in a new tab', async () => {
+  it('opens a linked external resource from Courses when the node has no signed URL', async () => {
+    const linkUrl = 'https://angular.dev/overview';
     const { fixture, root } = setup(
-      { ...PUBLISHED, type: 'LINK' },
-      { ...BASE_CONTENT, type: 'LINK', externalUrl: PUBLISHED.accessUrl ?? null },
+      { contentId: 'c-1', status: 'published' },
+      { ...BASE_CONTENT, type: 'LINK', title: 'Lectura QA', externalUrl: linkUrl },
     );
     await settle(fixture);
     expect(viewButton(root)).toBeNull();
-    expect(root.querySelector('a[target="_blank"]')?.textContent).toContain('Abrir material');
+    const link = root.querySelector<HTMLAnchorElement>('a[target="_blank"]');
+    expect(link?.textContent).toContain('Abrir material');
+    expect(link?.href).toBe(linkUrl);
+    expect(root.textContent).toContain('Lectura QA');
+    expect(root.textContent).toContain('Enlace');
+  });
+
+  it('labels and previews an external video in the viewer', async () => {
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const video: CourseContent = {
+      ...BASE_CONTENT,
+      type: 'VIDEO_EXTERNAL',
+      title: 'Clase de prueba',
+      externalUrl: videoUrl,
+      fileName: null,
+      contentType: null,
+    };
+    const { fixture, root } = setup(
+      { contentId: 'c-1', status: 'published', title: video.title, type: video.type },
+      video,
+    );
+
+    await settle(fixture);
+    expect(root.textContent).toContain('Video');
+    expect(viewButton(root)).not.toBeNull();
+    expect(root.querySelector('.material-actions a[target="_blank"]')?.getAttribute('href')).toBe(
+      videoUrl,
+    );
+
+    clickView(root);
+    await settle(fixture);
+
+    const player = document.querySelector<HTMLIFrameElement>(
+      'app-content-preview iframe.viewer-video',
+    );
+    expect(player?.getAttribute('title')).toBe('Clase de prueba');
+    expect(player?.getAttribute('src')).toContain(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
+    expect(loadPreview).not.toHaveBeenCalled();
+  });
+
+  it('does not expose the external URL of a private GitHub repository as a fallback', () => {
+    const privateUrl = 'https://github.com/course/private-repository';
+    const { root } = setup(
+      { contentId: 'c-1', status: 'published' },
+      {
+        ...BASE_CONTENT,
+        type: 'GITHUB_REPO',
+        externalUrl: privateUrl,
+        repository: {
+          owner: 'course',
+          name: 'private-repository',
+          ref: 'main',
+          commitSha: 'abc123',
+          description: null,
+          treeTruncated: false,
+          visibility: 'PRIVATE',
+        },
+      },
+    );
+
+    expect(root.querySelector('a')).toBeNull();
+    expect(root.textContent).toContain('no disponible por ahora');
+  });
+
+  it('opens a YouTube VIDEO_EXTERNAL in the embedded player', async () => {
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const { fixture, root } = setup(
+      { ...PUBLISHED, type: 'VIDEO_EXTERNAL', accessUrl: videoUrl },
+      { ...BASE_CONTENT, type: 'VIDEO_EXTERNAL', externalUrl: videoUrl },
+    );
+    await settle(fixture);
+    expect(root.querySelector('generic-badge')?.textContent).toContain('Video');
+    clickView(root);
+    await settle(fixture);
+    expect(document.querySelector('app-content-preview iframe')?.getAttribute('src')).toContain(
+      'youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
+    expect(root.querySelector('a[target="_blank"]')).not.toBeNull();
   });
 
   it('falls back to the URL extension when Courses metadata is unavailable', async () => {

@@ -18,6 +18,7 @@ import type { Observable } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
@@ -32,12 +33,14 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
-import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { bellNotices } from '../../data-access/bell-notices';
 import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
@@ -69,7 +72,7 @@ import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-dr
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Items per page, as agreed for this screen. */
-export const HISTORY_PAGE_SIZE = 10;
+export const HISTORY_PAGE_SIZE = PAGE_SIZE.list;
 
 /** Tabs of the page: the history, the channel settings and the invitation centre. */
 export type NotificationsTab = 'history' | 'channels' | 'invitations';
@@ -97,6 +100,7 @@ const TABS_ID_PREFIX = 'notifications';
     AnnouncePaginationDirective,
     ErrorStateComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
@@ -128,6 +132,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
   private readonly tabsRef = viewChild(GenericTabs);
   /** The channels tab, while it is open: its matrix keeps changes until they are saved. */
@@ -145,10 +150,11 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
   protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
+  /** Invitaciones a grupos externos desactivadas para priorizar notificaciones 1:1. */
+  protected readonly hasInvitations = computed(() => false);
 
   /** Pending invitations of a student, for the list and the count on the tab. */
-  readonly invitations = this.invitationsApi.pending(this.isStudent);
+  readonly invitations = this.invitationsApi.pending(this.hasInvitations);
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>
@@ -161,7 +167,8 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** This page's own view of the history. */
   readonly feed = this.service.createFeed();
-  protected readonly pageSize = HISTORY_PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(HISTORY_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly placeholders = [0, 1, 2, 3];
   /** Moment the relative times are counted from; refreshed with every page load. */
   protected readonly now = signal(new Date());
@@ -209,23 +216,26 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.feed.isLoading() ? null : this.feed.total(),
   );
 
-  /** Chat notices are listed only when this role can open them in the panel. */
-  protected readonly visibleItems = computed(() => {
-    const items = this.feed.items();
-    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
-  });
+  /**
+   * Chat messages and mentions are on the chat button, never here. Requests and invitations are
+   * listed only when this role can open them in the panel.
+   */
+  protected readonly visibleItems = computed(() =>
+    bellNotices(this.feed.items(), this.chatPanel.available()),
+  );
 
   /** The page of notices split by calendar day, newest first. */
   protected readonly dayGroups = computed(() =>
-    groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
+    groupByDay(this.visibleItems(), this.now(), this.i18n.locale(), this.format),
   );
 
   constructor() {
     effect(() => {
       const { filters, page } = this.state();
+      const size = this.pageSize();
       untracked(() => {
         this.now.set(new Date());
-        this.feed.showPage(filters, page, HISTORY_PAGE_SIZE);
+        this.feed.showPage(filters, page, size);
       });
     });
     effect(() => {
@@ -274,8 +284,14 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.listHeading()?.nativeElement.focus();
   }
 
+  /** A new size always goes back to the first page. */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.setPage(0);
+  }
+
   reload(): void {
-    this.feed.showPage(this.filters(), this.page(), HISTORY_PAGE_SIZE);
+    this.feed.showPage(this.filters(), this.page(), this.pageSize());
   }
 
   /**

@@ -1,7 +1,7 @@
 import { CohortModality } from './course-cohort.models';
 
 /** Maximum length accepted by the backend for the cohort display name. */
-export const DISPLAY_NAME_MAX_LENGTH = 100;
+export const DISPLAY_NAME_MAX_LENGTH = 50;
 
 /** Maximum length of the short description, shared by Course Bases and cohorts. */
 export const SHORT_DESCRIPTION_MAX_LENGTH = 150;
@@ -12,7 +12,37 @@ export const LONG_DESCRIPTION_MAX_LENGTH = 1500;
 /** Maximum length accepted by the backend for the classroom. */
 export const CLASSROOM_MAX_LENGTH = 200;
 
-/** Highest student limit accepted by the backend for a cohort. */
+/** Maximum length accepted for the tags string of a cohort. */
+export const COHORT_TAGS_MAX_LENGTH = 100;
+
+/** Maximum length allowed for a single individual tag in a cohort. */
+export const SINGLE_TAG_MAX_LENGTH = 50;
+
+/**
+ * Validates a comma-separated list of cohort tags.
+ * Returns an error message if invalid, or an empty string if valid.
+ */
+export function validateCohortTags(
+  rawTags: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const raw = rawTags.trim();
+  if (raw.length > COHORT_TAGS_MAX_LENGTH) {
+    return t('courses.settingsForm.errors.maxLength', { max: COHORT_TAGS_MAX_LENGTH });
+  }
+  const items = raw
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(Boolean);
+  return items.some(tag => tag.length > SINGLE_TAG_MAX_LENGTH)
+    ? t('courses.settingsForm.errors.maxLength', { max: SINGLE_TAG_MAX_LENGTH })
+    : '';
+}
+
+/**
+ * Highest student limit tpi-course accepts for a cohort (`CohortSettingsValidator`). The settings
+ * form, the cohort modal and the course import all read it from here.
+ */
 export const MAX_STUDENTS_LIMIT = 350;
 
 /**
@@ -37,6 +67,20 @@ export const MIN_REGISTRATION_ALERT_DAYS = 1;
 /** Highest alert delay a cohort may configure. */
 export const MAX_REGISTRATION_ALERT_DAYS = 60;
 
+/** Days of the week a cohort can hold classes, in week order, as tpi-course stores them. */
+export const CLASS_DAYS = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+] as const;
+
+/** One day of the week of `settings.classDays` (ISO name, upper case). */
+export type ClassDay = (typeof CLASS_DAYS)[number];
+
 /** General external link configured for a course (e.g. Discord, Drive, WhatsApp). */
 export interface CourseGeneralLink {
   id: string;
@@ -58,6 +102,8 @@ export interface CohortSettings {
   modality: CohortModality | '';
   startTime: string;
   endTime: string;
+  /** Days of the week with class, in week order. Empty when the cohort has none loaded. */
+  classDays: ClassDay[];
   classroom: string;
   enrollmentStartDate: string;
   enrollmentDeadline: string;
@@ -95,6 +141,8 @@ export interface UpdateCohortConfigurationRequest {
    * authorizes authoring only when this and `aiEnabled` are both explicitly true.
    */
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is available to the cohort. Omit it to keep the stored value. */
+  casinoEnabled?: boolean;
   settings?: CohortSettingsChanges;
 }
 
@@ -104,18 +152,17 @@ export interface CohortColorOption {
   label: string;
 }
 
-/** Color palette offered in the configuration form; the empty value means no color. Labels are i18n keys. */
+/** The ui-kit categories (`--category-1..8`), offered in the configuration form; the empty value means no color. Labels are i18n keys. */
 export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
   { value: '', label: 'courses.options.color.none' },
-  { value: '#3A86FF', label: 'courses.options.color.blue' },
-  { value: '#2A9D8F', label: 'courses.options.color.teal' },
-  { value: '#43AA8B', label: 'courses.options.color.green' },
-  { value: '#E9C46A', label: 'courses.options.color.yellow' },
-  { value: '#F4A261', label: 'courses.options.color.orange' },
-  { value: '#E76F51', label: 'courses.options.color.coral' },
-  { value: '#9B5DE5', label: 'courses.options.color.violet' },
-  { value: '#F15BB5', label: 'courses.options.color.pink' },
-  { value: '#6C757D', label: 'courses.options.color.gray' },
+  { value: '#38bdf8', label: 'courses.options.color.blue' },
+  { value: '#f472b6', label: 'courses.options.color.pink' },
+  { value: '#a3e635', label: 'courses.options.color.green' },
+  { value: '#f97316', label: 'courses.options.color.orange' },
+  { value: '#a78bfa', label: 'courses.options.color.violet' },
+  { value: '#fbbf24', label: 'courses.options.color.yellow' },
+  { value: '#2dd4bf', label: 'courses.options.color.teal' },
+  { value: '#c084fc', label: 'courses.options.color.purple' },
 ];
 
 /** Modalities offered in the configuration form; the empty value means not defined. Labels are i18n keys. */
@@ -157,6 +204,12 @@ export function readCohortSettings(
       .map(t => t.trim())
       .filter(Boolean);
   }
+  const rawClassDays = settings?.['classDays'];
+  const storedClassDays = Array.isArray(rawClassDays)
+    ? rawClassDays.map(day => String(day).trim().toUpperCase())
+    : [];
+  // Week order, whatever order was stored; anything that is not a day of the week is ignored.
+  const classDays = CLASS_DAYS.filter(day => storedClassDays.includes(day));
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   const integerOrNull = (
@@ -202,6 +255,7 @@ export function readCohortSettings(
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
     startTime: text('startTime'),
     endTime: text('endTime'),
+    classDays,
     classroom: text('classroom'),
     enrollmentStartDate: text('enrollmentStartDate'),
     enrollmentDeadline: text('enrollmentDeadline'),

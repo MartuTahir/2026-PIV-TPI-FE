@@ -1,9 +1,20 @@
-import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 
 import { Observable, finalize, of, shareReplay } from 'rxjs';
 
 import { HttpGenericService } from '../http/http-generic.service';
 import { API } from '../config/api.config';
+import { REQUEST_SESSION_NAMESPACE } from '../interceptors/auth-context.tokens';
 import { TokenStoreService } from './token-store.service';
 
 export type CapabilityLoadState = 'loading' | 'ready' | 'error';
@@ -90,21 +101,43 @@ export class UserCapabilitiesService {
     };
   });
 
+  // The guards read a failed snapshot as a denial and redirect without a word, and `can()` hides
+  // what it guards. error-toast-exempt: the global toast is the one notice of that failure.
   private readonly resource = this.http.resource<UserCapabilities>(
     () => {
       this.refreshGeneration();
-      return this.requestedIdentity() ? API.meCapabilities : undefined;
+      const identity = this.requestedIdentity();
+      // Session restoration can finish while the router still shows the other namespace.
+      return identity
+        ? {
+            url: API.meCapabilities,
+            context: new HttpContext().set(
+              REQUEST_SESSION_NAMESPACE,
+              identity.organizationId === null ? 'platform' : 'organization',
+            ),
+          }
+        : undefined;
     },
     { parse: parseUserCapabilities },
   );
 
-  private readonly currentValue = computed<UserCapabilities | null>(() => {
-    const identity = this.identity();
-    if (!identity || this.resource.status() !== 'resolved') return null;
-    const value = this.resource.value();
-    return value?.userId === identity.userId && value.organizationId === identity.organizationId
-      ? value
-      : null;
+  private readonly currentValue = linkedSignal<SessionIdentity | null, UserCapabilities | null>({
+    source: () => this.identity(),
+    computation: (identity, previous) => {
+      if (!identity) return null;
+      const matches = (value: UserCapabilities | null | undefined): value is UserCapabilities =>
+        value?.userId === identity.userId && value.organizationId === identity.organizationId;
+      if (this.resource.hasValue()) {
+        const value = this.resource.value();
+        return matches(value) ? value : null;
+      }
+      // Keep the snapshot only while a request is in flight; a failed or idle resource must
+      // not keep granting permissions that the server may have revoked.
+      const status = this.resource.status();
+      return (status === 'loading' || status === 'reloading') && matches(previous?.value)
+        ? previous.value
+        : null;
+    },
   });
 
   readonly state = computed<CapabilityLoadState>(() => {

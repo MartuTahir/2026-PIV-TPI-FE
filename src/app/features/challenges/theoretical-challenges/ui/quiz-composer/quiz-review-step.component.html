@@ -18,6 +18,10 @@
       <dd>{{ randomOrderLabel() }}</dd>
     </div>
     <div>
+      <dt>{{ 'myQuiz.mode.showCorrectionReview' | t }}</dt>
+      <dd>{{ showCorrectionLabel() }}</dd>
+    </div>
+    <div>
       <dt>{{ 'myQuiz.composer.review.questions' | t }}</dt>
       <dd>{{ rows().length }}</dd>
     </div>
@@ -62,7 +66,7 @@
           @if (details().get(row.key); as detail) {
             <div class="review-detail">
               @if (detail.loading) {
-                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
               } @else if (detail.error) {
                 <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
                 <generic-button variant="ghost" size="sm" (click)="retryDetail.emit(row.key)">

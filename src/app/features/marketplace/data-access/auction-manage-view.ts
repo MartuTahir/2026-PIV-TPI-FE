@@ -1,9 +1,11 @@
 import type { GenericMenuItem, ItemKind } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { ItemType } from './catalog-manage.models';
 import {
+  AuctionDetail,
   AuctionListItem,
   AuctionLot,
   AuctionResponse,
@@ -81,6 +83,8 @@ export function auctionItemKind(type: ItemType | undefined): ItemKind {
       return 'coins-boost';
     case 'LIFE':
       return 'heart';
+    case 'AI_CREDITS':
+      return 'ai-token';
     default:
       return 'chest';
   }
@@ -118,14 +122,6 @@ export function partsFromMinutes(minutes: number): { days: number; hours: number
   return { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) };
 }
 
-/** Joins typed days and hours into minutes; `null` when both are empty or either is not a whole number. */
-export function minutesFromParts(days: string, hours: string): number | null {
-  const parts = [days.trim(), hours.trim()];
-  if (parts.every(part => part === '')) return null;
-  if (parts.some(part => part !== '' && !/^\d+$/.test(part))) return null;
-  return Number(parts[0] || 0) * 1440 + Number(parts[1] || 0) * 60;
-}
-
 /**
  * One line with the mechanics of a lot, e.g. "Cargas: 2 · Solo teóricos" or
  * "x1,5 · Por tiempo: 120 min". Empty when the lot carries no configuration.
@@ -142,9 +138,22 @@ export function auctionLotSummary(
     if (config.charges != null) {
       parts.push(i18n.t('marketplace.professor.auctions.lot.charges', { n: config.charges }));
     }
-    if (config.applicableChallenges) {
+    parts.push(...scopeParts(i18n, config));
+    return parts.join(' · ');
+  }
+  if (lot?.itemType === 'AI_CREDITS') {
+    return config.creditsQuantity == null
+      ? ''
+      : i18n.t('marketplace.professor.auctions.lot.aiCredits', {
+          n: number.format(config.creditsQuantity),
+        });
+  }
+  if (lot?.itemType === 'LIFE') {
+    if (config.livesGranted != null) {
       parts.push(
-        i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
+        config.livesGranted === 1
+          ? i18n.t('marketplace.effect.livesOne', { n: 1 })
+          : i18n.t('marketplace.effect.livesMany', { n: config.livesGranted }),
       );
     }
     return parts.join(' · ');
@@ -165,22 +174,37 @@ export function auctionLotSummary(
       parts.push(i18n.t('marketplace.professor.auctions.lot.onPassOnly'));
     }
   }
+  parts.push(...scopeParts(i18n, config));
   return parts.join(' · ');
 }
 
+/** Where a shield or boost lot applies and whether it works in exams, as stored. */
+function scopeParts(
+  i18n: I18nPort,
+  config: Pick<NonNullable<AuctionLot['configuration']>, 'applicableChallenges' | 'usableInExams'>,
+): string[] {
+  const parts: string[] = [];
+  if (config.applicableChallenges) {
+    parts.push(i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`));
+  }
+  // A missing flag is shown as nothing, never guessed: it depends on the item and its template.
+  if (config.usableInExams != null) {
+    parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
+  }
+  return parts;
+}
+
 /**
- * `dd/MM/yyyy HH:mm`, in the browser's local time, of a tpi-market date-time. tpi-market sends
+ * A tpi-market date-time with the system settings (SYS-02 zone, SYS-03 pattern). tpi-market sends
  * them in UTC without offset (`2026-10-28T12:00:00` is 09:00 in Argentina; see
  * `parseMarketDateTime`), so showing the digits as they come would be three hours ahead.
  */
-export function formatAuctionDateTime(iso: string | null | undefined): string {
+export function formatAuctionDateTime(
+  iso: string | null | undefined,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = parseMarketDateTime(iso);
-  if (!date) return '';
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+  return date ? format.dateTime(date) : '';
 }
 
 /**
@@ -212,6 +236,7 @@ export function formatAuctionDuration(i18n: I18nPort, minutes: number | null | u
 export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
+  readonly description?: string | null;
   readonly itemKind: ItemKind;
   /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
   readonly itemIcon: ItemIcon;
@@ -237,8 +262,11 @@ export interface AuctionCardView {
   readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
+  /** Whether a student who withdraws may bid again; blind auctions only, empty otherwise. */
+  readonly rebidText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
+  readonly durationMinutes?: number | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
   readonly canOpenNow: boolean;
@@ -260,8 +288,16 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
   return typeLabel || i18n.t('marketplace.professor.auctions.lot.unnamed');
 }
 
-/** Builds the card of one auction; the actions follow its state. */
-export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): AuctionCardView {
+/**
+ * Builds the card of one auction; the actions follow its state.
+ * @param now the present, to tell an auction the staff closed before its planned end
+ */
+export function toAuctionCardView(
+  i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+  auction: AuctionListItem | AuctionDetail,
+  now = Date.now(),
+): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
   const number = new Intl.NumberFormat(i18n.locale());
@@ -272,7 +308,11 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
   const blind = auction.mode === 'BLIND';
   // Staff always receive the best bid; a blind one is only kept back while it can still run.
   const bidHidden = blind && group !== 'ENDED' && group !== 'CANCELLED';
-  const bidShown = !bidHidden && auction.bestBid != null;
+  const closed = auction.status === 'CLOSED';
+  // The list does not carry the best bid of a closed auction; the detail carries its result.
+  const result = 'result' in auction ? auction.result : null;
+  const bidValue = auction.bestBid ?? (closed ? (result?.finalAmount ?? null) : null);
+  const bidShown = !bidHidden && bidValue != null;
   const bidLabel =
     auction.status === 'CLOSED'
       ? t('bid.winning')
@@ -283,20 +323,27 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     ? t('bid.hidden')
     : auction.status === 'MARKED_DESERTED'
       ? t('bid.deserted')
-      : t('bid.none');
+      : closed
+        ? t('bid.closedNoAmount')
+        : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
-      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt) })
+      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt, format) })
       : group === 'DRAFT'
         ? t('notScheduled')
         : group === 'CANCELLED'
           ? t('cancelled')
-          : auction.endsAt
-            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt) })
-            : '';
+          : !auction.endsAt
+            ? ''
+            : // `endsAt` stays the planned end when the staff closes early, and tpi-market does not
+              // send the real closing moment: an end still ahead means it closed before its time.
+              (parseMarketDateTime(auction.endsAt)?.getTime() ?? 0) > now
+              ? t('closedEarly')
+              : t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) });
   return {
     id: auction.id,
     name: auctionLotName(i18n, auction.lot),
+    description: auction.lot?.description ?? null,
     itemKind: auctionItemKind(itemType),
     itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,
@@ -309,7 +356,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
-    bidAmount: bidShown ? (auction.bestBid ?? null) : null,
+    bidAmount: bidShown ? bidValue : null,
     bidHidden,
     bidText,
     baseAmount: auction.baseAmount ?? null,
@@ -322,7 +369,11 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
+    rebidText: blind
+      ? t(auction.allowRebidAfterWithdrawal === true ? 'rebid.allowed' : 'rebid.final')
+      : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
+    durationMinutes: auction.durationMinutes,
     timeText,
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',

@@ -14,6 +14,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import { isSameEmail } from '../../data-access/invitation-session';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
 import { consumeInvitationToken } from '../../data-access/student-invitation-token';
@@ -36,11 +37,6 @@ const KIND_LABEL_KEYS: Readonly<Record<InvitationKind, string>> = {
   EXISTING: 'invitation.page.kind.existingAction',
   RESUME: 'invitation.page.kind.resumeAction',
 };
-
-/** Case- and whitespace-insensitive email comparison. */
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
 
 /**
  * Acceptance screen of the public invitation flow.
@@ -97,11 +93,7 @@ export class InvitationPageComponent {
   protected readonly hasOtherSession = computed(() => {
     const session = this.sessionEmail();
     const invitation = this.peek()?.email;
-    return (
-      session !== null &&
-      invitation !== undefined &&
-      normalizeEmail(session) !== normalizeEmail(invitation)
-    );
+    return session !== null && invitation !== undefined && !isSameEmail(session, invitation);
   });
 
   /**

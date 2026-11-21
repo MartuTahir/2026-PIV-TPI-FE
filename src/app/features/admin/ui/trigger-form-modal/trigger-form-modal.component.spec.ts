@@ -62,7 +62,11 @@ class NotificationTriggerServiceStub {
       }));
     }
     return of({
-      ...payload,
+      triggerId: payload.triggerId,
+      triggerName: payload.triggerName,
+      templateId: payload.templateId,
+      status: 'ACTIVO',
+      channel: 'IN_APP',
       systemRequired: false,
     });
   }
@@ -85,10 +89,10 @@ class NotificationTriggerServiceStub {
     }
     return of({
       triggerId,
-      triggerName: payload.triggerName ?? '',
+      triggerName: '',
       templateId: payload.templateId ?? '',
       status: payload.status ?? 'ACTIVO',
-      channel: payload.channel ?? 'IN_APP',
+      channel: 'IN_APP',
       systemRequired: false,
     });
   }
@@ -187,7 +191,15 @@ describe('TriggerFormModalComponent', () => {
       expect(component.form.controls.modificationReason.hasError('pattern')).toBe(true);
     });
 
-    it('submits valid CREATE form, trims strings, and emits saved output', () => {
+    it('does not offer status or channel, because Notifications creates every trigger ACTIVO on IN_APP', () => {
+      expect(compiled.querySelector('.field-status')).toBeNull();
+      expect(compiled.querySelector('.field-channel')).toBeNull();
+      expect(compiled.querySelector('.create-defaults-hint')?.textContent).toContain(
+        'se crea activo',
+      );
+    });
+
+    it('submits valid CREATE form with the contract fields only, trims strings, and emits saved output', () => {
       let savedEmitted = false;
       component.saved.subscribe(() => (savedEmitted = true));
 
@@ -202,13 +214,12 @@ describe('TriggerFormModalComponent', () => {
 
       component.onSubmit();
 
+      // Notifications reads the audit text as `reason` and ignores status and channel on create.
       expect(serviceStub.createPayload).toEqual({
         triggerId: 'DESAFIO_EXPIRADO',
         triggerName: 'Aviso de vencimiento',
         templateId: 'TPL_EXPIRA',
-        status: 'ACTIVO',
-        channel: 'IN_APP',
-        modificationReason: 'Alta inicial institucional',
+        reason: 'Alta inicial institucional',
       });
       expect(savedEmitted).toBe(true);
     });
@@ -346,7 +357,6 @@ describe('TriggerFormModalComponent', () => {
       let savedEmitted = false;
       component.saved.subscribe(() => (savedEmitted = true));
 
-      component.form.controls.triggerName.setValue('Curso Disponible Editado');
       component.form.controls.templateId.setValue('TPL_CURSO_V2');
       component.form.controls.modificationReason.setValue('Cambio de plantilla para versión 2');
 
@@ -354,13 +364,45 @@ describe('TriggerFormModalComponent', () => {
 
       expect(serviceStub.updateId).toBe('CURSO_PUBLICADO');
       expect(serviceStub.updatePayload).toEqual({
-        triggerName: 'Curso Disponible Editado',
         templateId: 'TPL_CURSO_V2',
         status: 'ACTIVO',
-        channel: 'IN_APP',
-        modificationReason: 'Cambio de plantilla para versión 2',
+        reason: 'Cambio de plantilla para versión 2',
       });
       expect(savedEmitted).toBe(true);
+    });
+
+    it('sends a status change in the PATCH, the only field besides the template that Notifications updates', () => {
+      component.form.controls.status.setValue('INACTIVO');
+      component.form.controls.modificationReason.setValue('Pausa por mantenimiento');
+
+      component.onSubmit();
+
+      expect(serviceStub.updatePayload).toEqual({
+        templateId: 'TPL_CURSO_V1',
+        status: 'INACTIVO',
+        reason: 'Pausa por mantenimiento',
+      });
+    });
+
+    it('locks name and channel, which Notifications never updates, instead of silently dropping them', () => {
+      expect(component.form.controls.triggerName.disabled).toBe(true);
+      expect(compiled.querySelector<HTMLInputElement>('.field-trigger-name input')?.disabled).toBe(
+        true,
+      );
+      expect(compiled.querySelector<HTMLSelectElement>('.field-channel select')?.disabled).toBe(
+        true,
+      );
+      expect(compiled.querySelector('.field-trigger-name')?.textContent).toContain(
+        'El nombre no puede modificarse',
+      );
+    });
+
+    it('enables the name again when the same modal switches back to create', () => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+
+      expect(component.form.controls.triggerName.enabled).toBe(true);
     });
 
     it('emits cancelled output on cancel click', () => {
@@ -471,7 +513,8 @@ describe('TriggerFormModalComponent', () => {
           '.trigger-form input, .trigger-form select, .trigger-form textarea',
         ),
       );
-      expect(controls.length).toBe(6);
+      // id, name, template and reason: create does not ask for status or channel.
+      expect(controls.length).toBe(4);
       expect(controls.every(control => control.required)).toBe(true);
     });
 

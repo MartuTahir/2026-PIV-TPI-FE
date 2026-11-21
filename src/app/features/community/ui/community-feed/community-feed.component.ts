@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
@@ -22,20 +23,23 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
 import { FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
+import { tagTone } from '../tag-tone/tag-tone';
 
 /** Cards shown while the first page loads. */
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
  * The feed of a forum: the Recientes/Populares sort (only in the «Todas» view; the views live in
- * the left column), the active tag, the cards/list toggle, the posts and the pagination. The page
- * projects its search above them (`feedSearch`). Presentational: the
+ * the left column), the active tags (same color as in the post cards), the cards/list toggle, the
+ * posts and the pagination. The page projects its search above them (`feedSearch`). Presentational: the
  * filters arrive as a {@link FeedQuery} and every other change goes out as an output, so the URL
  * stays the only state.
  * Cards is the default view (list-views skill: content to browse).
@@ -45,6 +49,7 @@ const SKELETON_CARDS = [0, 1, 2];
   imports: [
     CommunityPostCardComponent,
     ErrorStateComponent,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -58,6 +63,9 @@ const SKELETON_CARDS = [0, 1, 2];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityFeedComponent {
+  /** Tone of an active tag filter: the same one its chips have in the post cards. */
+  protected readonly tone = tagTone;
+
   readonly cohortId = input.required<string>();
   readonly query = input.required<FeedQuery>();
   readonly cards = input.required<FeedCard[]>();
@@ -89,8 +97,13 @@ export class CommunityFeedComponent {
   readonly deleteRequested = output<string>();
 
   readonly tagSelected = output<string>();
-  readonly tagCleared = output<void>();
+  /** The tag whose «clear» button was pressed. */
+  readonly tagRemoved = output<string>();
   readonly clearFilters = output<void>();
+  /** Whether the full list was opened from «Ver todo», so the person can go back to the news. */
+  readonly canReturnToNews = input(false);
+  /** «Volver a novedades»: back to the discovery sections. */
+  readonly backToNews = output<void>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();
@@ -104,7 +117,10 @@ export class CommunityFeedComponent {
 
   protected readonly skeletons = SKELETON_CARDS;
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   /** Sorts of «Todas». */
   private static readonly SORTS: readonly FeedTab[] = ['recent', 'popular'];
@@ -131,16 +147,13 @@ export class CommunityFeedComponent {
     try {
       const date = new Date(raw);
       if (isNaN(date.getTime())) return null;
-      return new Intl.DateTimeFormat(this.i18n.locale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(date);
+      return this.format.dateTime(date);
     } catch {
       return null;
     }
   });
 
-  protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
+  protected readonly isFiltered = computed(() => !!this.query().q || this.query().tags.length > 0);
 
   protected readonly hasPosts = computed(() => this.cards().length > 0);
 

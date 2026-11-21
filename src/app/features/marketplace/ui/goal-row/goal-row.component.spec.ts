@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { GoalRowComponent } from './goal-row.component';
@@ -64,6 +65,41 @@ describe('GoalRowComponent', () => {
     expect(badges(root)).toEqual(['Abierta', 'Beneficio externo', 'Cuota fija']);
   });
 
+  it('renders reward item benefit with icon, name, summary and description in row', async () => {
+    const root = await render({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    expect(root.querySelector('.goal-benefit-row app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-row .name')?.textContent).toBe('Escudo protector');
+    expect(root.querySelector('.goal-benefit-row .summary')?.textContent).toContain('Cargas: 2');
+    expect(root.querySelector('.goal-benefit-row .description')?.textContent).toBe(
+      'Protege contra fallas',
+    );
+  });
+
+  it('renders external benefit with badge and description in row', async () => {
+    const root = await render({
+      benefitType: 'EXTERNAL',
+      externalBenefit: {
+        title: 'Punto extra en parcial',
+        description: 'Válido para el recuperatorio',
+      },
+    });
+    expect(root.querySelector('.goal-benefit-row app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-row .name')?.textContent).toBe(
+      'Punto extra en parcial',
+    );
+    expect(root.querySelector('.goal-benefit-row .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+  });
+
   it('makes the status stand out as the only solid chip, all of them compact', async () => {
     await render({ closesAt: '2026-11-01T14:00:00' });
 
@@ -109,13 +145,7 @@ describe('GoalRowComponent', () => {
 
   it('shows the progress with grouped thousands, the contributors and the closing date', async () => {
     const root = await render();
-    const closesAt = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const closesAt = TestBed.inject(RegionalFormatService).dateTime('2026-12-01T23:59:59Z');
 
     expect(squash(root.querySelector('.amounts')?.textContent)).toBe('3.750 / 12.500 (30%)');
     expect(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')).toBe('30%');

@@ -132,6 +132,76 @@ export interface InlineAnswerSavedWire {
   readonly saved_at: string;
 }
 
+/** How the items of an inline attempt add up to its grade. */
+export type InlineScoringMode = 'ALL_OR_NOTHING' | 'PROPORTIONAL';
+
+/** A range the student marked as a bug, judged against the answer key. */
+export interface InlineReviewRange extends LineRange {
+  /** Whether the range is exactly one of the bugs of the key. */
+  readonly correct: boolean;
+}
+
+/** A bug of the answer key, as the teacher declared it. */
+export interface InlineReviewBug {
+  readonly id: string;
+  readonly lines: LineRange;
+  readonly description: string | null;
+}
+
+/** A blank with the answer of the student next to the expected one. */
+export interface InlineReviewBlank {
+  readonly blankId: string;
+  /** Number shown in the code placeholder, from 1. */
+  readonly number: number;
+  readonly kind: InlineBlankKind;
+  /** What the student answered; null when the blank was left empty. */
+  readonly answer: string | null;
+  readonly correct: boolean;
+  /** The right answer: an option, or the expected text. */
+  readonly expected: string;
+  /** Other texts accepted for a written answer. */
+  readonly accepted: readonly string[];
+}
+
+/**
+ * Teacher review of an inline attempt: the answer of the student next to the answer key. Only a
+ * teacher of the cohort reads it, since it carries the key.
+ */
+export interface InlineReview {
+  readonly attemptId: string;
+  readonly challengeType: ChallengeType;
+  /** How the items add up to the grade; bug hunting is always all or nothing. */
+  readonly scoringMode: InlineScoringMode;
+  /** Code, with `[[n]]` placeholders for the blanks. */
+  readonly source: string;
+  readonly markedRanges: readonly InlineReviewRange[];
+  readonly bugs: readonly InlineReviewBug[];
+  readonly blanks: readonly InlineReviewBlank[];
+}
+
+/** Wire form of {@link InlineReview}. */
+export interface InlineReviewWire {
+  readonly attempt_id: string;
+  readonly challenge_type: ChallengeType;
+  readonly scoring_mode?: string | null;
+  readonly source: string;
+  readonly marked_ranges?: readonly InlineReviewRange[] | null;
+  readonly bugs?: readonly {
+    id: string;
+    lines: LineRange;
+    description?: string | null;
+  }[];
+  readonly blanks?: readonly {
+    blank_id: string;
+    number: number;
+    kind?: string;
+    answer?: string | null;
+    correct: boolean;
+    expected: string;
+    accepted?: readonly string[] | null;
+  }[];
+}
+
 /** Item id of the verdict that covers every bug range. */
 export const BUGS_ITEM = 'bugs';
 
@@ -204,6 +274,38 @@ export const toInlineResult = (wire: InlineResultWire): InlineResult => ({
     itemId: item.item_id,
     correct: item.correct,
     ...(item.feedback ? { feedback: toSqlItemFeedback(item.feedback) } : {}),
+  })),
+});
+
+/**
+ * Maps the teacher review of an inline attempt from the wire.
+ * @param wire the review as the backend sends it
+ * @returns the review
+ */
+export const toInlineReview = (wire: InlineReviewWire): InlineReview => ({
+  attemptId: wire.attempt_id,
+  challengeType: wire.challenge_type,
+  // Anything but an explicit PROPORTIONAL is all or nothing, as the key's default is.
+  scoringMode: wire.scoring_mode === 'PROPORTIONAL' ? 'PROPORTIONAL' : 'ALL_OR_NOTHING',
+  source: wire.source,
+  markedRanges: (wire.marked_ranges ?? []).map(range => ({
+    from: range.from,
+    to: range.to,
+    correct: range.correct,
+  })),
+  bugs: (wire.bugs ?? []).map(bug => ({
+    id: bug.id,
+    lines: { from: bug.lines.from, to: bug.lines.to },
+    description: bug.description?.trim() ? bug.description.trim() : null,
+  })),
+  blanks: (wire.blanks ?? []).map(blank => ({
+    blankId: blank.blank_id,
+    number: blank.number,
+    kind: blank.kind === 'FREE_TEXT' ? 'FREE_TEXT' : 'OPTIONS',
+    answer: blank.answer?.trim() ? blank.answer : null,
+    correct: blank.correct,
+    expected: blank.expected,
+    accepted: [...(blank.accepted ?? [])],
   })),
 });
 

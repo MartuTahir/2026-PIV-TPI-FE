@@ -1,10 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericCallout } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PASSWORD_MIN_LENGTH } from '../../data-access/account-field-limits';
 import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ChangePasswordFormComponent } from './change-password-form.component';
 
@@ -44,6 +48,7 @@ describe('ChangePasswordFormComponent', () => {
           'auth.changePassword.passwordMismatch': 'Las contraseñas no coinciden.',
           'auth.changePassword.passwordSameAsCurrent':
             'La nueva contraseña tiene que ser distinta de la actual.',
+          'auth.changePassword.passwordHint': 'Mínimo {{ min }} caracteres.',
         }),
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
@@ -55,6 +60,18 @@ describe('ChangePasswordFormComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('names the minimum users-service asks and does not send a shorter password (issue #2288)', () => {
+    expect(root().textContent).toContain(`Mínimo ${PASSWORD_MIN_LENGTH} caracteres.`);
+
+    const short = 'Nueva1'.padEnd(PASSWORD_MIN_LENGTH - 1, 'x');
+    type(0, 'Actual1234567');
+    type(1, short);
+    type(2, short);
+    submit();
+
+    expect(auth.changePassword).not.toHaveBeenCalled();
   });
 
   it('does not send a new password that does not match its confirmation', () => {
@@ -188,5 +205,26 @@ describe('ChangePasswordFormComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { reason: 'password-changed' },
     });
+  });
+
+  function soleCallout(): GenericCallout {
+    const callouts = fixture.debugElement.queryAll(By.directive(GenericCallout));
+    expect(callouts.length).toBe(1);
+    return callouts[0].componentInstance as GenericCallout;
+  }
+
+  it('shows a compact info banner by default, when `forced` is left unset', () => {
+    const callout = soleCallout();
+    expect(callout.tone()).toBe('info');
+    expect(callout.density()).toBe('compact');
+  });
+
+  it('switches the banner to a compact warning when `forced` is set', () => {
+    fixture.componentRef.setInput('forced', true);
+    fixture.detectChanges();
+
+    const callout = soleCallout();
+    expect(callout.tone()).toBe('warning');
+    expect(callout.density()).toBe('compact');
   });
 });

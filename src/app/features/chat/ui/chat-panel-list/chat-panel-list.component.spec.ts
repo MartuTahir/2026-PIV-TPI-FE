@@ -303,6 +303,29 @@ describe('ChatPanelListComponent', () => {
     expect(items().length).toBe(0);
   });
 
+  it('says some courses could not be read while still listing the rest, and emits retry', () => {
+    fixture.componentRef.setInput('status', 'ready');
+    fixture.componentRef.setInput('partial', true);
+    fixture.detectChanges();
+
+    const retry = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+
+    expect(element.textContent).toContain('No pudimos leer algunos cursos');
+    Array.from(element.querySelectorAll<HTMLButtonElement>('.list-partial button'))
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
+
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about missing courses when every one was read', () => {
+    fixture.componentRef.setInput('status', 'ready');
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('No pudimos leer algunos cursos');
+  });
+
   it('shows the error callout and emits retry', () => {
     fixture.componentRef.setInput('status', 'error');
     fixture.detectChanges();

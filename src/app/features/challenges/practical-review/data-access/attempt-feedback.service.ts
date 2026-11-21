@@ -2,11 +2,12 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, expand, map, of, reduce, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { MyAttempt, MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
@@ -26,6 +27,7 @@ import {
 } from './attempt-feedback.models';
 import { attemptsOfChallenge, historyOfChallenge, toNumber } from './attempt-feedback.rules';
 import { AiEvaluation } from './ai-evaluation.models';
+import { AiUsageFeedback } from './ai-usage-feedback.models';
 
 /** Motor's largest page for both listings. */
 const PAGE_SIZE = 48;
@@ -35,6 +37,16 @@ const CACHE_TTL_MS = 30_000;
 const MAX_CACHED_READS = 48;
 
 const encode = (value: string): string => encodeURIComponent(value);
+
+/** Identity of one counted attempt read, shared by its cache and its unavailable answer. */
+const countedAttemptKey = (ref: CountedAttemptRef): string =>
+  `${ref.courseId}:${ref.studentId ?? 'me'}:${ref.nodeId}:${ref.challengeId}`;
+
+/** A 403 or a 404 says this caller cannot read it: another read would answer the same. */
+const isUnavailable = (error: unknown): boolean => {
+  const status = httpStatusOf(error);
+  return status === 403 || status === 404;
+};
 
 /**
  * The review page explains every failure of its reads itself (the review states, the AI
@@ -73,9 +85,15 @@ export class AttemptFeedbackService {
   }
   /** Page-scoped, short-lived snapshots; never persisted or shared between signed-in people. */
   private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
+  /**
+   * Counted attempts this caller may not read (403/404). A denial is an answer, not a transient
+   * failure: asking again on every reload of the page only repeats the same refused request.
+   */
+  private readonly unavailableCounted = new Set<string>();
 
   clearCache(): void {
     this.cache.clear();
+    this.unavailableCounted.clear();
   }
 
   /** Read on demand through Practical; service credentials never reach the browser. */
@@ -85,6 +103,24 @@ export class AttemptFeedbackService {
       return id
         ? {
             url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`,
+            context: quiet(),
+          }
+        : undefined;
+    });
+  }
+
+  /**
+   * The formative feedback on how the student used the AI. Practical answers 404 while the attempt
+   * is open, to another student or when it does not exist; the page then shows nothing.
+   */
+  aiUsageFeedback(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AiUsageFeedback | undefined> {
+    return this.http.resource<AiUsageFeedback>(() => {
+      const id = attemptId();
+      return id
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-usage-feedback`,
             context: quiet(),
           }
         : undefined;
@@ -116,7 +152,7 @@ export class AttemptFeedbackService {
    * correction that set it. 404/403 mean it is not available to this student. Sends the UI
    * language as `Accept-Language`, which Motor forwards to Practical, and reads the language
    * signal inside the request so a language change reads the review again in the new language.
-   * Only a review with its feedback is cached: a hidden, pending or unavailable one may change.
+   * Only a closed review with its feedback is cached: a hidden, pending or unavailable one may change.
    */
   review(attemptId: () => string | undefined): ResourceRef<MotorAttemptReview | undefined> {
     return rxResource({
@@ -135,7 +171,8 @@ export class AttemptFeedbackService {
                 context: quiet(),
               },
             ),
-          value => value.feedbackState === 'AVAILABLE',
+          // A corrected attempt still waiting for its AI-use evaluation closes in place.
+          value => value.feedbackState === 'AVAILABLE' && value.result?.status !== 'SUBMITTED',
         ),
     });
   }
@@ -203,23 +240,36 @@ export class AttemptFeedbackService {
    * Attempt that counts for the roadmap node of the reviewed attempt, by the challenge rule, with
    * the attempts left (Motor). Not read for attempts opened without a node. Only a `COUNTED`
    * answer is cached: a pending or in-progress one changes as soon as the correction lands.
+   * A 403/404 answers that this caller cannot read it, so it is not asked again until the page
+   * clears the cache on an explicit refresh.
    */
   countedAttempt(
     ref: () => CountedAttemptRef | undefined,
   ): ResourceRef<NodeCountedAttempt | undefined> {
     return rxResource({
       params: ref,
-      stream: ({ params }) =>
-        this.remember(
-          `counted:${params.courseId}:${params.studentId ?? 'me'}:${params.nodeId}:${params.challengeId}`,
+      stream: ({ params }) => {
+        const key = countedAttemptKey(params);
+        if (this.unavailableCounted.has(key)) return of(undefined);
+        return this.remember(
+          `counted:${key}`,
           () =>
-            this.http.get<NodeCountedAttempt>(
-              `/engine-challenge/courses/${encode(params.courseId)}/students/` +
-                `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
-                `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
-            ),
+            this.http
+              .get<NodeCountedAttempt>(
+                `/engine-challenge/courses/${encode(params.courseId)}/students/` +
+                  `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
+                  `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+                { context: quiet() },
+              )
+              .pipe(
+                catchError((error: unknown) => {
+                  if (isUnavailable(error)) this.unavailableCounted.add(key);
+                  return throwError(() => error);
+                }),
+              ),
           value => value.state === 'COUNTED',
-        ),
+        );
+      },
     });
   }
 
@@ -341,6 +391,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<MyAttemptsWirePage> =>
       this.http.get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=${index}&size=${PAGE_SIZE}&type=PRACTICAL`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>

@@ -18,12 +18,15 @@ describe('TheoryQuestionAnswerComponent', () => {
       points: number;
       disabled: boolean;
       response: unknown;
+      reveal: unknown;
+      toggleSelected: boolean;
     }>,
   ): {
     fixture: ComponentFixture<TheoryQuestionAnswerComponent>;
     component: TheoryQuestionAnswerComponent;
   } => {
     const fixture = TestBed.createComponent(TheoryQuestionAnswerComponent);
+    fixture.componentRef.setInput('toggleSelected', inputs.toggleSelected ?? false);
     fixture.componentRef.setInput('index', inputs.index ?? 1);
     fixture.componentRef.setInput('statement', inputs.statement ?? 'Sample question');
     fixture.componentRef.setInput('type', inputs.type ?? 'MULTIPLE_CHOICE');
@@ -32,6 +35,9 @@ describe('TheoryQuestionAnswerComponent', () => {
     fixture.componentRef.setInput('disabled', inputs.disabled ?? false);
     if (inputs.response !== undefined) {
       fixture.componentRef.setInput('response', inputs.response);
+    }
+    if (inputs.reveal !== undefined) {
+      fixture.componentRef.setInput('reveal', inputs.reveal);
     }
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance };
@@ -49,6 +55,84 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(el.textContent).not.toContain('```');
   });
 
+  it('hugs its content by default and only stretches when the page asks for it', () => {
+    const { fixture } = render({});
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList).not.toContain('fill-height');
+
+    fixture.componentRef.setInput('fillHeight', true);
+    fixture.detectChanges();
+    expect(host.classList).toContain('fill-height');
+  });
+
+  describe('with the key revealed (the review of the arcade)', () => {
+    it('marks the right option of a single choice and the wrong one the student picked', () => {
+      const { fixture } = render({
+        payload: { options: ['Opt A', 'Opt B'] },
+        response: { selectedIndex: 1 },
+        reveal: { correctIndex: 0 },
+        disabled: true,
+      });
+      const choice = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-multiple-choice',
+      );
+
+      expect(choice).not.toBeNull();
+      expect(choice?.textContent).toContain('Correcta');
+      expect(choice?.textContent).toContain('Incorrecta');
+    });
+
+    it('shows a true or false with the kit choice, marking its right value', () => {
+      const { fixture } = render({
+        type: 'TRUE_FALSE',
+        payload: {},
+        response: { value: false },
+        reveal: { correctValue: true },
+        disabled: true,
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('generic-multiple-choice')).not.toBeNull();
+      expect(el.querySelector('generic-radio-group')).toBeNull();
+    });
+
+    it('ticks the right checkboxes and crosses the wrong one picked', () => {
+      const { fixture } = render({
+        payload: { options: ['Opt A', 'Opt B', 'Opt C'], multipleAnswers: true },
+        response: { selectedIndexes: [1, 2] },
+        reveal: { correctIndexes: [0, 2] },
+        disabled: true,
+      });
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('✓ Opt A');
+      expect(text).toContain('✗ Opt B');
+      expect(text).toContain('✓ Opt C');
+    });
+
+    it('marks the option that equals the result of a calculated choice', () => {
+      const { fixture } = render({
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        payload: { values: { a: 2 }, options: [5, 8, 12] },
+        response: { selectedIndex: 0 },
+        reveal: { expectedValue: 8, options: [5, 8, 12] },
+        disabled: true,
+      });
+      const choice = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-multiple-choice',
+      );
+
+      expect(choice?.textContent).toContain('Correcta');
+    });
+
+    it('leaves the answer plain without a key', () => {
+      const { fixture } = render({ response: { selectedIndex: 1 }, disabled: true });
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).not.toContain('Incorrecta');
+    });
+  });
+
   it('explains an unsupported type without displaying the raw enum or offering an answer control', () => {
     const { fixture } = render({ type: 'FUTURE_INTERNAL_ENUM', payload: {} });
     const el = fixture.nativeElement as HTMLElement;
@@ -60,6 +144,72 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(el.textContent).not.toContain('FUTURE_INTERNAL_ENUM');
     expect(el.querySelector('input, textarea, select')).toBeNull();
   });
+
+  describe('taking an answer back with the keyboard', () => {
+    const clearButton = (el: HTMLElement): HTMLButtonElement | null =>
+      Array.from(el.querySelectorAll('button')).find(button =>
+        (button.textContent ?? '').includes('Quitar respuesta'),
+      ) ?? null;
+
+    it('offers it for an answered single choice and clears the response', () => {
+      const { fixture } = render({
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Uno', 'Dos'], multipleAnswers: false },
+        response: { selectedIndex: 1 },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      clearButton(el)?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.response()).toBeUndefined();
+      expect(clearButton(el)).toBeNull();
+    });
+
+    it('offers it for an answered true/false, but not without an answer, with checkboxes or once disabled', () => {
+      const trueFalse = render({ type: 'TRUE_FALSE', payload: {}, response: { value: true } });
+      expect(clearButton(trueFalse.fixture.nativeElement as HTMLElement)).not.toBeNull();
+
+      const empty = render({ type: 'TRUE_FALSE', payload: {} });
+      expect(clearButton(empty.fixture.nativeElement as HTMLElement)).toBeNull();
+
+      const multiple = render({
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Uno', 'Dos'], multipleAnswers: true },
+        response: { selectedIndexes: [0] },
+      });
+      expect(clearButton(multiple.fixture.nativeElement as HTMLElement)).toBeNull();
+
+      const locked = render({
+        type: 'TRUE_FALSE',
+        payload: {},
+        response: { value: true },
+        disabled: true,
+      });
+      expect(clearButton(locked.fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+  });
+
+  it.each(['MULTIPLE_CHOICE', 'TRUE_FALSE'])(
+    'clears a selected %s with space without adding a clear button in toggle mode',
+    type => {
+      const { fixture } = render({
+        type,
+        payload: { options: ['Uno', 'Dos'] },
+        response: type === 'TRUE_FALSE' ? { value: true } : { selectedIndex: 0 },
+        toggleSelected: true,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      const selected = host.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+      expect(selected).not.toBeNull();
+      expect(host.textContent).not.toContain('Quitar respuesta');
+      selected?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(fixture.componentInstance.response()).toBeUndefined();
+    },
+  );
 
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {
     const { fixture } = render({

@@ -48,7 +48,7 @@ describe('CreditTokenUsageComponent', () => {
     fixture.detectChanges();
     text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('Solicitudes registradas');
-    expect(text).toContain('Del 01/10 al 23/10');
+    expect(text).toContain('Del 01/10/2026 al 23/10/2026');
     expect(text).toContain('Lo que enviaste');
     expect(text).toContain('Lo que respondió la IA');
     expect(text).not.toContain('Total informado');

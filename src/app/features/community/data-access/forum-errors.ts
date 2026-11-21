@@ -1,15 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import type { I18nParams } from '../../../core/i18n';
 import {
   ApiError,
   problemTypeSlug,
   type ProblemDetails,
 } from '../../../core/models/problem-details.model';
-import type { ForumFieldErrors, ForumFieldKey } from './community-forum-form.models';
+import {
+  FORUM_MAX_PER_COHORT,
+  type ForumFieldErrors,
+  type ForumFieldKey,
+} from './community-forum-form.models';
 
 /** How a failed forum create / edit / archive / delete call is explained to the person. */
 export type ForumMutationErrorKind =
-  'validation' | 'read-only' | 'has-posts' | 'forbidden' | 'not-found' | 'unavailable' | 'unknown';
+  | 'validation'
+  | 'read-only'
+  | 'has-posts'
+  | 'limit-reached'
+  | 'forbidden'
+  | 'not-found'
+  | 'unavailable'
+  | 'unknown';
 
 /** A failed forum mutation reduced to i18n keys; the backend text is never exposed. */
 export interface ForumMutationError {
@@ -18,6 +30,8 @@ export interface ForumMutationError {
   fieldErrors: ForumFieldErrors;
   /** Message not tied to a field, or null when the field errors say everything. */
   messageKey: string | null;
+  /** Values the message interpolates, when it has any (the limit of forums, for instance). */
+  messageParams?: I18nParams;
 }
 
 const KEY_PREFIX = 'community.forums.errors';
@@ -26,8 +40,6 @@ const KEY_PREFIX = 'community.forums.errors';
 const FIELD_BY_SERVER_NAME: Readonly<Record<string, ForumFieldKey>> = {
   title: 'title',
   description: 'description',
-  display_order: 'displayOrder',
-  displayOrder: 'displayOrder',
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -95,6 +107,14 @@ export function toForumMutationError(error: unknown): ForumMutationError {
     };
   }
   if (status === 409 && slug === 'community-read-only') return general('read-only', 'readOnly');
+  // Creating a forum in a cohort that already has the most it can hold.
+  if (status === 409 && slug === 'forum-limit-reached') {
+    const max = asRecord(body['params'])['max'];
+    return {
+      ...general('limit-reached', 'limitReached'),
+      messageParams: { max: typeof max === 'number' && max > 0 ? max : FORUM_MAX_PER_COHORT },
+    };
+  }
   // Only deleting a forum answers `conflict`: it still holds posts, so it can only be archived.
   if (status === 409 && slug === 'conflict') return general('has-posts', 'hasPosts');
   if (status === 403) return general('forbidden', 'forbidden');

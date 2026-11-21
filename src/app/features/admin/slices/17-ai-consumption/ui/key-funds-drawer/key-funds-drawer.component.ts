@@ -20,6 +20,8 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { AutoGrowTextareaDirective } from '../../../../../../core/ui/auto-grow-textarea/auto-grow-textarea.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { LlmScope } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
@@ -34,7 +36,13 @@ import {
   describeConsumptionError,
   toConsumptionProblem,
 } from '../../data-access/consumption-error';
-import { formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
+import {
+  compareUsd,
+  formatUsd,
+  isValidUsdAmount,
+  subtractUsd,
+  sumUsd,
+} from '../../data-access/decimal-usd';
 import { IdempotencyKeyTracker } from '../../data-access/idempotency-key';
 
 /** The key whose balance is loaded, and where it lives (that picks the API). */
@@ -58,11 +66,13 @@ const MAX_REASON_LENGTH = 500;
 @Component({
   selector: 'app-key-funds-drawer',
   imports: [
+    AutoGrowTextareaDirective,
     GenericDrawer,
     GenericInput,
     GenericTextarea,
     GenericButton,
     GenericCallout,
+    HelpHintComponent,
     TPipe,
     OverlayFocusDirective,
   ],
@@ -73,7 +83,7 @@ const MAX_REASON_LENGTH = 500;
       side="right"
       size="md"
       [title]="drawerTitle()"
-      [subtitle]="subtitleKey() | t"
+      [subtitle]="subtitleText()"
       [closeLabel]="'admin.aiConsumption.keyFunds.close' | t"
     >
       @if (target(); as key) {
@@ -83,23 +93,17 @@ const MAX_REASON_LENGTH = 500;
             role="region"
             [attr.aria-label]="'admin.aiConsumption.keyFunds.currentSummaryTitle' | t"
           >
-            <p class="summary-line">
-              {{
-                'admin.aiConsumption.keyFunds.currentFunded' | t: { amount: usd(funds.fundedUsd) }
-              }}
-            </p>
-            <p class="summary-line">
-              {{
-                'admin.aiConsumption.keyFunds.currentConsumed'
-                  | t: { amount: usd(funds.consumedUsd) }
-              }}
-            </p>
+            <!--
+              One figure: the balance the action changes. What the action does, and how the
+              balance adds up (loaded and consumed), live in the (i).
+            -->
             <p class="summary-line">
               {{
                 'admin.aiConsumption.keyFunds.currentRemaining'
                   | t: { amount: usd(funds.remainingUsd) }
               }}
             </p>
+            <app-help-hint [title]="drawerTitle()" [steps]="hintSteps()" placement="bottom" />
           </div>
         }
 
@@ -136,17 +140,24 @@ const MAX_REASON_LENGTH = 500;
               [error]="amountError()"
               [disabled]="isSubmitting()"
             />
+            <!-- What the balance will be (or how far it moves) before confirming. -->
+            @if (preview(); as text) {
+              <p class="preview" role="status">{{ text }}</p>
+            }
           </div>
 
           <div class="form-field">
+            <!-- Grows with the text and stops where the 500-character limit stops it. -->
             <generic-textarea
+              appAutoGrow
               [label]="'admin.aiConsumption.keyFunds.reasonLabel' | t"
               [hint]="'admin.aiConsumption.keyFunds.reasonHint' | t"
               [placeholder]="'admin.aiConsumption.keyFunds.reasonPlaceholder' | t"
               [required]="true"
               [showCount]="true"
               [maxLength]="maxReasonLength"
-              [rows]="4"
+              [rows]="3"
+              resize="none"
               [(value)]="reason"
               [error]="reasonError()"
               [disabled]="isSubmitting()"
@@ -210,6 +221,50 @@ export class KeyFundsDrawerComponent {
       ? 'admin.aiConsumption.keyFunds.topUpSubtitle'
       : 'admin.aiConsumption.keyFunds.correctSubtitle',
   );
+  /** The explanation sits in the (i) of the balance block; without a balance it stays as subtitle. */
+  protected readonly subtitleText = computed(() => {
+    this.i18n.lang();
+    return this.target()?.funds ? '' : this.i18n.t(this.subtitleKey());
+  });
+  /** Steps of the (i): what the action does, then how the balance adds up. */
+  protected readonly hintSteps = computed<string[]>(() => {
+    this.i18n.lang();
+    const funds = this.target()?.funds;
+    const steps = [this.i18n.t(this.subtitleKey())];
+    if (funds) {
+      steps.push(
+        `${this.i18n.t('admin.aiConsumption.keyFunds.currentFunded', { amount: this.usd(funds.fundedUsd) })} · ${this.i18n.t('admin.aiConsumption.keyFunds.currentConsumed', { amount: this.usd(funds.consumedUsd) })}`,
+      );
+    }
+    return steps;
+  });
+
+  /**
+   * What the typed amount does to the balance: "Quedará en US$ 38,75" when adding, or how far it
+   * is from the estimate when correcting. Empty until the amount is a valid one.
+   */
+  protected readonly preview = computed(() => {
+    this.i18n.lang();
+    const funds = this.target()?.funds;
+    const amount = this.amount().trim();
+    if (!funds || !amount || !isValidUsdAmount(amount)) {
+      return '';
+    }
+    if (this.kind() === 'TOP_UP') {
+      const total = sumUsd([funds.remainingUsd, amount]);
+      return total
+        ? this.i18n.t('admin.aiConsumption.keyFunds.previewTopUp', { amount: this.usd(total) })
+        : '';
+    }
+    const difference = subtractUsd(amount, funds.remainingUsd);
+    if (difference === null) {
+      return '';
+    }
+    const shown =
+      compareUsd(difference, '0') > 0 ? `+${this.usd(difference)}` : this.usd(difference);
+    return this.i18n.t('admin.aiConsumption.keyFunds.previewCorrect', { amount: shown });
+  });
+
   protected readonly amountLabelKey = computed(() =>
     this.kind() === 'TOP_UP'
       ? 'admin.aiConsumption.keyFunds.topUpAmountLabel'

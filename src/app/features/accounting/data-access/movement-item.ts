@@ -1,11 +1,44 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+
+import { catchError, map, of } from 'rxjs';
 
 import type { ItemKind } from '@2026-p4-fe/ui';
 
+import { errorStatus, skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+
 import { itemArt } from './item-art';
+import { readAllPages } from './read-all-pages';
+
+/** One own order of the list (`GET /market/orders`), with the fields read here. */
+interface BackendOrderSummary {
+  orderRef?: string | null;
+  /** Null or missing for a chest: only an order of the store names its offer. */
+  offerId?: number | null;
+}
+
+interface BackendOrdersPage {
+  content: BackendOrderSummary[];
+  page?: { totalPages?: number };
+}
+
+/** Largest page of the own orders. */
+const ORDERS_PAGE_SIZE = 100;
+
+/**
+ * The chest orders of a list of own orders, by reference in lower case. Mercado lists a chest
+ * order without an offer: the summary carries no kind of its own.
+ */
+export function chestOrderRefs(orders: readonly BackendOrderSummary[]): Set<string> {
+  return new Set(
+    orders.flatMap(order =>
+      order.orderRef && (order.offerId ?? null) === null ? [order.orderRef.toLowerCase()] : [],
+    ),
+  );
+}
 
 /** One own Mercado order (`GET /market/orders/{orderRef}`), with the fields read here. */
 export interface BackendMarketOrder {
@@ -34,13 +67,51 @@ export function toMovementItem(order: BackendMarketOrder): MovementItem {
 }
 
 /**
+ * Whether the read of an order failed for a reason that may pass (the network, the server, a
+ * refused read). A 404 only means Mercado has no such order, which the detail already leaves out.
+ * @param error what the read of the order failed with, if it did
+ * @returns true when the detail should say the item could not be read
+ */
+export function orderReadFailed(error: unknown): boolean {
+  return !!error && errorStatus(error) !== 404;
+}
+
+/**
  * Reads the Mercado order of a purchase, so its detail can name the item it bought. The call
- * carries `SKIP_ERROR_TOAST`: without the order the detail just leaves the item out, it is not an
- * error the student has to act on.
+ * carries `SKIP_ERROR_TOAST`: the detail row reports a failed read itself (see {@link orderReadFailed}).
+ * Only a 404 is an absence the student has nothing to act on: the offer no longer exists, so the
+ * detail leaves the item out.
  */
 @Injectable({ providedIn: 'root' })
 export class MovementItemService {
   private readonly http = inject(HttpGenericService);
+
+  /**
+   * The own chest orders of a course, so a chest is not read as a plain purchase: Accounting pays
+   * it as one. A failure answers none, and the chests read as purchases, as before.
+   * @param courseId course of the orders; undefined skips the call
+   */
+  chestOrdersResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<ReadonlySet<string> | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendOrdersPage>('/market/orders', {
+              params: { courseId: id, page, size: ORDERS_PAGE_SIZE },
+              context: skipErrorToast(),
+            }),
+          order => order.orderRef ?? '',
+          first => first.page?.totalPages,
+          (first, content) => ({ ...first, content }),
+        ).pipe(
+          map((page): ReadonlySet<string> => chestOrderRefs(page.content)),
+          catchError(() => of<ReadonlySet<string>>(new Set())),
+        ),
+    });
+  }
 
   /**
    * Signal-based query of one own order; must be called in an injection context.

@@ -1,18 +1,10 @@
-/** Same limits as the Users branding contract: https only, up to 2048 characters. */
-export const LOGO_URL_MAX_LENGTH = 2048;
+/** Same limit as the Users branding contract. */
 export const DISPLAY_NAME_MAX_LENGTH = 160;
 
-export type LogoUrlProblem = 'invalid' | 'tooLong';
+/** Same rule as `OrganizationBranding.COLOR_PATTERN` in Users: `#rgb` or `#rrggbb`. */
+const PRIMARY_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-/** Returns why a logo URL is unusable, or null when it is empty or a valid https URL. */
-export function logoUrlProblem(value: string): LogoUrlProblem | null {
-  const url = value.trim();
-  if (!url) return null;
-  if (url.length > LOGO_URL_MAX_LENGTH) return 'tooLong';
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname ? null : 'invalid';
-  } catch {
-    return 'invalid';
-  }
+/** Whether `color` is empty (no colour) or a hex the branding contract accepts. */
+export function isValidPrimaryColor(color: string | null): boolean {
+  return color === null || PRIMARY_COLOR_PATTERN.test(color);
 }

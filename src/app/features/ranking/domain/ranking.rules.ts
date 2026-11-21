@@ -33,21 +33,25 @@ export function activeCutoffs(totalEnrolled: number): boolean {
 // Both rules are also evaluated over the student's ANONYMOUS rows (`RankingAnonRow`),
 // which keep `zone`, `lostLives` and `mandatoryPassedPct`. That is why the
 // parameter is the subset of fields the rule needs, not the whole `RankingRow`.
-type PromotionData = Pick<RankingRow, 'zone' | 'lostLives' | 'mandatoryPassedPct'>;
+type PromotionData = Pick<RankingRow, 'zone' | 'lostLives' | 'mandatoryPassedPct'> &
+  Partial<Pick<RankingRow, 'mandatoryTotal'>>;
 type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
+
+/** Conditions that must be met before a student can occupy a P90 place. */
+export function meetsPromotionRequirements(
+  row: Pick<RankingRow, 'lostLives' | 'mandatoryPassedPct'> &
+    Partial<Pick<RankingRow, 'mandatoryTotal'>>,
+): boolean {
+  return row.lostLives === 0 && row.mandatoryPassedPct >= 100 && row.mandatoryTotal !== 0;
+}
 
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
- * Without lost-lives data (`null`) the lives are not held against the row: an absent count means
- * the source did not send it, not that a life was lost.
+ * An unavailable historical count does not prove that no life was lost.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
-  return (
-    row.zone === 'p90' &&
-    (row.lostLives === null || row.lostLives === 0) &&
-    row.mandatoryPassedPct >= 100
-  );
+  return row.zone === 'p90' && meetsPromotionRequirements(row);
 }
 
 /**
@@ -65,9 +69,10 @@ export type PositionGap =
   | { kind: 'behind'; position: number; xp?: number; score?: number };
 
 /**
- * How far a row is from the position above it, read from the same list the ranking shows.
- * `top` for the first place; `tied` when the row above has the same primary metric (the tiebreak decides).
- * Null when the row above is not in the list (it cannot happen with a full cohort).
+ * How far a row is from the closest position above it in the same list the ranking shows. A
+ * student's list is trimmed (1, 2, 3 … 10 … 41), so that may be several places up: the gap names
+ * the place it measures against. `top` for the first place; `tied` when that row has the same
+ * primary metric (the tiebreak decides). Null when no row above is in the list.
  */
 export function positionGap(
   row: Pick<RankingRow, 'position' | 'xpTotal'> & Partial<Pick<RankingRow, 'avgScore'>>,
@@ -76,7 +81,10 @@ export function positionGap(
   order: RankingOrder = 'XP',
 ): PositionGap | null {
   if (row.position <= 1) return { kind: 'top' };
-  const above = rows.find(r => r.position === row.position - 1);
+  const above = rows.reduce<(typeof rows)[number] | null>(
+    (best, r) => (r.position < row.position && (!best || r.position > best.position) ? r : best),
+    null,
+  );
   if (!above) return null;
 
   if (order === 'SCORE') {
@@ -97,7 +105,8 @@ export function positionGap(
   }
 
   const xp = above.xpTotal - row.xpTotal;
-  return xp <= 0
+  if (xp < 0) return null; // The row above leads on requirements, not XP.
+  return xp === 0
     ? { kind: 'tied', position: above.position }
     : { kind: 'behind', position: above.position, xp };
 }
@@ -128,7 +137,8 @@ export function promotionChecklist(row: PromotionData, totalEnrolled: number): P
   return {
     zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
     lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'failed',
-    mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
+    mandatory:
+      row.mandatoryTotal === 0 ? 'unknown' : row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
   };
 }
 
@@ -301,5 +311,9 @@ export function consecutiveCourseRows<T extends { position: number }>(
   return rows
     .map((row, sourceIndex) => ({ row, sourceIndex }))
     .sort((a, b) => a.row.position - b.row.position)
-    .map((entry, index) => ({ ...entry, place: index + 1, ...coursePlacement(index + 1, total) }));
+    .map((entry, index) => {
+      // A partial list (the student's) skips places: the bottom rows keep theirs.
+      const place = rows.length < total ? Math.max(index + 1, entry.row.position) : index + 1;
+      return { ...entry, place, ...coursePlacement(place, total) };
+    });
 }

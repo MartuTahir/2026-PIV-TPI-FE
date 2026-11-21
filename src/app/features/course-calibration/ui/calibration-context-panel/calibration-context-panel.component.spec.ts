@@ -120,6 +120,20 @@ describe('CalibrationContextPanelComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
+  it('putsTheGhostDiscardOnTheLeftOfTheSave', () => {
+    const host = render();
+    component.toggle('ayuda', true);
+    fixture.detectChanges();
+
+    const actions = Array.from(host.querySelectorAll<HTMLButtonElement>('.actions button'));
+    const discard = actions.find(item => item.textContent?.trim().endsWith('skills.discard'));
+    const save = actions.find(item => item.textContent?.trim().endsWith('skills.save'));
+
+    expect(actions).toHaveLength(2);
+    expect(discard?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(discard?.compareDocumentPosition(save!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('estimatesTheCasesAndTheCheckedSkillsAfterAPause', () => {
     const host = render();
     expect(component.estimateState().status).toBe('loading');

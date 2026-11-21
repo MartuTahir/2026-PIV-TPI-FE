@@ -1,13 +1,11 @@
-@for (segment of segments(); track $index) {
-  @if (segment.kind === 'code') {
-    <generic-code-block
-      [code]="segment.code"
-      [language]="segment.language"
-      [showCopyButton]="true"
-    />
-  } @else if (segment.kind === 'text') {
-    <p class="markdown-plain">{{ segment.text }}</p>
-  } @else {
-    <div class="markdown-html" [class.is-document]="asDocument()" [innerHTML]="segment.html"></div>
-  }
-}
+<div class="markdown-html" [class.is-document]="asDocument()">
+  <generic-markup-view
+    [format]="format()"
+    [source]="source()"
+    [topHeadingLevel]="topHeadingLevel()"
+    [lineBreaks]="lineBreaks()"
+    [newTabLabel]="newTabLabel()"
+    [tableLabel]="tableLabel()"
+    [footnotesLabel]="footnotesLabel()"
+  />
+</div>

@@ -1,12 +1,15 @@
-import { HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
+  linkedSignal,
+  ResourceRef,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -35,6 +38,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -47,13 +51,15 @@ import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   canManageParticipantHierarchically,
   CohortParticipant,
+  CohortParticipantPageResponse,
   CohortParticipantRole,
-  getParticipantDisplayName,
-  getParticipantLastConnection,
+  CohortParticipantsQuery,
+  cohortSearchTerm,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
-  matchesParticipantStatusFilter,
+  participantStatusesForFilter,
+  ParticipantsSort,
 } from '../../data-access/cohort-participant.models';
 import {
   PARTICIPANT_CSV_COLUMNS,
@@ -62,7 +68,10 @@ import {
 } from '../../data-access/participants-csv';
 import { studentProgressLink } from '../../data-access/student-progress-link';
 import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
-import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { actionErrorMessage, userErrorMessage } from '../../data-access/http-error.utils';
@@ -71,11 +80,7 @@ import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
 import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
 import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
-import {
-  CohortParticipantsTableComponent,
-  ParticipantSortDir,
-  ParticipantSortKey,
-} from '../../ui/cohort-participants-table/cohort-participants-table.component';
+import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -83,12 +88,22 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
 /** Sorting options for cohort participants. */
 export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 
+/** Order Courses applies for each option of «Ordenar por»; the default one is by name. */
+const SORT_PARAMS: Readonly<Record<SortOption, ParticipantsSort>> = {
+  DEFAULT: 'NAME',
+  NEWEST_CONNECTION: 'NEWEST_CONNECTION',
+  OLDEST_CONNECTION: 'OLDEST_CONNECTION',
+};
+
+/** Pause in typing after which the search reaches Courses. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
-/** Safely extracts content array from an HttpResourceRef without throwing on error status. */
+/** Safely extracts content array from a resource without throwing on error status. */
 function safeResourceContent<T>(
-  resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
+  resource: ResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
     const val = resource.value();
@@ -120,12 +135,7 @@ function safeResourceContent<T>(
   }
 }
 
-/**
- * Smart container page for cohort participants management.
- * Coordinates reactive data queries, live search, hierarchical role/group filtering,
- * last connection sorting, pagination, and role/group assignment modal workflows.
- * Consumes exclusively the official participants endpoint (GET /participants).
- */
+/** Result of one mutation of a bulk action. */
 interface BulkMutationResult {
   id: string;
   userKey?: string;
@@ -169,6 +179,11 @@ interface BulkMutationResult {
   providers: [RosterUploadFacade],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+/**
+ * Smart container page for cohort participants management. The search, the filters, the order
+ * and the pagination are applied by Courses (GET /participants): the page reads one page at a
+ * time and coordinates the role/group assignments, the withdrawals and the export.
+ */
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -238,13 +253,17 @@ export class CohortParticipantsPageComponent {
     ).trim();
   });
 
-  /** Live search query term (matches name or email). */
+  /** Live search query term (matches name, email or student number). */
   readonly searchTerm = signal<string>('');
+
+  /** `searchTerm` once typing paused; only this one reaches Courses. */
+  private readonly appliedSearch = signal<string>('');
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Participant role filter ('', 'STUDENT', 'PROFESSOR', etc.). */
   readonly roleFilter = signal<string>('');
 
-  /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
+  /** Participant group filter ('', 'UNASSIGNED', or a group identifier). */
   readonly groupFilter = signal<string>('');
 
   /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
@@ -252,12 +271,6 @@ export class CohortParticipantsPageComponent {
 
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
-
-  /** Active column sort key for the participants table. */
-  readonly sortKey = signal<ParticipantSortKey | null>(null);
-
-  /** Active column sort direction ('asc' | 'desc'). */
-  readonly sortDir = signal<ParticipantSortDir>('asc');
 
   /** Options for sorting by last connection; labels are i18n keys. */
   readonly sortOptions: GenericSelectOption[] = (
@@ -297,7 +310,7 @@ export class CohortParticipantsPageComponent {
   readonly page = signal<number>(0);
 
   /** Items per page. */
-  readonly pageSize = signal<number>(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Active participant being confirmed for status change (deactivate). */
   readonly statusModalParticipant = signal<CohortParticipant | null>(null);
@@ -319,6 +332,11 @@ export class CohortParticipantsPageComponent {
 
   /** In-flight indicator for reactivation mutation. */
   readonly isSubmittingReactivation = signal<boolean>(false);
+  /** The student and group of a removal that waits for its confirmation, or null. */
+  readonly pendingGroupRemoval = signal<{
+    participant: CohortParticipant;
+    group: CohortGroup;
+  } | null>(null);
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
@@ -355,11 +373,25 @@ export class CohortParticipantsPageComponent {
   /** Whether the CSV import modal is open. */
   readonly isImportModalOpen = signal<boolean>(false);
 
+  /** In-flight indicator while the whole filtered list is read for the export. */
+  readonly isExporting = signal<boolean>(false);
+
   constructor() {
     const tab = this.route.snapshot?.queryParamMap?.get('tab');
     if (tab === 'invitations') {
       this.activeViewTab.set('invitations');
     }
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+    // A change that empties the last page (a withdrawal, a filter on another tab) would leave the
+    // table past the end: move back to the last page that has rows.
+    effect(() => {
+      const answer = this.participantsResource.hasValue()
+        ? this.participantsResource.value()
+        : undefined;
+      if (!answer || (answer.content?.length ?? 0) > 0) return;
+      const lastPage = Math.max(0, (answer.totalPages ?? 0) - 1);
+      if (untracked(this.page) > lastPage) this.page.set(lastPage);
+    });
   }
 
   /** Local overrides to ensure immediate UI reactivity upon role, group, or status updates. */
@@ -390,31 +422,41 @@ export class CohortParticipantsPageComponent {
     return [
       { value: '', label: this.i18n.t('courses.participants.allGroups') },
       { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
-      ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
+      ...this.availableGroups().map(group => ({ value: group.id, label: group.name })),
     ];
   });
 
-  /** Selected participant IDs for bulk actions. */
-  readonly selectedParticipantIds = signal<string[]>([]);
+  /** Search, filters and order as Courses applies them; undefined while there is no cohort. */
+  readonly participantsQuery = computed<CohortParticipantsQuery | undefined>(() => {
+    const cohortId = this.effectiveCohortId();
+    if (!cohortId) return undefined;
+    const group = this.groupFilter().trim();
+    return {
+      cohortId,
+      search: this.appliedSearch(),
+      role: this.roleFilter().trim(),
+      statuses: participantStatusesForFilter(this.statusFilter().trim()),
+      groupId: group && group !== 'UNASSIGNED' ? group : null,
+      withoutGroup: group === 'UNASSIGNED',
+      sort: SORT_PARAMS[this.sortBy()],
+    };
+  });
 
   /**
-   * Declarative query resource using Angular 22 httpResource for cohort participants.
-   * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
+   * The page of participants on screen (GET /course/course-cohorts/{cohortId}/participants): the
+   * search, filters, order and pagination are applied by Courses, so the totals are the filtered ones.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
-    () => {
-      this.contextFacade.participantsRefreshTrigger();
-      return this.effectiveCohortId();
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { quiet: true },
+  readonly participantsResource = this.participantsService.getCohortParticipantsPageResource(
+    () => this.participantsQuery(),
+    () => this.page(),
+    () => this.pageSize(),
+    // Bumped by the cohort layout (professors assigned from its modal) and by this page.
+    () => this.contextFacade.participantsRefreshTrigger(),
   );
 
   /**
-   * Participants list from the official participants endpoint, with optimistic local overrides applied.
+   * Participants of the page from the official participants endpoint, with optimistic local
+   * overrides applied.
    */
   readonly combinedParticipants = computed<CohortParticipant[]>(() => {
     const raw = safeResourceContent(this.participantsResource);
@@ -492,7 +534,7 @@ export class CohortParticipantsPageComponent {
   /** Whether any filter (role, group, status, or search) is active. */
   readonly hasActiveFilters = computed<boolean>(() => {
     return (
-      this.searchTerm().trim().length > 0 ||
+      cohortSearchTerm(this.searchTerm()).trim().length > 0 ||
       this.roleFilter().trim().length > 0 ||
       this.groupFilter().trim().length > 0 ||
       this.statusFilter().trim().length > 0
@@ -515,164 +557,33 @@ export class CohortParticipantsPageComponent {
   });
 
   /**
-   * Filtered and sorted participants applying live search, role, group,
-   * status, and sort options.
+   * Totals of the last answer: they describe the filtered set. Kept while the next page loads, so
+   * the counters and the pager do not jump to zero between pages.
    */
-  readonly filteredParticipants = computed<CohortParticipant[]>(() => {
-    const list = this.combinedParticipants();
-    const search = this.searchTerm().trim().toLowerCase();
-    const role = this.roleFilter().trim();
-    const group = this.groupFilter().trim();
-    const status = this.statusFilter().trim();
-    const sort = this.sortBy();
-
-    const filtered = list.filter(participant => {
-      // 1. Search term (fullName, firstName, lastName, email, studentNumber)
-      if (search) {
-        const name = (
-          participant.fullName ?? `${participant.firstName ?? ''} ${participant.lastName ?? ''}`
-        ).toLowerCase();
-        const email = (participant.email ?? '').toLowerCase();
-        const studentNum = (participant.studentNumber ?? '').toLowerCase();
-        if (!name.includes(search) && !email.includes(search) && !studentNum.includes(search)) {
-          return false;
-        }
-      }
-
-      // 2. Role filter
-      if (role && participant.role !== role) {
-        return false;
-      }
-
-      // 3. Group filter
-      if (group && group !== 'ALL') {
-        const hasAnyGroup =
-          Boolean(participant.groups && participant.groups.length > 0) ||
-          Boolean(participant.groupId) ||
-          Boolean(participant.groupName);
-        if (group === 'UNASSIGNED') {
-          if (hasAnyGroup) {
-            return false;
+  private readonly lastTotals = linkedSignal<
+    CohortParticipantPageResponse | undefined,
+    { elements: number; pages: number }
+  >({
+    source: () =>
+      this.participantsResource.hasValue() ? this.participantsResource.value() : undefined,
+    computation: (answer, previous) =>
+      answer
+        ? {
+            elements: answer.totalElements ?? answer.total ?? 0,
+            pages: answer.totalPages ?? 0,
           }
-        } else {
-          const matchesInGroups = participant.groups?.some(
-            g => g.id === group || g.name.toLowerCase() === group.toLowerCase(),
-          );
-          const matchesName = participant.groupName?.toLowerCase() === group.toLowerCase();
-          const matchesId = participant.groupId === group;
-          if (!matchesInGroups && !matchesName && !matchesId) {
-            return false;
-          }
-        }
-      }
-
-      // 4. Status filter: without one, the inactive participants stay out of the list
-      if (!matchesParticipantStatusFilter(participant.status, status)) {
-        return false;
-      }
-
-      return true;
-    });
-
-    // 4. Sort by selected column if requested
-    if (this.sortKey()) {
-      const key = this.sortKey()!;
-      const factor = this.sortDir() === 'asc' ? 1 : -1;
-
-      return [...filtered].sort((a, b) => {
-        switch (key) {
-          case 'name': {
-            const nameA = getParticipantDisplayName(a);
-            const nameB = getParticipantDisplayName(b);
-            return factor * nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
-          }
-          case 'email': {
-            const emailA = a.email ?? '';
-            const emailB = b.email ?? '';
-            return factor * emailA.localeCompare(emailB, 'es', { sensitivity: 'base' });
-          }
-          case 'role': {
-            const roleRank: Record<string, number> = {
-              GESTOR: 0,
-              PROFESSOR: 1,
-              PROFESSOR_READ_ONLY: 2,
-              STUDENT: 3,
-            };
-            const rankA = roleRank[a.role] ?? 99;
-            const rankB = roleRank[b.role] ?? 99;
-            if (rankA !== rankB) return factor * (rankA - rankB);
-            return factor * (a.role ?? '').localeCompare(b.role ?? '');
-          }
-          case 'group': {
-            const ga = a.groups?.[0]?.name ?? a.groupName ?? '';
-            const gb = b.groups?.[0]?.name ?? b.groupName ?? '';
-            if (!ga && !gb) return 0;
-            if (!ga) return 1;
-            if (!gb) return -1;
-            return factor * ga.localeCompare(gb, 'es', { sensitivity: 'base' });
-          }
-          case 'status': {
-            const inactA = isParticipantInactive(a.status) ? 1 : 0;
-            const inactB = isParticipantInactive(b.status) ? 1 : 0;
-            if (inactA !== inactB) return factor * (inactA - inactB);
-            return factor * (a.status ?? '').localeCompare(b.status ?? '');
-          }
-          case 'lastConnection': {
-            const dateA = getParticipantLastConnection(a);
-            const dateB = getParticipantLastConnection(b);
-            const timeA = dateA ? new Date(dateA).getTime() : NaN;
-            const timeB = dateB ? new Date(dateB).getTime() : NaN;
-            if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
-              return Number.isNaN(timeA) === Number.isNaN(timeB) ? 0 : Number.isNaN(timeA) ? 1 : -1;
-            }
-            return factor * (timeA - timeB);
-          }
-          default:
-            return 0;
-        }
-      });
-    }
-
-    // 5. Fallback sort by last connection datetime if requested via toolbar dropdown
-    if (sort === 'NEWEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : -1;
-        const timeB = dateB ? new Date(dateB).getTime() : -1;
-        return timeB - timeA;
-      });
-    }
-
-    if (sort === 'OLDEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : Number.MAX_SAFE_INTEGER;
-        const timeB = dateB ? new Date(dateB).getTime() : Number.MAX_SAFE_INTEGER;
-        return timeA - timeB;
-      });
-    }
-
-    return filtered;
+        : (previous?.value ?? { elements: 0, pages: 0 }),
   });
 
   /** Total matching items across all active filters. */
-  readonly totalElements = computed<number>(() => this.filteredParticipants().length);
+  readonly totalElements = computed<number>(() => this.lastTotals().elements);
 
   /** Total page count. */
-  readonly totalPages = computed<number>(() =>
-    Math.max(1, Math.ceil(this.totalElements() / this.pageSize())),
-  );
+  readonly totalPages = computed<number>(() => Math.max(1, this.lastTotals().pages));
 
-  /** Active slice of participants displayed in the table. */
-  readonly paginatedParticipants = computed<CohortParticipant[]>(() => {
-    const list = this.filteredParticipants();
-    const start = this.page() * this.pageSize();
-    return list.slice(start, start + this.pageSize());
-  });
+  /** Participants displayed in the table: the page Courses answered. */
+  readonly paginatedParticipants = computed<CohortParticipant[]>(() => this.combinedParticipants());
 
-  /** Loading state indicator. */
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
@@ -738,63 +649,44 @@ export class CohortParticipantsPageComponent {
   });
 
   onSearchChange(term: string): void {
-    this.selectedParticipantIds.set([]);
     this.searchTerm.set(term);
-    this.page.set(0);
+    clearTimeout(this.searchTimer);
+    // Below the minimum the list is not searched; leaving the term unchanged keeps the page.
+    const applied = cohortSearchTerm(term);
+    if (applied === this.appliedSearch()) return;
+    this.searchTimer = setTimeout(() => {
+      this.appliedSearch.set(applied);
+      this.page.set(0);
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   selectSort(option: string): void {
-    this.selectedParticipantIds.set([]);
-    if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
-      this.sortBy.set(option);
-      this.sortKey.set('lastConnection');
-      this.sortDir.set(option === 'NEWEST_CONNECTION' ? 'desc' : 'asc');
-    } else {
-      this.sortBy.set('DEFAULT');
-      this.sortKey.set(null);
-      this.sortDir.set('asc');
-    }
-    this.page.set(0);
-  }
-
-  onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
-    this.selectedParticipantIds.set([]);
-    this.sortKey.set(event.key);
-    this.sortDir.set(event.dir);
-    if (event.key === 'lastConnection') {
-      this.sortBy.set(event.dir === 'desc' ? 'NEWEST_CONNECTION' : 'OLDEST_CONNECTION');
-    } else {
-      this.sortBy.set('DEFAULT');
-    }
+    this.sortBy.set(
+      option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION' ? option : 'DEFAULT',
+    );
     this.page.set(0);
   }
 
   selectRole(role: string): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set(role);
     this.page.set(0);
   }
 
   selectGroup(group: string): void {
-    this.selectedParticipantIds.set([]);
     this.groupFilter.set(group);
     this.page.set(0);
   }
 
   selectStatus(status: string): void {
-    this.selectedParticipantIds.set([]);
     this.statusFilter.set(status);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
     this.sortBy.set('DEFAULT');
-    this.sortKey.set(null);
-    this.sortDir.set('asc');
     this.page.set(0);
   }
 
@@ -813,7 +705,15 @@ export class CohortParticipantsPageComponent {
     return participant.role === 'STUDENT';
   }
 
+  isSelf(participant: CohortParticipant): boolean {
+    const myId = this.currentUserId();
+    return Boolean(myId && (participant.userId === myId || participant.id === myId));
+  }
+
   openStatusModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
@@ -845,7 +745,7 @@ export class CohortParticipantsPageComponent {
     this.statusReasonTouched.set(true);
     const reason = this.statusWithdrawReason().trim();
     if (!reason) {
-      this.statusModalError.set(this.i18n.t('courses.participants.reasonRequired'));
+      // The textarea shows the missing reason; the callout is kept for failed requests.
       return;
     }
 
@@ -910,6 +810,9 @@ export class CohortParticipantsPageComponent {
   }
 
   openReactivateModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.reactivateModalParticipant.set(participant);
   }
 
@@ -979,7 +882,6 @@ export class CohortParticipantsPageComponent {
   }
 
   onPageChange(newPage: number): void {
-    this.selectedParticipantIds.set([]);
     this.page.set(newPage);
   }
 
@@ -994,22 +896,10 @@ export class CohortParticipantsPageComponent {
     }
 
     const canManage = (p: CohortParticipant): boolean =>
+      !this.isSelf(p) &&
       canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const targets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            !isParticipantInactive(p.status) &&
-            canManage(p),
-        )
-      : canManage(participant)
-        ? [participant]
-        : [];
+    const targets: CohortParticipant[] = canManage(participant) ? [participant] : [];
 
     if (targets.length === 0) {
       return;
@@ -1077,6 +967,29 @@ export class CohortParticipantsPageComponent {
     });
   }
 
+  /** Adding to a group goes straight; taking someone out of one waits for a confirmation. */
+  requestParticipantGroupChange(event: {
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }): void {
+    if (event.selected) {
+      this.onToggleParticipantGroup(event);
+      return;
+    }
+    this.pendingGroupRemoval.set({ participant: event.participant, group: event.group });
+  }
+
+  confirmGroupRemoval(): void {
+    const pending = this.pendingGroupRemoval();
+    this.pendingGroupRemoval.set(null);
+    if (pending) this.onToggleParticipantGroup({ ...pending, selected: false });
+  }
+
+  cancelGroupRemoval(): void {
+    this.pendingGroupRemoval.set(null);
+  }
+
   onToggleParticipantGroup(event: {
     participant: CohortParticipant;
     group: CohortGroup;
@@ -1088,35 +1001,10 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const candidateTargets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            p.role === 'STUDENT' &&
-            !isParticipantInactive(p.status),
-        )
-      : [participant];
-
-    const targets = candidateTargets.filter(p => {
-      const isInGroup = (p.groups ?? []).some(g => g.id === group.id);
-      return selected ? !isInGroup : isInGroup;
-    });
+    const isInGroup = (participant.groups ?? []).some(g => g.id === group.id);
+    const targets = selected !== isInGroup ? [participant] : [];
 
     if (targets.length === 0) {
-      if (isBulk) {
-        this.toast.success(
-          this.i18n.t(
-            selected
-              ? 'courses.participants.toasts.groupAdded'
-              : 'courses.participants.toasts.groupRemoved',
-            { group: group.name },
-          ),
-        );
-      }
       return;
     }
 
@@ -1315,14 +1203,43 @@ export class CohortParticipantsPageComponent {
   }
 
   /**
-   * Downloads what the professor is looking at (current filters and order) with the chosen
-   * columns. The roster CSV only had the emails; this file carries the data of the table.
+   * Downloads what the professor is looking at (current filters and order, every page) with the
+   * chosen columns. The table holds one page only, so the whole filtered list is read from Courses
+   * when the professor exports. The roster CSV only had the emails; this file carries the data of
+   * the table.
    */
   exportParticipants(columns: readonly ParticipantCsvColumn[]): void {
-    const id = this.effectiveCohortId();
-    if (!id || columns.length === 0) {
+    const query = this.participantsQuery();
+    if (!query || columns.length === 0 || this.isExporting()) {
       return;
     }
+    this.isExportModalOpen.set(false);
+    this.isExporting.set(true);
+    this.participantsService
+      .readCohortParticipants(query)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: participants => {
+          this.isExporting.set(false);
+          this.saveParticipantsCsv(participants, columns);
+        },
+        error: (error: unknown) => {
+          this.isExporting.set(false);
+          // A one-off action: one toast of the page; the read skips the global toast. A list that
+          // changed while it was read is not saved cut: the professor exports again.
+          this.toast.error(
+            error instanceof IncompleteParticipantsReadError
+              ? this.i18n.t('courses.participants.toasts.exportIncomplete')
+              : actionErrorMessage(error, this.i18n),
+          );
+        },
+      });
+  }
+
+  private saveParticipantsCsv(
+    participants: readonly CohortParticipant[],
+    columns: readonly ParticipantCsvColumn[],
+  ): void {
     const header = Object.fromEntries(
       PARTICIPANT_CSV_COLUMNS.map(column => [
         column,
@@ -1330,7 +1247,7 @@ export class CohortParticipantsPageComponent {
       ]),
     ) as Record<ParticipantCsvColumn, string>;
     const csv = participantsCsv(
-      this.filteredParticipants(),
+      participants,
       columns,
       {
         header,
@@ -1343,7 +1260,6 @@ export class CohortParticipantsPageComponent {
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       this.exportFileName(),
     );
-    this.isExportModalOpen.set(false);
     this.toast.success(this.i18n.t('courses.participants.toasts.exported'));
   }
 
@@ -1387,13 +1303,5 @@ export class CohortParticipantsPageComponent {
     if (outcome.channel === 'CSV' || outcome.result.addedCount > 0) {
       this.participantsResource.reload();
     }
-  }
-
-  onSelectionChange(ids: string[]): void {
-    this.selectedParticipantIds.set(ids);
-  }
-
-  clearSelection(): void {
-    this.selectedParticipantIds.set([]);
   }
 }

@@ -172,3 +172,12 @@
   stroke: var(--tpi-text);
   stroke-width: 3;
 }
+
+/* Focus remains encoded by stroke width while the drag is active. */
+:host-context(.is-node-moving) .edge {
+  transition: none;
+}
+
+:host-context(.is-node-moving) .edge-group[data-emphasis='focus'] .edge {
+  filter: none;
+}

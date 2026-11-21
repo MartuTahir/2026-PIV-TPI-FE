@@ -122,6 +122,16 @@ describe('ChatPanelSearchResultsComponent', () => {
     expect(hints()[0].textContent).not.toContain('Ya tenés un chat');
   });
 
+  it('says a request waits for the caller instead of inviting to start a chat', () => {
+    fixture.componentRef.setInput('results', [
+      { ...RESULTS[0], incomingRequestFolder: 'INBOX' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(hints()[0].textContent).toContain('Tenés una solicitud');
+    expect(hints()[0].textContent).not.toContain('Iniciar chat');
+  });
+
   it('says a request was declined', () => {
     fixture.componentRef.setInput('results', [
       { ...RESULTS[1], requestStatus: 'DECLINED' as const },

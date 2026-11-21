@@ -27,7 +27,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
+import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
@@ -35,9 +36,6 @@ import { AccessHistoryService } from '../../data-access/access-history.service';
 import { pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-
-const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
-const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * "Access history" of the security tab: the caller's own successful logins, newest first,
@@ -90,6 +88,7 @@ const DEFAULT_PAGE_SIZE = 10;
       } @else {
         <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
           <generic-table
+            [caption]="'profile.accessHistory.title' | t"
             [columns]="columns()"
             [rows]="rows()"
             [searchable]="false"
@@ -106,6 +105,7 @@ const DEFAULT_PAGE_SIZE = 10;
           [pageSize]="pageSize()"
           (pageSizeChange)="setPageSize($event)"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [pageSizeLabel]="'common.pagination.pageSize' | t"
           [noun]="'profile.accessHistory.noun' | t"
           [showingLabel]="'profile.accessHistory.showing' | t"
@@ -122,6 +122,7 @@ const DEFAULT_PAGE_SIZE = 10;
 })
 export class AccessHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -129,8 +130,8 @@ export class AccessHistoryPanelComponent {
     read: ElementRef,
   });
 
-  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-  protected readonly pageSizeOptions = [...PAGE_SIZE_OPTIONS];
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
    * the page can expand it, e.g. when "View history" is pressed on the details card.
@@ -216,10 +217,9 @@ export class AccessHistoryPanelComponent {
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = HTML_LANG[this.i18n.lang()];
     const unknownDevice = this.i18n.t('profile.accessHistory.unknownDevice');
     return this.entries().map(entry => ({
-      when: this.whenOf(entry.loggedInAt, locale),
+      when: this.whenOf(entry.loggedInAt),
       place: this.placeOf(entry),
       device: formatDevice(entry.userAgent, unknownDevice),
     }));
@@ -227,7 +227,7 @@ export class AccessHistoryPanelComponent {
 
   /** A different size changes where every page starts, so it goes back to the first one. */
   protected setPageSize(requested: number): void {
-    const size = pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), String(requested));
+    const size = pickPageSize(this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);
@@ -265,12 +265,12 @@ export class AccessHistoryPanelComponent {
   }
 
   /** Short date and time in the user's language; "unknown" for a missing or malformed value. */
-  private whenOf(value: string | null | undefined, locale: string): string {
+  private whenOf(value: string | null | undefined): string {
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) {
       return this.i18n.t('profile.accessHistory.unknownDate');
     }
-    return date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+    return this.format.dateTime(value);
   }
 
   /** "City, CC"; just the part that is known; "unknown" when the IP could not be located. */

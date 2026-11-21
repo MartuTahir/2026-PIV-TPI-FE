@@ -15,6 +15,7 @@ import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { MainLayoutComponent } from './main-layout.component';
 
@@ -47,10 +48,12 @@ describe('MainLayoutComponent', () => {
         provideRouter([
           { path: 'one', component: PageStub },
           { path: 'two', component: PageStub },
+          { path: 'dashboard', component: PageStub },
           { path: 'platform', component: PageStub },
           { path: 'login', component: PageStub },
           { path: 'courses/:cohortId/market', component: PageStub },
           { path: 'o/:slug/courses/:cohortId/market', component: PageStub },
+          { path: 'accounting/movements', component: PageStub },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -98,6 +101,8 @@ describe('MainLayoutComponent', () => {
           provide: TermsNoticeSyncService,
           useValue: { serverChanges: signal(0), check: termsCheck },
         },
+        // No course on screen: the rail links through the last-course shortcuts.
+        { provide: CohortContextFacade, useValue: { cohort: signal(null) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -174,27 +179,117 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
+    // The professor's two items fit in the phone bar, so there is no "More" button.
     expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+    expect(host.querySelector('app-bottom-nav button.item')).toBeNull();
   });
 
-  it('gives a GESTOR only the Backoffice groups they may open', () => {
+  it('gives a GESTOR only the home, the users and the courses', () => {
     create('GESTOR');
 
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    // Alert thresholds need backoffice.alerts.write (ADMIN only), so Monitoring stays out of the rail.
-    expect(links).toEqual(['/admin', '/admin/users']);
+    expect(links).toEqual(['/admin', '/admin/users', '/courses']);
   });
+
+  const railLinks = (group: 'primary' | 'secondary' = 'primary'): (string | null)[] =>
+    Array.from(host.querySelectorAll(`generic-app-shell .shell-${group} a.shell-item`)).map(link =>
+      link.getAttribute('href'),
+    );
 
   it('gives an ADMIN the overview and every Backoffice group', () => {
     create('ADMIN');
 
     // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
-    const links = Array.from(
-      host.querySelectorAll('app-sidebar ul.group:not(.secondary) a.tpi-rail-item'),
-    ).map(link => link.getAttribute('href'));
-    expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+    // This ADMIN holds no course catalog grant, so the Tienda and Sala de Juegos items stay out.
+    expect(railLinks()).toEqual(
+      backofficeNavigation(capability => capability !== 'manageCourseCatalog').primary.map(
+        item => item.path,
+      ),
+    );
+  });
+
+  it('keeps the rail for every role, the student included, in the order of the menu', () => {
+    create('STUDENT');
+
+    expect(railLinks()).toEqual(NAVIGATION_BY_ROLE.STUDENT.primary.map(item => item.path));
+
+    TestBed.resetTestingModule();
+    create('ADMIN');
+    expect(host.querySelector('generic-app-shell')).not.toBeNull();
+  });
+
+  it('shows no breadcrumb to a student, and keeps it for the other roles', () => {
+    create('STUDENT');
+    expect(host.querySelector('app-shell-crumbs')).toBeNull();
+
+    TestBed.resetTestingModule();
+    create('PROFESSOR');
+    expect(host.querySelector('app-shell-crumbs')).not.toBeNull();
+  });
+
+  it('pins the help center at the bottom of the rail for an organization session', () => {
+    create('STUDENT');
+
+    expect(railLinks('secondary')).toContain('/help');
+  });
+
+  it('draws every rail item with the glyph of the shell sprite, help included', () => {
+    create('STUDENT');
+
+    const glyphs = Array.from(
+      host.querySelectorAll('generic-app-shell a.shell-item svg.tpi-icon use'),
+    ).map(use => use.getAttribute('href'));
+    const sprite = (icon: string): string => `#nav-${icon}`;
+
+    expect(glyphs).toEqual([
+      ...NAVIGATION_BY_ROLE.STUDENT.primary.map(item => sprite(item.icon)),
+      sprite('help'),
+    ]);
+    expect(host.querySelector(`app-nav-icon-sprite symbol[id="nav-help"]`)).not.toBeNull();
+  });
+
+  it('marks the destination that owns the current route as the page on screen', async () => {
+    create('STUDENT');
+    await router.navigateByUrl('/accounting/movements');
+    fixture.detectChanges();
+
+    const current = host.querySelectorAll('generic-app-shell a.shell-item[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].getAttribute('href')).toBe('/accounting');
+  });
+
+  it('navigates through the router, not with a page reload, when a destination is picked', () => {
+    create('STUDENT');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const link = host.querySelector<HTMLAnchorElement>('generic-app-shell .shell-primary a')!;
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(link.getAttribute('href'));
+  });
+
+  it('signs out from the account menu once the person confirms', () => {
+    create();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    host.querySelector<HTMLButtonElement>('app-topbar .me-chip')!.click();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('app-topbar button.signout')!.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector('app-topbar generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
+
+    expect(logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/login');
   });
 
   it('uses the platform home and omits organization courses for a platform session', async () => {
@@ -207,7 +302,9 @@ describe('MainLayoutComponent', () => {
     );
 
     expect(links).not.toContain('/courses');
-    expect(host.querySelector('app-sidebar a.brand')?.getAttribute('href')).toBe('/platform');
+    expect(host.querySelector('generic-app-shell .shell-brand a')?.getAttribute('href')).toBe(
+      '/platform',
+    );
     expect(host.querySelector('app-topbar app-notification-bell')).toBeNull();
   });
 

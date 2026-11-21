@@ -63,6 +63,7 @@ class CoursesServiceStub {
     this.requestFns = { cohortId, search, page, size, status };
     return {
       value: this.rosterValue,
+      hasValue: () => this.rosterError() === undefined && this.rosterValue() !== undefined,
       isLoading: this.rosterLoading,
       error: this.rosterError,
       reload: () => {
@@ -75,6 +76,7 @@ class CoursesServiceStub {
   getInvitationSummaryResource(): HttpResourceRef<InvitationSummary | undefined> {
     return {
       value: this.summaryValue,
+      hasValue: () => this.summaryError() === undefined && this.summaryValue() !== undefined,
       isLoading: this.summaryLoading,
       error: this.summaryError,
       reload: () => true,
@@ -384,6 +386,117 @@ describe('CohortInvitationsPageComponent', () => {
     expect(service.reloadCalls).toBeGreaterThan(0);
   });
 
+  /** Opens the ⋮ menu of the row at `index` through its real trigger button. */
+  function openRowMenu(host: HTMLElement, index: number): void {
+    const trigger = rowMenus(host)[index].querySelector<HTMLButtonElement>('button');
+    trigger?.click();
+  }
+
+  /** The "Reenviar" entry of the open menu, rendered by the kit in an overlay on the body. */
+  function resendMenuItem(): HTMLButtonElement | undefined {
+    return Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      item => item.textContent?.includes('Reenviar'),
+    );
+  }
+
+  it('sends the resend request when "Reenviar" is picked in the row menu', () => {
+    const { fixture, host } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+
+    openRowMenu(host, 1);
+    fixture.detectChanges();
+    resendMenuItem()?.click();
+    fixture.detectChanges();
+
+    expect(service.resendCalls).toEqual([['entry-2']]);
+    expect(toastMessages().join(' ')).toContain('Se generó y envió un link nuevo');
+  });
+
+  it('keeps the row menu open across the 30 s clock refresh of the sent labels', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, host } = setup();
+      service.rosterValue.set(roster());
+      fixture.detectChanges();
+
+      openRowMenu(host, 0);
+      fixture.detectChanges();
+      expect(resendMenuItem()).toBeDefined();
+
+      vi.advanceTimersByTime(30_000);
+      fixture.detectChanges();
+
+      expect(resendMenuItem()).toBeDefined();
+      resendMenuItem()?.click();
+      fixture.detectChanges();
+      expect(service.resendCalls).toEqual([['entry-1']]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the person a resend is in progress and blocks a second one', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set(roster());
+    service.resendResult = new Observable<ResendInvitationsResponse>(() => undefined);
+    fixture.detectChanges();
+
+    openRowMenu(host, 0);
+    fixture.detectChanges();
+    resendMenuItem()?.click();
+    fixture.detectChanges();
+
+    expect(service.resendCalls).toEqual([['entry-1']]);
+    expect(component.rowMenuItems()[0].label).toBe('Reenviando…');
+    expect(component.rowMenuItems()[0].disabled).toBe(true);
+
+    component.resend(component.tableRows()[1]);
+    expect(service.resendCalls).toEqual([['entry-1']]);
+    expect(toastMessages()).toEqual([
+      'Acción en curso. Hay otra acción en curso. Esperá a que termine e intentá de nuevo.',
+    ]);
+  });
+
+  it('disables the bulk send button while a resend is in flight', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+    const sendButton = (): HTMLButtonElement | undefined => buttonByText(host, 'Enviar pendientes');
+    expect(sendButton()?.disabled).toBe(false);
+
+    component.isResending.set(true);
+    fixture.detectChanges();
+
+    expect(sendButton()?.disabled).toBe(true);
+  });
+
+  it('does not let a bulk send in flight swallow the resend without telling why', () => {
+    const { fixture, component } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+    component.isLoadingActions.set(true);
+
+    component.resend(component.tableRows()[0]);
+
+    expect(service.resendCalls).toEqual([]);
+    expect(toastMessages()).toEqual([
+      'Acción en curso. Hay otra acción en curso. Esperá a que termine e intentá de nuevo.',
+    ]);
+  });
+
+  it('frees the resend again after the request failed', () => {
+    const { fixture, component } = setup();
+    service.rosterValue.set(roster());
+    service.resendResult = throwError(() => new Error('boom'));
+    fixture.detectChanges();
+
+    component.resend(component.tableRows()[0]);
+
+    expect(component.rowMenuItems()[0].disabled).toBe(false);
+    expect(component.rowMenuItems()[0].label).toBe('Reenviar');
+  });
+
   it('hides the resend action for entries the backend would reject', () => {
     const { fixture, host } = setup();
     service.rosterValue.set({
@@ -478,6 +591,23 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('No encontramos lo que buscabas.');
     buttonByText(host, 'Reintentar')?.click();
     expect(service.reloadCalls).toBeGreaterThan(0);
+  });
+
+  it('keeps the list when only the summary fails, and says so with a retry', () => {
+    const { fixture, host } = setup();
+    service.rosterValue.set(roster());
+    // A failed resource throws on value(); the page must not read it.
+    service.summaryValue.set(undefined);
+    service.summaryError.set(new Error('summary down'));
+    fixture.detectChanges();
+
+    expect(host.querySelector('.summary-line')).toBeNull();
+    expect(host.textContent).toContain('No pudimos cargar el resumen de invitaciones.');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+    expect(host.querySelector('generic-table')).not.toBeNull();
+    const reloadsBefore = service.reloadCalls;
+    buttonByText(host, 'Reintentar')?.click();
+    expect(service.reloadCalls).toBe(reloadsBefore + 1);
   });
 
   it('leaves a failed bulk send to the global toast and frees the actions', () => {

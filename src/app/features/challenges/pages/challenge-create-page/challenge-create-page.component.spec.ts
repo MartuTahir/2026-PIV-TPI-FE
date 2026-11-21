@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -65,7 +64,6 @@ function provideJavaCatalog(): Provider {
     options: [catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name)],
   });
 }
-import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -76,7 +74,10 @@ import { TeachingOptionsService } from '../../data-access/teaching-options.servi
 import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import { WriteHttpError } from '../../practical-challenges/data-access/write-http-error';
-import { ChallengeType as PracticalChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
+import {
+  ChallengeType as PracticalChallengeType,
+  FORM_PRACTICAL_TYPES,
+} from '../../practical-challenges/data-access/practical-challenges.models';
 
 const DESTINATION_COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -87,6 +88,8 @@ type EnsureFromMotorStub = (
   courseCohortId?: string,
   language?: string,
   frontendKind?: string,
+  composition?: unknown,
+  ideTutorial?: boolean,
 ) => Observable<{ courseCohortId: string }>;
 
 class TeachingOptionsStub {
@@ -162,12 +165,17 @@ class ChallengesServiceStub {
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
+    idempotencyKey?: string,
   ): Observable<Challenge> {
     this.callCount += 1;
     this.lastPayload = payload;
     this.lastOptions = options;
+    this.idempotencyKeys.push(idempotencyKey);
     return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+
+  /** Keys sent, in order, so a retry after an ambiguous failure can be told apart. */
+  readonly idempotencyKeys: (string | undefined)[] = [];
 }
 
 interface ResourceStub<T> {
@@ -218,6 +226,9 @@ function refusal(...fields: string[]): ApiError {
   };
   return new ApiError(problem, 'validation-failed');
 }
+
+/** The select lists every modality the form has a flow for, always, whatever the catalog publishes. */
+const ALL_MODALITIES: readonly string[] = [...FORM_PRACTICAL_TYPES];
 
 describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
@@ -329,8 +340,9 @@ describe('ChallengeCreatePageComponent', () => {
       llmAllowed: true,
     });
     expect(component.aiEvaluator()).toBe(true);
-    expect(component.settings().xp).toBe(1500);
-    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
+    // Rewards are not authorable: the file's XP is ignored and the platform resolves it.
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
   });
 
   it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
@@ -493,7 +505,6 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
       expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
       expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
@@ -555,7 +566,12 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
+        settings: {
+          ...CHALLENGE_SETTINGS_DEFAULTS,
+          coins: 50,
+          tutorMode: 'SOCRATIC_TUTOR',
+        },
         baseVersion: 1,
       });
     });
@@ -667,6 +683,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('60');
   });
+
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
@@ -707,9 +724,33 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
+  });
+
+  it('reuses the creation key while the same payload is retried, and changes it with the payload', () => {
+    serviceStub.failure = new Error('timeout');
+    fillRequired('Algoritmos');
+    component.onSubmit();
+    settle();
+    component.submitting.set(false);
+    component.onSubmit();
+    settle();
+
+    const firstKey = serviceStub.idempotencyKeys[0];
+    expect(firstKey).toBeTruthy();
+    expect(serviceStub.idempotencyKeys[1]).toBe(firstKey);
+
+    serviceStub.failure = undefined;
+    component.submitting.set(false);
+    fillRequired('Otro nombre');
+    component.onSubmit();
+    settle();
+
+    expect(serviceStub.idempotencyKeys[2]).toBeTruthy();
+    expect(serviceStub.idempotencyKeys[2]).not.toBe(firstKey);
   });
 
   it('sends the web stack the professor chose with the composition', () => {
@@ -731,6 +772,32 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
+  it('prepares a C# challenge with the frontend the resolver answered', () => {
+    catalogWith('CSHARP');
+    fakeSelection().resolveAs(
+      resolvedSelection(['csharp', 'angular'], {
+        language: 'CSHARP',
+        frontendKind: 'ANGULAR',
+        compositionVersion: 2,
+      }),
+    );
+    settle();
+    fillRequired('Programación');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      DESTINATION_COHORT_ID,
+      'CSHARP',
+      'angular',
+      expect.objectContaining({ technologies: ['csharp', 'angular'], compositionVersion: 2 }),
+    );
+  });
+
   it('offers the backend stacks the platform publishes, and none when it offers none', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('app-web-stack-selector')).toBeNull();
@@ -740,8 +807,8 @@ describe('ChallengeCreatePageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -750,24 +817,21 @@ describe('ChallengeCreatePageComponent', () => {
 
     const selector = root.querySelector('app-web-stack-selector');
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toContain('Framework: spring-boot');
+    expect(selector?.textContent).toContain('Spring Boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      PracticalChallengeType.BugFixing,
-      PracticalChallengeType.Refactoring,
-      PracticalChallengeType.ArchitectureAndMicroservicesModeling,
-      PracticalChallengeType.BugHunting,
-      PracticalChallengeType.CodeCompletion,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.practicalTypeHint()).toBe('');
 
     fillRequired();
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
+    // The hint reaches the modality field of the definition card (wiring restored).
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El código inicial tiene que traer el bug',
+    );
     component.onSubmit();
 
     expect(ensureFromMotor).toHaveBeenCalledWith(
@@ -781,6 +845,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
@@ -821,10 +886,11 @@ describe('ChallengeCreatePageComponent', () => {
     // The inline answer key editor lives on the setup page, not in the template editor.
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
-  it('offers only the types the catalog publishes for the resolved language', () => {
+  it('always offers every modality, whatever types the catalog publishes for the language', () => {
     fakeLanguageCatalog().options.set([
       publishingOption('JAVA', 'Java', [
         'BUG_HUNTING',
@@ -833,20 +899,17 @@ describe('ChallengeCreatePageComponent', () => {
       ]),
     ]);
     settle();
-    // The form's own order, without a type it has no flow for.
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      PracticalChallengeType.BugHunting,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     fillRequired();
     component.practicalType.set(PracticalChallengeType.Refactoring);
     settle();
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     expect(component.practicalConfigurationValid()).toBe(false);
 
     fakeLanguageCatalog().options.set([publishingOption('JAVA', 'Java', [])]);
     settle();
-    expect(component.practicalTypeOptions()).toEqual([]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(false);
     component.onSubmit();
@@ -861,9 +924,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     settle();
 
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      PracticalChallengeType.AlgorithmsWithAutomaticTests,
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     expect(component.practicalConfigurationValid()).toBe(false);
@@ -880,6 +941,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
+    // Modality, language and the technology selector: the practical fields of the definition card.
     expect(
       root.querySelectorAll(
         'app-challenge-definition-card .practical-only select, app-technology-selector',
@@ -926,7 +988,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
-  it('automatically uses the first returned cohort when creation has no origin', () => {
+  it('asks for the cohort when creation has no origin and several are available', () => {
     fillRequired();
     teaching.options.set({
       courses: [
@@ -939,13 +1001,25 @@ describe('ChallengeCreatePageComponent', () => {
         { value: 'cohort-3', courseId: 'course-base-2', label: 'Third cohort' },
       ],
     });
+    fixture.detectChanges();
+
+    // Without a chosen cohort nothing is created: the picker asks instead of picking for the professor.
+    component.onSubmit();
+    expect(serviceStub.callCount).toBe(0);
+    expect(component.practicalDestination()).toBeUndefined();
+    expect(component.errorMessage()).toBeTruthy();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).not.toBeNull();
+
+    component.manualDestination.set({ courseId: 'course-base-2', cohortId: 'cohort-3' });
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledWith(
       'challenge-123',
       'course-base-2',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      'cohort-2',
+      'cohort-3',
       undefined,
       undefined,
       JAVA_COMPOSITION,
@@ -963,6 +1037,236 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set('UNSUPPORTED');
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
+  });
+
+  describe('the IDE tutorial mark', () => {
+    const marked = (): void => {
+      fillRequired('Tutorial del IDE');
+      component.ideTutorialChosen.set(true);
+      fixture.detectChanges();
+    };
+    const unavailable = (): WriteHttpError =>
+      new WriteHttpError(503, 'Service unavailable', {
+        code: undefined,
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+
+    it('offers the switch for a practical workspace challenge, with its warning', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-challenge-definition-card generic-switch')).not.toBeNull();
+      expect(root.textContent).toContain('Desafío tutorial del IDE');
+      expect(root.textContent).toContain(
+        'No da experiencia ni monedas. Es informativo, a modo de tutorial para el alumno.',
+      );
+    });
+
+    it('is off by default and a normal creation sends no mark to either backend', () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      // Exactly the arguments it always had: no eighth one.
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('sends the mark to Motor AND to Practical in the same creation', () => {
+      marked();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.ideTutorial).toBe(true);
+      expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(8);
+      expect(ensureFromMotor.mock.calls[0][7]).toBe(true);
+    });
+
+    it('never marks only one side: a theoretical challenge drops it for both', () => {
+      marked();
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'app-challenge-definition-card generic-switch',
+        ),
+      ).toBeNull();
+    });
+
+    it('is not offered, nor sent, for an inline modality', () => {
+      marked();
+      component.practicalType.set(PracticalChallengeType.BugHunting);
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).not.toHaveProperty('ideTutorial');
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('keeps the mark of the draft for the retry, even if the author changes the switch meanwhile', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+      expect(component.createdChallenge()).not.toBeNull();
+      component.ideTutorialChosen.set(false);
+      fixture.detectChanges();
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(1);
+      expect(ensureFromMotor).toHaveBeenCalledTimes(2);
+      expect(ensureFromMotor.mock.calls[1][7]).toBe(true);
+    });
+
+    it('locks the switch once the Motor draft exists', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-challenge-definition-card generic-switch input',
+      );
+      expect(toggle?.disabled).toBe(true);
+    });
+
+    it('leaves no half-marked state when Practical refuses for good: the Motor draft is archived', () => {
+      const archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+      marked();
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(422, 'Unprocessable', {
+              code: 'PRACTICAL_COMPOSITION_REFUSED',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+      // A new try starts over, from the switch the author sees now.
+      ensureFromMotor.mockClear();
+      component.onSubmit();
+      expect(serviceStub.lastPayload?.ideTutorial).toBe(true);
+      expect(ensureFromMotor.mock.calls[0][7]).toBe(true);
+    });
+
+    it('does not open the authoring editor when Practical failed (the author is told instead)', () => {
+      marked();
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unavailable()));
+
+      component.onSubmit();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(component.errorMessage()).not.toBe('');
+    });
+  });
+
+  describe('the Motor draft of a practical challenge', () => {
+    const unprocessable = (): WriteHttpError =>
+      new WriteHttpError(422, 'Unprocessable', {
+        code: 'PRACTICAL_COMPOSITION_REFUSED',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    let archive: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+    });
+
+    it('is not created when the final check of the combination refuses it', () => {
+      fillRequired('Algoritmos');
+      fakeSelection().revalidation = of(false);
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(0);
+      expect(ensureFromMotor).not.toHaveBeenCalled();
+      expect(component.submitting()).toBe(false);
+      expect(component.errorMessage()).toBe(spanishI18n().t('technologySelector.notResolved'));
+    });
+
+    it('is created after the final check accepts the combination', () => {
+      fillRequired('Algoritmos');
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('is archived when Practical refuses the combination for good', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+    });
+
+    it('ignores a failure of the archive itself', () => {
+      fillRequired('Algoritmos');
+      archive.mockReturnValueOnce(throwError(() => new Error('down')));
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      expect(() => component.onSubmit()).not.toThrow();
+      expect(component.submitting()).toBe(false);
+    });
+
+    it('is kept for the retry on a 503, and archived only when the author abandons', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(503, 'Service unavailable', {
+              code: undefined,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+      expect(archive).not.toHaveBeenCalled();
+      expect(component.createdChallenge()).not.toBeNull();
+
+      component.onCancel();
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+    });
+
+    it('is not archived when the preparation succeeded', async () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      component.onCancel();
+
+      expect(archive).not.toHaveBeenCalled();
+    });
   });
 
   it('retries preparation with the same created id instead of creating another challenge', async () => {
@@ -1132,45 +1436,6 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
-  it('sends the selected maximum proportional XP in the create payload', () => {
-    component.difficulty.set('MEDIUM');
-    fillRequired();
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-    rulesCard.updateXp('300');
-
-    component.onSubmit();
-
-    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
-    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
-  });
-
-  it('sends flat semantics when a new challenge XP is cleared', () => {
-    fillRequired();
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-    rulesCard.updateXp('300');
-    rulesCard.updateXp('');
-
-    component.onSubmit();
-
-    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
-    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
-  });
-
-  it('returns a new form to clean after XP is typed and cleared', () => {
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-
-    rulesCard.updateXp('300');
-    expect(component.hasUnsavedChanges()).toBe(true);
-
-    rulesCard.updateXp('');
-    expect(component.settings().xp).toBeNull();
-    expect(component.settings().xpSemantics).toBe('FLAT');
-    expect(component.hasUnsavedChanges()).toBe(false);
-  });
-
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -1186,7 +1451,6 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
-    component.descriptionMode.set('rich');
     component.title.set('Algoritmos');
     component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
@@ -1200,45 +1464,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('focuses the shown description when a new challenge is written in manual mode', async () => {
-    expect(component.descriptionMode()).toBe('manual');
-    component.title.set('Algoritmos');
-    component.description.set('B'.repeat(20001));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    component.onSubmit();
-    await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
-      '.rt-manual textarea',
-    );
-    expect(field).not.toBeNull();
-    expect(document.activeElement).toBe(field);
-    expect(serviceStub.callCount).toBe(0);
-  });
-
-  it('tells the form how many attempts there are, from the retries typed above', () => {
-    expect(component.settingsContext()).toEqual({
-      retries: 2,
-      approvalThreshold: 60,
-      baseXp: 250,
-      xpRange: { min: 250, max: 500 },
-    });
-
-    component.retries.set('0');
-    component.approvalThreshold.set('');
-    component.difficulty.set('ADVANCED');
-
-    expect(component.settingsContext()).toEqual({
-      retries: 0,
-      approvalThreshold: null,
-      baseXp: 500,
-      xpRange: { min: 500, max: 50000 },
-    });
-  });
-
-  it('starts a new challenge with a passing score of 60 and 50 coins, without counting it as a change', () => {
+  it('starts a new challenge with a passing score of 60 and no authorable rewards, without counting it as a change', () => {
     expect(component.approvalThreshold()).toBe('60');
-    expect(component.settings().coins).toBe(50);
+    expect(component.settings().coins).toBeNull();
+    expect(component.settings().xp).toBeNull();
     expect(component.hasUnsavedChanges()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sugerido: 60.');
   });
@@ -1325,7 +1554,7 @@ describe('ChallengeCreatePageComponent', () => {
     fillRequired();
     component.retries.set('4');
 
-    expect(component.retriesError()).toBe('El máximo de reintentos permitido es 3.');
+    expect(component.retriesError()).toBe('El máximo de intentos que no consumen vidas es 3.');
     expect(component.isFormValid()).toBe(false);
 
     component.onSubmit();
@@ -1361,7 +1590,7 @@ describe('ChallengeCreatePageComponent', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 4 });
 
     expect(component.isFormValid()).toBe(false);
-    expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
+    expect(component.retriesError()).toContain('máximo de intentos que no consumen vidas es 4');
   });
 
   it('renders help on the two new card headers', () => {
@@ -1379,12 +1608,66 @@ describe('ChallengeCreatePageComponent', () => {
     teaching.error.set(new Error('Cohorts unavailable'));
     component.onSubmit();
     expect(ensureFromMotor).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'theoretical',
-      'authoring',
-      mockCreatedChallenge.id,
-    ]);
+    // Without a course in the URL Motor keeps the challenge as its author's.
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges', 'theoretical', 'authoring', mockCreatedChallenge.id],
+      { state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } } },
+    );
+  });
+
+  it('submits on Enter from a single-line field of the form', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(serviceStub.callCount).toBe(1);
+  });
+
+  it('keeps the Enter that confirms an IME composition from submitting', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('keeps Enter out of the submit when it comes from a multi-line field', () => {
+    const textarea = document.createElement('textarea');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    textarea.dispatchEvent(enter);
+
+    component.submitOnEnter(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('keeps the leave confirmation cancel on the app-wide Seguir editando wording', async () => {
+    component.pendingNavigation.set({ cancel: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    expect(modal?.textContent).toContain('Seguir editando');
+    expect(modal?.textContent).not.toContain('Cancelar');
   });
 
   it('focuses the first invalid field without submitting', async () => {
@@ -1436,7 +1719,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero mayor o igual a 0.',
+      'La cantidad de intentos que no consumen vidas debe ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
@@ -1480,7 +1763,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 0 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1510,12 +1793,20 @@ describe('ChallengeCreatePageComponent', () => {
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      // A new challenge gives 50 coins unless the professor changes it.
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50, llmAllowed: false },
+      // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: null,
+        llmAllowed: false,
+        tutorMode: null,
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+        state: { challenge: mockCreatedChallenge },
+      },
     );
   });
 
@@ -1626,42 +1917,6 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     expect(component.title()).toBe('');
-  });
-
-  it('keeps the retries input as a non-negative integer', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '-2';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onRetriesInput(event);
-
-    expect(inputElement.value).toBe('2');
-    expect(component.retries()).toBe('2');
-  });
-
-  it('clamps the approval threshold input to the score scale', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '150';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('100');
-    expect(component.approvalThreshold()).toBe('100');
-  });
-
-  it('strips non-digit characters from the approval threshold input', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '7a0';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('70');
-    expect(component.approvalThreshold()).toBe('70');
   });
 
   describe('course authoring context', () => {
@@ -1777,6 +2032,39 @@ describe('ChallengeCreatePageComponent', () => {
       ).toBeNull();
     });
 
+    it('creates a theoretical challenge in the course of the URL, so its quiz cannot be bound elsewhere', async () => {
+      serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+      fillRequired();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).toMatchObject({
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+      });
+    });
+
+    it('answers an unusable course cohort with a single message: the inline notice, no extra callout', async () => {
+      await openWithContext({ origin: 'course', courseCohortId: 'missing-cohort' });
+      fillRequired();
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(serviceStub.callCount).toBe(0);
+      expect(component.errorMessage()).toBe('');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
+      const root = fixture.nativeElement as HTMLElement;
+      // No second, differently worded message on top of the notice.
+      expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
+      expect(document.activeElement).toBe(root.querySelector('.create-blocked'));
+    });
+
     it('fills the basic fields a roadmap node editor already chose', async () => {
       await openWithContext({
         origin: 'course',
@@ -1788,7 +2076,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(component.title()).toBe('Bucles');
-      expect(component.description()).toBe('<p>Practicar for</p>');
+      expect(component.description()).toBe('Practicar for');
       expect(component.difficulty()).toBe('ADVANCED');
     });
 
@@ -1811,6 +2099,10 @@ describe('ChallengeCreatePageComponent', () => {
       ];
       expect(path).toEqual(['/challenges', 'practical', 'edit', 'challenge-123']);
       expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
+      // The authoring screen names the challenge without asking for it again.
+      expect((extras as { state?: { challenge?: { id?: string } } }).state?.challenge?.id).toBe(
+        'challenge-123',
+      );
     });
 
     it('goes back to the course when a creation opened from a unit is cancelled', async () => {
@@ -1868,6 +2160,48 @@ describe('ChallengeCreatePageComponent', () => {
       );
       expect(typeButtons.length).toBeGreaterThan(0);
       expect([...typeButtons].every(button => button.disabled)).toBe(true);
+    });
+
+    it('opened from a roadmap node, its Cancel names the node and goes back to it', async () => {
+      await openWithContext({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-cancel',
+      )!;
+
+      expect(cancel.textContent?.trim()).toBe('Cancelar y volver al nodo');
+      cancel.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+    });
+
+    it('opened from a roadmap node in read-only, its button names the node', async () => {
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          nodeUnitId: 'unit-7',
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToNode');
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancel?.textContent?.trim()).toBe('Volver al nodo');
+    });
+
+    it('opened from the course alone, keeps «Cancelar»', async () => {
+      await openWithContext({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.cancel');
     });
 
     it('keeps the standalone selection when the query update carries no modality', async () => {
@@ -2009,6 +2343,7 @@ describe('ChallengeCreatePageComponent', () => {
             // The course allows AI and the Evaluator was left unchecked: the choice travels.
             aiEvaluator: 'INTERNAL',
           },
+          state: { challenge: mockCreatedChallenge },
         },
       );
       const context = navigate.mock.calls.at(-1)?.[1]?.queryParams as Record<string, unknown>;
@@ -2050,6 +2385,7 @@ describe('ChallengeCreatePageComponent', () => {
             sectionId: SECTION_ID,
             returnUrl: COURSE_RETURN_URL,
           },
+          state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } },
         },
       );
     });
@@ -2071,7 +2407,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(bindSpy).toHaveBeenCalled();
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2088,7 +2424,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
       ]);
     });
@@ -2166,7 +2502,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2233,7 +2569,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Curso', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2268,7 +2604,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.isReadOnly()).toBe(true);
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
       expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
@@ -2321,9 +2657,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     settle();
     expect(component.programmingLanguage()).toBe('JAVASCRIPT');
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-    ]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
@@ -2478,21 +2812,44 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+  it('sends Java with H2 as persistence in the existing provisioning contract', () => {
+    fakeSelection().resolveAs(resolvedSelection(['java', 'h2'], { persistenceKind: 'H2' }));
+    settle();
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      {
+        technologies: ['java', 'h2'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: 'H2',
+      },
+    ]);
+  });
+
+  it('keeps the chosen modality when SQL resolves and only proposes the query for the author to confirm', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
+    // Nothing rewrote the modality: it stays as chosen, still renderable, and submitting is refused.
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
     expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
-    fillRequired();
-    component.onSubmit();
-    expect(ensureFromMotor).not.toHaveBeenCalled();
-
+    expect(component.practicalConfigurationValid()).toBe(false);
     component.confirmTypeReplacement();
     settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
+    fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
       mockCreatedChallenge.id,
@@ -2511,13 +2868,35 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]).toEqual([
       ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' },
+        state: { challenge: mockCreatedChallenge },
+      },
     ]);
 
+    // Leaving SQL never takes the query modality back by itself either.
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
-    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  it('keeps an inline modality when SQL resolves: SQL is the language of the file', () => {
+    fakeLanguageCatalog().languages.set([
+      JAVA_LANGUAGE,
+      { ...JAVA_LANGUAGE, code: 'SQL', name: 'SQL' },
+    ]);
+    fakeLanguageCatalog().options.set([
+      catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name),
+      publishingOption('SQL', 'SQL', ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']),
+    ]);
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    settle();
+    fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
+    settle();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(ALL_MODALITIES);
+    expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
+    expect(component.pendingType()).toBeNull();
   });
 
   describe('course AI permission on challenge creation (F7)', () => {
@@ -2548,12 +2927,21 @@ describe('ChallengeCreatePageComponent', () => {
       queryParams: Record<string, string> = {},
       challengeId: string | null = null,
       extraProviders: Provider[] = [],
+      catalogType: Challenge['type'] | null = 'PRACTICAL',
     ): Promise<{
       setQuery: (params: Record<string, string>) => void;
       httpMock: HttpTestingController;
     }> {
       TestBed.resetTestingModule();
       serviceStub = new ChallengesServiceStub();
+      // The Engine catalog tells the type of an edited challenge; only a practical one is read from Practical.
+      if (challengeId && catalogType) {
+        serviceStub.catalog.value.set({
+          ...mockCreatedChallenge,
+          id: challengeId,
+          type: catalogType,
+        });
+      }
       teaching = new TeachingOptionsStub();
       teaching.options.set({
         courses: [{ value: 'course-base-1', label: 'Programming' }],
@@ -2637,7 +3025,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and submits llm_allowed=false', async () => {
+    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and preserves the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({ courseCohortId: COHORT_B });
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
@@ -2645,12 +3033,14 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('denied');
       expect(createButton()?.disabled).toBe(false);
 
+      // The course forbids the AI at runtime, but it never rewrites the challenge's own setting:
+      // a cohort that turns the AI back on must not need the challenge edited again.
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
-      expect(submittedLlmAllowed()).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(submittedLlmAllowed()).toBe(true);
     });
 
     it('3) Error 500 sets unknown state, sends llm_allowed=false, and retry re-requests permission', async () => {
@@ -2695,10 +3085,15 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.aiCohortId()).toBeNull();
       expect(component.aiPermission()).toBe('none');
+      // Several cohorts mean the form asks for the destination before it can create anything.
+      component.manualDestination.set({
+        courseId: 'course-base-1',
+        cohortId: DESTINATION_COHORT_ID,
+      });
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('6) Cambio A -> B -> A por query param re-queries each time and turns switch off without reactivating', async () => {
+    it('6) Cambio A -> B -> A por query param re-queries each time and keeps the challenge tutor setting', async () => {
       const { setQuery, httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
       httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
       await settleAi();
@@ -2707,18 +3102,18 @@ describe('ChallengeCreatePageComponent', () => {
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       expect(component.settings().llmAllowed).toBe(true);
 
-      // Change to B
+      // Change to B: the cohort forbids the AI, but the challenge keeps its own setting.
       setQuery({ courseCohortId: COHORT_B });
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
 
       expect(component.aiPermission()).toBe('denied');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       // Change back to A
       setQuery({ courseCohortId: COHORT_A });
@@ -2729,7 +3124,7 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiPermission()).toBe('allowed');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
     });
 
     it('7) Payload y query params never contain aiEnabled or ai_enabled', async () => {
@@ -2819,6 +3214,30 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('allowed');
     });
 
+    it('8c) Edición teórica: never asks Practical for the challenge or its grading plan', async () => {
+      const id = 'challenge-theoretical-1';
+      const theoretical: Challenge = { ...mockCreatedChallenge, id, type: 'THEORETICAL' };
+      const { httpMock } = await setupAiTest(
+        {},
+        id,
+        [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+        null,
+      );
+      serviceStub.opening.value.set({ opensAt: null });
+      vi.spyOn(component, 'navigationChallenge').mockReturnValue(theoretical);
+      serviceStub.catalog.value.set(theoretical);
+      serviceStub.versions.value.set([
+        { ...theoretical, versionNumber: 1, changedFields: [], createdBy: theoretical.authorId },
+      ]);
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      await Promise.resolve();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBeNull();
+      httpMock.expectNone(request => request.url.includes('/practical-challenge/challenges/'));
+    });
+
     describe('editing a challenge from a roadmap node', () => {
       const RETURN_URL = '/courses/12/general';
       const nodeParams = {
@@ -2882,6 +3301,37 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
+      it('goes to the course when saved with a course but without a return URL', async () => {
+        await openEdit('challenge-node-4', { origin: 'course', courseCohortId: COHORT_A });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_A}/general`);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('stays on the challenge when saved with no context', async () => {
+        await openEdit('challenge-node-6', {});
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-6']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+
+      it('goes to the return URL when saved with one', async () => {
+        await openEdit('challenge-node-5', { origin: 'course', returnUrl: RETURN_URL });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
       it('continues to the content editor with the same course context when saved with "continuar"', async () => {
         await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
 
@@ -2900,7 +3350,7 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
-      it('returns to the courses after the plain save when the edit did not come from a node', async () => {
+      it('stays on the challenge after the plain save when the edit did not come from a node', async () => {
         await openEdit('challenge-plain-1', {});
 
         expect(component.canContinueToContent()).toBe(false);
@@ -2910,8 +3360,8 @@ describe('ChallengeCreatePageComponent', () => {
         component.onSubmit();
         await fixture.whenStable();
 
-        expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-        expect(navigate).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-plain-1']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
       });
     });
 
@@ -2962,6 +3412,60 @@ describe('ChallengeCreatePageComponent', () => {
         component.onSubmit();
         expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
       });
+
+      it.each(['pending', 'error'] as const)(
+        'does not send an evaluator choice when the saved plan is %s',
+        async state => {
+          const id = `challenge-plan-${state}`;
+          const edit: Challenge = { ...mockCreatedChallenge, id };
+          const { httpMock } = await setupAiTest(
+            { origin: 'course', courseCohortId: COHORT_A, nodeUnitId: 'unit-1', usesAi: 'true' },
+            id,
+            [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+          );
+          httpMock
+            .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+            .flush({});
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+          const plan = httpMock.expectOne(request =>
+            request.url.endsWith(`/practical-challenge/challenges/${id}/grading-plan`),
+          );
+          serviceStub.opening.value.set({ opensAt: null });
+          vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+          serviceStub.catalog.value.set(edit);
+          serviceStub.versions.value.set([
+            { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+          ]);
+          if (state === 'error') {
+            plan.flush({}, { status: 503, statusText: 'Unavailable' });
+            await settleAi();
+          }
+          TestBed.flushEffects();
+          fixture.detectChanges();
+
+          expect(component.evaluatorAvailable()).toBe(false);
+          expect(component.evaluatorReason()).toBe(
+            `challengeCreate.rules.aiEvaluatorReason.${state === 'error' ? 'planUnavailable' : 'planLoading'}`,
+          );
+          component.submitEdit(true);
+
+          expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+          const call = navigate.mock.calls.at(-1);
+          expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', id]);
+          expect(call?.[1]?.queryParams).not.toHaveProperty('aiEvaluator');
+
+          if (state === 'pending') {
+            plan.flush({
+              candidate: { document: { items: [{ source: 'NON_DETERMINISTIC' }] } },
+              active: null,
+              pending_prompt_item_ids: [],
+            });
+            await settleAi();
+            expect(component.aiEvaluator()).toBe(true);
+            expect(component.evaluatorAvailable()).toBe(true);
+          }
+        },
+      );
 
       it('starts the Evaluator on when the saved plan already has AI criteria', async () => {
         const id = 'challenge-with-plan';
@@ -3050,7 +3554,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.settings().llmAllowed).toBe(false);
     });
 
-    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+    it('11) Node without AI: hides the AI options, clears the evaluator and keeps the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({
         origin: 'course',
         courseCohortId: COHORT_A,
@@ -3063,7 +3567,9 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiHidden()).toBe(true);
-      expect(component.settings().llmAllowed).toBe(false);
+      // The node decides its AI at runtime: hiding the block never rewrites the challenge default,
+      // only the evaluator, which belongs to the authoring plan.
+      expect(component.settings().llmAllowed).toBe(true);
       expect(component.aiEvaluator()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
@@ -3096,6 +3602,28 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.aiPermission()).toBe('denied');
       expect(component.aiHidden()).toBe(true);
+    });
+
+    it('14) Theoretical challenge: hides the AI block even when the node and the course allow it', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+      const aiBlock = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses');
+
+      component.type.set('THEORETICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(true);
+      expect(aiBlock()).toBeNull();
+
+      component.type.set('PRACTICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(false);
+      expect(aiBlock()).not.toBeNull();
     });
 
     it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {

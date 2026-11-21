@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
-import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast, withSkipErrorToast } from '../../../../../core/http';
 
 import { IngestedEvent, SourceIngestionStats } from './ingestion-event.model';
 import {
@@ -40,9 +40,14 @@ export class IngestionMonitorService {
     }));
   }
 
-  /** Summary and per-source state of the period that starts at `from()` and ends now. */
-  overviewResource(from: () => string): HttpResourceRef<IngestionOverview | undefined> {
-    return this.httpService.resource<IngestionOverview>(() => buildOverviewRequest(from()));
+  /** Summary and per-source state of the period that starts at `from()` and ends at `to()` (or now). */
+  overviewResource(
+    from: () => string,
+    to?: () => string | undefined,
+  ): HttpResourceRef<IngestionOverview | undefined> {
+    return this.httpService.resource<IngestionOverview>(() =>
+      withSkipErrorToast(buildOverviewRequest(from(), to?.())),
+    );
   }
 
   /** One page of the failures of the period, with its filters. */
@@ -50,7 +55,7 @@ export class IngestionMonitorService {
     query: () => PagedQuery<IngestionFailureFilters>,
   ): HttpResourceRef<IngestionPage<IngestionFailure> | undefined> {
     return this.httpService.resource<IngestionPage<IngestionFailure>>(() =>
-      buildFailuresRequest(query()),
+      withSkipErrorToast(buildFailuresRequest(query())),
     );
   }
 
@@ -59,7 +64,7 @@ export class IngestionMonitorService {
     query: () => PagedQuery<IngestionHistoryFilters>,
   ): HttpResourceRef<IngestionPage<IngestedEvent> | undefined> {
     return this.httpService.resource<IngestionPage<IngestedEvent>>(() =>
-      buildHistoryRequest(query()),
+      withSkipErrorToast(buildHistoryRequest(query())),
     );
   }
 
@@ -67,7 +72,9 @@ export class IngestionMonitorService {
   eventDetailResource(id: () => string): HttpResourceRef<IngestedEventDetail | undefined> {
     return this.httpService.resource<IngestedEventDetail>(() => {
       const current = id();
-      return current === '' ? undefined : `${BASE}/history/${encodeURIComponent(current)}`;
+      return current === ''
+        ? undefined
+        : withSkipErrorToast(`${BASE}/history/${encodeURIComponent(current)}`);
     });
   }
 }
@@ -89,9 +96,15 @@ export interface PagedQuery<F> {
 
 type QueryParams = Record<string, string | number | boolean | readonly string[]>;
 
-/** Builds `GET /ingestion/overview`: the end of the period is the backend's now. */
-export function buildOverviewRequest(from: string): HttpResourceRequest {
-  return { url: `${BASE}/overview`, params: periodParams(from) };
+/** Builds `GET /ingestion/overview`: the end of the period is `to` when provided, or the backend's now. */
+export function buildOverviewRequest(from: string, to?: string): HttpResourceRequest {
+  return {
+    url: `${BASE}/overview`,
+    params: withoutEmpty({
+      ...periodParams(from),
+      to: to ?? '',
+    }),
+  };
 }
 
 /** Builds `GET /ingestion/failures`; an empty filter is not sent, so it means "any". */

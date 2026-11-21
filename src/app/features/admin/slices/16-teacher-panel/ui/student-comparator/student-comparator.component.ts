@@ -23,7 +23,11 @@ import {
   GenericXpBar,
 } from '@2026-p4-fe/ui';
 
-import { StudentRowView, UNKNOWN_STUDENT_NAME } from '../../data-access/teacher-panel.view';
+import {
+  NO_LEGAJO_LABEL,
+  StudentRowView,
+  UNKNOWN_STUDENT_NAME,
+} from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
@@ -93,8 +97,9 @@ export class TeacherPanelStudentComparatorComponent {
   }
 
   /**
-   * Label of each student in the selects: name and legajo. Students without account data are
-   * numbered in the order listed, so they can be told apart without showing their id.
+   * Label of each student in the selects: name and legajo, or the name alone when the directory
+   * keeps the legajo from the session (a PROFESSOR). Students without account data are numbered
+   * in the order listed, so they can be told apart without showing their id.
    */
   private readonly labels = computed(() => {
     let unknown = 0;
@@ -103,11 +108,18 @@ export class TeacherPanelStudentComparatorComponent {
       this.students().map(s => [
         s.studentId,
         s.name !== unknownName && s.name !== UNKNOWN_STUDENT_NAME
-          ? `${s.name} (${s.legajo})`
+          ? this.hasLegajo(s)
+            ? `${s.name} (${s.legajo})`
+            : s.name
           : `${unknownName} (${++unknown})`,
       ]),
     );
   });
+
+  /** Whether the directory gave the student's legajo to this session. */
+  protected hasLegajo(student: StudentRowView): boolean {
+    return student.legajo !== NO_LEGAJO_LABEL;
+  }
 
   /** Name of a student without an account, in the active language. */
   private readonly unknownName = computed(() => {

@@ -8,7 +8,9 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { UserConsumption } from '../../data-access/ai-consumption.models';
@@ -77,12 +79,13 @@ const KEYS = 'admin.aiConsumption.users.professors';
 })
 export class ProfessorsTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Rows of the page, already in the order the page sorted them. */
   readonly professors = input.required<UserConsumption[]>();
 
   /** Rows per page; mirrors the query size, so the table never paginates on its own. */
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
@@ -112,7 +115,7 @@ export class ProfessorsTableComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const courseNames = this.courseNames();
     const userNames = this.userNames();
     const unnamedProfessor = this.t('unnamed');

@@ -44,6 +44,11 @@ describe('fallbackRouteForNotification', () => {
     expect(fallbackRouteForNotification(item({ category: 'ALERTS' }))).toBeNull();
   });
 
+  it('returns null for COMMUNITY: community notices carry their own per-thread link', () => {
+    expect(fallbackRouteForNotification(item({ category: 'COMMUNITY' }))).toBeNull();
+    expect(fallbackRouteForNotification(item({ category: 'COMUNIDAD' }))).toBeNull();
+  });
+
   it('returns null for an unknown category', () => {
     expect(fallbackRouteForNotification(item({ category: 'UNKNOWN_XYZ' }))).toBeNull();
   });

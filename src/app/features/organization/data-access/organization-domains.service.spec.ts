@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import { OrganizationDomainsService } from './organization-domains.service';
@@ -50,6 +51,7 @@ describe('OrganizationDomainsService', () => {
 
     const request = http.expectOne(SETTINGS);
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(settingsWith(['example.edu']));
     await TestBed.inject(ApplicationRef).whenStable();
 
@@ -124,6 +126,7 @@ describe('OrganizationDomainsService', () => {
 
     const update = http.expectOne(`${SETTINGS}/SYS-06`);
     expect(update.request.method).toBe('PUT');
+    expect(update.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(update.request.body).toEqual({ value: [] });
     update.flush({ key: 'SYS-06', value: [], version: 4 });
     expect(saved).toBe(true);
@@ -134,6 +137,7 @@ describe('OrganizationDomainsService', () => {
     service.previewCurrentOrganization(['frc.utn.edu.ar']).subscribe(value => (impact = value));
     const preview = http.expectOne(API.myOrganizationEmailDomainsImpact);
     expect(preview.request.method).toBe('POST');
+    expect(preview.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(preview.request.body).toEqual({ domains: ['frc.utn.edu.ar'] });
     preview.flush({
       accounts_total: 12,

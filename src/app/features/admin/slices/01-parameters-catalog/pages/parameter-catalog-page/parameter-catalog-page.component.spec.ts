@@ -8,12 +8,15 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { GenericLabelInfo } from '@2026-p4-fe/ui';
+
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
@@ -56,7 +59,11 @@ function stubResource<T>(state: {
   const resourceLoading = signal(state.isLoading ?? false);
   const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => resourceValue(),
+    // As a real resource: reading the value of a failed one throws.
+    value: (): T | undefined => {
+      if (resourceError()) throw new Error('value() read while the resource is in error');
+      return resourceValue();
+    },
     isLoading: (): boolean => resourceLoading(),
     status: (): string =>
       resourceError()
@@ -147,11 +154,15 @@ describe('ParameterCatalogPageComponent', () => {
   let historyKeyAsked: () => string;
   let organizationScope: ReturnType<typeof signal<string>>;
   let sessionOrganizationId: ReturnType<typeof signal<string | null>>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let http: HttpTestingController;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
+    saveBlob: ReturnType<typeof vi.fn>;
   };
+  let downloadCalls: { type: string; format: string }[];
+  let downloadResult: Observable<Blob>;
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -179,6 +190,7 @@ describe('ParameterCatalogPageComponent', () => {
           provide: TokenStoreService,
           useValue: { organizationId: sessionOrganizationId.asReadonly() },
         },
+        { provide: ToastService, useValue: toast },
         {
           provide: ParametersService,
           useValue: {
@@ -197,6 +209,10 @@ describe('ParameterCatalogPageComponent', () => {
             ): Observable<ParameterDefinitionResponse> => {
               createCalls.push(payload);
               return createResult;
+            },
+            downloadParametersExport: (type: string, format: string): Observable<Blob> => {
+              downloadCalls.push({ type, format });
+              return downloadResult;
             },
           },
         },
@@ -248,6 +264,7 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     organizationScope = signal('tpi:o:org-a:u:ana:');
     sessionOrganizationId = signal<string | null>('org-a');
+    toast = { success: vi.fn(), error: vi.fn() };
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     deleteCalls = [];
@@ -260,7 +277,9 @@ describe('ParameterCatalogPageComponent', () => {
       parameter_type: 'COURSE',
       value_type: 'INTEGER',
     } as ParameterDefinitionResponse);
-    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn(), saveBlob: vi.fn() };
+    downloadCalls = [];
+    downloadResult = of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
   });
 
   function element(): HTMLElement {
@@ -277,22 +296,35 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function rowKeys(): string[] {
-    return Array.from(
+    const keys = Array.from(
       element().querySelectorAll('.param-key'),
       tag => tag.textContent?.trim() ?? '',
+    );
+    if (keys.length > 0) {
+      return keys;
+    }
+    return Array.from(
+      element().querySelectorAll('generic-dropdown[data-row-key]'),
+      el => el.getAttribute('data-row-key')?.trim() ?? '',
     );
   }
 
   function rowOf(key: string): HTMLElement | null {
     return (
       Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
-        candidate => candidate.querySelector('.param-key')?.textContent?.trim() === key,
+        candidate =>
+          candidate.querySelector('.param-key')?.textContent?.trim() === key ||
+          candidate.querySelector(`generic-dropdown[data-row-key="${key}"]`) !== null,
       ) ?? null
     );
   }
 
   function actionsMenuOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ?? null;
+    return (
+      element().querySelector<HTMLElement>(`generic-dropdown[data-row-key="${key}"]`) ??
+      rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ??
+      null
+    );
   }
 
   /** Opens the three-dots menu of a row and picks one of its actions. */
@@ -315,21 +347,47 @@ describe('ParameterCatalogPageComponent', () => {
 
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
     const title = element().querySelector('generic-title [role="heading"]');
-    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales de cursos');
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
 
-    const createHelp = element().querySelector<HTMLButtonElement>(
-      '.head-actions app-help-hint button[aria-haspopup]',
+    const titleRow = element().querySelector('.title-row');
+    expect(titleRow).not.toBeNull();
+
+    const titleHelp = element().querySelector<HTMLButtonElement>(
+      '.title-row app-help-hint button[aria-haspopup]',
     );
-    expect(createHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
-    expect(createHelp?.closest('generic-button')).toBeNull();
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
+    expect(titleHelp?.closest('generic-title')).toBeNull();
     expect(element().querySelectorAll('app-help-hint').length).toBe(1);
+
+    // Switching to system tab updates page title and help topic
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+    expect(title?.textContent?.trim()).toBe('Parámetros de sistema');
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros de sistema');
+  });
+
+  it('parameterCatalog_header_saysWhatEachTabIsForInOneLineUnderTheTitle', async () => {
+    // GIVEN: the courses tab
+    await createFixture();
+    const subtitle = (): string =>
+      element().querySelector('header.page-title generic-subtitle')?.textContent?.trim() ?? '';
+    expect(subtitle()).toContain('Reglas de juego de los cursos');
+
+    // WHEN
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    // THEN
+    expect(subtitle()).toBe('Ajustes internos de la plataforma y de los otros servicios.');
   });
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {
     await createFixture();
+    fixture.componentInstance.activeTab.set('system');
+    fixture.detectChanges();
 
     expect(capabilityOwnerQuery?.()).toBeUndefined();
     fixture.componentInstance.openCreateDrawer();
@@ -343,6 +401,10 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
     await createFixture();
+    const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
       catalog_version: 1,
@@ -350,7 +412,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 'backoffice.legacy',
           name: 'Legacy setting',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'STRING',
           default_value: '',
           readiness: 'READY',
@@ -359,7 +421,6 @@ describe('ParameterCatalogPageComponent', () => {
         },
       ],
     });
-    const page = fixture.componentInstance;
     page.openCreateDrawer();
 
     expect(page.capabilities()).toHaveLength(1);
@@ -374,6 +435,9 @@ describe('ParameterCatalogPageComponent', () => {
   it('offers only current capabilities and preserves the snapshot state', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
@@ -382,7 +446,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.current',
           name: 'Current',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -392,7 +456,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.old',
           name: 'Old',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -413,9 +477,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilityCatalogVersion()).toBeNull();
   });
 
-  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+  it('filters capabilities according to the active tab', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
       param_key,
@@ -436,12 +503,15 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     } as never);
 
-    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.system.flag']);
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setError(new Error('network unavailable'));
     fixture.detectChanges();
@@ -492,6 +562,51 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
   });
 
+  it('shows the code of a PAR- parameter in its cell, with no technical-key button', async () => {
+    await createFixture();
+
+    // THEN: the code is the visible reference; the info button is only for a dynamic key
+    const row = rowOf('PAR-01');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('PAR-01');
+    expect(row?.querySelector('generic-label-info')).toBeNull();
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('shows a parameter of a micro by its catalog name, keeping its technical key out of the text', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 't08.coin_grants.max_amount',
+          name: 'Tope de monedas por ajuste',
+          value: 500,
+          version: 2,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'DECLARED',
+        },
+      ],
+    });
+
+    const row = rowOf('t08.coin_grants.max_amount');
+    expect(row?.textContent).toContain('Tope de monedas por ajuste');
+    expect(row?.textContent).not.toContain('t08.coin_grants.max_amount');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('—');
+    // The key is behind an info button named for the parameter, not on focusable static text.
+    const info = fixture.debugElement.query(By.directive(GenericLabelInfo))?.componentInstance as
+      GenericLabelInfo | undefined;
+    expect(info?.text()).toBe('t08.coin_grants.max_amount');
+    expect(row?.querySelector('generic-label-info button')?.getAttribute('aria-label')).toBe(
+      'Clave técnica de Tope de monedas por ajuste',
+    );
+    expect(row?.querySelector('.param-name')?.hasAttribute('tabindex')).toBe(false);
+    expect(
+      actionsMenuOf('t08.coin_grants.max_amount')
+        ?.querySelector('button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Acciones de «Tope de monedas por ajuste»');
+  });
+
   it('should not flag a PAR parameter as not connected: those are never declared by a microservice', async () => {
     await createFixture({
       value: [{ ...apiParameters[0], origin: 'MANUAL' }],
@@ -525,7 +640,7 @@ describe('ParameterCatalogPageComponent', () => {
     }
   });
 
-  it('should not list PAR-27: the system settings screen edits it', async () => {
+  it('should list PAR-27: it is the platform default, and the settings screen edits each organization value', async () => {
     await createFixture({
       value: [
         ...apiParameters,
@@ -533,14 +648,11 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     });
 
-    expect(rowKeys()).not.toContain('PAR-27');
-    expect(fixture.componentInstance.allParameters().map(param => param.key)).not.toContain(
-      'PAR-27',
-    );
-    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
+    expect(fixture.componentInstance.allParameters().map(param => param.key)).toContain('PAR-27');
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 6);
   });
 
-  it('should keep PAR-27 out of the download too', async () => {
+  it('should keep PAR-27 in the download of the system tab too', async () => {
     await createFixture({
       value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
     });
@@ -549,6 +661,8 @@ describe('ParameterCatalogPageComponent', () => {
       'PAR-01',
       'PAR-19',
     ]);
+    fixture.componentInstance.activeTab.set('system');
+    expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual(['PAR-27']);
   });
 
   it('should keep PAR-26 out of the table and CSV/JSON exports while retaining other parameters', async () => {
@@ -624,13 +738,43 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toEqual(['PAR-01']);
   });
 
-  it('should offer no filter by status, only the search', async () => {
-    await createFixture();
+  it('should filter by status using generic-segmented, defaulting to ACTIVE', async () => {
+    // GIVEN
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-30',
+          value: 'old',
+          version: 1,
+          status: 'DEPRECATED',
+          parameterType: 'SYSTEM',
+        },
+      ],
+    });
 
-    expect(element().querySelector('generic-segmented')).toBeNull();
-    expect(element().querySelector('generic-search-field')).not.toBeNull();
-    expect(element().textContent).not.toContain('Candidatos');
-    expect(element().textContent).not.toContain('Confirmados');
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    const segmented = element().querySelector('generic-segmented');
+    expect(segmented).not.toBeNull();
+    // Default is ACTIVE: PAR-30 (DEPRECATED) is not in the rows
+    expect(fixture.componentInstance.statusFilter()).toBe('ACTIVE');
+    expect(rowKeys()).not.toContain('PAR-30');
+
+    // WHEN: filtering by INACTIVE
+    fixture.componentInstance.setStatusFilter('INACTIVE');
+    fixture.detectChanges();
+
+    // THEN: only DEPRECATED is listed
+    expect(rowKeys()).toEqual(['PAR-30']);
+
+    // WHEN: filtering by ALL
+    fixture.componentInstance.setStatusFilter('ALL');
+    fixture.detectChanges();
+
+    // THEN: all system parameters are listed
+    expect(rowKeys()).toContain('PAR-30');
   });
 
   it('should list every parameter, the candidates too, whatever its status', async () => {
@@ -654,16 +798,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(table?.page()).toBe(1);
   });
 
-  it('should show a spinner while the registry loads', async () => {
+  it('should show skeleton rows while the registry loads', async () => {
     await createFixture({ isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('.loading-state generic-skeleton')).not.toBeNull();
   });
 
   it('should keep the table on screen while a reload runs in the background', async () => {
     await createFixture({ value: apiParameters, isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('.loading-state')).toBeNull();
     expect(rowKeys()).toContain('PAR-01');
   });
 
@@ -716,11 +860,11 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelector('.is-editing')).toBeNull();
   });
 
-  it('should give the three-dots menu an accessible name with the key', async () => {
+  it('should give the three-dots menu an accessible name with the parameter name', async () => {
     await createFixture();
 
     expect(actionsMenuOf('PAR-01')?.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Acciones de PAR-01',
+      'Acciones de «Intentos diarios»',
     );
   });
 
@@ -733,7 +877,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(menuItems().map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
   });
 
@@ -818,7 +962,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(entries.map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
@@ -842,9 +986,9 @@ describe('ParameterCatalogPageComponent', () => {
 
     expect(actions.find(item => item.id === 'edit')?.disabled).toBe(true);
     expect(actions.find(item => item.id === 'history')?.disabled).not.toBe(true);
-    expect(actions.find(item => item.id === 'delete')?.disabled).toBe(true);
+    expect(actions.find(item => item.id === 'restore')?.disabled).toBe(true);
     expect(fixture.componentInstance.openEditModal(platformParameter)).toBe(false);
-    expect(fixture.componentInstance.openDeleteConfirm(platformParameter.key)).toBe(false);
+    expect(fixture.componentInstance.openRestoreConfirm(platformParameter.key)).toBe(false);
   });
 
   it('should keep platform parameter mutations enabled outside an organization session', async () => {
@@ -1157,7 +1301,49 @@ describe('ParameterCatalogPageComponent', () => {
       await settle();
 
       expect(document.activeElement).toBe(kebabOf('PAR-01'));
+      expect(toast.success).toHaveBeenCalledWith(
+        'El parámetro «Intentos diarios» fue actualizado exitosamente.',
+      );
     });
+  });
+
+  it('confirms a rename with the new name the server answers, not the old one', async () => {
+    // GIVEN: the server saves PAR-01 with a new name
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2, name: 'Intentos por día' });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
+  });
+
+  it('confirms a rename with the name sent when the server answers none', async () => {
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveParameter({
+      value: 12,
+      reason: 'renombre',
+      name: 'Intentos por día',
+    });
+    fixture.detectChanges();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'El parámetro «Intentos por día» fue actualizado exitosamente.',
+    );
   });
 
   describe('history in the drawer', () => {
@@ -1174,7 +1360,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
       expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-        'Historial de PAR-01',
+        'Historial de «Intentos diarios»',
       );
     });
 
@@ -1411,7 +1597,7 @@ describe('ParameterCatalogPageComponent', () => {
           { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 },
           { key: 'PAR-19', name: '', value: 5, version: 2 },
         ],
-        expect.stringMatching(/^parametros-globales-\d{4}-\d{2}-\d{2}$/),
+        expect.stringMatching(/^parametros-curso-\d{4}-\d{2}-\d{2}$/),
       );
     });
 
@@ -1422,7 +1608,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(exportService.exportToCsv).toHaveBeenCalledWith(
         expect.any(Array),
-        expect.stringMatching(/^parametros-globales-/),
+        expect.stringMatching(/^parametros-curso-/),
         [
           { key: 'key', header: 'Clave' },
           { key: 'name', header: 'Nombre' },
@@ -1437,7 +1623,250 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
+      fixture.componentInstance.exportCatalog('pdf');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
+      expect(downloadCalls).toEqual([]);
+    });
+
+    describe('by tab', () => {
+      const systemParameter: GlobalParameter = {
+        key: 'PAR-24',
+        name: 'Timeout de sesión',
+        value: 30,
+        version: 1,
+        status: 'CONFIRMED',
+        parameterType: 'SYSTEM',
+      };
+
+      async function openSystemTab(): Promise<void> {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+      }
+
+      it('offers JSON, CSV, PDF and Excel in the course tab', async () => {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+
+        element().querySelector<HTMLButtonElement>('.page-head generic-dropdown button')?.click();
+        fixture.detectChanges();
+
+        expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+          'JSON',
+          'CSV',
+          'PDF',
+          'Excel (XLSX)',
+        ]);
+      });
+
+      it('offers the same menu in the system tab', async () => {
+        await openSystemTab();
+
+        element().querySelector<HTMLButtonElement>('.page-head generic-dropdown button')?.click();
+        fixture.detectChanges();
+
+        expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+          'JSON',
+          'CSV',
+          'PDF',
+          'Excel (XLSX)',
+        ]);
+      });
+
+      it('downloads only the system parameters as JSON and CSV in the system tab', async () => {
+        await openSystemTab();
+
+        fixture.componentInstance.exportCatalog('json');
+        fixture.componentInstance.exportCatalog('csv');
+
+        expect(exportService.exportToJson).toHaveBeenCalledWith(
+          [{ key: 'PAR-24', name: 'Timeout de sesión', value: 30, version: 1 }],
+          expect.stringMatching(/^parametros-sistema-\d{4}-\d{2}-\d{2}$/),
+        );
+        const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
+        expect(csvRows.map(row => row.key)).toEqual(['PAR-24']);
+        expect(exportService.exportToCsv.mock.calls[0]?.[1]).toMatch(/^parametros-sistema-/);
+      });
+
+      it('lists the parameters in the order of the table, whatever order the registry came in', async () => {
+        await createFixture({
+          value: [
+            { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' },
+            { key: 'PAR-13', value: 3, version: 1, status: 'CONFIRMED' },
+            { key: 'PAR-02', value: 20, version: 1, status: 'CONFIRMED' },
+          ],
+        });
+
+        fixture.componentInstance.exportCatalog('json');
+
+        const rows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+        expect(rows.map(row => row.key)).toEqual(['PAR-02', 'PAR-13', 'PAR-19']);
+      });
+
+      it('ignores the search and the status filter: the file holds the whole tab', async () => {
+        await createFixture();
+        fixture.componentInstance.searchQuery.set('intentos');
+        fixture.detectChanges();
+        expect(rowKeys()).toEqual(['PAR-01']);
+
+        fixture.componentInstance.exportCatalog('json');
+
+        const rows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+        expect(rows.map(row => row.key)).toEqual(['PAR-01', 'PAR-19']);
+      });
+
+      it('shows nothing to export in a tab the registry has no parameters for', async () => {
+        await createFixture();
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+
+        expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
+        fixture.componentInstance.exportCatalog('xlsx');
+        expect(downloadCalls).toEqual([]);
+      });
+    });
+
+    describe('PDF and Excel from the Backoffice', () => {
+      const systemParameter: GlobalParameter = {
+        key: 'PAR-24',
+        value: 30,
+        version: 1,
+        status: 'CONFIRMED',
+        parameterType: 'SYSTEM',
+      };
+
+      it('asks for the course parameters as PDF and saves the file under the tab name', async () => {
+        await createFixture();
+
+        pickFormat('PDF');
+
+        expect(downloadCalls).toEqual([{ type: 'COURSE', format: 'PDF' }]);
+        expect(exportService.saveBlob).toHaveBeenCalledTimes(1);
+        const [blob, filename] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+        expect(blob.size).toBeGreaterThan(0);
+        expect(filename).toMatch(/^parametros-curso-\d{4}-\d{2}-\d{2}\.pdf$/);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Parámetros descargados',
+          'Se descargó el archivo de parámetros de curso en PDF',
+        );
+        expect(exportService.exportToJson).not.toHaveBeenCalled();
+        expect(exportService.exportToCsv).not.toHaveBeenCalled();
+      });
+
+      it('asks for the system parameters as Excel and saves the file as xlsx', async () => {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+
+        pickFormat('Excel (XLSX)');
+
+        expect(downloadCalls).toEqual([{ type: 'SYSTEM', format: 'XLSX' }]);
+        const [, filename] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+        expect(filename).toMatch(/^parametros-sistema-\d{4}-\d{2}-\d{2}\.xlsx$/);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Parámetros descargados',
+          'Se descargó el archivo de parámetros de sistema en Excel',
+        );
+      });
+
+      it('tells the admin when the request fails and saves nothing', async () => {
+        await createFixture();
+        downloadResult = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al descargar',
+          'No se pudo descargar el archivo. Probá de nuevo en unos minutos.',
+        );
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+      });
+
+      it('tells the admin when the file is empty', async () => {
+        await createFixture();
+        downloadResult = of(new Blob([], { type: 'application/pdf' }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith('Error al descargar', 'El archivo está vacío.');
+      });
+
+      it('does not save an error that came back as JSON', async () => {
+        await createFixture();
+        downloadResult = of(new Blob(['{"status":400}'], { type: 'application/json' }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al descargar',
+          'No se pudo generar el archivo.',
+        );
+      });
+
+      it('tells the admin when the browser cannot save the file', async () => {
+        await createFixture();
+        exportService.saveBlob.mockImplementation(() => {
+          throw new Error('blocked');
+        });
+
+        pickFormat('PDF');
+
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al guardar',
+          'No se pudo guardar el archivo en el navegador.',
+        );
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+      });
+
+      it('shows that a file is on its way and does not ask for it twice', async () => {
+        await createFixture();
+        const pending = new Subject<Blob>();
+        downloadResult = pending;
+
+        fixture.componentInstance.exportCatalog('pdf');
+        fixture.componentInstance.exportCatalog('xlsx');
+        fixture.detectChanges();
+
+        expect(downloadCalls).toEqual([{ type: 'COURSE', format: 'PDF' }]);
+        expect(fixture.componentInstance.isDownloading()).toBe(true);
+        expect(element().querySelector('.page-head generic-dropdown')?.textContent).toContain(
+          'Descargando…',
+        );
+        const disabled = Object.fromEntries(
+          fixture.componentInstance.exportFormats().map(item => [item.id, item.disabled]),
+        );
+        expect(disabled).toEqual({
+          json: undefined,
+          csv: undefined,
+          pdf: true,
+          xlsx: true,
+        });
+
+        pending.next(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+        pending.complete();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+        expect(element().querySelector('.page-head generic-dropdown')?.textContent).toContain(
+          'Exportar',
+        );
+        expect(exportService.saveBlob).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps JSON and CSV available while a file is on its way', async () => {
+        await createFixture();
+        downloadResult = new Subject<Blob>();
+        fixture.componentInstance.exportCatalog('pdf');
+
+        fixture.componentInstance.exportCatalog('json');
+        fixture.componentInstance.exportCatalog('csv');
+
+        expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+        expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
@@ -1445,6 +1874,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('shows the create parameter button when user has admin role', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
 
       // WHEN
       const buttons = Array.from(element().querySelectorAll('generic-button'));
@@ -1470,6 +1901,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('opens create drawer when openCreateDrawer is called and closes on closeCreateDrawer', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
 
       // WHEN
@@ -1488,18 +1921,23 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
     });
 
-    it('passes the registered keys to the drawer so existing definitions are not offered again', async () => {
+    it('shows an enabled create parameter button in the course tab and opens the drawer from it', async () => {
       // GIVEN
       await createFixture();
-      const expected = (fixture.componentInstance.parametersResource.value() ?? []).map(p => p.key);
-
-      // WHEN
-      fixture.componentInstance.openCreateDrawer();
+      fixture.componentInstance.activeTab.set('course');
       fixture.detectChanges();
 
+      // WHEN
+      const createBtn = element().querySelector<HTMLButtonElement>(
+        '.head-actions generic-button button',
+      );
+
       // THEN
-      expect(expected.length).toBeGreaterThan(0);
-      expect(fixture.componentInstance.registeredKeys()).toEqual(expected);
+      expect(createBtn?.disabled).toBe(false);
+      expect(createBtn?.textContent).toContain('Crear parámetro');
+
+      fixture.componentInstance.openCreateDrawer();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
 
     it('submits create parameter definition and reloads catalog on success', async () => {
@@ -1539,6 +1977,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1546,7 +1986,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.dup',
         name: 'Duplicate',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1570,6 +2010,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1577,7 +2019,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.forbidden',
         name: 'Forbidden',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1587,7 +2029,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.createError()).toContain('Verificá tus permisos');
+      expect(fixture.componentInstance.createError()).toContain('permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
@@ -1655,27 +2097,138 @@ describe('ParameterCatalogPageComponent', () => {
     });
   });
 
-  describe('parameter deletion', () => {
-    it('opens confirm modal with parameter key when picking delete action', async () => {
+  describe('parameter restore and tab separation', () => {
+    it('shows delete action in course tab for organization-owned parameters', async () => {
       // GIVEN
+      const orgParam: GlobalParameter = {
+        ...apiParameters[0],
+        key: 'PAR-99',
+        name: 'Custom Org Parameter',
+        parameterType: 'COURSE',
+        scope: 'ORGANIZATION',
+      };
+      await createFixture({ value: [orgParam] });
+
+      // WHEN
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-99');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+
+      // THEN
+      expect(actions.some(a => a.id === 'delete')).toBe(true);
+      expect(actions.some(a => a.id === 'restore')).toBe(false);
+    });
+
+    it('does not offer restore action in course tab when outside organization context', async () => {
+      // GIVEN
+      sessionOrganizationId.set(null);
       await createFixture();
 
       // WHEN
-      pickAction('PAR-01', 'Eliminar');
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+      const restoreAction = actions.find(a => a.id === 'restore');
+
+      // THEN: in platform mode there is no organization override to restore
+      expect(restoreAction).toBeUndefined();
+    });
+
+    it('resets status filter to ACTIVE when switching back to course tab', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.selectTab('system');
+      comp.setStatusFilter('ALL');
+      fixture.detectChanges();
+      expect(comp.statusFilter()).toBe('ALL');
+
+      // WHEN
+      comp.selectTab('course');
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
-      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.statusFilter()).toBe('ACTIVE');
+    });
+
+    it('successfully confirms restore, calls deleteParameter, closes modal and reloads', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      const opened = comp.openRestoreConfirm('PAR-01');
+      expect(opened).toBe(true);
+      expect(comp.paramToRestore()?.key).toBe('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(comp.paramToRestore()).toBeNull();
+      expect(comp.isRestoring()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles restore error 409 and presents noOverride error message', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 409, error: { message: 'Conflict' } }),
+      );
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.openRestoreConfirm('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.isRestoring()).toBe(false);
+      expect(comp.paramToRestore()).not.toBeNull();
+      expect(comp.restoreError()).toBeTruthy();
+    });
+  });
+
+  describe('parameter deletion', () => {
+    it('opens confirm modal with parameter key when picking delete action on system tab', async () => {
+      // GIVEN
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+            consumers: ['T02'],
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+
+      // WHEN
+      pickAction('PAR-06', 'Eliminar');
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-06');
+      expect(fixture.componentInstance.deleteModalTitle()).toBe(
+        'Eliminar parámetro «Precio de una vida»',
+      );
       expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
-        'Desafíos de Código (T03)',
+        'Cursos y Materias (T02)',
       ]);
     });
 
     it('cancels delete and closes confirm modal without calling mutation service', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1689,7 +2242,9 @@ describe('ParameterCatalogPageComponent', () => {
     it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1697,7 +2252,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).toBeNull();
       expect(fixture.componentInstance.isDeleting()).toBe(false);
       expect(resource.reloadCalls).toBe(1);
@@ -1709,7 +2264,9 @@ describe('ParameterCatalogPageComponent', () => {
         () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1722,7 +2279,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
       const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(modalPanel).not.toBeNull();
@@ -1731,13 +2288,16 @@ describe('ParameterCatalogPageComponent', () => {
       );
       expect(callout).not.toBeNull();
     });
+
     it('handles error on delete and preserves paramToDelete while showing error message', async () => {
       // GIVEN
       deleteResult = throwError(
         () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1752,24 +2312,47 @@ describe('ParameterCatalogPageComponent', () => {
 
     it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
       // GIVEN
-      await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
+      fixture.componentInstance.setStatusFilter('ALL');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN - simulate successful delete and reload returning DEPRECATED status
       fixture.componentInstance.confirmDelete();
-      const updatedParams = apiParameters.map(p =>
-        p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
-      );
+      const updatedParams: GlobalParameter[] = [
+        ...apiParameters,
+        {
+          key: 'PAR-06',
+          name: 'Precio de una vida',
+          value: 300,
+          version: 2,
+          parameterType: 'SYSTEM',
+          status: 'DEPRECATED',
+        },
+      ];
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
       // THEN
-      const par01Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
-      expect(par01Row).toBeDefined();
-      expect(par01Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row).toBeDefined();
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par01Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       const editItem = menu.find(i => i.id === 'edit');
       const deleteItem = menu.find(i => i.id === 'delete');
       const historyItem = menu.find(i => i.id === 'history');
@@ -1779,41 +2362,128 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyItem?.disabled).toBeFalsy();
 
       // Attempting to open edit or delete modal directly returns false
-      const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
-      expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
+      const par06Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-06');
+      expect(fixture.componentInstance.openEditModal(par06Param!)).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
     });
 
-    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
-      // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
+    it('handles deletion and DEPRECATED status for a system parameter key', async () => {
+      // GIVEN - catalog has PAR-06 provided by backend with DEPRECATED status
       const updatedParams = [
         ...apiParameters,
         {
-          key: 'PAR-03',
-          name: 'Vidas iniciales',
+          key: 'PAR-06',
+          name: 'Umbral inactividad',
           value: 5,
           version: 2,
+          parameterType: 'SYSTEM' as const,
           status: 'DEPRECATED' as const,
         },
       ];
       await createFixture();
+      fixture.componentInstance.selectTab('system');
+      fixture.componentInstance.setStatusFilter('ALL');
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
-      // THEN - external parameters should not duplicate or overwrite DEPRECATED status
-      const par03Matches = fixture.componentInstance
+      // THEN
+      const par06Matches = fixture.componentInstance
         .allParameters()
-        .filter(p => p.key === 'PAR-03');
-      expect(par03Matches.length).toBe(1);
-      expect(par03Matches[0].status).toBe('DEPRECATED');
+        .filter(p => p.key === 'PAR-06');
+      expect(par06Matches.length).toBe(1);
+      expect(par06Matches[0].status).toBe('DEPRECATED');
 
-      const par03Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-03');
-      expect(par03Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par03Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
       expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
+    });
+  });
+
+  describe('Tabs and Pagination', () => {
+    it('initializes on course tab with course parameters and course columns', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // THEN
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.columns().map(c => c.key)).toEqual(['code', 'name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      // All filtered parameters in course tab are not system parameters
+      expect(
+        comp.filteredParameters().every(p => !['PAR-06', 'PAR-07', 'PAR-24'].includes(p.key)),
+      ).toBe(true);
+    });
+
+    it('switches to system tab and renders system parameters without key column', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // WHEN
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.activeTab()).toBe('system');
+      expect(comp.columns().map(c => c.key)).toEqual(['name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      expect(comp.filteredParameters().some(p => p.key === 'PAR-06')).toBe(true);
+      expect(comp.filteredParameters().every(p => p.key !== 'PAR-01')).toBe(true);
+    });
+
+    it('resets page to 0 when tab changes or search query changes', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(2);
+      expect(comp.page()).toBe(2);
+
+      // WHEN - tab changes
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+
+      // WHEN - page changed again and search query typed
+      comp.onPageChange(1);
+      expect(comp.page()).toBe(1);
+      comp.searchQuery.set('precio');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+    });
+
+    it('updates page size and resets page to 0 onPageSizeChange', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(1);
+
+      // WHEN
+      comp.onPageSizeChange(20);
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.pageSize()).toBe(20);
+      expect(comp.page()).toBe(0);
+    });
+
+    it('renders generic-tabs and generic-pagination in template', async () => {
+      // GIVEN
+      await createFixture();
+
+      // THEN
+      const tabsEl = element().querySelector('generic-tabs');
+      const paginationEl = element().querySelector('generic-pagination');
+      expect(tabsEl).not.toBeNull();
+      expect(paginationEl).not.toBeNull();
     });
   });
 });

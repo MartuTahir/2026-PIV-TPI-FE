@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { forkJoin, map, of } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -14,6 +17,11 @@ import { AttendanceService } from '../../data-access/attendance/attendance.servi
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { MembershipRole } from '../../data-access/course-cohort.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import {
   ProgressBlockState,
   StudentProgressBlock,
@@ -26,8 +34,18 @@ import { errorStatus } from '../../data-access/http-error.utils';
 import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
 import { studentXpAsSeries } from '../../data-access/cohort-student-period';
-import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
+import {
+  dayInStudentZone,
+  lastIsoWeeksRange,
+  parseIsoWeek,
+  XpWeekRange,
+} from '../../data-access/cohort-xp-weeks';
+import { XpPeriodUnit, getQueryRangeForSelection } from '../../data-access/cohort-xp-filter';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
+import { courseStreakBlocks } from '../../data-access/course-streaks.view';
+import { courseErrorMessage } from '../../data-access/http-error.utils';
+import { CourseStreakProgressComponent } from '../../ui/course-streak-progress/course-streak-progress.component';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 
 /**
@@ -36,21 +54,38 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
  */
 @Component({
   selector: 'app-student-progress-page',
-  imports: [CohortXpTimelineComponent, StudentProgressViewComponent],
+  imports: [CohortXpTimelineComponent, CourseStreakProgressComponent, StudentProgressViewComponent],
   template: `
     <app-student-progress-view
       [view]="view()"
-      [courseName]="courseName()"
       [cohortId]="cohortId() ?? ''"
+      [weekXp]="weekXp()"
       (retry)="retry()"
-    />
-    <app-cohort-xp-timeline
-      [state]="xpState()"
-      [timeline]="xpTimeline()"
-      [student]="studentName()"
-      [forbidden]="xpForbidden()"
-      (retry)="xpRead.reload()"
-    />
+    >
+      <app-cohort-xp-timeline
+        class="student-progress-xp"
+        progressActivity
+        [state]="xpState()"
+        [timeline]="xpTimeline()"
+        [student]="studentName()"
+        [own]="true"
+        [startOpen]="true"
+        [showFilters]="true"
+        [cohortStartDate]="cohortStartDate()"
+        [chartType]="'bar'"
+        [forbidden]="xpForbidden()"
+        (filterRangeChange)="onXpFilterChange($event)"
+        (retry)="xpRead.reload()"
+      />
+      <app-course-streak-progress
+        progressStreaks
+        [blocks]="streakBlocks()"
+        [loading]="streaks.isLoading()"
+        [error]="streakError()"
+        [retryAllowed]="streakRetryAllowed()"
+        (retry)="streaks.reload()"
+      />
+    </app-student-progress-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -69,9 +104,6 @@ export class StudentProgressPageComponent {
     return id?.length ? id : undefined;
   });
 
-  /** Course name shown above the sections. */
-  readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
-
   /** This page belongs to a student member: any other role does not even ask for progress. */
   private readonly isStudentMember = computed(
     () => this.facade.membership()?.role === MembershipRole.Student,
@@ -83,6 +115,32 @@ export class StudentProgressPageComponent {
     const studentId = this.auth.currentUser()?.id?.trim();
     return this.isStudentMember() && courseId && studentId ? { courseId, studentId } : undefined;
   });
+
+  private readonly streakService = inject(CourseStreaksService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
+  readonly streaks = this.streakService.progressResource(() =>
+    this.isStudentMember() && this.permissions.can('viewOwnAttempts') ? this.cohortId() : undefined,
+  );
+  readonly streakBlocks = computed(() =>
+    courseStreakBlocks(this.streaks.hasValue() ? this.streaks.value() : undefined),
+  );
+  readonly streakError = computed(() => {
+    this.i18n.lang();
+    const error = this.streaks.error();
+    return error
+      ? courseErrorMessage(error, this.i18n, {
+          fallbackKey: 'courses.streaks.progress.error',
+          byStatus: {
+            403: 'courses.streaks.errors.progressForbidden',
+            404: 'courses.streaks.errors.progressNotFound',
+          },
+        })
+      : '';
+  });
+  readonly streakRetryAllowed = computed(
+    () => ![403, 404].includes(errorStatus(this.streaks.error())),
+  );
 
   /** XP, streak and node statuses of the student in the course. */
   readonly progress = this.progressService.progressResource(this.progressRef);
@@ -106,6 +164,69 @@ export class StudentProgressPageComponent {
   /** Grade Motor computed for the signed-in student. */
   readonly grade = this.grades.ownBreakdown(() => this.cohortId());
 
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
+
+  /** Counted attempts whose lives result is confirmed: only these may show their score. */
+  private readonly confirmedAttempts = rxResource({
+    params: () => (this.grade.hasValue() ? this.grade.value() : undefined),
+    stream: ({ params }) => {
+      const ids = [
+        ...new Set(
+          (params?.challenges ?? [])
+            .map(challenge => challenge.countedAttemptId)
+            .filter((id): id is string => !!id),
+        ),
+      ];
+      return ids.length
+        ? forkJoin(
+            ids.map(id =>
+              this.lifeOutcomes
+                .resolve(id, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(map(outcome => (outcome.kind === 'confirmed' ? id : null))),
+            ),
+          ).pipe(map(confirmed => confirmed.filter((id): id is string => id !== null)))
+        : of([] as string[]);
+    },
+  });
+
+  /**
+   * The breakdown without any score whose attempt has not confirmed its lives yet. While the
+   * confirmation is pending or fails, that challenge reads as pending and the final score is
+   * withheld, so the course progress never shows a grade before the attempt page does.
+   */
+  readonly safeGrade = computed<CourseGradeBreakdown | null>(() => {
+    if (!this.grade.hasValue()) return null;
+    const breakdown = this.grade.value();
+    if (!breakdown) return null;
+    const confirmed = new Set(
+      this.confirmedAttempts.isLoading() || !this.confirmedAttempts.hasValue()
+        ? []
+        : this.confirmedAttempts.value(),
+    );
+    let withheld = false;
+    const challenges = breakdown.challenges.map(challenge => {
+      const hasResult =
+        challenge.countedScore !== null ||
+        challenge.verdict === 'PASSED' ||
+        challenge.verdict === 'FAILED';
+      if (!hasResult || (challenge.countedAttemptId && confirmed.has(challenge.countedAttemptId))) {
+        return challenge;
+      }
+      withheld = true;
+      return {
+        ...challenge,
+        countedScore: null,
+        bestScore: null,
+        verdict: null,
+        pendingCorrection: true,
+        attempts: [],
+      };
+    });
+    return withheld
+      ? { ...breakdown, challenges, finalScore: null, status: 'IN_PROGRESS' }
+      : breakdown;
+  });
+
   /** Attendance history of the signed-in student. */
   readonly attendance = this.attendanceService.myHistory(() => this.cohortId());
 
@@ -115,16 +236,37 @@ export class StudentProgressPageComponent {
     stream: ({ params }) => this.rankingPort.getRanking(params),
   });
 
-  /** Weeks the personal XP series covers. */
+  /** Cohort start date for antiquity bound in filters. */
+  readonly cohortStartDate = computed<string | undefined>(() => {
+    return this.facade.cohort()?.startDate;
+  });
+
+  /** Weeks the personal XP series covers for fixed weekly view and weekXp. */
   private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
 
-  /** Weekly XP of the student (Roadmap). */
+  /** Dynamic query range determined by the period and range filters. */
+  private readonly dynamicRange = signal<XpWeekRange>(
+    getQueryRangeForSelection('week', '12', dayInStudentZone()),
+  );
+
+  onXpFilterChange(event: { unit: XpPeriodUnit; target: string }): void {
+    const today = dayInStudentZone();
+    const range = getQueryRangeForSelection(event.unit, event.target, today);
+    const start = this.cohortStartDate();
+    if (start && range.from < start) {
+      this.dynamicRange.set({ from: start, to: range.to });
+      return;
+    }
+    this.dynamicRange.set(range);
+  }
+
+  /** Weekly XP of the student (Roadmap), driven by the selected filter range. */
   readonly xpRead = inject(CohortDashboardStudentService).xpTimelineResource(
     () => {
       const ref = this.progressRef();
       return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
     },
-    () => this.xpRange,
+    () => this.dynamicRange(),
   );
 
   /** A 4xx other than 403 (a student without an active enrolment) is an empty series, not a failure. */
@@ -147,6 +289,22 @@ export class StudentProgressPageComponent {
       };
     }
     return this.xpRead.hasValue() ? studentXpAsSeries(this.xpRead.value(), courseId) : undefined;
+  });
+
+  /**
+   * XP of the week that holds today: the last week of the series when it reaches today. `null`
+   * while the series is unknown or Roadmap hides it, so the screen never shows a 0 it did not get.
+   */
+  readonly weekXp = computed<number | null>(() => {
+    const timeline = this.xpTimeline();
+    if (timeline?.status !== 'AVAILABLE') {
+      return null;
+    }
+    const last = timeline.points.at(-1);
+    const week = last ? parseIsoWeek(last.period) : null;
+    const today = this.xpRange.to;
+    const holdsToday = !!week && week.monday <= today && today <= week.sunday;
+    return holdsToday && typeof last?.xpTotal === 'number' ? last.xpTotal : null;
   });
 
   /** Roadmap refused the series (403): there is nothing to retry. */
@@ -182,7 +340,7 @@ export class StudentProgressPageComponent {
         progress: this.progress.hasValue() ? this.progress.value() : null,
         level: this.level.hasValue() ? this.level.value() : null,
         account: this.account(),
-        grade: this.grade.hasValue() ? this.grade.value() : null,
+        grade: this.safeGrade(),
         attendance: this.attendance.hasValue() ? this.attendance.value() : null,
         ranking: this.ranking.hasValue() ? this.ranking.value() : null,
       },
@@ -196,8 +354,10 @@ export class StudentProgressPageComponent {
     this.level.reload();
     this.accountResource.reload();
     this.grade.reload();
+    this.confirmedAttempts.reload();
     this.attendance.reload();
     this.ranking.reload();
     this.xpRead.reload();
+    this.streaks.reload();
   }
 }

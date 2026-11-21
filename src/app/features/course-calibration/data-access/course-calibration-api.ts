@@ -26,6 +26,7 @@ import {
   RubricVersion,
   RunMetrics,
   StabilityGroup,
+  PersonalKeyFunding,
 } from './calibration.models';
 import { ImportFormat, ImportRow } from './golden-set-import';
 
@@ -169,11 +170,18 @@ export class CourseRubricsService {
     );
   }
 
-  /** Published institutional templates a course rubric starts from. */
-  templatesResource(when: () => boolean): CalibrationResource<Page<RubricVersion>> {
+  /**
+   * Published institutional templates a course rubric starts from.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  templatesResource(
+    when: () => boolean,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<RubricVersion>> {
     return safe(
       this.http.resource<Page<RubricVersion>>(() =>
-        when() ? { url: '/llm/rubric-templates', context: WIRE.context } : undefined,
+        when() ? { url: '/llm/rubric-templates', context: options.context } : undefined,
       ),
     );
   }
@@ -287,15 +295,20 @@ export class CourseGoldenSetsService {
     );
   }
 
-  /** Published platform versions the course may copy with `copyFromBase`. */
+  /**
+   * Published platform versions the course may copy with `copyFromBase`.
+   * @param courseId course cohort, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   baseVersionsResource(
     courseId: () => string | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<Page<BaseGoldenSetVersion>> {
     return safe(
       this.http.resource<Page<BaseGoldenSetVersion>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: options.context }
           : undefined;
       }),
     );
@@ -480,16 +493,42 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** The model is the server's choice (the course evaluator, else the global target). */
+  /** The per-case numbers of one run, read once (the 3 runs of a group, side by side). */
+  metrics(courseId: string, runId: string): Observable<RunMetrics> {
+    return this.http.get<RunMetrics>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/metrics`,
+      QUIET_WIRE,
+    );
+  }
+
+  /**
+   * Starts a group of 3 runs. The model goes as `deployment_id`; without it the server uses its
+   * default (`default_deployment_id` of the calibration models). Another model needs another
+   * Idempotency-Key: the server answers 409 `LLM_IDEMPOTENCY_KEY_REUSED` otherwise.
+   */
   start(
     courseId: string,
     rubricVersionId: string,
     goldenSetVersionId: string,
     idempotencyKey?: string,
+    deploymentId?: string,
+    personalKey?: PersonalKeyFunding,
   ): Observable<CalibrationRun> {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
-      { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
+      {
+        rubric_version_id: rubricVersionId,
+        golden_set_version_id: goldenSetVersionId,
+        ...(personalKey
+          ? {
+              funding: 'TEACHER_KEY',
+              personal_deployment_id: personalKey.personalDeploymentId,
+              accept_terms_version: personalKey.acceptTermsVersion,
+            }
+          : deploymentId
+            ? { deployment_id: deploymentId }
+            : {}),
+      },
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }

@@ -8,7 +8,6 @@ import { it, vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -22,7 +21,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   function nav(): HTMLElement | null {
-    return element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
+    return element().querySelector('nav[aria-label="Secciones de la tienda del curso"]');
   }
 
   function tabs(): HTMLAnchorElement[] {
@@ -53,101 +52,8 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('puts the course and its section before the title of the screen that hangs from them', async () => {
-    await render('Programación IV', {}, '/courses/c-1/market/goals/g-1', [
-      {
-        path: 'courses/:courseId/market/goals/:goalId',
-        title: 'Meta',
-        component: BlankPageComponent,
-      },
-    ]);
-
-    const labels = TestBed.inject(BreadcrumbService)
-      .items()
-      .map(item => item.label);
-
-    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
-  });
-
-  describe('under the market route, which is titled like the shell section', () => {
-    const marketRoutes = (): Route[] => [
-      {
-        path: 'marketplace',
-        title: 'Mercado',
-        children: [
-          { path: 'course/:courseId/catalog', component: BlankPageComponent },
-          {
-            path: 'course/:courseId/goals/:goalId',
-            title: 'Meta',
-            component: BlankPageComponent,
-          },
-        ],
-      },
-    ];
-
-    it('ends the trail at the section, without the market route coming back after it', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/catalog', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Tienda']);
-    });
-
-    it('ends the trail at the goal detail, with the market once', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual([
-        'Cursos',
-        'Programación IV',
-        'Mercado',
-        'Metas colaborativas',
-        'Meta',
-      ]);
-    });
-  });
-
-  it('shows the course hierarchy in every market section', async () => {
-    await render('Curso uno');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Cursos',
-      'Curso uno',
-      'Mercado',
-      'Vitrina',
-    ]);
-
-    for (const section of fixture.componentInstance.sections) {
-      await TestBed.inject(Router).navigateByUrl(`/courses/c-1/market/${section.path}`);
-      expect(
-        breadcrumb
-          .items()
-          .slice(0, 3)
-          .map(item => item.label),
-      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
-    }
-  });
-
-  it('links ancestors to the course list, course and market showcase', async () => {
-    await render('Curso uno', {}, '/courses/c-1/market/catalog');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
-    const items = breadcrumb.items();
-    items.forEach(item => breadcrumb.go(item));
-    expect(navigate.mock.calls.map(call => call[0])).toEqual([
-      '/courses',
-      '/courses/c-1',
-      '/courses/c-1/market',
-    ]);
-  });
-
   it('uses the course selector with the real course name', async () => {
-    await render('Programaci\u00f3n IV');
+    await render('Programaci\u00f3n IV', { showInventory: false });
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
       'Vitrina \u00b7 Programaci\u00f3n IV',
     );
@@ -156,10 +62,21 @@ describe('CourseMarketHeaderComponent', () => {
     );
   });
 
+  it('leaves the course picker to the topbar pill for students', async () => {
+    await render('Curso uno', {
+      courses: [
+        { id: 'c-1', name: 'Curso uno' },
+        { id: 'c-2', name: 'Curso dos' },
+      ],
+    });
+
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+  });
+
   it('switches real courses while keeping the current market section', async () => {
     await render(
       'Curso uno',
-      { courses: [{ id: 'c-2', name: 'Curso dos' }] },
+      { courses: [{ id: 'c-2', name: 'Curso dos' }], showInventory: false },
       '/courses/c-1/market/catalog',
     );
     const dropdown = fixture.debugElement
@@ -175,12 +92,13 @@ describe('CourseMarketHeaderComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/courses/c-1/market/offers/42');
     fixture.detectChanges();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(element().querySelector('h1')?.textContent).toContain('Catálogo · Curso uno');
     expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
   });
 
   it('names the current course on the trigger and lists only the other courses', async () => {
     await render(null, {
+      showInventory: false,
       courses: [
         { id: 'c-1', name: 'Curso uno' },
         { id: 'c-2', name: 'Curso dos' },
@@ -194,7 +112,7 @@ describe('CourseMarketHeaderComponent', () => {
   });
 
   it('waits for the courses before showing the course switcher', async () => {
-    await render('Curso uno', { coursesLoading: true });
+    await render('Curso uno', { coursesLoading: true, showInventory: false });
     expect(element().querySelector('app-course-switcher')).toBeNull();
 
     fixture.componentRef.setInput('coursesLoading', false);
@@ -217,37 +135,28 @@ describe('CourseMarketHeaderComponent', () => {
       return fixture.debugElement.query(By.directive(GenericTooltip)).injector.get(GenericTooltip);
     }
 
-    it('shows the plain coins of the course, with no tooltip, when nothing is reserved', async () => {
+    it('omits the duplicate available-coins pill when nothing is reserved (balance lives in topbar)', async () => {
       await render('Programación IV', { balance: 1240, reservedBalance: 0 });
 
-      const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
-      expect(walletText()).toBe('1.240 monedas');
-      expect(wallet?.getAttribute('href')).toBe('/accounting');
-      expect(wallet?.querySelector('generic-item-icon')).not.toBeNull();
-      expect(wallet?.querySelector('.reserved')).toBeNull();
-      expect(tooltip().disabled()).toBe(true);
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
-    it('splits available and reserved coins, with the tooltip, when some are reserved', async () => {
+    it('shows only the reserved coins chip, with its tooltip, when some coins are reserved', async () => {
       await render('Programación IV', { balance: 75, reservedBalance: 20 });
 
-      expect(walletText()).toBe('75 disponibles 20 reservadas');
+      const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
+      expect(wallet?.getAttribute('href')).toBe('/accounting');
+      expect(walletText()).toBe('20 reservadas');
       expect(element().querySelector('a.wallet .reserved')?.textContent).toContain('20 reservadas');
       expect(element().querySelector('a.wallet .reserved generic-icon')).not.toBeNull();
       expect(tooltip().disabled()).toBe(false);
       expect(tooltip().text()).toContain('Las monedas reservadas');
     });
 
-    it('never subtracts the reserved coins from the available ones', async () => {
-      await render('Programación IV', { balance: 100, reservedBalance: 100 });
+    it('does not render a redundant chip for an empty wallet with no reserved coins', async () => {
+      await render('Programación IV', { balance: 0, reservedBalance: 0 });
 
-      expect(walletText()).toBe('100 disponibles 100 reservadas');
-    });
-
-    it('shows an empty wallet', async () => {
-      await render('Programación IV', { balance: 0 });
-
-      expect(walletText()).toBe('0 monedas');
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
     it('is hidden while the balance is unknown or unavailable', async () => {
@@ -260,15 +169,69 @@ describe('CourseMarketHeaderComponent', () => {
     });
   });
 
+  describe('wallet that could not be read', () => {
+    const retried = vi.fn();
+
+    async function renderWithAccount(failed: boolean): Promise<void> {
+      await TestBed.configureTestingModule({
+        imports: [CourseMarketHeaderComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: '**', component: BlankPageComponent }]),
+        ],
+      }).compileComponents();
+      await TestBed.inject(Router).navigateByUrl('/courses/c-1/market');
+      fixture = TestBed.createComponent(CourseMarketHeaderComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.componentRef.setInput('courseName', 'Programación IV');
+      fixture.componentRef.setInput('walletFailed', failed);
+      fixture.componentInstance.retryWallet.subscribe(retried);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      retried.mockClear();
+    });
+
+    it('says the balance could not be read and offers a retry, instead of dropping the chip', async () => {
+      await renderWithAccount(true);
+
+      expect(element().querySelector('a.wallet')).toBeNull();
+      expect(element().textContent).toContain('No pudimos leer tu saldo');
+      Array.from(element().querySelectorAll('button'))
+        .find(button => button.textContent?.includes('Reintentar'))
+        ?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing while the balance is only loading', async () => {
+      await renderWithAccount(false);
+
+      expect(element().textContent).not.toContain('No pudimos leer tu saldo');
+    });
+  });
+
   describe('section tabs', () => {
+    it('uses the tab bar of the kit instead of a hand-made nav', async () => {
+      await render('Programación IV');
+
+      const bar = element().querySelector('generic-nav-tabs');
+
+      expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
+        'Secciones de la tienda del curso',
+      );
+      expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
+      expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();
+    });
+
     it('links every market section of the course inside a labelled nav', async () => {
       await render('Programación IV');
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
-        'Tienda',
+        'Catálogo',
         'Subastas',
-        'Metas colaborativas',
+        'Metas colectivas',
         'Cofres',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
@@ -282,6 +245,14 @@ describe('CourseMarketHeaderComponent', () => {
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
     });
 
+    it('keeps the tabs centered, as before the kit tab bar', async () => {
+      await render('Programación IV');
+
+      expect(
+        element().querySelector('generic-nav-tabs nav')?.classList.contains('tpi-tabs-center'),
+      ).toBe(true);
+    });
+
     it('marks only the current section with aria-current', async () => {
       await render('Programación IV', {}, '/courses/c-1/market/auctions');
 
@@ -290,6 +261,18 @@ describe('CourseMarketHeaderComponent', () => {
         null,
         'page',
         null,
+        null,
+      ]);
+    });
+
+    it('marks the current section under the organization prefix too', async () => {
+      await render('Programación IV', {}, '/o/tup/courses/c-1/market/goals');
+
+      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
+        null,
+        null,
+        null,
+        'page',
         null,
       ]);
     });

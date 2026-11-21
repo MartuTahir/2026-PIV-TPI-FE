@@ -83,6 +83,23 @@ describe('SectionResourceListComponent', () => {
     expect(link?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
   });
 
+  it('does not open a reading whose progress is still loading, and labels it', () => {
+    fixture.componentRef.setInput('contents', [BASE]);
+    fixture.componentRef.setInput('entries', [
+      {
+        key: 'node-1',
+        content: BASE,
+        info: { name: 'Lectura', state: 'loading', chips: [], modeKey: null },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('.resource-title-link')).toBeNull();
+    expect(host.textContent).toContain('Cargando');
+  });
+
   it('shows a repository by its owner and name and opens its folders under its title', () => {
     fixture.componentRef.setInput('contents', [
       {

@@ -157,8 +157,10 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly fatal = signal(false);
   /** The code was redeemed (the token is spent) but the session could not be restored yet. */
   protected readonly sessionFailed = signal(false);
-  protected readonly phase = signal<'form' | 'waiting' | 'done' | 'timeout'>('form');
-  protected readonly statusPhase = computed<'waiting' | 'done' | 'timeout'>(() => {
+  protected readonly phase = signal<'form' | 'waiting' | 'done' | 'timeout' | 'unreachable'>(
+    'form',
+  );
+  protected readonly statusPhase = computed<'waiting' | 'done' | 'timeout' | 'unreachable'>(() => {
     const phase = this.phase();
     return phase === 'form' ? 'waiting' : phase;
   });
@@ -183,10 +185,8 @@ export class InvitationRedeemPageComponent implements OnInit {
     this.errorMessage.set(null);
     this.loading.set(true);
     this.invitationService.redeem(token, invitationCode).subscribe({
-      next: () => {
-        this.loading.set(false);
-        this.enterPlatform();
-      },
+      // The spinner stays on: entering the platform (restoring the session) is part of joining.
+      next: () => this.enterPlatform(),
       error: (error: unknown) => {
         this.loading.set(false);
         this.stage?.react('oops', OOPS_MS);
@@ -208,6 +208,7 @@ export class InvitationRedeemPageComponent implements OnInit {
   /** The magic link already set the session cookies; restore the claims. */
   protected enterPlatform(): void {
     const kind = this.flow.peek()?.kind;
+    this.loading.set(true);
     this.sessionFailed.set(false);
     this.errorMessage.set(null);
     // restoreSession() never errors: on failure it clears the local session and
@@ -221,6 +222,7 @@ export class InvitationRedeemPageComponent implements OnInit {
 
   /** The token is already spent: keep the flow so the student can retry restoring the session. */
   private keepForRetry(): void {
+    this.loading.set(false);
     this.sessionFailed.set(true);
     this.errorMessage.set(this.i18n.t('invitation.redeem.sessionFailed'));
   }
@@ -229,6 +231,8 @@ export class InvitationRedeemPageComponent implements OnInit {
     const peek = this.peek();
     const courseName = kind === 'EXISTING' ? (peek?.courseName ?? '') : '';
     const courseCohortId = kind === 'EXISTING' ? (peek?.courseCohortId ?? null) : null;
+    // The session is back: the spinner of joining ends here, whatever screen comes next.
+    this.loading.set(false);
     this.flow.clear();
     // A brand-new account is gated by onboarding: the auth interceptor has
     // already sent the browser there and must not be overridden.
@@ -292,7 +296,7 @@ export class InvitationRedeemPageComponent implements OnInit {
           return;
         }
 
-        this.phase.set('timeout');
+        this.phase.set(outcome);
       });
   }
 

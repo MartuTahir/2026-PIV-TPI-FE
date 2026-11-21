@@ -64,3 +64,63 @@ describe('validateClassMethods', () => {
     expect(errors.methods).toEqual([{ code: 'tooMany' }]);
   });
 });
+
+describe('validateClassMethods with Vitest selectors', () => {
+  const VITEST_TREE = {
+    status: 'tree' as const,
+    classes: [
+      {
+        name: 'src/sum.spec.ts',
+        methods: ['sums two numbers', 'keeps the sign'],
+        component: 'web',
+      },
+    ],
+  };
+
+  it('accepts a component test file and one of its titles', () => {
+    const errors = validateClassMethods(
+      { typeId: 'methods', className: 'src/sum.spec.ts', methods: ['sums two numbers'] },
+      VITEST_TREE,
+      'vitest',
+    );
+
+    expect(errors).toEqual({ className: null, methods: [] });
+  });
+
+  it('accepts a typed test file path in manual mode', () => {
+    expect(
+      validateClassMethods(
+        { typeId: 'class', className: 'src/sum.spec.ts', methods: [] },
+        MANUAL,
+        'vitest',
+      ).className,
+    ).toBeNull();
+  });
+
+  it('refuses a typed name that is not a test file path', () => {
+    expect(
+      validateClassMethods(
+        { typeId: 'class', className: 'src/sum.ts', methods: [] },
+        MANUAL,
+        'vitest',
+      ).className,
+    ).toBe('invalid');
+  });
+
+  it('keeps a test title with spaces and refuses a blank one', () => {
+    const errors = validateClassMethods(
+      { typeId: 'methods', className: 'src/sum.spec.ts', methods: ['sums two numbers', ' '] },
+      VITEST_TREE,
+      'vitest',
+    );
+
+    expect(errors.methods).toEqual([{ code: 'invalidName', name: ' ' }]);
+  });
+
+  it('keeps the Java rules when no selector kind is given', () => {
+    expect(
+      validateClassMethods({ typeId: 'class', className: 'src/sum.spec.ts', methods: [] }, MANUAL)
+        .className,
+    ).toBe('invalid');
+  });
+});

@@ -7,6 +7,8 @@ export interface OpenAiCompatiblePreset {
   readonly name: string;
   readonly baseUrl: string;
   readonly keyPlaceholder: string;
+  /** Header the provider needs to group requests into a session; empty when it needs none. */
+  readonly sessionHeader?: string;
 }
 
 /** Same list as the approved mockup. `custom` leaves name and URL empty. */
@@ -26,11 +28,21 @@ export const OPENAI_COMPATIBLE_PRESETS: readonly OpenAiCompatiblePreset[] = [
     keyPlaceholder: 'sk-…',
   },
   { key: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', keyPlaceholder: '' },
+  {
+    key: 'opencode',
+    name: 'OpenCode Go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    keyPlaceholder: '',
+    sessionHeader: 'x-opencode-session',
+  },
   { key: 'custom', name: '', baseUrl: '', keyPlaceholder: '' },
 ];
 
 /** Protocol key whose form offers the presets. */
 export const OPENAI_COMPATIBLE = 'openai-compatible';
+
+/** Protocol key of the own toxicity classifier, an external service whose base URL is a bare host. */
+export const TOXICITY_PROTOCOL = 'onnx-toxicity';
 
 /**
  * Where the fixed-URL protocols call. The backend does not expose it; it is shown so the admin
@@ -50,6 +62,24 @@ export const FIXED_DESTINATIONS: Readonly<Record<string, string | null>> = {
 export function hostOf(url: string): string {
   const parsed = parsedUrl(url);
   return parsed ? parsed.host : rawParts(url).authority;
+}
+
+/**
+ * Hosting platforms that give every service its own long subdomain. Only these are shortened:
+ * any other host is shown whole, so "toxicity.utn.edu.ar" never turns into "edu.ar".
+ */
+const PLATFORM_DOMAINS: readonly string[] = ['azurecontainerapps.io'];
+
+/**
+ * @param url an absolute URL
+ * @returns the platform domain when the host is a service of a known hosting platform
+ *   ("svc.env.chilecentral.azurecontainerapps.io" gives "azurecontainerapps.io"), so a card names
+ *   the platform and not the service behind it; otherwise the full host, as {@link hostOf}
+ */
+export function platformHostOf(url: string): string {
+  const host = hostOf(url);
+  const name = host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  return PLATFORM_DOMAINS.find(domain => name.endsWith(`.${domain}`)) ?? host;
 }
 
 /**

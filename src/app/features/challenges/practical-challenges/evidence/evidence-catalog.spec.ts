@@ -8,6 +8,7 @@ import {
   EVIDENCE_GROUPS,
   evidenceEventSummary,
   evidenceEventText,
+  evidenceSkippedKeyText,
   evidenceText,
   evidenceValueText,
 } from './evidence-catalog';
@@ -40,6 +41,8 @@ describe('versioned evidence presentation catalog', () => {
       'DEVTOOLS_OPENED',
       'DEVTOOLS_CLOSED',
       'BROWSER_CONSOLE_SUMMARY',
+      'BROWSER_CONSOLE_LOG',
+      'DEVTOOLS_CONSOLE_COMMAND',
       'APP_QUIT',
       'SESSION_STARTED',
       'SESSION_SUPERSEDED',
@@ -63,6 +66,14 @@ describe('versioned evidence presentation catalog', () => {
       'GIT_FETCH',
       'TUTOR_INTERACTION',
       'INGESTION_REJECTED',
+      'AI_POLICY_DENIED',
+      'AI_TOOL_CALL',
+      'AI_TURN_FINISHED',
+      'AGENT_EDIT_APPLIED',
+      'AGENT_EDIT_REVERTED',
+      'AGENT_EDIT_PROPOSED',
+      'AGENT_EDIT_RESOLVED',
+      'IDE_AI_SETTINGS_CHANGED',
     ];
     expect(Object.keys(EVIDENCE_EVENT_CATALOG).sort()).toEqual(expected.sort());
     expect(EVIDENCE_CATALOG_VERSION).toBe('1');
@@ -99,6 +110,7 @@ describe('versioned evidence presentation catalog', () => {
     ])
       expect(EVIDENCE_EVENT_CATALOG[type].group).toBe('workspace');
     expect(EVIDENCE_EVENT_CATALOG['BROWSER_CONSOLE_SUMMARY'].group).toBe('execution');
+    expect(EVIDENCE_EVENT_CATALOG['BROWSER_CONSOLE_LOG'].group).toBe('execution');
     expect(EVIDENCE_EVENT_CATALOG['APP_QUIT'].group).toBe('connection');
   });
 
@@ -110,6 +122,12 @@ describe('versioned evidence presentation catalog', () => {
     expect(evidenceEventText(i18n, 'DEVTOOLS_OPENED', 'help')).toContain('no deja otro rastro');
     expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_SUMMARY')).toBe(
       'Resumen de la consola de la vista previa',
+    );
+    expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_LOG')).toBe(
+      'Mensajes de la consola de la vista previa',
+    );
+    expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_LOG', 'help')).toContain(
+      'no muestra lo que el alumno escribió en las herramientas de desarrollo',
     );
     expect(evidenceEventText(i18n, 'APP_QUIT', 'help')).toContain('no es una sanción');
   });
@@ -149,5 +167,18 @@ describe('versioned evidence presentation catalog', () => {
         summary: 'FILE_CHANGED secret text',
       } as TimelineItem),
     ).toBe('Observado por el servidor');
+  });
+
+  it('words a skipped key by retention and keeps a dynamic provider id readable', () => {
+    const i18n = spanishI18n();
+
+    expect(
+      evidenceSkippedKeyText(i18n, { provider: 'api-groq-com', reason: 'retention_not_allowed' }),
+    ).toBe(
+      'Se salteó la key de api-groq-com: el modelo no está aceptado para este nivel con key de alumno',
+    );
+    expect(
+      evidenceSkippedKeyText(i18n, { provider: 'openai', reason: 'quota_cooldown' }),
+    ).toContain('Se salteó la key de Openai');
   });
 });

@@ -22,7 +22,10 @@ import { CohortStatus, MyCohortSummary } from '../../../courses/data-access/cour
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { isSessionFailure } from '../../data-access/load-failure';
-import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
+import {
+  countableActivityCountOf,
+  type CourseOverview,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 
 /** Statuses the teacher list reads, in the order they are shown. */
@@ -92,7 +95,11 @@ export class TeacherHomePageComponent {
    */
   load(): void {
     this.loadState.set('loading');
-    forkJoin(COHORT_STATUS_ORDER.map(status => this.coursesService.getMyCohorts(status)))
+    forkJoin(
+      COHORT_STATUS_ORDER.map(status =>
+        this.coursesService.getMyCohorts(status, undefined, { quiet: true }),
+      ),
+    )
       .pipe(
         map(groups => dedupeById(groups.flat())),
         switchMap(cohorts =>
@@ -119,11 +126,13 @@ export class TeacherHomePageComponent {
       name: cohortDisplayName(cohort),
       status: cohort.status,
     };
-    return this.port.getRoadmap(cohort.id).pipe(
+    // Quiet: a course without roadmap (404) is "0 units", and any other failure is the row's own
+    // alert with a retry, so the global toast would only repeat it or contradict it.
+    return this.port.getRoadmap(cohort.id, undefined, { quiet: true }).pipe(
       map(roadmap => ({
         ...base,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        nodes: countableActivityCountOf(roadmap.sections),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       // A course without a roadmap yet is really empty; any other failure must not read as "0".

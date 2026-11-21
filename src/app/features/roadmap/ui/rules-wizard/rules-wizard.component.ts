@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDrawer,
   GenericInput,
   GenericRadioGroup,
@@ -39,6 +40,7 @@ import {
   ruleGroup,
   ruleLeaf,
   ruleLeaves,
+  ruleLeavesTyped,
 } from '../../domain/rule-tree';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 
@@ -91,6 +93,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDrawer,
     GenericInput,
     GenericRadioGroup,
@@ -104,7 +107,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       size="md"
       [title]="key('titleFor') | t: { name: subject() }"
       [subtitle]="key('subtitle') | t"
-      (closed)="cancelled.emit()"
+      [confirmClose]="true"
+      (closeRequested)="requestCancel()"
     >
       @if (unsupported()) {
         <!-- A saved rule with more levels than this editor offers: shown, never rewritten. -->
@@ -115,7 +119,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
           <p class="summary">{{ summary() }}</p>
           <div class="actions">
             <span class="spacer"></span>
-            <generic-button variant="ghost" (click)="cancelled.emit()">
+            <generic-button variant="ghost" (click)="requestCancel()">
               {{ 'rulesWizard.close' | t }}
             </generic-button>
           </div>
@@ -128,7 +132,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
           </generic-callout>
           <div class="actions">
             <span class="spacer"></span>
-            <generic-button variant="ghost" (click)="cancelled.emit()">
+            <generic-button variant="ghost" (click)="requestCancel()">
               {{ 'rulesWizard.close' | t }}
             </generic-button>
           </div>
@@ -236,7 +240,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
             <p class="summary" aria-live="polite">{{ summary() }}</p>
             <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
             <div class="actions">
-              <generic-button variant="ghost" (click)="cancelled.emit()">
+              <generic-button variant="ghost" (click)="requestCancel()">
                 {{ 'rulesWizard.cancel' | t }}
               </generic-button>
               <span class="spacer"></span>
@@ -312,6 +316,17 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
         }
       }
     </generic-drawer>
+
+    <generic-confirm-modal
+      [destructive]="true"
+      [open]="discardConfirmationOpen()"
+      [title]="'rulesWizard.discard.title' | t"
+      [message]="'rulesWizard.discard.message' | t"
+      [confirmLabel]="'rulesWizard.discard.confirm' | t"
+      [cancelLabel]="'rulesWizard.discard.cancel' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmationOpen.set(false)"
+    />
   `,
   styleUrl: './rules-wizard.component.css',
 })
@@ -348,12 +363,15 @@ export class RulesWizardComponent {
 
   /**
    * A saved rule the editor cannot say: more levels of groups than it offers, a unit rule with
-   * groups, or a node rule that asks for XP. It is shown, never rewritten.
+   * groups or nodes, or a node rule that asks for XP. It is shown, never rewritten.
    */
   readonly unsupported = computed(() => {
     const saved = this.rule();
     if (!saved) return false;
-    if (this.kind() === 'unit') return isNestedRule(saved);
+    if (this.kind() === 'unit')
+      return (
+        isNestedRule(saved) || ruleLeavesTyped(saved, 'section').some(ref => ref.kind === 'node')
+      );
     return ruleDepth(saved) > MAX_RULE_DEPTH || hasMinXp(saved);
   });
 
@@ -398,6 +416,34 @@ export class RulesWizardComponent {
     const typed = this.typedXp();
     return this.kind() === 'unit' && typed !== undefined && isValidMinXp(typed) ? typed : undefined;
   });
+
+  /** Something picked or typed differs from the saved rule: closing asks before discarding it. */
+  readonly dirty = computed(() => {
+    const initial = this.initial();
+    const ids = this.selectedIds();
+    return (
+      ids.length !== initial.ids.length ||
+      ids.some(id => !initial.ids.includes(id)) ||
+      this.chosenMode() !== initial.mode ||
+      JSON.stringify(this.groupDrafts()) !== JSON.stringify(initial.groups) ||
+      this.xpText() !== String(initial.minXp ?? '')
+    );
+  });
+  readonly discardConfirmationOpen = signal(false);
+
+  /** «Cancelar», X, Escape and the backdrop: with a change it asks first. */
+  requestCancel(): void {
+    if (this.dirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
 
   /** What «todas las anteriores» picks: the candidates that come before and can be required. */
   protected readonly previousIds = computed(() =>

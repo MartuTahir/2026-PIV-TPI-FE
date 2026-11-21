@@ -1,4 +1,5 @@
 import * as monaco from 'monaco-editor/editor/editor.api';
+import 'monaco-editor/languages/definitions/csharp/register';
 import 'monaco-editor/languages/definitions/css/register';
 // HTML pages of the course sections are written in this editor too.
 import 'monaco-editor/languages/definitions/html/register';

@@ -24,16 +24,16 @@ const ADVANCED_FIELDS: HelpField[] = [
   'scoreRounding',
   'countedAttempt',
   'retryPenaltyPercent',
-  'coins',
-  'xp',
   'qualityVariationEnabled',
   'aiAdjustmentEnabled',
   'itemsAllowed',
   'allowedItemEffects',
   'maxItemsPerAttempt',
-  'llmAllowed',
   'resultsVisibility',
 ];
+
+/** The AI block of the rules card: one help for the challenge and one for a single node. */
+const AI_FIELDS: HelpField[] = ['llmAllowed'];
 
 /** Options rewritten as a plain explanation instead of the "Qué hace / Cuándo / Ojo" outline. */
 const REWRITTEN_FIELDS: HelpField[] = [
@@ -41,7 +41,6 @@ const REWRITTEN_FIELDS: HelpField[] = [
   'onTimeLimit',
   'gradingMode',
   'scoreRounding',
-  'coins',
   'itemsAllowed',
 ];
 
@@ -53,7 +52,6 @@ const CREATE_FIELDS: HelpField[] = [
   'description',
   'challengeCard',
   'rulesCard',
-  'hiddenFormat',
 ];
 
 describe('FieldHelpService', () => {
@@ -76,18 +74,18 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     expect(
-      [...BASIC_FIELDS, ...ADVANCED_FIELDS].filter(field => help.text(field).includes('{{')),
+      [...BASIC_FIELDS, ...ADVANCED_FIELDS, ...AI_FIELDS].filter(field =>
+        help.text(field).includes('{{'),
+      ),
     ).toEqual([]);
   });
 
   it('keeps explaining when the engine leaves a figure table out', () => {
     const { help } = setup({
       ...FAKE_AUTHORING_PARAMETERS,
-      xpByComplexity: undefined,
       xpByDifficulty: undefined,
     } as unknown as AuthoringParameters);
 
-    expect(() => help.text('llmAllowed')).not.toThrow();
     expect(help.text('difficulty')).toContain('—');
   });
 
@@ -105,9 +103,7 @@ describe('FieldHelpService', () => {
   it('keeps the three-part outline only for the options that still use it', () => {
     const { help } = setup(null);
 
-    const outlined = ADVANCED_FIELDS.filter(
-      field => field !== 'xp' && !REWRITTEN_FIELDS.includes(field),
-    );
+    const outlined = ADVANCED_FIELDS.filter(field => !REWRITTEN_FIELDS.includes(field));
 
     expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
     expect(outlined.filter(field => !help.text(field).includes('Cuándo:'))).toEqual([]);
@@ -131,10 +127,7 @@ describe('FieldHelpService', () => {
 
     expect(
       ADVANCED_FIELDS.filter(
-        field =>
-          field !== 'xp' &&
-          !REWRITTEN_FIELDS.includes(field) &&
-          !help.text(field).includes('Cuándo:'),
+        field => !REWRITTEN_FIELDS.includes(field) && !help.text(field).includes('Cuándo:'),
       ),
     ).toEqual([]);
   });
@@ -173,7 +166,9 @@ describe('FieldHelpService', () => {
   it('tells the retries ceiling as its own last step', () => {
     const { help } = setup();
 
-    expect(help.steps('retries').at(-1)).toBe('Podés permitir hasta 4 reintentos.');
+    expect(help.steps('retries').at(-1)).toBe(
+      'Podés permitir hasta 4 intentos que no consumen vidas.',
+    );
   });
 
   it('tells the experience of each difficulty as its own last step', () => {
@@ -184,27 +179,34 @@ describe('FieldHelpService', () => {
     );
   });
 
-  it('explains experience in points, in two steps, without the multiplier wording', () => {
-    const { help } = setup();
-
-    expect(help.steps('xp')).toEqual([
-      'Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.',
-      'Si lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.',
-    ]);
-  });
-
-  it('adds the PAR-04, PAR-05 and PAR-02 figures to the options they govern', () => {
+  it('adds the PAR-04 and PAR-05 figures to the options they govern', () => {
     const { help } = setup();
 
     expect(help.text('qualityVariationEnabled')).toContain('PAR-04): variación de hasta 15 %');
     expect(help.text('aiAdjustmentEnabled')).toContain('PAR-05): bono o penalización de 20 %');
-    expect(help.text('llmAllowed')).toContain('baja 10 · media 20 · alta 30');
+  });
+
+  it('explains the whole AI block in one help: the Tutor, the tutor type, each type and the Evaluator', () => {
+    const { help } = setup();
+
+    expect(help.name('llmAllowed')).toBe('Uso de IA');
+    expect(help.steps('llmAllowed').map(step => step.slice(0, step.indexOf(':')))).toEqual([
+      'Tutor',
+      'Tipo de tutor',
+      'Tutor socrático',
+      'Asistido',
+      'Agéntico',
+      'Evaluador',
+    ]);
+    // The XP by complexity (PAR-02) is not something this block decides.
+    expect(help.text('llmAllowed')).not.toContain('PAR-02');
+    expect(help.text('llmAllowed')).not.toContain('Sin IA');
   });
 
   it('leaves out the Backoffice line for options that have no Backoffice figure', () => {
     const { help } = setup();
 
-    const fields = ['coins', 'cooldownMinutes', 'latePolicy', 'resultsVisibility'] as const;
+    const fields = ['cooldownMinutes', 'latePolicy', 'llmAllowed', 'resultsVisibility'] as const;
 
     expect(fields.filter(field => help.text(field).includes('Hoy en Backoffice'))).toEqual([]);
   });
@@ -213,8 +215,8 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     expect(help.steps('retries')).toEqual([
-      'Cuántas veces más puede volver a intentarlo el alumno si no aprueba en el primer intento.',
-      'Con 0, el alumno tiene una sola oportunidad.',
+      'Cuántos intentos puede hacer el alumno sin consumir una vida.',
+      'Con 0, ningún intento sin consumir vidas.',
     ]);
     expect(help.text('difficulty')).not.toContain('Hoy,');
   });
@@ -233,13 +235,15 @@ describe('FieldHelpService', () => {
 
     parameters.value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 9 });
 
-    expect(help.text('retries')).toContain('Podés permitir hasta 9 reintentos.');
+    expect(help.text('retries')).toContain(
+      'Podés permitir hasta 9 intentos que no consumen vidas.',
+    );
   });
 
   it('names the help button after the field it explains', () => {
     const { help } = setup(null);
 
-    expect(help.label('retries')).toBe('Ayuda sobre: Reintentos permitidos');
+    expect(help.label('retries')).toBe('Ayuda sobre: Intentos que no consumen vidas');
     expect(help.label('type')).toBe('Ayuda sobre: Tipo de desafío');
     expect(help.label('approvalThreshold')).toBe('Ayuda sobre: Puntaje mínimo de aprobación');
     expect(help.label('timeLimitMinutes')).toBe('Ayuda sobre: Límite de tiempo (minutos)');

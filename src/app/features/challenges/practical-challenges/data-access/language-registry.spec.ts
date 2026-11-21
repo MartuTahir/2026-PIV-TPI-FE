@@ -40,7 +40,13 @@ describe('language registry', () => {
     ).toBe('vitest run');
     expect(javascript.setupPath('test-public', 'sum')).toBe('visible/sum.test.js');
     expect(javascript.setupPath('test-private', 'sum.spec.js')).toBe('tests/hidden/sum.spec.js');
-    expect(javascript.setupContent('test-private')).toContain("'../../src/index.js'");
+    expect(javascript.setupContent('test-private')).toContain("'../src/index.js'");
+    expect(
+      buildAuthoringTemplate('private-test', 'tests/hidden/index.spec.js', javascript),
+    ).toContain("'../src/index.js'");
+    expect(
+      javascript.scaffolding.find(file => file.path === 'tests/hidden/index.spec.js')?.content,
+    ).toContain("'../src/index.js'");
     expect(authoringTemplatePaths(javascript)['public-test']).toBe('visible/index.test.js');
     expect(authoringTemplatePaths(javascript)['private-test']).toBe('tests/hidden/index.spec.js');
     for (const extension of ['js', 'mjs', 'cjs'])
@@ -81,6 +87,25 @@ describe('language registry', () => {
     expect(validLanguageTestPath('visible/Helper.cs', csharp)).toBe(false);
     expect(validLanguageTestPath('src/Exercise/LeakTests.cs', csharp)).toBe(false);
     expect(validLanguageTestPath('visible/VisibleTests.csproj', csharp)).toBe(true);
+  });
+
+  it('authors plain TypeScript with trusted Vitest test paths', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    expect(typescript.mainSource).toBe('src/index.ts');
+    expect(typescript.gradingProfile).toBe('node22-vitest');
+    expect(typescript.monacoId).toBe('typescript');
+    expect(typescript.setupPath('test-public', 'sum')).toBe('visible/sum.test.ts');
+    expect(typescript.setupPath('test-private', 'sum.spec.ts')).toBe('tests/hidden/sum.spec.ts');
+    expect(typescript.setupContent('test-private')).toContain("'../src/index.js'");
+    expect(
+      buildAuthoringTemplate('private-test', 'tests/hidden/index.test.ts', typescript),
+    ).toContain("'../src/index.js'");
+    expect(typescript.setupContent('pom')).toContain('"typescript": "5.9.3"');
+    expect(validLanguageTestPath('visible/sum.test.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/hidden/sum.spec.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('visible/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('src/leak.test.ts', typescript)).toBe(false);
+    expect(monacoLanguageForPath('src/index.ts')).toBe('typescript');
   });
 
   it('resolves frontend paths to their Monaco language identifiers', () => {
@@ -136,5 +161,32 @@ describe('language registry', () => {
     expect(unknown.mainSource).toBe('src/main.new');
     expect(unknown.monacoId).toBe('plaintext');
     expect(monacoLanguageForPath('src/main.new')).toBe('plaintext');
+  });
+
+  it('accepts the hidden tests of a composition under its component folder', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    const javascript = languageDefinition('JAVASCRIPT');
+
+    expect(validLanguageTestPath('tests/components/web/src/sum.spec.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/src/sum.test.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/tests/deep/sum.spec.ts', typescript)).toBe(
+      true,
+    );
+    expect(validLanguageTestPath('tests/components/api/index.test.js', javascript)).toBe(true);
+  });
+
+  it('keeps refusing the test paths it refused before', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    const javascript = languageDefinition('JAVASCRIPT');
+
+    expect(validLanguageTestPath('src/leak.test.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('visible/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('src/leak.test.js', javascript)).toBe(false);
+    expect(validLanguageTestPath('tests/sum.spec.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('tests/components/sum.spec.ts', typescript)).toBe(false);
+    // Inside a component folder, as inside the hidden one, a test-named file must be a test.
+    expect(validLanguageTestPath('tests/components/web/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('tests/components/web/fixtures.json', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/sum.spec.ts', javascript)).toBe(true);
   });
 });

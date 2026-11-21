@@ -84,10 +84,9 @@ describe('validateGenerationForm (HU85)', () => {
     expect(validateGenerationForm(validForm(), material)).toEqual({});
   });
 
-  /** A form whose questions are all of one type, with the difficulties spread to match. */
+  /** A form whose questions are all of one type. */
   const withTotal = (total: number): Partial<GenerationFormValue> => ({
     typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: total },
-    difficultyCount: { easy: 0, medium: total, hard: 0 },
   });
 
   it.each([0, 31])('HU120 - rejects a total of %s questions', total => {
@@ -120,26 +119,6 @@ describe('validateGenerationForm (HU85)', () => {
 
     expect(errors.typeCount).toContain('número entero');
     expect(errors.totalQuestions).toBeUndefined();
-  });
-
-  it('HU120 - asks to spread the whole total among the difficulties', () => {
-    const errors = validateGenerationForm(
-      validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }),
-      material,
-    );
-
-    expect(errors.difficultyCount).toBe(
-      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
-    );
-  });
-
-  it('HU120 - asks for whole counts by difficulty', () => {
-    const errors = validateGenerationForm(
-      validForm({ difficultyCount: { easy: 2.5, medium: 5, hard: 2.5 } }),
-      material,
-    );
-
-    expect(errors.difficultyCount).toContain('número entero');
   });
 
   it('CA2 - asks for at least one document', () => {
@@ -200,7 +179,13 @@ describe('toGenerationPayload (HU85)', () => {
       kind: 'THEORY',
       totalQuestions: 10,
       typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
-      difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+      difficultyPercent: { easy: 50, medium: 40, hard: 10 },
+      distribution: [
+        { type: 'MULTIPLE_CHOICE', easy: 2, medium: 2, hard: 1 },
+        { type: 'TRUE_FALSE', easy: 1, medium: 1, hard: 0 },
+        { type: 'SHORT_ANSWER', easy: 1, medium: 0, hard: 0 },
+        { type: 'OPEN_ANSWER', easy: 1, medium: 1, hard: 0 },
+      ],
       documents: [{ documentId: 'doc-1' }],
     });
   });
@@ -426,7 +411,13 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
         shortAnswer: 1,
         openAnswer: 1,
       },
-      difficultyCount: { easy: 1, medium: 4, hard: 2 },
+      // The 1/4/2 of the whole request, handed out type by type.
+      typePlans: {
+        MULTIPLE_CHOICE: { mode: 'CUSTOM', custom: { easy: 1, medium: 2, hard: 0 }, choices: [] },
+        TRUE_FALSE: { mode: 'CUSTOM', custom: { easy: 0, medium: 2, hard: 0 }, choices: [] },
+        SHORT_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+        OPEN_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+      },
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
         { documentId: 'doc-2', pageFrom: null, pageTo: null },
@@ -519,7 +510,6 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
     const adjusted = toAdjustedForm(failed(), material);
 
     expect(adjusted?.value.typeCount).not.toBe(parameters.typePercent);
-    expect(adjusted?.value.difficultyCount).not.toBe(parameters.difficultyPercent);
     expect(adjusted?.value.documents).not.toBe(parameters.documents);
   });
 });
@@ -622,6 +612,28 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   it('lets the professor retry when the generator is unavailable', () => {
     expect(describeGeneratorError(problem(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
+    );
+  });
+
+  it.each([
+    [409, 'LLM_FUNCTION_OFF', 'apagó la IA', false],
+    [409, 'LLM_FUNCTION_REQUIRES_TEACHER_KEY', 'activar tu key personal', false],
+    [503, 'LLM_TEACHER_KEY_UNAVAILABLE', 'Tu key no está disponible', true],
+    [429, 'LLM_FALLBACK_CAP_REACHED', 'tope de respaldo', false],
+  ])(
+    'tells the teacher what to do for %i %s, before the status rules',
+    (status, code, text, retryable) => {
+      const view = describeGeneratorError(problem(status, { code }));
+
+      expect(view.message).toContain(text);
+      expect(view.retryable).toBe(retryable);
+    },
+  );
+
+  it('keeps the status rules for a 409 or a 429 without a policy code', () => {
+    expect(describeGeneratorError(problem(409, {})).retryable).toBe(true);
+    expect(describeGeneratorError(problem(429, { error: 'quota_exceeded' })).message).not.toContain(
+      'tope de respaldo',
     );
   });
 });

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -123,11 +124,11 @@ async function createFixture(
 }
 
 function rows(fixture: ComponentFixture<TermsHistoryComponent>): HTMLElement[] {
-  return Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('generic-list-item'));
+  return Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('.version-link'));
 }
 
 function clickRow(fixture: ComponentFixture<TermsHistoryComponent>, index: number): void {
-  rows(fixture)[index].querySelector<HTMLButtonElement>('button')?.click();
+  rows(fixture)[index].click();
   fixture.detectChanges();
 }
 
@@ -135,7 +136,7 @@ describe('TermsHistoryComponent', () => {
   it('shows an empty state when there is no version at all', async () => {
     const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
+    expect(textOf(fixture)).toContain('termsHistory.empty');
   });
 
   it('lists the current version first and then each retired one, by title only', async () => {
@@ -153,26 +154,82 @@ describe('TermsHistoryComponent', () => {
     expect(textOf(fixture)).not.toContain('Resumen de la vigente.');
   });
 
-  it('sums the current version into one plain count when everything fits on a page, with no pager', async () => {
+  it('shows no pager when everything fits on a page', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([ENTRY, { ...ENTRY, versionCode: 'v0' }]) }),
       current: fakeResource({ value: CURRENT_DOC }),
     });
     fixture.detectChanges();
     const root = elementOf(fixture);
-    expect(root.querySelector('.count')?.textContent).toContain('termsHistory.showingAll');
+    expect(rows(fixture)).toHaveLength(3);
     expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('says "one version" when there is only the current one', async () => {
+  it('lists the current version once even when the history also returns it', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({
+        value: historyPage([
+          { ...ENTRY, versionCode: 'v2', status: 'ACTIVE', retiredAt: null },
+          ENTRY,
+        ]),
+      }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    const titles = rows(fixture).map(row => row.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toContain('termsHistory.currentEntryTitle');
+  });
+
+  it('keeps the layout and the pager while another page loads, without its old rows', async () => {
+    const state = signal<{ value?: HistoryPage; isLoading?: boolean }>({
+      value: { ...historyPage([ENTRY]), totalElements: 50, totalPages: 5 },
+    });
+    const live: FakeResource<HistoryPage> = {
+      value: () => state().value,
+      isLoading: () => state().isLoading ?? false,
+      error: () => undefined,
+      hasValue: () => state().value !== undefined,
+      reload: vi.fn(() => true),
+    };
+    const fixture = await createFixture({ history: live });
+    fixture.detectChanges();
+    expect(rows(fixture)).toHaveLength(1);
+
+    // Like httpResource when its request changes: loading, with no value until the page arrives.
+    state.set({ isLoading: true });
+    fixture.detectChanges();
+
+    const root = elementOf(fixture);
+    expect(root.querySelector('.srow.stacked')).not.toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    // The rows of the page being left are not offered while the next one loads.
+    expect(rows(fixture)).toHaveLength(0);
+  });
+
+  it('puts the title on top and the versions under it when there are versions', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked .version-list')).not.toBeNull();
+  });
+
+  it('keeps the plain row, without stacking, when there is nothing to list', async () => {
+    const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.srow.stacked')).toBeNull();
+  });
+
+  it('lists just the current version when there is nothing retired', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([]) }),
       current: fakeResource({ value: CURRENT_DOC }),
     });
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('.count')?.textContent).toContain(
-      'termsHistory.showingOne',
-    );
+    expect(rows(fixture)).toHaveLength(1);
   });
 
   it('pages the retired versions only when they do not fit on one page', async () => {
@@ -184,7 +241,6 @@ describe('TermsHistoryComponent', () => {
     fixture.detectChanges();
     const root = elementOf(fixture);
     expect(root.querySelector('generic-pagination')).toBeTruthy();
-    expect(root.querySelector('.count')).toBeNull();
   });
 
   it('shows its error instead of freezing when the retired versions cannot be read', async () => {
@@ -225,8 +281,6 @@ describe('TermsHistoryComponent', () => {
     const fixture = await createFixture({ history: fakeResource({ value: historyPage([ENTRY]) }) });
     fixture.detectChanges();
     const root = elementOf(fixture);
-    expect(root.querySelector('generic-disclosure')?.getAttribute('summary')).toBeNull();
-    expect(root.querySelector('.tpi-disc-sum')).toBeNull();
     expect(root.querySelector('app-help-hint')).toBeTruthy();
   });
 
@@ -396,7 +450,7 @@ describe('TermsHistoryComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('puts accepting and withdrawing in the footer, to the left of "Close"', async () => {
+  it('puts Close first in the footer and the main action last, to its right', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([ENTRY]) }),
       current: fakeResource({ value: CURRENT_DOC }),
@@ -410,9 +464,9 @@ describe('TermsHistoryComponent', () => {
     const drawer = elementOf(fixture).querySelector('generic-drawer');
     const footer = Array.from(drawer?.querySelectorAll('.actions button') ?? []);
     expect(footer.map(button => button.textContent?.trim())).toEqual([
-      'termsHistory.accept',
-      'termsHistory.revoke',
       'termsHistory.close',
+      'termsHistory.revoke',
+      'termsHistory.accept',
     ]);
     // Same order as the upcoming version: what it says, what changed, then the text.
     const order = Array.from(

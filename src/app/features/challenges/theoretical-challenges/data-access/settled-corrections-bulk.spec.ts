@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { describe, expect, it } from 'vitest';
 import { I18nPort } from '../../../../core/i18n';
 import {
@@ -14,6 +16,9 @@ import {
   BulkRectifyResponse,
   SettledCorrectionAnswer,
 } from './settled-corrections.models';
+
+// The grades are formatted with Angular's es-AR data, which the app registers in provideI18n().
+registerLocaleData(localeEsAr, 'es-AR');
 
 const mockI18n: I18nPort = {
   lang: () => 'es',

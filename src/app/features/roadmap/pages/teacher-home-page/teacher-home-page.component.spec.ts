@@ -204,6 +204,17 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).not.toContain('No pudimos cargar las unidades de este curso.');
   });
 
+  it('reads the roadmap of each course quietly: the row shows its own failure', async () => {
+    const read = vi.spyOn(InMemoryRoadmapAdapter.prototype, 'getRoadmap');
+
+    await create();
+
+    expect(read).toHaveBeenCalledTimes(TEACHER_COHORTS.length);
+    for (const cohort of TEACHER_COHORTS) {
+      expect(read).toHaveBeenCalledWith(cohort.id, undefined, { quiet: true });
+    }
+  });
+
   it('keeps showing 0 units for a course that has no roadmap yet (404)', async () => {
     const fixture = await create();
     const draft = fixture.componentInstance

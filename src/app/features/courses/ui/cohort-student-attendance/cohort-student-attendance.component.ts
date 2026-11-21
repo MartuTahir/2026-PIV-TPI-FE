@@ -10,6 +10,7 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -42,6 +43,7 @@ const KEYS = 'dashboards.course.summary.studentAttendance';
 })
 export class CohortStudentAttendanceComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the reads behind the block are doing. */
   readonly state = input.required<BlockState>();
@@ -66,7 +68,7 @@ export class CohortStudentAttendanceComponent {
     const percent = this.attendance()?.percent;
     return percent === null || percent === undefined
       ? this.i18n.t(`${KEYS}.noClasses`)
-      : formatPercent(percent, this.i18n.locale());
+      : formatPercent(percent, this.regionalFormat.numberLocale());
   });
 
   protected readonly presentValue = computed<string>(() => {
@@ -74,10 +76,9 @@ export class CohortStudentAttendanceComponent {
     if (!attendance) {
       return '';
     }
-    const number = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
     return this.i18n.t(`${KEYS}.presentValue`, {
-      present: number.format(attendance.present),
-      total: number.format(attendance.total),
+      present: this.regionalFormat.number(attendance.present, '1.0-2'),
+      total: this.regionalFormat.number(attendance.total, '1.0-2'),
     });
   });
 
@@ -105,11 +106,10 @@ export class CohortStudentAttendanceComponent {
     if (attendance.total === 0) {
       return this.i18n.t(`${KEYS}.summaryEmpty`);
     }
-    const number = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
     return this.i18n.t(`${KEYS}.summary`, {
       percent: this.percent(),
-      present: number.format(attendance.present),
-      total: number.format(attendance.total),
+      present: this.regionalFormat.number(attendance.present, '1.0-2'),
+      total: this.regionalFormat.number(attendance.total, '1.0-2'),
     });
   });
 }

@@ -36,11 +36,10 @@ function httpError(status: number, body: unknown = null): HttpErrorResponse {
 
 describe('toForumMutationError', () => {
   describe('422 validation', () => {
-    it('maps snake_case and plain field names to camelCase keys with i18n keys', () => {
+    it('maps the field names to the form fields with i18n keys', () => {
       const error = toForumMutationError(
         apiError(422, 'validation-failed', {
           errors: [
-            { field: 'display_order', message: 'must be greater than or equal to 0' },
             { field: 'title', message: 'must not be blank' },
             { field: 'description', message: 'invalid' },
           ],
@@ -50,7 +49,6 @@ describe('toForumMutationError', () => {
       expect(error).toEqual({
         kind: 'validation',
         fieldErrors: {
-          displayOrder: 'community.forums.errors.field.displayOrder',
           title: 'community.forums.errors.field.title',
           description: 'community.forums.errors.field.description',
         },
@@ -58,14 +56,13 @@ describe('toForumMutationError', () => {
       });
     });
 
-    it('accepts an already camelCase field name', () => {
+    it('treats display_order as an unmapped field: the form has no such field any more', () => {
       const error = toForumMutationError(
-        apiError(422, 'validation-failed', { errors: [{ field: 'displayOrder', message: 'x' }] }),
+        apiError(422, 'validation-failed', { errors: [{ field: 'display_order', message: 'x' }] }),
       );
 
-      expect(error.fieldErrors).toEqual({
-        displayOrder: 'community.forums.errors.field.displayOrder',
-      });
+      expect(error.fieldErrors).toEqual({});
+      expect(error.messageKey).toBe('community.forums.errors.validation');
     });
 
     it('never exposes the backend message text', () => {
@@ -121,13 +118,13 @@ describe('toForumMutationError', () => {
         httpError(422, {
           type: 'https://tpi.utn.edu.ar/problems/validation-failed',
           status: 422,
-          errors: [{ field: 'display_order', message: 'x' }],
+          errors: [{ field: 'description', message: 'x' }],
         }),
       );
 
       expect(error.kind).toBe('validation');
       expect(error.fieldErrors).toEqual({
-        displayOrder: 'community.forums.errors.field.displayOrder',
+        description: 'community.forums.errors.field.description',
       });
     });
 
@@ -162,6 +159,44 @@ describe('toForumMutationError', () => {
           httpError(409, { type: 'https://tpi.utn.edu.ar/problems/conflict', status: 409 }),
         ),
       ).toEqual(expected);
+    });
+
+    it('maps 409 forum-limit-reached to limit-reached, with the max the problem carries', () => {
+      expect(
+        toForumMutationError(apiError(409, 'forum-limit-reached', { params: { max: 40 } })),
+      ).toEqual({
+        kind: 'limit-reached',
+        fieldErrors: {},
+        messageKey: 'community.forums.errors.limitReached',
+        messageParams: { max: 40 },
+      });
+    });
+
+    it('falls back to 50 as the max when the limit problem carries no params', () => {
+      const expected = {
+        kind: 'limit-reached',
+        fieldErrors: {},
+        messageKey: 'community.forums.errors.limitReached',
+        messageParams: { max: 50 },
+      };
+
+      expect(toForumMutationError(apiError(409, 'forum-limit-reached'))).toEqual(expected);
+      expect(
+        toForumMutationError(apiError(409, 'forum-limit-reached', { params: { max: 'many' } })),
+      ).toEqual(expected);
+      expect(
+        toForumMutationError(
+          httpError(409, {
+            type: 'https://tpi.utn.edu.ar/problems/forum-limit-reached',
+            status: 409,
+          }),
+        ),
+      ).toEqual(expected);
+    });
+
+    it('does not mistake the limit for the refusal to delete a forum with posts', () => {
+      expect(toForumMutationError(apiError(409, 'conflict')).kind).toBe('has-posts');
+      expect(toForumMutationError(apiError(409, 'forum-limit-reached')).kind).toBe('limit-reached');
     });
 
     it('does not treat another 409 as read-only or has-posts', () => {

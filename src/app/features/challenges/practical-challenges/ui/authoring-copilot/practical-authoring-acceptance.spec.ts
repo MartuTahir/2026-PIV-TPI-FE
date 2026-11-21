@@ -362,6 +362,38 @@ describe('applyAcceptedDecision', () => {
     expect(files).toHaveLength(2);
   });
 
+  it('preserves escaped newlines in created and modified file content', async () => {
+    const original = 'const old = true;';
+    const modified = 'const s = "line1\\nline2";';
+    const created = '{"description":"a\\nb"}';
+    const changes: AuthoringFileChange[] = [
+      {
+        path: 'main.js',
+        operation: 'MODIFY',
+        beforeSha256: await sha256Hex(original),
+        afterContent: modified,
+      },
+      { path: 'data.json', operation: 'CREATE', beforeSha256: null, afterContent: created },
+    ];
+    const files = [{ path: 'main.js', content: original }];
+    const result = await applyAcceptedDecision(
+      response(changes),
+      expectation(
+        changes,
+        files,
+        changes.map(change => change.path),
+      ),
+    );
+    expect(result).toEqual({
+      kind: 'applied',
+      files: [
+        { path: 'main.js', content: modified },
+        { path: 'data.json', content: created },
+      ],
+      appliedPaths: ['main.js', 'data.json'],
+    });
+  });
+
   it('ignores a late response from another challenge, operation or user', async () => {
     const { changes, files } = await fixtures();
     const accepted = [changes[0]];

@@ -17,8 +17,8 @@ describe('AttendanceStudentLayoutPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([
-          { path: 'courses/:cohortId/my-attendance', component: DummyRouteComponent },
-          { path: 'courses/:cohortId/my-attendance/ranking', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/progress/attendance', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/progress/attendance/ranking', component: DummyRouteComponent },
         ]),
       ],
     }).compileComponents();
@@ -39,13 +39,22 @@ describe('AttendanceStudentLayoutPageComponent', () => {
 
   it('shows the title and the two sections a student can open', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const links = Array.from(host.querySelectorAll('nav.tabs a'));
+    const links = Array.from(host.querySelectorAll('generic-nav-tabs a'));
 
     expect(host.textContent).toContain('Mis asistencias');
     expect(links.map(link => link.textContent?.trim())).toEqual(['Mi asistencia', 'Ranking']);
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
+  });
+
+  it('uses the same tabs as the teaching staff layout, with a named navigation', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const nav = host.querySelector('generic-nav-tabs nav');
+
+    expect(nav?.getAttribute('aria-label')).toBe('Secciones de asistencia');
+    expect(host.querySelectorAll('generic-nav-tabs a.tpi-tab').length).toBe(2);
+    expect(host.querySelector('nav.tabs')).toBeNull();
   });
 });

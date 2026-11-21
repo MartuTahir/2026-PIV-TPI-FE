@@ -1,28 +1,43 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   input,
+  linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { navigationForRole, primaryRole } from '../../../../core/layout/navigation/navigation';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  ACCESS_DENIED_PATH,
+  isMembershipAccessDenied,
+} from '../../data-access/cohort-membership.guard';
+import { CohortMembershipService } from '../../data-access/cohort-membership.service';
+import { recordCourseAccess } from '../../data-access/course-access.util';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -33,9 +48,19 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+
+/** Candidate role of a directory user; the backend sends it in upper case (`GESTOR`). */
+function candidateRole(role: string | undefined): ProfessorCandidate['role'] {
+  const normalized = role?.toLowerCase();
+  if (normalized === 'student') return 'student';
+  if (normalized === 'gestor' || normalized === 'manager') return 'manager';
+  return 'teacher';
+}
 
 /**
  * Message for a failed professor assignment: the text of the backend `code` when it has one,
@@ -66,18 +91,40 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    EditedChallengeNoticeComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
     GenericPageLoading,
     ErrorStateComponent,
+    CourseAgentChatComponent,
     TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
-      @let initialLoading = isLoading() && !cohort();
+      @let membershipLoadError = membershipError();
+      @let initialLoading = isLoading() && !cohort() && !membershipLoadError;
       <generic-page-loading [title]="'courses.layout.loading' | t" [loading]="initialLoading" />
-      @if (initialLoading) {
+      @if (membershipLoadError) {
+        <div class="state-container">
+          <app-error-state
+            [title]="'courses.layout.membershipErrorTitle' | t"
+            [description]="membershipLoadError"
+            [retryLabel]="
+              (isRetryingMembership()
+                ? 'courses.layout.retryingMembership'
+                : 'courses.layout.retryMembership'
+              ) | t
+            "
+            [retryDisabled]="isRetryingMembership()"
+            (retry)="retryMembership()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.layout.backToCourses' | t }}
+            </generic-button>
+          </app-error-state>
+        </div>
+      } @else if (initialLoading) {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
@@ -93,55 +140,79 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
-        <app-cohort-professor-header
-          [cohort]="currentCohort"
-          [currentUser]="currentUser()"
-          [studentStats]="studentStats()"
-          [canWrite]="canWrite()"
-          [isStudent]="isStudent()"
-          [isGestor]="isGestor()"
-          [isArchived]="isArchived()"
-          [hasGitOrganization]="hasGitOrganization()"
-          (assignProfessors)="openAssignModal()"
-          (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
-          (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
-          (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
-          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
-          (openRoadmap)="openRoadmap(currentCohort.id)"
-        />
+        <!-- A global section shown for one course (Tienda) brings its own course switcher. -->
+        @if (!outsideCourse()) {
+          <app-cohort-professor-header
+            [cohort]="currentCohort"
+            [currentUser]="currentUser()"
+            [studentStats]="studentStats()"
+            [canWrite]="canWrite()"
+            [isStudent]="isStudent()"
+            [isGestor]="canAssignProfessors()"
+            [isArchived]="isArchived()"
+            [hasGitOrganization]="hasGitOrganization()"
+            [questionBankOpen]="questionBankOpen()"
+            [canOpenQuestionBank]="canOpenQuestionBank()"
+            [compact]="compactHeader()"
+            (assignProfessors)="openAssignModal()"
+            (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
+            (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
+            (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+            (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
+            (openRoadmap)="openRoadmap(currentCohort.id)"
+          />
 
-        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
-        <app-cohort-professor-nav
-          [cohortId]="currentCohort.id"
-          [courseName]="courseDisplayName()"
-          [isSticky]="isNavSticky()"
-          [canWrite]="canWrite()"
-          [isStudent]="isStudent()"
-          [aiEnabled]="currentCohort.aiEnabled === true"
-          [hiddenTabs]="hiddenTabs()"
-          [isArchived]="isArchived()"
-          [canViewDashboard]="canViewDashboard()"
-          [canViewIntegrity]="canViewIntegrity()"
-        />
+          <app-cohort-professor-nav
+            [cohortId]="currentCohort.id"
+            [canWrite]="canWrite()"
+            [isStudent]="isStudent()"
+            [aiEnabled]="currentCohort.aiEnabled === true"
+            [hiddenTabs]="hiddenTabs()"
+            [isArchived]="isArchived()"
+            [canViewDashboard]="canViewDashboard()"
+            [canViewTeacherPanel]="canViewTeacherPanel()"
+            [canViewAttemptEvidence]="canViewAttemptEvidence()"
+          />
+        }
 
-        <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
+        <!-- Not a <main>: MainLayoutComponent already supplies the single page <main> landmark. -->
+        <div
+          class="cohort-main-body"
+          id="cohort-main-content"
+          tabindex="-1"
+          [class.has-agent-chat]="showAgentChat()"
+        >
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.archivedTitle' | t"
+              >
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
-            } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
+            } @else if (lacksWriteRole() && !isStudent()) {
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.readOnlyTitle' | t"
+              >
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
+            <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
-        </main>
+        </div>
+
+        @if (showAgentChat()) {
+          <app-course-agent-chat [cohortId]="currentCohort.id" />
+        }
 
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
             [candidates]="candidates()"
+            [canGrantManager]="canAssignProfessors()"
             [assignedIds]="assignedIds()"
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
@@ -156,9 +227,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
   `,
   styles: `
     :host {
+      /* Inside a course only the shell header stays in view: read by the page header. */
+      --page-head-position: static;
+
       display: block;
       min-height: 100vh;
-      background: var(--tpi-bg);
       color: var(--tpi-text);
     }
 
@@ -180,19 +253,18 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       display: none;
     }
 
-    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
-       breadcrumb and its back link already say where it belongs and how to go back. */
-    :host:has([data-hide-course-nav]) app-cohort-professor-nav,
-    :host:has([data-hide-course-nav]) .sticky-nav-sentinel {
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
       display: none;
     }
 
-    .sticky-nav-sentinel {
-      height: 1px;
-      width: 100%;
-      margin-bottom: -1px;
-      opacity: 0;
-      pointer-events: none;
+    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
+       breadcrumb and its back link already say where it belongs and how to go back. */
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav {
+      display: none;
     }
 
     .state-container {
@@ -211,16 +283,74 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Room for the floating agent chat launcher, so it never covers the end of the material. */
+    .cohort-main-body.has-agent-chat {
+      padding-block-end: 4.5rem;
+    }
+
+    /* Room between the notice and the title/controls of the tab below it. */
+    .cohort-banner {
+      display: block;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
+    /* A page that hides the tabs and asks for it (the challenge introduction) sits right below the
+       breadcrumb, with only the padding of the shell. Other focused pages keep their gap. */
+    :host:has([data-flush-top]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;
       margin: 0;
+    }
+
+    /* A tab that is a full-window scene (the ranking's 3D podium) takes all the height under the
+       course tabs: the shell is fullbleed, so each level passes its height down. */
+    :host:has([data-shell-fullbleed]) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-layout-wrapper,
+    :host:has([data-shell-fullbleed]) .cohort-main-body,
+    :host:has([data-shell-fullbleed]) .cohort-inner-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+    /* The shell drops its padding for the scene; the course header and tabs keep theirs, so the
+       course looks the same on every tab and only the scene goes edge to edge. */
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header,
+    :host:has([data-shell-fullbleed]) app-cohort-professor-nav {
+      box-sizing: border-box;
+      width: min(100% - 2 * var(--shell-pad-inline), 1600px - 2 * var(--shell-pad-inline));
+      margin-inline: auto;
+    }
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header {
+      margin-block-start: var(--shell-pad-top);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly tourState = inject(StudentTourState);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
@@ -229,6 +359,8 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -237,15 +369,71 @@ export class CohortLayoutPageComponent {
   readonly cohort = this.facade.cohort;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
+  readonly membershipError = this.facade.membershipError;
+  readonly isRetryingMembership = this.facade.isRetryingMembership;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The integrity board is the evidence of the attempts of the course: teachers only. */
-  readonly canViewIntegrity = computed(
-    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
-  );
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** The review queue tab: the same capability the route asks for. */
+  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
+  /** #204: the bank entry uses the same capability as its route. */
+  readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
-  readonly isReadOnly = this.facade.isReadOnly;
+  /**
+   * The read-only notice follows the role, not `canWrite()`: that one is also false while the
+   * cohort reloads, and a reload is not a lack of access (same rule as `cohortReadOnlyReasonKey`).
+   */
+  readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
+
+  /** Current router URL, kept in step with every finished navigation. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** The deepest route on screen, read again on every navigation. */
+  private readonly leaf = computed(() => {
+    this.url();
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    return route;
+  });
+  /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
+  readonly compactHeader = computed(() => this.leaf().data['compactCourseHeader'] === true);
+  /**
+   * A flag of any route on screen: a route under a page with a component (Mi progreso's tabs)
+   * does not inherit the data of the section it belongs to.
+   */
+  private sectionData(key: string): unknown {
+    return this.leaf()
+      .pathFromRoot.map(route => route.data[key] as unknown)
+      .reverse()
+      .find(value => value !== undefined);
+  }
+  /**
+   * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
+   * header and no tabs, and the market draws its own course switcher. Only for the student: the
+   * professor reaches the same route as a tab of the course. It reads the role of the session, as
+   * the shell rail does: known from the start, so the course header never shows for a moment while
+   * the membership loads.
+   */
+  readonly outsideCourse = computed(
+    () =>
+      primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
+      this.sectionData('outsideCourse') === true,
+  );
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
+  );
+  /** The student's agent chat, only on the course material pages. */
+  readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
 
   /**
    * Whether the course works with GitHub. Without an organization no practical challenge can
@@ -273,7 +461,22 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (
+      !this.permissions.can('configureCohortParameters') ||
+      this.isStudent() ||
+      !this.facade.hasWriteRole()
+    ) {
+      hidden.push('parameters');
+    }
+    // The sections the shell sidebar already offers for the role (it links straight to this
+    // course): the nav keeps only the tabs the sidebar has not.
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const sidebar = navigationForRole(primaryRole(this.tokenStore.roles()), can);
+    for (const item of [...sidebar.primary, ...sidebar.secondary]) {
+      // A section inside a tab (the market's movements) names no tab of its own.
+      if (item.courseSection && !item.courseSection.includes('/')) hidden.push(item.courseSection);
+    }
     return hidden;
   });
 
@@ -290,9 +493,25 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
+  /**
+   * Assigning staff and listing who is assigned are decided by the permission the backend asks for
+   * (`course.professor-invitation.write`, `course.cohort-professors.read`), not by the role. Until
+   * the snapshot arrives the manager of the course keeps both, as before.
+   */
+  readonly canAssignProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.professor-invitation.write')
+      : this.isGestor(),
+  );
+  readonly canReadProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.cohort-professors.read')
+      : this.isGestor(),
+  );
+
   readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
     this.facade.participantsRefreshTrigger();
-    return this.isGestor() ? this.cohort()?.id : undefined;
+    return this.canReadProfessors() ? this.cohort()?.id : undefined;
   });
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
@@ -304,12 +523,28 @@ export class CohortLayoutPageComponent {
       .map(professor => professor.professorId),
   );
 
-  readonly candidates = signal<ProfessorCandidate[]>([]);
+  /** The staff directory is only read while the assignment modal is open; each opening re-reads it. */
+  private readonly professorsResource = rxResource({
+    params: () => (this.isAssignModalOpen() ? true : undefined),
+    stream: () => this.coursesService.getProfessors(),
+  });
+
+  readonly candidates = linkedSignal<ProfessorCandidate[]>(() => {
+    const directory =
+      this.professorsResource.status() === 'resolved' ? this.professorsResource.value() : [];
+    return (directory ?? []).map(p => ({
+      id: p.id,
+      fullName: p.name,
+      role: candidateRole(p.role),
+    }));
+  });
   readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
-  readonly professorsLoadError = signal('');
+  readonly professorsLoadError = computed(() =>
+    this.professorsResource.error() ? this.i18n.t('courses.layout.professorsLoadError') : '',
+  );
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -317,82 +552,85 @@ export class CohortLayoutPageComponent {
     if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    const balance = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === id,
+    );
     if (!balance) {
       return null;
     }
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
+      ...(balance.reservedLives === undefined ? {} : { reservedLives: balance.reservedLives }),
       coins: balance.coins,
       xp: null,
     };
   });
 
-  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
-  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
-  readonly isNavSticky = signal(false);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
   constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      const cohort = this.cohort();
-      return cohort
-        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
-        : [];
-    }, 'before');
+    // The panel of this page shows the lives: returning from the world must not show the old ones.
+    afterNextRender(() => {
+      this.accounting.refresh();
+      // Back from a challenge of the student tour: it goes on from here.
+      this.tourState.resumeIn(this.cohortId() ?? this.courseId());
+    });
+    // A global section shown for one course leaves the course out of the trail: it starts at the
+    // section (the routes, or the market header, name it), in place of Mis cursos.
+    inject(BreadcrumbService).bindPageCrumbs(
+      () => {
+        const cohort = this.cohort();
+        return cohort && !this.outsideCourse()
+          ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+          : [];
+      },
+      () => (this.outsideCourse() ? 'section' : 'before'),
+    );
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
-      if (id) {
+      if (id && !this.facade.hasMembershipErrorFor(id)) {
         this.facade.loadCohort(id);
       }
     });
-
-    // The tabs stick under the shell header, so an `app-page` header inside a tab has to stick
-    // below them: publish where they end (`PageComponent` reads `--page-sticky-top`).
-    effect(onCleanup => {
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      if (!navHost || typeof ResizeObserver === 'undefined') return;
-      const style = this.host.nativeElement.style;
-      const publish = (): void => {
-        const inset = stickyInsetOf(navHost);
-        if (inset > 0) style.setProperty('--page-sticky-top', `${inset}px`);
-        else style.removeProperty('--page-sticky-top');
-      };
-      const observer = new ResizeObserver(publish);
-      observer.observe(navHost);
-      publish();
-      onCleanup(() => {
-        observer.disconnect();
-        style.removeProperty('--page-sticky-top');
-      });
-    });
-
-    effect(onCleanup => {
-      const sentinel = this.navSentinel()?.nativeElement;
-      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
-      const observer = new IntersectionObserver(
-        entries => {
-          for (const entry of entries) {
-            this.isNavSticky.set(
-              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
-            );
-          }
-        },
-        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
-      );
-
-      observer.observe(sentinel);
-      onCleanup(() => observer.disconnect());
+    // Whatever way the person came in (a switcher, the sidebar, a link), this is now the course
+    // opened last: the global sections (Billetera, the sidebar shortcuts) open it next time.
+    effect(() => {
+      const id = this.cohort()?.id;
+      if (id) recordCourseAccess(id);
     });
   }
 
   reload(): void {
     this.facade.reload();
+  }
+
+  /** Retries the failed membership check without restarting the session or auto-retrying. */
+  retryMembership(): void {
+    const cohortId = this.cohort()?.id ?? this.cohortId() ?? this.courseId();
+    if (!cohortId || !this.facade.beginMembershipRetry(cohortId)) {
+      return;
+    }
+
+    this.injector
+      .get(CohortMembershipService)
+      .getMembership(cohortId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.facade.finishMembershipRetry()),
+      )
+      .subscribe({
+        next: membership => {
+          this.facade.setMembership(membership);
+          this.facade.loadCohort(cohortId);
+        },
+        error: (error: unknown) => {
+          if (isMembershipAccessDenied(error)) {
+            this.facade.clearMembershipError();
+            void this.router.navigateByUrl(ACCESS_DENIED_PATH);
+            return;
+          }
+          this.facade.setMembershipFailure(cohortId);
+        },
+      });
   }
 
   goBack(): void {
@@ -422,25 +660,9 @@ export class CohortLayoutPageComponent {
   }
 
   openAssignModal(): void {
-    if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
+    if (!this.canAssignProfessors() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
-    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
-    this.coursesService.getProfessors().subscribe({
-      next: profs => {
-        this.candidates.set(
-          profs.map(p => ({
-            id: p.id,
-            fullName: p.name,
-            role: p.role === 'student' ? 'student' : 'teacher',
-          })),
-        );
-      },
-      error: () => {
-        this.candidates.set([]);
-        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
-      },
-    });
     this.isAssignModalOpen.set(true);
   }
 
@@ -453,7 +675,12 @@ export class CohortLayoutPageComponent {
 
   assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+    if (
+      !this.canAssignProfessors() ||
+      this.isArchived() ||
+      !cohortId ||
+      payload.professorIds.length === 0
+    )
       return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');

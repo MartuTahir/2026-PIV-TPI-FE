@@ -10,15 +10,20 @@ export interface PromptText {
   readonly systemInstructions: string;
   readonly inputJson: string;
   readonly outputSchemaJson: string;
+  /** Rules in force that the teacher may rewrite, when the backend answers them separately. */
+  readonly editableInstructions?: string;
+  /** Platform's editable rules, when the backend answers them separately. */
+  readonly defaultInstructions?: string;
 }
 
-type PolicyBlock = 'base' | 'comments' | 'refactoring';
+type PolicyBlock = 'base' | 'comments' | 'refactoring' | 'readable';
 
 /** The blocks that make up the policy of each template version, in the order the backend joins them. */
 const POLICY_BLOCKS: Readonly<Record<string, readonly PolicyBlock[]>> = {
   'practical-grading-v1': ['base'],
   'practical-grading-v2': ['base', 'comments'],
   'practical-grading-v3': ['base', 'comments', 'refactoring'],
+  'practical-grading-v4': ['base', 'readable'],
 };
 
 const KNOWN_PLACEHOLDERS: ReadonlySet<string> = new Set([
@@ -107,13 +112,13 @@ export function promptsMarkdown(
  * The same text as {@link promptsMarkdown}, split where the teacher's part ends: the platform rules
  * (which the teacher may rewrite) and everything the system completes (criteria, guidance, data and
  * the shape of the answer), which the teacher cannot. With `hideContract` the data and the shape of
- * the answer are left out of the text.
+ * the answer are left out of the text; with `hideGuidance` the private guidance is left out too.
  */
 export function promptsMarkdownParts(
   prompts: readonly PromptText[],
   t: PromptTranslate,
   weightOf?: (index: number) => number | null,
-  options: { readonly hideContract?: boolean } = {},
+  options: { readonly hideContract?: boolean; readonly hideGuidance?: boolean } = {},
 ): { readonly rules: string; readonly rest: string } {
   const key = (name: string, params?: Record<string, string | number>): string =>
     t(BASE_KEY + name, params);
@@ -149,17 +154,19 @@ export function promptsMarkdownParts(
       )
       .join(NEW_LINE),
   );
-  const sections = new Map<string, string>();
-  for (const { view } of readable) {
-    for (const section of view.privateSections) {
-      sections.set(
-        `${section.title}|${section.content}`,
-        `## ${section.title}${BLANK_LINE}${section.content.trim()}`,
-      );
+  if (!options.hideGuidance) {
+    const sections = new Map<string, string>();
+    for (const { view } of readable) {
+      for (const section of view.privateSections) {
+        sections.set(
+          `${section.title}|${section.content}`,
+          `## ${section.title}${BLANK_LINE}${section.content.trim()}`,
+        );
+      }
     }
-  }
-  if (sections.size > 0) {
-    parts.push('# ' + key('document.guidance'), ...sections.values());
+    if (sections.size > 0) {
+      parts.push('# ' + key('document.guidance'), ...sections.values());
+    }
   }
   // How the data is sent and how the answer comes back is the contract with the model: the teacher
   // does not read it here, and it travels with every prompt all the same.

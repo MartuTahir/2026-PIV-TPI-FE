@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
+import { PAGE_SIZE } from '../../../core/pagination';
 import type {
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -121,7 +122,7 @@ function historyOf(items: CohortModerator[]): ModeratorPage {
   return {
     items,
     page: 0,
-    size: 10,
+    size: PAGE_SIZE.dense,
     total: items.length,
     activeStudentIds: items.filter(m => m.active && !m.revokedAt).map(m => m.studentUserId),
   };
@@ -148,6 +149,7 @@ describe('CohortModeratorsStore', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     moderators = {
       list: vi.fn(() => of(historyOf([]))),
       assign: vi.fn(() => of(moderator('new'))),
@@ -225,7 +227,7 @@ describe('CohortModeratorsStore', () => {
 
     expect(moderators.list).toHaveBeenCalledWith(
       'cohort-1',
-      expect.objectContaining({ page: 0, size: 10 }),
+      expect.objectContaining({ page: 0, size: PAGE_SIZE.dense }),
     );
     const rows = store.rows();
     expect(rows.map(r => r.status)).toEqual([
@@ -264,6 +266,29 @@ describe('CohortModeratorsStore', () => {
     expect(store.studentOptions()).toEqual([
       { value: 'student-2', label: 'Beto', studentNumber: null, email: 'student-2@utn.test' },
     ]);
+  });
+
+  it('offers only validated students with an account', () => {
+    const store = setup();
+    participants.set(
+      pageOf([
+        { ...student('student-1', 'Ana'), status: 'VALIDATED' },
+        { ...student('student-2', 'Beto'), status: 'PENDING' },
+        // An invited student who has not signed up yet: pending, no user id and no name.
+        {
+          ...student('', ''),
+          userId: null as unknown as string,
+          fullName: undefined,
+          status: 'PENDING',
+        },
+        { ...student('student-3', 'Carla'), status: 'REJECTED' },
+      ]),
+    );
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions().map(o => o.value)).toEqual(['student-1']);
   });
 
   it('parses Spring content pagination and derives activeStudentIds', () => {
@@ -420,6 +445,45 @@ describe('CohortModeratorsStore', () => {
     );
   });
 
+  it('asks the backend for the page it moves to, with the same size', () => {
+    const store = setup();
+    store.load();
+
+    store.selectPage(2);
+
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 2, size: PAGE_SIZE.dense }),
+    );
+  });
+
+  it('asks the backend again from the first page with a new page size', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+
+    store.setPageSize(50);
+
+    expect(store.page()).toBe(0);
+    expect(store.pageSize()).toBe(50);
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 50 }),
+    );
+  });
+
+  it('ignores the page size already active, without asking the backend again', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+    const calls = moderators.list.mock.calls.length;
+
+    store.setPageSize(PAGE_SIZE.dense);
+
+    expect(moderators.list).toHaveBeenCalledTimes(calls);
+    expect(store.page()).toBe(2);
+  });
+
   it('keeps the total and the active students of the whole cohort from the page', () => {
     moderators.list.mockReturnValue(
       of({ ...historyOf([moderator('1')]), total: 37, activeStudentIds: ['student-9'] }),
@@ -493,15 +557,33 @@ describe('CohortModeratorsStore', () => {
   });
 
   it('keeps a full first page at its size when it adds the new moderator on top', async () => {
-    const full = Array.from({ length: 10 }, (_, i) => moderator(String(i)));
+    const full = Array.from({ length: PAGE_SIZE.dense }, (_, i) => moderator(String(i)));
     moderators.list.mockReturnValue(of({ ...historyOf(full), total: 25 }));
     const store = setup();
     store.load();
 
     await store.assign({ studentUserId: 'student-new' });
 
-    expect(store.rows().map(r => r.id)).toEqual(['new', ...full.slice(0, 9).map(m => m.id)]);
+    expect(store.rows().map(r => r.id)).toEqual([
+      'new',
+      ...full.slice(0, PAGE_SIZE.dense - 1).map(m => m.id),
+    ]);
     expect(store.total()).toBe(26);
+  });
+
+  it('lists the first page again with the new size when the page size changes', () => {
+    const store = setup();
+    store.selectPage(2);
+    moderators.list.mockClear();
+
+    store.setPageSize(50);
+
+    expect(store.pageSize()).toBe(50);
+    expect(store.page()).toBe(0);
+    expect(moderators.list).toHaveBeenCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 50 }),
+    );
   });
 
   it('lists the page again after assigning when only the backend knows where the row lands', async () => {

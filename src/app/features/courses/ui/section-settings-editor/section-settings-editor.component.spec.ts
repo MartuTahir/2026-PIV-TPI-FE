@@ -2,7 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import {
+  DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionPresentationSettings,
   SectionResponse,
 } from '../../data-access/section.models';
 import {
@@ -37,6 +39,90 @@ describe('SectionSettingsEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('disables copying the presentation while there are no subsections', () => {
+    expect(inheritButton().disabled).toBe(true);
+    fixture.componentRef.setInput('subsectionCount', 2);
+    fixture.detectChanges();
+    expect(inheritButton().disabled).toBe(false);
+  });
+
+  it('emits the presentation the form holds, saved or not, for the subsections', () => {
+    const component = fixture.componentInstance;
+    const inherited = vi.fn<(value: SectionPresentationSettings) => void>();
+    component.inheritPresentation.subscribe(inherited);
+    fixture.componentRef.setInput('subsectionCount', 1);
+    component.setDisplayStyle('PAINTED');
+    component.accentColor.set('#f97316');
+    fixture.detectChanges();
+
+    inheritButton().click();
+
+    const emitted = inherited.mock.calls[0][0];
+    expect(emitted.displayStyle).toBe('PAINTED');
+    expect(emitted.accentColor).toBe('#f97316');
+  });
+
+  function inheritButton(): HTMLButtonElement {
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '.inherit-row generic-button',
+    );
+    const button = host?.querySelector('button');
+    if (!button) throw new Error('Missing inherit button');
+    return button;
+  }
+
+  it('inside a drawer groups the form as Datos and Visibilidad y acceso, with a visibility select', () => {
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const headings = Array.from(host.querySelectorAll('h3.group-title')).map(h =>
+      h.textContent?.trim(),
+    );
+    expect(headings).toEqual(['Datos', 'Visibilidad y acceso']);
+    expect(host.textContent).toContain('Visibilidad');
+    expect(host.textContent).not.toContain('Visible para estudiantes');
+
+    fixture.componentInstance.isVisible.set(false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.collect()?.isVisible).toBe(false);
+  });
+
+  it('builds the content part only once it is shown, and keeps it after', () => {
+    // Its own editor: the shared one was already drawn with every part.
+    const own = TestBed.createComponent(SectionSettingsEditorComponent);
+    own.componentRef.setInput('section', section);
+    own.componentRef.setInput('embedded', true);
+    own.componentRef.setInput('parts', 'general');
+    own.detectChanges();
+    const host = own.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-disclosure')).toBeNull();
+
+    own.componentRef.setInput('parts', 'content');
+    own.detectChanges();
+    expect(host.querySelector('.part:not([hidden]) generic-disclosure')).not.toBeNull();
+
+    own.componentRef.setInput('parts', 'general');
+    own.detectChanges();
+    expect(host.querySelectorAll('.part[hidden] generic-disclosure').length).toBeGreaterThan(0);
+  });
+
+  it('uses one id per editor for the group headings', () => {
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    const other = TestBed.createComponent(SectionSettingsEditorComponent);
+    other.componentRef.setInput('section', section);
+    other.componentRef.setInput('embedded', true);
+    other.detectChanges();
+
+    const ids = [fixture, other].flatMap(f =>
+      Array.from((f.nativeElement as HTMLElement).querySelectorAll('h3.group-title')).map(
+        h => h.id,
+      ),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('emits core data and the complete typed settings document', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();
@@ -58,6 +144,67 @@ describe('SectionSettingsEditorComponent', () => {
     });
     expect(emitted.settings.presentation.accentColor).toBe('#FF0000');
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
+  });
+
+  it('knows when the form differs from the saved section, to ask before leaving', () => {
+    const component = fixture.componentInstance;
+    expect(component.hasChanges()).toBe(false);
+
+    component.title.set('Unidad editada');
+    expect(component.hasChanges()).toBe(true);
+
+    component.title.set('Unidad 1');
+    expect(component.hasChanges()).toBe(false);
+
+    component.setDisplayStyle('BANNER');
+    expect(component.hasChanges()).toBe(true);
+  });
+
+  it('offers the painted display style and emits it', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+
+    expect(component.displayOptions().map(option => option.value)).toEqual([
+      'CARD',
+      'BANNER',
+      'COMPACT',
+      'PAINTED',
+    ]);
+
+    component.setDisplayStyle('PAINTED');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(saved.mock.calls[0][0].settings.presentation.displayStyle).toBe('PAINTED');
+  });
+
+  function resetColorButton(): HTMLButtonElement {
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '.color-field generic-button',
+    );
+    const button = host?.querySelector('button');
+    if (!button) throw new Error('Missing reset color button');
+    return button;
+  }
+
+  it('puts the section color back to the default one from its button', () => {
+    const component = fixture.componentInstance;
+    component.accentColor.set('#f97316');
+    fixture.detectChanges();
+    expect(resetColorButton().disabled).toBe(false);
+
+    resetColorButton().click();
+    fixture.detectChanges();
+
+    expect(component.accentColor()).toBe(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
+    expect(resetColorButton().disabled).toBe(true);
+  });
+
+  it('offers no color to remove while the section keeps the default one', () => {
+    fixture.componentInstance.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
+    fixture.detectChanges();
+
+    expect(resetColorButton().disabled).toBe(true);
   });
 
   it('allows picking MARKDOWN format and emits it in settings', () => {

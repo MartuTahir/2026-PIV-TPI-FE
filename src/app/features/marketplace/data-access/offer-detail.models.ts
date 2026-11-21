@@ -1,14 +1,14 @@
-import { formatInstantDay, formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import type { StoredItemIcon } from './item-icon';
 
 /** Item types offered by the Market base templates. */
-export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
 /** Which challenges a SHIELD protects. */
-export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
-/** Whether a boost lasts for some minutes or for some exam attempts. */
+/** Whether a boost lasts for some minutes or for some attempts. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
 
 /** When a boost charge is spent. */
@@ -18,12 +18,17 @@ export type ConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
 export interface StorefrontOfferConfiguration {
   readonly charges?: number | null;
   readonly applicableChallenges?: ChallengeApplicability | null;
+  readonly usableInExams?: boolean | null;
   readonly multiplier?: number | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly attempts?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
   readonly livesGranted?: number | null;
+  /** AI credits in one package (AI_CREDITS). */
+  readonly creditsQuantity?: number | null;
+  /** AI_CREDITS: packages LLM can still sell; absent when LLM could not be asked. */
+  readonly packagesAvailable?: number | null;
   readonly effectSummary?: string | null;
 }
 
@@ -61,6 +66,7 @@ export interface StorefrontOffer extends StoredItemIcon {
  */
 export function formatPublicationExpiry(
   i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'date'>,
   expiresAt: string | null | undefined,
 ): string | null {
   if (!expiresAt) {
@@ -70,10 +76,8 @@ export function formatPublicationExpiry(
   if (!match) {
     return null;
   }
-  const locale = i18n.locale();
   // An instant with a zone is the day it is for the user; a zoneless value keeps its own day.
   const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt);
-  const date =
-    (zoned ? formatInstantDay(expiresAt, locale) : null) ?? formatIsoDay(expiresAt, locale);
+  const date = format.date(expiresAt, zoned ? undefined : 'UTC');
   return date ? i18n.t('marketplace.shop.availableUntil', { date }) : null;
 }

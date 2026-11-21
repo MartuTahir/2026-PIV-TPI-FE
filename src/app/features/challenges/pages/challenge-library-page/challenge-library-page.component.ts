@@ -15,7 +15,6 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
-  GenericCallout,
   GenericCard,
   GenericCellName,
   GenericEmptyState,
@@ -33,7 +32,9 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { challengeLoadErrorKey } from '../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -64,7 +65,7 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
     TPipe,
     GenericBadge,
     GenericButton,
-    GenericCallout,
+    ErrorStateComponent,
     GenericCard,
     GenericCellName,
     GenericEmptyState,
@@ -89,7 +90,9 @@ export class ChallengeLibraryPageComponent {
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
-  readonly pageSize = 8;
+  /** Rows per page; the pager changes it. */
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Text typed in the search field. */
   readonly query = signal('');
   /** Title search Motor applies, once typing pauses. */
@@ -103,7 +106,7 @@ export class ChallengeLibraryPageComponent {
     () => ({
       status: 'PUBLISHED',
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: this.appliedQuery(),
     }),
     inlineErrors(),
@@ -164,6 +167,13 @@ export class ChallengeLibraryPageComponent {
   }
 
   closePreview(): void {
+    this.selected.set(null);
+  }
+
+  /** A new page size always restarts from the first page. */
+  changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
     this.selected.set(null);
   }
 

@@ -10,6 +10,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { RegionalFormatService } from '../../../../core/format';
 import { CreditTokenUsageComponent } from '../../../../shared/ai-credits/ui/credit-token-usage/credit-token-usage.component';
 import { courseCreditDomain, courseCreditCost } from '../../data-access/course-ai-credit-context';
 import type {
@@ -35,12 +37,15 @@ import type {
 export class CourseCreditPhysicalComponent {
   readonly report = input.required<CourseCreditPhysicalReport>();
   readonly i18n = inject(I18nPort);
+  readonly regionalFormat = inject(RegionalFormatService);
   readonly breakdown = input<'domains' | 'periods'>('domains');
   /**
    * Only the breakdown (chart and table), for a page that already shows the period cost and
    * explains its scope. The default keeps the totals, the explanation and the token detail.
    */
   readonly breakdownOnly = input(false);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly columns = computed(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.physical.group') },
     { key: 'total', header: this.i18n.t('aiCredits.tokens.total') },
@@ -79,7 +84,7 @@ export class CourseCreditPhysicalComponent {
     );
   });
   private rows(groups: CourseCreditGroup[], domain: boolean): GenericTableRow[] {
-    const format = new Intl.NumberFormat(this.i18n.locale());
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
     const token = (value: number | null, known: number): string =>
       value === null
         ? this.i18n.t('courseAiCredits.physical.incomplete', { value: format.format(known) })

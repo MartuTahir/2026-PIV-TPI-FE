@@ -3,49 +3,32 @@
 }
 
 .toolbar {
-  background: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 12%));
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 0.75rem;
   padding: 1.125rem 1.25rem;
   margin-bottom: 0.5rem;
 }
 
+/* Every filter is one cell of the same grid: the same minimum width and gap, aligned on the bottom
+   edge, like the users tab. `min-width: 0` lets a cell shrink instead of pushing over the next. */
 .toolbar-grid {
   display: grid;
-  gap: 1.25rem 1.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-4);
   align-items: end;
 }
 
-@media (width >= 640px) {
-  .toolbar-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem 1.75rem;
-  }
-
-  .toolbar-search {
-    grid-column: 1 / -1;
-  }
-
-  .toolbar-actions {
-    grid-column: 1 / -1;
-  }
+.toolbar-grid > * {
+  min-width: 0;
 }
 
-@media (width >= 960px) {
-  .toolbar-grid {
-    grid-template-columns:
-      minmax(12rem, 1.6fr) minmax(10rem, 1fr) minmax(11rem, 1fr) minmax(9rem, 0.9fr)
-      auto;
-    gap: 1rem 1.25rem;
-  }
-
-  .toolbar-search {
-    grid-column: auto;
-  }
-
-  .toolbar-actions {
-    grid-column: auto;
-  }
+.toolbar-grid generic-search-field,
+.toolbar-grid generic-select,
+.toolbar-grid app-course-picker,
+.toolbar-grid app-multi-select-dropdown {
+  display: block;
+  width: 100%;
 }
 
 .field-container {
@@ -69,7 +52,7 @@
 }
 
 .dropdown-trigger:focus-visible {
-  outline: 2px solid var(--tpi-primary, #38bdf8);
+  outline: 2px solid var(--tpi-primary);
   outline-offset: 1px;
 }
 
@@ -81,7 +64,7 @@
 
 .chevron-icon {
   flex-shrink: 0;
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
   transition: transform 0.2s ease;
 }
 
@@ -95,8 +78,8 @@
   left: 0;
   z-index: 50;
   width: 18rem;
-  background: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 18%));
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 0.625rem;
   box-shadow:
     0 10px 25px -5px rgb(0 0 0 / 50%),
@@ -109,7 +92,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.375rem 0.5rem;
-  border-bottom: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .popover-body {
@@ -123,7 +106,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
   padding: 0.5rem 0.5rem 0.25rem;
 }
 
@@ -132,8 +115,8 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.375rem 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--tpi-text, #f8fafc);
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
   border-radius: 0.375rem;
   cursor: pointer;
   user-select: none;
@@ -145,21 +128,21 @@
 
 .select-all-label {
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
 }
 
 .tpi-checkbox {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--tpi-primary, #38bdf8);
+  accent-color: var(--tpi-primary);
   cursor: pointer;
 }
 
-/* The actions share the height of a field, so Clear and Export line up with the inputs. */
+/* The action shares the height of a field, so Clear lines up with the inputs. */
 .toolbar-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.5rem;
   min-height: var(--control-height);
 }
@@ -172,13 +155,13 @@
   gap: 1rem;
   margin-top: 1rem;
   padding-top: 0.875rem;
-  border-top: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+  border-top: 1px solid var(--tpi-border);
 }
 
 .custom-range-title {
   font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--tpi-primary, #38bdf8);
+  color: var(--tpi-primary);
 }
 
 .date-field {
@@ -192,5 +175,5 @@
 
 .range-error {
   font-size: var(--fs-small);
-  color: var(--tpi-danger, #ef4444);
+  color: var(--tpi-danger);
 }

@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { ChallengeAuthoringService } from './challenge-authoring.service';
 import { ChallengeType, EvaluationStatus } from './practical-challenges.models';
@@ -81,6 +82,44 @@ describe('practical-challenge wire contract (snake_case)', () => {
       conversationId: 'conv-1',
       createdAt: '2026-01-01T00:00:00Z',
     });
+  });
+
+  it('sends the chosen material as document_ids', async () => {
+    const pending = firstValueFrom(service.sendTutorMessage('Q', undefined, ['doc-1', 'doc-2']));
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/messages');
+    expect(request.request.body).toEqual({ content: 'Q', document_ids: ['doc-1', 'doc-2'] });
+    request.flush({ message: 'ok' });
+    await pending;
+  });
+
+  it('omits document_ids when nothing is chosen', async () => {
+    const pending = firstValueFrom(service.sendTutorMessage('Q', undefined, []));
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/messages');
+    expect('document_ids' in (request.request.body as object)).toBe(false);
+    request.flush({ message: 'ok' });
+    await pending;
+  });
+
+  it('reads the tutor material list', async () => {
+    const pending = firstValueFrom(service.getTutorMaterials());
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/materials');
+    expect(request.request.method).toBe('GET');
+    request.flush({ items: [{ id: 'doc-1', name: 'Unidad 1 - Apunte' }] });
+
+    expect(await pending).toEqual({ items: [{ id: 'doc-1', name: 'Unidad 1 - Apunte' }] });
+  });
+
+  it('maps a failed material list to a WorkspaceWriteError with the status', async () => {
+    const pending = firstValueFrom(service.getTutorMaterials()).catch((error: unknown) => error);
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/materials');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(((await pending) as { status: number }).status).toBe(503);
   });
 
   it('reads the tutor session response as camelCase', async () => {
@@ -159,7 +198,12 @@ describe('practical-challenge wire contract (snake_case)', () => {
     expect(syncRequest.request.urlWithParams).toBe(
       '/api/practical-challenge/challenges/challenge-1/template/sync',
     );
-    expect(syncRequest.request.body).toEqual({
+    const sentBody = syncRequest.request.body as Record<string, unknown>;
+    // Every save carries its own idempotency key, repeated verbatim if the save is repeated.
+    expect(typeof sentBody['operation_id']).toBe('string');
+    expect((sentBody['operation_id'] as string).length).toBeGreaterThan(0);
+    const { operation_id: _operationId, ...withoutOperation } = sentBody;
+    expect(withoutOperation).toEqual({
       files: [{ path: 'a.java', content: 'x' }],
       deleted_paths: ['old.java'],
       expected_refs: [
@@ -168,7 +212,6 @@ describe('practical-challenge wire contract (snake_case)', () => {
       ],
       commit_message: 'Fix the starter',
     });
-    const sentBody = syncRequest.request.body as Record<string, unknown>;
     expect('commitMessage' in sentBody).toBe(false);
     expect('message' in sentBody).toBe(false);
     syncRequest.flush({

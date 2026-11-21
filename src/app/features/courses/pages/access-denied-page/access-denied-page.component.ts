@@ -3,12 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  inject,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -21,14 +20,12 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-access-denied-page',
   standalone: true,
-  imports: [GenericButton, GenericIcon, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, RouterLink, TPipe],
   templateUrl: './access-denied-page.component.html',
   styleUrl: './access-denied-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccessDeniedPageComponent implements AfterViewInit {
-  private readonly router = inject(Router);
-
   readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
 
   /**
@@ -38,9 +35,5 @@ export class AccessDeniedPageComponent implements AfterViewInit {
    */
   ngAfterViewInit(): void {
     this.heading().nativeElement.focus();
-  }
-
-  goToCourses(): void {
-    void this.router.navigate(['/courses']);
   }
 }

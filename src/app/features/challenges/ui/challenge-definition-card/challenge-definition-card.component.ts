@@ -6,17 +6,15 @@ import {
   inject,
   input,
   model,
-  signal,
 } from '@angular/core';
 
 import {
   GenericCallout,
-  GenericButton,
   GenericCarousel,
   GenericCarouselOption,
   GenericSegmented,
-  GenericSegmentedOption,
   GenericSelect,
+  GenericSwitch,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -24,7 +22,6 @@ import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
-import { ChallengeType as PracticalChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
 import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
@@ -36,10 +33,10 @@ import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-sta
   standalone: true,
   imports: [
     GenericCallout,
-    GenericButton,
     GenericCarousel,
     GenericSegmented,
     GenericSelect,
+    GenericSwitch,
     GenericTooltip,
     ChallengeRichTextFieldComponent,
     TPipe,
@@ -63,10 +60,14 @@ export class ChallengeDefinitionCardComponent {
   readonly type = model<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly practicalType = model('');
+  /** Explanation of the chosen modality the creation flow passes down to the select. */
+  readonly modalityHint = input('');
   readonly programmingLanguage = model('');
-  readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
+  /** The challenge is the IDE tutorial: no experience or coins, informative. Only offered when the page says so. */
+  readonly ideTutorial = model(false);
+  readonly offersIdeTutorial = input(false);
   protected readonly languageCatalog = inject(LanguageCatalogService);
   /** The pick and the backend's answer; provided by the page so the page can read them too. */
   protected readonly selection = inject(TechnologySelectionStore);
@@ -97,20 +98,6 @@ export class ChallengeDefinitionCardComponent {
   readonly typeError = input('');
   readonly difficultyError = input('');
 
-  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        value: 'rich',
-        label: this.i18n.t('challengeCreate.richText.richMode'),
-      },
-      {
-        value: 'manual',
-        label: this.i18n.t('challengeCreate.richText.manualMode'),
-      },
-    ];
-  });
-
   readonly typeOptions = computed<
     { value: 'PRACTICAL' | 'THEORETICAL'; label: string; disabled: boolean }[]
   >(() => {
@@ -138,8 +125,9 @@ export class ChallengeDefinitionCardComponent {
     ];
   });
 
-  readonly formatHidden = signal(false);
-  readonly pendingSql = signal<string | null>(null);
+  readonly difficultyLabel = computed(
+    () => this.difficultyOptions().find(option => option.value === this.difficulty())?.label ?? '',
+  );
 
   constructor() {
     // The stack catalog is only paid for by the card that offers a stack: a challenge being
@@ -150,54 +138,7 @@ export class ChallengeDefinitionCardComponent {
   }
 
   onTechnologyToggled(id: string, checked: boolean): void {
-    const option = this.selection.options().find(entry => entry.id === id);
-    if (checked && option?.kind === 'neutral' && this.opensStandaloneSql()) {
-      if (this.selection.selection().length > 0) this.pendingSql.set(id);
-      else this.applyStandaloneSql(id);
-      return;
-    }
-    this.pendingSql.set(null);
     this.selection.toggle(id, checked);
-    if (!checked) this.dropPersistenceWithoutJava();
-  }
-
-  confirmSql(): void {
-    const id = this.pendingSql();
-    if (!id) return;
-    this.pendingSql.set(null);
-    this.applyStandaloneSql(id);
-  }
-
-  /** Whether ticking SQL starts a SQL-only exercise instead of the database of a Java project. */
-  private opensStandaloneSql(): boolean {
-    return (
-      !this.selection.singleTechnology() &&
-      this.practicalType() !== String(PracticalChallengeType.SqlQuery)
-    );
-  }
-
-  /** SQL on its own replaces whatever was ticked. */
-  private applyStandaloneSql(id: string): void {
-    this.selection.replace([]);
-    this.selection.toggle(id, true);
-  }
-
-  /** H2 only lives inside a Java app: unticking the last Java takes it out too. */
-  private dropPersistenceWithoutJava(): void {
-    const options = this.selection.options();
-    const picked = this.selection.selection();
-    const hasJava = options.some(o => o.language === 'JAVA' && picked.includes(o.id));
-    const h2 = options.find(o => o.kind === 'persistence' && picked.includes(o.id));
-    if (!hasJava && h2) this.selection.toggle(h2.id, false);
-  }
-
-  cancelSql(): void {
-    this.pendingSql.set(null);
-  }
-  onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
-    const nextMode = mode as 'rich' | 'manual';
-    this.mode.set(nextMode);
-    editor.setMode(nextMode);
   }
 
   onTypeKeydown(event: KeyboardEvent): void {

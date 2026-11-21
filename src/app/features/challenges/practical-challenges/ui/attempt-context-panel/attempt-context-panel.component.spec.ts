@@ -86,4 +86,46 @@ describe('AttemptContextPanelComponent', () => {
     expect(content).toContain('template/README.md');
     expect(content).not.toContain('No hay recursos adicionales');
   });
+
+  describe('mandatory requirement', () => {
+    const renderWith = (
+      condition: { kind: 'BUG_FIXING' | 'REFACTORING'; ruleVersion?: number } | null,
+    ): void => {
+      fixture.componentRef.setInput('statement', 'Implementá la función');
+      fixture.componentRef.setInput('modality', ChallengeType.BugFixing);
+      fixture.componentRef.setInput('language', ProgrammingLanguage.Java);
+      fixture.componentRef.setInput('mandatoryCondition', condition);
+      fixture.detectChanges();
+    };
+
+    it('states the pinned no-regression requirement for an attempt pinned to version 1', () => {
+      renderWith({ kind: 'BUG_FIXING', ruleVersion: 1 });
+
+      expect(nativeText()).toContain(
+        'Los tests que fallaban con el código original tienen que pasar.',
+      );
+      expect(nativeText()).toContain('Los tests que ya pasaban tienen que seguir pasando');
+    });
+
+    it('does not promise a check the attempt will not get when it follows the historical rule', () => {
+      renderWith({ kind: 'BUG_FIXING' });
+
+      expect(nativeText()).toContain(
+        'Los tests que fallaban con el código original tienen que pasar.',
+      );
+      expect(nativeText()).not.toContain('Los tests que ya pasaban');
+    });
+
+    it('states the refactoring requirement', () => {
+      renderWith({ kind: 'REFACTORING' });
+
+      expect(nativeText()).toContain('Todos los tests de regresión tienen que ejecutarse y pasar');
+    });
+
+    it('shows no requirement when the attempt has none', () => {
+      renderWith(null);
+
+      expect(nativeText()).not.toContain('Qué tenés que cumplir para aprobar');
+    });
+  });
 });

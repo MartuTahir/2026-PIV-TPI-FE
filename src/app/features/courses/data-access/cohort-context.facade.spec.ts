@@ -7,10 +7,10 @@ import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { User } from '../../auth/data-access/auth.models';
 
-import { CohortContextFacade } from './cohort-context.facade';
+import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CourseCohortResponse } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 const es = spanishI18n();
@@ -36,6 +36,10 @@ class CoursesServiceStub {
     this.lastRequestedId = id;
     this.callCount++;
     return this.cohortByIdResponse;
+  }
+
+  getCohortByIdProgressively(id: string): Observable<CourseCohortDetail> {
+    return this.getCohortById(id);
   }
 
   regenerateCalls = 0;
@@ -121,6 +125,24 @@ describe('CohortContextFacade', () => {
     expect(facade.error()).toBeNull();
   });
 
+  it('publishes the base cohort before enrichment and ignores stale enrichment', () => {
+    const first = new Subject<CourseCohortDetail>();
+    const second = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = first;
+    facade.loadCohort('cohort-100');
+    first.next(mockCohort);
+    expect(facade.cohort()).toEqual(mockCohort);
+    expect(facade.isLoading()).toBe(false);
+
+    coursesService.cohortByIdResponse = second;
+    facade.loadCohort('cohort-200');
+    first.next({ ...mockCohort, courseBaseName: 'Stale' });
+    const next = { ...mockCohort, id: 'cohort-200' };
+    second.next(next);
+    second.next({ ...next, courseBaseName: 'Enriched' });
+    expect(facade.cohort()?.courseBaseName).toBe('Enriched');
+  });
+
   it('does not re-request cohort if already loaded with same ID', () => {
     facade.setCohort(mockCohort);
 
@@ -151,7 +173,66 @@ describe('CohortContextFacade', () => {
     expect(facade.isLoading()).toBe(false);
   });
 
+  it('removes the previous cohort and permissions while loading a different cohort', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    const pending = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = pending;
+
+    facade.loadCohort('cohort-next');
+
+    expect(facade.cohort()).toBeNull();
+    expect(facade.membership()).toBeNull();
+    expect(facade.isLoading()).toBe(true);
+    expect(facade.canWrite()).toBe(false);
+
+    pending.error(new Error('network down'));
+    expect(facade.canWrite()).toBe(false);
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+    facade.reload();
+
+    expect(coursesService.lastRequestedId).toBe('cohort-next');
+    expect(facade.cohort()?.id).toBe('cohort-next');
+  });
+
+  it('preserves membership already resolved for the destination cohort', () => {
+    facade.setCohort(mockCohort);
+    const membership: CohortMembershipResponse = {
+      courseCohortId: 'cohort-next',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    };
+    facade.setMembership(membership);
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+
+    facade.loadCohort('cohort-next');
+
+    expect(facade.membership()).toEqual(membership);
+    expect(facade.canWrite()).toBe(false);
+  });
+
+  it('retries a failed initial load and forgets the retry target on clear', () => {
+    coursesService.cohortByIdResponse = throwError(() => new Error('network down'));
+    facade.loadCohort('cohort-next');
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+
+    facade.reload();
+
+    expect(coursesService.callCount).toBe(2);
+    expect(facade.cohort()?.id).toBe('cohort-next');
+    facade.clear();
+    facade.reload();
+    expect(coursesService.callCount).toBe(2);
+  });
+
   it('evaluates canWrite and roleLabel based on membership', () => {
+    facade.setCohort(mockCohort);
     facade.setMembership({
       courseCohortId: 'cohort-100',
       role: 'GESTOR',
@@ -312,6 +393,14 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.endDate).toBe('2026-08-01');
     expect(facade.cohort()?.aiEnabled).toBe(false);
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+  });
+
+  it('applies a saved casino flag', () => {
+    facade.setCohort({ ...mockCohort, casinoEnabled: false });
+
+    facade.applyConfiguration({ ...mockCohort, casinoEnabled: true });
+
+    expect(facade.cohort()?.casinoEnabled).toBe(true);
   });
 
   it('keeps the saved AI request and clears it once calibration enables AI', () => {
@@ -757,5 +846,19 @@ describe('CohortContextFacade', () => {
       expect(facade.cohort()?.aiEnabled).toBe(true);
       expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
     });
+  });
+});
+
+// Guards the precedence of the caller's teaching assignment over the account role, which this
+// branch once inverted: an assistant (a student account that teaches the course) lost the staff tabs.
+describe('isCohortStudent without a resolved membership', () => {
+  it('treats a student account as a student', () => {
+    expect(isCohortStudent(null, { status: 'ACTIVE' }, 'student')).toBe(true);
+  });
+
+  it('keeps the staff view for a student account that teaches the course', () => {
+    const assisted = { status: 'ACTIVE', professorRole: CohortRole.Professor } as const;
+
+    expect(isCohortStudent(null, assisted, 'student')).toBe(false);
   });
 });

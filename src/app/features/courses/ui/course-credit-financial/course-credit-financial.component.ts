@@ -9,7 +9,6 @@ import {
   formatCreditDecimal,
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
-import { courseCreditUsd } from '../../data-access/course-ai-credit-context';
 import type {
   ProfessorCreditBalance,
   ProfessorCreditTotals,
@@ -52,8 +51,5 @@ export class CourseCreditFinancialComponent {
   readonly hasValue = hasCreditValue;
   credits(value: string): string {
     return formatCreditDecimal(value, this.i18n.locale());
-  }
-  usd(value: string | null | undefined): string {
-    return courseCreditUsd(value ?? null, this.i18n);
   }
 }

@@ -8,10 +8,14 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
+
+import { RouterLink } from '@angular/router';
+
+import { Subscription, TimeoutError, timeout } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericChatMessage,
   GenericConfirmModal,
@@ -27,6 +31,7 @@ import {
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
+  retryAfterSeconds,
 } from '../../data-access/write-http-error';
 import {
   httpStatus,
@@ -39,6 +44,7 @@ import {
   AttemptStatus,
   EvaluationVerdict,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
+  TutorMaterial,
   TutorMessageResponse,
   WorkspaceFileDto,
   isSupportedModality,
@@ -60,10 +66,13 @@ import { DraftConflictPanelComponent } from '../../ui/draft-conflict-panel/draft
 import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel/evaluation-result-panel.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { STUDENT_POLICY_MESSAGE_KEYS } from '../../../../courses/data-access/ai-policy-student-messages';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -74,13 +83,15 @@ const DRAFT_DEBOUNCE_MS = 500;
 /**
  * Delay between evaluation-result polls while the runner has not answered yet.
  */
-const RESULT_POLL_INTERVAL_MS = 3000;
+const RESULT_POLL_DELAYS_MS = [3000, 3000, 5000, 5000, 5000, 10000] as const;
 
 /**
  * Maximum number of evaluation-result polls before the workspace gives up and
- * reports the result as unavailable, instead of retrying forever.
+ * reports the result as unavailable, instead of retrying forever. With the
+ * backoff above, the budget covers about fifteen minutes: a practical
+ * correction can take three minutes or more.
  */
-const RESULT_POLL_MAX_ATTEMPTS = 40;
+const RESULT_POLL_MAX_ATTEMPTS = 90;
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -96,20 +107,22 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
   selector: 'app-attempt-workspace-page',
   imports: [
     OverlayFocusDirective,
-    DatePipe,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericDrawer,
     GenericPageLoading,
     AttemptContextPanelComponent,
+    AttemptItemsComponent,
     AttemptStatusBadgeComponent,
     AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
     DraftConflictPanelComponent,
     EvaluationResultPanelComponent,
     ResolutionSpaceComponent,
+    RouterLink,
     TPipe,
     WorkspaceDiffViewerComponent,
   ],
@@ -174,9 +187,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
             @if (draftConflict(); as conflict) {
               <!-- Blocking decision shown inline: the editor stays out until it is taken. -->
               <section class="workspace workspace--conflict">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -190,9 +203,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
               </section>
             } @else {
               <section class="workspace">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -203,16 +216,48 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   [language]="challengeData.language"
                   [difficulty]="challengeData.difficulty"
                   [resources]="resourcePaths()"
+                  [mandatoryCondition]="attemptData.mandatoryCondition ?? null"
+                />
+
+                <app-attempt-items
+                  [courseId]="challengeData.courseCohortId ?? null"
+                  [challengeId]="attemptData.practicalChallengeId"
+                  [attemptId]="attemptData.id"
+                  [settled]="evaluationState() === 'evaluated'"
                 />
 
                 @if (isSubmitted() && !evaluationError()) {
-                  <app-evaluation-result-panel
-                    [state]="evaluationState()"
-                    [status]="evaluationStatus()"
-                    [verdict]="evaluationVerdict()"
-                    [quality]="evaluationQuality()"
-                    [feedback]="evaluationFeedback()"
-                  />
+                  <section class="submission-card" aria-labelledby="submission-card-title">
+                    <header class="submission-card-header">
+                      <h2 id="submission-card-title">
+                        {{ 'attemptWorkspace.receiptTitle' | t }}
+                      </h2>
+                      <p>{{ 'attemptWorkspace.receiptBody' | t }}</p>
+                    </header>
+                    <app-evaluation-result-panel
+                      [state]="evaluationState()"
+                      [status]="evaluationStatus()"
+                      [verdict]="evaluationVerdict()"
+                      [quality]="evaluationQuality()"
+                      [feedback]="evaluationFeedback()"
+                    />
+                    @if (evaluationState() === 'evaluated') {
+                      <a
+                        genericButton
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="[
+                          '/challenges',
+                          'practical',
+                          'attempts',
+                          attemptData.id,
+                          'review',
+                        ]"
+                      >
+                        {{ 'attemptWorkspace.reviewDetail' | t }}
+                      </a>
+                    }
+                  </section>
                 }
 
                 @if (evaluationError(); as message) {
@@ -249,15 +294,14 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                         'attemptWorkspace.lastSaved'
                           | t
                             : {
-                                time:
-                                  (savedAt | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '',
+                                time: regionalFormat.timeWithSeconds(savedAt),
                               }
                       }}
                     </p>
                   </generic-callout>
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
-                  <div class="workspace__dirty">
+                  <div class="workspace-dirty">
                     <generic-callout tone="warning" [title]="'attemptWorkspace.unsavedTitle' | t">
                       <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
@@ -267,7 +311,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   </div>
                 }
 
-                <div class="workspace__main" [class.workspace__main--tutor-open]="tutorOpen()">
+                <div class="workspace-main" [class.workspace-main-tutor-open]="tutorOpen()">
                   <app-resolution-space
                     [files]="workingFiles()"
                     [language]="monacoLanguageIds[challengeData.language]"
@@ -284,18 +328,21 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   />
 
                   <app-attempt-tutor-panel
-                    [class.workspace__tutor-panel--hidden]="!tutorOpen()"
+                    [class.workspace-tutor-panel-hidden]="!tutorOpen()"
                     [messages]="tutorMessages()"
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
                     [sending]="tutorSending()"
                     [usageLimitReached]="tutorUsageLimitReached()"
+                    [materials]="tutorMaterials()"
+                    [(selectedMaterialIds)]="tutorSelectedMaterialIds"
+                    [rejectedQuestion]="tutorRejectedQuestion()"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
                   />
 
                   @if (!tutorOpen()) {
-                    <div class="workspace__tutor-launcher">
+                    <div class="workspace-tutor-launcher">
                       <generic-button variant="secondary" size="sm" (click)="tutorOpen.set(true)">
                         {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
@@ -354,69 +401,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       />
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
-
-      .workspace {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .workspace__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .workspace__title {
-        margin: 0;
-      }
-
-      .workspace__header-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .workspace__dirty {
-        display: grid;
-        gap: 0.5rem;
-        justify-items: start;
-      }
-
-      .workspace__main {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: stretch;
-        gap: 1rem;
-        min-width: 0;
-      }
-
-      .workspace__main--tutor-open {
-        grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-      }
-
-      .workspace__tutor-launcher {
-        display: flex;
-        align-items: flex-start;
-      }
-
-      .workspace__tutor-panel--hidden {
-        display: none;
-      }
-
-      @media (max-width: 72rem) {
-        .workspace__main--tutor-open {
-          grid-template-columns: minmax(0, 1fr) 20rem;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-workspace-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptWorkspacePageComponent {
@@ -424,6 +409,7 @@ export class AttemptWorkspacePageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly draftStorage = inject(DRAFT_STORAGE);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly regionalFormat = inject(RegionalFormatService);
   /** Broadcasts a roadmap progress refresh when the delivery freezes or its evaluation passes. */
   private readonly syncChannel = inject(SyncChannelService);
   protected readonly i18n = inject(I18nPort);
@@ -633,6 +619,42 @@ export class AttemptWorkspacePageComponent {
    */
   readonly tutorUsageLimitReached = signal(false);
 
+  /** Timer that opens the composer again once the Retry-After of a 429 has passed. */
+  private tutorReopenTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Opens the tutor composer again once Practice's Retry-After has passed. Only the composer: the
+   * question is never resent, the student asks again if they still want to.
+   * @param seconds wait Practice asked for, or null to keep the limit until the page reloads
+   */
+  private scheduleTutorReopen(seconds: number | null): void {
+    clearTimeout(this.tutorReopenTimer);
+    if (seconds === null) return;
+    this.tutorReopenTimer = setTimeout(() => {
+      this.tutorUsageLimitReached.set(false);
+      this.tutorError.set(undefined);
+    }, seconds * 1000);
+  }
+
+  /**
+   * Course material the student can restrict the tutor to. It stays empty
+   * while loading or when the list cannot be read, so the chat never waits
+   * for it and the tutor keeps using all the allowed material.
+   */
+  readonly tutorMaterials = signal<readonly TutorMaterial[]>([]);
+
+  /**
+   * Material chosen by the student. It is kept for the whole attempt and sent
+   * with every message because the backend does not store it.
+   */
+  readonly tutorSelectedMaterialIds = signal<readonly string[]>([]);
+
+  /**
+   * Question the tutor rejected for an invalid material selection (422), given
+   * back to the composer so the student does not retype it.
+   */
+  readonly tutorRejectedQuestion = signal<{ readonly text: string } | undefined>(undefined);
+
   /**
    * Whether the challenge modality is one the workspace can currently host.
    *
@@ -776,6 +798,12 @@ export class AttemptWorkspacePageComponent {
   private tutorMessageSequence = 0;
 
   /**
+   * Attempt id whose tutor material list has already been requested.
+   */
+  private loadedTutorMaterialsAttemptId: string | undefined;
+  private tutorMaterialsSubscription: Subscription | undefined;
+
+  /**
    * Attempt id whose tutor session has already been requested, so a re-render
    * does not trigger redundant session creations.
    */
@@ -811,10 +839,36 @@ export class AttemptWorkspacePageComponent {
         return;
       }
       this.initializedTutorAttemptId = attemptId;
+      // error-toast-exempt: a background step the student did not ask for; the next question retries it.
       this.service.ensureTutorSession().subscribe({
         error: () => {
           // A transient failure will be retried when the student submits a question.
         },
+      });
+    });
+
+    effect(onCleanup => {
+      this.intentoId();
+      this.tutorMaterials.set([]);
+      this.tutorSelectedMaterialIds.set([]);
+      this.loadedTutorMaterialsAttemptId = undefined;
+      onCleanup(() => this.tutorMaterialsSubscription?.unsubscribe());
+    });
+
+    // Loads the material the student can restrict the tutor to. Any failure
+    // (403, 404, 502, 503) leaves the list empty: the chat works without it.
+    effect(() => {
+      const attemptId = this.intentoId();
+      if (!isWellFormedIdentifier(attemptId) || !this.files.hasValue()) {
+        return;
+      }
+      if (this.loadedTutorMaterialsAttemptId === attemptId) {
+        return;
+      }
+      this.loadedTutorMaterialsAttemptId = attemptId;
+      this.tutorMaterialsSubscription = this.service.getTutorMaterials().subscribe({
+        next: response => this.tutorMaterials.set(response.items ?? []),
+        error: () => this.tutorMaterials.set([]),
       });
     });
 
@@ -884,18 +938,27 @@ export class AttemptWorkspacePageComponent {
       if (this.evaluationState() !== 'evaluating') {
         return;
       }
-      const timer = setInterval(() => {
-        if (this.evaluationState() !== 'evaluating') {
-          return;
-        }
-        this.resultPollAttempts += 1;
-        if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
-          this.evaluationExhausted.set(true);
-          return;
-        }
-        this.service.reloadResult();
-      }, RESULT_POLL_INTERVAL_MS);
-      onCleanup(() => clearInterval(timer));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const poll = (): void => {
+        const delay =
+          RESULT_POLL_DELAYS_MS[
+            Math.min(this.resultPollAttempts, RESULT_POLL_DELAYS_MS.length - 1)
+          ];
+        timer = setTimeout(() => {
+          if (this.evaluationState() !== 'evaluating') {
+            return;
+          }
+          this.resultPollAttempts += 1;
+          if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
+            this.evaluationExhausted.set(true);
+            return;
+          }
+          this.service.reloadResult();
+          poll();
+        }, delay);
+      };
+      poll();
+      onCleanup(() => clearTimeout(timer));
     });
 
     // A passed practical challenge completes its roadmap node in the backend: tell the roadmap to
@@ -930,6 +993,7 @@ export class AttemptWorkspacePageComponent {
       if (this.draftTimer !== undefined) {
         clearTimeout(this.draftTimer);
       }
+      clearTimeout(this.tutorReopenTimer);
     });
   }
 
@@ -964,42 +1028,72 @@ export class AttemptWorkspacePageComponent {
       { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
     ]);
     this.tutorError.set(undefined);
+    this.tutorRejectedQuestion.set(undefined);
     this.tutorSending.set(true);
-    this.service.sendTutorMessage(question, this.buildTutorCodeContext()).subscribe({
-      next: (response: TutorMessageResponse) => {
-        this.tutorSending.set(false);
-        this.tutorMessageSequence += 1;
-        if (response.state === 'unavailable') {
-          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorUnavailable'));
-          return;
-        }
-        const answerText = response.message ?? response.content ?? '';
-        this.tutorExchange.update(messages => [
-          ...messages,
-          {
-            id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
-            text: answerText,
-            from: 'them',
-          },
-        ]);
-        if (response.state === 'blocked') {
-          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorBlocked'));
-        }
-      },
-      error: (error: unknown) => {
-        this.tutorSending.set(false);
-        if (error instanceof WorkspaceWriteError && error.status === 429) {
-          this.tutorUsageLimitReached.set(true);
-          this.tutorError.set(undefined);
-          return;
-        }
-        this.tutorError.set(
-          error instanceof WorkspaceWriteError && error.status === 409
-            ? this.i18n.t('attemptWorkspace.tutorSessionNotReady')
-            : this.i18n.t('attemptWorkspace.tutorConnection'),
-        );
-      },
-    });
+    this.service
+      .sendTutorMessage(question, this.buildTutorCodeContext(), this.tutorSelectedMaterialIds())
+      // Past this wait the answer is lost, not the question: it may still be processed and
+      // charged, so the student is told to check before asking again (see tutorFailureKey).
+      .pipe(timeout(TUTOR_ANSWER_TIMEOUT_MS))
+      .subscribe({
+        next: (response: TutorMessageResponse) => {
+          this.tutorSending.set(false);
+          this.tutorMessageSequence += 1;
+          if (response.state === 'unavailable') {
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorUnavailable'));
+            return;
+          }
+          const answerText = response.message ?? response.content ?? '';
+          this.tutorExchange.update(messages => [
+            ...messages,
+            {
+              id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
+              text: answerText,
+              from: 'them',
+            },
+          ]);
+          if (response.state === 'blocked') {
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorBlocked'));
+          }
+        },
+        error: (error: unknown) => {
+          this.tutorSending.set(false);
+          // The policy codes go before the status rules: a 409 is not "session not ready" and a
+          // 429 is not "usage limit reached". The message is neutral, with no teacher or key data.
+          const policyKey =
+            error instanceof WorkspaceWriteError && error.code
+              ? STUDENT_POLICY_MESSAGE_KEYS[error.code]
+              : undefined;
+          if (policyKey) {
+            this.tutorError.set(this.i18n.t(policyKey));
+            return;
+          }
+          if (error instanceof WorkspaceWriteError && error.status === 429) {
+            // Practice answers 429 both for the tutor allowance and for AI credits the course
+            // or the student no longer has (llm-service LLM_AI_BUDGET_EXHAUSTED): the banner says
+            // both. With a Retry-After the composer opens again by itself; nothing is resent.
+            this.tutorUsageLimitReached.set(true);
+            const seconds =
+              retryAfterSeconds(error.retryAfter, MAX_TUTOR_RETRY_AFTER_SECONDS) ?? null;
+            this.tutorError.set(
+              seconds === null
+                ? undefined
+                : this.i18n.t('attemptWorkspace.tutorRetryAfter', { seconds }),
+            );
+            this.scheduleTutorReopen(seconds);
+            return;
+          }
+          if (error instanceof WorkspaceWriteError && error.status === 422) {
+            // Invalid material selection: drop the unanswered bubble and give the
+            // question back to the composer so the student can fix the selection.
+            this.tutorExchange.update(messages => messages.slice(0, -1));
+            this.tutorRejectedQuestion.set({ text: question });
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorInvalidMaterial'));
+            return;
+          }
+          this.tutorError.set(this.i18n.t(tutorFailureKey(error)));
+        },
+      });
   }
 
   /**
@@ -1272,4 +1366,42 @@ export class AttemptWorkspacePageComponent {
       clearDraft(this.draftStorage, attemptId);
     }
   }
+}
+
+/**
+ * Longest wait for a tutor answer. Practice keeps no client request id for a student question
+ * (each send is a new operation), so a lost answer is never resent: the student is told it may
+ * have been processed and charged, and asks again only if they choose to.
+ */
+export const TUTOR_ANSWER_TIMEOUT_MS = 90_000;
+
+/** Longest Retry-After honored before the composer opens again on its own. */
+export const MAX_TUTOR_RETRY_AFTER_SECONDS = 3600;
+
+/**
+ * The message of a failed tutor question, from the codes Practice exposes
+ * (`TutorExceptionHandler`): an uncertain result (409 `PRACTICAL_TUTOR_RESULT_UNCERTAIN`, a lost
+ * answer or a timeout) may have been processed and charged, so it is never presented as a
+ * connection problem to retry blindly.
+ * @param error failure of the tutor request
+ * @returns translation key of the message
+ */
+export function tutorFailureKey(error: unknown): string {
+  if (error instanceof TimeoutError) return 'attemptWorkspace.tutorUncertain';
+  if (!(error instanceof WorkspaceWriteError)) return 'attemptWorkspace.tutorConnection';
+  switch (error.code) {
+    case 'PRACTICAL_TUTOR_RESULT_UNCERTAIN':
+      return 'attemptWorkspace.tutorUncertain';
+    case 'PRACTICAL_TUTOR_INTERACTION_NOT_ALLOWED':
+      return 'attemptWorkspace.tutorClosed';
+    case 'TUTOR_DISABLED':
+      return 'attemptWorkspace.tutorDisabled';
+    case 'PRACTICAL_TUTOR_SESSION_NOT_INITIALIZED':
+      return 'attemptWorkspace.tutorSessionNotReady';
+  }
+  if (error.status === 0) return 'attemptWorkspace.tutorUncertain';
+  if (error.status === 403) return 'attemptWorkspace.tutorDisabled';
+  if (error.status === 409) return 'attemptWorkspace.tutorSessionNotReady';
+  if (error.status >= 500) return 'attemptWorkspace.tutorUnavailable';
+  return 'attemptWorkspace.tutorConnection';
 }

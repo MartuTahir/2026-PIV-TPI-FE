@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
 import { ChestResponse } from '../../data-access/chest.models';
+import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { ChestEditorComponent } from './chest-editor.component';
 
 describe('ChestEditorComponent', () => {
@@ -161,13 +162,7 @@ describe('ChestEditorComponent', () => {
       configuration: { charges: 1, applicableChallenges: 'ALL' },
       ...overrides,
     });
-    const ttlBoost = (id: number): ChestCatalogOffer =>
-      rawOffer(id, 80, {
-        itemType: 'BOOST_XP',
-        templateId: 'xp-boost',
-        name: `Boost ${id}`,
-        configuration: { multiplier: 2, boostMode: 'TTL', durationMinutes: 60 },
-      });
+    let picker: FakeOfferPicker;
 
     const toStep1 = (): void => {
       component.patch({ name: 'Cofre', coinPrice: '100' });
@@ -176,7 +171,43 @@ describe('ChestEditorComponent', () => {
     };
 
     beforeEach(() => {
-      fixture.componentRef.setInput('catalog', [rawOffer(1, 50), rawOffer(2, 300), ttlBoost(3)]);
+      picker = fakeOfferPicker([rawOffer(1, 50), rawOffer(2, 300)]);
+      fixture.componentRef.setInput('prizePicker', picker);
+    });
+
+    it('hands the grid the page the server sent', () => {
+      fixture.detectChanges();
+
+      expect(component.pickerOffers().map(offer => offer.option.id)).toEqual([1, 2]);
+
+      picker.offers.set([rawOffer(9, 20)]);
+
+      expect(component.pickerOffers().map(offer => offer.option.id)).toEqual([9]);
+    });
+
+    it('keeps a prize picked on another page, with its name and its value', () => {
+      fixture.detectChanges();
+      toStep1();
+      component.toggleOffer(2);
+      // The professor goes to another page of the grid: offer 2 is no longer on it.
+      picker.offers.set([rawOffer(9, 20)]);
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-chest-preview')!.textContent).toContain('Escudo 2');
+      // At 250 coins, an offer worth 300 is suggested Rare: its value was kept.
+      component.patch({ coinPrice: '250' });
+      expect(component.value().prizes[0]).toMatchObject({ sourceOfferId: 2, rarity: 'RARE' });
+    });
+
+    it('forgets the picked offers in another course', () => {
+      fixture.detectChanges();
+      toStep1();
+      component.toggleOffer(2);
+      picker.offers.set([]);
+      fixture.componentRef.setInput('courseId', 'c-other');
+      fixture.detectChanges();
+
+      expect(component.prizeItems()[0]?.name).toBe('');
     });
 
     it('does not move on to Rarezas without a prize, and says why', () => {
@@ -306,9 +337,106 @@ describe('ChestEditorComponent', () => {
       fixture.detectChanges();
 
       component.toggleOffer(1);
+      component.addCoinsPrize(50);
       component.removePrize(1);
 
       expect(component.value().prizes).toEqual([]);
+    });
+
+    it('adds a coins prize that the preview shows as the coin named by its amount', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addCoinsPrize(1500);
+      fixture.detectChanges();
+
+      expect(component.value().prizes[0]).toMatchObject({ kind: 'COINS', coinAmount: 1500 });
+      const row = host().querySelector('app-chest-preview .prize-row')!;
+      expect(row.textContent).toContain('1.500 monedas');
+      expect(row.textContent).toContain('Legendaria');
+
+      component.removePrize(component.value().prizes[0].id);
+      expect(component.value().prizes).toEqual([]);
+    });
+
+    it('adds an XP prize in its suggested rarity that the preview names by its amount (DEC-033)', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addXpPrize(120);
+      fixture.detectChanges();
+
+      expect(component.value().prizes[0]).toMatchObject({
+        kind: 'XP',
+        xpAmount: 120,
+        rarity: 'RARE',
+        suggestedRarity: 'RARE',
+        isCustomRarity: false,
+      });
+      const row = host().querySelector('app-chest-preview .prize-row')!;
+      expect(row.textContent).toContain('120 XP');
+      expect(row.textContent).toContain('Rara');
+    });
+
+    it('names the XP prizes among the sent ones for the server errors', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addXpPrize(300);
+      let names: readonly string[] = [];
+      component.submitted.subscribe(event => (names = event.prizeNames));
+
+      component.act('saveDraft');
+
+      expect(names).toEqual(['300 XP']);
+    });
+  });
+
+  describe('single layout (side panel)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('layout', 'single');
+    });
+
+    const button = (label: string): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll('button')).find(candidate =>
+        candidate.textContent?.trim().startsWith(label),
+      );
+
+    it('draws the data and the folded sections on one screen, without stepper or side preview', () => {
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-stepper')).toBeNull();
+      expect(host().querySelector('.form-card')).toBeNull();
+      expect(host().querySelector('app-chest-step-data')).not.toBeNull();
+      expect(host().querySelectorAll('generic-disclosure').length).toBe(3);
+      expect(text()).toContain('Todavía sin premios');
+    });
+
+    it('opens the folded section of a field the server refused', () => {
+      fixture.detectChanges();
+      expect(component.prizesOpen()).toBe(false);
+
+      fixture.componentRef.setInput('serverErrors', { prizes: 'No se puede premiar eso.' });
+      fixture.detectChanges();
+
+      expect(component.prizesOpen()).toBe(true);
+    });
+
+    it('keeps cancel, save and publish in view, and cancel leaves the editor', () => {
+      let cancelled = 0;
+      component.cancelled.subscribe(() => cancelled++);
+      fixture.detectChanges();
+
+      expect(button('Guardar borrador')).toBeDefined();
+      expect(button('Publicar cofre')).toBeDefined();
+      button('Cancelar')?.click();
+
+      expect(cancelled).toBe(1);
+    });
+
+    it('opens the section with the problem when publishing is refused', () => {
+      fixture.detectChanges();
+      component.patch({ name: 'Cofre Épico', coinPrice: '100' });
+      expect(component.prizesOpen()).toBe(false);
+
+      button('Publicar cofre')?.click();
+      fixture.detectChanges();
+
+      expect(component.prizesOpen()).toBe(true);
     });
   });
 });

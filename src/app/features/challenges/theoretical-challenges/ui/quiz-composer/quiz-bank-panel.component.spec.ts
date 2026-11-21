@@ -83,6 +83,32 @@ describe('QuizBankPanelComponent', () => {
     expect(element.querySelector('.bank-row .row-type')?.textContent).toContain('Opción múltiple');
   });
 
+  it('asks for a new question from the top of the drawer', () => {
+    const create = vi.fn();
+    panel.create.subscribe(create);
+
+    buttonByText('Crear pregunta')?.click();
+
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('asks to open the panel of the categories, where they are created', () => {
+    const manageCategories = vi.fn();
+    panel.manageCategories.subscribe(manageCategories);
+
+    buttonByText('Crear categoría')?.click();
+
+    expect(manageCategories).toHaveBeenCalledOnce();
+  });
+
+  it('shows the questions being created and the one that failed', () => {
+    set('creating', 2);
+    set('createError', 'No se pudo crear la pregunta «X».');
+
+    expect(element.querySelector('.creating')?.textContent).toContain('2');
+    expect(element.textContent).toContain('No se pudo crear la pregunta «X».');
+  });
+
   it('goes back to the quiz from the bottom of the drawer', () => {
     const back = vi.fn();
     panel.back.subscribe(back);
@@ -119,6 +145,17 @@ describe('QuizBankPanelComponent', () => {
     button?.click();
 
     expect(addChecked).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to unmark every question only while some are marked', () => {
+    const clearChecked = vi.fn();
+    panel.clearChecked.subscribe(clearChecked);
+    expect(buttonByText('Deseleccionar todas')).toBeFalsy();
+
+    set('checkedCount', 2);
+    buttonByText('Deseleccionar todas')?.click();
+
+    expect(clearChecked).toHaveBeenCalledTimes(1);
   });
 
   it('reports a question being marked', () => {
@@ -241,6 +278,26 @@ describe('QuizBankPanelComponent', () => {
     expect(categoryChange).toHaveBeenCalledWith('7');
   });
 
+  it('HU110 - shows the subcategory filter only when the category chosen has subcategories', () => {
+    const subcategoryChange = vi.fn();
+    panel.subcategoryChange.subscribe(subcategoryChange);
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(2);
+
+    set('subcategoryOptions', [
+      { value: 'ALL', label: 'Todas las subcategorías' },
+      { value: '8', label: 'Teoría' },
+    ]);
+    set('subcategoryValue', 'ALL');
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+
+    expect(selects.length).toBe(3);
+    const subcategorySelect = selects[2].componentInstance as GenericSelect;
+    expect(subcategorySelect.label()).toBe('Subcategoría');
+    subcategorySelect.value.set('8');
+
+    expect(subcategoryChange).toHaveBeenCalledWith('8');
+  });
+
   it('shows the icon of the type in each row and no text of categories', () => {
     const type = element.querySelector('.bank-row .row-type');
 
@@ -278,5 +335,54 @@ describe('QuizBankPanelComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'No se pudieron traer las preguntas del filtro',
     );
+  });
+
+  describe('as the «Banco» tab of the «Agregar preguntas» panel (Figma 2.11c)', () => {
+    const other: TheoryItemSummary = {
+      ...summary,
+      itemVersionId: 11,
+      categories: [{ id: 7, name: 'Signals' }],
+    };
+
+    beforeEach(() => {
+      set('picker', true);
+      set('rows', [
+        row(),
+        row({ summary: other }),
+        row({ summary: { ...summary, itemVersionId: 12 }, added: true }),
+      ]);
+      set('total', 19);
+    });
+
+    it('shows «Seleccionar todas», the bank total and «Tipo · Categoría», without adding by itself', () => {
+      expect(element.textContent).toContain('Seleccionar todas');
+      expect(element.textContent).toContain('19 preguntas en el banco');
+      expect(element.textContent).toContain('Opción múltiple · Signals');
+      expect(buttonByText('Agregar')).toBeUndefined();
+      expect(element.querySelector('.add-checked-button')).toBeNull();
+    });
+
+    it('leaves «Crear pregunta» and «Crear categoría» out, the panel only picks', () => {
+      expect(buttonByText('Crear pregunta')).toBeUndefined();
+      expect(buttonByText('Crear categoría')).toBeUndefined();
+      expect(element.querySelector('.panel-actions')).toBeNull();
+    });
+
+    it('ticks every row of the page that is not in the quiz yet', () => {
+      const checked = vi.fn();
+      panel.checkChange.subscribe(checked);
+      set('rows', [
+        row({ checked: true }),
+        row({ summary: other }),
+        row({ summary: { ...summary, itemVersionId: 12 }, added: true }),
+      ]);
+
+      const selectAll = fixture.debugElement.query(By.css('.picker-bar generic-checkbox'));
+      selectAll.triggerEventHandler('checkedChange', true);
+
+      expect(
+        checked.mock.calls.map(call => (call[0] as { item: TheoryItemSummary }).item.itemVersionId),
+      ).toEqual([11]);
+    });
   });
 });

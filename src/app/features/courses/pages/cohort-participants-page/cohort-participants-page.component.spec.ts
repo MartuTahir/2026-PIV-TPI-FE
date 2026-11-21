@@ -9,7 +9,10 @@ import { vi } from 'vitest';
 import {
   GenericConfirmModal,
   GenericEmptyState,
+  GenericModal,
   GenericSearchField,
+  GenericSelect,
+  GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
 
@@ -24,9 +27,13 @@ import {
   ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
+  CohortParticipantsQuery,
   UpdateCohortProfessorStatusRequest,
 } from '../../data-access/cohort-participant.models';
-import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
@@ -302,7 +309,33 @@ class MockCohortParticipantsService {
   readonly error = signal<unknown>(null);
   reloaded = false;
 
-  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  /** The page Courses is asked for: read lazily, like the real resource does. */
+  private request?: {
+    query: () => CohortParticipantsQuery | undefined;
+    page: () => number;
+    size: () => number;
+  };
+
+  /** Rows Courses answers to the export; the page rows when unset. */
+  exportRows?: CohortParticipant[];
+  failExport = false;
+  incompleteExport = false;
+  lastExportQuery?: CohortParticipantsQuery;
+
+  sentQuery(): CohortParticipantsQuery | undefined {
+    return this.request?.query();
+  }
+
+  sentPage(): number | undefined {
+    return this.request?.page();
+  }
+
+  getCohortParticipantsPageResource(
+    query: () => CohortParticipantsQuery | undefined,
+    page: () => number,
+    size: () => number,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    this.request = { query, page, size };
     return {
       value: this.mockData,
       hasValue: () => this.mockData() !== undefined,
@@ -314,6 +347,17 @@ class MockCohortParticipantsService {
         return true;
       },
     } as unknown as HttpResourceRef<CohortParticipantPageResponse | undefined>;
+  }
+
+  readCohortParticipants(query: CohortParticipantsQuery): Observable<CohortParticipant[]> {
+    this.lastExportQuery = query;
+    if (this.incompleteExport) {
+      return throwError(() => new IncompleteParticipantsReadError(1, 2));
+    }
+    if (this.failExport) {
+      return throwError(() => new HttpErrorResponse({ status: 503 }));
+    }
+    return of(this.exportRows ?? this.mockData().content);
   }
 
   lastRoleCall?: { cohortId: string; participantId: string; req: ChangeParticipantRoleRequest };
@@ -628,12 +672,45 @@ describe('CohortParticipantsPageComponent', () => {
       expect(coursesService.exportCalled).toBe(false);
     });
 
-    it('exports only the participants of the current filters', async () => {
+    it('reads every page of the current filters and order from Courses, not only the one shown', async () => {
       component.roleFilter.set('STUDENT');
+      component.sortBy.set('NEWEST_CONNECTION');
+      participantsService.exportRows = [
+        participantsService.mockData().content[0],
+        { ...participantsService.mockData().content[0], id: 'part-9', fullName: 'Otra Página' },
+      ];
+
       component.exportParticipants(['fullName']);
 
+      const exported = participantsService.lastExportQuery;
+      expect([exported?.cohortId, exported?.role, exported?.sort]).toEqual([
+        'cohort-100',
+        'STUDENT',
+        'NEWEST_CONNECTION',
+      ]);
       const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
-      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme']);
+      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme', 'Otra Página']);
+      expect(component.isExporting()).toBe(false);
+    });
+
+    it('tells a failed export once, in a toast, and saves nothing', () => {
+      participantsService.failExport = true;
+
+      component.exportParticipants(['fullName']);
+
+      expect(savedBlobs).toEqual([]);
+      expect(toastService.lastMessage).toBeTruthy();
+      expect(component.isExporting()).toBe(false);
+    });
+
+    it('tells an export cut by a list that changed meanwhile, and saves nothing', () => {
+      participantsService.incompleteExport = true;
+
+      component.exportParticipants(['fullName']);
+
+      expect(savedBlobs).toEqual([]);
+      expect(toastService.lastMessage).toContain('La lista cambió mientras se exportaba');
+      expect(component.isExporting()).toBe(false);
     });
 
     it('does not save a file without columns', () => {
@@ -682,16 +759,25 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participants.length).toBe(0);
   });
 
-  it('updates searchTerm and resets page on search input', () => {
-    const search = fixture.debugElement.query(By.directive(GenericSearchField));
-    expect(search).not.toBeNull();
-    (search.componentInstance as GenericSearchField).value.set('Riquelme');
-    fixture.detectChanges();
+  it('sends the search to Courses once typing pauses, from the first page', () => {
+    vi.useFakeTimers();
+    try {
+      component.page.set(2);
+      const search = fixture.debugElement.query(By.directive(GenericSearchField));
+      expect(search).not.toBeNull();
+      (search.componentInstance as GenericSearchField).value.set('Riquelme');
+      fixture.detectChanges();
 
-    expect(component.searchTerm()).toBe('Riquelme');
-    expect(component.page()).toBe(0);
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
+      expect(component.searchTerm()).toBe('Riquelme');
+      expect(participantsService.sentQuery()?.search).toBe('');
+
+      vi.advanceTimersByTime(300);
+
+      expect(participantsService.sentQuery()?.search).toBe('Riquelme');
+      expect(component.page()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('labels the import and export actions of the toolbar', () => {
@@ -742,39 +828,49 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
-  it('selects role and group from filter menu and clears them', () => {
+  it('sends the role and group filters to Courses and clears them', () => {
+    const sentGroup = (): unknown[] => [
+      participantsService.sentQuery()?.groupId,
+      participantsService.sentQuery()?.withoutGroup,
+    ];
     component.selectRole('PROFESSOR');
     fixture.detectChanges();
     expect(component.roleFilter()).toBe('PROFESSOR');
     expect(component.activeFiltersCount()).toBe(1);
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
+    expect(participantsService.sentQuery()?.role).toBe('PROFESSOR');
 
-    component.selectGroup('Grupo Alpha');
+    // Groups are picked by id: two groups may share a name.
+    expect(component.groupFilterOptions().map(option => option.value)).toEqual([
+      '',
+      'UNASSIGNED',
+      'g-1',
+      'g-2',
+    ]);
+    component.selectGroup('g-1');
     fixture.detectChanges();
-    expect(component.groupFilter()).toBe('Grupo Alpha');
     expect(component.activeFiltersCount()).toBe(2);
+    expect(sentGroup()).toEqual(['g-1', false]);
 
-    // Reset filters
+    component.selectGroup('UNASSIGNED');
+    expect(sentGroup()).toEqual([null, true]);
+
     component.clearAllFilters();
     fixture.detectChanges();
     expect(component.roleFilter()).toBe('');
     expect(component.groupFilter()).toBe('');
     expect(component.activeFiltersCount()).toBe(0);
-    expect(component.filteredParticipants().length).toBe(2);
+    expect(participantsService.sentQuery()?.role).toBe('');
+    expect(sentGroup()).toEqual([null, false]);
   });
 
-  it('sorts participants by last connection date', () => {
-    // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
+  it('asks Courses for the order picked, by name when none is', () => {
+    expect(participantsService.sentQuery()?.sort).toBe('NAME');
+
     component.sortBy.set('NEWEST_CONNECTION');
-    fixture.detectChanges();
-    let sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Román Riquelme');
+    expect(participantsService.sentQuery()?.sort).toBe('NEWEST_CONNECTION');
 
     component.sortBy.set('OLDEST_CONNECTION');
-    fixture.detectChanges();
-    sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Mario Santos');
+    expect(participantsService.sentQuery()?.sort).toBe('OLDEST_CONNECTION');
   });
 
   it('applies the picked sort option and resets the page', () => {
@@ -785,6 +881,35 @@ describe('CohortParticipantsPageComponent', () => {
 
     component.selectSort('anything-else');
     expect(component.sortBy()).toBe('DEFAULT');
+  });
+
+  it('orders the list by the sort select, the only sort control, and clears it', () => {
+    // The table headers do not sort.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-cohort-participants-table thead th button',
+      ).length,
+    ).toBe(0);
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+    const sortSelect = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .find(select => (select.componentInstance as GenericSelect).label() === 'Ordenar por');
+    expect(sortSelect).toBeDefined();
+
+    sortSelect!.triggerEventHandler('valueChange', 'NEWEST_CONNECTION');
+    fixture.detectChanges();
+    expect(participantsService.sentQuery()?.sort).toBe('NEWEST_CONNECTION');
+
+    sortSelect!.triggerEventHandler('valueChange', 'OLDEST_CONNECTION');
+    fixture.detectChanges();
+    expect(participantsService.sentQuery()?.sort).toBe('OLDEST_CONNECTION');
+
+    // "Limpiar filtros" also resets the sort to its default.
+    component.clearAllFilters();
+    expect(component.sortBy()).toBe('DEFAULT');
+    expect(participantsService.sentQuery()?.sort).toBe('NAME');
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
@@ -882,8 +1007,54 @@ describe('CohortParticipantsPageComponent', () => {
     expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
-  it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
-    const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
+  it('takes the totals of the filtered set from Courses and shows only the page it answered', () => {
+    const items: CohortParticipant[] = Array.from({ length: 3 }, (_, i) => ({
+      id: `page-${i}`,
+      userId: `pu-${i}`,
+      fullName: `Participante ${i}`,
+      email: `page${i}@utn.edu.ar`,
+      role: 'STUDENT',
+      status: 'VALIDATED',
+      groupId: null,
+      groupName: null,
+      lastConnectionDatetime: null,
+      enrolledDatetime: '2026-03-01T08:00:00Z',
+    }));
+    participantsService.mockData.set({
+      content: items,
+      page: 0,
+      size: 3,
+      pageSize: 3,
+      total: 300,
+      totalElements: 300,
+      totalPages: 100,
+    });
+    fixture.detectChanges();
+
+    expect(component.totalElements()).toBe(300);
+    expect(component.totalPages()).toBe(100);
+    expect(component.paginatedParticipants().length).toBe(3);
+    expect(component.viewTabs()[0].count).toBe(300);
+  });
+
+  it('moves back to the last page that has rows when the page asked for ran out of them', () => {
+    component.page.set(4);
+    participantsService.mockData.set({
+      content: [],
+      page: 4,
+      size: 10,
+      pageSize: 10,
+      total: 15,
+      totalElements: 15,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+  });
+
+  it('asks Courses for the page picked (CA-2 / CA-3)', () => {
+    const items: CohortParticipant[] = Array.from({ length: 20 }, (_, i) => ({
       id: `part-${i}`,
       userId: `u-${i}`,
       fullName: `Participante ${i}`,
@@ -899,25 +1070,24 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.mockData.set({
       content: items,
       page: 0,
-      size: 15,
-      pageSize: 15,
-      total: 15,
-      totalElements: 15,
+      size: 20,
+      pageSize: 20,
+      total: 25,
+      totalElements: 25,
       totalPages: 2,
     });
     fixture.detectChanges();
 
     expect(component.totalPages()).toBe(2);
-    expect(component.page()).toBe(0);
-    expect(component.paginatedParticipants().length).toBe(10);
+    expect(participantsService.sentPage()).toBe(0);
+    expect(component.paginatedParticipants().length).toBe(20);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
 
     component.onPageChange(1);
     fixture.detectChanges();
 
     expect(component.page()).toBe(1);
-    expect(component.paginatedParticipants().length).toBe(5);
-    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+    expect(participantsService.sentPage()).toBe(1);
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {
@@ -1006,11 +1176,10 @@ describe('CohortParticipantsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.combinedParticipants().length).toBe(5);
-    expect(component.filteredParticipants().length).toBe(5);
     expect(component.paginatedParticipants().length).toBe(5);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const rows = compiled.querySelectorAll('.participant-row');
+    const rows = compiled.querySelectorAll('app-cohort-participants-table generic-table tbody tr');
     expect(rows.length).toBe(5);
     expect(compiled.textContent).toContain('Juan Pérez');
     expect(compiled.textContent).toContain('María Gómez');
@@ -1080,6 +1249,25 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participantsService.reloaded).toBe(true);
   });
 
+  it('lets a professor change the role of another professor', () => {
+    expect(component.currentUserRole()).toBe('PROFESSOR');
+    const otherProfessor = component
+      .combinedParticipants()
+      .find(participant => participant.role === 'PROFESSOR');
+    expect(otherProfessor).toBeDefined();
+
+    component.onDirectRoleChange({
+      participant: otherProfessor!,
+      newRole: 'PROFESSOR_READ_ONLY',
+    });
+
+    expect(participantsService.lastRoleCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: otherProfessor!.id,
+      req: { newRole: 'PROFESSOR_READ_ONLY' },
+    });
+  });
+
   it('toggles participant group membership using onToggleParticipantGroup', () => {
     const student = component.combinedParticipants()[0];
     const group = cohortGroupsService.groupsData()[1]; // Grupo Beta
@@ -1114,56 +1302,72 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
-  it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
-    const participants = component.combinedParticipants();
-    component.selectedParticipantIds.set([participants[0].id, participants[1].id]);
+  describe('picking a group of a participant from the table menu', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
 
-    const group = cohortGroupsService.groupsData()[1];
-    component.onToggleParticipantGroup({
-      participant: participants[0],
-      group,
-      selected: true,
+    it('adds to the group at once, without asking', () => {
+      const student = component.combinedParticipants()[0];
+      const beta = cohortGroupsService.groupsData()[1];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: beta,
+        selected: true,
+      });
+
+      expect(dialog()).toBeNull();
+      expect(cohortGroupsService.lastAdded?.cohortGroupId).toBe(beta.id);
     });
 
-    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta.');
-    expect(participantsService.reloaded).toBe(true);
+    it('asks before taking the student out of a group, and removes only on confirm', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Quitar del grupo');
+      expect(dialog()!.textContent).toContain(alpha.name);
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved?.cohortGroupId).toBe(alpha.id);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the student in the group when the removal is cancelled', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+      expect(dialog()).toBeNull();
+    });
   });
 
-  it('clears selectedParticipantIds when page, search, filters or sort change', () => {
-    component.selectedParticipantIds.set(['part-1', 'part-2']);
-    component.onPageChange(2);
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.onSearchChange('rom');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectRole('STUDENT');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectGroup('g-1');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectStatus('ACTIVE');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectSort('NEWEST_CONNECTION');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.clearAllFilters();
-    expect(component.selectedParticipantIds()).toEqual([]);
-  });
-
-  it('filters out participants who already have the group when adding in bulk', () => {
+  it('does not add a student to a group they already belong to', () => {
     const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
     const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
 
-    component.selectedParticipantIds.set([student1.id]);
     const groupAlpha = cohortGroupsService.groupsData()[0]; // Grupo Alpha (g-1)
 
     component.onToggleParticipantGroup({
@@ -1191,71 +1395,26 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   describe('Status filtering and deactivation flows', () => {
-    it('filters participants by status (ACTIVE / INACTIVE)', () => {
-      // Mock participants: 1 validated (active), 1 active
-      expect(component.filteredParticipants().length).toBe(2);
+    it('asks Courses for the active and pending participants until the inactive ones are asked for', () => {
+      const statuses = (): readonly string[] | undefined =>
+        participantsService.sentQuery()?.statuses;
 
-      // Filter by ACTIVE
+      expect(statuses()).toEqual(['PENDING', 'VALIDATED', 'ACTIVE']);
+
+      component.page.set(3);
+      component.selectStatus('PENDING');
+      expect(statuses()).toEqual(['PENDING']);
+      expect(component.page()).toBe(0);
+
       component.selectStatus('ACTIVE');
-      expect(component.statusFilter()).toBe('ACTIVE');
-      expect(component.filteredParticipants().length).toBe(2);
+      expect(statuses()).toEqual(['VALIDATED', 'ACTIVE']);
 
-      // Filter by INACTIVE
       component.selectStatus('INACTIVE');
-      expect(component.statusFilter()).toBe('INACTIVE');
-      expect(component.filteredParticipants().length).toBe(0);
+      expect(statuses()).toEqual(['WITHDRAWN']);
 
-      // Clear all filters resets statusFilter
       component.clearAllFilters();
       expect(component.statusFilter()).toBe('');
-      expect(component.filteredParticipants().length).toBe(2);
-    });
-
-    it('lists only the active and pending participants until the inactive ones are asked for', () => {
-      const student = (id: string, status: string): CohortParticipant => ({
-        id,
-        userId: `u-${id}`,
-        firstName: id,
-        lastName: 'Test',
-        email: `${id}@utn.edu.ar`,
-        role: 'STUDENT' as const,
-        status,
-        groups: [],
-      });
-      participantsService.mockData.set({
-        content: [
-          student('validated', 'VALIDATED'),
-          student('pending', 'PENDING'),
-          student('withdrawn', 'WITHDRAWN'),
-          student('inactive', 'INACTIVE'),
-        ],
-        page: 0,
-        size: 10,
-        pageSize: 10,
-        total: 4,
-        totalElements: 4,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-      const ids = (): string[] =>
-        component
-          .filteredParticipants()
-          .map(p => p.id)
-          .sort();
-
-      expect(ids()).toEqual(['pending', 'validated']);
-
-      component.selectStatus('PENDING');
-      expect(ids()).toEqual(['pending']);
-
-      component.selectStatus('ACTIVE');
-      expect(ids()).toEqual(['validated']);
-
-      component.selectStatus('INACTIVE');
-      expect(ids()).toEqual(['inactive', 'withdrawn']);
-
-      component.clearAllFilters();
-      expect(ids()).toEqual(['pending', 'validated']);
+      expect(statuses()).toEqual(['PENDING', 'VALIDATED', 'ACTIVE']);
     });
 
     it('offers the pending participants as a status filter', () => {
@@ -1297,6 +1456,8 @@ describe('CohortParticipantsPageComponent', () => {
       expect(component.statusReasonTouched()).toBe(true);
       expect(coursesService.lastWithdrawn).toBeUndefined();
       expect(component.statusModalParticipant()).not.toBeNull();
+      // The textarea names the missing reason; the error callout stays for failed requests.
+      expect(component.statusModalError()).toBe('');
     });
 
     it('successfully confirms deactivation (dar de baja) calling withdrawEnrollment and updates status with toast', () => {
@@ -1392,6 +1553,66 @@ describe('CohortParticipantsPageComponent', () => {
       expect(toastService.lastMessage).not.toBe('');
     });
 
+    it('keeps the reactivate confirmation open and locked while the server answers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // Confirming does not close the dialog by itself: the page closes it on success.
+      expect(confirm.closeOnConfirm()).toBe(false);
+      expect(confirm.destructive()).toBe(false);
+      expect(confirm.confirmDisabled()).toBe(false);
+
+      component.isSubmittingReactivation.set(true);
+      fixture.detectChanges();
+      expect(confirm.confirmDisabled()).toBe(true);
+      expect(confirm.cancelDisabled()).toBe(true);
+      expect(confirm.open()).toBe(true);
+      component.isSubmittingReactivation.set(false);
+    });
+
+    it('stays open after a failed reactivation so the person can retry or cancel', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // The kit's own confirm button: it emits `confirmed`, which reactivates.
+      confirm.confirm();
+      fixture.detectChanges();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(confirm.open()).toBe(true);
+    });
+
+    it('withdraws in a small modal without a legacy tone and shows the missing reason on the field', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericModal))
+        .componentInstance as GenericModal;
+      expect(modal.size()).toBe('sm');
+      expect(modal.tone()).not.toBe('danger');
+
+      const textarea = (): GenericTextarea =>
+        fixture.debugElement.query(By.directive(GenericTextarea))
+          .componentInstance as GenericTextarea;
+      expect(textarea().error()).toBe('');
+
+      component.statusWithdrawReason.set('   ');
+      component.confirmStatusChange();
+      fixture.detectChanges();
+
+      expect(textarea().error()).toBe('El motivo de la baja es obligatorio.');
+      expect(document.body.querySelector('.reason-error-msg')).toBeNull();
+    });
+
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
       // With participants present and status error
       participantsService.error.set(new Error('Network error on reload'));
@@ -1399,6 +1620,11 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.hasReloadError()).toBe(true);
       expect(component.hasError()).toBe(false);
+      // The retry sits in the callout's action slot, as a ghost button.
+      const retry = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout generic-button[action]',
+      );
+      expect(retry?.textContent?.trim()).toBe('Reintentar');
 
       // Trigger reload from warning
       participantsService.reloaded = false;
@@ -1479,49 +1705,6 @@ describe('CohortParticipantsPageComponent', () => {
         selected: true,
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
-    });
-
-    it('sorts participants by column when onSortChange is invoked', () => {
-      participantsService.mockData.set({
-        content: [
-          {
-            id: 'p-1',
-            userId: 'u-1',
-            firstName: 'Zulma',
-            lastName: 'Lopez',
-            email: 'zulma@utn.edu.ar',
-            role: 'STUDENT',
-            status: 'ACTIVE',
-          },
-          {
-            id: 'p-2',
-            userId: 'u-2',
-            firstName: 'Ana',
-            lastName: 'Acosta',
-            email: 'ana@utn.edu.ar',
-            role: 'PROFESSOR',
-            status: 'ACTIVE',
-          },
-        ],
-        page: 0,
-        size: 10,
-        pageSize: 10,
-        total: 2,
-        totalElements: 2,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'name', dir: 'asc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
-
-      component.onSortChange({ key: 'name', dir: 'desc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'email', dir: 'asc' });
-      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
     });
   });
 });

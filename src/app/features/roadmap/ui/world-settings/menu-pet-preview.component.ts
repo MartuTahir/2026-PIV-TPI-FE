@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 import { TPipe } from '../../../../core/i18n';
+import { releaseRenderer } from '../../../../core/three/release-renderer';
 import {
   AvatarModularService,
   type PetPreviewBuild,
@@ -76,7 +77,8 @@ export class MenuPetPreviewComponent {
       this.observer?.disconnect();
       this.preview?.detach();
       this.scene.clear();
-      this.renderer?.dispose();
+      releaseRenderer(this.renderer);
+      this.renderer = null;
     });
   }
 

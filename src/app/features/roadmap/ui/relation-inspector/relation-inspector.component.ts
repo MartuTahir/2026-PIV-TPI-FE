@@ -26,20 +26,18 @@ export interface RelationFlowView {
  * The relation view of the inspector, opened by an arrow on the map or a row of «Conexiones»:
  * ORIGEN, the type on a short line with an arrow, and DESTINO, then what can be done with it.
  *
- * - A requirement belongs to its dependent's rule: «Eliminar relación» takes it out of that draft
- *   only and the view turns into «Pendiente de eliminación» with «Deshacer»; «Editar regla» opens
- *   the dependent's «Desbloqueo». The arrow goes once that rule is saved.
+ * - A requirement belongs to its dependent's rule; «Editar regla» opens its owner editor.
  * - An informational relation is saved at once: its own label, «Visible para el alumno»,
  *   «Guardar», and «Eliminar relación», which the page confirms first.
  *
  * Purely presentational: the page owns the selected relation, the typed label and visibility, the
- * drafts and every command. The back arrow and Escape emit `back` (Escape is ignored while the
+ * and every command. The back arrow and Escape emit `back` (Escape is ignored while the
  * removal confirmation is open). The host has no box of its own, so the view is a direct child of
  * the inspector column.
  *
  * Accessibility: the heading is `#graph-panel-title` with the whole relation as its accessible
- * name, the flow is hidden from screen readers (the heading already says it), the pending removal
- * is a status region and a failure is announced through `role="alert"`.
+ * name, the flow is hidden from screen readers (the heading already says it), and a failure is
+ * announced through `role="alert"`.
  */
 @Component({
   selector: 'app-relation-inspector',
@@ -56,8 +54,6 @@ export class RelationInspectorComponent {
   readonly text = input('');
   /** Both ends and the verb; `null` hides the flow. */
   readonly view = input<RelationFlowView | null>(null);
-  /** Requirement only: whether the prerequisite is still in its dependent's draft. */
-  readonly inDraft = input(false);
   /** Informational only: own label as typed. */
   readonly label = input('');
   /** Informational only: «Visible para el alumno» as ticked. */
@@ -83,11 +79,7 @@ export class RelationInspectorComponent {
   readonly save = output<void>();
   /** «Eliminar relación» of an informational relation, which the page confirms first. */
   readonly remove = output<void>();
-  /** «Eliminar relación» of a requirement: out of its dependent's draft, pending until saved. */
-  readonly removeFromRule = output<void>();
-  /** «Deshacer» of a pending removal: the requirement goes back into the draft. */
-  readonly undo = output<void>();
-  /** «Editar regla»: opens the dependent's «Desbloqueo». */
+  /** «Editar regla»: opens the dependent's rule editor. */
   readonly editRule = output<void>();
 
   /** Escape inside the view goes back, unless the removal confirmation is open. */

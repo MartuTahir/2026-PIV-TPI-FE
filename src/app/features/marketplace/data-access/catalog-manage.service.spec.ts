@@ -14,6 +14,7 @@ import { CourseCatalogManageOffer } from './catalog-manage.models';
 import { wireCatalogPage } from './catalog-page.testing';
 import { togglePayload } from './catalog-manage-update';
 import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
+import { isMarketNotFound } from './market-api-error';
 
 describe('mapOffer', () => {
   const rawBase = {
@@ -98,6 +99,50 @@ describe('mapOffer', () => {
 
     expect(offer.publicationExpiresAt).toBe('2026-10-11T18:30:00');
     expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
+  });
+
+  it('keeps the scope and exam flag of a boost offer', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      itemType: 'BOOST_XP',
+      configuration: {
+        multiplier: 1.5,
+        boostMode: 'TTL',
+        durationMinutes: 60,
+        applicableChallenges: 'PRACTICAL_ONLY',
+        usableInExams: false,
+      },
+    });
+
+    expect(offer.configuration).toEqual({
+      itemType: 'BOOST_XP',
+      multiplier: 1.5,
+      boostMode: 'TTL',
+      durationMinutes: 60,
+      attempts: undefined,
+      consumptionRule: undefined,
+      applicableChallenges: 'PRACTICAL_ONLY',
+      usableInExams: false,
+    });
+  });
+
+  it('reads a boost without scope fields as all challenges and usable in exams', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      itemType: 'BOOST_COINS',
+      configuration: { multiplier: 2, boostMode: 'PER_EXAM', attempts: 3 },
+    });
+
+    expect(offer.configuration).toEqual({
+      itemType: 'BOOST_COINS',
+      multiplier: 2,
+      boostMode: 'PER_EXAM',
+      durationMinutes: undefined,
+      attempts: 3,
+      consumptionRule: undefined,
+      applicableChallenges: 'ALL',
+      usableInExams: true,
+    });
   });
 
   it('maps a null publication deadline to undefined for an inactive or legacy offer', () => {
@@ -368,6 +413,63 @@ describe('CatalogManageService · paged catalog', () => {
     req.flush(wireCatalogPage([]));
   });
 
+  it('sends the purpose with the search, the type and the page', () => {
+    TestBed.runInInjectionContext(() =>
+      service.catalogPageResource({
+        courseId: () => 'C1',
+        itemType: () => 'SHIELD',
+        q: () => 'escudo',
+        purpose: () => 'CHEST_PRIZE',
+        page: () => 1,
+        size: () => 6,
+      }),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
+    expect(req.request.urlWithParams).toBe(
+      `${CATALOG_URL}?item_type=SHIELD&q=escudo&purpose=CHEST_PRIZE&page=1&size=6`,
+    );
+    req.flush(wireCatalogPage([]));
+  });
+
+  it('reads one offer by id as camelCase and stays idle without both ids', async () => {
+    const offerId = signal<number | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogOfferResource(() => 'C1', offerId),
+    );
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    offerId.set(42);
+    TestBed.tick();
+    const req = http.expectOne(`${CATALOG_URL}/42`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ ...raw(42), units_sold: 3, publication_duration_minutes: 60 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.id).toBe(42);
+    expect(resource.value()?.unitsSold).toBe(3);
+    expect(resource.value()?.publicationDurationMinutes).toBe(60);
+  });
+
+  it('keeps the 404 of an unknown offer as the resource error', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogOfferResource(
+        () => 'C1',
+        () => 7,
+      ),
+    );
+    TestBed.tick();
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush({ status: 404, title: 'Not Found' }, { status: 404, statusText: 'Not Found' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.error()).toBeTruthy();
+    expect(isMarketNotFound(resource.error())).toBe(true);
+  });
+
   it('stays idle without a course and re-fetches when a filter changes', async () => {
     const appRef = TestBed.inject(ApplicationRef);
     const course = signal<string | undefined>(undefined);
@@ -430,6 +532,21 @@ describe('CatalogManageService · paged catalog', () => {
     expect(resource.value()?.map(offer => offer.id)).toEqual([1, 2]);
     expect(resource.hasValue()).toBe(true);
     expect(resource.isLoading()).toBe(false);
+  });
+
+  it('shares one walk among the sections asking for the same course at once', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const [first, second] = TestBed.runInInjectionContext(() => [
+      service.catalogResource(() => 'C1'),
+      service.catalogResource(() => 'C1'),
+    ]);
+    TestBed.tick();
+
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([raw(1)]));
+    await appRef.whenStable();
+
+    expect(first.value()?.map(offer => offer.id)).toEqual([1]);
+    expect(second.value()?.map(offer => offer.id)).toEqual([1]);
   });
 
   it('walks every page when the catalog is longer than one', async () => {
@@ -544,7 +661,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         coinPrice: 10,
         active: false,
         publicationDurationMinutes: 90,
-        configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 1,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe();
     const publish = http.expectOne(CATALOG_URL);
@@ -642,7 +764,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         itemType: 'SHIELD',
         customName: 'Escudo Rúnico',
         coinPrice: 350,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe(created => (offer = created));
     const request = http.expectOne(CATALOG_URL);
@@ -652,7 +779,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       item_type: 'SHIELD',
       custom_name: 'Escudo Rúnico',
       coin_price: 350,
-      configuration: { item_type: 'SHIELD', charges: 2, applicable_challenges: 'ALL' },
+      configuration: {
+        item_type: 'SHIELD',
+        charges: 2,
+        applicable_challenges: 'ALL',
+        usable_in_exams: true,
+      },
     });
 
     request.flush({
@@ -674,6 +806,10 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.coinPrice).toBe(350);
     expect(offer?.unitsSold).toBe(0);
     expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+    const configuration = offer?.configuration;
+    expect(configuration?.itemType === 'SHIELD' ? configuration.usableInExams : undefined).toBe(
+      true,
+    );
   });
 
   it('omits the intact legacy price from the actual PATCH body when toggling its status', () => {
@@ -687,7 +823,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
     service.update('C1', 7, togglePayload(offer, false)).subscribe();
     const request = http.expectOne(`${CATALOG_URL}/7`);
@@ -750,7 +891,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         itemType: 'SHIELD',
         customName: 'Escudo Rúnico',
         coinPrice: 350,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
     http

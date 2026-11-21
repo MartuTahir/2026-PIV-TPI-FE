@@ -1,17 +1,27 @@
+/* One line: the balance the action changes, with the (i) that explains the rest. */
 .current-summary {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
   padding: var(--space-3);
   margin-bottom: var(--space-4);
   background: var(--tpi-surface-alt);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
 }
 
 .summary-line {
   margin: 0;
-  font-size: var(--fs-ui);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+/* What the balance will be, right under the amount being typed. */
+.preview {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 

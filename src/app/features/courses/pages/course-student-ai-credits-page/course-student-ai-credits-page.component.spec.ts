@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
@@ -15,17 +15,61 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import student from '../../testing/credits/professor-student.json';
-import history from '../../testing/credits/professor-history.json';
-import reservations from '../../testing/credits/professor-reservations.json';
 import { CourseStudentAiCreditsPageComponent } from './course-student-ai-credits-page.component';
 
 const BASE = '/api/llm/courses/' + student.course_cohort_id + '/ai-consumption/credits';
 const DETAIL = BASE + '/students/' + student.student_id;
+const HISTORY = BASE + '/history';
+
+function amount(credits: string): { usd: string; credits: string; exact_credits: string } {
+  return { usd: '0.0000', credits, exact_credits: credits + '.000' };
+}
+/** One movement of the teacher history as llm-service sends it. */
+function movement(
+  id: string,
+  direction: 'CREDIT' | 'DEBIT',
+  credits: string,
+  extra: { source?: string | null; domain?: string | null } = {},
+): Record<string, unknown> {
+  return {
+    student_id: student.student_id,
+    id,
+    kind: direction === 'CREDIT' ? 'ALLOCATION' : 'CONSUMPTION',
+    occurred_at: '2026-10-26T15:00:00Z',
+    direction,
+    posted_delta: amount(credits),
+    reservation: null,
+    quality: 'CALCULATED',
+    late: false,
+    related_attempt_id: null,
+    domain: extra.domain ?? null,
+    source: extra.source ?? null,
+  };
+}
+function historyPage(
+  items: Record<string, unknown>[],
+  nextCursor: string | null = null,
+): Record<string, unknown> {
+  return {
+    course_cohort_id: student.course_cohort_id,
+    as_of: '2026-10-27T12:00:00Z',
+    policy: {},
+    student_id: student.student_id,
+    view: 'MOVEMENTS',
+    items,
+    coverage: {},
+    next_cursor: nextCursor,
+  };
+}
+
 describe('CourseStudentAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CourseStudentAiCreditsPageComponent>>;
   let http: HttpTestingController;
   let params: Subject<ParamMap>;
+  const canWrite = signal(false);
+
   beforeEach(async () => {
+    canWrite.set(false);
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -66,7 +110,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
           useValue: {
             cohort: signal({ id: student.course_cohort_id, aiEnabled: true }),
             isStudent: signal(false),
-            canWrite: signal(false),
+            canWrite,
           },
         },
         { provide: TokenStoreService, useValue: { userId: signal('teacher') } },
@@ -83,192 +127,189 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     http.verify({ ignoreCancelled: true });
     params.complete();
   });
+
   function tick(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
   }
-  async function settle(): Promise<void> {
+  async function flushMicrotasks(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve();
+      tick();
+    }
+  }
+  async function historyRead(
+    page: Record<string, unknown>,
+  ): Promise<ReturnType<HttpTestingController['expectOne']>> {
+    await flushMicrotasks();
+    const req = http.expectOne(r => r.url === HISTORY);
+    req.flush(page);
+    await flushMicrotasks();
+    return req;
+  }
+  async function load(
+    detail: Record<string, unknown> = student,
+    items: Record<string, unknown>[] = [],
+  ): Promise<void> {
+    tick();
+    http.expectOne(r => r.url === DETAIL).flush(detail);
+    await historyRead(historyPage(items));
     await fixture.whenStable();
     tick();
   }
-  function request(url: string): ReturnType<HttpTestingController['expectOne']> {
-    return http.expectOne(req => req.url === url);
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
   }
   function text(): string {
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    return host().textContent?.replace(/\s+/g, ' ') ?? '';
   }
-  /** Answers every open history read; the movements are the view the page starts with. */
-  function flushHistory(): void {
-    for (const pending of http.match(req => req.url === BASE + '/history'))
-      pending.flush({ ...history, student_id: student.student_id });
-  }
-  it('shows the balance and the credit movements, never the AI usage, and reads reservations when selected', async () => {
-    tick();
-    request(DETAIL).flush(student);
-    flushHistory();
-    await settle();
-    const page = fixture.componentInstance;
-    expect(text()).toContain('Ana Pérez');
-    expect(page.activityOptions().map(option => option.value)).toEqual([
-      'MOVEMENTS',
-      'RESERVATIONS',
-    ]);
-    // The usage of the student (features, evolution, tokens, cost) lives on the Consumption tab.
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
-    ).toBeNull();
-    expect(text()).not.toContain('toda su actividad atribuida');
-    expect(text()).not.toContain('courseAiCredits.');
-    fixture.componentInstance.setActivityType('RESERVATIONS');
-    tick();
-    request(BASE + '/history').flush(reservations);
-    await settle();
-    expect(text()).toContain('Reserva sin cargo contabilizado');
-    http.expectNone(req => req.url === DETAIL);
+
+  it('shows what the student received, used and has, and nothing technical', async () => {
+    await load();
+    const stats = [...host().querySelectorAll('generic-stat')].map(stat =>
+      stat.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(stats).toEqual(['Recibidos 50.000', 'Usados 6.000', 'Disponibles 42.000']);
+    expect(text()).not.toMatch(/Reserva|reservad|Deuda|deuda|Bloquead|Calidad|contable/);
+    expect(host().querySelector('generic-select')).toBeNull();
+    expect(host().querySelector('app-credit-availability')).toBeNull();
+    expect(host().querySelector('app-student-credit-economy')).toBeNull();
   });
-  it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
-    tick();
-    request(DETAIL).flush(student);
-    flushHistory();
-    await settle();
-    const page = fixture.componentInstance;
-    page.context.from.set('2026-10-01');
-    page.context.to.set('2026-10-23');
-    page.applyRange();
-    tick();
-    const usage = request(DETAIL);
-    expect(usage.request.params.get('from')).toBe('2026-10-01');
-    usage.flush(student);
-    const movements = request(BASE + '/history');
-    expect(movements.request.params.get('to')).toBe('2026-10-23');
-    movements.flush({ ...history, student_id: student.student_id });
-    await settle();
-    page.setActivityType('RESERVATIONS');
-    tick();
-    const held = request(BASE + '/history');
-    expect(held.request.params.get('view')).toBe('RESERVATIONS');
-    expect(held.request.params.get('from')).toBe('2026-10-01');
-    expect(held.request.params.get('student_id')).toBe(student.student_id);
-    expect(held.request.params.has('cursor')).toBe(false);
-    held.flush(reservations);
-    await settle();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-tabs')).toHaveLength(1);
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('form')).toHaveLength(1);
-    expect(text()).toContain('Reservas de cr\u00e9ditos');
-    page.setActivityType('usage');
-    tick();
-    http.expectNone(() => true);
-    expect(page.activityType()).toBe('RESERVATIONS');
-    expect(page.context.range().from).toBe('2026-10-01');
-  });
-  it('cancels late data from the previous student and resets history before querying the next', async () => {
-    tick();
-    const old = request(DETAIL);
-    fixture.componentInstance.setActivityType('MOVEMENTS');
-    tick();
-    const oldHistory = request(BASE + '/history');
-    params.next(convertToParamMap({ cohortId: student.course_cohort_id, studentId: 'student-2' }));
-    tick();
-    expect(old.cancelled).toBe(true);
-    expect(oldHistory.cancelled).toBe(true);
-    request(BASE + '/students/student-2').flush({ ...student, student_id: 'student-2' });
-    request(BASE + '/history').flush({ ...history, student_id: 'student-2', items: [] });
-    await settle();
-    expect(fixture.componentInstance.cursor.historyItems()).toEqual([]);
-  });
-  it('cancels detail and history when the student parameter disappears', async () => {
-    tick();
-    const detailRequest = request(DETAIL);
-    fixture.componentInstance.setActivityType('MOVEMENTS');
-    tick();
-    const historyRequest = request(BASE + '/history');
-    params.next(convertToParamMap({ cohortId: student.course_cohort_id }));
-    tick();
-    await settle();
-    expect(detailRequest.cancelled).toBe(true);
-    expect(historyRequest.cancelled).toBe(true);
-    expect(fixture.componentInstance.cursor.historyItems()).toEqual([]);
-    http.expectNone(() => true);
-  });
-  it('treats an uninitialized account as valid and does not manufacture USD or credit totals', async () => {
-    tick();
-    request(DETAIL).flush({
+
+  it('says 0 available without any warning', async () => {
+    // A teacher who writes: no read-only notice either.
+    canWrite.set(true);
+    await load({
       ...student,
-      availability: {
-        ...student.availability,
-        initialization_status: 'UNINITIALIZED',
-        status: 'INITIALIZATION_REQUIRED',
-      },
+      balance: { ...student.balance, available: amount('0'), consumed: amount('50000') },
     });
-    flushHistory();
-    await settle();
-    // In a course that limits, the account opens on its own on the first AI use: not a block.
-    expect(text()).toContain('Se activa en el primer uso');
-    expect(text()).toContain('se abre sola');
-    expect(text()).not.toContain('No se pudieron cargar');
+    expect(text()).toContain('Disponibles 0');
+    expect(host().querySelector('generic-callout')).toBeNull();
   });
-  it('says nothing about opening the account in a course without credit limits', async () => {
+
+  it('reads the whole history of the student, 100 at a time, and names each movement for a teacher', async () => {
     tick();
-    request(DETAIL).flush({
-      ...student,
-      availability: {
-        ...student.availability,
-        budget_mode: 'OFF',
-        initialization_status: 'UNINITIALIZED',
-        status: 'NOT_ENFORCED',
-      },
-    });
-    flushHistory();
-    await settle();
-    expect(text()).toContain('Sin límite de créditos');
-    expect(text()).not.toContain('todavía no se abrió');
+    http.expectOne(r => r.url === DETAIL).flush(student);
+    const first = await historyRead(
+      historyPage([movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' })], 'next'),
+    );
+    expect(first.request.params.get('student_id')).toBe(student.student_id);
+    expect(first.request.params.get('view')).toBe('MOVEMENTS');
+    expect(first.request.params.get('limit')).toBe('100');
+    expect(text()).toContain('Asignación del docente');
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
+    await historyRead(
+      historyPage([
+        movement('2', 'CREDIT', '5000', { source: 'MARKET' }),
+        movement('3', 'DEBIT', '2000', { domain: 'tutor' }),
+        movement('4', 'DEBIT', '3000', { domain: 'assistant' }),
+      ]),
+    );
+    for (const label of [
+      'Asignación del docente',
+      'Compra en Mercado',
+      'Tutor',
+      'Agente de código',
+    ])
+      expect(text()).toContain(label);
+    expect(text()).not.toContain('Te asignó el docente');
   });
-  it('shows denied access without a retry and never exposes server detail', async () => {
+
+  it('pages the movements 10 at a time and stops at 2 000 with a notice', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => movement(`m${i}`, 'DEBIT', '10'));
+    await load(student, many);
+    const page = fixture.componentInstance;
+    expect(page.pageItems()).toHaveLength(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    page.goToPage(1);
     tick();
-    request(DETAIL).flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-    flushHistory();
-    await settle();
-    expect(text()).toContain('No tenés permiso para hacer esto.');
+    expect(page.pageItems()).toHaveLength(2);
+    expect(page.capped()).toBe(false);
+  });
+
+  it('caps the history read at 20 pages', async () => {
+    tick();
+    http.expectOne(r => r.url === DETAIL).flush(student);
+    for (let index = 0; index < 20; index++)
+      await historyRead(historyPage([movement(`p${index}`, 'DEBIT', '10')], `c${index}`));
+    await flushMicrotasks();
+    http.expectNone(r => r.url === HISTORY);
+    expect(text()).toContain('Se muestran los últimos 2000 movimientos');
+  });
+
+  it('takes a professor who can write to the Credits list with this student chosen', async () => {
+    canWrite.set(true);
+    await load();
+    const link = [...host().querySelectorAll<HTMLAnchorElement>('a')].find(
+      anchor => anchor.textContent?.trim() === 'Dar créditos',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `/courses/${student.course_cohort_id}/ai-consumption/credits?student=${student.student_id}`,
+    );
+  });
+
+  it('offers no credit action to a professor who cannot write', async () => {
+    await load();
+    expect(text()).not.toContain('Dar créditos');
+  });
+
+  it.each([403, 503])('tells a %s of the detail without the server detail', async status => {
+    tick();
+    http
+      .expectOne(r => r.url === DETAIL)
+      .flush({ detail: 'PRIVATE' }, { status, statusText: 'Failure' });
+    await historyRead(historyPage([]));
+    await fixture.whenStable();
+    tick();
     expect(text()).not.toContain('PRIVATE');
-    expect(text()).not.toContain('Reintentar');
+    expect(host().querySelector('app-error-state')).not.toBeNull();
   });
-  it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
-    tick();
-    request(DETAIL).flush(student);
-    flushHistory();
-    await settle();
+
+  it('merges a fresh first page after a balance change and keeps it if the next refresh fails', async () => {
+    const previous = movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' });
+    await load(student, [previous]);
     const page = fixture.componentInstance;
-    page.setActivityType('RESERVATIONS');
-    tick();
-    flushHistory();
-    await settle();
-    const original = page.displayed();
-    const refresh = vi.spyOn(page, 'refreshDetail');
-    // A burst right after loading is ignored, so slow reads are not restarted.
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(refresh).not.toHaveBeenCalled();
-    const later = Date.now() + 20_000;
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
-    document.dispatchEvent(new Event('visibilitychange'));
-    document.dispatchEvent(new Event('visibilitychange'));
-    clock.mockRestore();
-    tick();
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(page.displayed()).toEqual(original);
-    expect(page.activityType()).toBe('RESERVATIONS');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
-    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
-    await settle();
-    expect(page.displayed()).toEqual(original);
-    expect(text()).toContain('Reintent');
-    page.refresh();
-    tick();
-    request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
-    flushHistory();
-    await settle();
-    expect(page.displayed()).toBeUndefined();
-    page.refresh();
-    http.expectNone(() => true);
-    refresh.mockRestore();
+
+    page.refreshDetail();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === DETAIL)
+      .flush({
+        ...student,
+        balance: { ...student.balance, available: amount('41990') },
+      });
+    const newest = movement('2', 'DEBIT', '10', { domain: 'tutor' });
+    const refresh = await historyRead(historyPage([newest, previous], 'unused-cursor'));
+    expect(refresh.request.params.has('cursor')).toBe(false);
+    expect(refresh.request.params.get('student_id')).toBe(student.student_id);
+    http.expectNone(r => r.url === HISTORY);
+    expect(page.movements().map(item => item.id)).toEqual(['2', '1']);
+
+    page.refreshDetail();
+    await flushMicrotasks();
+    http
+      .expectOne(r => r.url === DETAIL)
+      .flush({
+        ...student,
+        balance: { ...student.balance, available: amount('41980') },
+      });
+    await flushMicrotasks();
+    http.expectOne(r => r.url === HISTORY).flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(page.movements().map(item => item.id)).toEqual(['2', '1']);
+    expect(host().querySelector('.history .body generic-callout')).not.toBeNull();
+  });
+
+  it('keeps the movements when a new read of the history fails, and offers a retry', async () => {
+    await load(student, [movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' })]);
+    fixture.componentInstance.history.reload();
+    await flushMicrotasks();
+    http.expectOne(r => r.url === HISTORY).flush({}, { status: 503, statusText: 'Unavailable' });
+    await flushMicrotasks();
+    expect(text()).toContain('Asignación del docente');
+    const retry = [...host().querySelectorAll('.body button')].find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+    expect(retry).toBeDefined();
   });
 });

@@ -13,7 +13,11 @@
   >
     {{ bubbleMark() }}
   </span>
-  <div class="sprite" [style]="spriteStyle()"></div>
+  <div
+    class="sprite"
+    [style]="spriteStyle()"
+    [style.animation-play-state]="animated() ? 'running' : 'paused'"
+  ></div>
 } @else {
   <div class="sprite" [class.facing-left]="facingLeft()" [style]="spriteStyle()"></div>
   <ng-content />

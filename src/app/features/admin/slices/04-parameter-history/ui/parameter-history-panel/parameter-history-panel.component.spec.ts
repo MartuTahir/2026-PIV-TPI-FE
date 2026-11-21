@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -45,7 +46,9 @@ describe('ParameterHistoryPanelComponent', () => {
     author: { displayName: 'Ana Admin', tooltip: 'user-1' },
   });
 
-  async function create(providers: Provider[] = [provideSpanishI18n()]): Promise<void> {
+  async function create(
+    providers: Provider[] = [provideSpanishI18n(), provideSystemSettingsTesting()],
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ParameterHistoryPanelComponent],
       providers,
@@ -83,12 +86,22 @@ describe('ParameterHistoryPanelComponent', () => {
     return button!;
   }
 
-  it('renders a drawer titled with the parameter key and the versions listed', async () => {
+  it('renders a drawer titled with the parameter key when it has no name, and the versions listed', async () => {
     await create();
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(title()).toBe('Historial de PAR-01');
+    expect(title()).toBe('Historial de «PAR-01»');
     expect(host.querySelectorAll('app-parameter-history-list generic-badge').length).toBe(2);
+  });
+
+  it('titles the drawer with the name the catalog declares, never with a technical key', async () => {
+    await create();
+    setInputs({
+      parameterKey: 't08.coin_grants.max_amount',
+      parameterName: 'Tope de monedas por ajuste',
+    });
+
+    expect(title()).toBe('Historial de «Tope de monedas por ajuste»');
   });
 
   it('counts the versions in the subtitle', async () => {
@@ -114,6 +127,17 @@ describe('ParameterHistoryPanelComponent', () => {
     fixture.detectChanges();
 
     expect(subtitle()).toBe('2 versions');
+  });
+
+  it('explains an empty history with an empty state, not an info callout', async () => {
+    await create();
+
+    setInputs({ versions: [] });
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('Sin historial');
+    expect(empty?.textContent).toContain('PAR-01');
+    expect(host.querySelector('generic-callout')).toBeNull();
   });
 
   describe('while the history loads', () => {

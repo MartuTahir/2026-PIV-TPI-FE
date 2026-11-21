@@ -28,7 +28,7 @@ interface LoadingEngine {
   setupTreasureRoutes(): void;
   setupRouteEnds(): void;
   buildIslandOrderBadges(): void;
-  buildIslandFog(): void;
+  buildIslandLocks(): void;
   setupWildlife(): void;
   setupEvents(): void;
   clearSectionObjectsAndVfx(): void;
@@ -109,7 +109,7 @@ describe('Archipelago3dService progressive initialization', () => {
       'setupTreasureRoutes',
       'setupRouteEnds',
       'buildIslandOrderBadges',
-      'buildIslandFog',
+      'buildIslandLocks',
       'setupWildlife',
       'setupEvents',
       'clearSectionObjectsAndVfx',

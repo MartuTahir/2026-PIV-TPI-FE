@@ -17,12 +17,15 @@ import {
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSpinner,
   GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { GradingProfile } from '../../data-access/auto-grading.models';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Internal form model for the execution limits form.
@@ -60,16 +63,30 @@ function customText(
   return options.includes(current) ? '' : String(current);
 }
 
+/**
+ * Space-separated ids for `aria-describedby`, keeping only the ones that are rendered.
+ * @param hintId id of the min/max hint
+ * @param hasHint whether the hint is rendered
+ * @param errorId id of the error message
+ * @param hasError whether the error is rendered
+ * @returns the ids, or an empty string
+ */
+function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError: boolean): string {
+  return [hasHint ? hintId : '', hasError ? errorId : ''].filter(Boolean).join(' ');
+}
+
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
   imports: [
+    GenericSpinner,
     FormField,
     GenericCallout,
     GenericInput,
     GenericSelect,
     GenericSegmented,
     GenericStatusLabel,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +95,7 @@ function customText(
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);
@@ -87,11 +105,18 @@ export class ExecutionLimitsFormComponent {
   readonly memoryOptions = input<readonly number[]>([]);
   readonly timeoutMax = input<number | null>(null);
   readonly memoryMax = input<number | null>(null);
+  /** Profile minimums; null when the Sandbox declares none. */
+  readonly timeoutMin = input<number | null>(null);
+  readonly memoryMin = input<number | null>(null);
+  /** True when a saved limit was below the profile minimum and was raised to the default. */
+  readonly limitsRaised = input(false);
   readonly disabled = input<boolean>(false);
   /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
   readonly profileServerError = input('');
   readonly timeoutServerError = input('');
   readonly memoryServerError = input('');
+  /** True while the execution targets are being requested. */
+  readonly targetsLoading = input(false);
   /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
   readonly targetOptions = input<GenericSegmentedOption[]>([]);
   /** Value of the chosen CI. */
@@ -131,6 +156,26 @@ export class ExecutionLimitsFormComponent {
 
   readonly timeoutCustomError = signal('');
   readonly memoryCustomError = signal('');
+
+  /** Ids the "Otro" timeout input is described by: the min/max hint, plus the error when shown. */
+  readonly timeoutDescribedBy = computed(() =>
+    describedBy(
+      'execution-limits-timeout-hint',
+      this.timeoutMin() !== null || this.timeoutMax() !== null,
+      'execution-limits-timeout-custom-error',
+      this.timeoutCustomError() !== '',
+    ),
+  );
+
+  /** Ids the "Otro" memory input is described by: the min/max hint, plus the error when shown. */
+  readonly memoryDescribedBy = computed(() =>
+    describedBy(
+      'execution-limits-memory-hint',
+      this.memoryMin() !== null || this.memoryMax() !== null,
+      'execution-limits-memory-custom-error',
+      this.memoryCustomError() !== '',
+    ),
+  );
 
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
@@ -260,6 +305,12 @@ export class ExecutionLimitsFormComponent {
       return;
     }
 
+    const min = this.timeoutMin();
+    if (min !== null && n < min) {
+      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMinTimeout', { n: min }));
+      return;
+    }
+
     this.timeoutCustomError.set('');
     this.timeoutChange.emit(n);
   }
@@ -286,6 +337,12 @@ export class ExecutionLimitsFormComponent {
     const max = this.memoryMax();
     if (max !== null && n > max) {
       this.memoryCustomError.set(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
+      return;
+    }
+
+    const min = this.memoryMin();
+    if (min !== null && n < min) {
+      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMinMemory', { n: min }));
       return;
     }
 

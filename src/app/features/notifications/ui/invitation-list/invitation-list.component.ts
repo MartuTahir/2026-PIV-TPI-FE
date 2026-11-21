@@ -9,6 +9,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   type ExternalInvitation,
@@ -236,6 +237,7 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
 })
 export class InvitationListComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly invitations = input<readonly ExternalInvitation[]>([]);
   readonly loading = input(false);
@@ -281,10 +283,10 @@ export class InvitationListComponent {
   }
 
   protected when(value: string): string {
-    return relativeTime(value, this.now(), this.locale());
+    return relativeTime(value, this.now(), this.locale(), this.format);
   }
 
   protected fullDate(value: string): string {
-    return absoluteTime(value, this.locale());
+    return absoluteTime(value, this.format);
   }
 }

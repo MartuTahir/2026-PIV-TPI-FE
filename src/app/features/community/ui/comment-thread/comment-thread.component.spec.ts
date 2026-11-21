@@ -1,7 +1,8 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -9,7 +10,9 @@ try {
   // Already initialized
 }
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { CommunityService } from '../../data-access/community.service';
 import { PostComment } from '../../data-access/community.models';
 import { CommentThreadComponent } from './comment-thread.component';
 
@@ -23,7 +26,8 @@ describe('CommentThreadComponent', () => {
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
     'community.hidden.reason': 'Contenido oculto por moderación',
-    'community.thread.comments.delete': 'Eliminar comentario',
+    'community.thread.actions.delete': 'Eliminar',
+    'community.thread.comments.actionsLabel': 'Acciones del comentario',
     'community.thread.comments.deleteConfirm.question': '¿Eliminar este comentario?',
     'community.thread.comments.deleteConfirm.confirm': 'Eliminar',
     'community.thread.comments.deleteConfirm.cancel': 'Cancelar borrado',
@@ -34,6 +38,12 @@ describe('CommentThreadComponent', () => {
     'community.thread.comments.submitting': 'Publicando...',
     'community.thread.comments.cancel': 'Cancelar',
     'community.thread.comments.errors.required': 'Escribí un comentario antes de enviarlo.',
+    'community.thread.comments.errors.tooLong':
+      'El comentario no puede superar los 1000 caracteres.',
+    'community.richEditor.tabs.write': 'Escribir',
+    'community.richEditor.tabs.preview': 'Vista previa',
+    'community.richEditor.toolbar.label': 'Formato del texto',
+    'community.richEditor.toolbar.bold': 'Negrita (Ctrl+B)',
     'community.thread.comments.errors.submitFailed': 'No se pudo publicar el comentario.',
   };
 
@@ -78,6 +88,17 @@ describe('CommentThreadComponent', () => {
       b.textContent?.includes(text),
     );
 
+  const menuButton = (commentId: string): HTMLButtonElement | null =>
+    root().querySelector<HTMLButtonElement>(`#comment-${commentId} generic-dropdown button`);
+  const chooseFromMenu = (commentId: string, label: string): void => {
+    menuButton(commentId)?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  };
+
   const type = (value: string): void => {
     const field = textarea()!;
     field.value = value;
@@ -119,6 +140,58 @@ describe('CommentThreadComponent', () => {
   });
 
   describe('list', () => {
+    it('shows a TEXT comment as typed, so a * or # keeps its look', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, contentText: '# no título *ni cursiva*', contentFormat: 'TEXT' },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('h2, h3, h4, em')).toBeNull();
+      expect(body.textContent?.trim()).toBe('# no título *ni cursiva*');
+    });
+
+    it('reads a comment with no format as TEXT (older backends and comments)', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, contentText: '**no negrita**', contentFormat: null },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('strong')).toBeNull();
+      expect(body.textContent?.trim()).toBe('**no negrita**');
+    });
+
+    it('renders a MARKDOWN comment with formatting, code and links', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          contentText: 'Probá **esto** con `run()` y [la guía](/community)',
+          contentFormat: 'MARKDOWN',
+        },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('strong')?.textContent).toBe('esto');
+      expect(body.querySelector('code')?.textContent).toBe('run()');
+      expect(body.querySelector('a')?.getAttribute('href')).toBe('/community');
+    });
+
+    it('shows the HTML a MARKDOWN comment contains as text, never as markup', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          contentText: '<b>x</b><script>alert(1)</script>',
+          contentFormat: 'MARKDOWN',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('li.comment b, li.comment script')).toBeNull();
+      expect(root().querySelector('li.comment .comment-text')?.textContent).toContain('<b>x</b>');
+    });
+
     it('renders every comment as plain text with its author, in order', () => {
       const items = root().querySelectorAll('li.comment');
       expect(items.length).toBe(2);
@@ -140,7 +213,7 @@ describe('CommentThreadComponent', () => {
           'Autor desconocido',
         );
         expect(root().textContent).toContain(baseComment.contentText);
-        root().querySelector<HTMLButtonElement>('.comment-delete')?.click();
+        chooseFromMenu('c-1', 'Eliminar');
         expect(requested).toHaveBeenCalledWith(comment);
       },
     );
@@ -216,11 +289,11 @@ describe('CommentThreadComponent', () => {
       expect(root().querySelector('li.comment .comment-note')).toBeNull();
     });
 
-    it('offers delete with GenericIconButton only on the viewer’s own live comments', () => {
+    it('offers the actions menu only on the viewer’s own live comments', () => {
       const items = root().querySelectorAll('li.comment');
-      const btn = items[0].querySelector('button[genericIconButton]');
+      const btn = items[0].querySelector('generic-dropdown button');
       expect(btn).not.toBeNull();
-      expect(btn?.getAttribute('aria-label')).toBe('Eliminar comentario');
+      expect(btn?.getAttribute('aria-label')).toBe('Acciones del comentario');
       expect(items[1].querySelector('button')).toBeNull();
     });
 
@@ -235,7 +308,7 @@ describe('CommentThreadComponent', () => {
       const requested = vi.fn();
       component.deleteRequested.subscribe(requested);
 
-      root().querySelector<HTMLButtonElement>('li.comment button')?.click();
+      chooseFromMenu('c-1', 'Eliminar');
 
       expect(requested).toHaveBeenCalledWith(baseComment);
     });
@@ -279,7 +352,7 @@ describe('CommentThreadComponent', () => {
       expect(confirmed).toHaveBeenCalledWith(baseComment);
     });
 
-    it('cancels with the Cancel button and gives the focus back to the delete icon', async () => {
+    it('cancels with the Cancel button and gives the focus back to the actions menu', async () => {
       const cancelled = vi.fn();
       component.deleteCancelled.subscribe(cancelled);
       open();
@@ -292,7 +365,7 @@ describe('CommentThreadComponent', () => {
       await fixture.whenStable();
 
       expect(dialog()).toBeNull();
-      expect(document.activeElement).toBe(root().querySelector('#comment-c-1 .comment-delete'));
+      expect(document.activeElement).toBe(menuButton('c-1'));
     });
 
     it('cancels with Escape', () => {
@@ -355,10 +428,60 @@ describe('CommentThreadComponent', () => {
       fixture.detectChanges();
     });
 
-    it('opens a labelled plain-text field with a counter', () => {
+    it('opens a labelled Markdown field with a counter', () => {
       expect(textarea()).not.toBeNull();
       expect(root().textContent).toContain('Tu comentario');
       expect(root().textContent).toContain('0/1000');
+      expect(textarea()?.getAttribute('maxlength')).toBe('1000');
+    });
+
+    it('offers write and preview tabs, the formatting bar and no HTML selector', () => {
+      const tabs = Array.from(root().querySelectorAll('[role="tab"]')).map(t =>
+        t.textContent?.trim(),
+      );
+      expect(tabs).toEqual(['Escribir', 'Vista previa']);
+      expect(root().querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe(
+        'Formato del texto',
+      );
+      expect(root().querySelector('generic-segmented')).toBeNull();
+    });
+
+    it('formats the selection with the bar and keeps the text in the draft', () => {
+      const field = textarea()!;
+      field.value = 'palabra';
+      field.setSelectionRange(0, 7);
+      root().querySelector<HTMLButtonElement>('[role="toolbar"] button[data-cmd="bold"]')!.click();
+      fixture.detectChanges();
+
+      expect(field.value).toBe('**palabra**');
+      const submitted = vi.fn();
+      component.submitted.subscribe(submitted);
+      buttonByText('Comentar')?.click();
+      expect(submitted).toHaveBeenCalledWith('**palabra**');
+    });
+
+    it('previews the draft as Markdown, as the thread will show it', () => {
+      type('Mirá **esto**');
+      Array.from(root().querySelectorAll<HTMLElement>('[role="tab"]'))
+        .find(t => t.textContent?.trim() === 'Vista previa')!
+        .click();
+      fixture.detectChanges();
+
+      const preview = root().querySelector('.comment-composer .preview')!;
+      expect(preview.querySelector('strong')?.textContent).toBe('esto');
+      expect(root().querySelector('.comment-composer [role="toolbar"]')).toBeNull();
+    });
+
+    it('rejects a comment longer than 1000 characters', () => {
+      const submitted = vi.fn();
+      component.submitted.subscribe(submitted);
+
+      type('x'.repeat(1001));
+      buttonByText('Comentar')?.click();
+      fixture.detectChanges();
+
+      expect(submitted).not.toHaveBeenCalled();
+      expect(root().textContent).toContain('El comentario no puede superar los 1000 caracteres.');
     });
 
     it('does not show errors before the first submit', () => {
@@ -472,6 +595,207 @@ describe('CommentThreadComponent', () => {
 
       expect(textarea()?.value).toBe('');
       expect(root().textContent).not.toContain('Escribí un comentario antes de enviarlo.');
+    });
+  });
+});
+
+describe('CommentThreadComponent actions menu', () => {
+  let fixture: ComponentFixture<CommentThreadComponent>;
+  let component: CommentThreadComponent;
+  let createReport: ReturnType<typeof vi.fn>;
+
+  const mine: PostComment = {
+    id: 'c-1',
+    postId: 'p-1',
+    answerId: null,
+    authorUserId: 'u-me',
+    author: { userId: 'u-me', displayName: 'Ada Lovelace', avatarUrl: null },
+    contentText: 'Mi aclaración',
+    isHidden: false,
+    isDeleted: false,
+    createdAt: '2026-10-22T10:00:00Z',
+  };
+  const theirs: PostComment = {
+    ...mine,
+    id: 'c-2',
+    authorUserId: 'u-other',
+    author: { userId: 'u-other', displayName: 'Alan Turing', avatarUrl: null },
+    contentText: 'Una duda',
+  };
+  const theirsHidden: PostComment = { ...theirs, id: 'c-4', contentText: null, isHidden: true };
+  const theirsDeleted: PostComment = { ...theirs, id: 'c-3', contentText: null, isDeleted: true };
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const menuTrigger = (commentId: string): HTMLButtonElement | null =>
+    root().querySelector<HTMLButtonElement>(`#comment-${commentId} generic-dropdown button`);
+  const menuLabels = (): string[] =>
+    Array.from(document.querySelectorAll('[role="menuitem"]')).map(
+      item => item.textContent?.trim() ?? '',
+    );
+  const openMenu = (commentId: string): void => {
+    menuTrigger(commentId)?.click();
+    fixture.detectChanges();
+  };
+  const choose = (label: string): void => {
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  };
+  const setup = (comments: PostComment[], inputs: Record<string, unknown> = {}): void => {
+    fixture.componentRef.setInput('comments', comments);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    createReport = vi.fn(() => of({ id: 'report-1' }));
+    await TestBed.configureTestingModule({
+      imports: [CommentThreadComponent],
+      providers: [provideSpanishI18n(), { provide: CommunityService, useValue: { createReport } }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CommentThreadComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('currentUserId', 'u-me');
+    fixture.componentRef.setInput('canDelete', true);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+  });
+
+  it('replaces the trash button with a menu named after the comment actions', () => {
+    setup([mine]);
+
+    expect(root().querySelector('.comment-delete')).toBeNull();
+    expect(menuTrigger('c-1')?.getAttribute('aria-label')).toBe('Acciones del comentario');
+  });
+
+  it('offers only Eliminar on the viewer’s own comment', () => {
+    setup([mine]);
+    openMenu('c-1');
+
+    expect(menuLabels()).toEqual(['Eliminar']);
+  });
+
+  it('offers only Reportar on a comment of someone else', () => {
+    setup([theirs]);
+    openMenu('c-2');
+
+    expect(menuLabels()).toEqual(['Reportar']);
+  });
+
+  it('asks the host to delete the comment when Eliminar is selected', () => {
+    setup([mine]);
+    const requested = vi.fn();
+    component.deleteRequested.subscribe(requested);
+    openMenu('c-1');
+
+    choose('Eliminar');
+
+    expect(requested).toHaveBeenCalledWith(mine);
+  });
+
+  it.each([
+    ['no cohort to report in', [theirs], { cohortId: '' }],
+    ['a read-only community', [mine, theirs], { canDelete: false, isReadOnly: true }],
+    ['a comment hidden from the viewer', [theirsHidden], {}],
+    ['a deleted comment', [theirsDeleted], {}],
+    ['no signed-in user', [theirs], { currentUserId: '' }],
+  ])('renders no menu for %s', (_name, comments, inputs) => {
+    setup(comments, inputs);
+
+    expect(root().querySelector('generic-dropdown')).toBeNull();
+  });
+
+  it('keeps no visible report trigger beside the comments', () => {
+    setup([theirs]);
+
+    expect(root().querySelector('button[aria-label="Reportar"]')).toBeNull();
+  });
+
+  describe('report flow', () => {
+    const reportModal = (): HTMLElement | null =>
+      root().querySelector('app-community-report-modal');
+    const pickReasonAndSend = (): void => {
+      reportModal()
+        ?.querySelector<HTMLInputElement>('generic-radio-group input[type="radio"][value="SPAM"]')
+        ?.click();
+      fixture.detectChanges();
+      Array.from(reportModal()?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+        .find(button => button.textContent?.trim() === 'Enviar')
+        ?.click();
+      fixture.detectChanges();
+    };
+
+    it('opens the report dialog for the comment with its author in the subtitle', () => {
+      setup([theirs]);
+      openMenu('c-2');
+
+      choose('Reportar');
+
+      expect(reportModal()?.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(reportModal()?.textContent).toContain('Comentario de Alan Turing');
+      expect(createReport).not.toHaveBeenCalled();
+    });
+
+    it('files the report of the chosen comment', () => {
+      setup([theirs, { ...theirs, id: 'c-5', author: { ...theirs.author, displayName: 'Grace' } }]);
+      openMenu('c-5');
+      choose('Reportar');
+
+      pickReasonAndSend();
+
+      expect(createReport).toHaveBeenCalledWith('cohort-1', {
+        targetType: 'COMMENT',
+        targetId: 'c-5',
+        reason: 'SPAM',
+        description: null,
+      });
+    });
+
+    it('says the comment was already reported when the backend answers a duplicate', () => {
+      createReport.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi/errors/conflict',
+                title: 'conflict',
+                status: 409,
+                detail: 'conflict',
+                instance: '/api/community/reports',
+                requestId: 'req-1',
+              },
+              'conflict',
+            ),
+        ),
+      );
+      setup([theirs]);
+      openMenu('c-2');
+      choose('Reportar');
+
+      pickReasonAndSend();
+
+      expect(reportModal()?.textContent).toContain('Ya reportaste este contenido');
+    });
+
+    it('gives the focus back to the menu of the comment when the dialog closes', async () => {
+      document.body.appendChild(root());
+      setup([theirs]);
+      openMenu('c-2');
+      choose('Reportar');
+      await fixture.whenStable();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(menuTrigger('c-2'));
+      root().remove();
     });
   });
 });

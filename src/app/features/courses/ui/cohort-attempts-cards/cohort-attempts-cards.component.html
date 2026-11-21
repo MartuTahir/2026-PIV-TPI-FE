@@ -30,7 +30,7 @@
 
           <dl class="facts">
             <div class="fact">
-              <dt>{{ 'courses.attempts.table.score' | t }}</dt>
+              <dt>{{ 'courses.attempts.cohortTable.score' | t }}</dt>
               <dd
                 class="score"
                 [class.passed]="card.scoreState === 'passed'"
@@ -40,7 +40,7 @@
               </dd>
             </div>
             <div class="fact">
-              <dt>{{ 'courses.attempts.table.status' | t }}</dt>
+              <dt>{{ 'courses.attempts.cohortTable.status' | t }}</dt>
               <dd class="state">
                 <generic-badge [tone]="card.statusTone" size="sm">
                   {{ card.stateLabel }}
@@ -48,7 +48,7 @@
               </dd>
             </div>
             <div class="fact">
-              <dt>{{ 'courses.attempts.table.attempts' | t }}</dt>
+              <dt>{{ 'courses.attempts.cohortTable.attempts' | t }}</dt>
               <dd>{{ card.attemptsLabel ?? '—' }}</dd>
             </div>
             @if (card.bestScoreLabel; as bestScore) {
@@ -59,7 +59,7 @@
             }
             @if (card.lastSubmissionLabel; as lastSubmission) {
               <div class="fact">
-                <dt>{{ 'courses.attempts.table.lastSubmission' | t }}</dt>
+                <dt>{{ 'courses.attempts.cohortTable.lastSubmission' | t }}</dt>
                 <dd>{{ card.lastAttemptTitle }} · {{ lastSubmission }}</dd>
               </div>
             }
@@ -94,7 +94,7 @@
               size="sm"
               aria-haspopup="dialog"
               [attr.aria-label]="
-                'courses.attempts.table.viewAttempts' | t: { challenge: card.title }
+                'courses.attempts.cohortTable.viewAttempts' | t: { challenge: card.title }
               "
               (click)="viewAttempts.emit(card.challengeId)"
             >

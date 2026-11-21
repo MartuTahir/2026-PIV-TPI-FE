@@ -1,0 +1,176 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericDisclosure,
+  GenericIcon,
+  GenericIconName,
+  GenericListItem,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
+import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
+import { AuthoringMode } from '../../data-access/authoring-flow.store';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
+import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
+import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
+import { RubricRetirement } from '../../data-access/rubric-retirement';
+import { CALIBRATION_HELP } from '../../help-topics';
+import {
+  AuthoringStartModalComponent,
+  ExistingRubricOption,
+  StartSource,
+} from '../../ui/authoring-start-modal/authoring-start-modal.component';
+
+/** One of the four ways in, as a card or a row. */
+interface HubOption {
+  id: 'manual' | AuthoringMode | 'launch';
+  icon: GenericIconName;
+  /** Why it cannot be used now, as an i18n key; empty when it can. */
+  unavailable: string;
+}
+
+/**
+ * Calibración, for a course (Curso → IA) and for the platform (Backoffice → IA): the state of the
+ * calibration, the four ways to calibrate (by hand, with the platform AI, with another AI, or
+ * launching a rubric that is ready) and the published rubrics, which can be retired. The scope
+ * (`CALIBRATION_SCOPE`) decides the data and what applies: the course header only for a course.
+ */
+@Component({
+  selector: 'app-calibration-hub-page',
+  imports: [
+    AuthoringStartModalComponent,
+    CourseAiSectionNavComponent,
+    EvaluatorChangeNoticeHostComponent,
+    CourseAiHeaderComponent,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericDisclosure,
+    GenericIcon,
+    GenericListItem,
+    GenericSkeleton,
+    GenericViewToggle,
+    HelpHintComponent,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './calibration-hub-page.component.html',
+  styleUrl: './calibration-hub-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CalibrationHubPageComponent {
+  readonly scope = inject(CALIBRATION_SCOPE);
+  private readonly router = inject(Router);
+  private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
+
+  protected readonly help = CALIBRATION_HELP;
+  readonly scopeId = this.scope.id;
+  readonly state = this.scope.state;
+  readonly currentName = this.scope.currentName;
+  readonly canAuthor = this.scope.canAuthor;
+  readonly readOnly = this.scope.readOnly;
+  readonly retirement = new RubricRetirement();
+  private readonly viewKey = this.scope.platform
+    ? 'tpi.view.adminCalibration.hub'
+    : 'tpi.view.courseCalibration.hub';
+
+  /** The published rubrics of the scope, the one in use marked. */
+  readonly publishedRubrics = computed<ExistingRubricOption[]>(() => {
+    const activeRubric = this.scope.activeRubricId();
+    return (this.scope.rubrics.value()?.items ?? [])
+      .filter(item => item.state === 'PUBLISHED')
+      .map(item => ({
+        id: item.id,
+        name: item.name,
+        version: item.version,
+        active: item.id === activeRubric,
+      }));
+  });
+
+  /** A platform AI request left running in this browser, to resume it. */
+  readonly pending = computed(() => {
+    const id = this.scopeId();
+    return id ? readPendingJob(id, this.storage) : null;
+  });
+
+  readonly view = signal<ViewMode>(this.savedView());
+  /** Said once above the options, not on each card, when the person cannot author. */
+  readonly needsWriteKey = computed(() =>
+    this.canAuthor()
+      ? ''
+      : this.scope.platform
+        ? 'admin.institutionalCalibration.needsWrite'
+        : 'calibrationFlow.hub.needsWrite',
+  );
+  readonly options = computed<HubOption[]>(() => {
+    const author = this.needsWriteKey();
+    return [
+      {
+        id: 'manual',
+        icon: 'edit',
+        unavailable: AUTHORING_SERVER_SUPPORT.manual ? author : 'calibrationFlow.common.notYet',
+      },
+      { id: 'ai', icon: 'bot', unavailable: author },
+      { id: 'external', icon: 'link', unavailable: author },
+      // The launch screen is also the history: it stays open to whoever can only read.
+      { id: 'launch', icon: 'play', unavailable: '' },
+    ];
+  });
+
+  readonly startMode = signal<AuthoringMode>('ai');
+  readonly startOpen = signal(false);
+  protected readonly nextVersionAvailable = AUTHORING_SERVER_SUPPORT.nextVersion;
+
+  private savedView(): ViewMode {
+    return readPersistedViewMode(this.viewKey);
+  }
+
+  setView(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(this.viewKey, mode);
+  }
+
+  /** @param option the card the person picked */
+  choose(option: HubOption): void {
+    if (option.unavailable) return;
+    if (option.id === 'launch') {
+      void this.router.navigate(this.scope.launchLink());
+      return;
+    }
+    this.startMode.set(option.id);
+    this.startOpen.set(true);
+  }
+
+  /** The starting point was chosen: the creation flow opens on the criteria. */
+  start(choice: { source: StartSource; baseId: string | null }): void {
+    void this.router.navigate(this.scope.createLink(), {
+      queryParams: { mode: this.startMode(), from: choice.baseId ?? undefined },
+    });
+  }
+
+  /** @param rubric a published rubric of the list, to retire once confirmed */
+  askRetire(rubric: ExistingRubricOption): void {
+    this.retirement.ask({ id: rubric.id, label: `${rubric.name} · v${rubric.version}` });
+  }
+}

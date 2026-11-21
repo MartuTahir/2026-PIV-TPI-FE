@@ -19,14 +19,17 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { AutoDismiss } from '../../data-access/auto-dismiss';
+
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -37,6 +40,7 @@ import {
 import {
   isCourseClosedError,
   isMarketForbidden,
+  isMarketNotFound,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
 import {
@@ -49,9 +53,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Container for editing an existing catalog offer.
- * The backend has no GET-by-id endpoint, so this loads the course's full
- * catalog via `CatalogManageService` and picks out `:offerId`, then PATCHes
- * the change back on submit, then returns to the catalog with a toast. Both
+ * Reads `:offerId` with the management GET by id (the same row the catalog lists,
+ * paused, expired and legacy offers included; 404 shows "offer not found"), then
+ * PATCHes the change back on submit, then returns to the catalog with a toast. Both
  * route params bind to component inputs (`withComponentInputBinding`).
  */
 @Component({
@@ -75,8 +79,10 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
+          [embedded]="true"
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageOffers"
           [backLink]="link(courseId())"
           [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
@@ -86,11 +92,20 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             class="publish-error"
             tone="danger"
             [title]="'marketplace.manage.editFailedTitle' | t"
+            (mouseenter)="errorAutoDismiss.pointerEnter()"
+            (mouseleave)="errorAutoDismiss.pointerLeave()"
+            (focusin)="errorAutoDismiss.focusIn()"
+            (focusout)="errorAutoDismiss.focusOut($event)"
           >
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">
-              {{ 'marketplace.manage.retry' | t }}
-            </generic-button>
+            <div class="publish-error-actions">
+              <generic-button variant="ghost" size="sm" (click)="retry()">
+                {{ 'marketplace.manage.retry' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="closeError()">
+                {{ 'marketplace.manage.dismissError' | t }}
+              </generic-button>
+            </div>
           </generic-callout>
         }
 
@@ -107,7 +122,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
-        } @else if (catalog.isLoading() || !canMutate()) {
+        } @else if (offerResource.isLoading() || !canMutate()) {
           <div class="loading" aria-busy="true">
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
             <p class="tpi-sr-only" role="status">
@@ -122,7 +137,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         } @else if (loadError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.offerLoadFailedTitle' | t">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+            <generic-button variant="ghost" size="sm" (click)="offerResource.reload()">
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -133,6 +148,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           />
         } @else {
           <app-offer-form
+            layout="single"
             mode="edit"
             [initialValue]="offer()"
             [serverErrors]="fieldErrors()"
@@ -162,6 +178,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditOfferPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -210,16 +227,21 @@ export class EditOfferPageComponent implements LeaveConfirmable {
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
-  readonly catalog = this.manageService.catalogResource(() =>
-    this.canEdit() ? this.courseId() : undefined,
+  /** The route id as tpi-market knows it; anything but a positive integer cannot be an offer. */
+  private readonly offerNumber = computed<number | undefined>(() => {
+    const id = Number(this.offerId());
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  });
+
+  readonly offerResource = this.manageService.catalogOfferResource(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    this.offerNumber,
   );
   // `.value()` throws while the resource is in error state (no previous data yet).
   readonly offer = computed<CourseCatalogManageOffer | undefined>(() => {
-    if (this.catalog.error()) return undefined;
-    return this.catalog
-      .value()
-      ?.map(mapOffer)
-      .find(o => o.id === Number(this.offerId()));
+    if (this.offerResource.error()) return undefined;
+    const raw = this.offerResource.value();
+    return raw ? mapOffer(raw) : undefined;
   });
 
   /** Set when the update submission itself comes back 403, not just the load. */
@@ -227,21 +249,24 @@ export class EditOfferPageComponent implements LeaveConfirmable {
 
   /** Whole page renders the forbidden state instead of its content when true. */
   readonly forbidden = computed(
-    () => !this.canEdit() || this.submitForbidden() || isMarketForbidden(this.catalog.error()),
+    () =>
+      !this.canEdit() || this.submitForbidden() || isMarketForbidden(this.offerResource.error()),
   );
 
+  /** A 404 is no failure: the offer does not exist, so the "not found" state shows instead. */
   readonly loadError = computed(() => {
-    const error = this.catalog.error();
-    if (!error || isMarketForbidden(error)) return undefined;
+    const error = this.offerResource.error();
+    if (!error || isMarketForbidden(error) || isMarketNotFound(error)) return undefined;
     this.i18n.lang();
     return marketErrorMessage(
       this.i18n,
       error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
+      this.i18n.t('marketplace.manage.loadOfferFallback'),
     );
   });
 
   private readonly form = viewChild(OfferFormComponent);
+  private readonly head = viewChild(OfferEditorHeadComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
   readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
 
@@ -267,6 +292,8 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   readonly isSubmitting = signal(false);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
+  /** Closes the failure above the form after a while; the field errors stay. */
+  protected readonly errorAutoDismiss = new AutoDismiss(this.errorDetail);
 
   /** Last update payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferUpdateRequest | undefined;
@@ -280,9 +307,17 @@ export class EditOfferPageComponent implements LeaveConfirmable {
     this.sendUpdate(request);
   }
 
+  /** Closes the failure notice and keeps the keyboard focus on the page: the button that held it is gone. */
+  closeError(): void {
+    this.errorAutoDismiss.dismiss();
+    this.head()?.focusTitle();
+  }
+
+  /** Sends the last request again; the notice goes away, so the focus moves to the page heading. */
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendUpdate(this.lastPayload);
+      this.head()?.focusTitle();
     }
   }
 

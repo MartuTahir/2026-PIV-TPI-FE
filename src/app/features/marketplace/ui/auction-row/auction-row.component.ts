@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { GenericBadge, GenericCountdownTimer, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
@@ -11,6 +12,7 @@ import {
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 
 /**
  * One auction in the list view of the professor auctions page, drawn like the offer and goal
@@ -32,24 +34,24 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
     GenericItemIcon,
     RouterLink,
     TPipe,
+    ItemIcon3dComponent,
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class.is-inactive]="over()">
       <div class="art">
-        <generic-item-icon
+        <!-- The lot turns on the arcade stage, as on the auction cards; still once it is over. -->
+        <app-item-icon-3d
           [kind]="auction().itemKind"
           [tier]="auction().itemIcon.shape"
           [variant]="auction().itemIcon.variant"
           [size]="36"
+          [animated]="!over()"
         />
       </div>
 
       <div class="main">
-        <div class="meta">
+        <div class="meta" [attr.data-flash]="flashOn('status')">
           <generic-badge size="sm" appearance="solid" [tone]="status().tone">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -70,13 +72,16 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
         <h2 class="name tpi-offer-name" [attr.title]="auction().name">
           <a class="name-link" [routerLink]="detailLink()">{{ auction().name }}</a>
         </h2>
+        @if (auction().description; as desc) {
+          <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
+        }
         @if (metaLine()) {
           <p class="lot-meta">{{ metaLine() }}</p>
         }
       </div>
 
       <div class="facts">
-        <div class="bid">
+        <div class="bid" [attr.data-flash]="flashOn('bid')">
           <span class="bid-label">{{ auction().bidLabel }}</span>
           @if (auction().bidAmount !== null) {
             <span class="bid-value">
@@ -96,6 +101,9 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
           {{ auction().baseText }}
           @if (auction().incrementText) {
             · {{ auction().incrementText }}
+          }
+          @if (auction().rebidText) {
+            · {{ auction().rebidText }}
           }
         </div>
         @if (auction().endsAt; as endsAt) {
@@ -140,6 +148,7 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
 })
 export class AuctionRowComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly auction = input.required<AuctionCardView>();
   /** Route of the auction detail. */
@@ -147,6 +156,11 @@ export class AuctionRowComponent {
   readonly readOnly = input(false);
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
+  /**
+   * Values of the list that just changed in a background read, as `<auctionId>:bid` or
+   * `<auctionId>:status`: this row tints its own.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly action = output<AuctionAction>();
 
@@ -158,7 +172,12 @@ export class AuctionRowComponent {
     [this.auction().typeLabel, this.auction().lotSummary].filter(Boolean).join(' · '),
   );
 
+  /** `data-flash` of the element that shows `field` of this auction: on while its flash lasts. */
+  protected flashOn(field: 'bid' | 'status'): 'true' | null {
+    return this.flash().has(`${this.auction().id}:${field}`) ? 'true' : null;
+  }
+
   protected coins(amount: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+    return this.regionalFormat.number(amount);
   }
 }

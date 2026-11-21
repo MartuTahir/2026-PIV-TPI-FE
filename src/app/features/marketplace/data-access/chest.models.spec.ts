@@ -6,10 +6,14 @@ import {
   DEFAULT_CHEST_RARITY_WEIGHTS,
   compareRarity,
   formatProbability,
+  isCoinsPrize,
+  isItemPrize,
+  isXpPrize,
   rarityRank,
   suggestRarity,
   toChestOrderStatusEvent,
 } from './chest.models';
+import { MAX_CHEST_COIN_PRIZE, MAX_CHEST_XP_PRIZE } from './market-input-limits';
 
 describe('Chest models constants & pure helpers', () => {
   describe('rarity order and rank', () => {
@@ -137,6 +141,7 @@ describe('Chest models constants & pure helpers', () => {
           rarity: 'RARE',
           itemType: 'SHIELD',
           itemValue: 120,
+          usableInExams: false,
         },
       });
 
@@ -158,6 +163,7 @@ describe('Chest models constants & pure helpers', () => {
           rarity: 'RARE',
           itemType: 'SHIELD',
           itemValue: 120,
+          usableInExams: false,
         },
         code: undefined,
       });
@@ -184,6 +190,44 @@ describe('Chest models constants & pure helpers', () => {
       expect(failedEvent.status).toBe('REJECTED_INSUFFICIENT_FUNDS');
       expect(failedEvent.reason).toBe('INSUFFICIENT_FUNDS');
       expect(failedEvent.message).toBe('No tenés monedas');
+    });
+  });
+
+  describe('coins prizes (DEC-031, DEC-035 H6)', () => {
+    it('isCoinsPrize is true only for COINS', () => {
+      expect(isCoinsPrize({ rewardKind: 'COINS' })).toBe(true);
+      expect(isCoinsPrize({ rewardKind: 'ITEM' })).toBe(false);
+      expect(isCoinsPrize({ rewardKind: 'XP' })).toBe(false);
+    });
+
+    it('isCoinsPrize treats a prize without rewardKind as an item, like draws stored before coins', () => {
+      expect(isCoinsPrize({})).toBe(false);
+      expect(isCoinsPrize({ rewardKind: null })).toBe(false);
+    });
+
+    it('MAX_CHEST_COIN_PRIZE matches tpi-market ChestLimits.MAX_COIN_PRIZE', () => {
+      expect(MAX_CHEST_COIN_PRIZE).toBe(999_999);
+    });
+  });
+
+  describe('XP prizes (DEC-031, DEC-033)', () => {
+    it('isXpPrize is true only for XP', () => {
+      expect(isXpPrize({ rewardKind: 'XP' })).toBe(true);
+      expect(isXpPrize({ rewardKind: 'COINS' })).toBe(false);
+      expect(isXpPrize({ rewardKind: 'ITEM' })).toBe(false);
+      expect(isXpPrize({})).toBe(false);
+    });
+
+    it('isItemPrize is true for an item and for a prize without rewardKind, never for coins or XP', () => {
+      expect(isItemPrize({ rewardKind: 'ITEM' })).toBe(true);
+      expect(isItemPrize({})).toBe(true);
+      expect(isItemPrize({ rewardKind: null })).toBe(true);
+      expect(isItemPrize({ rewardKind: 'COINS' })).toBe(false);
+      expect(isItemPrize({ rewardKind: 'XP' })).toBe(false);
+    });
+
+    it('MAX_CHEST_XP_PRIZE matches tpi-market ChestLimits.MAX_XP_PRIZE', () => {
+      expect(MAX_CHEST_XP_PRIZE).toBe(999_999);
     });
   });
 });

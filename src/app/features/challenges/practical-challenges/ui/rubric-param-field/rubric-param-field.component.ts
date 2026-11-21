@@ -97,6 +97,7 @@ const sameLines = (left: readonly string[], right: readonly string[]): boolean =
           [disabled]="disabled()"
           [error]="error()"
           (valueChange)="changeNumber($event)"
+          (focusout)="clampNumber($event)"
         />
       }
     }
@@ -114,6 +115,11 @@ export class RubricParamFieldComponent {
   readonly error = input('');
   /** Locks the field while a save is in flight. */
   readonly disabled = input(false);
+  /**
+   * A number is brought into the range of the parameter when the field is left (999 → its max),
+   * like the other number fields of the grading plan. Off by default for the other editors.
+   */
+  readonly clampOnBlur = input(false);
   /** Emits the new value, already of the type the parameter expects. */
   readonly valueChange = output<CriterionParamValue>();
 
@@ -161,6 +167,22 @@ export class RubricParamFieldComponent {
 
   changeNumber(text: string): void {
     this.valueChange.emit(parseNumericParam(this.param(), text));
+  }
+
+  /** Leaving a number field: a number out of the range becomes the nearest limit. */
+  clampNumber(event: FocusEvent): void {
+    if (!this.clampOnBlur() || this.disabled()) return;
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement)) return;
+    const param = this.param();
+    const parsed = parseNumericParam(param, field.value);
+    // Text that is not a number stays as typed, so its error still says what is wrong.
+    if (typeof parsed !== 'number') return;
+    let next = param.type === 'INTEGER' ? Math.round(parsed) : parsed;
+    if (param.min !== undefined) next = Math.max(param.min, next);
+    if (param.max !== undefined) next = Math.min(param.max, next);
+    if (field.value !== String(next)) field.value = String(next);
+    if (next !== this.value()) this.valueChange.emit(next);
   }
 
   changeList(text: string): void {

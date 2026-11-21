@@ -6,6 +6,7 @@ import type {
   Section as WorldSection,
 } from './world-types';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import { isHiddenFromStudent } from '../node-visibility';
 import {
   defaultIconKeyOf,
   isBoundaryNode,
@@ -76,24 +77,34 @@ const TOWER_TYPES: ReadonlySet<NodeType> = new Set([
  * (HU-64) is system bookkeeping for the map, not content of the unit, so it is neither a chest nor
  * a tower; `milestone` is also left out because the backend's `/read` only accepts CONTENT nodes.
  */
-function drawnNodesOf(section: Section): EditableActivity[] {
-  return section.activities.filter(isEditableActivity).filter(node => node.type !== 'milestone');
+function drawnNodesOf(section: Section, hideUnavailable = false): EditableActivity[] {
+  return section.activities
+    .filter(isEditableActivity)
+    .filter(node => node.type !== 'milestone')
+    .filter(node => !hideUnavailable || !isHiddenFromStudent(node));
 }
 
 /**
  * Prerequisite edges the student's world may use: those that touch no boundary node. The backend
  * wires a unit's START to its first node, and an edge to a node the student can never complete
  * would fog the very first node forever; the boundary is system bookkeeping, not a prerequisite.
+ * The same goes for a node the student does not see (`hideUnavailable`): one that is switched off or
+ * whose challenge was archived can never be completed, so it must not fog the next one either.
  */
 export function drawableConnections(
   sections: readonly Section[],
   connections: readonly Connection[],
+  hideUnavailable = false,
 ): Connection[] {
-  const boundaryIds = new Set(
-    sections.flatMap(section => section.activities.filter(isBoundaryNode).map(({ id }) => id)),
+  const skippedIds = new Set(
+    sections.flatMap(section =>
+      section.activities
+        .filter(node => isBoundaryNode(node) || (hideUnavailable && isHiddenFromStudent(node)))
+        .map(({ id }) => id),
+    ),
   );
   return connections.filter(
-    edge => !boundaryIds.has(edge.nodeOriginId) && !boundaryIds.has(edge.nodeDestinationId),
+    edge => !skippedIds.has(edge.nodeOriginId) && !skippedIds.has(edge.nodeDestinationId),
   );
 }
 
@@ -127,6 +138,8 @@ export function isContentStretch(moduleId: string): boolean {
 export interface WorldSectionInput {
   /** Prerequisite edges of the roadmap (`Roadmap.connections`). */
   readonly connections?: readonly Connection[];
+  /** The viewer is a student: nodes switched off or with an archived challenge are not drawn. */
+  readonly hideUnavailable?: boolean;
 }
 
 /**
@@ -144,9 +157,13 @@ export interface WorldSectionInput {
  * with a cycle falls back to the section's order, which is what the world has always drawn.
  */
 export function worldSectionOf(section: Section, input: WorldSectionInput = {}): WorldSection {
-  const nodes = drawnNodesOf(section);
+  const nodes = drawnNodesOf(section, input.hideUnavailable);
   const nodeIds = new Set(nodes.map(node => node.id));
-  const connections = drawableConnections([section], input.connections ?? []);
+  const connections = drawableConnections(
+    [section],
+    input.connections ?? [],
+    input.hideUnavailable,
+  );
   const internalEdges = connections.filter(
     edge => nodeIds.has(edge.nodeOriginId) && nodeIds.has(edge.nodeDestinationId),
   );
@@ -202,6 +219,8 @@ export function worldSectionOf(section: Section, input: WorldSectionInput = {}):
       iconKey,
     );
     built.challenge = node.type === 'theoretical-challenge' ? 'theoretical' : 'practical';
+    // The recovery node gives a life back: its ring and heart come from the policy, not the icon.
+    if (node.livesPolicy === 'RECOVERY') built.recovery = true;
     return { ...built, ...metadataOf(node.id) };
   });
   if (modules.length === 0 && (chestsByTower.get(contentStretchId)?.length ?? 0) > 0) {

@@ -5,9 +5,17 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 
 import { I18nPort } from '../../../../core/i18n';
 
-/** The seven sections of a course's AI area. */
+/**
+ * The seven sections of a course's AI area. Rubrics and test cases live inside Calibration, so
+ * they have no section of their own.
+ */
 export type CourseAiSection =
-  'providers' | 'models' | 'calibration' | 'rubric' | 'golden-set' | 'credits' | 'consumption';
+  'providers' | 'models' | 'notebook' | 'calibration' | 'student-keys' | 'credits' | 'consumption';
+
+/** Translation key of a section: the hyphenated id of "student keys" is camelCase. */
+function sectionKey(id: CourseAiSection): string {
+  return id === 'student-keys' ? 'studentKeys' : id;
+}
 
 /** Navigates between the course AI sections with links that preserve browser history. */
 @Component({
@@ -19,7 +27,6 @@ export type CourseAiSection =
         <a
           class="tpi-tab"
           [routerLink]="link(item.id)"
-          [queryParams]="query(item.id)"
           [attr.aria-current]="active ? 'page' : null"
         >
           {{ item.label }}
@@ -42,29 +49,21 @@ export class CourseAiSectionNavComponent {
     const sections: CourseAiSection[] = [
       'providers',
       'models',
+      'notebook',
       'calibration',
-      'rubric',
-      'golden-set',
+      'student-keys',
       'credits',
       'consumption',
     ];
     return sections.map(id => ({
       id,
-      label: this.i18n.t('courses.aiSections.' + (id === 'golden-set' ? 'goldenSet' : id)),
-      href: this.router.serializeUrl(
-        this.router.createUrlTree(this.link(id), { queryParams: this.query(id) }),
-      ),
+      label: this.i18n.t('courses.aiSections.' + sectionKey(id)),
+      href: this.router.serializeUrl(this.router.createUrlTree(this.link(id))),
     }));
   });
   /** Absolute route for a section. */
   protected link(id: string): string[] {
     const base = ['/courses', this.cohortId(), 'ai-consumption'];
-    if (id === 'consumption') return base;
-    if (id === 'rubric' || id === 'golden-set') return [...base, 'calibration'];
-    return [...base, id];
-  }
-  /** Query selecting a calibration section, when applicable. */
-  protected query(id: string): Record<string, string> | null {
-    return ['calibration', 'rubric', 'golden-set'].includes(id) ? { tab: id } : null;
+    return id === 'consumption' ? base : [...base, id];
   }
 }

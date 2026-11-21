@@ -5,6 +5,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -47,6 +49,8 @@ describe('CourseHtmlPageViewPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: () => false } },
+        { provide: RoadmapStore, useValue: { sections: signal([]) } },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }) } },
         {
           provide: CourseContentService,
@@ -72,6 +76,10 @@ describe('CourseHtmlPageViewPageComponent', () => {
             render: (id: string) => {
               rendered.push(id);
               return render();
+            },
+            renderInteractive: (id: string) => {
+              rendered.push(id);
+              return of('<p>Actividad</p>');
             },
           },
         },
@@ -125,5 +133,23 @@ describe('CourseHtmlPageViewPageComponent', () => {
     render = () => throwError(() => new Error('storage down'));
     await open('k1');
     expect(host().textContent).toContain('No pudimos mostrar la página');
+  });
+
+  it('reads a page in the 720 px column, with its frame drawn bare', async () => {
+    await open('k1');
+
+    expect(host().querySelector('section.page')?.classList.contains('reading')).toBe(true);
+    expect(
+      host().querySelector('app-html-page-frame iframe')?.classList.contains('frame-bare'),
+    ).toBe(true);
+  });
+
+  it('gives an interactive page the whole width, not the reading column', async () => {
+    items = [content({ id: 'k3', type: 'HTML_INTERACTIVE' })];
+    await open('k3');
+
+    expect(host().querySelector('app-interactive-html-frame')).not.toBeNull();
+    expect(host().querySelector('app-html-page-frame')).toBeNull();
+    expect(host().querySelector('section.page')?.classList.contains('reading')).toBe(false);
   });
 });

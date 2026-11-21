@@ -21,13 +21,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
 import { AttendanceStatusChipComponent } from '../attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /**
  * What one student got in every class of the course, for the professor who reads their progress:
@@ -56,6 +55,7 @@ const PAGE_SIZE = 10;
 })
 export class StudentStaffAttendanceComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Every class of the course with the mark of the student, newest first. */
   readonly classes = input.required<readonly AttendanceClassMark[] | null>();
@@ -79,26 +79,22 @@ export class StudentStaffAttendanceComponent {
     });
   });
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '20%' },
+      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '45%' },
       {
         key: 'method',
         header: this.i18n.t('courses.attendance.mine.columns.method'),
         width: '12%',
       },
       {
-        key: 'status',
-        header: this.i18n.t('courses.attendance.mine.columns.status'),
-        width: '33%',
-      },
-      {
         key: 'observation',
         header: this.i18n.t('courses.attendance.mine.columns.observation'),
-        width: '35%',
+        width: '43%',
       },
     ];
   });
@@ -123,8 +119,8 @@ export class StudentStaffAttendanceComponent {
   readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
 
   protected markOf(id: unknown): AttendanceClassMark | undefined {
@@ -141,11 +137,7 @@ export class StudentStaffAttendanceComponent {
   }
 
   private classHeader(mark: AttendanceClassMark): string {
-    const [year, month, day] = mark.classDate.split('-').map(Number);
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    const date = this.regionalFormat.date(mark.classDate, 'UTC');
     // A QR class without a label of the professor is labelled "QR", which the type column already says.
     const label = mark.method === 'QR' && mark.label === 'QR' ? '' : mark.label;
     return label ? `${date} · ${label}` : date;

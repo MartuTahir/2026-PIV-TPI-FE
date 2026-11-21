@@ -21,6 +21,7 @@ export const ZOMBIE_MODELS = {
   streetLight: `${DECO}/street-light.glb`,
   damagedCouch: `${DECO}/damaged-couch.glb`,
   palletBroken: `${DECO}/pallet-broken.glb`,
+  brokenCar: `${DECO}/broken-car.glb`,
   bloodSplat: `${DECO}/blood-splat.glb`,
   streetStraight: `${DECO}/street-straight.glb`,
   streetCracked: `${DECO}/street-cracked.glb`,
@@ -48,7 +49,11 @@ export const ZOMBIE_CITY_TALL: readonly string[] = [
   'building-skyscraper-e',
 ].map(n => `${CITY}/${n}.glb`);
 
-/** Procedural wrecks and dead wood (built by the engine from primitives). */
+/**
+ * Wrecked cars. They keep their `proc:` ids (saved layouts reference them), but the engine builds
+ * them from the `brokenCar` model; the procedural car is only the fallback if that file fails.
+ * Dead wood is built by the engine from primitives.
+ */
 export const ZOMBIE_WRECK = 'proc:coche';
 export const ZOMBIE_WRECK_FIRE = 'proc:coche_fuego';
 export const ZOMBIE_DEAD_TREE = 'proc:arbol_muerto';
@@ -81,6 +86,7 @@ const FIT: Record<string, ZombieFit> = {
   [ZOMBIE_MODELS.streetLight]: { size: 3.2, byHeight: true },
   [ZOMBIE_MODELS.damagedCouch]: { size: 1.5 },
   [ZOMBIE_MODELS.palletBroken]: { size: 1.0 },
+  [ZOMBIE_MODELS.brokenCar]: { size: 1.9 },
   [ZOMBIE_MODELS.bloodSplat]: { size: 1.3, lift: 0.03 },
   [ZOMBIE_MODELS.streetStraight]: { size: 3.6, lift: 0.03 },
   [ZOMBIE_MODELS.streetCracked]: { size: 3.6, lift: 0.03 },

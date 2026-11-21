@@ -40,6 +40,8 @@ export function provideMarketHeaderTesting(
       accountErrorOf: (courseId: string | undefined) =>
         courseId !== undefined && courseId === accountCourse() && !!account.error(),
       reloadAccount,
+      // The header's silent refresh counts as a reload in page specs.
+      refreshOpenAccount: reloadAccount,
     },
   };
 }

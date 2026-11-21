@@ -1,25 +1,27 @@
 <form class="settings-form" novalidate (submit)="onSubmit($event)">
   <div class="groups">
     @if (showSystemSettings()) {
-      <fieldset class="group" role="group" aria-labelledby="h-settings-organization">
-        <generic-card padding="md">
+      <!-- Each collapsible group is named by the disclosure's title and not by a legend: a help
+         button inside the legend would join the group's name. The help sits beside the title, out
+         of its button, and stays reachable while the group is closed. -->
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="organization"
+        [attr.aria-labelledby]="organizationGroup.titleId"
+      >
+        <generic-disclosure
+          #organizationGroup
+          icon="home"
+          [title]="'admin.settings.groups.organization' | t"
+          [summary]="summaries().organization"
+          [(open)]="organizationOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().organization" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="home" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-organization" [level]="2">
-                    {{ 'admin.settings.groups.organization' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().organization" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.organization' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.organization' | t }}
+            </p>
 
             @if (logoEnabled) {
               <div class="logo-fields">
@@ -205,37 +207,33 @@
               </div>
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
 
     <!-- GitHub installation of the organization of the trusted session. It is saved by its own
-         flow, apart from the SYS settings, and loads and fails on its own. -->
+         flow, apart from the SYS settings, and loads and fails on its own. It opens by itself while
+         its "Link" action is pending or it has something to tell, so neither is ever out of sight. -->
     @if (showOrganizationGit()) {
       <fieldset
         class="group"
         role="group"
-        aria-labelledby="h-settings-organization-git"
+        data-settings-group="organizationGit"
+        [attr.aria-labelledby]="organizationGitGroup.titleId"
         [attr.aria-busy]="organizationGit().loading"
       >
-        <generic-card padding="md">
+        <generic-disclosure
+          #organizationGitGroup
+          icon="key"
+          [title]="'admin.settings.organizationGit.title' | t"
+          [summary]="summaries().organizationGit"
+          [(open)]="organizationGitOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().organizationGit" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="key" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-organization-git" [level]="2">
-                    {{ 'admin.settings.organizationGit.title' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().organizationGit" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
+            </p>
             <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
             @let git = organizationGit();
             @if (git.loading) {
@@ -312,7 +310,7 @@
               </generic-callout>
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
 
@@ -321,25 +319,24 @@
          one way to save on the whole screen. It loads and fails on its own, without the others.
          Platform-only: the page hides it without the validated platform capability. -->
       @if (showGitLink()) {
-        <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
-          <generic-card padding="md">
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="gitLink"
+          [attr.aria-labelledby]="gitLinkGroup.titleId"
+        >
+          <generic-disclosure
+            #gitLinkGroup
+            icon="link"
+            [title]="'admin.settings.groups.gitLink' | t"
+            [summary]="summaries().gitLink"
+            [(open)]="gitLinkOpen"
+          >
+            <app-help-hint disclosureBadges [topic]="help().gitLink" />
             <div class="group-body">
-              <header class="group-head">
-                <span class="group-icon" aria-hidden="true">
-                  <generic-icon name="link" [size]="20" />
-                </span>
-                <div class="group-heading">
-                  <div class="title-row">
-                    <generic-title id="h-settings-git-link" [level]="2">
-                      {{ 'admin.settings.groups.gitLink' | t }}
-                    </generic-title>
-                    <app-help-hint [topic]="help().gitLink" />
-                  </div>
-                  <p class="group-description">
-                    {{ 'admin.settings.groups.descriptions.gitLink' | t }}
-                  </p>
-                </div>
-              </header>
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.gitLink' | t }}
+              </p>
 
               <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
               @let gitLinkField = gitLink();
@@ -390,100 +387,160 @@
                 <generic-skeleton variant="text" [lines]="2" />
               }
             </div>
-          </generic-card>
+          </generic-disclosure>
         </fieldset>
       }
-      <!-- Saved with the rest like the repository linking, though it lives in the parameters registry
-         (PAR-27, read by users-service): it loads and fails on its own, without the others. -->
-      <fieldset class="group" role="group" aria-labelledby="h-settings-trusted-devices">
-        <generic-card padding="md">
-          <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="lock" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-trusted-devices" [level]="2">
-                    {{ 'admin.settings.groups.trustedDevices' | t }}
-                  </generic-title>
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
-                </p>
-              </div>
-            </header>
+      <!-- Saved with the rest like the repository linking, and like it an organization setting of
+         users-service: it loads and fails on its own, without the others. -->
+      @if (showMascot()) {
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="mascot"
+          [attr.aria-labelledby]="mascotGroup.titleId"
+        >
+          <generic-disclosure
+            #mascotGroup
+            icon="bot"
+            [title]="'admin.settings.groups.mascot' | t"
+            [summary]="summaries().mascot"
+            [(open)]="mascotOpen"
+          >
+            <app-help-hint
+              disclosureBadges
+              [title]="'mascot.settings.title' | t"
+              [steps]="['mascot.settings.hint' | t]"
+            />
+            <div class="group-body">
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.mascot' | t }}
+              </p>
 
-            <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-            @let trustedDevicesField = trustedDevices();
-            @if (trustedDevicesField.status === 'ready') {
-              <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
-              <div class="fields">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [min]="0"
-                  [max]="maxTrustedDevices"
-                  [step]="1"
-                  [label]="'admin.settings.fields.trustedDevices.label' | t"
-                  [hint]="
-                    trustedDevicesField.error
-                      ? ''
-                      : ('admin.settings.fields.trustedDevices.hint'
-                        | t: { max: maxTrustedDevices })
-                  "
-                  [error]="
-                    trustedDevicesField.error
-                      ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
-                      : ''
-                  "
-                  [value]="trustedDevicesField.value"
-                  [disabled]="saving() || !trustedDevicesField.editable"
-                  (valueChange)="trustedDevicesChange.emit($event)"
-                  (focusout)="trustedDevicesBlur.emit()"
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let mascotField = mascot();
+              @if (mascotField.status === 'ready') {
+                <app-mascot-settings-fields
+                  [value]="mascotField.value"
+                  (valueChange)="mascotChange.emit($event)"
+                  [disabled]="saving()"
+                  [showHint]="false"
                 />
-              </div>
-            } @else if (trustedDevicesField.status === 'failed') {
-              <generic-callout tone="danger">
-                {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
-              </generic-callout>
-              <div>
-                <generic-button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  (click)="trustedDevicesRetry.emit()"
-                >
-                  {{ 'admin.settings.load.retry' | t }}
-                </generic-button>
-              </div>
-            } @else {
-              <generic-skeleton variant="text" [lines]="2" />
-            }
-          </div>
-        </generic-card>
-      </fieldset>
-      <!-- Each group is named by its heading and not by a legend: a help button inside the legend
-         would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
-      <fieldset class="group" role="group" aria-labelledby="h-settings-region">
-        <generic-card padding="md">
-          <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="map" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-region" [level]="2">
-                    {{ 'admin.settings.groups.region' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().region" />
+                @if (mascotField.error) {
+                  <!-- Focusable: the fields have no invalid state, so focus comes here after a failed save. -->
+                  <generic-callout #mascotError tone="danger" [live]="true" tabindex="-1">
+                    {{ mascotField.error | t }}
+                  </generic-callout>
+                }
+              } @else if (mascotField.status === 'failed') {
+                <generic-callout tone="danger" density="compact">
+                  {{ 'admin.settings.mascot.loadError' | t }}
+                  <generic-button
+                    action
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    (click)="mascotRetry.emit()"
+                  >
+                    {{ 'admin.settings.load.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else {
+                <generic-skeleton variant="text" [lines]="2" />
+              }
+            </div>
+          </generic-disclosure>
+        </fieldset>
+      }
+      @if (showTrustedDevices()) {
+        <!-- Saved with the rest like the repository linking, and like it an organization setting of
+         users-service: it loads and fails on its own, without the others. -->
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="trustedDevices"
+          [attr.aria-labelledby]="trustedDevicesGroup.titleId"
+        >
+          <generic-disclosure
+            #trustedDevicesGroup
+            icon="lock"
+            [title]="'admin.settings.groups.trustedDevices' | t"
+            [summary]="summaries().trustedDevices"
+            [(open)]="trustedDevicesOpen"
+          >
+            <app-help-hint disclosureBadges [topic]="help().trustedDevices" />
+            <div class="group-body">
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
+              </p>
+
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let trustedDevicesField = trustedDevices();
+              @if (trustedDevicesField.status === 'ready') {
+                <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
+                <div class="fields">
+                  <generic-input
+                    type="number"
+                    inputmode="numeric"
+                    [min]="0"
+                    [max]="maxTrustedDevices"
+                    [step]="1"
+                    [label]="'admin.settings.fields.trustedDevices.label' | t"
+                    [hint]="
+                      trustedDevicesField.error
+                        ? ''
+                        : ('admin.settings.fields.trustedDevices.hint'
+                          | t: { max: maxTrustedDevices })
+                    "
+                    [error]="
+                      trustedDevicesField.error
+                        ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
+                        : ''
+                    "
+                    [value]="trustedDevicesField.value"
+                    [disabled]="saving()"
+                    (valueChange)="trustedDevicesChange.emit($event)"
+                    (focusout)="trustedDevicesBlur.emit()"
+                  />
                 </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.region' | t }}
-                </p>
-              </div>
-            </header>
+              } @else if (trustedDevicesField.status === 'failed') {
+                <generic-callout tone="danger">
+                  {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
+                </generic-callout>
+                <div>
+                  <generic-button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    (click)="trustedDevicesRetry.emit()"
+                  >
+                    {{ 'admin.settings.load.retry' | t }}
+                  </generic-button>
+                </div>
+              } @else {
+                <generic-skeleton variant="text" [lines]="2" />
+              }
+            </div>
+          </generic-disclosure>
+        </fieldset>
+      }
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="region"
+        [attr.aria-labelledby]="regionGroup.titleId"
+      >
+        <generic-disclosure
+          #regionGroup
+          icon="map"
+          [title]="'admin.settings.groups.region' | t"
+          [summary]="summaries().region"
+          [(open)]="regionOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().region" />
+          <div class="group-body">
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.region' | t }}
+            </p>
 
             <div class="fields">
               <generic-select
@@ -507,32 +564,31 @@
               />
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
   </div>
 
   @if (showSystemSettings()) {
     <div class="groups groups-wide">
-      <fieldset class="group" role="group" aria-labelledby="h-settings-formats">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="formats"
+        [attr.aria-labelledby]="formatsGroup.titleId"
+      >
+        <generic-disclosure
+          #formatsGroup
+          icon="calendar"
+          [title]="'admin.settings.groups.formats' | t"
+          [summary]="summaries().formats"
+          [(open)]="formatsOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().formats" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="calendar" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-formats" [level]="2">
-                    {{ 'admin.settings.groups.formats' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().formats" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.formats' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.formats' | t }}
+            </p>
 
             <div class="fields">
               <generic-select
@@ -564,32 +620,32 @@
               />
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
-      <fieldset class="group" role="group" aria-labelledby="h-settings-reports">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="reports"
+        [attr.aria-labelledby]="reportsGroup.titleId"
+      >
+        <generic-disclosure
+          #reportsGroup
+          icon="numeric"
+          [title]="'admin.settings.groups.reports' | t"
+          [summary]="summaries().reports"
+          [(open)]="reportsOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().reportPeriod" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="numeric" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-reports" [level]="2">
-                    {{ 'admin.settings.groups.reports' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().reportPeriod" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.reports' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.reports' | t }}
+            </p>
 
             <!-- An error takes the place of its field's hint, so a field never grows when it shows one. -->
             <div class="fields fields-days">
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -605,6 +661,7 @@
 
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -620,6 +677,7 @@
 
               <generic-input
                 type="number"
+                [stepper]="false"
                 inputmode="numeric"
                 [min]="1"
                 [max]="maxDays"
@@ -641,7 +699,80 @@
               </generic-callout>
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
+      </fieldset>
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="viewMode"
+        [attr.aria-labelledby]="viewModeGroup.titleId"
+      >
+        <generic-disclosure
+          #viewModeGroup
+          icon="eye"
+          [title]="'admin.settings.groups.viewMode' | t"
+          [summary]="summaries().viewMode"
+          [(open)]="viewModeOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().viewMode" />
+          <div class="group-body">
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.viewMode' | t }}
+            </p>
+
+            <div class="fields">
+              <generic-select
+                [label]="'admin.settings.fields.viewMode.label' | t"
+                [hint]="'admin.settings.fields.viewMode.hint' | t"
+                [options]="viewModeOptions()"
+                [value]="draft().viewMode"
+                [disabled]="saving()"
+                (valueChange)="fieldChange.emit({ field: 'viewMode', value: $event })"
+              />
+
+              <generic-select
+                [label]="'admin.settings.fields.pageSize.label' | t"
+                [hint]="'admin.settings.fields.pageSize.hint' | t"
+                [options]="pageSizeOptions()"
+                [value]="pageSizeSelectValue()"
+                [disabled]="saving()"
+                (valueChange)="onPageSizeSelectChange($event)"
+              />
+
+              @if (pageSize().custom !== null) {
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [min]="1"
+                  [max]="maxPageSize"
+                  [step]="1"
+                  [label]="'admin.settings.fields.pageSize.customLabel' | t"
+                  [hint]="
+                    pageSize().error
+                      ? ''
+                      : ('admin.settings.fields.pageSize.customHint' | t: { max: maxPageSize })
+                  "
+                  [error]="pageSize().error ? (pageSize().error! | t: { max: maxPageSize }) : ''"
+                  [value]="pageSize().custom ?? ''"
+                  [disabled]="saving()"
+                  (valueChange)="pageSizeCustomChange.emit($event)"
+                />
+              }
+
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let chartTypeError = errors().defaultChartType;
+              <generic-select
+                [label]="'admin.settings.fields.defaultChartType.label' | t"
+                [hint]="'admin.settings.fields.defaultChartType.hint' | t"
+                [error]="chartTypeError ? (chartTypeError | t) : ''"
+                [options]="chartTypeOptions()"
+                [value]="draft().defaultChartType"
+                [disabled]="saving()"
+                (valueChange)="fieldChange.emit({ field: 'defaultChartType', value: $event })"
+              />
+            </div>
+          </div>
+        </generic-disclosure>
       </fieldset>
     </div>
 
@@ -752,23 +883,31 @@
                   </dd>
                 </div>
               }
-              <div class="preview-row">
-                <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
-                <dd>
-                  <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-                  @let trustedDevicesPreview = preview().trustedDevices;
-                  @if (trustedDevicesPreview === null) {
-                    —
-                  } @else if (trustedDevicesPreview === 0) {
-                    {{ 'admin.settings.preview.trustedDevicesOff' | t }}
-                  } @else {
-                    {{
-                      'admin.settings.preview.trustedDevicesValue'
-                        | t: { count: trustedDevicesPreview }
-                    }}
-                  }
-                </dd>
-              </div>
+              @if (showMascot()) {
+                <div class="preview-row">
+                  <dt>{{ 'admin.settings.preview.mascot' | t }}</dt>
+                  <dd>{{ preview().mascot ? summaries().mascot : '—' }}</dd>
+                </div>
+              }
+              @if (showTrustedDevices()) {
+                <div class="preview-row">
+                  <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
+                  <dd>
+                    <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+                    @let trustedDevicesPreview = preview().trustedDevices;
+                    @if (trustedDevicesPreview === null) {
+                      —
+                    } @else if (trustedDevicesPreview === 0) {
+                      {{ 'admin.settings.preview.trustedDevicesOff' | t }}
+                    } @else {
+                      {{
+                        'admin.settings.preview.trustedDevicesValue'
+                          | t: { count: trustedDevicesPreview }
+                      }}
+                    }
+                  </dd>
+                </div>
+              }
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.language' | t }}</dt>
                 <dd>{{ preview().language }}</dd>
@@ -776,6 +915,18 @@
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.timeZone' | t }}</dt>
                 <dd>{{ preview().timeZone }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.viewMode' | t }}</dt>
+                <dd>{{ preview().viewMode }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.pageSize' | t }}</dt>
+                <dd>{{ preview().pageSize }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.defaultChartType' | t }}</dt>
+                <dd>{{ preview().defaultChartType }}</dd>
               </div>
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.date' | t }}</dt>

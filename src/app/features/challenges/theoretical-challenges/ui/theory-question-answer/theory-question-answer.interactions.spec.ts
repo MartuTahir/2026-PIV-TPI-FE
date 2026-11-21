@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
@@ -36,23 +36,85 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     fixture.detectChanges();
   };
 
+  it('keeps a long CLOZE choice inline and uses a wide floating option panel', () => {
+    render('CLOZE', {
+      text: 'Java ___ works',
+      blanks: [
+        { type: 'MULTIPLE_CHOICE', payload: { options: ['long option '.repeat(100), 'second'] } },
+      ],
+    });
+    const picker = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    expect(picker.width()).toBe(640);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.cloze-blank-wide')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-popover.cloze-choice'),
+    ).not.toBeNull();
+  });
+
+  it('selects multiple long answers through actual checkbox clicks', () => {
+    const component = render('MULTIPLE_CHOICE', {
+      multipleAnswers: true,
+      options: ['long option '.repeat(100), 'second option '.repeat(100)],
+    });
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    inputs[0].click();
+    fixture.detectChanges();
+    inputs[1].click();
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ selectedIndexes: [0, 1] });
+  });
+
+  it('selects a long dropdown answer by opening the list and clicking its option', () => {
+    const component = render('MISSING_WORD', {
+      text: 'Complete ___',
+      gaps: [{ options: ['long option '.repeat(100), 'second option '.repeat(100)] }],
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(entry =>
+      entry.textContent?.includes('second option'),
+    );
+    expect(option).toBeDefined();
+    option!.click();
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ selectedIndexes: [1] });
+  });
+
+  it('offers long gap options through a bounded listbox without changing answer indexes', () => {
+    const long = 'A long option with several words. '.repeat(30);
+    const component = render('MISSING_WORD', {
+      text: 'Complete ___',
+      gaps: [{ options: [long, 'short'] }],
+    });
+    const control = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(control.variant()).toBe('listbox');
+    change('generic-select', '1');
+    expect(component.response()).toEqual({ selectedIndexes: [1] });
+    expect(control.options()[0].label).toContain(long);
+  });
+
   it('stores a true/false selection as a boolean rather than its label', () => {
     const component = render('TRUE_FALSE', {});
-    change('generic-radio-group', 'false');
+    change('generic-multiple-choice', 'false');
     expect(component.response()).toEqual({ value: false });
-    change('generic-radio-group', 'true');
+    change('generic-multiple-choice', 'true');
     expect(component.response()).toEqual({ value: true });
   });
 
   it('ignores a true/false event after the attempt is locked', () => {
     const component = render('TRUE_FALSE', {}, { value: false }, true);
-    change('generic-radio-group', 'true');
+    change('generic-multiple-choice', 'true');
     expect(component.response()).toEqual({ value: false });
   });
 
   it('does not erase a true/false answer when the group emits undefined', () => {
     const component = render('TRUE_FALSE', {}, { value: true });
-    change('generic-radio-group', undefined);
+    change('generic-multiple-choice', undefined);
     expect(component.response()).toEqual({ value: true });
   });
 
@@ -78,6 +140,18 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
       expect(component.response()).toBeUndefined();
     },
   );
+
+  it('tells the student when a numeric field holds text that is not a number', () => {
+    const component = render('NUMERIC', {});
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).not.toContain('Escribí solo un número');
+    change('generic-input', 'abc');
+    expect(component.response()).toBeUndefined();
+    expect(text()).toContain('Escribí solo un número');
+    change('generic-input', '12,5');
+    expect(component.response()).toEqual({ value: 12.5 });
+    expect(text()).not.toContain('Escribí solo un número');
+  });
 
   it('accepts a decimal comma and zero in a numeric answer', () => {
     const component = render('NUMERIC', {});
@@ -107,12 +181,35 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     expect(component.response()).toEqual({ order: ['First', 'Second', 'Third'] });
   });
 
-  it('restores a complete saved ordering into the displayed rows', () => {
+  it('offers to confirm an untouched order, which then counts as the answer', () => {
+    const component = render('ORDERING', { items: ['First', 'Second'] });
+    expect(component.response()).toBeUndefined();
+    const confirm = fixture.debugElement.query(By.css('.ordering-pending generic-button'));
+    expect(confirm).not.toBeNull();
+    confirm.triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ order: ['First', 'Second'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+  });
+
+  it('does not offer to confirm an order that is already answered or submitted', () => {
     render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second', 'First'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+    render('ORDERING', { items: ['First', 'Second'] }, undefined, true);
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+  });
+
+  it('restores a complete saved ordering into the displayed rows', () => {
+    const component = render(
+      'ORDERING',
+      { items: ['First', 'Second'] },
+      { order: ['Second', 'First'] },
+    );
     const rows = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
     );
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['Second', 'First']);
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['B · Second', 'A · First']);
+    expect(component.response()).toEqual({ order: ['Second', 'First'] });
   });
 
   it('uses the original order when the saved answer has the wrong number of items', () => {
@@ -120,7 +217,7 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     const rows = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
     );
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['First', 'Second']);
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['A · First', 'B · Second']);
   });
 
   it('offers no reordering actions after submission', () => {

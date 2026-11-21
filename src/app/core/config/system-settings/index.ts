@@ -7,9 +7,11 @@ export {
   ORGANIZATION_FAVICON_TYPES,
   ORGANIZATION_LOGO_ACCEPT,
   ORGANIZATION_LOGO_TYPES,
+  SUPPORTED_CHART_TYPES,
   SUPPORTED_LANGUAGES,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
+  isDefaultChartType,
   isInstitutionalDomain,
   isOrganizationFavicon,
   isOrganizationLogo,
@@ -18,6 +20,7 @@ export {
   toSystemSettings,
 } from './system-settings.models';
 export type {
+  DefaultChartType,
   OrganizationFaviconType,
   OrganizationLogoType,
   ReportLimits,

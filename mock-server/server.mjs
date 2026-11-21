@@ -38,8 +38,11 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerEvaluatorNoticeMock } from './llm-evaluator-notice-api.mjs';
+import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerCreateChallengePreview } from './create-challenge-preview.mjs';
@@ -51,12 +54,19 @@ import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
+import { registerCasinoSavedPlaysMock } from './casino-saved-plays-api.mjs';
+import { registerCasinoStudentMock } from './casino-student-api.mjs';
+import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
+import { registerProfessorDemoMock } from './professor-demo-api.mjs';
+import { registerHelpManualMock } from './help-manual-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
 // MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
 // beside the default one; see mock-port.mjs. 8001 when neither is set.
 const PORT = resolveMockPort();
+// MOCK_FRONT_ORIGIN: where the front runs when it is not on the default port (provider link return).
+const FRONT_ORIGIN = process.env.MOCK_FRONT_ORIGIN ?? 'http://localhost:4200';
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
@@ -73,6 +83,18 @@ let db;
 async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
   db = JSON.parse(raw);
+  // ONBOARDING_EMAILS=a@x,b@y starts those users on their first login, so the onboarding wizard
+  // can be walked again on every restart without registering a new account.
+  const pending = (process.env.ONBOARDING_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(Boolean);
+  for (const user of db.users) {
+    if (pending.includes(user.email)) {
+      user.first_login = true;
+      user.guided_tour_completed = false;
+    }
+  }
 }
 
 function saveUser(user) {
@@ -83,7 +105,10 @@ function saveUser(user) {
 
 function toMeResponse(user) {
   const { password: _password, ...rest } = user;
-  return rest;
+  // MOCK_MASCOT=ROBOT (or any kit mascot) gives the organization a mascot; without it there is none.
+  const me = process.env.MOCK_MASCOT ? { ...rest, mascot: process.env.MOCK_MASCOT } : rest;
+  // Organization capabilities need an organization: the calibration mock gives every user one.
+  return CALIBRATION_MOCK ? { ...me, organization_id: 'org-mock' } : me;
 }
 
 function toAdminUser(user) {
@@ -150,6 +175,11 @@ app.use(cookieParser());
 
 // Opt-in: `--sql-attempts` (npm run mock:sql), see mock-server/sql-attempt-api.mjs and DEV_MODE.md.
 const SQL_ATTEMPTS_MOCK = process.argv.includes('--sql-attempts');
+// Opt-in: `--calibration` (npm run mock:calibration): a demo cohort and an organization on every
+// user, so Curso → IA → Calibración opens with no other backend.
+const CALIBRATION_MOCK = process.argv.includes('--calibration');
+// `--professor`: demo courses, students and teacher panel for the professor screens.
+const PROFESSOR_MOCK = process.argv.includes('--professor');
 if (SQL_ATTEMPTS_MOCK) {
   // The student of the mock signs in by themselves, so a screen opens from its URL with no login.
   app.use('/api', (req, res, next) => {
@@ -170,6 +200,41 @@ if (SQL_ATTEMPTS_MOCK) {
   registerSqlAttemptMock(app, { requireSession });
 }
 
+// Public environment of the practical IDE, with the same shape as the real backend: the image, the
+// requirements the install script checks and the one-line commands of Windows and Linux. It is
+// public, so it goes before the launch fixtures that require a session.
+app.get('/api/practical-challenge/public/assessment/environment', (req, res) => {
+  const requested = String(req.query.lang ?? '')
+    .trim()
+    .toUpperCase();
+  const lang = ['ES', 'PT'].includes(requested) ? requested : 'EN';
+  res.json({
+    image_ref: `ghcr.io/example/tpi-preview@sha256:${'a'.repeat(64)}`,
+    requirements: {
+      minimum: { ram_gb: 8, disk_gb: 4, cpu_cores: 2 },
+      recommended: { ram_gb: 16, disk_gb: 15, cpu_cores: 4 },
+      docker_version: '24.0',
+      windows_build: 19044,
+    },
+    install_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/install.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/install.sh?lang=${lang}' | bash`,
+    },
+    open_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/open.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/open.sh?lang=${lang}' | bash`,
+    },
+    toolchains: {
+      java: { status: 'ready', image_ref: `ghcr.io/example/tpi-java@sha256:${'b'.repeat(64)}` },
+      node: { status: 'ready', image_ref: `ghcr.io/example/tpi-node@sha256:${'c'.repeat(64)}` },
+      csharp: {
+        status: 'not-configured',
+        missing_property: 'app.assessment.toolchains.csharp.image-ref',
+      },
+    },
+  });
+});
+
 if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
   registerPracticalLaunchMock(app, requireSession);
 }
@@ -189,15 +254,26 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/(golden-set-confirmations|detailed-prompt))|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
 const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
+// Casino student & saved-plays routes speak true snake_case like tpi-market; Angular's
+// caseConverterInterceptor converts both directions (keeping `dealer_hits_soft_17` -> `dealerHitsSoft_17`).
+const CASINO_WIRE = /^\/api\/market\/courses\/[^/]+\/casino(\/|$)/;
 app.use((req, res, next) => {
+  if (
+    process.env.PRACTICAL_REVIEW_MOCK === '1' &&
+    /^\/api\/practical-challenge\/attempts\/attempt-review-demo(?:-[^/]+)?\/inline(?:\/result)?$/.test(
+      req.path,
+    )
+  )
+    return next();
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
+  if (CASINO_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -239,7 +315,7 @@ const handleMockLogin = (req, res) => {
   });
 };
 app.post('/api/users/public/auth/login', handleMockLogin);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/login', handleMockLogin);
 }
 
@@ -260,7 +336,7 @@ const handleMockVerify = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 };
 app.post('/api/users/public/auth/2fa/verify', handleMockVerify);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/2fa/verify', handleMockVerify);
 }
 
@@ -271,7 +347,7 @@ const handleMockRefresh = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 };
 app.post('/api/users/public/auth/refresh', handleMockRefresh);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/refresh', handleMockRefresh);
 }
 
@@ -346,7 +422,7 @@ app.post('/api/users/me/git-links/:provider/start', (req, res) => {
   if (!user) return;
   const provider = req.params.provider;
   res.status(200).json({
-    authorization_url: `http://localhost:4200/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
+    authorization_url: `${FRONT_ORIGIN}/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
   });
 });
 
@@ -450,15 +526,39 @@ const PROFESSOR_PERMISSIONS = [
   'market.goal-contributors.read',
   'notifications.ia-governance.read',
   'community.audit.read',
+  'backoffice.alerts.write',
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
+  'engine-challenge.grade-roster.read',
+  'practical-challenge.course-attempt-summary.read',
   'sandbox.grading-profile.read',
   'course.content.read',
   'course.attendances.read',
   'course.cohort.configure',
   'course.cohort.read',
   'accounting.cohort-economy.read',
+];
+
+/** What the course calibration asks of a professor (`--calibration` profile only). */
+const CALIBRATION_PERMISSIONS = [
+  'llm.calibrations.read',
+  'llm.rubric.read',
+  'llm.rubric.write',
+  'llm.golden-set.read',
+  'llm.golden-set.write',
+  'llm.calibration.write',
+];
+
+/**
+ * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
+ * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
+ * them the route guard sends the student home, so a test attempt could not be opened.
+ */
+const STUDENT_PERMISSIONS = [
+  'theoretical-challenge.attempt.write',
+  'theoretical-challenge.attempt.read',
+  'engine-challenge.my-attempt.read',
 ];
 
 // GET /me/capabilities: the snapshot of the organization session. A platform or legacy session
@@ -483,7 +583,14 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       user_id: user.id,
       organization_id: organization.id,
       version: 1,
-      permissions: user.role === 'PROFESSOR' ? PROFESSOR_PERMISSIONS : [],
+      permissions:
+        user.role === 'PROFESSOR'
+          ? [...PROFESSOR_PERMISSIONS, ...(CALIBRATION_MOCK ? CALIBRATION_PERMISSIONS : [])]
+          : user.role === 'ADMIN' && CALIBRATION_MOCK
+            ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+            : user.role === 'STUDENT'
+              ? STUDENT_PERMISSIONS
+              : [],
     });
   });
 }
@@ -992,6 +1099,11 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 
 await loadDb();
 
+// Before every other cohort route: Express keeps the first match (see professor-demo-api.mjs).
+if (PROFESSOR_MOCK) registerProfessorDemoMock(app, { requireSession, db });
+// Help Center: the structured manual of llm-service (see help-manual-api.mjs).
+registerHelpManualMock(app, { requireSession });
+
 // --- Cohort membership of an organization session (development fixtures) ---------
 // Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an
 // organization session is answered here, as the professor who can write the cohort, so the practical
@@ -1008,10 +1120,63 @@ app.get('/api/course/course-cohorts/:cohortId/membership', (req, res, next) => {
   });
 });
 
+// A roster of 25 students in two groups, so the gradebook has several pages to walk.
+const MOCK_ROSTER = Array.from({ length: 25 }, (_, index) => {
+  const n = index + 1;
+  const pad = String(n).padStart(2, '0');
+  const firstName = `Alumno ${pad}`;
+  const lastName = `Apellido ${pad}`;
+  return {
+    id: `participant-${pad}`,
+    user_id: `00000000-0000-4000-8000-0000000030${pad}`,
+    first_name: firstName,
+    last_name: lastName,
+    full_name: `${firstName} ${lastName}`,
+    email: `alumno${pad}@frc.utn.edu.ar`,
+    role: 'STUDENT',
+    status: n % 5 === 0 ? 'PENDING' : 'VALIDATED',
+    group_id: n % 2 === 0 ? 'group-b' : 'group-a',
+    group_name: n % 2 === 0 ? 'Grupo B' : 'Grupo A',
+    student_number: String(412000 + n),
+  };
+});
+
+// Courses pages and filters the roster: status, group_id and search narrow it, and focus_user_id
+// answers on which page and position a student landed (it ignores page).
 app.get('/api/course/course-cohorts/:cohortId/participants', (req, res, next) => {
   if (!sessionOrganization(req)) return next();
   if (!requireSession(req, res)) return;
-  res.status(200).json({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+  const { status, group_id: groupId, search, focus_user_id: focusUserId } = req.query;
+  const size = Math.max(1, Number(req.query.size) || 10);
+  const needle = typeof search === 'string' ? search.trim().toLowerCase() : '';
+  const rows = MOCK_ROSTER.filter(
+    row =>
+      (!status || row.status === status) &&
+      (!groupId || row.group_id === groupId) &&
+      (!needle ||
+        row.full_name.toLowerCase().includes(needle) ||
+        row.student_number.includes(needle)),
+  ).sort(
+    (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name),
+  );
+  const index = focusUserId ? rows.findIndex(row => row.user_id === focusUserId) : -1;
+  const page = focusUserId
+    ? Math.max(0, Math.floor(index / size))
+    : Math.max(0, Number(req.query.page) || 0);
+  const body = {
+    content: rows.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    total_elements: rows.length,
+    total_pages: Math.ceil(rows.length / size),
+  };
+  if (focusUserId) {
+    body.focus =
+      index >= 0
+        ? { found: true, page, index: index % size }
+        : { found: false, page: null, index: null };
+  }
+  res.status(200).json(body);
 });
 
 // The bell's history, empty: the unread badge is answered by the authoring mock.
@@ -1031,13 +1196,27 @@ if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
   registerCreateChallengePreview(app, { requireSession });
 }
 
+// --- Result of a theoretical attempt (test attempts), for the student's summary ------
+
+// Test attempts of the result summary (ids 00000000-0000-4000-8000-0000000000NN): before the other
+// modules, because Express keeps the first route and these paths (accounts/me, lives-movements,
+// items, attempts/me, the attempt summary, theoretical attempts) are also mocked by them. Any other
+// id falls through.
+registerTheoryAttemptResultMock(app, { requireSession });
+
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+// The calibration demo cohort goes first: the community mock answers any cohort id as a student.
+if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
+registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
+registerCasinoSavedPlaysMock(app, { requireSession });
+registerCasinoStudentMock(app, { requireSession });
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });

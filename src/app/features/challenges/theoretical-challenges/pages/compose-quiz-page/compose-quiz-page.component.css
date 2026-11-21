@@ -70,6 +70,10 @@
   min-height: 0;
 }
 
+.workspace[hidden] {
+  display: none;
+}
+
 .quiz-panel {
   display: flex;
   flex-direction: column;
@@ -88,8 +92,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--tpi-border);
+}
+
+/* The title, and what an embedding page puts beside it (now or later), on one line. */
+.quiz-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 
 .quiz-head-title h2 {
@@ -126,12 +138,92 @@
   gap: 0.5rem;
 }
 
-/* Above the list, flush right under the header: how the list is shown. */
-.list-bar {
+/* The category picker of a new bank question sits on the form's bottom edge without this. */
+.category-pick {
+  padding-bottom: var(--space-5);
+}
+
+.help-dot {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-dot:hover,
+.help-dot:focus-visible {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-text);
+}
+
+.help-dot:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.draw-open-notice {
+  display: block;
+  margin: 0.75rem 1.25rem 0;
+}
+
+.draw-open-notice p {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.draw-panel {
   display: flex;
   flex: none;
-  justify-content: flex-end;
-  padding: 0.75rem 1.25rem 0;
+  align-items: center;
+  margin: 0.75rem 1.25rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md, 0.75rem);
+}
+
+.draw-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.draw-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The number sits in a box of its own between the two buttons. */
+.draw-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3rem;
+  min-height: 2.25rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md, 0.75rem);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.draw-share {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .quiz-list-frame {
@@ -140,12 +232,12 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.5rem;
+  padding: 0.75rem 1rem;
 }
 
 .question-list {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -196,6 +288,27 @@
  * HU122: the forms of the types the professor left keep what was written, out of sight. The
  * wrapper carries the hidden state: the form has its own display rules, which would win over it.
  */
+.editor-status {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+/* Empty, the live region stays for screen readers but takes no room, not even the gap. */
+.editor-status:empty {
+  position: absolute;
+  margin: 0;
+}
+
+/* What is missing before adding the question: one line each, with no bullets. */
+.editor-problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;
@@ -232,4 +345,87 @@
   .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
     transition: none;
   }
+}
+
+/* The wizard's empty quiz (Figma 2.8a): a dashed frame, solid red once a question is needed (2.8d). */
+.wizard-empty {
+  display: block;
+  padding-block: 1.5rem;
+  border: 1px dashed var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}
+
+.wizard-empty.is-missing {
+  border: 1px solid var(--tpi-danger);
+}
+
+/* Figma 2.11a: the «Escribir» tab of the «Agregar preguntas» panel. */
+.add-write {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Figma 2.11a: the select takes the row and «Crear categoría» sits at its foot, on its right. */
+.add-category {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.add-category-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.add-category-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.add-write-foot,
+.ai-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.add-write-hint {
+  flex: 1;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Figma 2.11f: what the drafts were asked with, and asking again. */
+.ai-summary {
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  font-size: var(--fs-small);
+}
+
+/* Title above the text, both small: the kit draws them inline in one paragraph. It has no slot for
+   that, so this reaches its markup.
+   ui-review: UI-004; pending ui-kit#574. */
+.wizard-empty ::ng-deep p {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.wizard-empty ::ng-deep p > b {
+  font-size: var(--fs-body);
+}
+
+/* In the wizard the questions card also holds the score and «Cómo se responde», and the page
+   scrolls, so the card cannot clip them (it would also break the sticky footer). */
+.quiz-page.is-embedded .quiz-panel {
+  overflow: visible;
 }

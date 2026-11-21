@@ -8,7 +8,7 @@
 
   @switch (loadState()) {
     @case ('loading') {
-      <generic-spinner [label]="'challengeVariants.loading' | t" />
+      <generic-spinner size="sm" [label]="'challengeVariants.loading' | t" />
     }
     @case ('not-found') {
       <app-error-state
@@ -92,7 +92,9 @@
         [columns]="columns()"
         [rows]="tableRows()"
         [searchable]="false"
-        [pageSize]="pageSize"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         rowKey="id"
         [caption]="'challengeVariants.caption' | t"
         [emptyMessage]="'challengeVariants.empty' | t"
@@ -104,6 +106,9 @@
           <generic-badge size="sm" [tone]="badgeTone(row['status'])">
             {{ row['statusLabel'] }}
           </generic-badge>
+          @if (row['reason']) {
+            <p class="variant-reason">{{ row['reason'] }}</p>
+          }
         </ng-template>
         <ng-template genericTableCell="created" let-row>
           <span>{{ row['created'] }}</span>
@@ -134,15 +139,17 @@
                 {{ 'challengeVariants.retry' | t }}
               </generic-button>
             }
-            @if (canRecalculate() && row['status'] === 'READY') {
+            @if (row['removable']) {
               <generic-button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 type="button"
-                [ariaLabel]="textOf(row['recalculateLabel'])"
-                (click)="requestRecalculate(row['id'])"
+                destructive
+                [disabled]="removingId() !== null"
+                [ariaLabel]="textOf(row['removeLabel'])"
+                (click)="requestRemove(row['id'])"
               >
-                {{ 'challengeVariants.recalculation.open' | t }}
+                {{ 'challengeVariants.remove' | t }}
               </generic-button>
             }
           </div>

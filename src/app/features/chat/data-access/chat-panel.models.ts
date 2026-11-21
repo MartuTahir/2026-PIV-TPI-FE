@@ -1,5 +1,6 @@
 import type {
   ConversationKind,
+  MessageRequestFolder,
   MessageRequestStatus,
   ParticipantRole,
   RoomAccess,
@@ -58,6 +59,8 @@ export interface PanelSearchResult extends PanelDirectoryPerson {
   readonly existingConversationId: string | null;
   /** State of the request the caller sent this person; absent when the caller sent none. */
   readonly requestStatus?: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; absent when none waits for an answer. */
+  readonly incomingRequestFolder?: MessageRequestFolder | null;
 }
 
 /** One person the panel lists so the caller can open or continue a direct chat. */

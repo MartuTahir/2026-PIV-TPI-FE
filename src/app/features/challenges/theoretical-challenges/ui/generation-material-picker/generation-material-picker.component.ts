@@ -72,7 +72,7 @@ import {
       } @else {
         <ul class="documents">
           @for (document of visible(); track document.id) {
-            <li class="document">
+            <li class="document" [class.chosen]="isChosen(document.id)">
               <generic-checkbox
                 class="document-check"
                 [label]="document.name"
@@ -83,17 +83,25 @@ import {
               />
               @if (choiceOf(document.id); as choice) {
                 <div class="pages" role="group" [attr.aria-label]="document.name">
+                  <span aria-hidden="true">{{ 'theoretical.generator.form.pagesRange' | t }}</span>
                   <generic-input
-                    [label]="'theoretical.generator.form.pageFromShort' | t"
+                    labelHidden
                     inputmode="numeric"
+                    [chars]="3"
+                    [label]="'theoretical.generator.form.pageFromShort' | t"
                     [placeholder]="'1'"
                     [disabled]="disabled()"
                     [value]="pageText(choice.pageFrom)"
                     (valueChange)="setPage(document.id, 'pageFrom', $event)"
                   />
+                  <span aria-hidden="true">
+                    {{ 'theoretical.generator.form.pagesRangeTo' | t }}
+                  </span>
                   <generic-input
-                    [label]="'theoretical.generator.form.pageToShort' | t"
+                    labelHidden
                     inputmode="numeric"
+                    [chars]="3"
+                    [label]="'theoretical.generator.form.pageToShort' | t"
                     [placeholder]="'' + document.pageCount"
                     [disabled]="disabled()"
                     [value]="pageText(choice.pageTo)"

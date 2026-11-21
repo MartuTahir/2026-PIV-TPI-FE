@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,12 +31,15 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   ActivationPreview,
@@ -139,10 +141,29 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationRunsTabComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly rubricsApi = inject(CourseRubricsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -605,9 +626,9 @@ export class CalibrationRunsTabComponent {
     this.goldenSets.reload();
   }
 
-  /** @param iso instant @returns the date in the active language */
+  /** @param iso instant @returns the instant with the configured regional format */
   date(iso: string): string {
-    return formatDate(iso, 'short', this.i18n.locale());
+    return this.regionalFormat.dateTime(iso);
   }
 
   /**

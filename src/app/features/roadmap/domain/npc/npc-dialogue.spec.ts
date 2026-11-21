@@ -10,7 +10,6 @@ import {
   challengeTalk,
   departureLine,
   librarianTalk,
-  npcName,
   type NpcAnnex,
   type NpcChallengeContext,
 } from './npc-dialogue';
@@ -210,16 +209,15 @@ describe('challengeTalk', () => {
 describe('librarianTalk', () => {
   it('has nothing to show before any annex is read, and says where annexes come from', () => {
     const empty = { sectionTitle: 'Introducción', read: [], held: [] };
-    const [intro, moon] = librarianTalk(i18n, { ...empty, fromChests: false });
+    const [intro, moon] = librarianTalk(i18n, { ...empty, annexSource: 'guardians' });
     expect(intro.text).toContain(i18n.t(LIBRARIAN.name));
     expect(intro.text).toContain('Biblioteca');
     expect(moon.text).toContain('Todavía no leíste ningún anexo');
     expect(moon.text).toContain('guardianes');
     expect(moon.options.map(o => o.id)).toEqual(['bye']);
     // Every other biome keeps its chests
-    expect(librarianTalk(i18n, { ...empty, fromChests: true })[1].text).toContain(
-      'Abrí los cofres',
-    );
+    expect(librarianTalk(i18n, { ...empty, annexSource: 'chests' })[1].text).toContain('cofres');
+    expect(librarianTalk(i18n, { ...empty, annexSource: 'none' })[1].text).not.toContain('cofres');
   });
 
   it('offers the annexes read again, and hands the unread ones of no challenge', () => {
@@ -227,7 +225,7 @@ describe('librarianTalk', () => {
       sectionTitle: 'S',
       read: [annex('a', true)],
       held: [annex('a', true), annex('h')],
-      fromChests: false,
+      annexSource: 'guardians',
     }).at(-1)!;
     expect(last.text).toContain('Tengo 1 anexo de la unidad para vos');
     expect(last.text).toContain('Tenés guardado 1 anexo:');
@@ -236,34 +234,20 @@ describe('librarianTalk', () => {
   });
 });
 
-describe('the course guide named by its teacher (T-69.2)', () => {
-  const marta = { ...LIBRARIAN, displayName: 'Marta' };
-
-  it('npcName shows the name the teacher gave, or the dictionary one', () => {
-    expect(npcName(i18n, marta)).toBe('Marta');
-    expect(npcName(i18n, LIBRARIAN)).toBe(i18n.t(LIBRARIAN.name));
-  });
-
-  it('the librarian introduces itself with the teacher’s name', () => {
+describe('Archibaldo, the guide of every course', () => {
+  it('the librarian introduces itself as Archibaldo', () => {
     const [intro] = librarianTalk(i18n, {
-      character: marta,
+      character: LIBRARIAN,
       sectionTitle: 'Introducción',
       read: [],
       held: [],
-      fromChests: true,
+      annexSource: 'chests',
     });
-    expect(intro.text).toContain('Soy Marta');
-    expect(intro.text).not.toContain(i18n.t(LIBRARIAN.name));
+    expect(intro.text).toContain('Soy Archibaldo');
   });
 
   it('the keepers send the student to the librarian by that name', () => {
-    const line = afterReadingLine(i18n, ctx({ librarian: marta }), 'Anexo a');
-    expect(line.text).toContain('con Marta, en la Biblioteca');
-    expect(line.text).not.toContain(i18n.t(LIBRARIAN.name));
-  });
-
-  it('a character with a teacher name is named so in the intro', () => {
-    const keeper = { ...NPC_CAST[0], displayName: 'Marta' };
-    expect(challengeTalk(i18n, ctx({ character: keeper }))[0].text).toContain('Marta');
+    const line = afterReadingLine(i18n, ctx(), 'Anexo a');
+    expect(line.text).toContain('con Archibaldo, en la Biblioteca');
   });
 });

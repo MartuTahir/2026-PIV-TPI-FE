@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,11 +16,11 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericEmptyState,
-  GenericSpinner,
-  GenericTitle,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AppDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -31,7 +30,8 @@ import { CohortParticipant } from '../../../../courses/data-access/cohort-partic
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
-import { entryDetail } from './quiz-history-detail';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { entryDetail, entryTitle, restoredEntry } from './quiz-history-detail';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 
@@ -63,7 +63,7 @@ function personName(person: CohortParticipant): string {
 @Component({
   selector: 'app-quiz-history-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     GenericButton,
     GenericButtonStyle,
@@ -71,17 +71,24 @@ function personName(person: CohortParticipant): string {
     GenericConfirmModal,
     GenericDisclosure,
     GenericEmptyState,
-    GenericSpinner,
-    GenericTitle,
+    GenericSkeleton,
+    PageComponent,
     TPipe,
   ],
   template: `
     <section class="history-page" [attr.aria-busy]="history.isLoading() || restoring()">
-      <header>
-        <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
-      </header>
-      @if (history.isLoading()) {
-        <generic-spinner [label]="'quizHistory.loading' | t" />
+      <app-page
+        [title]="'quizHistory.title' | t"
+        [backLink]="backTree()"
+        [backLabel]="backLabelKey | t"
+      />
+      <p class="tpi-sr-only" role="status">
+        @if (history.isLoading()) {
+          {{ 'quizHistory.loading' | t }}
+        }
+      </p>
+      @if (history.isLoading() && !history.value()) {
+        <generic-skeleton variant="text" [lines]="4" />
       } @else if (history.error()) {
         <generic-callout tone="danger" [title]="'quizHistory.loadFailed' | t">
           <generic-button variant="secondary" (click)="history.reload()">
@@ -94,12 +101,9 @@ function personName(person: CohortParticipant): string {
         <ol>
           @for (entry of history.value() ?? []; track entry.id) {
             <li>
-              <generic-disclosure
-                [title]="'quizHistory.version' | t: { number: entry.versionNumber }"
-                [summary]="operation(entry.operation)"
-              >
+              <generic-disclosure [title]="title(entry)" [summary]="operation(entry.operation)">
                 <p>{{ actorLine(entry) }}</p>
-                <p>{{ entry.occurredAt | date: 'medium' }}</p>
+                <p>{{ entry.occurredAt | appDateTime }}</p>
                 <p>{{ detail(entry) }}</p>
                 @for (line of pointLines(entry); track $index) {
                   <p class="point-change">{{ line }}</p>
@@ -202,16 +206,20 @@ export class QuizHistoryPageComponent implements OnInit {
     challengeId: this.challengeId(),
     ...this.entryContext,
   }));
-  /** The version number of each content the history knows, to name the one a restore went back to. */
-  private readonly versionOfContent = computed(
-    () =>
-      new Map(
-        (this.history.hasValue() ? (this.history.value() ?? []) : []).map(entry => [
-          entry.contentId,
-          entry.versionNumber,
-        ]),
-      ),
+  /** Opened from the challenge steps: the way back is «Contenido» there, not the quiz's own page. */
+  private readonly fromSteps =
+    this.entryContext.returnTo === 'content' && !!this.entryContext.returnUrl;
+  protected readonly backLabelKey = this.fromSteps
+    ? 'myQuiz.edit.backToChallenge'
+    : QUIZ_RETURNS.editor.labelKey;
+  /** Where the history goes back to: the link above the title and the crumb share it. */
+  protected readonly backUrl = computed(() =>
+    this.fromSteps && this.entryContext.returnUrl
+      ? this.entryContext.returnUrl
+      : quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
   );
+  /** The link needs a tree: as a string, routerLink would read its query as part of the path (404). */
+  protected readonly backTree = computed(() => this.router.parseUrl(this.backUrl()));
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
@@ -221,10 +229,7 @@ export class QuizHistoryPageComponent implements OnInit {
     // the theory area, which has no screen of its own.
     inject(BreadcrumbService).bindParentCrumb(() => {
       this.i18n.lang();
-      return {
-        label: this.i18n.t(QUIZ_RETURNS.editor.labelKey),
-        path: quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
-      };
+      return { label: this.i18n.t(this.backLabelKey), path: this.backUrl() };
     });
   }
 
@@ -274,14 +279,15 @@ export class QuizHistoryPageComponent implements OnInit {
     return this.i18n.t(`quizHistory.operations.${value}`);
   }
 
+  /** The title of the entry: its operation and version, told apart even when the numbers repeat. */
+  title(entry: ChallengeHistoryEntry): string {
+    return entryTitle(entry, this.i18n);
+  }
+
   /** What the entry changed, told in words. */
   detail(entry: ChallengeHistoryEntry): string {
-    const restored = entry.restoredFromContentId;
-    return entryDetail(
-      entry,
-      restored ? this.versionOfContent().get(restored) : undefined,
-      this.i18n,
-    );
+    const history = this.history.hasValue() ? (this.history.value() ?? []) : [];
+    return entryDetail(entry, restoredEntry(entry, history), this.i18n);
   }
 
   restore(entry: ChallengeHistoryEntry): void {
@@ -289,7 +295,7 @@ export class QuizHistoryPageComponent implements OnInit {
     if (!this.canRestore() || this.restoring()) return;
     this.restoring.set(true);
     this.error.set(null);
-    this.catalog.restore(this.challengeId(), entry.contentId).subscribe({
+    this.catalog.restore(this.challengeId(), entry.contentId, entry.id).subscribe({
       next: () => {
         this.restoring.set(false);
         this.history.reload();

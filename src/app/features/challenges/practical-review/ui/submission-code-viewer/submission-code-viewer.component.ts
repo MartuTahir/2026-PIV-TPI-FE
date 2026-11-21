@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -10,7 +11,6 @@ import {
   inject,
   InjectionToken,
   input,
-  linkedSignal,
   model,
   output,
   resource,
@@ -27,24 +27,21 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
-  GenericModal,
   GenericSearchField,
   GenericSegmented,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   CodeCommentDraft,
   CodeReviewView,
-  GradeAdjustments,
-  GradeChange,
   PublishedCodeComment,
-  PublishRequest,
-  Regrade,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   ReviewError,
 } from '../../data-access/code-review.models';
 import {
@@ -52,9 +49,7 @@ import {
   SubmissionDiff,
   SubmissionFile,
 } from '../../data-access/attempt-feedback.models';
-import { ReadFailure, toNumber } from '../../data-access/attempt-feedback.rules';
-import { readGradeDraft } from '../../data-access/grade-adjustment.rules';
-import { GradeAdjustmentFormComponent } from '../grade-adjustment-form/grade-adjustment-form.component';
+import { ReadFailure } from '../../data-access/attempt-feedback.rules';
 import {
   HunkRange,
   PatchRow,
@@ -71,7 +66,11 @@ import {
   plainSpans,
 } from './code-syntax';
 import { HiddenGap, gapRevealed, gapTotal, hiddenGaps } from './hidden-gaps';
-import { fileTree } from './file-tree';
+import { buildAuthoringTree } from '../../../practical-challenges/data-access/authoring-worktree';
+import {
+  AuthoringWorktreeComponent,
+  AuthoringWorktreeStatus,
+} from '../../../practical-challenges/ui/authoring-worktree/authoring-worktree.component';
 
 /** `changes`: the diff against the starting template. `files`: the whole selected file. */
 export type CodeView = 'changes' | 'files';
@@ -106,6 +105,19 @@ export interface ReviewCommentView {
   readonly suggestion: string | null;
   readonly draft: boolean;
   readonly publishedAt: string | null;
+  /** Edit counter of a published comment; 0 for a draft or one never edited. */
+  readonly revision: number;
+  readonly editedAt: string | null;
+  /** Set once the author retracted it: shown muted, with no actions. */
+  readonly retractedAt: string | null;
+  /** Who wrote it; null when the answer does not say (the student's projection). */
+  readonly reviewerId: string | null;
+}
+
+/** Name and photo of a reviewer, once the page has resolved the id. */
+export interface ReviewerProfile {
+  readonly name: string;
+  readonly avatarUrl?: string;
 }
 
 /**
@@ -120,6 +132,8 @@ export interface ComposerState {
   readonly body: string;
   readonly suggesting: boolean;
   readonly suggestion: string;
+  /** Revision of the published comment being edited; null for a new comment or a draft. */
+  readonly expectedRevision: number | null;
 }
 
 /** What one box shows, in order: a hunk band, a code row, a "show more lines" control, a notice. */
@@ -157,7 +171,6 @@ export const CODE_TOKENIZER = new InjectionToken<() => Promise<CodeTokenizer>>('
 });
 
 type BadgeTone = 'success' | 'danger' | 'neutral' | 'primary';
-type StatusIcon = 'plus' | 'close' | 'edit' | 'arrow-right';
 
 const TOTAL_SQUARES = 5;
 let nextViewerId = 0;
@@ -201,13 +214,12 @@ function linesOf(content: string): PatchRow[] {
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    AuthoringWorktreeComponent,
     GenericSearchField,
     GenericSegmented,
+    GenericSkeleton,
     GenericTextarea,
-    GradeAdjustmentFormComponent,
     NgTemplateOutlet,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './submission-code-viewer.component.html',
@@ -233,28 +245,36 @@ export class SubmissionCodeViewerComponent {
   readonly selectedPath = input<string | null>(null);
   readonly languageCode = input<string>();
 
-  /** Teacher mode: "+" on the lines, comment cards, and the review bar. Off for students. */
+  /** Teacher mode: "+" on the lines and comment cards. Off for students. */
   readonly reviewable = input(false);
   /** The review of the attempt: the published rounds and, for a teacher, their own draft. */
   readonly review = input<CodeReviewView | null>(null);
-  /** Latest re-correction of the last published round, if any (teacher only). */
-  readonly regrade = input<Regrade | null>(null);
-  /** The last published round has a suggestion to apply, so there is something to re-grade. */
-  readonly regradeAvailable = input(false);
-  /** The feature is off (the back answers 404): neither the action nor its hint is shown. */
-  readonly regradeHidden = input(false);
-  /** There is no suggestion to apply yet, which is what the hint asks the teacher for. */
-  readonly regradeNeedsSuggestion = input(true);
-  /** The re-corrections are being read; a second request waits for that read. */
-  readonly regradeBusy = input(false);
-  /** The grade in force and its confirmed revisions (teacher only). */
-  readonly gradeAdjustments = input<GradeAdjustments | null>(null);
-  /** There is a published round to attach a grade to. */
-  readonly adjustAvailable = input(false);
-  /** A review request is in flight; the composer and the modal wait for it. */
+  /** Resolved names and photos of the reviewers, by id. */
+  readonly reviewers = input<ReadonlyMap<string, ReviewerProfile>>(new Map());
+  /** A review request is in flight; the composer waits for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
+  /** Id of the signed-in user: only the author of a published comment may edit or retract it. */
+  readonly currentUserId = input<string | null>(null);
+
+  /**
+   * A request from outside to comment a line: opens the composer there once its file is the one
+   * shown in the files view. Each `seq` is handled once.
+   */
+  readonly commentRequest = input<{
+    readonly path: string;
+    readonly line: number;
+    readonly seq: number;
+    /** `compose` opens a composer on the line; `reveal` shows the comment that is already there. */
+    readonly mode: 'compose' | 'reveal';
+  } | null>(null);
+  /** The comment just revealed from a link; it is outlined for a moment. */
+  readonly revealedId = signal<string | null>(null);
+  private revealTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly clearRevealTimerOnDestroy = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.revealTimer),
+  );
 
   readonly selected = output<string>();
   readonly retryChanges = output<void>();
@@ -264,106 +284,50 @@ export class SubmissionCodeViewerComponent {
   /** Save of the composer: a new comment, or the edit of a draft (`commentId` set). */
   readonly commentSave = output<CodeCommentDraft>();
   readonly commentDelete = output<string>();
-  /** Publication of the draft with its optional summary. */
-  readonly reviewPublish = output<PublishRequest>();
-  /** The teacher confirms a grade for an already published review. */
-  readonly gradeAdjust = output<GradeChange>();
-  /** The teacher asks to re-grade the delivery with the suggestions of the last published round. */
-  readonly regradeRequest = output<void>();
+  /** Save of the composer on a published comment, with the revision the author saw. */
+  readonly publishedCommentSave = output<PublishedCommentSave>();
+  /** Confirmed retraction of a published comment of the caller. */
+  readonly publishedCommentRetract = output<PublishedCommentRetract>();
 
   private readonly injector = inject(Injector);
   /** The comment being written, or `null` when no composer is open. */
   readonly composer = signal<ComposerState | null>(null);
   /** First line picked with "+", so shift+click can extend the range from it. */
   private readonly rangeAnchor = signal<LineRef | null>(null);
-  readonly publishOpen = signal(false);
-  readonly publishSummary = signal('');
-  /** The optional grade section, shared by the publish modal and the "adjust the grade" modal. */
-  readonly adjustOpen = signal(false);
-  readonly adjustQuality = signal('');
-  readonly adjustReason = signal('');
-  /** The teacher waives the failed required minimums with the grade. */
-  readonly adjustWaived = signal(false);
   /** Draft comment waiting for the confirmation before it is deleted. */
   readonly pendingDelete = signal<ReviewCommentView | null>(null);
-  /** Action whose request is in flight, so the outcome closes the right surface. */
-  private pending: 'save' | 'publish' | 'adjust' | null = null;
+  /** Published comment waiting for the confirmation before it is retracted. */
+  readonly pendingRetract = signal<ReviewCommentView | null>(null);
+  /** Published comment whose retraction was confirmed last: the failure notice goes in its thread. */
+  private readonly retractingId = signal<string | null>(null);
+  /** Action whose request is in flight, so the outcome closes the composer. */
+  private pending: 'save' | null = null;
 
-  readonly draftCount = computed(() => this.review()?.draft?.comments.length ?? 0);
-  /** Whether the attempt met the required minimums of its plan; null when it has no such fact. */
-  readonly requiredMinimumsMet = computed(
-    () => this.gradeAdjustments()?.requiredMinimumsMet ?? null,
-  );
-  /** The grade in force waived the minimums, so a new grade starts with the waiver checked. */
-  private readonly latestWaived = computed(
-    () => this.gradeAdjustments()?.adjustments[0]?.minimumsWaived ?? false,
-  );
-  readonly gradeDraft = computed(() =>
-    readGradeDraft(
-      this.adjustQuality(),
-      this.adjustReason(),
-      this.adjustWaived() && this.requiredMinimumsMet() === false,
-    ),
-  );
   /**
-   * The teacher asked to confirm a grade that waives the minimums and is shown what it means
-   * before it is sent. Any change to the grade asks again.
+   * The summaries of the published rounds, newest first. They are shown on their own, above the
+   * code, because a round may be published with a summary and no comment on any line.
    */
-  readonly waiverConfirming = linkedSignal({
-    source: () => this.gradeDraft().change,
-    computation: () => false,
-  });
-  /** A grade that was started but is not valid yet: publishing waits for it or for it to be cleared. */
-  private readonly gradeBlocked = computed(
-    () => this.gradeDraft().touched && this.gradeDraft().change === null,
+  readonly roundSummaries = computed(() =>
+    (this.review()?.published ?? []).flatMap(round => {
+      const summary = round.summary?.trim() ?? '';
+      return summary === ''
+        ? []
+        : [{ summary, publishedAt: round.publishedAt, reviewerId: round.reviewerId ?? null }];
+    }),
   );
-  readonly canPublish = computed(
-    () => this.draftCount() > 0 && !this.reviewBusy() && !this.gradeBlocked(),
-  );
-  readonly canAdjust = computed(() => this.gradeDraft().change !== null && !this.reviewBusy());
-  readonly currentQuality = computed(() => toNumber(this.gradeAdjustments()?.currentQuality));
-  readonly regradeQuality = computed(() => {
-    const regrade = this.regrade();
-    return regrade?.status === 'COMPLETED' ? toNumber(regrade.quality) : null;
-  });
-  /** "Grade in force: 80 (revision 2)" once a teacher confirmed one; nothing before. */
-  readonly gradeLine = computed<string | null>(() => {
-    const info = this.gradeAdjustments();
-    const quality = this.currentQuality();
-    if (!info || info.currentRevision < 2 || quality === null) return null;
-    const key = this.latestWaived() ? 'lineWaived' : 'line';
-    return this.i18n.t(`practicalReview.code.review.grade.${key}`, {
-      quality,
-      revision: info.currentRevision,
-    });
-  });
-  readonly regradePending = computed(() => this.regrade()?.status === 'PENDING');
-  readonly canRegrade = computed(
-    () =>
-      this.regradeAvailable() &&
-      !this.reviewBusy() &&
-      !this.regradeBusy() &&
-      !this.regradePending(),
-  );
-  /** What the last re-correction says, in one line for the review bar. */
-  readonly regradeResult = computed<string | null>(() => {
-    const regrade = this.regrade();
-    if (!regrade) return null;
-    switch (regrade.status) {
-      case 'PENDING':
-        return this.i18n.t('practicalReview.code.review.regrade.pending');
-      case 'COMPLETED':
-        return this.regradeCompleted(regrade);
-      case 'NO_COMPILE':
-        return this.i18n.t('practicalReview.code.review.regrade.noCompile');
-      default:
-        return this.i18n.t('practicalReview.code.review.regrade.error');
-    }
-  });
   readonly saveError = computed(() => {
     const error = this.reviewError();
-    return error?.action === 'save' ? error : null;
+    return error?.action === 'save' || error?.action === 'editPublished' ? error : null;
   });
+  /** Notice of a failed retraction: the confirmation is already closed, so the viewer says it. */
+  readonly retractNotice = computed<string | null>(() => {
+    const error = this.reviewError();
+    return error?.action === 'retractPublished' ? this.errorKey(error) : null;
+  });
+  /** Id of the comment whose retraction failed, so its thread shows the notice. */
+  readonly retractFailedId = computed<string | null>(() =>
+    this.retractNotice() === null ? null : this.retractingId(),
+  );
   /** Callout of the composer: any failure that is not a bad body or suggestion. */
   readonly saveNotice = computed<string | null>(() => {
     const error = this.saveError();
@@ -372,39 +336,92 @@ export class SubmissionCodeViewerComponent {
       error.kind === 'validation' && error.fields.every(field => this.isBodyField(field));
     return onFields ? null : this.errorKey(error);
   });
-  readonly publishNotice = computed<string | null>(() => {
-    const error = this.reviewError();
-    return error?.action === 'publish' ? this.errorKey(error) : null;
-  });
-  readonly adjustNotice = computed<string | null>(() => {
-    const error = this.reviewError();
-    return error?.action === 'adjust' && this.adjustOpen() ? this.errorKey(error) : null;
-  });
-  /** Callout of the review bar: deletions, and any save or publish whose surface is closed. */
-  readonly barNotice = computed<string | null>(() => {
-    const error = this.reviewError();
-    if (!error) return null;
-    const surfaceClosed =
-      (error.action === 'save' && this.composer() === null) ||
-      (error.action === 'publish' && !this.publishOpen());
-    const adjustClosed = error.action === 'adjust' && !this.adjustOpen();
-    return error.action === 'delete' || error.action === 'regrade' || surfaceClosed || adjustClosed
-      ? this.errorKey(error)
-      : null;
-  });
 
   /** Comments of the attempt: the draft first, then the published rounds, newest first. */
   private readonly reviewComments = computed<readonly ReviewCommentView[]>(() => {
     const list = this.review();
     if (!list) return [];
-    const draft = (list.draft?.comments ?? []).map(comment => this.viewOf(comment, true, null));
+    const draftReviewer = list.draft?.reviewerId ?? null;
+    const draft = (list.draft?.comments ?? []).map(comment =>
+      this.viewOf(comment, true, null, draftReviewer),
+    );
     const published = list.published.flatMap(round =>
-      round.comments.map(comment => this.viewOf(comment, false, round.publishedAt)),
+      round.comments.map(comment =>
+        this.viewOf(comment, false, round.publishedAt, round.reviewerId ?? null),
+      ),
     );
     return [...draft, ...published];
   });
 
-  /** Settles the save or publish when its request ends: closes the surface, or keeps it on error. */
+  private handledCommentSeq = 0;
+  private readonly openRequestedComment = effect(() => {
+    const request = this.commentRequest();
+    if (!request || this.view() !== 'files') return;
+    const reveal = request.mode === 'reveal';
+    if (!reveal && !this.reviewable()) return;
+    if (reveal && this.review() === null) return;
+    const rows = this.fileRows().get(request.path);
+    if (!rows || rows.length === 0 || this.boxes()[0]?.path !== request.path) return;
+    if (request.seq <= this.handledCommentSeq) return;
+    untracked(() => {
+      this.handledCommentSeq = request.seq;
+      const line = Math.min(Math.max(request.line, 1), rows.length);
+      if (reveal) {
+        this.reveal(request.path, line);
+        return;
+      }
+      this.rangeAnchor.set({ path: request.path, line });
+      this.openNew(request.path, line, line);
+      afterNextRender(
+        () =>
+          Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-new-line]'))
+            .find(
+              element =>
+                element.dataset['file'] === request.path &&
+                element.dataset['newLine'] === String(line),
+            )
+            ?.scrollIntoView?.({ block: 'center' }),
+        { injector: this.injector },
+      );
+    });
+  });
+
+  /**
+   * Shows the comment of a link: scrolls to the one whose range holds the line (the exact start
+   * line first), focuses it and outlines it for a moment. With no comment there, it scrolls to the
+   * line. It never opens the composer.
+   */
+  private reveal(path: string, line: number): void {
+    const inFile = this.reviewComments().filter(
+      comment => comment.path === path && comment.startLine <= line && line <= comment.endLine,
+    );
+    const found = inFile.find(comment => comment.startLine === line) ?? inFile[0];
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const target = found
+          ? Array.from(root.querySelectorAll<HTMLElement>('[data-comment-id]')).find(
+              element => element.dataset['commentId'] === found.commentId,
+            )
+          : Array.from(root.querySelectorAll<HTMLElement>('[data-new-line]')).find(
+              element =>
+                element.dataset['file'] === path && element.dataset['newLine'] === String(line),
+            );
+        target?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+        if (!found || !target) return;
+        target.focus?.({ preventScroll: true });
+        clearTimeout(this.revealTimer);
+        this.revealedId.set(found.commentId);
+        this.revealTimer = setTimeout(() => this.revealedId.set(null), 2000);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Settles the save when its request ends: closes the composer, or keeps it on error. */
   private readonly settle = effect(() => {
     const busy = this.reviewBusy();
     const error = this.reviewError();
@@ -412,10 +429,8 @@ export class SubmissionCodeViewerComponent {
       const action = this.pending;
       if (busy || action === null) return;
       this.pending = null;
-      // The grade is asked after the review is published: if only that part failed, the review is
-      // out and its modal closes, while the grade stays typed for a retry from "Ajustar nota".
-      if (error === null || (action === 'publish' && error.action === 'adjust')) {
-        this.finishPending(action, error === null);
+      if (error === null) {
+        this.closeComposer();
       }
     });
   });
@@ -528,13 +543,33 @@ export class SubmissionCodeViewerComponent {
   );
 
   /** The tree lists the files of the view that match the filter, whichever one is selected. */
-  readonly treeRows = computed(() =>
-    fileTree(
-      (this.view() === 'changes' ? this.changeBoxes() : this.fileBoxes())
-        .filter(box => this.matches(box.path))
-        .map(box => ({ path: box.path, status: box.status })),
-    ),
+  /** Files of the view that match the filter, with their change status. */
+  readonly treePaths = computed(() =>
+    (this.view() === 'changes' ? this.changeBoxes() : this.fileBoxes())
+      .filter(box => this.matches(box.path))
+      .map(box => ({ path: box.path, status: box.status })),
   );
+
+  /** Same nested worktree the challenge editor shows. */
+  readonly worktree = computed(() =>
+    buildAuthoringTree(this.treePaths().map(file => ({ path: file.path, content: '' }))),
+  );
+
+  /**
+   * Statuses of the tree rows. The worktree only knows new, modified and deleted, so a RENAMED
+   * file reads as "modified" in the tree; the header of its code box still says it was renamed.
+   */
+  readonly worktreeStatuses = computed<AuthoringWorktreeStatus[]>(() =>
+    this.treePaths().flatMap(file => {
+      if (!file.status) return [];
+      const kind =
+        file.status === 'ADDED' ? 'new' : file.status === 'REMOVED' ? 'deleted' : 'modified';
+      return [{ path: file.path, kind }];
+    }),
+  );
+
+  readonly treeTheme: 'vs-dark' | 'vs-light' =
+    document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light';
 
   readonly hasFiles = computed(() =>
     this.view() === 'changes' ? this.changeBoxes().length > 0 : this.fileBoxes().length > 0,
@@ -712,6 +747,7 @@ export class SubmissionCodeViewerComponent {
     comment: PublishedCodeComment,
     draft: boolean,
     publishedAt: string | null,
+    reviewerId: string | null,
   ): ReviewCommentView {
     return {
       commentId: comment.commentId,
@@ -722,6 +758,10 @@ export class SubmissionCodeViewerComponent {
       suggestion: comment.suggestion,
       draft,
       publishedAt,
+      revision: comment.revision ?? 0,
+      editedAt: comment.editedAt ?? null,
+      retractedAt: comment.retractedAt ?? null,
+      reviewerId,
     };
   }
 
@@ -787,6 +827,7 @@ export class SubmissionCodeViewerComponent {
         body: '',
         suggesting: false,
         suggestion: '',
+        expectedRevision: null,
       });
     }
     this.focusComposer();
@@ -812,6 +853,7 @@ export class SubmissionCodeViewerComponent {
         body: comment.body,
         suggesting: comment.suggestion !== null,
         suggestion: comment.suggestion ?? '',
+        expectedRevision: comment.draft ? null : comment.revision,
       });
     }
     this.focusComposer();
@@ -844,6 +886,39 @@ export class SubmissionCodeViewerComponent {
     this.pendingDelete.set(null);
   }
 
+  /** A published comment is edited or retracted only by its author, and only while it stands. */
+  canManage(comment: ReviewCommentView): boolean {
+    const me = this.currentUserId();
+    return (
+      this.reviewable() &&
+      !comment.draft &&
+      comment.retractedAt === null &&
+      me !== null &&
+      comment.reviewerId === me
+    );
+  }
+
+  /** Asks first: a published comment is retracted only after the confirmation. */
+  askRetract(comment: ReviewCommentView): void {
+    this.retractingId.set(null);
+    this.pendingRetract.set(comment);
+  }
+
+  confirmRetract(): void {
+    const comment = this.pendingRetract();
+    this.pendingRetract.set(null);
+    if (!comment) return;
+    this.retractingId.set(comment.commentId);
+    this.publishedCommentRetract.emit({
+      commentId: comment.commentId,
+      expectedRevision: comment.revision,
+    });
+  }
+
+  cancelRetract(): void {
+    this.pendingRetract.set(null);
+  }
+
   isEditing(commentId: string): boolean {
     return this.composer()?.commentId === commentId;
   }
@@ -870,6 +945,19 @@ export class SubmissionCodeViewerComponent {
     const current = this.composer();
     if (!current || !this.hasText(current) || this.reviewBusy()) return;
     this.pending = 'save';
+    if (current.expectedRevision !== null && current.commentId !== null) {
+      this.publishedCommentSave.emit({
+        commentId: current.commentId,
+        expectedRevision: current.expectedRevision,
+        values: {
+          startLine: current.startLine,
+          endLine: current.endLine,
+          body: current.body.trim(),
+          suggestion: current.suggesting ? current.suggestion : null,
+        },
+      });
+      return;
+    }
     this.commentSave.emit({
       commentId: current.commentId,
       path: current.path,
@@ -878,64 +966,6 @@ export class SubmissionCodeViewerComponent {
       body: current.body.trim(),
       suggestion: current.suggesting ? current.suggestion : null,
     });
-  }
-
-  openPublish(): void {
-    if (!this.canPublish()) return;
-    this.prefillWaiver();
-    this.publishOpen.set(true);
-  }
-
-  /** Cancel of the modal: the summary typed so far is kept. */
-  cancelPublish(): void {
-    this.publishOpen.set(false);
-  }
-
-  confirmPublish(): void {
-    if (!this.canPublish() || this.askWaiver()) return;
-    this.pending = 'publish';
-    const summary = this.publishSummary().trim();
-    this.reviewPublish.emit({
-      summary: summary === '' ? null : summary,
-      adjustment: this.gradeDraft().change,
-    });
-  }
-
-  openAdjust(): void {
-    if (!this.adjustAvailable() || this.reviewBusy()) return;
-    this.prefillWaiver();
-    this.adjustOpen.set(true);
-  }
-
-  /** Cancel of the modal: what was typed is kept. */
-  cancelAdjust(): void {
-    this.adjustOpen.set(false);
-  }
-
-  confirmAdjust(): void {
-    const change = this.gradeDraft().change;
-    if (!change || this.reviewBusy() || this.askWaiver()) return;
-    this.pending = 'adjust';
-    this.gradeAdjust.emit(change);
-  }
-
-  /**
-   * A grade that waives the minimums is sent on the second click: the first one shows what the
-   * waiver does. Answers whether the request must wait for that confirmation.
-   */
-  private askWaiver(): boolean {
-    if (this.gradeDraft().change?.minimumsWaived !== true || this.waiverConfirming()) return false;
-    this.waiverConfirming.set(true);
-    return true;
-  }
-
-  /** A new grade starts like the one in force: waived when it waived the minimums. */
-  private prefillWaiver(): void {
-    if (!this.gradeDraft().touched) this.adjustWaived.set(this.latestWaived());
-  }
-
-  setPublishSummary(summary: string): void {
-    this.publishSummary.set(summary);
   }
 
   composerTitle(composer: ComposerState): string {
@@ -960,8 +990,16 @@ export class SubmissionCodeViewerComponent {
     return this.hasText(composer) && !this.reviewBusy();
   }
 
-  reviewerName(): string {
-    return this.i18n.t('practicalReview.code.review.reviewer');
+  /** The reviewer's name once resolved; "Teacher" while unknown or for the student's projection. */
+  reviewerName(reviewerId: string | null): string {
+    return (
+      (reviewerId ? this.reviewers().get(reviewerId)?.name : undefined) ??
+      this.i18n.t('practicalReview.code.review.reviewer')
+    );
+  }
+
+  reviewerAvatar(reviewerId: string | null): string | undefined {
+    return reviewerId ? this.reviewers().get(reviewerId)?.avatarUrl : undefined;
   }
 
   publishedLabel(publishedAt: string | null): string {
@@ -984,32 +1022,6 @@ export class SubmissionCodeViewerComponent {
     return this.i18n.t('practicalReview.code.review.commentLine', { line });
   }
 
-  /** "Grade with the suggestions: 72.5 / 100 · Not passed"; the verdict only when it is known. */
-  private regradeCompleted(regrade: Regrade): string {
-    const quality = toNumber(regrade.quality);
-    const verdict =
-      regrade.verdict === 'PASSED'
-        ? 'passed'
-        : regrade.verdict === 'NOT_PASSED' || regrade.verdict === 'FAILED'
-          ? 'notPassed'
-          : null;
-    const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
-      quality: quality === null ? '—' : this.regional.number(quality, '1.0-2'),
-    });
-    return verdict === null
-      ? base
-      : `${base} · ${this.i18n.t(`practicalReview.code.review.regrade.verdict.${verdict}`)}`;
-  }
-
-  pendingLabel(count: number): string {
-    return this.i18n.t(
-      count === 1
-        ? 'practicalReview.code.review.pendingOne'
-        : 'practicalReview.code.review.pendingMany',
-      { count },
-    );
-  }
-
   private hasText(composer: { readonly body: string }): boolean {
     return composer.body.trim() !== '';
   }
@@ -1018,45 +1030,15 @@ export class SubmissionCodeViewerComponent {
     return field === 'body' || field === 'suggestion';
   }
 
-  /** Translation of a failed review request, by its kind and, for a conflict, its action. */
+  /** Translation of a failed save request, by its kind. */
   private errorKey(error: ReviewError): string {
-    if (
-      error.action === 'adjust' &&
-      ['validation', 'conflict', 'manualGrading', 'serviceDown', 'failed'].includes(error.kind)
-    ) {
-      return `practicalReview.code.review.errors.adjust.${error.kind}`;
-    }
-    if (
-      error.action === 'regrade' &&
-      ['conflict', 'notFound', 'validation', 'serviceDown'].includes(error.kind)
-    ) {
-      return `practicalReview.code.review.errors.regrade.${error.kind}`;
+    if (error.kind === 'conflict' && error.action !== 'save') {
+      return 'practicalReview.code.review.errors.conflictPublished';
     }
     if (error.kind === 'conflict') {
-      return error.action === 'publish'
-        ? 'practicalReview.code.review.errors.conflictPublish'
-        : 'practicalReview.code.review.errors.conflictSave';
+      return 'practicalReview.code.review.errors.conflictSave';
     }
     return `practicalReview.code.review.errors.${error.kind}`;
-  }
-
-  /** Runs when a request ends: closes its surface, or keeps it open on error. */
-  private finishPending(action: 'save' | 'publish' | 'adjust', clearGrade: boolean): void {
-    if (action === 'save') {
-      this.closeComposer();
-      return;
-    }
-    if (action === 'publish') {
-      this.publishOpen.set(false);
-      this.publishSummary.set('');
-    } else {
-      this.adjustOpen.set(false);
-    }
-    if (clearGrade) {
-      this.adjustQuality.set('');
-      this.adjustReason.set('');
-      this.adjustWaived.set(false);
-    }
   }
 
   private focusComposer(): void {
@@ -1109,8 +1091,13 @@ export class SubmissionCodeViewerComponent {
     this.setFolded(path, !this.isFolded(path));
   }
 
-  /** Tree click: selects the file in the files view, scrolls to its box in the changes view. */
+  /**
+   * Tree click: selects the file in the files view, scrolls to its box in the changes view. The
+   * tree also reports folders (a click that folds or unfolds one, a segment of a compressed chain
+   * such as `src/main`): those are not files of the view and change nothing.
+   */
   jump(path: string): void {
+    if (!this.treePaths().some(file => file.path === path)) return;
     this.activePath.set(path);
     if (this.view() === 'files') {
       this.selected.emit(path);
@@ -1145,20 +1132,6 @@ export class SubmissionCodeViewerComponent {
         return 'primary';
       default:
         return 'neutral';
-    }
-  }
-
-  /** Icon of a file's change status in the tree; the text next to it says the same. */
-  iconOf(status: DiffFileStatus): StatusIcon {
-    switch (status) {
-      case 'ADDED':
-        return 'plus';
-      case 'REMOVED':
-        return 'close';
-      case 'RENAMED':
-        return 'arrow-right';
-      default:
-        return 'edit';
     }
   }
 

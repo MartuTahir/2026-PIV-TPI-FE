@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericDropdown,
@@ -14,6 +15,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   PoolBadge,
@@ -43,6 +45,7 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
   imports: [
     NgTemplateOutlet,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericDropdown,
@@ -56,6 +59,7 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
 })
 export class TeacherCatalogTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly challenges = input.required<readonly Challenge[]>();
   readonly selectedChallengeId = input<string | null>(null);
@@ -73,19 +77,19 @@ export class TeacherCatalogTableComponent {
   /** Pool rows per challenge id, base included; a challenge with no entry shows no pool badge. */
   readonly variantCounts = input<ReadonlyMap<string, number>>(new Map<string, number>());
 
+  /** Reveals the challenge in the catalog's detail drawer. */
   readonly selectChallenge = output<Challenge>();
   readonly preview = output<Challenge>();
   readonly openHistory = output<Challenge>();
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
+  /** Opens the authoring form to edit the challenge. */
   readonly edit = output<Challenge>();
   /** Opens the composer of the challenge's quiz to edit its questions. */
   readonly editQuestions = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
-  /** Opens the student attempts view for the challenge. */
-  readonly viewStudentAttempts = output<Challenge>();
   /** Shares the challenge in the professors' marketplace (G09-HU46). */
   readonly share = output<Challenge>();
   /** Withdraws the challenge from the professors' marketplace. */
@@ -94,6 +98,8 @@ export class TeacherCatalogTableComponent {
   readonly sharingBusyId = input<string | null>(null);
   /** Challenge being published in Motor; its action stays visible but cannot be repeated. */
   readonly publishingChallengeId = input<string | null>(null);
+  /** Challenge whose archive request is in flight; its row answers everything as disabled. */
+  readonly archivingChallengeId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -129,6 +135,11 @@ export class TeacherCatalogTableComponent {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
+  /** Edit opens the authoring form; an archived challenge keeps its definition closed. */
+  canEdit(item: Challenge): boolean {
+    return this.canManage(item) && item.status !== 'ARCHIVED';
+  }
+
   /** Pool badge of a row, or null when the challenge is not a pool or its size is unknown. */
   poolBadge(item: Challenge): PoolBadge | null {
     return poolBadgeOf(this.variantCounts().get(item.id));
@@ -139,17 +150,26 @@ export class TeacherCatalogTableComponent {
     return this.canViewTracking() && item.status !== 'DRAFT';
   }
 
+  /**
+   * A status PATCH for the challenge is in flight (archiving or publishing): the whole row
+   * answers as disabled, so a second status operation can never race the first one.
+   */
+  rowInFlight(item: Challenge): boolean {
+    return this.archivingChallengeId() === item.id || this.publishingChallengeId() === item.id;
+  }
+
   rowActionsFor(item: Challenge): GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);
-    const editable = manage && item.status !== 'ARCHIVED';
+    const editable = this.canEdit(item);
     const actions: GenericMenuItem[] = [
-      { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
       { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
-      { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
     ];
+    // The tracking drawer is the single entry to the attempts of a challenge; a draft has none.
+    if (this.canTrack(item)) {
+      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
+    }
     if (editable) {
-      actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
       if (offersQuizEdit(item, manage)) {
         // Only an archived challenge closes its questions, and an archived one never gets here.
         actions.push({ id: 'editQuestions', label: this.i18n.t('teacherCatalog.editQuestions') });
@@ -176,24 +196,18 @@ export class TeacherCatalogTableComponent {
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
-    if (this.canTrack(item)) {
-      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
-    }
     if (editable) {
       actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
 
-    return actions;
+    // The row is mid-flight while its archive request runs: nothing else may act on it.
+    return this.archivingChallengeId() === item.id
+      ? actions.map(action => ({ ...action, disabled: true }))
+      : actions;
   }
 
   onActionSelect(item: Challenge, actionId: string): void {
     switch (actionId) {
-      case 'studentAttempts':
-        this.viewStudentAttempts.emit(item);
-        break;
-      case 'details':
-        this.selectChallenge.emit(item);
-        break;
       case 'preview':
         this.preview.emit(item);
         break;
@@ -214,9 +228,6 @@ export class TeacherCatalogTableComponent {
         break;
       case 'unshare':
         this.unshare.emit(item);
-        break;
-      case 'edit':
-        this.edit.emit(item);
         break;
       case 'editQuestions':
         this.editQuestions.emit(item);
@@ -256,8 +267,8 @@ export class TeacherCatalogTableComponent {
     return item.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore;
   }
 
-  formatDate(value: string): string {
+  dateTimeLabel(value: string): string {
     const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
-    return formatChallengeDate(value, unavailable, unavailable, this.i18n.lang());
+    return formatChallengeDate(value, unavailable, unavailable, this.regionalFormat);
   }
 }

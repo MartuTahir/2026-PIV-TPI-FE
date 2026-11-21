@@ -71,6 +71,7 @@ export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' 
       | 'closureReason'
       | 'late'
       | 'variantId'
+      | 'challengeId'
     >
   >;
 
@@ -83,6 +84,12 @@ export interface TrackingSnapshot {
   roster: RosterStudent[];
   /** The official roster failed, so names are unavailable but attempts remain valid. */
   rosterUnavailable: boolean;
+  /**
+   * Full name of each student of the cohort by user id, from the participants list. The roster is
+   * keyed by legajo, which enrollments often lack (email-only imports), so this is the primary source.
+   * Empty when the list failed or the professor may not read it.
+   */
+  names: ReadonlyMap<string, string>;
   /**
    * Pool rows of the tracked base, read only when an attempt ran on a variant. Null when no
    * attempt needs it or the pool could not be read: the variant is then named by its id.
@@ -169,7 +176,7 @@ export function isDelivered(attempt: {
   );
 }
 
-export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
+export function canAnnulAttempt(attempt: { status: string } | null): boolean {
   return (
     !!attempt &&
     ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(
@@ -213,7 +220,8 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
     const enrollment = students.get(studentId);
     const studentNumber = enrollment?.studentNumber ?? null;
     const student = studentNumber ? roster.get(studentNumber) : undefined;
-    const name = [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim();
+    const rosterName = [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim();
+    const name = snapshot.names.get(studentId) ?? rosterName;
     return {
       studentId,
       name: name || null,

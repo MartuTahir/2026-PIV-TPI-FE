@@ -59,6 +59,14 @@ describe('AttendanceStartPageComponent', () => {
         },
       ],
     }).compileComponents();
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',
@@ -170,5 +178,29 @@ describe('AttendanceStartPageComponent', () => {
       'qr',
       'today-qr',
     ]);
+  });
+
+  it('opens an exit QR class on its own page', () => {
+    buttonWithText('Iniciar clase con QR de salida').click();
+    fixture.detectChanges();
+
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR_EXIT' });
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-1',
+      'attendance',
+      'exit',
+      'new-class',
+    ]);
+  });
+
+  it('only offers to continue an exit class of the same kind', () => {
+    existing = [attendanceClass('today-qr', 'QR')];
+
+    buttonWithText('Iniciar clase con QR de salida').click();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).not.toContain('Ya hay una clase hoy');
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR_EXIT' });
   });
 });

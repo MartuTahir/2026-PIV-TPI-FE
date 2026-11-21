@@ -1,27 +1,5 @@
+﻿/* domain | calls | p50 | p95 */
 :host {
-  display: block;
-}
-
-.section-title {
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  color: var(--tpi-text);
-  margin: 0 0 var(--space-4) 0;
-}
-
-.charts {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-5);
-  margin-bottom: var(--space-5);
-}
-
-@media (width >= 48rem) {
-  .charts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.charts > * {
-  min-width: 0;
+  --cols: minmax(10rem, 1.6fr) minmax(4.5rem, 0.7fr) minmax(6rem, 1fr) minmax(6rem, 1fr);
+  --min-width: 28rem;
 }

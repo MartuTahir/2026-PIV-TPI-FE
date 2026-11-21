@@ -14,8 +14,10 @@ import {
 
 import * as THREE from 'three';
 
-import type { MentorLook } from '../../domain/npc/mentor-look';
-import { DEFAULT_MENTOR_LOOK, mentorAvatarConfig } from '../../domain/npc/mentor-look';
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+
+import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 import type { Biome } from '../../domain/world-gen/world-types';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
@@ -28,7 +30,7 @@ import { AvatarModularService } from '../../engine/avatar-modular.service';
 })
 export class NpcPortraitComponent {
   readonly character = input<NpcCharacter | null>(null);
-  readonly look = input<MentorLook | null>(null);
+  readonly avatarConfig = input<AvatarModularConfig | null>(null);
   readonly fallbackEmoji = input('🧙');
   readonly biome = input<Biome | null>(null);
 
@@ -48,10 +50,6 @@ export class NpcPortraitComponent {
 
   protected readonly isLibrarian = computed(() => this.character()?.kind === 'adventurer');
 
-  protected readonly mentorLook = computed<MentorLook>(() => {
-    return this.look() ?? DEFAULT_MENTOR_LOOK;
-  });
-
   constructor() {
     afterNextRender(() => {
       // `character` does not change while this component is alive: the dialogue recreates the
@@ -61,12 +59,12 @@ export class NpcPortraitComponent {
       }
     });
 
-    // Reactive update if look or biome changes while portrait is alive
+    // Reactive update if avatarConfig or biome changes while portrait is alive
     effect(() => {
-      const look = this.mentorLook();
       const biome = this.biome();
+      void this.avatarConfig();
       if (this.renderer && !this.destroyed && this.isLibrarian()) {
-        void this.renderHead(look, biome);
+        void this.renderHead(biome);
       }
     });
 
@@ -108,16 +106,17 @@ export class NpcPortraitComponent {
     sun.position.set(-1.5, 3, 2.5);
     this.scene.add(sun);
 
-    void this.renderHead(this.mentorLook(), this.biome());
+    void this.renderHead(this.biome());
   }
 
-  private async renderHead(look: MentorLook, biome: Biome | null): Promise<void> {
+  private async renderHead(biome: Biome | null): Promise<void> {
     const token = ++this.renderToken;
     if (!this.avatars || this.destroyed || !this.renderer) return;
 
     let group: THREE.Group;
     try {
-      group = (await this.avatars.buildAvatar(mentorAvatarConfig(look, biome ?? undefined))).group;
+      const cfg = this.avatarConfig() ?? mentorAvatarConfig(biome ?? undefined);
+      group = (await this.avatars.buildAvatar(cfg)).group;
     } catch {
       this.webgl.set(false);
       return;
@@ -175,8 +174,7 @@ export class NpcPortraitComponent {
       this.guide = null;
     }
     if (this.renderer) {
-      this.renderer.forceContextLoss();
-      this.renderer.dispose();
+      releaseRenderer(this.renderer);
       this.renderer = null;
     }
   }

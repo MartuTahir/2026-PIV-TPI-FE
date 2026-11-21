@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { GenericButton, GenericDropdown } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
 import {
@@ -38,9 +40,13 @@ describe('AuctionActionsComponent', () => {
   ): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [AuctionActionsComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
-    const base = toAuctionCardView(TestBed.inject(I18nPort), { ...AUCTION, ...auction });
+    const base = toAuctionCardView(
+      TestBed.inject(I18nPort),
+      TestBed.inject(RegionalFormatService),
+      { ...AUCTION, ...auction },
+    );
     fixture = TestBed.createComponent(AuctionActionsComponent);
     fixture.componentRef.setInput('auction', { ...base, ...view });
     fixture.componentRef.setInput('detailLink', ['/marketplace/manage/C1/auctions', base.id]);

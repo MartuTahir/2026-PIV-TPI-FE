@@ -1,0 +1,759 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, take } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericDrawer,
+  GenericProgress,
+  GenericSpinner,
+  GenericStatusIcon,
+  GenericStatusTone,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
+import { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import {
+  COURSE_IMPORT_GIT_LINK_COURSE,
+  COURSE_IMPORT_GIT_LINK_PROFESSOR,
+  CourseImportElementState,
+  CourseImportElementStatus,
+  CourseImportOrchestrator,
+  CourseImportRunState,
+} from '../../data-access/course-import/course-import.orchestrator';
+import {
+  buildCourseImportRequest,
+  documentOfPayload,
+} from '../../data-access/course-import/course-import.mapper';
+import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
+
+/** Groups the report is split into, in the order they are shown. */
+type ElementGroupKey = 'course' | 'github' | 'roadmap' | 'challenges';
+
+const GROUP_ORDER: readonly ElementGroupKey[] = ['course', 'github', 'roadmap', 'challenges'];
+
+const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
+  course: 'course',
+  material: 'course',
+  quiz: 'course',
+  github: 'github',
+  'roadmap-sync': 'roadmap',
+  'roadmap-node': 'roadmap',
+  challenge: 'challenges',
+  'theory-item': 'challenges',
+  'theory-content': 'challenges',
+  practical: 'challenges',
+  publish: 'challenges',
+};
+
+/**
+ * Kinds the summary counts, one row each: a challenge is one element, however many questions and
+ * steps it has. The other steps are listed in the report, not counted.
+ */
+const SUMMARY_KINDS: readonly CourseImportElementKind[] = [
+  'challenge',
+  'roadmap-node',
+  'github',
+  'material',
+  'quiz',
+];
+
+/** Statuses that are settled: nothing more will happen to the element in this run. */
+const SETTLED: ReadonlySet<CourseImportElementStatus> = new Set([
+  'done',
+  'pending',
+  'blocked',
+  'failed',
+]);
+
+const STATUS_TONE: Readonly<Record<CourseImportElementStatus, GenericStatusTone | 'neutral'>> = {
+  waiting: 'neutral',
+  running: 'info',
+  done: 'success',
+  pending: 'warning',
+  blocked: 'neutral',
+  failed: 'danger',
+};
+
+/** Suggested action per kind of element, as keys under `courses.import.run.actions`. */
+type ActionKey =
+  | 'practical'
+  | 'practicalInvalid'
+  | 'github'
+  | 'githubRateLimited'
+  | 'roadmap'
+  | 'blocked'
+  | 'courseGit'
+  | 'professorGit'
+  | 'retry';
+
+/** Code of a GitHub material that GitHub kept limiting after the retries: another run may work. */
+const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
+
+/** Code of a practical whose course has no GitHub organization linked: the professor links it. */
+const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
+
+/**
+ * Section of the course settings that holds the GitHub link. The settings screen opens it from the
+ * fragment of the address.
+ */
+const COURSE_SETTINGS_INTEGRATIONS_FRAGMENT = 'integrations';
+
+/**
+ * Query param the link to the course carries after an import: the course page then reviews the life
+ * recovery jobs the roadmap queued for the new course, wherever the import was started.
+ */
+export const COURSE_IMPORT_RECOVERY_REVIEW_PARAM = 'recoveryReview';
+
+/**
+ * Pending codes of a practical the teacher finishes in its editor: complete or save the template,
+ * link material, see why the repository failed, or publish it once it is ready.
+ */
+const PRACTICAL_EDITOR_CODES: ReadonlySet<string> = new Set([
+  'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+  'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+  'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+  'COURSE_IMPORT_PUBLISH_REFUSED',
+  'COURSE_IMPORT_PRACTICAL_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+]);
+
+/** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
+const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
+
+/** Codes of the elements that wait for GitHub to be linked, shown in their own pending group. */
+const GIT_MISSING_CODES: ReadonlySet<string> = new Set([
+  COURSE_GIT_MISSING_CODE,
+  PROFESSOR_GIT_MISSING_CODE,
+]);
+
+/** One element of the report, with its texts already resolved. */
+interface ElementView {
+  readonly stepKey: string;
+  readonly kindLabel: string;
+  /** The title the document gives the element; empty when it has none. */
+  readonly title: string;
+  /** The document ref of the element, shown as secondary text. */
+  readonly ref: string;
+  readonly status: CourseImportElementStatus;
+  readonly statusLabel: string;
+  readonly tone: GenericStatusTone | 'neutral';
+  readonly code: string;
+  readonly message: string;
+  /** Untranslated backend detail, shown as plain text under the message; empty when none. */
+  readonly detail: string;
+  readonly action: string;
+  /** Link to the screen where the blocker is fixed; absent when the element has none. */
+  readonly link?: {
+    readonly commands: unknown[];
+    readonly queryParams?: Record<string, string>;
+    readonly fragment?: string;
+    readonly label: string;
+  };
+}
+
+interface ElementGroupView {
+  readonly key: ElementGroupKey;
+  readonly label: string;
+  readonly items: readonly ElementView[];
+  readonly doneCount: number;
+}
+
+interface PendingFileView {
+  readonly key: string;
+  readonly heading: string;
+  readonly files: readonly { readonly name: string; readonly description: string }[];
+}
+
+/** i18n prefix of every text of the run. */
+const RUN_KEYS = 'courses.import.run';
+
+/**
+ * Runs the import of a whole course from one document, or resumes an open one, and reports it.
+ *
+ * It is a drawer that the host mounts when the import starts and removes when it closes. While it
+ * runs, the page must stay open: a `beforeunload` guard is registered and closing asks for
+ * confirmation, since closing stops the run and the import stays incomplete until it is resumed.
+ * The report lists every element with its title from the document, its ref and a suggested action,
+ * and the pending work of the document (files, practicals, roadmap placements). The
+ * text never says the course is complete while anything is pending.
+ */
+@Component({
+  selector: 'app-course-import-run',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericDrawer,
+    GenericProgress,
+    GenericSpinner,
+    GenericStatusIcon,
+    GenericTitle,
+    OverlayFocusDirective,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './course-import-run.component.html',
+  styleUrl: './course-import-run.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseImportRunComponent implements OnInit {
+  private readonly orchestrator = inject(CourseImportOrchestrator);
+  private readonly api = inject(CourseImportApi);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+
+  /** The document and the reviewed form to create a new course from. */
+  readonly submission = input<CourseImportSubmission | null>(null);
+  /** The import to continue, when the run is a resume of an open import. */
+  readonly resumeImportId = input<string | null>(null);
+
+  /** Emits once the run reaches its last state (completed, incomplete or interrupted). */
+  readonly finished = output<CourseImportRunState>();
+  /** Emits when the drawer is closed by the user. */
+  readonly closed = output<void>();
+
+  readonly open = signal(true);
+  readonly leaveConfirmOpen = signal(false);
+  readonly state = signal<CourseImportRunState>({ importId: '', phase: 'idle', elements: [] });
+  /** The document of the import: from the submission, or read back when resuming. */
+  private readonly document = signal<CourseImportDocument | null>(null);
+  readonly documentError = signal(false);
+
+  private importId = '';
+  private runSubscription: { unsubscribe(): void } | null = null;
+
+  readonly phase = computed(() => this.state().phase);
+  readonly running = computed(() => this.phase() === 'running');
+  readonly elements = computed(() => this.state().elements);
+  readonly total = computed(() => this.elements().length);
+  readonly settledCount = computed(
+    () => this.elements().filter(element => SETTLED.has(element.status)).length,
+  );
+  readonly doneCount = computed(
+    () => this.elements().filter(element => element.status === 'done').length,
+  );
+  readonly cohortId = computed(() => this.state().cohortId ?? '');
+  /** The course opens its life recovery review: the roadmap may have queued jobs for it. */
+  readonly courseLinkParams: Readonly<Record<string, string>> = {
+    [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: '1',
+  };
+
+  /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
+  readonly gitPause = computed<'course' | 'professor' | null>(() => {
+    const state = this.state();
+    if (state.phase !== 'interrupted') return null;
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_COURSE) return 'course';
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_PROFESSOR) return 'professor';
+    return null;
+  });
+  readonly gitPauseOpen = signal(false);
+
+  /** Where and how to link it, in the words of the confirmation. */
+  readonly gitPauseMessage = computed(() => {
+    this.i18n.lang();
+    const pause = this.gitPause();
+    return pause ? this.i18n.t(`${RUN_KEYS}.gitPause.${pause}`) : '';
+  });
+
+  private readonly openGitPause = effect(() => {
+    if (this.gitPause()) untracked(() => this.gitPauseOpen.set(true));
+  });
+
+  /** Progress text, also the polite live announcement while the run goes on. */
+  readonly progressText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${RUN_KEYS}.progressText`, {
+      settled: this.settledCount(),
+      total: this.total(),
+    });
+  });
+
+  /** The publish steps of the practical challenges: the ones that wait for a repository. */
+  private readonly practicalPublishes = computed(() => {
+    const practicalRefs = new Set(
+      this.elements()
+        .filter(element => element.kind === 'practical')
+        .map(element => element.ref),
+    );
+    return this.elements().filter(
+      element => element.kind === 'publish' && practicalRefs.has(element.ref),
+    );
+  });
+
+  /** Practical publications waiting right now for their repository to be ready. */
+  readonly waitingPracticals = computed(
+    () => this.practicalPublishes().filter(element => element.status === 'running').length,
+  );
+  readonly practicalsTotal = computed(() => this.practicalPublishes().length);
+  /**
+   * Practicals counted as ready: their repository is READY, whatever the publication outcome. The
+   * outcome of each publication is reported on its element, not in this count.
+   */
+  readonly practicalsReady = computed(
+    () =>
+      this.practicalPublishes().filter(
+        element => element.provisioned === true || element.status === 'done',
+      ).length,
+  );
+
+  /** The notice is visible only while at least one practical publication is waiting. */
+  readonly showPracticalWait = computed(() => this.running() && this.waitingPracticals() > 0);
+
+  /**
+   * Percent of the import's steps already resolved, practical publications included, so it reaches
+   * 100 only when the last step is. There is no percent from the backend: it is computed from the
+   * steps, and while the run goes on it never rounds up to 100.
+   */
+  readonly progressPercent = computed(() => {
+    const total = this.total();
+    if (total === 0) return 0;
+    const percent = Math.round((this.settledCount() / total) * 100);
+    return this.running() ? Math.min(percent, 99) : percent;
+  });
+
+  readonly practicalWaitText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${RUN_KEYS}.practicalWait.count`, {
+      ready: this.practicalsReady(),
+      total: this.practicalsTotal(),
+    });
+  });
+
+  /** What leaving asks: the common warning, or the one about practicals still being prepared. */
+  readonly leaveMessage = computed(() => {
+    this.i18n.lang();
+    const waiting = this.waitingPracticals();
+    return waiting > 0
+      ? this.i18n.t(`${RUN_KEYS}.leavePracticalsMessage`, { count: waiting })
+      : this.i18n.t(`${RUN_KEYS}.leaveMessage`);
+  });
+
+  /** Only a completed import with nothing pending may say the course is complete. */
+  readonly isComplete = computed(
+    () =>
+      this.phase() === 'completed' &&
+      this.elements().every(element => element.status === 'done') &&
+      this.pendingFiles().length === 0 &&
+      this.practicalElements().length === 0,
+  );
+
+  readonly title = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${RUN_KEYS}.${this.titleKey()}`);
+  });
+
+  /** Document title of each ref: the material, quiz, challenge or question the element is about. */
+  private readonly titles = computed(() => {
+    const titles = new Map<string, string>();
+    for (const unit of this.document()?.units ?? []) {
+      for (const section of unit.sections) {
+        for (const material of section.materials) titles.set(material.ref, material.title);
+        for (const quiz of section.quizzes) titles.set(quiz.ref, quiz.title);
+      }
+      for (const challenge of unit.challenges) {
+        titles.set(challenge.ref, challenge.title);
+        if (challenge.type === 'THEORETICAL') {
+          for (const question of challenge.questions) titles.set(question.ref, question.statement);
+        }
+      }
+    }
+    return titles;
+  });
+
+  readonly groups = computed<readonly ElementGroupView[]>(() => {
+    this.i18n.lang();
+    return GROUP_ORDER.map(key => {
+      const items = this.elements()
+        .filter(element => GROUP_OF[element.kind] === key)
+        .map(element => this.viewOf(element));
+      return {
+        key,
+        label: this.i18n.t(`${RUN_KEYS}.groups.${key}`),
+        items,
+        doneCount: items.filter(item => item.status === 'done').length,
+      };
+    }).filter(group => group.items.length > 0);
+  });
+
+  /** Elements the teacher still has to look at: anything that is not done. */
+  readonly pendingElements = computed(() =>
+    this.elements().filter(element => element.status !== 'done'),
+  );
+
+  readonly githubPending = computed(() =>
+    this.pendingElements().filter(element => element.kind === 'github'),
+  );
+
+  /** Practicals waiting for GitHub to be linked, by the course or by the professor's account. */
+  readonly gitPending = computed(() =>
+    this.pendingElements().filter(element => GIT_MISSING_CODES.has(element.errorCode ?? '')),
+  );
+
+  /** Refs of the challenges waiting for GitHub: their practical is not a repository failure. */
+  readonly gitWaitingRefs = computed(() => new Set(this.gitPending().map(element => element.ref)));
+
+  /** Every practical challenge needs its tests and starter, so all of them are listed. */
+  readonly practicalElements = computed(() =>
+    this.elements().filter(element => element.kind === 'practical'),
+  );
+
+  readonly unplacedChallenges = computed(() =>
+    this.pendingElements().filter(element => element.kind === 'roadmap-node'),
+  );
+
+  /** The pending list of each kind, as report rows. */
+  readonly githubViews = computed(() => this.githubPending().map(element => this.viewOf(element)));
+  readonly gitViews = computed(() => this.gitPending().map(element => this.viewOf(element)));
+  readonly practicalViews = computed(() =>
+    this.practicalElements().map(element => this.viewOf(element)),
+  );
+  readonly roadmapViews = computed(() =>
+    this.unplacedChallenges().map(element => this.viewOf(element)),
+  );
+
+  /** Announced politely: the progress while it runs, the outcome once it stopped. */
+  readonly liveText = computed(() => (this.running() ? this.progressText() : this.title()));
+
+  /** Pending files of the document, per unit and section. */
+  readonly pendingFiles = computed<readonly PendingFileView[]>(() => {
+    const doc = this.document();
+    if (!doc) return [];
+    return doc.units.flatMap(unit =>
+      unit.sections
+        .filter(section => section.pendingFiles.length > 0)
+        .map(section => ({
+          key: `${unit.ref}/${section.ref}`,
+          heading: `${unit.name} · ${section.name}`,
+          files: section.pendingFiles.map(file => ({
+            name: file.name,
+            description: file.description ?? '',
+          })),
+        })),
+    );
+  });
+
+  readonly hasPendingWork = computed(
+    () =>
+      this.pendingElements().length > 0 ||
+      this.pendingFiles().length > 0 ||
+      this.practicalElements().length > 0,
+  );
+
+  /** Pending work is listed once the run has stopped without an interruption. */
+  readonly showPending = computed(
+    () => this.phase() === 'completed' || this.phase() === 'incomplete',
+  );
+
+  /**
+   * Created counts shown once the run stopped: one row per counted kind that the document has. The
+   * challenge row counts challenges, not their questions or steps.
+   */
+  readonly summaryLines = computed(() => {
+    this.i18n.lang();
+    return SUMMARY_KINDS.flatMap(kind => {
+      const items = this.elements().filter(element => element.kind === kind);
+      if (items.length === 0) return [];
+      const done = items.filter(element => element.status === 'done').length;
+      return [
+        {
+          key: kind,
+          text: this.i18n.t(`${RUN_KEYS}.summary.line`, {
+            label: this.i18n.t(`${RUN_KEYS}.summary.kinds.${kind}`),
+            done,
+            total: items.length,
+          }),
+        },
+      ];
+    });
+  });
+
+  readonly fatalMessage = computed(() => {
+    this.i18n.lang();
+    const code = this.state().fatalError?.code ?? '';
+    return this.messageOf(code) || this.i18n.t(`${RUN_KEYS}.unknownError`);
+  });
+
+  constructor() {
+    // Warns before the tab is closed or reloaded while the import runs.
+    effect(onCleanup => {
+      if (!this.running() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
+
+  ngOnInit(): void {
+    const submission = this.submission();
+    const resumeId = this.resumeImportId();
+    if (submission) {
+      this.start(submission);
+    } else if (resumeId) {
+      this.resume(resumeId);
+    }
+  }
+
+  /**
+   * Runs the import again. A creation refused by Courses left no import behind, so the only safe
+   * restart is the one confirmed by a missing import; anything else resumes the same id, where the
+   * replay is idempotent and never creates a second course or abandons recorded steps.
+   */
+  retry(): void {
+    if (this.running() || !this.importId) return;
+    const submission = this.submission();
+    if (!submission) {
+      this.run(this.orchestrator.resume(this.importId));
+      return;
+    }
+    const importId = this.importId;
+    this.api
+      .get(importId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // error-toast-exempt: resume uses quiet API calls and emits failures as state rendered by run().
+        next: () => this.run(this.orchestrator.resume(importId)),
+        error: (error: unknown) => {
+          if (errorStatus(error) === 404) {
+            this.start(submission);
+          } else {
+            this.run(this.orchestrator.resume(importId));
+          }
+        },
+      });
+  }
+
+  /**
+   * "Link GitHub": closes the report and goes to the screen where it is linked. The import stays
+   * open in Courses, so it is resumed from the course once GitHub is linked.
+   */
+  linkGit(): void {
+    const pause = this.gitPause();
+    this.gitPauseOpen.set(false);
+    this.close();
+    if (pause === 'course') {
+      void this.router.navigate(['/courses', this.cohortId(), 'settings'], {
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
+      });
+    } else if (pause === 'professor') {
+      void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
+    }
+  }
+
+  /** "Continue without the practicals": everything else is created; the practicals stay pending. */
+  continueWithoutPracticals(): void {
+    this.gitPauseOpen.set(false);
+    if (!this.importId) return;
+    this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
+  }
+
+  /** Closing while the import runs asks first; once it stopped, it closes right away. */
+  requestClose(): void {
+    if (this.running()) {
+      this.leaveConfirmOpen.set(true);
+      return;
+    }
+    this.close();
+  }
+
+  /** Confirmed by the user: stops the run, which stays incomplete until it is resumed. */
+  confirmClose(): void {
+    this.leaveConfirmOpen.set(false);
+    this.close();
+  }
+
+  private close(): void {
+    this.runSubscription?.unsubscribe();
+    this.runSubscription = null;
+    this.open.set(false);
+    this.closed.emit();
+  }
+
+  private start(submission: CourseImportSubmission): void {
+    const importId = crypto.randomUUID();
+    this.importId = importId;
+    this.document.set(submission.document);
+    const request = buildCourseImportRequest(submission.document, {
+      importId,
+      subject: submission.subject,
+      cohort: submission.cohort,
+    });
+    this.run(this.orchestrator.start(request, { publish: submission.publishChallenges ?? true }));
+  }
+
+  private resume(importId: string): void {
+    this.importId = importId;
+    this.loadDocument(importId);
+    this.run(this.orchestrator.resume(importId));
+  }
+
+  /** Reads the stored payload, for the titles and the pending files, when the run does not carry it. */
+  private loadDocument(importId: string): void {
+    this.documentError.set(false);
+    this.api
+      .get(importId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response =>
+          this.document.set(response.payload ? documentOfPayload(response.payload) : null),
+        error: () => this.documentError.set(true),
+      });
+  }
+
+  private run(changes: Observable<CourseImportRunState>): void {
+    this.runSubscription?.unsubscribe();
+    this.state.set({ importId: this.importId, phase: 'running', elements: [] });
+    this.runSubscription = changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: state => this.state.set(state),
+      error: () => {
+        this.state.update(state => ({
+          ...state,
+          phase: 'interrupted',
+          fatalError: { code: 'COURSE_IMPORT_UNEXPECTED' },
+        }));
+        this.finished.emit(this.state());
+      },
+      complete: () => this.finished.emit(this.state()),
+    });
+  }
+
+  private viewOf(element: CourseImportElementState): ElementView {
+    this.i18n.lang();
+    const link = this.linkOf(element);
+    return {
+      stepKey: element.stepKey,
+      kindLabel: this.i18n.t(`${RUN_KEYS}.kinds.${element.kind}`),
+      title: element.ref ? (this.titles().get(element.ref) ?? '') : '',
+      ref: element.ref,
+      status: element.status,
+      statusLabel: this.i18n.t(`${RUN_KEYS}.status.${element.status}`),
+      tone: STATUS_TONE[element.status],
+      code: element.errorCode ?? '',
+      message: this.messageOfElement(element),
+      detail: element.status === 'blocked' ? '' : (element.errorDetail ?? ''),
+      action: this.actionOf(element),
+      ...(link ? { link } : {}),
+    };
+  }
+
+  /**
+   * The screen that fixes a pending element: the GitHub link for a practical waiting for it, or the
+   * editor of a practical the teacher has to complete or publish; none for any other element.
+   */
+  private linkOf(element: CourseImportElementState): ElementView['link'] {
+    if (element.status === 'pending' && PRACTICAL_EDITOR_CODES.has(element.errorCode ?? '')) {
+      const challengeId = this.challengeIdOf(element.ref);
+      if (challengeId) {
+        return {
+          commands: ['/challenges', 'practical', 'edit', challengeId],
+          label: this.i18n.t(`${RUN_KEYS}.links.practicalEditor`),
+        };
+      }
+    }
+    if (element.errorCode === COURSE_GIT_MISSING_CODE) {
+      return {
+        commands: ['/courses', this.cohortId(), 'settings'],
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
+        label: this.i18n.t(`${RUN_KEYS}.links.courseGit`),
+      };
+    }
+    if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) {
+      return {
+        commands: ['/profile'],
+        queryParams: { tab: 'account' },
+        label: this.i18n.t(`${RUN_KEYS}.links.professorGit`),
+      };
+    }
+    return undefined;
+  }
+
+  /**
+   * The Motor id of a challenge, from its `challenge` element: a pending publication or practical
+   * step has no resource of its own yet.
+   */
+  private challengeIdOf(ref: string): string | undefined {
+    return this.state().elements.find(
+      element => element.kind === 'challenge' && element.ref === ref,
+    )?.resourceId;
+  }
+
+  /** The text of a `COURSE_IMPORT_*` code; a code without a text gets the generic one. */
+  private messageOf(code: string): string {
+    if (!code) return '';
+    const key = `errors.byCode.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
+  }
+
+  private messageOfElement(element: CourseImportElementState): string {
+    if (element.status === 'blocked') return this.i18n.t(`${RUN_KEYS}.blockedMessage`);
+    if (!element.errorCode) return '';
+    // The shared text of the code asks for a number of seconds the element does not carry.
+    if (element.errorCode === GITHUB_RATE_LIMITED_CODE) {
+      return this.i18n.t(`${RUN_KEYS}.githubRateLimited`);
+    }
+    return this.messageOf(element.errorCode) || this.i18n.t(`${RUN_KEYS}.unknownError`);
+  }
+
+  private actionOf(element: CourseImportElementState): string {
+    if (element.status === 'done' || element.status === 'waiting' || element.status === 'running') {
+      return '';
+    }
+    return this.i18n.t(`${RUN_KEYS}.actions.${actionKeyOf(element)}`);
+  }
+
+  /** Key of the heading of the run, from the phase and whether the course is complete. */
+  private titleKey(): string {
+    switch (this.phase()) {
+      case 'completed':
+        return this.isComplete() ? 'completeTitle' : 'pendingTitle';
+      case 'incomplete':
+        return 'incompleteTitle';
+      case 'interrupted':
+        return 'interruptedTitle';
+      default:
+        return 'runningTitle';
+    }
+  }
+}
+
+/** Suggested action of an element that is not done, by the kind of work it is. */
+function actionKeyOf(element: CourseImportElementState): ActionKey {
+  if (element.status === 'blocked') return 'blocked';
+  if (element.errorCode === COURSE_GIT_MISSING_CODE) return 'courseGit';
+  if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) return 'professorGit';
+  if (element.errorCode === 'COURSE_IMPORT_PRACTICAL_INVALID') return 'practicalInvalid';
+  if (element.kind === 'practical') return 'practical';
+  if (element.errorCode === GITHUB_RATE_LIMITED_CODE) return 'githubRateLimited';
+  if (element.kind === 'github') return 'github';
+  if (element.kind === 'roadmap-node' || element.kind === 'roadmap-sync') return 'roadmap';
+  return 'retry';
+}

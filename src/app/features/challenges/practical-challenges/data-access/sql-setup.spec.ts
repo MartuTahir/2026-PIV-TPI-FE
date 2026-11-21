@@ -43,6 +43,18 @@ describe('SQL authoring contract', () => {
     },
   );
 
+  it('reports an answer path Practical would refuse, before the key is written', () => {
+    expect(sqlSetupProblems({ ...complete, source: 'solution.txt' }, 'Statement', 'Title')).toEqual(
+      [{ field: 'source', key: 'sqlSetup.validation.sourceInvalid' }],
+    );
+    expect(sqlSetupProblems({ ...complete, source: 'starter.sql' }, 'Statement', 'Title')).toEqual([
+      { field: 'source', key: 'sqlSetup.validation.sourceReserved' },
+    ]);
+    expect(
+      sqlSetupProblems({ ...complete, source: 'sql/solution.sql' }, 'Statement', 'Title'),
+    ).toEqual([]);
+  });
+
   it('does not classify SELECT text as DDL or invent a verification requirement for QUERY', () => {
     expect(sqlSetupProblems(complete, 'Statement', 'Title')).toEqual([]);
     expect((JSON.parse(toSqlAnswerKeyFile(complete)) as { kind: string }).kind).toBe('QUERY');

@@ -7,15 +7,13 @@
 .page-footer {
   display: grid;
   gap: 0.35rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1.25rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
   background: var(--tpi-surface);
 }
 
-/* Keeps a line for the message, so a short one showing up does not move the controls. */
 .footer-message {
-  min-height: 1.5em;
   min-width: 0;
   font-size: var(--fs-small);
   line-height: 1.5;
@@ -35,6 +33,65 @@
 .blocked-reason {
   color: var(--tpi-text-secondary);
   text-align: end;
+}
+
+.footer-control-with-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.random-order-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+/* The order and the correction switches: when the window is narrow they wrap, each one whole. */
+.switch-group {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+/* Question pool: the switch and its "?" sit together, like the other settings of the row. */
+.draw-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.help-dot {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-dot:hover,
+.help-dot:focus-visible {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-text);
+}
+
+.help-dot:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .footer-row {
@@ -104,34 +161,6 @@
   align-items: center;
 }
 
-.help-dot {
-  display: grid;
-  place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  padding: 0;
-  border: 1px solid var(--tpi-border);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--tpi-text-secondary);
-  cursor: help;
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  line-height: 1;
-}
-
-.help-dot:hover,
-.help-dot:focus-visible {
-  border-color: var(--tpi-primary);
-  color: var(--tpi-text);
-}
-
-.help-dot:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
 /* The save button is the last one, in the right corner. */
 .save-button {
   margin-left: auto;
@@ -147,4 +176,57 @@
   .save-button {
     order: 4;
   }
+}
+
+/* The new challenge wizard (Figma 2.8b–f): the score on its own line, then «Cómo se responde». */
+.wizard-footer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--tpi-border);
+  border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
+
+  /* The screen's own tone (the shell panel paints --bg-surface), under the questions card's. */
+  background: var(--tpi-surface);
+}
+
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.score-row .score-progress {
+  flex: 0 1 19rem;
+}
+
+.score-caption {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.score-total.is-danger,
+.score-error {
+  color: var(--tpi-danger);
+}
+
+.score-row .split-button {
+  margin-inline-start: auto;
+}
+
+.score-error {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.answer-title {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-body);
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
 }

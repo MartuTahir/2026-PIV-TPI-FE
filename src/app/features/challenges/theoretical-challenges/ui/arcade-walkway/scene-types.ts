@@ -7,6 +7,8 @@ export const ART = 'assets/theoretical-challenges/arcade';
 export interface SpriteSheet {
   image: string;
   frames: number;
+  /** Optional duration of each frame in seconds. */
+  frameSeconds?: number;
 }
 
 /** One parallax layer: the ground moves with the world, what is behind it slower. */
@@ -19,6 +21,10 @@ export interface BackgroundLayer {
 export interface SceneCharacter {
   idle: SpriteSheet;
   portrait: string;
+  /** Whether this sheet faces right instead of toward the player. */
+  facesRight?: boolean;
+  /** Visual size correction for art with different transparent margins. */
+  scale?: number;
 }
 
 /**
@@ -38,6 +44,8 @@ export interface SceneArt {
   layers: readonly BackgroundLayer[];
   /** Characters take turns: question 5 of a scene with 4 is drawn as the first one. */
   characters: readonly SceneCharacter[];
+  /** Optional character reserved for the last question. */
+  finalCharacter?: SceneCharacter;
   /** Whether the character sheets look right, so they are flipped to face the player. */
   charactersFaceRight: boolean;
   player: { idle: SpriteSheet; walk: SpriteSheet };
@@ -56,6 +64,8 @@ export interface SceneArt {
   door: string | null;
   /** The sign that falls when the quiz is over, in the scene's style. */
   sign: SceneSign;
+  /** Visible height of the matching pedestal artwork, in prop pixels. */
+  matchingBaseHeight?: number;
   /** The art of the mechanics, when the scene has its own; without it they are drawn in CSS. */
   props?: SceneProps;
   /** The heights of the walkway; without it the walkway is flat. */
@@ -91,11 +101,22 @@ export interface SceneSign {
 /** A board and a title ribbon of pixel art, stretched from their edges (`border-image`). */
 export interface SignArt {
   board: string;
+  /** Optional reading panel, distinct from the results board. */
+  question?: string;
+  /** A dedicated question header when results retain a different banner. */
+  questionRibbon?: string;
+  /** Results can use their own ceremonial frame without changing the delivery panel. */
+  resultsBoard?: string;
+  resultsRibbon?: string;
   /** How many pixels of each side of `board` are its frame. */
   boardSlice: number;
   ribbon: string;
   /** How many pixels of each end of `ribbon` are its tails. */
   ribbonSlice: number;
+  /** The ink of a title written on the ribbon, readable on its colors. */
+  ribbonInk: string;
+  /** The outline of that title, the opposite of the ink, for the ribbon's mixed colors. */
+  ribbonOutline: string;
 }
 
 /** The art of the mechanics, when the scene has its own; without it they are drawn in CSS. */
@@ -139,6 +160,8 @@ export interface SceneTerrain {
  */
 export interface SceneFinale {
   image: string;
+  /** The same picture lit, shown once the quiz is handed in (a mailbox whose slot glows). */
+  imageLit?: string;
   /** Width and height of `image` on screen, in cqh (it is square). */
   size: number;
   /** How far the image goes below the floor line, in cqh (a hull sits in the water). */
@@ -152,8 +175,23 @@ export interface SceneFinale {
   water?: boolean;
   /** Drawn where the player submits (the ship's helm), and shown in the exit dialog. */
   helm?: string;
+  /** The envelope the player posts into the finale's slot, instead of walking through it. */
+  envelope?: SceneEnvelope;
   /** One seal per question over the finale, lit when answered; dots without it. */
   seal?: string;
+}
+
+/**
+ * The envelope of a delivery to a mailbox: it leaves the player, arcs into the slot and is gone,
+ * and then the finale lights up (`SceneFinale.imageLit`).
+ */
+export interface SceneEnvelope {
+  image: string;
+  /** Width of the picture on screen, in cqh. */
+  width: number;
+  /** Where the slot is, as a share of the finale picture: from its left and from its bottom. */
+  slotX: number;
+  slotY: number;
 }
 
 /**

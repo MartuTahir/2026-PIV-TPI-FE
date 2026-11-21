@@ -1,62 +1,159 @@
 :host {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.details {
+.block {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: stretch;
+  min-width: 0;
 }
 
-.details > generic-card {
-  display: contents;
-}
-
-.details > generic-card section {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.panel-head {
+.head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.rows {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.details .rows {
-  flex: 1;
-}
-
-.caption {
-  margin: var(--space-2) 0 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-@media (width <= 900px) {
-  .details {
-    grid-template-columns: 1fr;
-  }
-}
-
-.courses {
-  display: grid;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
-.courses-grid {
+/* Course row: cards at the kit's suggested 22rem width, scrolled sideways by the arrows. */
+.courses {
+  position: relative;
+  min-width: 0;
+}
+
+/* With arrows, the row leaves them a gutter inside the content area, away from the page edges. */
+.courses:has(.arrow) {
+  padding-inline: calc(var(--space-6) + var(--space-3));
+}
+
+/* A scroller clips at its padding box: the side padding keeps the card's border, shadow and focus
+   ring in view, and the negative margin keeps the first card lined up with the title. */
+.track {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-4);
+  grid-auto-flow: column;
+  grid-auto-columns: min(22rem, 85%);
+  gap: var(--space-5);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  scroll-padding-inline: var(--space-2);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+/* The level box text takes the course colour too, not only the card tint and bar. */
+.track > li {
+  --accent-primary-text: var(--accent-primary-fill);
+
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/*
+ * Every card is the same size: the row is as tall as its tallest card, and the grid host makes the
+ * kit's inner card stretch to that height, so a long course name does not leave the rest shorter.
+ * TODO(ui-kit#425): drop the host override once the card fills its container itself.
+ */
+.track generic-course-card,
+.track generic-skeleton {
+  display: grid;
+  height: 100%;
+}
+
+/* The arrows sit in the gutter on each side of the row. */
+.arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  translate: 0 -50%;
+}
+
+/* Kept focusable at its end so keyboard focus never drops to the page. */
+.arrow[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.arrow.previous {
+  left: 0;
+}
+
+.arrow.previous generic-icon {
+  rotate: 180deg;
+}
+
+.arrow.next {
+  right: 0;
+}
+
+/*
+ * Draggable slot around each widget. The slot is the grid item now, so it takes the spans the kit
+ * gives a widget: 1, 2 or 4 columns, and the full row once the grid drops to one column.
+ */
+.slot {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-column: span 1;
+  cursor: grab;
+}
+
+.slot[data-size='medium'] {
+  grid-column: span 2;
+}
+
+.slot[data-size='large'] {
+  grid-column: 1 / -1;
+}
+
+@container (width <= 45rem) {
+  .slot {
+    grid-column: 1 / -1;
+  }
+}
+
+/*
+ * Mouse and touch drag the whole widget; the grip is for the keyboard only. It stays in the tab
+ * order but is invisible until it has keyboard focus, on the top edge clear of the title and menu.
+ */
+.grip {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.grip:focus-visible {
+  opacity: 1;
+}
+
+.slot.cdk-drag-preview {
+  box-shadow: var(--shadow-card);
+  cursor: grabbing;
+}
+
+.slot.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.slot.cdk-drag-animating,
+.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+  transition: transform var(--duration-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot.cdk-drag-animating,
+  .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
 }

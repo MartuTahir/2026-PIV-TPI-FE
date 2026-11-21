@@ -132,7 +132,7 @@ interface LibraryNotice {
                   size="sm"
                   [disabled]="!canApply(profile)"
                   [ariaLabel]="applyLabel(profile)"
-                  (click)="apply(profile)"
+                  (click)="askApply(profile)"
                 >
                   {{
                     (applyingId() === profile.evaluationProfileId
@@ -199,6 +199,17 @@ interface LibraryNotice {
         (confirmed)="confirmDelete()"
         (cancelled)="cancelDelete()"
       />
+
+      <!-- It replaces the rubric in force, but a profile can be applied again: not destructive. -->
+      <generic-confirm-modal
+        [open]="applyOpen()"
+        [title]="'rubricAuthoring.library.applyConfirmTitle' | t"
+        [message]="applyMessage()"
+        [confirmLabel]="'rubricAuthoring.library.applyConfirm' | t"
+        [cancelLabel]="'common.actions.cancel' | t"
+        (confirmed)="confirmApply()"
+        (cancelled)="cancelApply()"
+      />
     </section>
   `,
   styleUrl: './rubric-library-panel.component.css',
@@ -231,6 +242,8 @@ export class RubricLibraryPanelComponent {
   readonly deletingId = signal<string | null>(null);
   readonly deleteTarget = signal<EvaluationRubricResponse | null>(null);
   readonly deleteOpen = signal(false);
+  readonly applyTarget = signal<EvaluationRubricResponse | null>(null);
+  readonly applyOpen = signal(false);
   readonly notice = signal<LibraryNotice | null>(null);
   /** The name field shows its problems once the professor tried to save, not while typing the first letter. */
   private readonly nameTouched = signal(false);
@@ -275,6 +288,13 @@ export class RubricLibraryPanelComponent {
     this.i18n.lang();
     return this.i18n.t('rubricAuthoring.library.deleteMessage', {
       name: this.deleteTarget()?.libraryName ?? '',
+    });
+  });
+
+  readonly applyMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('rubricAuthoring.library.applyConfirmMessage', {
+      name: this.applyTarget()?.libraryName ?? '',
     });
   });
 
@@ -352,6 +372,25 @@ export class RubricLibraryPanelComponent {
           this.fail(invalid ? 'saveInvalid' : 'saveError');
         },
       });
+  }
+
+  /** Asks before the profile replaces the rubric in force. */
+  askApply(profile: EvaluationRubricResponse): void {
+    if (!this.canApply(profile)) return;
+    this.applyTarget.set(profile);
+    this.applyOpen.set(true);
+  }
+
+  cancelApply(): void {
+    this.applyOpen.set(false);
+    this.applyTarget.set(null);
+  }
+
+  confirmApply(): void {
+    const profile = this.applyTarget();
+    this.applyOpen.set(false);
+    this.applyTarget.set(null);
+    if (profile) this.apply(profile);
   }
 
   /** Makes the profile the rubric of this challenge. */

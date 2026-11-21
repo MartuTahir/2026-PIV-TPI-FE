@@ -70,6 +70,8 @@
         <generic-input
           [label]="'courses.sectionForm.title' | t"
           [value]="title()"
+          [maxlength]="titleMaxLength"
+          [hint]="titleHint()"
           [error]="titleError()"
           (valueChange)="title.set($event); titleError.set('')"
         />

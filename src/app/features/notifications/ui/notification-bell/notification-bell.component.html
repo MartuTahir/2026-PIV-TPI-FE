@@ -38,7 +38,8 @@
           genericIconButton
           type="button"
           size="sm"
-          [attr.aria-label]="'notifications.bell.channels' | t"
+          [attr.aria-label]="'notifications.page.tabs.channels' | t"
+          [attr.title]="'notifications.page.tabs.channels' | t"
           (click)="openChannels()"
         >
           <generic-icon name="sliders" [size]="16" />
@@ -66,12 +67,6 @@
         <generic-icon name="check" [size]="14" />
         {{ 'notifications.markAllRead' | t }}
       </generic-button>
-      <generic-checkbox
-        class="check-end"
-        [label]="'notifications.filters.unreadShort' | t"
-        [checked]="service.filters().unreadOnly"
-        (checkedChange)="setUnreadOnly($event)"
-      />
     </div>
 
     <app-notification-filters
@@ -81,6 +76,13 @@
       (filtersChange)="applyFilters($event)"
     />
 
+    <!-- Always mounted inside the panel's polite region and outside the busy list, so the text
+         that appears is what gets announced. -->
+    <p class="tpi-sr-only">
+      @if (service.isLoading() && service.notifications().length === 0) {
+        {{ 'notifications.loading' | t }}
+      }
+    </p>
     @if (service.loadError(); as message) {
       <!-- Inside the panel's polite region, so the callout adds no live role of its own. -->
       <generic-callout tone="danger" density="compact" [live]="false">
@@ -92,21 +94,25 @@
     }
 
     @if (service.isLoading() && service.notifications().length === 0) {
-      <generic-spinner [label]="'notifications.loading' | t" />
+      <div class="bell-loading" aria-busy="true">
+        @for (placeholder of [0, 1, 2]; track placeholder) {
+          <generic-skeleton variant="text" [lines]="2" />
+        }
+      </div>
     } @else if (visibleNotifications().length === 0) {
-      @if (service.filters().unreadOnly) {
-        <p class="bell-unread-empty" role="status">{{ 'notifications.empty.unreadOnly' | t }}</p>
-      } @else if (isFiltered()) {
-        <generic-empty-state
-          [title]="'notifications.empty.filteredTitle' | t"
-          [description]="'notifications.empty.filteredDescription' | t"
-        />
-      } @else {
-        <generic-empty-state
-          [title]="'notifications.empty.title' | t"
-          [description]="'notifications.empty.description' | t"
-        />
-      }
+      <!-- The background of an empty list, not a notice: no card, no border, no accent. -->
+      <div class="bell-caught-up" role="status">
+        <span class="bell-caught-up-art" aria-hidden="true">
+          <generic-icon name="bell" [size]="44" />
+          <generic-icon class="bell-caught-up-check" name="check" [size]="18" />
+        </span>
+        @if (isFiltered()) {
+          <p class="bell-caught-up-title">{{ 'notifications.bell.caughtUp.filtered' | t }}</p>
+        } @else {
+          <p class="bell-caught-up-title">{{ 'notifications.bell.caughtUp.title' | t }}</p>
+          <p class="bell-caught-up-hint">{{ 'notifications.bell.caughtUp.hint' | t }}</p>
+        }
+      </div>
     } @else {
       <ul class="bell-list">
         @for (item of visibleNotifications(); track item.id) {
@@ -165,7 +171,11 @@
 </generic-popover>
 
 <ng-template #itemContent let-item let-clamped="clamped">
-  <app-notification-icon [category]="itemIcon(item)" />
+  <app-notification-icon
+    [category]="itemIcon(item)"
+    [notificationType]="item.notificationType"
+    [params]="item.params"
+  />
   <span class="bell-item-text">
     <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
     <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>

@@ -48,7 +48,7 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
             <p class="muted">{{ 'technologySelector.summary.idle' | t }}</p>
           }
           @case ('loading') {
-            <generic-spinner [label]="'technologySelector.summary.loading' | t" />
+            <generic-spinner size="sm" [label]="'technologySelector.summary.loading' | t" />
           }
           @case ('error') {
             <generic-callout tone="danger" [title]="'technologySelector.summary.failed' | t">
@@ -191,6 +191,8 @@ export class TechnologyCompositionSummaryComponent {
   readonly asksFunction = input(false);
   /** The function the author chose; the backend's own answer shows while there is none. */
   readonly chosenFunction = input<ExecutionFunction | null>(null);
+  /** Functions the pick or the challenge type cannot take; their radios are disabled. */
+  readonly blockedFunctions = input<readonly ExecutionFunction[]>([]);
   /** An inline challenge is solved in the browser, never run: each component says so instead of its role. */
   readonly inline = input(false);
 
@@ -209,9 +211,11 @@ export class TechnologyCompositionSummaryComponent {
       this.questions()
         .find(question => question.id === EXECUTION_FUNCTION_QUESTION)
         ?.options.filter(isFunction) ?? FUNCTIONS;
+    const blocked = this.blockedFunctions();
     return offered.map(value => ({
       value,
       label: this.i18n.t(`technologySelector.function.${value}`),
+      disabled: blocked.includes(value),
     }));
   });
 

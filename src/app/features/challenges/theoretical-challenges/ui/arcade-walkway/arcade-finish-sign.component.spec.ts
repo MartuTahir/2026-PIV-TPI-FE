@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeFinishSignComponent, COIN_COUNT_MS } from './arcade-finish-sign.component';
@@ -14,7 +14,8 @@ describe('ArcadeFinishSignComponent', () => {
     fixture.componentRef.setInput('total', 3);
   });
 
-  it('renders the completed score, optional grade, and emits the detail action once', () => {
+  it.each([false, true])('renders the score and detail action with desert=%s', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
     const detail = vi.fn();
     fixture.componentInstance.detail.subscribe(detail);
     fixture.detectChanges();
@@ -47,20 +48,66 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
-  it('always offers the way out: the roadmap when it can go back, else the home', () => {
-    const back = vi.fn();
-    fixture.componentInstance.back.subscribe(back);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
+  it.each([false, true])(
+    'puts the secondary way out before the main detail action (desert=%s)',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      fixture.detectChanges();
 
-    fixture.componentRef.setInput('hasRoadmap', true);
-    fixture.detectChanges();
-    expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
-    host.querySelector<HTMLButtonElement>('.finish-back')!.click();
+      const host = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(host.querySelectorAll('.finish-actions button'));
 
-    expect(back).toHaveBeenCalledTimes(1);
-  });
+      expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([
+        true,
+        false,
+      ]);
+      expect(buttons[1].classList.contains('finish-detail')).toBe(true);
+    },
+  );
+
+  it.each([false, true])(
+    'always offers the way out, the course when it is known, else the home, with desert=%s',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      const back = vi.fn();
+      fixture.componentInstance.back.subscribe(back);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
+
+      fixture.componentRef.setInput('hasCourse', true);
+      fixture.detectChanges();
+      expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
+      host.querySelector<HTMLButtonElement>('.finish-back')!.click();
+
+      expect(back).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([false, true])(
+    'shows the grade, the score and the detail action only when the correction is visible (desert=%s)',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      fixture.componentRef.setInput('grade', '80,00');
+      const detail = vi.fn();
+      fixture.componentInstance.detail.subscribe(detail);
+      fixture.componentRef.setInput('correctionVisible', false);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.finish-score')).toBeNull();
+      expect(host.querySelector('.finish-detail')).toBeNull();
+      expect(host.querySelector('.finish-grade')).toBeNull();
+      expect(host.querySelector('.finish-back')).not.toBeNull();
+
+      fixture.componentRef.setInput('correctionVisible', true);
+      fixture.detectChanges();
+      expect(host.querySelector('.finish-grade')?.textContent).toContain('80,00');
+      expect(host.querySelector('.finish-score')?.textContent).toContain('2 de 3 correctas');
+      host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+      expect(detail).toHaveBeenCalledTimes(1);
+    },
+  );
 
   describe('rewards', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -82,6 +129,7 @@ describe('ArcadeFinishSignComponent', () => {
           coins: 50,
           lives: 0,
           adjusted: false,
+          passed: true,
         });
         fixture.detectChanges();
         TestBed.tick();
@@ -97,11 +145,175 @@ describe('ArcadeFinishSignComponent', () => {
       }
     });
 
+    it('shows no coins to a failed or unknown verdict, even with coins in the account', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.reward-chip')).toBeNull();
+      expect(host().querySelector('.finish-reward')).toBeNull();
+    });
+
+    it('keeps the rewards with the correction hidden: no grade, no score, the coins, the XP and the items', () => {
+      fixture.componentRef.setInput('grade', '80,00');
+      fixture.componentRef.setInput('correctionVisible', false);
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 50,
+        xp: 10,
+        lives: 0,
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-title')?.textContent).toContain(
+        '¡Cuestionario completado!',
+      );
+      expect(host().querySelector('.finish-grade')).toBeNull();
+      expect(host().querySelector('.finish-score')).toBeNull();
+      expect(host().querySelector('.finish-reward')).not.toBeNull();
+      expect(host().querySelectorAll('.reward-chip').length).toBe(2);
+      expect(host().querySelector('.finish-items')).not.toBeNull();
+    });
+
+    it('keeps the life lost by a failed attempt without a coins chip', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 0,
+        lives: -1,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      const chips = host().querySelectorAll('.reward-chip');
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.querySelector('generic-icon')).not.toBeNull();
+      expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('-1');
+    });
+
     it('shows nothing about rewards when there are none to tell', () => {
       fixture.componentRef.setInput('reward', { kind: 'nothing' });
       fixture.detectChanges();
 
       expect(host().querySelector('.finish-reward')).toBeNull();
+    });
+
+    it('shows the XP the attempt gave, beside the coins', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 0,
+        lives: 0,
+        xp: 100,
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = host().querySelectorAll('.reward-chip');
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('+100');
+      expect(chips[0]?.textContent).toContain('XP');
+    });
+
+    it('shows unreadable coins and not-verifiable lives instead of 0 when they are UNKNOWN', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: null,
+        lives: null,
+        coinsStatus: 'UNKNOWN',
+        livesStatus: 'UNKNOWN',
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = Array.from(host().querySelectorAll('.reward-chip'));
+      expect(chips.length).toBe(2);
+      expect(chips[0]?.textContent).toContain('No pudimos leer tus monedas de este intento.');
+      expect(chips[0]?.textContent).not.toContain('No verificable.');
+      expect(chips[1]?.textContent).toContain('No verificable.');
+      expect(chips[1]?.textContent).toContain('vidas');
+    });
+
+    it('shows not-confirmed wording when passed coins are null without a status', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: null,
+        lives: 0,
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = Array.from(host().querySelectorAll('.reward-chip'));
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.textContent).toContain('Todavía sin confirmar.');
+      expect(chips[0]?.textContent).toContain('monedas');
+    });
+  });
+
+  describe('items', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const shield = {
+      id: 'i1',
+      effect: 'ABSORB_FAILURE',
+      name: 'Escudo',
+      art: { kind: 'shield', tier: 1 },
+      remainingUses: 0,
+      maxCharges: 1,
+    };
+
+    it('says the items are unknown while the summary could not be read', () => {
+      fixture.componentRef.setInput('reward', { kind: 'nothing' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No pudimos leer los ítems usados',
+      );
+    });
+
+    it('says no item was consumed, in the words of the classic summary', () => {
+      fixture.componentRef.setInput('items', { consumed: [], pending: false });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No se consumieron ítems en este intento.',
+      );
+    });
+
+    it('does not say it is still confirming once the prize is settled, it says there is no news', () => {
+      fixture.componentRef.setInput('items', { consumed: [], pending: true });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain(
+        'Todavía no hay novedades de tus ítems; la confirmación sigue en curso.',
+      );
+      expect(text).not.toContain('Todavía estamos confirmando');
+    });
+
+    it('lists each consumed item with its name and what it did', () => {
+      fixture.componentRef.setInput('items', { consumed: [shield], pending: false });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain('Escudo');
+      expect(text).toContain('Se consumió el ítem.');
+      expect(host().querySelector('.finish-items generic-item-icon')).not.toBeNull();
+    });
+
+    it('waits for the summary before saying anything about the items', () => {
+      fixture.componentRef.setInput('itemsLoading', true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain('Leyendo los ítems');
     });
   });
 });

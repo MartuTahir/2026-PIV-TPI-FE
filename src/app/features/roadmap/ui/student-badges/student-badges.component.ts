@@ -16,9 +16,9 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  AccentService,
   type GenericAchievementBadge,
   type InsigniaKind,
+  GenericBadge,
   GenericBadgeShowcase,
   GenericButton,
   GenericButtonStyle,
@@ -32,11 +32,9 @@ import {
   type ViewMode,
   GenericSpinner,
   GenericSubtitle,
-  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -56,8 +54,8 @@ import {
   nodeOfBadge,
 } from '../../data-access/badges/badge-text';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
-import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../badge-icons/insignia-theme-key';
 import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
 import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
 import { flyBadges, type BadgeFlightHandle } from './badge-fly';
@@ -73,6 +71,7 @@ const SCROLL_SETTLE_MS = 450;
 @Component({
   selector: 'app-student-badges',
   imports: [
+    GenericBadge,
     GenericBadgeShowcase,
     GenericButton,
     GenericButtonStyle,
@@ -101,20 +100,9 @@ export class StudentBadgesComponent {
   private readonly data = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly regional = inject(RegionalFormatService);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
-
-  private insigniaThemeKey(): string {
-    return [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
-  }
 
   /** The badge with its node, when the roadmap of the course has it. */
   private withNode(badge: StudentBadge): StudentBadge & { node?: BadgeNodeRef } {
@@ -237,6 +225,11 @@ export class StudentBadgesComponent {
 
   protected openDetail(item: GenericAchievementBadge): void {
     this.showDetail(item.id);
+  }
+
+  /** A click anywhere on a row of the list opens the detail, like a card does. */
+  protected openRow(row: GenericTableRow): void {
+    this.showDetail(String(row['badgeId']));
   }
 
   protected showDetail(id: string): void {

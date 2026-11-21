@@ -4,8 +4,17 @@ import { ReportConfig } from '../../../data-access/reports.models';
  * Report the backend exports asynchronously (HU09, ExportType). AI_CONSUMPTION_METRICS is left
  * out on purpose: the backend answers 501 until the T07 consumption data is integrated.
  */
-export type ReportExportType =
-  'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_METRICS' | 'PARAMETERS_AUDIT' | 'STUDENTS_AT_RISK';
+export const REPORT_EXPORT_TYPES = [
+  'COHORT_SUMMARY',
+  'TEACHER_PANEL',
+  'DYNAMIC_METRICS',
+  'PARAMETERS_AUDIT',
+  'STUDENTS_AT_RISK',
+  'ORGANIZATION_SUMMARY',
+] as const;
+
+/** Report type derived from the shared runtime catalogue, including non-picker reports. */
+export type ReportExportType = (typeof REPORT_EXPORT_TYPES)[number];
 
 /**
  * Lifecycle of an export job (HU09, ExportStatus).
@@ -58,6 +67,10 @@ export interface ReportExportJob {
  * rows of the audit screen. Instants are ISO-8601 in UTC; a missing field is no filter.
  */
 export interface ReportExportAuditFilters {
+  entity_type?: string[];
+  course_id?: string;
+  q?: string;
+  sort?: string;
   resource?: string;
   actorId?: string;
   eventType?: string[];
@@ -66,11 +79,39 @@ export interface ReportExportAuditFilters {
 }
 
 /**
+ * One course of an ORGANIZATION_SUMMARY export, as the session read it from the courses service.
+ * The Backoffice checks that they belong to the organization of the session.
+ */
+export interface OrganizationSummaryCourse {
+  id: string;
+  name: string;
+  cohort?: string;
+  status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  /** Planned start, YYYY-MM-DD. */
+  startDate?: string;
+  /** Planned end, YYYY-MM-DD. */
+  endDate?: string;
+}
+
+/**
+ * Period and courses of an ORGANIZATION_SUMMARY export. Both dates are inclusive days, YYYY-MM-DD.
+ */
+export interface OrganizationSummaryRequest {
+  from: string;
+  to: string;
+  courses: OrganizationSummaryCourse[];
+}
+
+/**
  * What the admin asks to export; the course is required by some reports.
  */
 export interface ReportExportRequest {
   exportType: ReportExportType;
   courseId?: string;
+  /** Only for ORGANIZATION_SUMMARY: left out, the organization is the session's; another one is refused (403). */
+  organizationId?: string;
+  /** Period and courses; only for ORGANIZATION_SUMMARY. */
+  organizationSummary?: OrganizationSummaryRequest;
   /** CSV when absent. */
   format?: ReportExportFormat;
   /** Only for PARAMETERS_AUDIT: the backend refuses them on any other report. */
@@ -125,6 +166,7 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
   },
   {
     type: 'DYNAMIC_METRICS',
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     label: 'Métricas dinámicas',
     labelKey: 'admin.reportExport.types.dynamicMetrics',
     requiresCourse: false,
@@ -132,6 +174,7 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
   },
   {
     type: 'PARAMETERS_AUDIT',
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     label: 'Auditoría de parámetros',
     labelKey: 'admin.reportExport.types.parametersAudit',
     requiresCourse: false,
@@ -197,6 +240,10 @@ export function isTerminalExportStatus(status: ReportExportStatus): boolean {
  * @returns its key, or an empty string when unknown
  */
 export function reportExportLabelKey(type: ReportExportType): string {
+  // Not in the export catalogue: it is asked from the organization settings, not the export screen.
+  if (type === 'ORGANIZATION_SUMMARY') {
+    return 'admin.settings.periodReport.title';
+  }
   return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.labelKey ?? '';
 }
 
@@ -211,14 +258,38 @@ function fileSlug(text: string): string {
 }
 
 /**
- * File name of a downloaded export, e.g. `resumen-de-curso-programacion-iv.csv`. The course shows
- * by its name, never by its id; without a known name the file says only `curso`.
+ * A date and time written with the system pattern (SYS-03), made safe for a file name: the
+ * separators of the date and the time become hyphens and the gap between them an underscore, so
+ * `05/11/2026 02:07` is `05-11-2026_02-07`.
+ *
+ * @param text the date and time as the system settings write it
+ * @returns the text for a file name, empty when nothing usable is left
+ */
+export function reportExportFileStamp(text: string): string {
+  return text
+    .trim()
+    .replace(/[/:]+/g, '-')
+    .replace(/\s+/g, '_')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '');
+}
+
+/**
+ * File name of a downloaded export, e.g. `resumen-de-curso-programacion-iv.csv`, or
+ * `resumen-de-curso-programacion-iv-05-11-2026_02-07.pdf` for a PDF or an Excel, which carry the
+ * date and time of the export. The course shows by its name, never by its id; without a known
+ * name the file says only `curso`.
  *
  * @param job the export job
  * @param courseName name of the course of the job, when it is known
+ * @param stamp date and time of the export for a file name, see `reportExportFileStamp`
  * @returns the file name
  */
-export function reportExportFileName(job: ReportExportJob, courseName?: string): string {
+export function reportExportFileName(
+  job: ReportExportJob,
+  courseName?: string,
+  stamp?: string,
+): string {
   const scope = job.courseId === null ? 'plataforma' : fileSlug(courseName ?? '') || 'curso';
-  return `${fileSlug(reportExportLabel(job.exportType))}-${scope}.${job.format.toLowerCase()}`;
+  const dated = stamp && job.format !== 'CSV' ? `-${stamp}` : '';
+  return `${fileSlug(reportExportLabel(job.exportType))}-${scope}${dated}.${job.format.toLowerCase()}`;
 }

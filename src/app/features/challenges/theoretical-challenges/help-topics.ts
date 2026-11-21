@@ -38,7 +38,16 @@ export const THEORY_TYPE_HELP_TOPICS = Object.fromEntries(
  */
 export const THEORY_HELP_TOPICS: Readonly<
   Record<
-    'categories' | 'draftVersion' | 'draftImport' | 'correctionQueue' | 'integrityQueue',
+    | 'categories'
+    | 'draftVersion'
+    | 'draftImport'
+    | 'correctionQueue'
+    | 'integrityQueue'
+    | 'quizComposer'
+    | 'quizBankPicker'
+    | 'quizNavigationMode'
+    | 'quizRandomOrder'
+    | 'quizSplitPoints',
     HelpTopic
   >
 > = {
@@ -46,6 +55,7 @@ export const THEORY_HELP_TOPICS: Readonly<
     id: 'correctionQueue',
     titleKey: 'manualCorrection.help.title',
     stepKeys: ['manualCorrection.help.step1', 'manualCorrection.help.step2'],
+    staffKey: 'manualCorrection.help.staff',
   },
   integrityQueue: {
     id: 'integrityQueue',
@@ -60,6 +70,7 @@ export const THEORY_HELP_TOPICS: Readonly<
       'theoryBankUi.help.categories.step2',
       'theoryBankUi.help.categories.step3',
     ],
+    staffKey: 'theoryBankUi.help.categories.staff',
   },
   draftVersion: {
     id: 'draftVersion',
@@ -69,6 +80,53 @@ export const THEORY_HELP_TOPICS: Readonly<
       'theoryBankUi.help.draftVersion.step2',
       'theoryBankUi.help.draftVersion.step3',
     ],
+    staffKey: 'theoryBankUi.help.draftVersion.staff',
+  },
+  quizComposer: {
+    id: 'quizComposer',
+    titleKey: 'myQuiz.help.quizComposer.title',
+    stepKeys: [
+      'myQuiz.help.quizComposer.step1',
+      'myQuiz.help.quizComposer.step2',
+      'myQuiz.help.quizComposer.step3',
+    ],
+    staffKey: 'myQuiz.help.quizComposer.staff',
+  },
+  quizBankPicker: {
+    id: 'quizBankPicker',
+    titleKey: 'myQuiz.help.quizBankPicker.title',
+    stepKeys: [
+      'myQuiz.help.quizBankPicker.step1',
+      'myQuiz.help.quizBankPicker.step2',
+      'myQuiz.help.quizBankPicker.step3',
+    ],
+    staffKey: 'myQuiz.help.quizBankPicker.staff',
+  },
+  quizNavigationMode: {
+    id: 'quizNavigationMode',
+    titleKey: 'myQuiz.help.quizNavigationMode.title',
+    stepKeys: [
+      'myQuiz.help.quizNavigationMode.step1',
+      'myQuiz.help.quizNavigationMode.step2',
+      'myQuiz.help.quizNavigationMode.step3',
+    ],
+    staffKey: 'myQuiz.help.quizNavigationMode.staff',
+  },
+  quizRandomOrder: {
+    id: 'quizRandomOrder',
+    titleKey: 'myQuiz.help.quizRandomOrder.title',
+    stepKeys: [
+      'myQuiz.help.quizRandomOrder.step1',
+      'myQuiz.help.quizRandomOrder.step2',
+      'myQuiz.help.quizRandomOrder.step3',
+    ],
+    staffKey: 'myQuiz.help.quizRandomOrder.staff',
+  },
+  quizSplitPoints: {
+    id: 'quizSplitPoints',
+    titleKey: 'myQuiz.help.quizSplitPoints.title',
+    stepKeys: ['myQuiz.help.quizSplitPoints.step1', 'myQuiz.help.quizSplitPoints.step2'],
+    staffKey: 'myQuiz.help.quizSplitPoints.staff',
   },
   draftImport: {
     id: 'draftImport',

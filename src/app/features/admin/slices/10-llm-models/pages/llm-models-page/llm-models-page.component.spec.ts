@@ -3,7 +3,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
@@ -31,17 +33,26 @@ describe('LlmModelsPageComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             tutorResource: single,
+            chainResource: single,
             singleResource: single,
             chatModerationChainResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
+            evaluatorPlacesResource: resource,
             overridesResource: resource,
+            policiesResource: resource,
+            coursePoliciesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
           },
         },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: () => [], ensureLoaded: vi.fn() },
+        },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
         { provide: ToastService, useValue: {} },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigate, url: '/admin/llm/models' } },
         { provide: ActivatedRoute, useValue: route },
       ],
     });
@@ -50,6 +61,6 @@ describe('LlmModelsPageComponent', () => {
 
     expect(fixture.componentInstance.scope).toEqual({ kind: 'global' });
     fixture.componentInstance.goToCalibration();
-    expect(navigate).toHaveBeenCalledWith(['../golden-set/runs'], { relativeTo: route });
+    expect(navigate).toHaveBeenCalledWith(['../golden-set/launch'], { relativeTo: route });
   });
 });

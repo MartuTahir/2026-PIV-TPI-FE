@@ -78,6 +78,39 @@ describe('AuthoringParametersService', () => {
     req.flush({}, { status: 404, statusText: 'Not Found' });
   });
 
+  it('says it failed only after the engine answered with an error, not while loading or on success', async () => {
+    const service = create();
+    expect(service.failed()).toBe(false);
+
+    http.expectOne(URL).flush({}, { status: 500, statusText: 'Server Error' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.failed()).toBe(true);
+    expect(service.parameters()).toBeNull();
+  });
+
+  it('reads the parameters again on reload and stops saying it failed once they arrive', async () => {
+    const service = create();
+    http.expectOne(URL).flush({}, { status: 500, statusText: 'Server Error' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.failed()).toBe(true);
+
+    service.reload();
+    TestBed.tick();
+    http.expectOne(URL).flush({ max_retries: 5, xp_by_difficulty: { easy: 100 } });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.failed()).toBe(false);
+    expect(service.maxRetries()).toBe(5);
+  });
+
+  it('does not say it failed when the user cannot author challenges and nothing was asked', () => {
+    canAuthor.set(false);
+    const service = create();
+
+    http.expectNone(URL);
+    expect(service.failed()).toBe(false);
+  });
+
   it('stays empty when the engine does not have the endpoint yet', () => {
     const service = create();
 

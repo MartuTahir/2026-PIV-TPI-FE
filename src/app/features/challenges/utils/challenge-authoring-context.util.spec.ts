@@ -1,8 +1,10 @@
 import { convertToParamMap, DefaultUrlSerializer } from '@angular/router';
 
 import {
+  handsBackSavedContent,
   nodeHandBackState,
   readChallengeAuthoringContext,
+  returnsToNode,
 } from './challenge-authoring-context.util';
 
 const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -28,6 +30,17 @@ describe('readChallengeAuthoringContext', () => {
     for (const junk of ['', 'java script', '../x', '1JAVA', 'a'.repeat(40)]) {
       expect(readChallengeAuthoringContext(convertToParamMap({ language: junk }))).toEqual({});
     }
+  });
+
+  it('reads the copilot instruction and drops one that is too long', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ copilotInstruction: '  Generá el práctico  ' }),
+      ),
+    ).toEqual({ copilotInstruction: 'Generá el práctico' });
+    expect(
+      readChallengeAuthoringContext(convertToParamMap({ copilotInstruction: 'a'.repeat(1_001) })),
+    ).toEqual({});
   });
 
   it('reads the course context allowlisted fields', () => {
@@ -217,6 +230,20 @@ describe('nodeHandBackState', () => {
     ).toBeUndefined();
   });
 
+  it('says the content was saved only when the editor saved it before leaving', () => {
+    const context = { nodeUnitId: 'u1', returnUrl: '/courses/1' };
+    const saved = nodeHandBackState(context, 'c1', true);
+
+    expect(saved).toEqual({
+      createdChallengeForNode: { nodeUnitId: 'u1', challengeId: 'c1', contentSaved: true },
+    });
+    expect(handsBackSavedContent(saved, 'c1')).toBe(true);
+    expect(handsBackSavedContent(saved, 'c2')).toBe(false);
+    expect(handsBackSavedContent(nodeHandBackState(context, 'c1'), 'c1')).toBe(false);
+    expect(handsBackSavedContent(null, 'c1')).toBe(false);
+    expect(handsBackSavedContent({ navigationId: 3 }, 'c1')).toBe(false);
+  });
+
   it('carries the node already created for the challenge and whether it shows once published', () => {
     const context = readChallengeAuthoringContext(
       convertToParamMap({
@@ -241,5 +268,19 @@ describe('nodeHandBackState', () => {
     expect(
       readChallengeAuthoringContext(convertToParamMap({ nodeId: 'a b', publishVisible: 'yes' })),
     ).toEqual({});
+  });
+});
+
+describe('returnsToNode', () => {
+  it('goes back to the node when a node opened the flow with a way back', () => {
+    expect(returnsToNode({ nodeUnitId: 'u1', returnUrl: '/courses/1/general' })).toBe(true);
+  });
+
+  it('names the course without a node, and «Contenido» when that step waits', () => {
+    expect(returnsToNode({ returnUrl: '/courses/1/general' })).toBe(false);
+    expect(returnsToNode({ nodeUnitId: 'u1' })).toBe(false);
+    expect(
+      returnsToNode({ nodeUnitId: 'u1', returnUrl: '/courses/1/general', returnTo: 'content' }),
+    ).toBe(false);
   });
 });

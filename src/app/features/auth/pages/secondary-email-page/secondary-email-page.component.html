@@ -9,6 +9,18 @@
       }
       @case ('error') {
         <p class="notice notice-error" role="alert">{{ message() }}</p>
+        @if (canRetry()) {
+          <generic-button variant="primary" size="lg" (click)="confirm()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        }
+        <generic-button
+          [variant]="canRetry() ? 'ghost' : 'primary'"
+          size="lg"
+          (click)="goPlatform()"
+        >
+          {{ 'auth.secondaryEmailLink.backToPlatform' | t }}
+        </generic-button>
       }
       @default {
         <p class="notice">{{ 'auth.secondaryEmailLink.intro' | t }}</p>

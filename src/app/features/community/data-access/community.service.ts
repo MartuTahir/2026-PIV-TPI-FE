@@ -25,9 +25,11 @@ import {
   ModerationAuditPage,
   ModerationAuditQuery,
   PostComment,
+  PostContentFormat,
   PostDetail,
   PostAttachment,
   PostResponse,
+  ReorderForumsRequest,
   ReportItem,
   ReportPage,
   ReportPageQuery,
@@ -99,6 +101,20 @@ export class CommunityService {
   }
 
   /**
+   * Forums of the cohort as a resource, for re-reading the list after a change.
+   *
+   * @param cohortId Signal emitting the cohort id, or `undefined` to keep it idle.
+   * @returns Resource with the forums, ordered by the server.
+   */
+  forums(cohortId: () => string | undefined): HttpResourceRef<Forum[] | undefined> {
+    return this.http.resource<Forum[]>(() => {
+      const id = cohortId();
+      if (!id) return undefined;
+      return { url: `${COMMUNITY_BASE}/cohorts/${id}/forums`, context: skipErrorToast() };
+    });
+  }
+
+  /**
    * Creates an official forum in the cohort community. The caller refetches the list afterwards
    * because the server owns the ordering (display_order, title, id).
    */
@@ -111,7 +127,21 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates a forum (title, description, display order) or archives / restores it.
+   * Saves the order of all the forums of the cohort in one request. `forumIds` must be exactly the
+   * forums of the cohort, archived ones included, in the order to show; the backend answers 422
+   * otherwise. The response is the whole list in the new order, as `getForums` returns it. The
+   * screen restores the previous order and tells the failure, so there is no global toast.
+   */
+  reorderForums(cohortId: string, forumIds: readonly string[]): Observable<Forum[]> {
+    return this.http.put<Forum[], ReorderForumsRequest>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/forums/order`,
+      { forumIds },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Partially updates a forum (title, description) or archives / restores it.
    */
   updateForum(forumId: string, request: UpdateForumRequest): Observable<Forum> {
     return this.http.patch<Forum, UpdateForumRequest>(
@@ -322,7 +352,8 @@ export class CommunityService {
    * Publishes a new question or challenge resolution in the specified forum.
    *
    * @param forumId UUID of the destination forum.
-   * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
+   * @param body Payload with title, content, optional `contentFormat` (MARKDOWN by default), tags,
+   *   postType, and optional challengeId.
    * @returns Newly created post.
    */
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
@@ -390,10 +421,14 @@ export class CommunityService {
    * Posts an answer to an existing question post thread. The thread explains a refusal, so there
    * is no global toast.
    */
-  createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
+  createAnswer(
+    postId: string,
+    contentMarkdown: string,
+    contentFormat: PostContentFormat = 'MARKDOWN',
+  ): Observable<ThreadAnswer> {
     return this.http.post<ThreadAnswer, CreateAnswerRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/answers`,
-      { contentMarkdown },
+      { contentMarkdown, contentFormat },
       { context: skipErrorToast() },
     );
   }
@@ -701,13 +736,13 @@ export class CommunityService {
    * Comments a question. The composer renders the failure.
    *
    * @param postId Commented question.
-   * @param contentText Plain text, 1 to 1000 characters.
+   * @param contentText Markdown text, 1 to 1000 characters.
    * @returns The created comment.
    */
   commentPost(postId: string, contentText: string): Observable<PostComment> {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/comments`,
-      { contentText },
+      { contentText, contentFormat: 'MARKDOWN' },
       { context: skipErrorToast() },
     );
   }
@@ -716,13 +751,13 @@ export class CommunityService {
    * Comments an answer. The composer renders the failure.
    *
    * @param answerId Commented answer.
-   * @param contentText Plain text, 1 to 1000 characters.
+   * @param contentText Markdown text, 1 to 1000 characters.
    * @returns The created comment.
    */
   commentAnswer(answerId: string, contentText: string): Observable<PostComment> {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}/comments`,
-      { contentText },
+      { contentText, contentFormat: 'MARKDOWN' },
       { context: skipErrorToast() },
     );
   }

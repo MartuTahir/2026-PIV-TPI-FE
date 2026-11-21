@@ -54,6 +54,7 @@ function stubTermsService(): TermsService {
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
     hasValue: (): boolean => true,
+    reload: (): boolean => true,
   };
   return {
     currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
@@ -63,6 +64,7 @@ function stubTermsService(): TermsService {
     historyResource: (): unknown => pageResource,
     myHistoryResource: (): unknown => pageResource,
     revokeTerms: (): Observable<void> => of(undefined),
+    ownAcceptanceChanges: signal(0),
   } as unknown as TermsService;
 }
 
@@ -328,6 +330,20 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(page.activeTab()).toBe('appearance');
   });
 
+  it('opens the connections tab from the URL, with the linked providers in it and no longer in the account tab', async () => {
+    const page = fixture.componentInstance as unknown as { activeTab(): string };
+    expect(host.textContent).not.toContain('Proveedores vinculados');
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'connections' } });
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('connections');
+    expect(host.querySelector('[data-tab-id="connections"]')?.textContent).toContain('Conexiones');
+    expect(host.querySelector('#profile-providers-title')?.textContent).toContain(
+      'Proveedores vinculados',
+    );
+  });
+
   it('reports a rejected photo as a toast instead of an inline message', () => {
     const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
     const page = fixture.componentInstance as unknown as { changePhoto(file: File): void };
@@ -579,6 +595,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
 
   function emptyPageResource(): object {
     return {
+      reload: () => true,
       value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
       isLoading: () => false,
       error: () => undefined,
@@ -648,6 +665,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
               dismissTermsNotice(versionCode),
             withdrawPreAcceptance: (): Observable<void> => withdrawPreAcceptance(),
             revokeTerms: (): Observable<void> => of(undefined),
+            ownAcceptanceChanges: signal(0),
           } as unknown as TermsService,
         },
         {
@@ -742,7 +760,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     /** Opens the current version's drawer from the "Versiones" list. */
     function openCurrentVersion(): Element | null {
       const history = host.querySelector('app-terms-history');
-      history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+      history?.querySelector<HTMLButtonElement>('.version-link')?.click();
       fixture.detectChanges();
       return history;
     }
@@ -1104,16 +1122,16 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
   });
 
-  it('lists the current version first in "Versiones", with no withdraw button until it is opened', () => {
+  it('lists the current version first in "Versiones", with its withdraw button on the same row and no drawer open', () => {
     createFixture(me);
     openSecurityTab();
 
     const history = host.querySelector('app-terms-history');
-    const rows = Array.from(history?.querySelectorAll('generic-list-item') ?? []);
+    const rows = Array.from(history?.querySelectorAll('.srow') ?? []);
 
     expect(rows[0]?.textContent).toContain('Versión v1 (vigente)');
     expect(history?.querySelector('generic-drawer')).toBeNull();
-    expect(findButton('Retirar mi aceptación', history ?? host)).toBeUndefined();
+    expect(findButton('Retirar mi aceptación', rows[0] as HTMLElement)).toBeDefined();
   });
 
   it('withdraws the current acceptance from the current version drawer, closing it first', () => {
@@ -1121,11 +1139,11 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     openSecurityTab();
     const history = host.querySelector('app-terms-history');
 
-    history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+    history?.querySelector<HTMLButtonElement>('.version-link')?.click();
     fixture.detectChanges();
     expect(history?.querySelector('generic-drawer')?.textContent).toContain('Texto vigente');
 
-    findButton('Retirar mi aceptación', history ?? host)?.click();
+    findButton('Retirar mi aceptación', history?.querySelector('generic-drawer') ?? host)?.click();
     fixture.detectChanges();
 
     expect(history?.querySelector('generic-drawer')).toBeNull();
@@ -1269,6 +1287,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
             ...termsStub,
             dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
               dismissCancelledTermsNotice(versionCode),
+            ownAcceptanceChanges: signal(0),
           } as unknown as TermsService,
         },
         {

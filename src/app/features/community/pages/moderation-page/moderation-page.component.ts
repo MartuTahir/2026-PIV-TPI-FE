@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,9 +11,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router, type Params } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, type Params } from '@angular/router';
 
-import { Observable } from 'rxjs';
+import { Observable, filter } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -27,11 +29,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
-import type {
-  ModerationActionResponse,
-  ReportItem,
-  ReportStatus,
+import {
+  type ModerationActionResponse,
+  type ReportItem,
+  type ReportStatus,
 } from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -209,6 +212,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [searchTerm]="auditStore.search()"
                 [searchFeedback]="auditSearchFeedback()"
                 (pageChange)="auditStore.selectPage($event)"
+                (pageSizeChange)="auditStore.setPageSize($event)"
                 (actionFilterChange)="auditStore.filterByAction($event)"
                 (moderatorFilterChange)="auditStore.filterByModerator($event)"
                 (searchChange)="auditSearch.change($event)"
@@ -267,6 +271,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                   <app-community-moderation-table
                     [items]="store.reports()"
                     [status]="store.status()"
+                    [pageSize]="store.pageSize()"
                     [loading]="store.isLoading()"
                     [canDecide]="canDecide()"
                     (actionSelected)="onRowAction($event)"
@@ -290,8 +295,11 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [nextLabel]="'community.moderation.pagination.next' | t"
                 [pageLabel]="'community.moderation.pagination.page' | t"
                 [pageSize]="store.pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
+                (pageSizeChange)="store.setPageSize($event)"
               />
             }
           }
@@ -314,6 +322,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
   styleUrl: './moderation-page.component.css',
 })
 export class ModerationPageComponent {
+  private readonly document = inject(DOCUMENT);
   private readonly community = inject(CommunityService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -328,6 +337,8 @@ export class ModerationPageComponent {
   protected readonly auditStore = inject(ModerationAuditStore);
 
   private readonly route = inject(ActivatedRoute);
+  /** Whether the last page visibility state was hidden, so we reload only on a return. */
+  private wasHidden = this.document.visibilityState === 'hidden';
 
   /** Tab asked for, by the user or by `?tab=`; it only shows when the caller may see it. */
   private readonly requestedTab = signal<ModerationTab>(
@@ -342,6 +353,18 @@ export class ModerationPageComponent {
 
   /** The tab row, only rendered when there is more than one section. */
   private readonly tabsRef = viewChild(GenericTabs);
+
+  /** Refresh the reports when the moderator returns; the list never polls in the background. */
+  private readonly refreshReportsOnReturn = (): void => {
+    if (this.document.visibilityState === 'hidden') {
+      this.wasHidden = true;
+      return;
+    }
+    if (this.document.visibilityState !== 'visible' || !this.wasHidden) return;
+    this.wasHidden = false;
+    if (this.activeTab() !== 'REPORTS' || !this.store.canManageReports()) return;
+    this.store.reload();
+  };
 
   /** Cohort the community access guard resolved (`courses/:cohortId/community/moderation`). */
   protected readonly cohortId = this.store.cohortId;
@@ -431,6 +454,8 @@ export class ModerationPageComponent {
    */
   protected readonly showPagination = computed(() => this.store.total() > 0);
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
   protected readonly help = COMMUNITY_HELP_TOPICS;
 
   /** Pause after the last keystroke before a list searches; kept here for the specs. */
@@ -471,6 +496,12 @@ export class ModerationPageComponent {
     }),
   );
 
+  private applyPageTitle(): void {
+    this.pageTitle.setTitle(
+      `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
+    );
+  }
+
   /**
    * The tray is empty because of the search, not because the tab has no reports: the two
    * states need different copy, and only this one offers to clear the filter.
@@ -485,12 +516,23 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    this.document.addEventListener('visibilitychange', this.refreshReportsOnReturn);
+    inject(DestroyRef).onDestroy(() =>
+      this.document.removeEventListener('visibilitychange', this.refreshReportsOnReturn),
+    );
     effect(() => {
       this.i18n.lang();
-      this.pageTitle.setTitle(
-        `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
-      );
+      this.applyPageTitle();
     });
+    // The title strategy writes the parent route title after every navigation, also when only
+    // a query param changes (the status filter), right after it emits NavigationEnd; the route
+    // has no title on purpose, so the page writes its own once that strategy has run.
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => queueMicrotask(() => this.applyPageTitle()));
     // Like the thread: the page owns its whole tail, Comunidad then Moderación.
     inject(BreadcrumbService).bindPageCrumbs(() => [
       {

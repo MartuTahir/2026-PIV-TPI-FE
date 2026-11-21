@@ -1,353 +1,463 @@
-import { HttpContext } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
-
 import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SKIP_ERROR_TOAST } from '../../../../core/http';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+import { MyAttempt, MyAttemptsQuery } from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { StudentCourseStats } from '../../../courses/data-access/student-courses.models';
-import { MyAttempt, MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
-import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import { PendingSurvey } from '../../../courses/data-access/survey.models';
+import { SurveysService } from '../../../courses/data-access/surveys.service';
 import { StudentHomeComponent } from './student-home.component';
 
-interface RequestLikeMock<T> {
-  isLoading: () => boolean;
-  error: () => unknown;
-  value: () => T | null;
-  hasValue: () => boolean;
-}
+const cohort = (id: string, name: string): CourseCohortItem =>
+  ({
+    id,
+    courseBaseName: name,
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
+  }) as CourseCohortItem;
 
-function requestMock<T>(value: T | null, loading = false): RequestLikeMock<T> {
-  return {
-    isLoading: (): boolean => loading,
-    error: (): unknown => null,
-    value: (): T | null => value,
-    hasValue: (): boolean => value !== null,
-  };
-}
+const stat = (
+  level: number,
+  currentXp: number,
+  levelXp: number,
+  lives = 3,
+): StudentCourseStats => ({
+  lives,
+  maxLives: 3,
+  coins: 100,
+  xp: currentXp,
+  level,
+  currentXp,
+  levelXp,
+});
 
-const attendanceMine = requestMock({ attendancePercent: 100, flagged: false });
-const attendanceHistory = requestMock({ summary: { flaggedCount: 0 } });
-
-function attempt(overrides: Partial<MyAttempt> = {}): MyAttempt {
-  return {
-    challengeId: 'challenge-1',
+const graded = (attemptId: string, title: string, score: number): MyAttempt =>
+  ({
+    challengeId: `challenge-${attemptId}`,
     courseId: 'cohort-1',
-    title: 'Challenge',
+    title,
     type: 'THEORETICAL',
-    detail: {
-      attemptId: 'attempt-1',
-      status: 'COMPLETED',
-      score: 80,
-      effectiveScore: 80,
-      durationMinutes: 10,
-    } as MyAttempt['detail'],
-    ...overrides,
+    detail: { attemptId, status: 'COMPLETED', score, effectiveScore: score, completedAt: null },
+  }) as MyAttempt;
+
+function resourceOf<T>(value: T): object {
+  return {
+    hasValue: (): boolean => true,
+    value: (): T => value,
+    isLoading: (): boolean => false,
+    error: (): null => null,
   };
 }
-
-const cohort = {
-  id: 'cohort-1',
-  courseBaseName: 'Programacion IV',
-  status: 'ACTIVE',
-  startDate: '2026-03-01',
-  endDate: '2026-07-01',
-} as CourseCohortItem;
 
 describe('StudentHomeComponent', () => {
   let fixture: ComponentFixture<StudentHomeComponent>;
-  let stats: ReturnType<typeof signal<Map<string, StudentCourseStats>>>;
-  let attemptsPage: ReturnType<typeof signal<MyAttemptsPage | null>>;
-  let attemptsLoading: ReturnType<typeof signal<boolean>>;
-  let attemptsError: ReturnType<typeof signal<unknown>>;
-  let attemptsResource: RequestLikeMock<MyAttemptsPage>;
-  let attemptsResourceSpy: ReturnType<typeof vi.fn>;
+  let stats: Map<string, StudentCourseStats>;
+  let saved: Map<string, string>;
+  let attempts: MyAttempt[];
+  let attemptQueries: (MyAttemptsQuery | undefined)[];
+  let pendingSurveys: PendingSurvey[];
+  const scope = signal('org-a');
+  const statsLoading = signal(false);
+  const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
+  const getMyHistory = vi.fn(
+    (_id: string): Observable<{ classesGiven: number; absences: number }> =>
+      of({ classesGiven: 0, absences: 0 }),
+  );
+  const getMyItems = vi.fn((_id: string): Observable<{ items: never[] }> => of({ items: [] }));
+  /** What the route says about `?tour=`, and the tour the home starts. */
+  let tourParam: string | null = null;
+  const startIfPending = vi.fn((_hasCourses: boolean): boolean => false);
+  const startTour = vi.fn();
+  let navigateSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(async () => {
-    stats = signal(
-      new Map<string, StudentCourseStats>([
-        [
-          'cohort-1',
-          { level: 2, xp: 120, currentXp: 20, levelXp: 100, coins: 5, lives: 2, maxLives: 3 },
-        ],
-      ]),
-    );
-    attemptsPage = signal(null);
-    attemptsLoading = signal(false);
-    attemptsError = signal<unknown>(null);
-    attemptsResource = {
-      isLoading: (): boolean => attemptsLoading(),
-      error: (): unknown => attemptsError(),
-      value: (): MyAttemptsPage | null => attemptsPage(),
-      hasValue: (): boolean => attemptsPage() !== null,
-    };
-    attemptsResourceSpy = vi.fn(() => attemptsResource);
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => element().textContent ?? '';
 
-    await TestBed.configureTestingModule({
+  function render(cohorts: CourseCohortItem[]): void {
+    TestBed.configureTestingModule({
       imports: [StudentHomeComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: CourseStudentStatsService, useValue: { statsByCourse: stats } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap(tourParam ? { tour: tourParam } : {}) },
+          },
+        },
+        { provide: StudentTourService, useValue: { startIfPending, start: startTour } },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: {
+            scope,
+            getItem: (_feature: string, key: string): string | null => saved.get(key) ?? null,
+            setItem: (_feature: string, key: string, value: string): void => {
+              saved.set(key, value);
+            },
+          },
+        },
+        {
+          provide: CourseStudentStatsService,
+          useValue: { statsByCourse: signal(stats), isLoading: statsLoading, pendingCourseIds },
+        },
         {
           provide: MyAttemptsService,
-          useValue: { resource: attemptsResourceSpy },
+          useValue: {
+            resource: (query: () => MyAttemptsQuery | undefined): object => {
+              const current = query();
+              attemptQueries.push(current);
+              return resourceOf(current ? { data: attempts } : undefined);
+            },
+          },
+        },
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({ kind: 'confirmed', attemptId } as AttemptLifeOutcomeState),
+          },
+        },
+        {
+          provide: SurveysService,
+          useValue: { pendingSurveysResource: (): object => resourceOf(pendingSurveys) },
         },
         {
           provide: AttendanceService,
-          useValue: {
-            myHistory: (): typeof attendanceMine => attendanceMine,
-            history: (): typeof attendanceHistory => attendanceHistory,
-          },
+          useValue: { getMyHistory },
+        },
+        {
+          provide: AccountingApiService,
+          useValue: { getMyItems },
         },
       ],
-    }).compileComponents();
-
+    });
+    // Before the first render: the tour hook runs right after it.
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(StudentHomeComponent);
-    fixture.componentRef.setInput('cohorts', [cohort]);
-  });
-
-  function text(): string {
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    fixture.componentRef.setInput('cohorts', cohorts);
+    fixture.detectChanges();
   }
 
-  it('reads the results quietly: the card shows its own error with a retry', () => {
-    fixture.detectChanges();
-    const context = attemptsResourceSpy.mock.calls[0]?.[1] as () => HttpContext;
-    expect(context().get(SKIP_ERROR_TOAST)).toBe(true);
+  beforeEach(() => {
+    stats = new Map();
+    saved = new Map();
+    attempts = [];
+    attemptQueries = [];
+    pendingSurveys = [];
+    statsLoading.set(false);
+    pendingCourseIds.set(new Set());
+    getMyHistory.mockClear();
+    getMyItems.mockClear();
+    tourParam = null;
+    startIfPending.mockReset();
+    startIfPending.mockReturnValue(false);
+    startTour.mockClear();
   });
 
-  it('render_whenThereAreCourses_doesNotShowProgressCardOnDashboard', () => {
-    fixture.detectChanges();
-    expect(text()).not.toContain('Mi progreso');
-    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
-      link => link.getAttribute('href'),
-    );
-    expect(links).not.toContain('/courses/cohort-1/progress');
-  });
+  describe('the student tour', () => {
+    const courses = [cohort('cohort-1', 'Programación 5')];
 
-  it('render_whenThereAreNoCourses_showsTheEmptyState', () => {
-    fixture.componentRef.setInput('cohorts', []);
-    fixture.detectChanges();
-    expect(text()).toContain('Todavía no tenés cursos activos.');
-    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
-      link => link.getAttribute('href'),
-    );
-    expect(links).not.toContain('/courses/cohort-1/progress');
-  });
+    it('starts when the wizard queued it, and not twice', async () => {
+      startIfPending.mockReturnValue(true);
+      render(courses);
+      await fixture.whenStable();
 
-  it('completed_whenAttemptsHaveScores_returnsOnlyCompletedOnes', () => {
-    attemptsPage.set({
-      data: [
-        attempt(),
-        attempt({
-          detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
-        }),
-      ],
-    } as unknown as MyAttemptsPage);
-    const component = fixture.componentInstance as unknown as {
-      completed(): MyAttempt[];
-      inProgress(): MyAttempt[];
-    };
-    expect(component.completed().map(item => item.detail.attemptId)).toEqual(['attempt-1']);
-    expect(component.inProgress().map(item => item.detail.attemptId)).toEqual(['a2']);
-  });
-
-  it('inProgress_whenAttemptsAreStarted_returnsThem', () => {
-    attemptsPage.set({
-      data: [
-        attempt({
-          detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
-        }),
-        attempt({
-          detail: { attemptId: 'a3', status: 'PROVISIONING', score: null } as MyAttempt['detail'],
-        }),
-      ],
-    } as unknown as MyAttemptsPage);
-    const component = fixture.componentInstance as unknown as {
-      inProgress(): MyAttempt[];
-    };
-    expect(component.inProgress().map(item => item.detail.attemptId)).toEqual(['a2', 'a3']);
-  });
-
-  it('attemptRoute_whenTheActionHasQueryParams_returnsUndefined', () => {
-    const component = fixture.componentInstance as unknown as {
-      attemptRoute(item: MyAttempt): string | undefined;
-      attemptNeedsNavigation(item: MyAttempt): boolean;
-    };
-    const practical = attempt({ type: 'PRACTICAL' });
-    expect(component.attemptRoute(practical)).toBeUndefined();
-    expect(component.attemptNeedsNavigation(practical)).toBe(true);
-  });
-
-  it('attemptRoute_whenTheActionHasNoQueryParams_returnsItsUrl', () => {
-    const component = fixture.componentInstance as unknown as {
-      attemptRoute(item: MyAttempt): string | undefined;
-      attemptNeedsNavigation(item: MyAttempt): boolean;
-    };
-    const started = attempt({
-      detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
+      expect(startIfPending).toHaveBeenCalledWith(true);
+      expect(startTour).not.toHaveBeenCalled();
     });
-    expect(component.attemptRoute(started)).toBe('/challenges/theoretical/attempts/a2');
-    expect(component.attemptNeedsNavigation(started)).toBe(false);
+
+    it('starts with ?tour=1, read from the route, and leaves the URL clean', async () => {
+      tourParam = '1';
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(true);
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    it('tells the tour whether the student has courses', async () => {
+      tourParam = '1';
+      render([]);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(false);
+    });
+
+    it('stays quiet without the queue and without ?tour=1', async () => {
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).not.toHaveBeenCalled();
+    });
   });
 
-  it('attemptRoute_whenThereIsNoAction_fallsBackToAttempts', () => {
-    const component = fixture.componentInstance as unknown as {
-      attemptRoute(item: MyAttempt): string | undefined;
-    };
-    expect(component.attemptRoute(attempt({ type: null }))).toBe('/attempts');
+  describe('with an enrollment still pending', () => {
+    const cohorts = [cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')];
+    const widgets = JSON.stringify([
+      { id: 'attendance', size: 'medium' },
+      { id: 'backpack', size: 'medium' },
+    ]);
+
+    it('reads the attendance and the items of the validated courses only', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('reads no course until it is known which ones are pending', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(undefined);
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory).not.toHaveBeenCalled();
+      expect(getMyItems).not.toHaveBeenCalled();
+
+      pendingCourseIds.set(new Set(['cohort-2']));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('keeps the card of the pending course and says its enrollment waits for approval', () => {
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+
+      const cards = [...element().querySelectorAll('generic-course-card')];
+      expect(cards).toHaveLength(2);
+      expect(cards[0].textContent).not.toContain('Inscripción pendiente de aprobación');
+      expect(cards[1].textContent).toContain('Base de Datos I');
+      expect(cards[1].textContent).toContain('Inscripción pendiente de aprobación');
+    });
+
+    it('does not link the pending course nor show a level or progress it has not got (#2708)', () => {
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+
+      const [validated, pending] = [...element().querySelectorAll('generic-course-card')];
+      expect(validated.querySelector('a[href="/courses/cohort-1"]')).not.toBeNull();
+      expect(validated.querySelector('[role="progressbar"]')).not.toBeNull();
+      expect(pending.querySelector('a')).toBeNull();
+      expect(pending.querySelector('[role="progressbar"]')).toBeNull();
+      expect(pending.textContent).not.toContain('Nivel');
+    });
   });
 
-  it('openAttempt_whenThereIsNoAction_doesNotNavigate', () => {
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as {
-      openAttempt(item: MyAttempt): void;
-    };
-    component.openAttempt(attempt({ type: null }));
-    expect(navigateByUrl).not.toHaveBeenCalled();
+  describe('reminder of a pending survey', () => {
+    const survey = (name: string, archivedAt?: string | null): PendingSurvey => ({
+      surveyId: `s-${name}`,
+      cohortId: `c-${name}`,
+      subjectName: name,
+      title: 'Encuesta',
+      description: '',
+      archivedAt,
+    });
+    const daysAgo = (days: number): string =>
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+    it('names the oldest pending survey, the same one the courses list picks', () => {
+      pendingSurveys = [survey('Reciente', daysAgo(1)), survey('Antigua', daysAgo(3))];
+      render([]);
+
+      const notice = element().querySelector('app-pending-survey-notice');
+      expect(notice?.textContent).toContain('Antigua');
+      expect(notice?.textContent).not.toContain('Reciente');
+    });
+
+    it('does not break the home when a pending survey has no archive date', () => {
+      pendingSurveys = [survey('Sin fecha'), survey('Con fecha', daysAgo(1)), survey('Nula', null)];
+      render([]);
+
+      expect(element().querySelector('app-pending-survey-notice')?.textContent).toContain(
+        'Con fecha',
+      );
+    });
   });
 
-  it('openAttempt_whenTheActionHasNoQueryParams_navigatesToItsUrl', () => {
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as {
-      openAttempt(item: MyAttempt): void;
-    };
-    component.openAttempt(attempt());
-    expect(navigateByUrl).toHaveBeenCalledWith('/challenges/theoretical/attempts/attempt-1/review');
+  it('shows one course card per cohort with its level, lives and XP left', () => {
+    stats.set('cohort-1', stat(5, 450, 1000, 2));
+    render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    const cards = element().querySelectorAll('generic-course-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('Programación 5');
+    expect(cards[0].textContent).toContain('45% · Faltan 550 XP');
+    expect(cards[0].textContent).toContain('2/3');
+    expect(cards[0].querySelector('a')?.getAttribute('href')).toBe('/courses/cohort-1');
   });
 
-  it('openAttempt_whenTheActionHasQueryParams_buildsTheUrlTree', () => {
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as {
-      openAttempt(item: MyAttempt): void;
-    };
-    component.openAttempt(attempt({ type: 'PRACTICAL' }));
-    expect(navigateByUrl).toHaveBeenCalledWith(
-      router.createUrlTree(['/', 'attempts', 'attempt-1', 'review'], {
-        queryParams: { challengeId: 'challenge-1' },
-      }),
+  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+    stats.set('cohort-1', stat(5, 450, 1000, 2));
+    statsLoading.set(true);
+    render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    expect(element().querySelectorAll('generic-course-card')).toHaveLength(1);
+    expect(element().querySelectorAll('generic-skeleton')).toHaveLength(1);
+  });
+
+  it('opens the course inside the app on a plain click', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    element().querySelector<HTMLAnchorElement>('generic-course-card a')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1']);
+  });
+
+  it('tells a student without courses that they will show up here', () => {
+    render([]);
+
+    expect(element().querySelector('generic-course-card')).toBeNull();
+    expect(text()).toContain('Todavía no tenés cursos');
+  });
+
+  it('shows the courses as cards, with no view picker', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+
+    expect(element().querySelector('generic-course-card')).not.toBeNull();
+    expect(element().querySelector('.head generic-segmented')).toBeNull();
+  });
+
+  it('starts with the empty widget box and reads no widget data', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+
+    expect(text()).toContain('Hacé clic acá para agregar widgets');
+    expect(attemptQueries.every(query => query === undefined)).toBe(true);
+  });
+
+  it('shows the saved widgets with their data and saves a removal', () => {
+    saved.set('widgets', JSON.stringify([{ id: 'grades', size: 'medium' }]));
+    attempts = [graded('attempt-1', 'Parcial de normalización', 95)];
+    render([cohort('cohort-1', 'Base de Datos I')]);
+    fixture.detectChanges();
+
+    const widget = element().querySelector('generic-graded-work-widget');
+    expect(widget?.textContent).toContain('Calificaciones');
+    expect(widget?.textContent).toContain('Parcial de normalización');
+    expect(widget?.textContent).toContain('95');
+
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-graded-work-widget')
+      .triggerEventHandler('removed');
+    fixture.detectChanges();
+
+    expect(saved.get('widgets')).toBe('[]');
+    expect(element().querySelector('generic-graded-work-widget')).toBeNull();
+  });
+
+  it('adds a widget from the picker and keeps it for the next visit', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+    element().querySelector<HTMLButtonElement>('generic-widget-grid button')?.click();
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-widget-picker')
+      .triggerEventHandler('add', { id: 'surveys', size: 'large' });
+    fixture.detectChanges();
+
+    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"large"}]');
+    expect(element().querySelector('generic-pending-surveys-widget')).not.toBeNull();
+  });
+
+  it('previews the widget at the chosen size before adding it', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+    element().querySelector<HTMLButtonElement>('generic-widget-grid button')?.click();
+    fixture.detectChanges();
+
+    const row = [
+      ...element().querySelectorAll<HTMLButtonElement>('generic-widget-picker button'),
+    ].find(button => button.textContent?.includes('Calificaciones'));
+    row?.click();
+    fixture.detectChanges();
+
+    const preview = element().querySelector('generic-widget-picker generic-graded-work-widget');
+    expect(preview?.textContent).toContain('Parcial de normalización');
+    expect(preview?.textContent).toContain('Programación 5');
+  });
+
+  it('saves the new order when a widget is dropped elsewhere', () => {
+    saved.set(
+      'widgets',
+      JSON.stringify([
+        { id: 'surveys', size: 'mini' },
+        { id: 'grades', size: 'medium' },
+      ]),
+    );
+    render([cohort('cohort-1', 'Programación 5')]);
+
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-widget-grid')
+      .triggerEventHandler('cdkDropListDropped', { previousIndex: 0, currentIndex: 1 });
+    fixture.detectChanges();
+
+    expect(saved.get('widgets')).toBe(
+      '[{"id":"grades","size":"medium"},{"id":"surveys","size":"mini"}]',
     );
   });
 
-  it('openCourse_whenCalled_navigatesToTheCourseGeneralPage', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as {
-      openCourse(cohortId: string): void;
-    };
-    component.openCourse('cohort-1');
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
-  });
+  it('reads the saved layout again when the organization scope changes', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+    expect(element().querySelector('[data-widget]')).toBeNull();
 
-  it('openRoadmap_whenCalled_navigatesToTheAdventureMode', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const component = fixture.componentInstance as unknown as {
-      openRoadmap(cohortId: string): void;
-    };
-    component.openRoadmap('cohort-1');
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
-  });
-
-  it('attemptsQuery_whenTheResourceAsks_returnsTheFirstPage', () => {
-    const query = attemptsResourceSpy.mock.calls[0][0] as () => unknown;
-    expect(query()).toEqual({ page: 0, size: 10, search: '', status: '', type: '' });
-  });
-
-  it('render_whenTheCourseCardEmits_navigatesToTheCourseOrRoadmap', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'mini' }]));
+    scope.set('org-b');
     fixture.detectChanges();
-    const card = fixture.debugElement.query(By.css('app-student-course-card'));
-    const instance = card.componentInstance as {
-      opened: { emit(id: string): void };
-      openRoadmap: { emit(id: string): void };
-    };
-    instance.opened.emit('cohort-1');
-    instance.openRoadmap.emit('cohort-1');
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
+
+    expect(element().querySelector('[data-widget="surveys"]')).not.toBeNull();
   });
 
-  it('render_whenTheBrowserKeepsTheRemovedAdventureSwitch_theCardStillOpensTheCourse', () => {
-    // The "open in Adventure Mode" switch is gone: a value it saved long ago must not keep
-    // sending the student to the roadmap with no way to turn it off.
-    const key = 'tpi.courses.card-opens-adventure';
-    localStorage.setItem(key, 'true');
-    try {
-      const router = TestBed.inject(Router);
-      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-      const stale = TestBed.createComponent(StudentHomeComponent);
-      stale.componentRef.setInput('cohorts', [cohort]);
-      stale.detectChanges();
-      const card = stale.debugElement.query(By.css('app-student-course-card article'));
-      (card.nativeElement as HTMLElement).click();
-      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
-      expect(navigate).not.toHaveBeenCalledWith(['/roadmap/play', 'cohort-1']);
-    } finally {
-      localStorage.removeItem(key);
-    }
-  });
-
-  it('render_whenAListItemEmits_opensTheAttempt', () => {
-    attemptsPage.set({ data: [attempt({ type: 'PRACTICAL' })] } as unknown as MyAttemptsPage);
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    fixture.detectChanges();
-    const results = fixture.debugElement.query(
-      By.css('section[aria-labelledby="my-results-heading"]'),
+  it('moves a widget with the arrow keys on its grip', () => {
+    saved.set(
+      'widgets',
+      JSON.stringify([
+        { id: 'surveys', size: 'mini' },
+        { id: 'grades', size: 'medium' },
+      ]),
     );
-    const item = results.query(By.css('generic-list-item'));
-    (item.componentInstance as { itemClick: { emit(): void } }).itemClick.emit();
-    expect(navigateByUrl).toHaveBeenCalled();
+    render([cohort('cohort-1', 'Programación 5')]);
+    const grip = element().querySelector<HTMLButtonElement>('[data-widget="surveys"] .grip');
+    expect(grip?.getAttribute('aria-label')).toContain('posición 1 de 2');
+
+    grip?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(saved.get('widgets')).toBe(
+      '[{"id":"grades","size":"medium"},{"id":"surveys","size":"mini"}]',
+    );
   });
 
-  it('render_whenAttemptsAreLoading_showsTheSkeleton', () => {
-    attemptsLoading.set(true);
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).not.toBeNull();
-    expect(text()).not.toContain('Todavía no tenés intentos para mostrar.');
-  });
+  it('changes the size of a widget to the next one', () => {
+    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'large' }]));
+    render([cohort('cohort-1', 'Programación 5')]);
 
-  it('render_whenAttemptsFail_showsTheUnavailableState', () => {
-    attemptsError.set(new Error('boom'));
-    fixture.detectChanges();
-    expect(text()).toContain('No pudimos cargar estos datos.');
-  });
+    fixture.debugElement
+      .query(debug => debug.name === 'generic-pending-surveys-widget')
+      .triggerEventHandler('resizeRequested');
 
-  it('render_whenAttemptsExist_showsCompletedAndInProgressRows', () => {
-    attemptsPage.set({
-      data: [
-        attempt({
-          title: null,
-          detail: {
-            attemptId: 'attempt-1',
-            status: 'COMPLETED',
-            score: 70,
-            effectiveScore: null,
-          } as MyAttempt['detail'],
-        }),
-        attempt({ type: 'PRACTICAL' }),
-        attempt({
-          title: null,
-          detail: { attemptId: 'a3', status: 'STARTED', score: null } as MyAttempt['detail'],
-        }),
-      ],
-    } as unknown as MyAttemptsPage);
-    fixture.detectChanges();
-    expect(text()).toContain('Desafío sin título');
-    expect(text()).toContain('70 / 100');
-    expect(text()).toContain('Intento corregido');
-    expect(text()).toContain('Continuar intento');
+    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"mini"}]');
   });
 });

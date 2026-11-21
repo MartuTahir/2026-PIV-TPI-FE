@@ -34,6 +34,15 @@ export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   pirate: { icon: '🏴‍☠️', label: 'roadmapLabels.biome.pirate' },
 };
 
+/**
+ * Biomes a teacher can choose: the ones that have a world of their own. Sandstone only exists in
+ * the mock data and the backend has no value for it, so it would be saved as meadow; it stays in
+ * {@link BIOME_LABEL} to name a stored value, but it is not offered.
+ */
+export const SELECTABLE_BIOMES: readonly Biome[] = (Object.keys(BIOME_LABEL) as Biome[]).filter(
+  biome => biome !== 'Sandstone',
+);
+
 export const DIFFICULTY_LABEL: Record<string, string> = {
   easy: 'roadmapLabels.difficulty.easy',
   medium: 'roadmapLabels.difficulty.medium',
@@ -104,6 +113,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   not_enrolled: 'roadmapLabels.blockReason.not_enrolled',
   origin_unavailable: 'roadmapLabels.blockReason.origin_unavailable',
   challenge_unavailable: 'roadmapLabels.blockReason.challenge_unavailable',
+  challenge_not_published: 'roadmapLabels.blockReason.challenge_not_published',
   date_restricted: 'roadmapLabels.blockReason.date_restricted',
   exam_date_restricted: 'roadmapLabels.blockReason.exam_date_restricted',
   group_restricted: 'roadmapLabels.blockReason.group_restricted',
@@ -118,6 +128,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
  * @returns its name in the active language, or a neutral one when the type is unknown
  */
 export function materialTypeLabel(i18n: I18nPort, type: string): string {
+  if (type === 'VIDEO_EXTERNAL') return i18n.t('roadmapLabels.material.video');
   const key = `roadmapLabels.material.${type}`;
   return i18n.t(i18n.has(key) ? key : 'roadmapLabels.material.other');
 }

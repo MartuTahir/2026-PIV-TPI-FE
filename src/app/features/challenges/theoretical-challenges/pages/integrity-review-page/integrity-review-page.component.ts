@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -13,14 +21,17 @@ import {
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 import {
@@ -28,7 +39,7 @@ import {
   IntegrityReviewTableComponent,
 } from '../../ui/integrity-review-table/integrity-review-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
-import { windowFitHeight } from '../../ui/window-fit';
+import { windowFitHeight } from '../../../../../core/ui/window-fit/window-fit';
 
 /** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
 export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';
@@ -77,7 +88,7 @@ const savedViewMode = (): ViewMode => {
     GenericFitPage,
     GenericPagination,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericViewToggle,
     IntegrityReviewTableComponent,
     PageComponent,
@@ -113,15 +124,24 @@ const savedViewMode = (): ViewMode => {
           [listTitle]="'integrity.view.listTitle' | t"
         />
       </app-page>
-      <div class="toolbar">
-        <generic-select
-          class="filter"
-          [label]="'integrity.challengeFilter' | t"
-          [options]="challengeOptions()"
-          [value]="service.challengeId()"
-          (valueChange)="setChallenge($event)"
-        />
-      </div>
+      @if (activeCourseId()) {
+        <div class="toolbar">
+          <!-- Opened from a challenge, the review is that challenge's: its name, not a filter that leaves it. -->
+          @if (originChallengeId()) {
+            <p class="challenge-context">
+              {{ 'integrity.challengeContext' | t: { title: challengeTitle(originChallengeId()) } }}
+            </p>
+          } @else {
+            <generic-select
+              class="filter"
+              [label]="'integrity.challengeFilter' | t"
+              [options]="challengeOptions()"
+              [value]="service.challengeId()"
+              (valueChange)="setChallenge($event)"
+            />
+          }
+        </div>
+      }
       <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
       <div
         class="results"
@@ -133,22 +153,35 @@ const savedViewMode = (): ViewMode => {
         [maxColumns]="fit().maxColumns"
         (capacityChange)="onCapacity($event)"
       >
-        @if (service.list.isLoading() && !service.list.value()) {
-          <generic-spinner [label]="'integrity.loading' | t" />
+        <p class="tpi-sr-only" role="status">
+          @if (service.list.isLoading()) {
+            {{ 'integrity.loading' | t }}
+          }
+        </p>
+        @if (!activeCourseId()) {
+          <!-- Alerts are read per course: without one the list would only ever be empty. -->
+          <generic-empty-state [title]="'integrity.chooseCourseTitle' | t" />
+        } @else if (service.list.isLoading() && !service.list.value()) {
+          <div
+            class="reviews"
+            aria-busy="true"
+            [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+          >
+            @for (placeholder of [0, 1, 2, 3]; track placeholder) {
+              <generic-skeleton variant="card" />
+            }
+          </div>
         } @else if (service.list.error()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.errorDescription' | t"
           >
-            <generic-button variant="ghost" (click)="service.list.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="service.list.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>
         } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
-          <generic-empty-state
-            [title]="'integrity.emptyTitle' | t"
-            [description]="'integrity.emptyDescription' | t"
-          />
+          <generic-empty-state [title]="'integrity.emptyTitle' | t" />
         } @else {
           <div class="results-list" [attr.aria-busy]="service.list.isLoading()">
             @if (viewMode() === 'list') {
@@ -224,7 +257,9 @@ const savedViewMode = (): ViewMode => {
                 [page]="service.page()"
                 (pageChange)="service.page.set($event)"
                 [pageSize]="service.size()"
-                [pageSizeOptions]="[]"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                (pageSizeChange)="onPageSizeChange($event)"
                 [total]="result.total"
                 [noun]="'integrity.attemptsNoun' | t"
                 [navLabel]="'integrity.pagination' | t"
@@ -248,10 +283,11 @@ const savedViewMode = (): ViewMode => {
         min-width: 0;
       }
       /* Fixed to what the window leaves: tabs, title and filters on top, the results fill the rest. */
+      /* A column, not a grid of fixed rows: inside a course there are no tabs, and a missing row left the
+         results sized by their own content, so the measure and the page size chased each other forever. */
       .review-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
         min-height: 24rem;
         /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
@@ -269,7 +305,18 @@ const savedViewMode = (): ViewMode => {
         flex: 0 1 32rem;
         min-width: 0;
       }
+      .challenge-context {
+        margin: 0;
+        font-weight: 600;
+      }
       /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
+      .review-page > * {
+        flex: none;
+        min-width: 0;
+      }
+      .review-page > .results {
+        flex: 1 1 0;
+      }
       .results {
         display: flex;
         flex-direction: column;
@@ -357,26 +404,36 @@ const savedViewMode = (): ViewMode => {
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
+  private readonly cohortContext = inject(CohortContextFacade);
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
     this.query.pipe(map(params => params.get('cohortId') ?? '')),
     { initialValue: '' },
   );
   /**
+   * The course the list is about: the one in the URL, else the active course of the context (the
+   * last one the professor opened), else none. Without a course the page asks for one instead.
+   */
+  protected readonly activeCourseId = computed(() => {
+    const fromUrl = this.cohortId();
+    return fromUrl !== '' ? fromUrl : (this.cohortContext.cohort()?.id ?? '');
+  });
+  /**
    * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
    * filter only changes what the list holds, so the way back must not follow it.
    */
-  private readonly originChallengeId = toSignal(
+  protected readonly originChallengeId = toSignal(
     this.query.pipe(map(params => params.get('challengeId') ?? '')),
     { initialValue: '' },
   );
   /**
    * Back to where the professor came from: the tracking of the challenge in that course, or the
-   * corrections of the course; opened on its own, the crumb above decides. A tree, not a path: the
+   * gradebook of the course; opened on its own, the crumb above decides. A tree, not a path: the
    * tracking carries its course in the query.
    */
   protected readonly backLink = computed(() => {
@@ -387,12 +444,12 @@ export class IntegrityReviewPageComponent {
       ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
           queryParams: { cohortId },
         })
-      : this.router.createUrlTree(['/courses', cohortId, 'grades', 'corrections']);
+      : this.router.createUrlTree(['/courses', cohortId, 'grades']);
   });
   protected readonly backLabel = computed(() => {
     if (!this.cohortId()) return undefined;
     return this.i18n.t(
-      this.originChallengeId() ? 'submissionTracking.title' : 'manualCorrection.title',
+      this.originChallengeId() ? 'submissionTracking.title' : 'courses.routes.grades.title',
     );
   });
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
@@ -401,12 +458,15 @@ export class IntegrityReviewPageComponent {
   protected readonly viewMode = signal<ViewMode>(savedViewMode());
   /** Size of one attempt in the current view, to measure how many fit. */
   protected readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  /** Size the professor picked; while set, the window measure no longer resizes the page. */
+  private readonly chosenSize = signal<number | null>(null);
   /** Columns of the cards, as many as the measure fits. */
   protected readonly columns = signal(1);
 
   constructor() {
     // Opened from a course, the crumb above the page goes back to where the professor came from: the
-    // tracking of the challenge in that course, or the corrections of the course.
+    // tracking of the challenge in that course, or the gradebook of the course.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
@@ -417,15 +477,24 @@ export class IntegrityReviewPageComponent {
             path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
           }
         : {
-            label: this.i18n.t('manualCorrection.title'),
-            path: `/courses/${cohortId}/grades/corrections`,
+            label: this.i18n.t('courses.routes.grades.title'),
+            path: `/courses/${cohortId}/grades`,
           };
     });
     // The service outlives the page: every visit says which course and challenge it is about.
     this.query.pipe(takeUntilDestroyed()).subscribe(params => {
-      this.service.cohortId.set(params.get('cohortId') ?? '');
       this.service.challengeId.set(params.get('challengeId') ?? '');
       this.service.page.set(0);
+    });
+    // The course of the list follows the URL or, when it has none, the active course of the context. A
+    // new course restarts the list from its first page, as a new URL does.
+    effect(() => {
+      const cohortId = this.activeCourseId();
+      untracked(() => {
+        if (this.service.cohortId() === cohortId) return;
+        this.service.cohortId.set(cohortId);
+        this.service.page.set(0);
+      });
     });
   }
 
@@ -435,11 +504,19 @@ export class IntegrityReviewPageComponent {
    */
   protected onCapacity(capacity: GenericPageCapacity): void {
     this.columns.set(capacity.columns);
+    if (this.chosenSize() !== null) return;
     const size = this.service.size();
     if (capacity.pageSize === size) return;
     const firstShown = this.service.page() * size;
     this.service.size.set(capacity.pageSize);
     this.service.page.set(Math.floor(firstShown / capacity.pageSize));
+  }
+
+  /** A picked size overrides the window fit and always restarts from the first page. */
+  protected onPageSizeChange(size: number): void {
+    this.chosenSize.set(size);
+    this.service.size.set(size);
+    this.service.page.set(0);
   }
 
   /** The attempts of the page as table rows, with their texts worked out. */
@@ -494,7 +571,7 @@ export class IntegrityReviewPageComponent {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
   /** The student's name, or `null` when the back could not resolve it. */
   protected studentName(value: string | null): string | null {

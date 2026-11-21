@@ -66,11 +66,11 @@
             [rows]="4"
           />
           <div class="actions">
-            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="send()">
-              {{ (busy() ? 'theoretical.appeal.sending' : 'theoretical.appeal.send') | t }}
-            </generic-button>
             <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="closeForm()">
               {{ 'theoretical.appeal.cancel' | t }}
+            </generic-button>
+            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="send()">
+              {{ (busy() ? 'theoretical.appeal.sending' : 'theoretical.appeal.send') | t }}
             </generic-button>
           </div>
         </form>

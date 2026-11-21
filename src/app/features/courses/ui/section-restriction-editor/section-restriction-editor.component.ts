@@ -20,10 +20,12 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { nowDateTimeValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   CourseSectionItem,
+  MAX_RESTRICTION_CONDITIONS,
   RestrictionCondition,
   RestrictionConditionType,
   RestrictionOnUnmet,
@@ -96,7 +98,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
             <div>
               <div class="title-row">
                 <h3 id="conditions-title">{{ 'courses.restrictionEditor.conditions' | t }}</h3>
-                <app-help-hint [topic]="help.conditions" />
+                <app-help-hint [topic]="help.conditions" [params]="{ max: maxConditions }" />
               </div>
               <p>
                 {{
@@ -109,7 +111,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  [disabled]="conditions().length >= 10 || saving()"
+                  [disabled]="conditions().length >= maxConditions || saving()"
                   (click)="addCondition('DATE')"
                 >
                   {{ 'courses.restrictionEditor.addDate' | t }}
@@ -117,7 +119,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  [disabled]="conditions().length >= 10 || saving()"
+                  [disabled]="conditions().length >= maxConditions || saving()"
                   (click)="addCondition('GROUP')"
                 >
                   {{ 'courses.restrictionEditor.addGroup' | t }}
@@ -125,7 +127,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  [disabled]="conditions().length >= 10 || saving() || sectionsLoading()"
+                  [disabled]="conditions().length >= maxConditions || saving() || sectionsLoading()"
                   (click)="addCondition('SECTION_COMPLETED')"
                 >
                   {{ 'courses.restrictionEditor.addSection' | t }}
@@ -151,6 +153,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 @if (!readOnly()) {
                   <generic-button
                     variant="ghost"
+                    destructive
                     size="sm"
                     [disabled]="saving()"
                     (click)="removeCondition(condition.clientId)"
@@ -357,6 +360,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 })
 export class SectionRestrictionEditorComponent {
   protected readonly help = COURSES_HELP_TOPICS;
+  /** Most conditions the service accepts in one set. */
+  protected readonly maxConditions = MAX_RESTRICTION_CONDITIONS;
   readonly sectionTitle = input.required<string>();
   readonly configuration = input.required<SectionRestrictionConfiguration>();
   readonly availableGroups = input<readonly CohortGroup[]>([]);
@@ -461,9 +466,17 @@ export class SectionRestrictionEditorComponent {
     if (value === 'LOCKED' || value === 'HIDDEN') this.onUnmet.set(value);
   }
 
+  /**
+   * Adds an empty condition of that type. A new date condition opens now and has no end ("until"
+   * empty means it never closes); conditions that were already there keep their own dates.
+   */
   addCondition(type: RestrictionConditionType): void {
-    if (this.conditions().length >= 10) return;
-    this.conditions.update(items => [...items, { type, clientId: this.nextClientId++ }]);
+    if (this.conditions().length >= this.maxConditions) return;
+    const from = type === 'DATE' ? this.toOffsetDateTime(nowDateTimeValue()) : undefined;
+    this.conditions.update(items => [
+      ...items,
+      { type, clientId: this.nextClientId++, ...(from ? { from } : {}) },
+    ]);
   }
 
   removeCondition(clientId: number): void {

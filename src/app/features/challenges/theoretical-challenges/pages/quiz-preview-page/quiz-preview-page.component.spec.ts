@@ -97,6 +97,116 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
+  it('shows every option that scores in a weighted question, with its weight', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: { correctIndex: 0, weights: [50, 50, 0] },
+        },
+        {
+          itemVersionId: 43,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Importada',
+          points: 100,
+          payload: { options: ['a', 'b', 'c'] },
+          criterion: { weights: [0, 100, 0] },
+        },
+      ],
+    });
+    const { fixture, component } = render();
+    component.showKey.set(true);
+    fixture.detectChanges();
+
+    const keys = (fixture.nativeElement as HTMLElement).querySelectorAll('.answer-key');
+    expect(keys[0].textContent).toContain('3 (50 %)');
+    expect(keys[0].textContent).toContain('4 (50 %)');
+    expect(keys[0].textContent).not.toContain('5 (');
+    expect(keys[1].textContent).toContain('b (100 %)');
+    expect(keys[1].querySelector('.answer-key-none')).toBeNull();
+  });
+
+  it('hides the keys by default and shows each one, or none, with the switch on', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: { correctIndex: 1 },
+        },
+        {
+          itemVersionId: 43,
+          type: 'SHORT_ANSWER',
+          statement: 'Capital de Francia?',
+          points: 0,
+          payload: null,
+          criterion: null,
+        },
+      ],
+    });
+    const { fixture, component } = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.showKey()).toBe(false);
+    expect(host.querySelector('.answer-key')).toBeNull();
+    expect(host.textContent).toContain('Así lo va a ver el alumno');
+
+    component.showKey.set(true);
+    fixture.detectChanges();
+
+    const keys = host.querySelectorAll('.answer-key');
+    expect(keys.length).toBe(2);
+    expect(keys[0].textContent).toContain('4');
+    expect(keys[1].querySelector('.answer-key-none')?.textContent).toContain(
+      'Sin clave disponible',
+    );
+    expect(host.textContent).toContain('Vista del profesor');
+  });
+
+  it('says the content has no questions instead of an empty page', () => {
+    contentValue.set({ contentId: 'c123', questions: [] });
+
+    const { fixture } = render();
+    const empty = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin preguntas');
+    expect(empty?.textContent).toContain('Este contenido todavía no tiene preguntas para mostrar.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.questions')).toBeNull();
+  });
+
+  it('does not say the content is empty while it has questions or has not answered yet', () => {
+    const { fixture } = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
   it('shows a contextual error without inferring the cause of an unknown load failure', () => {
     contentError.set(new Error('Not found'));
     const { fixture } = render();
@@ -191,6 +301,48 @@ describe('QuizPreviewPageComponent', () => {
 
       expect(shownText(render().fixture)).toContain('25,00 pts');
     });
+  });
+
+  it('says how many questions each student gets when the quiz draws them', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [3, 4, 5].map(itemVersionId => ({
+        itemVersionId,
+        type: 'TRUE_FALSE',
+        statement: `Pregunta ${itemVersionId}`,
+        points: 10,
+        payload: {},
+        criterion: null,
+        drawRule: 1,
+      })),
+      drawRules: [{ rule: 1, drawCount: 2 }],
+    });
+
+    const { fixture } = render();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.draw-note')?.textContent,
+    ).toContain('Se sortean 2 de 3 preguntas por alumno.');
+  });
+
+  it('says nothing about a draw for a quiz of fixed questions', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 3,
+          type: 'TRUE_FALSE',
+          statement: 'Fija',
+          points: 100,
+          payload: {},
+          criterion: null,
+        },
+      ],
+    });
+
+    const { fixture } = render();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.draw-note')).toBeNull();
   });
 
   describe('the way back', () => {

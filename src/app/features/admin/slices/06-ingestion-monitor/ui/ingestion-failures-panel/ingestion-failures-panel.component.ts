@@ -7,11 +7,13 @@ import {
   linkedSignal,
   model,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericDateField,
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
@@ -22,6 +24,7 @@ import {
   GenericSkeleton,
   GenericStatusLabel,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -29,7 +32,9 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   FAILURE_STATUS_GUIDE,
@@ -40,7 +45,6 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
-  INGESTION_PAGE_SIZES,
   IngestionFailure,
   IngestionFailureFilters,
   IngestionFailureStage,
@@ -50,7 +54,15 @@ import {
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, sortOf, stableWindow } from '../../data-access/ingestion-paging';
+import {
+  IngestionDateRangeProblem,
+  ingestionDateRangeProblem,
+  IngestionWindow,
+  pageOfQuery,
+  resolveCustomWindow,
+  sortOf,
+  stableWindow,
+} from '../../data-access/ingestion-paging';
 import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
@@ -61,12 +73,28 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
  * investigates. No identifier is shown. Errors from before V57 have no row: the screen says how
  * many there are instead of inventing their detail.
  */
+/** Id of the "View detail" action of the row menu. */
+const VIEW_DETAIL_ACTION = 'view-detail';
+
+/**
+ * The status the list opens with for a source: the unresolved errors, or every error when that
+ * source has none unresolved, which would open an empty list although it may have solved ones.
+ */
+function openingStatus(
+  sourceTeam: string,
+  sources: readonly IngestionSourceOverview[],
+): IngestionFailureFilters['status'] {
+  const source = sourceTeam ? sources.find(found => found.sourceTeam === sourceTeam) : undefined;
+  return source?.openFailures === 0 ? '' : 'FAILED';
+}
+
 @Component({
   selector: 'app-ingestion-failures-panel',
   standalone: true,
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDateField,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -87,6 +115,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
 })
 export class IngestionFailuresPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
 
@@ -101,7 +130,19 @@ export class IngestionFailuresPanelComponent {
   /** Source filter, shared with the sources table and the received events. */
   readonly sourceTeam = model('');
 
-  readonly status = signal<IngestionFailureFilters['status']>('FAILED');
+  /** Custom date range filters (`YYYY-MM-DD` in SYS-02). */
+  readonly dateFrom = signal('');
+  readonly dateTo = signal('');
+
+  /**
+   * Opens on the unresolved errors, or on all of them for a source that has none unresolved (see
+   * `openingStatus`). It is worked out again only when the source filter changes, so the refresh of
+   * the sources that the page does on its own never takes back what the admin chose.
+   */
+  readonly status = linkedSignal<string, IngestionFailureFilters['status']>({
+    source: () => this.sourceTeam(),
+    computation: sourceTeam => untracked(() => openingStatus(sourceTeam, this.sources())),
+  });
   readonly stage = signal<IngestionFailureFilters['stage']>('');
   /** What the admin types in the search box; the list searches once they stop typing. */
   readonly searchText = signal('');
@@ -110,6 +151,35 @@ export class IngestionFailuresPanelComponent {
   readonly pageSize = signal(INGESTION_PAGE_SIZE);
   /** Column chosen with the arrow of its header; the newest error first while none. */
   readonly sort = signal<IngestionSort | undefined>(undefined);
+
+  private readonly timeZone = computed(() => this.systemSettings.settings().timeZone);
+
+  readonly dateRangeProblem = computed<IngestionDateRangeProblem | null>(() =>
+    ingestionDateRangeProblem(this.dateFrom(), this.dateTo(), this.to(), this.timeZone()),
+  );
+
+  readonly dateToError = computed<string>(() => {
+    this.i18n.lang();
+    const problem = this.dateRangeProblem();
+    return problem ? this.i18n.t(`${MONITOR_KEY}.filters.dateRangeProblem.${problem}`) : '';
+  });
+
+  readonly hasCustomDates = computed(
+    () => this.dateFrom().trim() !== '' || this.dateTo().trim() !== '',
+  );
+
+  /** Last valid window resolved from the global period or custom dates. */
+  private readonly resolvedWindow = linkedSignal<IngestionWindow | null, IngestionWindow>({
+    source: () =>
+      resolveCustomWindow(
+        this.dateFrom(),
+        this.dateTo(),
+        { from: this.from(), to: this.to() },
+        this.timeZone(),
+      ),
+    computation: (current, previous) =>
+      current ?? previous?.value ?? { from: this.from(), to: this.to() },
+  });
 
   // The sources come back on every refresh: the search only changes when what it resolves to does,
   // so a later page is not asked again nor sent back to the first one.
@@ -122,29 +192,37 @@ export class IngestionFailuresPanelComponent {
   );
 
   /**
-   * Zero-based page; a new period, filter, search, sort or page size, here or from the sources
-   * table, starts over.
+   * Zero-based page; a new period, filter, search, sort, page size or valid custom date range,
+   * here or from the sources table, starts over.
    */
-  readonly page = linkedSignal({
-    source: () => [
-      this.period(),
-      this.sourceTeam(),
-      this.status(),
-      this.stage(),
-      this.search(),
-      this.sort(),
-      this.pageSize(),
-    ],
-    computation: () => 0,
+  readonly page = linkedSignal<{ sources: unknown[]; valid: boolean }, number>({
+    source: () => ({
+      sources: [
+        this.period(),
+        this.sourceTeam(),
+        this.status(),
+        this.stage(),
+        this.search(),
+        this.sort(),
+        this.pageSize(),
+        this.dateFrom(),
+        this.dateTo(),
+      ],
+      valid: this.dateRangeProblem() === null,
+    }),
+    computation: (current, previous) =>
+      !current.valid && previous !== undefined ? previous.value : 0,
   });
 
-  /** Whether anything narrows the list beyond what it opens with (the unresolved errors). */
+  /** Whether anything narrows the list beyond what it opens with (see `openingStatus`). */
   readonly hasFilters = computed(
     () =>
       this.searchText() !== '' ||
       this.sourceTeam() !== '' ||
-      this.status() !== 'FAILED' ||
-      this.stage() !== '',
+      this.status() !== openingStatus(this.sourceTeam(), this.sources()) ||
+      this.stage() !== '' ||
+      this.dateFrom() !== '' ||
+      this.dateTo() !== '',
   );
 
   private readonly filters = computed<IngestionFailureFilters>(() => ({
@@ -162,11 +240,13 @@ export class IngestionFailuresPanelComponent {
       size: this.pageSize(),
       sort: this.sort(),
       filters: this.filters(),
+      dateFrom: this.dateRangeProblem() === null ? this.dateFrom().trim() : undefined,
+      dateTo: this.dateRangeProblem() === null ? this.dateTo().trim() : undefined,
     }),
   );
 
   private readonly window = stableWindow(
-    () => ({ from: this.from(), to: this.to() }),
+    () => this.resolvedWindow(),
     () => this.page(),
   );
 
@@ -193,7 +273,7 @@ export class IngestionFailuresPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Errors counted before V57, of the filtered source or of every source. */
   readonly withoutDetail = computed(() =>
@@ -201,6 +281,17 @@ export class IngestionFailuresPanelComponent {
       .filter(source => this.sourceTeam() === '' || source.sourceTeam === this.sourceTeam())
       .reduce((sum, source) => sum + source.deadLetteredWithoutDetail, 0),
   );
+
+  /** Why the list is empty: the filtered source by its name, or every source. */
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    const team = this.sourceTeam();
+    return team === ''
+      ? this.i18n.t(`${MONITOR_KEY}.failures.emptyDescription`)
+      : this.i18n.t(`${MONITOR_KEY}.failures.emptySourceDescription`, {
+          source: sourceLabel(team, this.i18n),
+        });
+  });
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -231,6 +322,20 @@ export class IngestionFailuresPanelComponent {
     ];
   });
 
+  /**
+   * The ⋮ menu of every row: "View detail" opens the same drawer as a click on the row, so the
+   * detail is offered as an action and not only hidden behind the click.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: VIEW_DETAIL_ACTION,
+        label: this.i18n.t(`${MONITOR_KEY}.rowActions.viewDetail`),
+      },
+    ];
+  });
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.failures.${key}`);
@@ -252,6 +357,11 @@ export class IngestionFailuresPanelComponent {
       id: failure.id,
       failedAt: failure.failedAt,
       failedAtLabel: this.format.dateTime(failure.failedAt),
+      // The ⋮ of each row is named after its event and its moment: many rows share an event, and
+      // a screen reader must tell their menus apart (WCAG 2.4.6, 4.1.2).
+      actionsLabel: [this.eventName(failure), this.format.dateTime(failure.failedAt)]
+        .filter(Boolean)
+        .join(' · '),
       sourceTeam: failure.sourceTeam,
       sourceLabel: sourceLabel(failure.sourceTeam, this.i18n),
       eventType: failure.eventType,
@@ -335,6 +445,23 @@ export class IngestionFailuresPanelComponent {
     this.sourceTeam.set('');
     this.status.set('FAILED');
     this.stage.set('');
+    this.dateFrom.set('');
+    this.dateTo.set('');
+  }
+
+  protected setDateFrom(value: string): void {
+    this.dateFrom.set(value);
+  }
+
+  protected setDateTo(value: string): void {
+    this.dateTo.set(value);
+  }
+
+  /** An action of the ⋮ menu of a row: only "View detail" opens the drawer. */
+  protected onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === VIEW_DETAIL_ACTION) {
+      this.open(event.row);
+    }
   }
 
   protected open(row: GenericTableRow): void {

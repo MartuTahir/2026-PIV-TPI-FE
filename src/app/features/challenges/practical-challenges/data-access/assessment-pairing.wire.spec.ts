@@ -7,8 +7,10 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { AssessmentPairingError, AssessmentPairingService } from './assessment-pairing.service';
+import { PracticalChallengesService } from './practical-challenges.service';
 import { WriteHttpResponseError } from './write-http-error';
 
 /**
@@ -155,6 +157,72 @@ describe('assessment pairing wire contract (snake_case)', () => {
     expect(status.value()).toEqual({ session: 'NONE', workspaceStatus: null });
   });
 
+  it('reads the frozen activation fields as camelCase', async () => {
+    const attemptId = signal<string | undefined>('attempt-3');
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-3/session-status').flush({
+      session: 'NONE',
+      workspace_status: 'READY',
+      activation_supported: true,
+      activation_required: true,
+      activation_state: 'PENDING',
+      activated_at: null,
+      activation_deadline: null,
+      preparation_deadline_at: '2026-11-02T12:02:00Z',
+      technical_deadline_at: '2026-11-02T12:02:00Z',
+      workspace_ready_at: '2026-11-02T12:00:22Z',
+      technical_aborted_at: null,
+      technical_abort_reason: null,
+      cleanup_state: 'NOT_REQUIRED',
+      cleanup_reason: null,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(status.value()).toEqual({
+      session: 'NONE',
+      workspaceStatus: 'READY',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'PENDING',
+      activatedAt: null,
+      activationDeadline: null,
+      preparationDeadlineAt: '2026-11-02T12:02:00Z',
+      technicalDeadlineAt: '2026-11-02T12:02:00Z',
+      workspaceReadyAt: '2026-11-02T12:00:22Z',
+      technicalAbortedAt: null,
+      technicalAbortReason: null,
+      cleanupState: 'NOT_REQUIRED',
+      cleanupReason: null,
+    });
+  });
+
+  it('tolerates an unknown activation state and reason without dropping the status', async () => {
+    const attemptId = signal<string | undefined>('attempt-4');
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-4/session-status').flush({
+      session: 'NONE',
+      activation_supported: true,
+      activation_state: 'SOMETHING_NEW',
+      technical_abort_reason: 'SOMETHING_NEW',
+      cleanup_state: 'SOMETHING_NEW',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(status.value()).toEqual({
+      session: 'NONE',
+      activationSupported: true,
+      activationState: 'SOMETHING_NEW',
+      technicalAbortReason: 'SOMETHING_NEW',
+      cleanupState: 'SOMETHING_NEW',
+    });
+  });
+
   it('keeps the problem type and the wait of a rate limit', async () => {
     const pending = firstValueFrom(service.requestCode('attempt-1'));
 
@@ -188,5 +256,43 @@ describe('assessment pairing wire contract (snake_case)', () => {
   it('escapes the attempt id in the path', () => {
     service.requestCode('a/b').subscribe({ error: () => undefined });
     http.expectOne('/api/practical-challenge/assessment/attempts/a%2Fb/pairing-codes').flush({});
+  });
+  it('reads the Motor attempt lifecycle as camelCase for the compensation', async () => {
+    const practical = TestBed.inject(PracticalChallengesService);
+    const challengeId = signal<string | undefined>(undefined);
+    const attemptId = signal<string | undefined>(undefined);
+    const lifecycle = TestBed.runInInjectionContext(() =>
+      practical.attemptLifecycleResource(
+        () => challengeId(),
+        () => attemptId(),
+      ),
+    );
+    TestBed.tick();
+    http.expectNone('/api/engine-challenge/challenges/challenge-1/intentos/attempt-1');
+
+    challengeId.set('challenge-1');
+    attemptId.set('attempt-1');
+    TestBed.tick();
+    const request = http.expectOne(
+      '/api/engine-challenge/challenges/challenge-1/intentos/attempt-1',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      attempt_id: 'attempt-1',
+      status: 'FAILED',
+      provisioning_phase: 'COMPENSATION_PENDING',
+      started_at: null,
+      expires_at: null,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(lifecycle.value()).toEqual({
+      attemptId: 'attempt-1',
+      status: 'FAILED',
+      provisioningPhase: 'COMPENSATION_PENDING',
+      startedAt: null,
+      expiresAt: null,
+    });
   });
 });

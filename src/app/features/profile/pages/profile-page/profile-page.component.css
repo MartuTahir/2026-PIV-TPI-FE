@@ -59,6 +59,14 @@
   container: profile-pane / inline-size;
 }
 
+/*
+ * The request drawer sits between the cards of the pane. Its host renders nothing in flow, but as a
+ * flex child it would still take its own `gap` on both sides and double the space after the card.
+ */
+.pane > app-whitelist-request-drawer {
+  display: contents;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -105,39 +113,53 @@
 }
 
 .upcoming-text {
-  white-space: pre-line;
   font-size: var(--fs-ui);
   line-height: 1.55;
   color: var(--tpi-text-secondary);
 }
 
-/* Appearance: modes in a quiet box, as in the mock. */
+/* Appearance: card title and lead in the small size of the design, then the modes and the colour
+   under a rule each. */
+.appearance {
+  gap: var(--space-4);
+}
+
+.appearance h2 {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.appearance .lead {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-7);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }
 
 .mode {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .mode-label {
   font-size: var(--fs-micro);
-  font-weight: 700;
-  color: var(--text-muted);
+  font-weight: 500;
+  color: var(--tpi-text-secondary);
 }
 
-app-accent-picker {
-  margin-top: var(--space-3);
+.appearance .accent {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }
 
 /* Notification switches side by side across the card; they stack when there is no room. */
@@ -145,6 +167,12 @@ app-accent-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-3) var(--space-5);
+}
+
+.mode .switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
 }
 
 /* Security: cards sit side by side in rows that wrap as the width shrinks. */
@@ -176,20 +204,8 @@ app-accent-picker {
   }
 }
 
-/* Activity is a short card: it takes less width so the three providers fit in one row. */
-.security-row.activity-row {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-}
-
-@media (width <= 56rem) {
-  .security-row.activity-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
 .security-row > generic-card,
-.security-row > app-profile-activity-card,
 .security-row > app-linked-providers,
 .security-row > app-google-account-panel,
 .security-row > app-secondary-email-panel,
@@ -279,4 +295,48 @@ app-accent-picker {
   justify-content: space-between;
   gap: var(--space-3);
   height: auto;
+}
+
+/* Connections: the AI keys and the linked providers side by side, one column when narrow. Side by
+   side they always end at the same height, however many keys or providers each one lists. */
+.connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+/* A grid host lets the card surface inside fill the stretched cell. */
+.connections > generic-card {
+  display: grid;
+}
+
+.providers {
+  gap: var(--space-4);
+}
+
+.providers h2 {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+/* Security tab: each group is a heading over a list of rows between rules. */
+.sec-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.sec-title {
+  margin: 0 0 var(--space-2);
+  color: var(--tpi-text);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* The last row closes the group with its own rule, as the design draws it. */
+.sec-group > .srow:last-child {
+  border-bottom: 1px solid var(--tpi-border);
 }

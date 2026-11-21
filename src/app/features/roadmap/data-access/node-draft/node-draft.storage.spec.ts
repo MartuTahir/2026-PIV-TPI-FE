@@ -1,5 +1,10 @@
 import { it, vi } from 'vitest';
-import { NODE_DRAFT_KEY, NodeDraftStorage, type NodeDraft } from './node-draft.storage';
+import {
+  NODE_DRAFT_KEY,
+  NodeDraftStorage,
+  type NodeDraft,
+  type NodeWizardDraft,
+} from './node-draft.storage';
 
 const DRAFT: NodeDraft = {
   unitId: 'unit-1',
@@ -163,5 +168,72 @@ describe('NodeDraftStorage', () => {
     const { usesAi: _dropped, ...withoutAi } = DRAFT.form;
     storage.save({ ...DRAFT, form: withoutAi });
     expect(storage.take(DRAFT.unitId)?.form.usesAi).toBeUndefined();
+  });
+
+  it('accepts a wizard draft whose node inherits the challenge AI setting', () => {
+    const wizard: NodeWizardDraft = {
+      sectionId: 'unit-1',
+      nodeType: 'practical-challenge',
+      position: '__end',
+      name: 'Practice',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: null,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    };
+    expect(storage.save({ ...DRAFT, wizard })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard?.usesAi).toBeNull();
+  });
+
+  it('keeps «always available» in the form and the wizard, and drops a draft where it is not a boolean', () => {
+    const wizard: NodeWizardDraft = {
+      sectionId: 'unit-1',
+      nodeType: 'theory',
+      position: '__end',
+      name: 'Reading',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: null,
+      available: true,
+      alwaysAvailable: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    };
+    const draft: NodeDraft = { ...DRAFT, wizard, form: { ...DRAFT.form, alwaysAvailable: true } };
+    expect(storage.save(draft)).toBe(true);
+    expect(storage.take(DRAFT.unitId)).toEqual(draft);
+
+    // A draft saved before the switch existed has no such field and is still restored.
+    expect(storage.save(DRAFT)).toBe(true);
+    expect(storage.take(DRAFT.unitId)?.form.alwaysAvailable).toBeUndefined();
+
+    sessionStorage.setItem(
+      NODE_DRAFT_KEY,
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, alwaysAvailable: 'yes' } }),
+    );
+    expect(storage.take(DRAFT.unitId)).toBeNull();
+    sessionStorage.setItem(
+      NODE_DRAFT_KEY,
+      JSON.stringify({ ...DRAFT, wizard: { ...wizard, alwaysAvailable: 'yes' } }),
+    );
+    expect(storage.take(DRAFT.unitId)).toBeNull();
   });
 });

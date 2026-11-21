@@ -69,6 +69,18 @@ describe('QuestionAppealComponent (HU122)', () => {
     expect(appealed).toHaveBeenCalledExactlyOnceWith('Mencioné los tres conceptos');
   });
 
+  it('puts the ghost cancel on the left of the primary send', () => {
+    render({ canAppeal: true });
+    click('Apelar esta nota');
+
+    const buttons = [...host().querySelectorAll<HTMLElement>('.actions generic-button')];
+    const labels = buttons.map(button => button.textContent?.trim());
+
+    expect(labels).toEqual(['Cancelar', 'Enviar apelación']);
+    expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
+  });
+
   it('does not send an appeal without a reason and says why', () => {
     render({ canAppeal: true });
 

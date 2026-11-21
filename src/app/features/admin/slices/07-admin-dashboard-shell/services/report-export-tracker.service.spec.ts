@@ -29,7 +29,11 @@ function apiError(status: number, detail = 'Backend technical detail'): ApiError
 }
 
 /** An answer of the Backoffice with the `code` of its contract, as the interceptor hands it on. */
-function backofficeError(status: number, code: string): ApiError {
+function backofficeError(
+  status: number,
+  code: string,
+  params: Record<string, unknown> = {},
+): ApiError {
   const problem: ProblemDetails = {
     type: 'about:blank',
     title: 'Backend title',
@@ -38,7 +42,7 @@ function backofficeError(status: number, code: string): ApiError {
     instance: '/backoffice/reports/exports',
     requestId: 'req-1',
     code,
-    params: {},
+    params,
     errors: [],
   };
   return new ApiError(problem, null);
@@ -230,6 +234,103 @@ describe('ReportExportTracker', () => {
       expect(tracker.error()).not.toContain('Backend technical detail');
     });
 
+    it('says there is nothing to export before any file exists, for a course report', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+      expect(tracker.error()).toBe(
+        'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
+      );
+      expect(tracker.submitting()).toBe(false);
+      expect(tracker.jobs()).toEqual([]);
+      expect(api.download).not.toHaveBeenCalled();
+      expect(saveBlob).not.toHaveBeenCalled();
+    });
+
+    it('says there is nothing to export for a report to run too', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+      expect(tracker.error()).toBe(
+        'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
+      );
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    it('says why a report to run has nothing to export when the backend names the metrics', () => {
+      tracker.request({
+        exportType: 'DYNAMIC_METRICS',
+        config: { ...REPORT, metrics: ['LATE_SUBMISSIONS'] },
+      });
+      requestSubject.error(
+        backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA', {
+          unavailableMetrics: ['LATE_SUBMISSIONS'],
+          minimumSample: 5,
+        }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No se generó el archivo: el reporte no tiene datos para mostrar. ' +
+          'Todavía no se pueden calcular estas métricas: Entregas tardías. ' +
+          'Quitalas del reporte o esperá a que estén disponibles.',
+      );
+      expect(tracker.error()).not.toContain('There is no data');
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    it('names the metrics when none of the ones of a report to run can be computed', () => {
+      tracker.request({
+        exportType: 'DYNAMIC_METRICS',
+        config: { ...REPORT, metrics: ['LATE_SUBMISSIONS'] },
+      });
+      requestSubject.error(
+        backofficeError(400, 'BACKOFFICE_REPORT_METRIC_REQUIRED', {
+          field: 'metrics',
+          unavailableMetrics: ['LATE_SUBMISSIONS'],
+        }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía (Entregas tardías). ' +
+          'Quitalas del reporte o esperá a que estén disponibles.',
+      );
+      expect(tracker.error()).not.toContain('Elegí al menos una métrica');
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    describe('period report of the organization', () => {
+      const summary = {
+        exportType: 'ORGANIZATION_SUMMARY' as const,
+        format: 'PDF' as const,
+        organizationSummary: { from: '2026-10-01', to: '2026-10-28', courses: [] },
+      };
+
+      it('explains a 403 ORGANIZATION_MISMATCH as courses that are not the organization', () => {
+        tracker.request(summary);
+        requestSubject.error(backofficeError(403, 'ORGANIZATION_MISMATCH'));
+
+        expect(tracker.error()).toBe(
+          'La organización o los cursos elegidos no pertenecen a tu sesión. Actualizá la página y probá de nuevo.',
+        );
+      });
+
+      it('says there is nothing to export in the period (422 BACKOFFICE_EXPORT_NO_DATA)', () => {
+        tracker.request(summary);
+        requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+        expect(tracker.error()).toContain('No hay datos para exportar');
+      });
+
+      it('says the service is unavailable on a 503 instead of a generic failure', () => {
+        tracker.request(summary);
+        requestSubject.error(apiError(503));
+
+        expect(tracker.error()).not.toContain('Backend technical detail');
+        expect(tracker.error()).not.toBeNull();
+        expect(tracker.jobs()).toEqual([]);
+      });
+    });
+
     it('does not read the code of a refusal of the other reports', () => {
       tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
       requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));
@@ -300,6 +401,23 @@ describe('ReportExportTracker', () => {
 
       expect(saveBlob).toHaveBeenCalledWith(blob, 'resumen-de-curso-programacion-iv.csv');
       expect(tracker.downloadingJobId()).toBeNull();
+    });
+
+    it('puts the date and time of the export, in the system zone and pattern, in the PDF name', () => {
+      // 05:07 UTC is 02:07 in Córdoba (UTC-3), the default zone of the system settings.
+      const completed = job({
+        status: 'COMPLETED',
+        format: 'PDF',
+        completedAt: '2026-11-05T05:07:30Z',
+      });
+
+      tracker.download(completed);
+      downloadSubject.next(new Blob(['%PDF']));
+
+      expect(saveBlob).toHaveBeenCalledWith(
+        expect.anything(),
+        'resumen-de-curso-programacion-iv-05-11-2026_02-07.pdf',
+      );
     });
 
     it('names the file without the course id when the name is not known', () => {
@@ -405,6 +523,19 @@ describe('ReportExportTracker', () => {
       expect(toast.success).toHaveBeenCalledWith(
         'Tu CSV está listo',
         'Auditoría de parámetros (Toda la plataforma)',
+      );
+    });
+
+    it('announces the period report by its name, without a platform scope', () => {
+      startExport();
+
+      trackSubject.next(
+        job({ status: 'COMPLETED', exportType: 'ORGANIZATION_SUMMARY', courseId: null }),
+      );
+
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Informe del período de la organización',
       );
     });
 

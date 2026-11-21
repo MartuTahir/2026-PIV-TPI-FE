@@ -96,6 +96,8 @@ export interface GradingPlanRequest {
   /** The candidate the edit started from; null when there was none (a stale id answers 409). */
   readonly expectedCandidateVersionId: string | null;
   readonly document: GradingPlanDocument;
+  /** Saving also approves the prompt of every AI item this content renders (one step, no second approval). */
+  readonly approvePrompts?: boolean;
 }
 
 /** A hypothetical result supplied by the teacher for one plan item. */
@@ -165,6 +167,10 @@ export interface PlanPrompt {
   readonly systemInstructions: string;
   readonly inputJson: string;
   readonly outputSchemaJson: string;
+  /** Rules in force that the teacher may rewrite, never the fixed contract. */
+  readonly editableInstructions?: string;
+  /** Platform's editable rules, to restore and to recognize the default text. */
+  readonly defaultInstructions?: string;
   readonly approvalStatus: string;
   readonly approvedBy: string | null;
   readonly approvedAt: string | null;

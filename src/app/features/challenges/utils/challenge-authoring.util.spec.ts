@@ -46,28 +46,26 @@ describe('canManageChallenge', () => {
 });
 
 describe('formatChallengeDate', () => {
+  const formatter = { dateTime: (value: string): string => `central:${value}` };
+
   it('returns emptyFallback when value is empty or undefined', () => {
-    expect(formatChallengeDate(null, 'Sin fecha', 'No disponible', 'es')).toBe('Sin fecha');
-    expect(formatChallengeDate('', 'Sin fecha', 'No disponible', 'es')).toBe('Sin fecha');
-    expect(formatChallengeDate(undefined, 'Sin fecha', 'No disponible', 'es')).toBe('Sin fecha');
+    expect(formatChallengeDate(null, 'Sin fecha', 'No disponible', formatter)).toBe('Sin fecha');
+    expect(formatChallengeDate('', 'Sin fecha', 'No disponible', formatter)).toBe('Sin fecha');
+    expect(formatChallengeDate(undefined, 'Sin fecha', 'No disponible', formatter)).toBe(
+      'Sin fecha',
+    );
   });
 
   it('returns unavailableFallback when value is not a valid date', () => {
-    expect(formatChallengeDate('invalid-date', 'Sin fecha', 'No disponible', 'es')).toBe(
+    expect(formatChallengeDate('invalid-date', 'Sin fecha', 'No disponible', formatter)).toBe(
       'No disponible',
     );
   });
 
-  it('formats valid ISO date properly', () => {
-    const formatted = formatChallengeDate(
-      '2026-10-15T14:30:00Z',
-      'Sin fecha',
-      'No disponible',
-      'es',
-    );
-    expect(formatted).toContain('15');
-    expect(formatted).toContain('10');
-    expect(formatted).toContain('2026');
+  it('delegates valid ISO dates to the regional formatter', () => {
+    expect(
+      formatChallengeDate('2026-10-15T14:30:00Z', 'Sin fecha', 'No disponible', formatter),
+    ).toBe('central:2026-10-15T14:30:00Z');
   });
 });
 

@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
 import { CourseContent, extensionOf } from './course-content.models';
+import { parseYouTubeUrl } from './youtube-url';
 
 /**
  * How a course content is shown inside the page: `pdf` in the browser's PDF viewer, `image` as an
@@ -71,10 +72,6 @@ export const VIDEO_EMBED_ORIGINS: readonly string[] = [
   'https://player.vimeo.com/video/',
 ];
 
-const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
-const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const YOUTUBE_PATH_ID = /^\/(?:shorts|embed|live)\/([^/]+)/;
-
 /**
  * Player address of a YouTube or Vimeo video, or null for any other address. YouTube plays from
  * its no-cookie domain, so it sets no tracking cookie until the student plays the video; a start
@@ -88,18 +85,13 @@ export function videoEmbedUrlOf(url: string | null | undefined): string | null {
     return null;
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  const host = parsed.hostname.toLowerCase();
-  if (YOUTUBE_HOSTS.has(host) || host === 'youtu.be') {
-    const id =
-      host === 'youtu.be'
-        ? parsed.pathname.slice(1).split('/')[0]
-        : parsed.pathname === '/watch'
-          ? parsed.searchParams.get('v')
-          : YOUTUBE_PATH_ID.exec(parsed.pathname)?.[1];
-    if (!id || !YOUTUBE_ID.test(id)) return null;
-    const start = secondsOf(parsed.searchParams.get('t') ?? parsed.searchParams.get('start'));
-    return `${VIDEO_EMBED_ORIGINS[0]}${id}${start ? `?start=${start}` : ''}`;
+  const youtube = parseYouTubeUrl(parsed.href);
+  if (youtube.kind === 'video') {
+    const start = youtube.startSeconds ? `?start=${youtube.startSeconds}` : '';
+    return `${VIDEO_EMBED_ORIGINS[0]}${youtube.videoId}${start}`;
   }
+  if (youtube.kind === 'youtube-not-a-video') return null;
+  const host = parsed.hostname.toLowerCase();
   if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
     const [first, second, third] = parsed.pathname.split('/').filter(Boolean);
     const [id, hash] = first === 'video' ? [second, third] : [first, second];
@@ -109,16 +101,6 @@ export function videoEmbedUrlOf(url: string | null | undefined): string | null {
     return `${VIDEO_EMBED_ORIGINS[1]}${id}${privateHash ? `?h=${privateHash}` : ''}`;
   }
   return null;
-}
-
-/** Seconds of a YouTube start time: `90`, `90s` or `1h2m3s`; 0 when it has none. */
-function secondsOf(value: string | null): number {
-  if (!value) return 0;
-  if (/^\d+s?$/.test(value)) return Number.parseInt(value, 10);
-  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(value);
-  if (!match) return 0;
-  const [, hours = '0', minutes = '0', seconds = '0'] = match;
-  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
 
 /** The part of `fetch` the loader needs, so tests can pass a fake. */
@@ -150,7 +132,28 @@ export async function loadContentPreview(
       objectUrl: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
     };
   }
-  const text = await response.text();
+  return previewOfText(kind, await response.text());
+}
+
+/**
+ * Builds the viewer of bytes already in the browser, e.g. a file the teacher just picked and has
+ * not uploaded yet. A PDF and an image are shown from a local copy: the caller releases the
+ * `blob:` URL (`objectUrl` of a PDF, `url` of an image) with `URL.revokeObjectURL`.
+ */
+export async function previewOfBlob(kind: ContentPreviewKind, blob: Blob): Promise<ContentPreview> {
+  if (kind === 'none' || kind === 'video') return { kind: 'none' };
+  if (kind === 'pdf') {
+    return {
+      kind,
+      objectUrl: URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })),
+    };
+  }
+  if (kind === 'image') return { kind, url: URL.createObjectURL(blob) };
+  return previewOfText(kind, await blob.text());
+}
+
+/** Plain text, Markdown or a CSV table, cut at the viewer's limits. */
+function previewOfText(kind: 'text' | 'markdown' | 'table', text: string): ContentPreview {
   if (kind === 'text' || kind === 'markdown') {
     return {
       kind,

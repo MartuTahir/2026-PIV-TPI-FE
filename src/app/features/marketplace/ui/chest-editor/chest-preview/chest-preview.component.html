@@ -1,17 +1,16 @@
 <aside class="chest-preview" aria-labelledby="chest-preview-title">
-  <header class="preview-header">
-    <h2 id="chest-preview-title" class="preview-title">
-      {{ 'marketplace.chests.editor.preview.title' | t }}
-    </h2>
-    <generic-badge size="sm" tone="primary">
-      {{ 'marketplace.chests.editor.preview.badge' | t }}
-    </generic-badge>
-  </header>
-
   <generic-card padding="md" class="preview-card">
+    <header class="preview-header">
+      <h2 id="chest-preview-title" class="preview-title">
+        {{ 'marketplace.chests.editor.preview.title' | t }}
+      </h2>
+      <generic-badge size="sm" tone="primary">
+        {{ 'marketplace.chests.editor.preview.badge' | t }}
+      </generic-badge>
+    </header>
     <div class="card-inner">
       <div class="chest-art-wrap" aria-hidden="true">
-        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="80" />
+        <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="80" />
       </div>
 
       <div class="chest-details">
@@ -65,6 +64,24 @@
             </span>
           }
         </div>
+
+        @if (averageView(); as average) {
+          <p class="preview-average">
+            <span class="average-label">
+              {{ 'marketplace.chests.manage.detail.groups.averageLabel' | t }}
+            </span>
+            <span class="tpi-num average-value">
+              <generic-item-icon kind="coin" [size]="16" />
+              {{ average.value }}
+            </span>
+            <span class="average-detail">{{ average.ofPrice }}</span>
+            @if (average.abovePrice) {
+              <generic-badge size="sm" tone="gold">
+                {{ 'marketplace.chests.manage.detail.groups.abovePrice' | t }}
+              </generic-badge>
+            }
+          </p>
+        }
       </div>
     </div>
   </generic-card>
@@ -82,10 +99,10 @@
       >
         @for (item of prizes(); track item.id; let index = $index) {
           <li class="prize-row" [class.is-blocked]="!!item.blockedReason">
-            <generic-item-icon
+            <app-item-art
               [kind]="item.kind"
               [tier]="item.icon.shape"
-              [variant]="item.icon.variant"
+              [color]="item.icon.variant"
               [size]="20"
             />
             <span class="prize-text">
@@ -94,9 +111,17 @@
                 <span class="prize-blocked">{{ blockedText(item) }}</span>
               }
             </span>
-            <generic-badge size="sm" appearance="soft" [tone]="rarityTone(item.rarity)">
+            <generic-badge
+              size="sm"
+              appearance="soft"
+              [tone]="rarityTone(item.rarity)"
+              [style]="rarityBadgeStyle(item.rarity)"
+            >
               {{ rarityLabel(item) }}
             </generic-badge>
+            @if (probabilityOf(item); as probability) {
+              <span class="tpi-num prize-probability">{{ probability }}</span>
+            }
             @if (canRemove()) {
               <generic-button
                 class="prize-remove"

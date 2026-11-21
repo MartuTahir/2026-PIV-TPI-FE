@@ -1,12 +1,9 @@
 import { By } from '@angular/platform-browser';
-import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
@@ -15,21 +12,30 @@ const COURSES: readonly StudentCourse[] = [
   {
     id: 'c-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-2',
     name: 'Programación IV',
+    subject: 'Programación IV',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-3',
     name: 'Legislación',
+    subject: 'Legislación',
     period: '1/3/2025 – 30/6/2025',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: false,
     status: 'ARCHIVED',
   },
@@ -43,17 +49,13 @@ describe('StudentCoursesComponent', () => {
   }
 
   function visibleCount(): number {
-    return element().querySelectorAll('app-student-course-card').length;
+    return element().querySelectorAll('generic-course-card').length;
   }
 
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
@@ -69,6 +71,30 @@ describe('StudentCoursesComponent', () => {
     const hintButton = element().querySelector('.title-row app-help-hint button');
     expect(hintButton?.getAttribute('aria-label')).toBe('Ayuda: Tus cursos y modos de vista');
     expect(element().querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
+  it('shows the kit course card with level, XP left and lives', () => {
+    fixture.componentRef.setInput('courses', [
+      {
+        ...COURSES[0],
+        stats: {
+          lives: 2,
+          maxLives: 3,
+          coins: 0,
+          xp: 450,
+          level: 5,
+          currentXp: 450,
+          levelXp: 1000,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const card = element().querySelector('generic-course-card');
+    expect(card?.textContent).toContain('Metodología de Sistemas II');
+    expect(card?.textContent).toContain('45% · Faltan 550 XP');
+    expect(card?.textContent).toContain('2/3');
+    expect(card?.querySelector('a')?.getAttribute('href')).toBe('/courses/c-1');
   });
 
   it('shows only the active courses by default', () => {
@@ -97,25 +123,32 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('searches by course name', () => {
+  it('leaves the free-text search to the server and does not filter the list itself', () => {
     fixture.componentInstance.onTabChange('all');
+    fixture.detectChanges();
+    const all = visibleCount();
+
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('programación');
-    fixture.detectChanges();
-    expect(visibleCount()).toBe(1);
+    expect(all).toBe(3);
+    expect(visibleCount()).toBe(3);
   });
 
-  it('switches between grid and list layouts', () => {
-    expect(element().querySelector('.courses-grid')).not.toBeNull();
+  it('carries what is typed in the search field to the search state', () => {
+    const field = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(field).not.toBeNull();
 
-    fixture.componentInstance.view.set('list');
+    (field.componentInstance as { value: { set(value: string): void } }).value.set('program');
     fixture.detectChanges();
 
-    expect(element().querySelector('.courses-rows')).not.toBeNull();
-    expect(element().querySelector('.courses-grid')).toBeNull();
+    expect(fixture.componentInstance.search()).toBe('program');
+  });
+
+  it('always shows the courses as cards, with no layout picker', () => {
+    expect(element().querySelector('.courses-grid')).not.toBeNull();
+    // The only segmented control left in the toolbar is the sort.
+    expect(element().querySelectorAll('.toolbar generic-segmented')).toHaveLength(1);
   });
 
   afterEach(() => {
@@ -126,49 +159,15 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+    element().querySelector<HTMLElement>('generic-course-card a')!.click();
 
     expect(opened).toEqual(['c-1']);
   });
 
-  it('navigates to /harbor when 3D view is selected', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
-    fixture.componentInstance.onViewChange('3d');
-
-    expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
-  });
-
-  it('re-emits the Adventure Mode cohort id', () => {
-    const roadmap: string[] = [];
-    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-    const card = fixture.debugElement.query(By.directive(StudentCourseCardComponent));
-    const instance = card.componentInstance as { openRoadmap: { emit(id: string): void } };
-    instance.openRoadmap.emit('c-1');
-
-    expect(roadmap).toEqual(['c-1']);
-  });
-
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
-    fixture.componentInstance.onSortChange('unknown');
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}

@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GenericInput, GenericPagination, GenericTextarea } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -22,11 +23,18 @@ import {
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
 import {
+  BroadcastCreated,
+  BroadcastDetail,
+  BroadcastMessageResult,
+  BroadcastMessageSummary,
+  BroadcastPageOf,
+  BroadcastSummary,
   Conversation,
   CreateMessageRequest,
   GroupInvitation,
   MessageRequest,
 } from '../../data-access/chat.models';
+import { ChatDifusionHistoryService } from '../../data-access/chat-difusion-history.service';
 import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
@@ -40,7 +48,11 @@ import {
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import type { PresenceStatus } from '../../data-access/presence.models';
+import {
+  PRESENCE_COUNT_UNAVAILABLE,
+  type ChannelPresenceCount,
+  type PresenceStatus,
+} from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
@@ -88,6 +100,21 @@ const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
   readonly groupTitle = input<string | null>(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly blockable = signal(false);
+  readonly blockState = signal('NONE');
+  readonly blockBusy = signal(false);
+  readonly confirmingBlock = signal(false);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly confirmingLeave = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly isFriendGroup = signal(false);
+  readonly peerPresence = signal<string>('UNKNOWN');
+  readonly setMuted = vi.fn();
+  readonly openInvite = vi.fn();
 }
 
 /** The calls the panel makes itself: a message request or a friend group. */
@@ -111,6 +138,7 @@ class ChatMessageRequestsServiceStub {
   });
   readonly pending = signal<ReadonlySet<string>>(new Set());
   readonly sent = signal<readonly never[]>([]);
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly loadSent = vi.fn();
   readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
@@ -121,6 +149,7 @@ class ChatMessageRequestsServiceStub {
 class ChatGroupInvitationsServiceStub {
   readonly invitations = signal<readonly GroupInvitation[]>([]);
   readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
@@ -160,6 +189,14 @@ class ChatNotesStub {
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
   readonly focusMessageId = input<string | null>(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
+  readonly channelId = signal<string | null>(null);
+  readonly readOnly = signal(false);
+  readonly clearing = signal(false);
+  readonly confirmingClear = signal(false);
+  readonly muted = signal(false);
+  readonly muteBusy = signal(false);
+  readonly setMuted = vi.fn();
 }
 
 /** Presence the page reads, with no HTTP behind it. */
@@ -172,6 +209,10 @@ class PresenceServiceStub {
   statusOf(userId: string | null | undefined): PresenceStatus {
     return (userId ? this.presenceState().get(userId) : undefined) ?? 'UNKNOWN';
   }
+
+  countOf(_channelId: string | null | undefined): ChannelPresenceCount {
+    return PRESENCE_COUNT_UNAVAILABLE;
+  }
 }
 
 class ChatPanelDataServiceStub {
@@ -179,9 +220,11 @@ class ChatPanelDataServiceStub {
   readonly refreshUnread = vi.fn((): void => undefined);
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly coursesIncomplete = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);
+  readonly roomNames = signal<ReadonlyMap<string, string>>(new Map());
   readonly rosters = signal<ReadonlyMap<string, readonly PanelDirectoryPerson[]>>(new Map());
   readonly searchLoadingState = signal(false);
   readonly searchResults = signal<readonly PanelSearchResult[]>([]);
@@ -203,6 +246,9 @@ class ChatPanelDataServiceStub {
     tab === 'individual' ? [DIRECT_ROW] : [],
   );
   readonly actorRole = vi.fn(() => 'STUDENT' as const);
+  /** Phase of each course; a course not listed here is running. */
+  readonly phases = new Map<string, string>();
+  readonly coursePhase = vi.fn((courseId: string): string => this.phases.get(courseId) ?? 'ACTIVE');
   readonly groupRowsState = signal<readonly PanelRow[]>([]);
   readonly allGroupRows = vi.fn((): readonly PanelRow[] => this.groupRowsState());
   readonly searchAll = vi.fn((_query: string): readonly PanelSearchResult[] =>
@@ -266,7 +312,11 @@ describe('ChatPanelPageComponent', () => {
   let element: HTMLElement;
   let state: ChatPanelStateService;
   let data: ChatPanelDataServiceStub;
-  let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
+  let toast: {
+    error: ReturnType<typeof vi.fn>;
+    success: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+  };
   let invitations: ChatGroupInvitationsServiceStub;
   let requests: ChatMessageRequestsServiceStub;
   let chat: ChatServiceStub;
@@ -275,7 +325,7 @@ describe('ChatPanelPageComponent', () => {
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
-    toast = { error: vi.fn(), success: vi.fn() };
+    toast = { error: vi.fn(), success: vi.fn(), warning: vi.fn() };
     invitations = new ChatGroupInvitationsServiceStub();
     requests = new ChatMessageRequestsServiceStub();
     chat = new ChatServiceStub();
@@ -505,6 +555,23 @@ describe('ChatPanelPageComponent', () => {
 
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
+  });
+
+  it('says the requests could not be read and reads both lists again on retry', async () => {
+    data.status.set('ready');
+    state.open();
+    state.selectTab('requests');
+    requests.failed.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const failed = element.querySelector('.requests-failed');
+
+    expect(failed?.textContent).toContain('No pudimos leer tus solicitudes');
+    const loadsBefore = [invitations.load.mock.calls.length, requests.load.mock.calls.length];
+    failed?.querySelector('button')?.click();
+    expect(invitations.load.mock.calls.length).toBe(loadsBefore[0] + 1);
+    expect(requests.load.mock.calls.length).toBe(loadsBefore[1] + 1);
   });
 
   it('keeps the requests tab on screen for someone without courses', async () => {
@@ -873,6 +940,34 @@ describe('ChatPanelPageComponent', () => {
     expect(fixture.componentInstance.firstMessageError()).not.toBeNull();
   });
 
+  it('opens the folder of a request the person sent instead of the first-message form', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    state.setQuery('ana');
+
+    const asker: PanelSearchResult = { ...ANA, incomingRequestFolder: 'SPAM' };
+
+    fixture.componentInstance.openResult(asker);
+
+    expect(state.tab()).toBe('requests');
+    expect(fixture.componentInstance.expandedTab()).toBe('requests');
+    expect(fixture.componentInstance.requestsFolder()).toBe('SPAM');
+    expect(state.query()).toBe('');
+    expect(requests.load).toHaveBeenCalled();
+    expect(fixture.componentInstance.firstMessageTo()).toBeNull();
+  });
+
+  it('reads the received requests again after a first message, since it may have accepted one', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.componentInstance.openResult(ANA);
+    requests.load.mockClear();
+
+    fixture.componentInstance.sendFirstMessage('Hola');
+
+    expect(requests.load).toHaveBeenCalled();
+  });
+
   it('falls back to its own text on the form when a refusal carries no code', () => {
     data.courses.set(COURSES);
     data.status.set('ready');
@@ -969,6 +1064,18 @@ describe('ChatPanelPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
     });
 
+    it('closes the new group directory when the panel is closed, so it does not come back open', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
+    });
+
     it('names a group left without a name "Grupo"', async () => {
       await openGroupTab();
 
@@ -999,6 +1106,18 @@ describe('ChatPanelPageComponent', () => {
       expect(element.querySelector('.panel-difusion')).toBeNull();
     });
 
+    it('is not offered to an administrator or a gestor, who have no chat', () => {
+      for (const role of ['ADMIN', 'GESTOR']) {
+        data.actorRole.mockReturnValue(role as never);
+        const person = TestBed.createComponent(ChatPanelPageComponent);
+        state.open();
+        person.detectChanges();
+
+        expect((person.nativeElement as HTMLElement).querySelector('.panel-difusion')).toBeNull();
+        expect(person.componentInstance.canSendDifusion()).toBe(false);
+      }
+    });
+
     it('lets a professor open the full screen straight on the broadcast', () => {
       data.actorRole.mockReturnValue('PROFESSOR' as never);
       const professor = TestBed.createComponent(ChatPanelPageComponent);
@@ -1015,6 +1134,896 @@ describe('ChatPanelPageComponent', () => {
       expect(professor.componentInstance.expanded()).toBe(true);
       professor.componentInstance.expanded.set(false);
       professor.detectChanges();
+    });
+  });
+
+  describe('broadcast history in the full screen', () => {
+    const CAMPAIGN: BroadcastSummary = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: '2026-10-25T09:00:00Z',
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 6,
+      lastMessage: null,
+    };
+    const DETAIL: BroadcastDetail = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: '2026-10-25T09:00:00Z',
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 6,
+      recipients: [{ userId: 'u1', courseId: 'c1' }],
+    };
+    const messagesPage = (page: number): BroadcastPageOf<BroadcastMessageSummary> => ({
+      content: [
+        {
+          messageId: `m-${page}`,
+          body: `Mensaje de la página ${page + 1}`,
+          sentAt: '2026-10-25T10:00:00Z',
+          recipientCount: 2,
+          sentCount: 2,
+          failedCount: 0,
+        },
+      ],
+      page,
+      size: 5,
+      totalElements: 6,
+      totalPages: 2,
+    });
+    let broadcasts: Subject<BroadcastPageOf<BroadcastSummary>>;
+    let broadcastMessages: ReturnType<typeof vi.fn>;
+    let professor: ComponentFixture<ChatPanelPageComponent>;
+    let host: HTMLElement;
+    /** The full screen is a dialog, so it is found through the component tree, not the host. */
+    const section = (selector: string): HTMLElement =>
+      professor.debugElement.query(By.css(selector)).nativeElement as HTMLElement;
+
+    beforeEach(() => {
+      broadcasts = new Subject();
+      broadcastMessages = vi.fn((_id: string, page: number) => of(messagesPage(page)));
+      Object.assign(chat, {
+        broadcasts: vi.fn(() => broadcasts),
+        broadcastDetail: vi.fn(() => of(DETAIL)),
+        broadcastMessages,
+      });
+      data.actorRole.mockReturnValue('PROFESSOR' as never);
+      professor = TestBed.createComponent(ChatPanelPageComponent);
+      host = professor.nativeElement as HTMLElement;
+      state.open();
+      professor.detectChanges();
+      host.querySelector<HTMLButtonElement>('button.panel-difusion')!.click();
+      professor.detectChanges();
+      professor.detectChanges();
+    });
+
+    it('shows a skeleton and announces the read, then the empty state', () => {
+      const rail = section('.difusion-rail');
+      expect(rail.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+      expect(rail.querySelector('p[role="status"]')!.textContent).toContain('Cargando difusiones…');
+
+      broadcasts.next({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      professor.detectChanges();
+
+      expect(rail.querySelector('generic-skeleton')).toBeNull();
+      expect(rail.querySelector('p[role="status"]')!.textContent.trim()).toBe('');
+      expect(rail.querySelector('generic-empty-state')!.textContent).toContain(
+        'Elegí una difusión o enviá el primer mensaje.',
+      );
+    });
+
+    it('pages the messages of an open campaign with the kit pager', () => {
+      broadcasts.next({ content: [CAMPAIGN], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+      TestBed.inject(ChatDifusionHistoryService).open('b1');
+      professor.detectChanges();
+
+      const history = section('.difusion-message-history');
+      expect(history.querySelector('.difusion-message-body')!.textContent).toContain(
+        'Mensaje de la página 1',
+      );
+      const pager = professor.debugElement.query(By.directive(GenericPagination));
+      expect(pager).not.toBeNull();
+
+      (pager.componentInstance as GenericPagination).go(1);
+      professor.detectChanges();
+
+      expect(broadcastMessages).toHaveBeenLastCalledWith('b1', 1);
+      expect(history.querySelector('.difusion-message-body')!.textContent).toContain(
+        'Mensaje de la página 2',
+      );
+    });
+  });
+
+  describe('broadcast compose in the full screen', () => {
+    const WHEN = '2026-11-12T10:00:00Z';
+    const person = (
+      userId: string,
+      name: string,
+      courseId: string,
+      courseTag: string,
+    ): PanelPersonRow => ({
+      userId,
+      name,
+      legajo: null,
+      role: 'STUDENT',
+      kind: 'STUDENT_TEACHER',
+      access: 'OPEN',
+      existingConversationId: null,
+      unread: 0,
+      muted: false,
+      courseId,
+      courseTag,
+    });
+    /**
+     * The directory lists a person once per course they share. Ana is listed first under a course
+     * that already ended, which is how a roster really arrives; Dani only has that ended course.
+     */
+    const DIRECTORY: readonly PanelPersonRow[] = [
+      person('ana', 'Ana Pérez', 'c3', 'QUI'),
+      person('ana', 'Ana Pérez', 'c1', 'MAT'),
+      person('ana', 'Ana Pérez', 'c2', 'FIS'),
+      person('beto', 'Beto Gómez', 'c1', 'MAT'),
+      person('caro', 'Caro Díaz', 'c2', 'FIS'),
+      person('dani', 'Dani Ruiz', 'c3', 'QUI'),
+    ];
+    const CAMPAIGN: BroadcastSummary = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: WHEN,
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 1,
+      lastMessage: null,
+    };
+    const DETAIL: BroadcastDetail = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: WHEN,
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 1,
+      recipients: [
+        { userId: 'ana', courseId: 'c1' },
+        { userId: 'beto', courseId: 'c1' },
+      ],
+    };
+    const created = (sent: number): BroadcastCreated => ({
+      broadcastId: 'b-new',
+      name: 'Aviso de parcial',
+      createdAt: WHEN,
+      recipientCount: 3,
+      courseNames: ['Matemática', 'Física'],
+      message: {
+        messageId: 'm-1',
+        body: 'Mañana hay parcial',
+        sentAt: WHEN,
+        recipientCount: 3,
+        sentCount: sent,
+        failedCount: 3 - sent,
+        recipients: [
+          {
+            userId: 'ana',
+            courseId: 'c1',
+            channelId: 'r1',
+            messageId: 'x1',
+            status: 'SENT',
+            error: null,
+          },
+          {
+            userId: 'beto',
+            courseId: 'c1',
+            channelId: 'r2',
+            messageId: 'x2',
+            status: 'SENT',
+            error: null,
+          },
+          sent === 3
+            ? {
+                userId: 'caro',
+                courseId: 'c2',
+                channelId: 'r3',
+                messageId: 'x3',
+                status: 'SENT',
+                error: null,
+              }
+            : {
+                userId: 'caro',
+                courseId: 'c2',
+                channelId: null,
+                messageId: null,
+                status: 'FAILED',
+                error: 'NOT_ELIGIBLE',
+              },
+        ],
+      },
+    });
+    const appended: BroadcastMessageResult = {
+      messageId: 'm-2',
+      body: 'Segundo aviso',
+      sentAt: WHEN,
+      recipientCount: 2,
+      sentCount: 2,
+      failedCount: 0,
+      recipients: [],
+    };
+    const emptyMessages: BroadcastPageOf<BroadcastMessageSummary> = {
+      content: [],
+      page: 0,
+      size: 5,
+      totalElements: 0,
+      totalPages: 1,
+    };
+
+    let professor: ComponentFixture<ChatPanelPageComponent>;
+    let createBroadcast: ReturnType<typeof vi.fn>;
+    let appendBroadcastMessage: ReturnType<typeof vi.fn>;
+    let deleteBroadcast: ReturnType<typeof vi.fn>;
+
+    const detect = (): void => {
+      professor.detectChanges();
+      professor.detectChanges();
+    };
+    const find = (selector: string): HTMLElement =>
+      professor.debugElement.query(By.css(selector)).nativeElement as HTMLElement;
+    const emit = (selector: string, output: string, value: unknown): void => {
+      professor.debugElement.query(By.css(selector)).triggerEventHandler(output, value);
+      detect();
+    };
+    const rows = (): HTMLElement[] =>
+      professor.debugElement
+        .queryAll(By.css('.difusion-people .difusion-person'))
+        .map(row => row.nativeElement as HTMLElement);
+    const nameOf = (row: HTMLElement): string =>
+      row.querySelector('.difusion-person-name')!.textContent.trim();
+    const names = (): string[] => rows().map(nameOf);
+    const tagsOf = (name: string): string[] =>
+      Array.from(
+        rows()
+          .find(row => nameOf(row) === name)!
+          .querySelectorAll('.difusion-tag'),
+      ).map(tag => tag.textContent.trim());
+    const chooseCourses = (ids: string[]): void =>
+      emit('app-multi-select-dropdown', 'selectionChange', ids);
+    const selectAll = (checked = true): void =>
+      emit('.difusion-select-all', 'checkedChange', checked);
+    const clickPerson = (name: string): void => {
+      rows()
+        .find(row => nameOf(row) === name)!
+        .querySelector<HTMLButtonElement>('.difusion-person-hit')!
+        .click();
+      detect();
+    };
+    const fill = (name: string, text: string): void => {
+      emit('.difusion-name-field', 'valueChange', name);
+      emit('.difusion-compose generic-textarea', 'valueChange', text);
+    };
+    const sendButton = (): HTMLButtonElement =>
+      find('.difusion-sendbar button') as HTMLButtonElement;
+    const send = (): void => {
+      sendButton().click();
+      detect();
+    };
+    const recipientsSent = (call = 0): unknown =>
+      (createBroadcast.mock.calls[call][0] as { recipients: unknown }).recipients;
+    const page = (): ChatPanelPageComponent => professor.componentInstance;
+    /** The full screen is a dialog, so its text is read through the component tree, not the host. */
+    const screen = (): string => find('.difusion-board').textContent;
+    const error = (status: number): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status }));
+    /** A refusal as the interceptor delivers it: the contract code and the fields it names. */
+    const problem = (
+      status: number,
+      code: string | null,
+      fields: readonly string[] = [],
+    ): Observable<never> =>
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Error',
+              status,
+              detail: '',
+              instance: '',
+              requestId: 'r-1',
+              ...(code ? { code } : {}),
+              errors: fields.map(field => ({
+                field,
+                code: 'VALIDATION_INVALID_VALUE',
+                params: {},
+              })),
+            },
+            null,
+          ),
+      );
+    const openScreen = (): void => {
+      professor = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      professor.detectChanges();
+      (professor.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('button.panel-difusion')!
+        .click();
+      detect();
+    };
+
+    beforeEach(() => {
+      data.courses.set([...COURSES, { id: 'c3', name: 'Química', unread: 0 }]);
+      data.phases.set('c3', 'ENDED');
+      data.allPeople.mockReturnValue(DIRECTORY);
+      data.actorRole.mockReturnValue('PROFESSOR' as never);
+      data.status.set('ready');
+      createBroadcast = vi.fn(() => of(created(3)));
+      appendBroadcastMessage = vi.fn(() => of(appended));
+      deleteBroadcast = vi.fn(() => of(undefined));
+      Object.assign(chat, {
+        broadcasts: vi.fn(() =>
+          of({ content: [CAMPAIGN], page: 0, size: 20, totalElements: 1, totalPages: 1 }),
+        ),
+        broadcastDetail: vi.fn(() => of(DETAIL)),
+        broadcastMessages: vi.fn(() => of(emptyMessages)),
+        createBroadcast,
+        appendBroadcastMessage,
+        deleteBroadcast,
+      });
+      openScreen();
+    });
+
+    describe('the people list', () => {
+      it('shows each person once, with a tag for every active course they share', () => {
+        expect(names()).toEqual(['Ana Pérez', 'Beto Gómez', 'Caro Díaz']);
+        expect(tagsOf('Ana Pérez')).toEqual(['MAT', 'FIS']);
+        expect(tagsOf('Beto Gómez')).toEqual(['MAT']);
+      });
+
+      it('leaves out a person whose only course has ended, and the ended course of the others', () => {
+        expect(names()).not.toContain('Dani Ruiz');
+        expect(tagsOf('Ana Pérez')).not.toContain('QUI');
+      });
+
+      it('narrows the list to the chosen courses and restores it when none is chosen', () => {
+        chooseCourses(['c2']);
+        expect(names()).toEqual(['Ana Pérez', 'Caro Díaz']);
+
+        chooseCourses(['c1']);
+        expect(names()).toEqual(['Ana Pérez', 'Beto Gómez']);
+
+        chooseCourses([]);
+        expect(names()).toEqual(['Ana Pérez', 'Beto Gómez', 'Caro Díaz']);
+      });
+
+      it('narrows the list to what the sender types', () => {
+        page().difusionQuery.set('gó');
+        detect();
+
+        expect(names()).toEqual(['Beto Gómez']);
+      });
+
+      it('says so when nobody is left to choose', () => {
+        data.courses.set([]);
+        page().difusionCourseIds.set(['c9']);
+        detect();
+
+        expect(names()).toEqual([]);
+        expect(find('.difusion-empty').textContent).toContain('No hay personas en este curso.');
+      });
+    });
+
+    describe('choosing who receives it', () => {
+      it('checks every person once, counts them and clears them on the next pass', () => {
+        selectAll();
+
+        expect(find('.difusion-people-head .difusion-card-meta').textContent).toContain(
+          '3 seleccionadas',
+        );
+        expect(find('.difusion-count').textContent).toContain('3 destinatarios');
+
+        selectAll(false);
+
+        expect(find('.difusion-people-head .difusion-card-meta').textContent).toContain(
+          '0 seleccionadas',
+        );
+        expect(find('.difusion-count').textContent).toContain('0 destinatarios');
+      });
+
+      it('counts a person who shares two courses as one', () => {
+        clickPerson('Ana Pérez');
+
+        expect(find('.difusion-people-head .difusion-card-meta').textContent).toContain(
+          '1 seleccionada',
+        );
+        expect(find('.difusion-count').textContent).toContain('1 destinatarios');
+      });
+
+      it('checks only the people of the chosen course, and adds those of the next one', () => {
+        chooseCourses(['c2']);
+        selectAll();
+        expect(find('.difusion-count').textContent).toContain('2 destinatarios');
+
+        chooseCourses(['c1']);
+        selectAll();
+
+        // Ana was already checked through the other course: three people, not four.
+        expect(find('.difusion-count').textContent).toContain('3 destinatarios');
+      });
+
+      it('unchecks one person by clicking their row again', () => {
+        selectAll();
+
+        clickPerson('Beto Gómez');
+
+        expect(find('.difusion-count').textContent).toContain('2 destinatarios');
+      });
+    });
+
+    describe('sending a new campaign', () => {
+      it('does not let a send start without a name, a text and at least one person', () => {
+        expect(sendButton().disabled).toBe(true);
+
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        expect(sendButton().disabled).toBe(true);
+
+        selectAll();
+        expect(sendButton().disabled).toBe(false);
+
+        fill('', 'Mañana hay parcial');
+        expect(sendButton().disabled).toBe(true);
+
+        fill('Aviso de parcial', '   ');
+        expect(sendButton().disabled).toBe(true);
+      });
+
+      it('sends each person once, through an active course, never through the one that ended', () => {
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(createBroadcast).toHaveBeenCalledTimes(1);
+        expect(createBroadcast.mock.calls[0][0]).toEqual({
+          name: 'Aviso de parcial',
+          body: 'Mañana hay parcial',
+          recipients: [
+            { userId: 'ana', courseId: 'c1' },
+            { userId: 'beto', courseId: 'c1' },
+            { userId: 'caro', courseId: 'c2' },
+          ],
+        });
+        expect(JSON.stringify(recipientsSent())).not.toContain('c3');
+      });
+
+      it('writes through the course the sender filtered by, when the person shares several', () => {
+        chooseCourses(['c2']);
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(recipientsSent()).toEqual([
+          { userId: 'ana', courseId: 'c2' },
+          { userId: 'caro', courseId: 'c2' },
+        ]);
+      });
+
+      it('keeps the people already checked when the filter changes before sending', () => {
+        chooseCourses(['c1']);
+        selectAll();
+        chooseCourses(['c2']);
+        fill('Aviso de parcial', 'Mañana hay parcial');
+
+        send();
+
+        expect(recipientsSent()).toEqual([
+          { userId: 'ana', courseId: 'c2' },
+          { userId: 'beto', courseId: 'c1' },
+        ]);
+      });
+
+      it('sends with a key, and a second send of the same attempt carries the same one', () => {
+        createBroadcast.mockReturnValueOnce(error(500)).mockReturnValueOnce(of(created(3)));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+        send();
+
+        const first = createBroadcast.mock.calls[0][1] as string;
+        expect(first).toMatch(/^[0-9a-f-]{36}$/);
+        expect(createBroadcast.mock.calls[1][1]).toBe(first);
+      });
+
+      it('uses a new key for the next campaign', () => {
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+        send();
+
+        find('.difusion-rail-head button').click();
+        detect();
+        fill('Otro aviso', 'Otro texto');
+        selectAll();
+        send();
+
+        expect(createBroadcast).toHaveBeenCalledTimes(2);
+        expect(createBroadcast.mock.calls[1][1]).not.toBe(createBroadcast.mock.calls[0][1]);
+      });
+
+      it('clears the text, announces how many got it and opens the campaign it created', () => {
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(page().difusionDraft()).toBe('');
+        expect(toast.success).toHaveBeenCalledWith('Enviaste el mensaje a 3 personas');
+        expect(toast.warning).not.toHaveBeenCalled();
+        expect(page().difusionThread()?.broadcastId).toBe('b-new');
+        expect(page().difusionAudienceLocked()).toBe(true);
+      });
+
+      it('warns how many got it and names who did not when some recipients fail', () => {
+        createBroadcast.mockReturnValue(of(created(2)));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(toast.warning).toHaveBeenCalledWith('Llegó a 2 de 3 personas');
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(screen()).toContain('No llegó a: Caro Díaz.');
+        // The technical reason of the failure is never put in front of the sender.
+        expect(screen()).not.toContain('NOT_ELIGIBLE');
+      });
+
+      it('sends with Enter and leaves Shift+Enter for a new line', () => {
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        emit(
+          '.difusion-compose generic-textarea',
+          'keydown',
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            shiftKey: true,
+          }),
+        );
+        expect(createBroadcast).not.toHaveBeenCalled();
+
+        emit(
+          '.difusion-compose generic-textarea',
+          'keydown',
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+          }),
+        );
+        expect(createBroadcast).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the text and the people checked when the send fails', () => {
+        createBroadcast.mockReturnValue(error(500));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(page().difusionDraft()).toBe('Mañana hay parcial');
+        expect(page().difusionSelectedRecipients().size).toBe(3);
+        expect(page().difusionThread()).toBeNull();
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(sendButton().disabled).toBe(false);
+      });
+
+      it.each([
+        [400, 'Revisá el nombre, el mensaje y las personas elegidas.'],
+        [422, 'Revisá el nombre, el mensaje y las personas elegidas.'],
+        [403, 'Solo quien creó la difusión puede seguir escribiéndole.'],
+        [404, 'Esta difusión ya no existe.'],
+        [409, 'La difusión cambió mientras la enviabas.'],
+        [500, 'No pudimos enviar el mensaje de la difusión.'],
+        [0, 'No pudimos enviar el mensaje de la difusión.'],
+      ])('explains a %i in words the sender can act on', (status, words) => {
+        createBroadcast.mockReturnValue(error(status));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain(words);
+        expect(toast.error).not.toHaveBeenCalled();
+      });
+
+      it('clears the explanation of a failure when the next send starts', () => {
+        createBroadcast.mockReturnValueOnce(error(500)).mockReturnValueOnce(of(created(3)));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+        send();
+        expect(screen()).toContain('No pudimos enviar el mensaje de la difusión.');
+
+        send();
+
+        expect(page().difusionError()).toBeNull();
+        expect(screen()).not.toContain('No pudimos enviar el mensaje de la difusión.');
+      });
+
+      it('tells a double click that the first send is still going, not that the campaign changed', () => {
+        createBroadcast.mockReturnValue(problem(409, 'NOTIFICATIONS_CHAT_SEND_IN_PROGRESS'));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain('Tu difusión ya se está enviando.');
+        expect(screen()).not.toContain('La difusión cambió mientras la enviabas.');
+      });
+
+      it('keeps the key of a send that is still going, so the retry gets its stored result', () => {
+        createBroadcast
+          .mockReturnValueOnce(problem(409, 'NOTIFICATIONS_CHAT_SEND_IN_PROGRESS'))
+          .mockReturnValueOnce(of(created(3)));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+        send();
+
+        expect(createBroadcast.mock.calls[1][1]).toBe(createBroadcast.mock.calls[0][1]);
+        expect(toast.success).toHaveBeenCalledWith('Enviaste el mensaje a 3 personas');
+      });
+
+      it('keeps the text of the conflict of a campaign that changed for any other 409', () => {
+        createBroadcast.mockReturnValue(problem(409, 'NOTIFICATIONS_CHAT_COURSE_ARCHIVED'));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain('La difusión cambió mientras la enviabas.');
+      });
+
+      it.each([
+        [['recipients.user_id'], 'ya no está en un curso tuyo que siga activo'],
+        [['recipients.course_id'], 'ya no está en un curso tuyo que siga activo'],
+        [['recipients'], 'Elegí entre 1 y 500 personas'],
+        [['name'], 'es obligatorio y llega hasta 120 caracteres'],
+        [['body'], 'es obligatorio y llega hasta 2000 caracteres'],
+        [['something.else'], 'Revisá el nombre, el mensaje y las personas elegidas.'],
+        [[], 'Revisá el nombre, el mensaje y las personas elegidas.'],
+      ])('names what a 400 on %j asks the sender to fix', (fields, words) => {
+        createBroadcast.mockReturnValue(problem(400, 'VALIDATION_ERROR', fields));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain(words);
+        expect(page().difusionDraft()).toBe('Mañana hay parcial');
+      });
+    });
+
+    describe('the limits of the server', () => {
+      const EVERYBODY = Array.from({ length: 501 }, (_, index) =>
+        person(`u${index}`, `Persona ${index}`, 'c1', 'MAT'),
+      );
+      const instanceOf = <T>(selector: string): T =>
+        professor.debugElement.query(By.css(selector)).componentInstance as T;
+
+      beforeEach(() => {
+        professor.destroy();
+        data.allPeople.mockReturnValue(EVERYBODY);
+        openScreen();
+      });
+
+      it('does not let 501 people be sent and says how many to take out', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        expect(sendButton().disabled).toBe(true);
+        expect(screen()).toContain('Elegiste 501 personas');
+        expect(screen()).toContain('Sacá 1 para poder enviar.');
+      });
+
+      it('sends nothing from the keyboard either while over the limit', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        emit(
+          '.difusion-compose generic-textarea',
+          'keydown',
+          new KeyboardEvent('keydown', { key: 'Enter' }),
+        );
+
+        expect(createBroadcast).not.toHaveBeenCalled();
+      });
+
+      it('lets exactly 500 people be sent and drops the warning', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        clickPerson('Persona 0');
+
+        expect(sendButton().disabled).toBe(false);
+        expect(screen()).not.toContain('Elegiste');
+        send();
+        expect((recipientsSent() as unknown[]).length).toBe(500);
+      });
+
+      it('stops the name at 120 characters and the text at 2000, as the server counts them', () => {
+        expect(instanceOf<GenericInput>('.difusion-name-field').maxlength()).toBe(120);
+        expect(instanceOf<GenericTextarea>('.difusion-compose generic-textarea').maxLength()).toBe(
+          2000,
+        );
+      });
+    });
+
+    describe('what the fields tell the sender', () => {
+      const instanceOf = <T>(selector: string): T =>
+        professor.debugElement.query(By.css(selector)).componentInstance as T;
+
+      it('gives the message field a name a screen reader can read', () => {
+        const label = find('.difusion-compose label') as HTMLLabelElement;
+        const field = find('.difusion-compose textarea') as HTMLTextAreaElement;
+
+        expect(label.textContent.trim()).toBe('Mensaje');
+        expect(field.id).not.toBe('');
+        expect(label.htmlFor).toBe(field.id);
+      });
+
+      it('counts the characters of the message against its limit, in the language of the screen', () => {
+        const area = instanceOf<GenericTextarea>('.difusion-compose generic-textarea');
+        expect(area.showCount()).toBe(true);
+        // The kit fills {used} and {max} itself; its own default text is Spanish whatever the locale.
+        expect(area.countLabel()).toBe('Usaste {used} de {max} caracteres');
+
+        emit('.difusion-compose generic-textarea', 'valueChange', 'Hola');
+
+        expect(find('.difusion-compose').textContent).toMatch(/4\s*\/\s*2000/);
+      });
+
+      it('says how long the name may be', () => {
+        expect(instanceOf<GenericInput>('.difusion-name-field').hint()).toBe(
+          'Hasta 120 caracteres.',
+        );
+      });
+
+      it('announces how many people are chosen and how many will receive it as they change', () => {
+        expect(find('.difusion-people-head .difusion-card-meta').getAttribute('role')).toBe(
+          'status',
+        );
+        expect(find('.difusion-count').getAttribute('role')).toBe('status');
+      });
+    });
+
+    describe('continuing a campaign that is open', () => {
+      const open = (): void => {
+        TestBed.inject(ChatDifusionHistoryService).open('b1');
+        detect();
+      };
+
+      it('shows its own audience checked and refuses to change it', () => {
+        open();
+
+        expect(page().difusionAudienceLocked()).toBe(true);
+        expect(page().difusionSelectedRecipients()).toEqual(new Set(['ana', 'beto']));
+        expect(find('.difusion-people-head').textContent).toContain(
+          'Una difusión siempre escribe a las mismas personas.',
+        );
+
+        // Opening a campaign filters the list to its courses: Beto is there, already checked.
+        expect(names()).toEqual(['Ana Pérez', 'Beto Gómez']);
+        clickPerson('Beto Gómez');
+        selectAll(false);
+
+        expect(page().difusionSelectedRecipients()).toEqual(new Set(['ana', 'beto']));
+        expect(find('.difusion-count').textContent).toContain('2 destinatarios');
+      });
+
+      it('sends the next message to that audience with its own key, and creates nothing', () => {
+        open();
+        emit('.difusion-compose generic-textarea', 'valueChange', 'Segundo aviso');
+
+        send();
+
+        expect(createBroadcast).not.toHaveBeenCalled();
+        expect(appendBroadcastMessage).toHaveBeenCalledTimes(1);
+        expect(appendBroadcastMessage.mock.calls[0][0]).toBe('b1');
+        expect(appendBroadcastMessage.mock.calls[0][1]).toBe('Segundo aviso');
+        expect(appendBroadcastMessage.mock.calls[0][2]).toMatch(/^[0-9a-f-]{36}$/);
+        expect(toast.success).toHaveBeenCalledWith('Enviaste el mensaje a 2 personas');
+        expect(page().difusionDraft()).toBe('');
+      });
+
+      it('retries the same message with the same key after a failure', () => {
+        appendBroadcastMessage.mockReturnValueOnce(error(500)).mockReturnValueOnce(of(appended));
+        open();
+        emit('.difusion-compose generic-textarea', 'valueChange', 'Segundo aviso');
+
+        send();
+        send();
+
+        expect(appendBroadcastMessage.mock.calls[1][2]).toBe(
+          appendBroadcastMessage.mock.calls[0][2],
+        );
+      });
+
+      it('goes back to a blank new campaign, with the list free again', () => {
+        open();
+
+        find('.difusion-rail-head button').click();
+        detect();
+
+        expect(page().difusionThread()).toBeNull();
+        expect(page().difusionAudienceLocked()).toBe(false);
+        expect(page().difusionSelectedRecipients().size).toBe(0);
+        expect(page().difusionName()).toBe('');
+        expect(names()).toEqual(['Ana Pérez', 'Beto Gómez', 'Caro Díaz']);
+      });
+    });
+
+    describe('deleting a campaign', () => {
+      const askToDelete = (): void => {
+        find('.difusion-rail-delete').click();
+        detect();
+      };
+
+      it('asks first and sends nothing to the server until the sender confirms', () => {
+        askToDelete();
+
+        expect(page().difusionDeleteOpen()).toBe(true);
+        expect(page().difusionToDelete()?.broadcastId).toBe('b1');
+        expect(deleteBroadcast).not.toHaveBeenCalled();
+      });
+
+      it('removes it from the history only after the server deleted it', () => {
+        askToDelete();
+
+        page().confirmDeleteDifusion();
+        detect();
+
+        expect(deleteBroadcast).toHaveBeenCalledWith('b1');
+        expect(toast.success).toHaveBeenCalledWith('Eliminaste la difusión Aviso de parcial');
+        expect(page().difusionHistory()).toEqual([]);
+        expect(page().difusionDeleteOpen()).toBe(false);
+      });
+
+      it('keeps it in the history and says so when the server could not delete it', () => {
+        deleteBroadcast.mockReturnValue(error(500));
+        askToDelete();
+
+        page().confirmDeleteDifusion();
+        detect();
+
+        expect(toast.error).toHaveBeenCalledWith(
+          'No pudimos eliminar la difusión. Sigue en tu historial: probá de nuevo en un momento.',
+        );
+        expect(
+          page()
+            .difusionHistory()
+            .map(item => item.broadcastId),
+        ).toEqual(['b1']);
+        expect(page().difusionDeleteOpen()).toBe(false);
+      });
+
+      it('returns to a blank new campaign when the one that was open is deleted', () => {
+        TestBed.inject(ChatDifusionHistoryService).open('b1');
+        detect();
+        askToDelete();
+
+        page().confirmDeleteDifusion();
+        detect();
+
+        expect(page().difusionThread()).toBeNull();
+        expect(page().difusionAudienceLocked()).toBe(false);
+      });
+
+      it('leaves the history alone when the sender backs out', () => {
+        askToDelete();
+
+        page().setDifusionDeleteOpen(false);
+        detect();
+
+        expect(page().difusionDeleteOpen()).toBe(false);
+        expect(deleteBroadcast).not.toHaveBeenCalled();
+        expect(page().difusionHistory()).toHaveLength(1);
+      });
     });
   });
 
@@ -1118,9 +2127,13 @@ describe('ChatPanelPageComponent', () => {
 
   describe('pending target from a notification', () => {
     const DIRECT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
-    const conversation = (id: string, courseId: string | null): Conversation => ({
+    const conversation = (
+      id: string,
+      courseId: string | null,
+      kind: Conversation['kind'] = 'STUDENT_PAIR',
+    ): Conversation => ({
       id,
-      kind: 'STUDENT_PAIR',
+      kind,
       courseId,
       access: 'OPEN',
       canWrite: true,
@@ -1156,6 +2169,54 @@ describe('ChatPanelPageComponent', () => {
       expect(state.tab()).toBe('individual');
       expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
       expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a global direct chat, bound to no course, without changing the course', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'DIRECT')]);
+      data.status.set('ready');
+      state.selectCourse('c1');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.courseId()).toBe('c1');
+      expect(state.tab()).toBe('individual');
+      expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
+      expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a friend group on the group tab with its name', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'FRIEND_GROUP')]);
+      data.roomNames.set(new Map([[DIRECT_ID, 'Estudio de Física']]));
+      data.status.set('ready');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.tab()).toBe('group');
+      expect(state.target()).toEqual({
+        kind: 'friend',
+        conversationId: DIRECT_ID,
+        title: 'Estudio de Física',
+      });
+    });
+
+    it('shows the list, not the chat open before, when the target cannot be found', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation('other-room', 'c1')]);
+      data.status.set('ready');
+      state.openTarget({ kind: 'direct', conversationId: 'other-room' });
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      data.status.set('ready');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.pendingTarget()).toBeNull();
+      expect(state.target()).toBeNull();
     });
 
     it('opens a course room on the group tab', async () => {

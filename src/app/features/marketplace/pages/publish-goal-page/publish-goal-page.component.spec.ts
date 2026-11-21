@@ -7,10 +7,13 @@ import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CohortParticipantsService } from '../../../courses/data-access/cohort-participants.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
@@ -44,8 +47,22 @@ describe('PublishGoalPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
+        // The enrolled count only feeds an advisory warning; the goal-form spec covers it.
+        {
+          provide: CohortParticipantsService,
+          useValue: {
+            getCohortParticipantsResource: (): {
+              value: () => undefined;
+              error: () => undefined;
+            } => ({
+              value: (): undefined => undefined,
+              error: (): undefined => undefined,
+            }),
+          },
+        },
         courseMarketContextDouble(courseClosed, {
           name: courseName,
           readOnly: readOnlyProfessor,
@@ -86,7 +103,9 @@ describe('PublishGoalPageComponent', () => {
   it('loads catalog and templates for a PROFESSOR and renders the form', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+      .flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -99,7 +118,7 @@ describe('PublishGoalPageComponent', () => {
     async function renderForm(): Promise<void> {
       await renderAs('PROFESSOR');
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([]);
       await settle();
@@ -173,7 +192,9 @@ describe('PublishGoalPageComponent', () => {
 
   it('submits a goal as draft and navigates back to goals list', async () => {
     await renderAs('PROFESSOR');
-    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+      .flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -214,7 +235,9 @@ describe('PublishGoalPageComponent', () => {
 
   it('submits a goal directly published and navigates back', async () => {
     await renderAs('PROFESSOR');
-    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+      .flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -247,7 +270,9 @@ describe('PublishGoalPageComponent', () => {
 
   it('explains in the closing time field why tpi-market rejected it', async () => {
     await renderAs('PROFESSOR');
-    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+      .flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -300,7 +325,7 @@ describe('PublishGoalPageComponent', () => {
       contextFailed.set(true);
       await renderAs('PROFESSOR');
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([]);
       await settle();
@@ -313,30 +338,31 @@ describe('PublishGoalPageComponent', () => {
       expect(contextRetries).toBe(1);
     });
 
-    it('shows why the course offers failed to load, without the form, and reloads them', async () => {
+    it('keeps the form when the reward offers fail, and the form asks for them again', async () => {
       await renderAs('PROFESSOR');
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(null, { status: 503, statusText: 'Service Unavailable' });
       http.expectOne('/api/market/templates').flush([]);
       await settle();
 
-      expect(textOf(fixture)).toContain('No pudimos cargar el catálogo');
-      expect(elementOf(fixture).querySelector('app-goal-form')).toBeNull();
+      // The failure is the select's own: the rest of the goal can still be filled in.
+      expect(elementOf(fixture).querySelector('app-goal-form')).not.toBeNull();
+      expect(textOf(fixture)).toContain('No pudimos cargar las ofertas de la vitrina');
 
       clickRetry();
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(catalogPage([]));
       await settle();
 
-      expect(elementOf(fixture).querySelector('app-goal-form')).not.toBeNull();
+      expect(textOf(fixture)).not.toContain('No pudimos cargar las ofertas de la vitrina');
     });
 
     it('shows why the templates failed to load, without the form, and reloads them', async () => {
       await renderAs('PROFESSOR');
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(catalogPage([]));
       http
         .expectOne('/api/market/templates')
@@ -356,7 +382,7 @@ describe('PublishGoalPageComponent', () => {
     it('renders the forbidden state when the templates answer 403', async () => {
       await renderAs('PROFESSOR');
       http
-        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
         .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush(null, { status: 403, statusText: 'Forbidden' });
       await settle();

@@ -1,5 +1,6 @@
 import type {
   AdminCreditAmount,
+  CreditMovementSource,
   CreditAvailability,
   CreditDirection,
   CreditFinancialQuality,
@@ -82,6 +83,8 @@ export interface ProfessorCreditReservation extends Omit<
 export interface ProfessorCreditMovement {
   studentId: string;
   domain: string | null;
+  /** Origin of an entry of credits; null on uses (see `CreditMovementSource`). */
+  source?: CreditMovementSource | null;
   id: string;
   kind: string;
   occurredAt: string;
@@ -120,6 +123,15 @@ export interface CourseCreditHistoryQuery extends CourseCreditScope {
   studentId?: string;
   view: CreditHistoryView;
 }
+/** A page of the signed-in student's own history: the session is the identity, never an id. */
+export interface MyCreditHistoryQuery {
+  cohortId: string;
+  view: CreditHistoryView;
+  /** Inclusive UTC days of a range the student chose; without them, the whole history by pages. */
+  from?: string;
+  to?: string;
+  cursor?: string;
+}
 
 /** Credit-only OpenAPI 4.31.0 projections after case conversion. */
 export interface CoursePool {
@@ -134,6 +146,11 @@ export interface CoursePool {
   committedOutsideAllocations: CreditWriteAmount;
   available: CreditWriteAmount;
   distributableCredits: string;
+  /**
+   * Whether Market can sell credit packages of this course (additive, LB5): MANAGED cohort and the
+   * Market channel on. Absent on an older llm-service, which reads as "unknown".
+   */
+  marketSalesEnabled?: boolean;
 }
 export interface CreditWriteAmount {
   credits: string;

@@ -9,7 +9,7 @@ describe('ManageMarketHeaderComponent', () => {
   let fixture: ComponentFixture<ManageMarketHeaderComponent>;
 
   async function render(
-    section: 'store' | 'goals' | 'auctions' | 'chests' | 'analysis',
+    section: 'store' | 'goals' | 'auctions' | 'chests' | 'movements',
     options: { courseName?: string | null } = {},
   ): Promise<void> {
     await TestBed.configureTestingModule({
@@ -32,21 +32,23 @@ describe('ManageMarketHeaderComponent', () => {
     return Array.from(elementOf(fixture).querySelectorAll<HTMLAnchorElement>('nav a'));
   }
 
-  it('links the five sections of the professor market, in order', async () => {
+  it('links the sections of the professor market, in order, then the game rooms of the course', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
-      'Tienda',
-      'Metas colaborativas',
+      'Catálogo',
       'Subastas',
+      'Metas colectivas',
       'Cofres',
-      'Análisis',
+      'Movimientos',
+      'Sala de juegos',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
       '/courses/C1/market',
-      '/courses/C1/market/goals',
       '/courses/C1/market/auctions',
+      '/courses/C1/market/goals',
       '/courses/C1/market/chests',
-      '/courses/C1/market/sales',
+      '/courses/C1/market/movements',
+      '/game-rooms/C1',
     ]);
   });
 
@@ -57,7 +59,7 @@ describe('ManageMarketHeaderComponent', () => {
     expect(elementOf(fixture).querySelector('h1')?.textContent?.trim()).toBe(
       'Subastas · Programación II · Comisión 2',
     );
-    expect(textOf(fixture)).toContain('Mercado del curso');
+    expect(textOf(fixture)).toContain('Tienda del curso');
   });
 
   function heading(): string | undefined {
@@ -65,8 +67,8 @@ describe('ManageMarketHeaderComponent', () => {
   }
 
   it('falls back to a generic course name while its own name loads', async () => {
-    await render('analysis', { courseName: null });
-    expect(heading()).toBe('Análisis · Curso');
+    await render('movements', { courseName: null });
+    expect(heading()).toBe('Movimientos · Curso');
   });
 
   it('puts the title and the tabs on one row, with no course switcher', async () => {
@@ -85,6 +87,6 @@ describe('ManageMarketHeaderComponent', () => {
     await render('store');
     fixture.componentRef.setInput('courseId', 'C 1');
     fixture.detectChanges();
-    expect(tabs()[1].getAttribute('href')).toBe('/courses/C%201/market/goals');
+    expect(tabs()[1].getAttribute('href')).toBe('/courses/C%201/market/auctions');
   });
 });

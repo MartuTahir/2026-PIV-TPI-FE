@@ -2,6 +2,9 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { By } from '@angular/platform-browser';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -86,6 +89,56 @@ describe('ChatPollCardComponent', () => {
     expect(component.canVote()).toBe(false);
     component.toggle('b', true);
     expect(component.canVote()).toBe(true);
+  });
+
+  describe('closing the poll', () => {
+    const closeButton = (): HTMLButtonElement =>
+      element.querySelector<HTMLButtonElement>('button.poll__close')!;
+    const modal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    it('asks first, since closing ends the voting for everyone and cannot be undone', () => {
+      render(poll({ canClose: true }));
+      const closed: unknown[] = [];
+      component.closePoll.subscribe(() => closed.push(true));
+
+      closeButton().click();
+      fixture.detectChanges();
+
+      expect(modal().open()).toBe(true);
+      expect(modal().destructive()).toBe(true);
+      expect(modal().message()).toContain('no se puede deshacer');
+      expect(closed).toEqual([]);
+    });
+
+    it('closes the poll once the student confirms, and only once', () => {
+      render(poll({ canClose: true }));
+      const closed: unknown[] = [];
+      component.closePoll.subscribe(() => closed.push(true));
+      closeButton().click();
+      fixture.detectChanges();
+
+      modal().confirm();
+      fixture.detectChanges();
+
+      expect(closed).toEqual([true]);
+      expect(modal().open()).toBe(false);
+    });
+
+    it('leaves the poll open when the confirmation is cancelled', () => {
+      render(poll({ canClose: true }));
+      const closed: unknown[] = [];
+      component.closePoll.subscribe(() => closed.push(true));
+      closeButton().click();
+      fixture.detectChanges();
+
+      modal().cancel();
+      fixture.detectChanges();
+
+      expect(closed).toEqual([]);
+      expect(modal().open()).toBe(false);
+    });
   });
 
   it('offers to close only to who may close it, and only while it is open', () => {

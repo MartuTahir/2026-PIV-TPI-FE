@@ -5,6 +5,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
+import { AttemptLifecycleResponse } from '../../types/challenge-response';
 import {
   AttemptDetail,
   AttemptOpenContext,
@@ -12,6 +13,7 @@ import {
   PracticalChallengeDetail,
   SubmitResult,
   TutorMessageRequest,
+  TutorMaterialsResponse,
   TutorMessageResponse,
   TutorSessionResponse,
   WorkspaceFileDto,
@@ -111,6 +113,15 @@ export const engineEvaluationEndpoint = (): string =>
  */
 export const tutorMessagesEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/tutor/messages`;
+
+/**
+ * Builds the endpoint that lists the course material the student can choose
+ * for the tutor of an attempt.
+ * @param intentoId attempt identifier
+ * @returns the tutor materials endpoint
+ */
+export const tutorMaterialsEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/tutor/materials`;
 
 /**
  * Builds the endpoint that retrieves or initializes the tutor session associated
@@ -233,6 +244,35 @@ export class PracticalChallengesService {
   }
 
   /**
+   * Motor's lifecycle read of an attempt: the identity truth while Practical has no row yet, and
+   * the only truth for the technical compensation of an aborted attempt. Preparation phase detail
+   * still comes from Practical's session status once it answers. It is quiet: the launch page
+   * shows its own reason and never a toast. Call it from an injection context, like any
+   * `httpResource`.
+   * @param challengeId challenge of the attempt, or undefined while unknown
+   * @param attemptId attempt to read, or undefined to keep the resource idle
+   * @returns the lifecycle resource
+   */
+  attemptLifecycleResource(
+    challengeId: () => string | undefined,
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AttemptLifecycleResponse | undefined> {
+    return this.httpService.resource<AttemptLifecycleResponse>(() => {
+      const challenge = challengeId();
+      const attempt = attemptId();
+      if (!challenge || !attempt) {
+        return undefined;
+      }
+      return {
+        url:
+          `/engine-challenge/challenges/${encodeURIComponent(challenge)}` +
+          `/intentos/${encodeURIComponent(attempt)}`,
+        context: skipErrorToast(),
+      };
+    });
+  }
+
+  /**
    * Reloads the resources, used by the transient-error retry action.
    */
   reload(): void {
@@ -280,8 +320,10 @@ export class PracticalChallengesService {
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
+    // The workspace says a failed reset itself (resetError).
     return this.httpService.get<WorkspaceFileDto[]>(
       `${workspaceFilesEndpoint(intentoId)}?ref=${ORIGINAL_FILES_REF}`,
+      { context: skipErrorToast() },
     );
   }
 
@@ -346,15 +388,40 @@ export class PracticalChallengesService {
    * the selected attempt.
    * @param content normalized student question
    * @param currentCode serialized current workspace, when available
+   * @param documentIds material chosen by the student; omitted from the body when empty
    * @returns the tutor message accepted by the backend
    */
-  sendTutorMessage(content: string, currentCode?: string): Observable<TutorMessageResponse> {
+  sendTutorMessage(
+    content: string,
+    currentCode?: string,
+    documentIds?: readonly string[],
+  ): Observable<TutorMessageResponse> {
     const intentoId = this.attemptId();
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
-    const request: TutorMessageRequest = { content, currentCode };
+    const request: TutorMessageRequest = {
+      content,
+      currentCode,
+      ...(documentIds && documentIds.length > 0 ? { documentIds } : {}),
+    };
     return this.writeJson<TutorMessageResponse>(tutorMessagesEndpoint(intentoId), request);
+  }
+
+  /**
+   * Lists the course material the student can restrict the tutor to for the
+   * selected attempt (its unit and the previous ones).
+   * @returns the available material, possibly empty
+   */
+  getTutorMaterials(): Observable<TutorMaterialsResponse> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const path = tutorMaterialsEndpoint(intentoId);
+    return this.httpService
+      .get<TutorMaterialsResponse>(path, { context: skipErrorToast() })
+      .pipe(catchError(error => throwError(() => this.toWriteError(error, `GET ${path}`))));
   }
 
   /**
@@ -415,7 +482,9 @@ export class PracticalChallengesService {
   // 409/429/400.
   private writeJson<T>(path: string, body: unknown): Observable<T> {
     const operation = `POST ${path}`;
-    return this.httpService.post<T>(path, body).pipe(
+    // Quiet for every caller: the workspace tells each write (save, submit, evaluate, tutor) with
+    // the reason the WriteHttpError carries, and check:error-toasts holds every caller to it.
+    return this.httpService.post<T>(path, body, { context: skipErrorToast() }).pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {

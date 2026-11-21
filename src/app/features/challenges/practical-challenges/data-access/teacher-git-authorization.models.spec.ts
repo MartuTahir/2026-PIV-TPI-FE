@@ -4,6 +4,7 @@ import {
   normalizeTeacherGitAuthorization,
   TeacherGitAuthorization,
   TeacherGitAuthorizationSummary,
+  TeacherGitExpirationSelection,
 } from './teacher-git-authorization.models';
 
 describe('commandForPlatform', () => {
@@ -115,6 +116,35 @@ describe('TeacherGitAuthorizationSummary', () => {
 
     expect(usable.lastUsedAt).toBeNull();
     expect(revoked.revokedAt).toBe('2026-01-01T13:00:00Z');
+  });
+
+  it('accepts a null expiry for a credential that never expires', () => {
+    const never: TeacherGitAuthorizationSummary = {
+      authorizationId: 'a1',
+      deviceLabel: 'Notebook',
+      createdAt: '2026-01-01T00:00:00Z',
+      lastUsedAt: null,
+      expiresAt: null,
+      revokedAt: null,
+    };
+
+    expect(never.expiresAt).toBeNull();
+  });
+});
+
+describe('TeacherGitExpirationSelection', () => {
+  it('models the three strict contract variants', () => {
+    const days: TeacherGitExpirationSelection = { mode: 'DAYS', days: 180 };
+    const date: TeacherGitExpirationSelection = {
+      mode: 'DATE',
+      expiresOn: '2026-12-20',
+      timeZone: 'America/Argentina/Buenos_Aires',
+    };
+    const never: TeacherGitExpirationSelection = { mode: 'NEVER' };
+
+    expect(days).toEqual({ mode: 'DAYS', days: 180 });
+    expect(date.mode === 'DATE' && date.expiresOn).toBe('2026-12-20');
+    expect(never).toEqual({ mode: 'NEVER' });
   });
 });
 

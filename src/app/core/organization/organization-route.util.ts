@@ -22,10 +22,18 @@ export function scopeOrganizationPath(prefix: string, path: string): string {
   return `${prefix}${path}`;
 }
 
+/**
+ * Removes the organization segment (`/o/:slug`) of a URL and keeps the rest of it, query and
+ * fragment included; an unscoped URL comes back as it is.
+ */
+export function withoutOrganizationPrefix(url: string): string {
+  return url.replace(/^\/o\/[^/?#]+(?=[/?#]|$)/, '');
+}
+
 /** Removes the active organization segment before comparing a scoped route with feature paths. */
 export function stripOrganizationRoutePrefix(url: string): string {
   const path = url.split(/[?#]/, 1)[0] ?? '/';
-  return path.replace(/^\/o\/[^/]+(?=\/|$)/, '') || '/';
+  return withoutOrganizationPrefix(path) || '/';
 }
 
 /** Builds a same-organization login redirect while retaining the full original URL. */

@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -131,6 +132,24 @@ describe('AttemptFeedbackService', () => {
     submission.flush({});
   });
 
+  it('re-requests the review with the new Accept-Language when the UI language changes', () => {
+    const attemptId = signal<string | undefined>('a1');
+    const i18n = TestBed.inject(I18nPort);
+    TestBed.runInInjectionContext(() => {
+      service.review(attemptId);
+    });
+    TestBed.tick();
+    const first = http.expectOne(REVIEW('a1'));
+    expect(first.request.headers.get('Accept-Language')).toBe('es-AR');
+    first.flush({ feedbackState: 'AVAILABLE', result: {} });
+
+    void i18n.setLang('en');
+    TestBed.tick();
+    const second = http.expectOne(REVIEW('a1'));
+    expect(second.request.headers.get('Accept-Language')).toBe('en');
+    second.flush({ feedbackState: 'AVAILABLE', result: {} });
+  });
+
   it('no longer reads the latest correction from Practical', () => {
     TestBed.runInInjectionContext(() => service.review(() => 'a1'));
     TestBed.tick();
@@ -190,6 +209,31 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 3 });
   });
+
+  for (const status of [403, 404]) {
+    it(`does not ask again for a counted attempt answered ${status}`, async () => {
+      const resource = TestBed.runInInjectionContext(() =>
+        service.countedAttempt(() => ({ courseId: 'k1', nodeId: 'n1', challengeId: 'c1' })),
+      );
+      TestBed.tick();
+      http
+        .expectOne(COUNTED('k1', 'n1'))
+        .flush({}, { status, statusText: status === 403 ? 'Forbidden' : 'Not Found' });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      resource.reload();
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      http.expectNone(COUNTED('k1', 'n1'));
+
+      service.clearCache();
+      resource.reload();
+      TestBed.tick();
+      http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 2 });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(resource.value()?.attemptsLeft).toBe(2);
+    });
+  }
 
   it('reuses the counted attempt of the same node within 30 seconds', async () => {
     const node = signal('n1');
@@ -260,6 +304,26 @@ describe('AttemptFeedbackService', () => {
       deletions: 0,
       patch: null,
     });
+  });
+
+  it('reads the AI usage feedback only through Practical, quietly, and only with an attempt', async () => {
+    const attempt = signal<string | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.aiUsageFeedback(attempt));
+    TestBed.tick();
+    http.expectNone(() => true);
+    attempt.set('a1');
+    TestBed.tick();
+    const request = http.expectOne('/api/practical-challenge/attempts/a1/ai-usage-feedback');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      attempt_id: 'a1',
+      available: true,
+      summary: { prompts_total: 6, own_code_ratio: 0.4 },
+      feedback: [{ code: 'GAVE_CONTEXT', kind: 'STRENGTH', params: {} }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.summary?.promptsTotal).toBe(6);
+    expect(resource.value()?.summary?.ownCodeRatio).toBe(0.4);
   });
 
   it('reads AI evaluation only through Practical and cancels it when the attempt changes', async () => {

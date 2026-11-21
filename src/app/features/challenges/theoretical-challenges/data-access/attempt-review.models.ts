@@ -40,6 +40,19 @@ export interface ReviewQuestion {
   teacherFeedback: string | null;
   /** HU121: the grade was settled by accepting an AI suggestion that the professor confirmed. */
   aiAssisted: boolean;
+  /** The professor annulled the question (integrity): it shows as annulled, not as incorrect. */
+  annulled: boolean;
+  /** What the question was worth on 100, to show the question as the arcade does. */
+  points: number;
+  /**
+   * The question data as the student got it (options included), without the key; only for the
+   * types the page shows whole (MULTIPLE_CHOICE, TRUE_FALSE), null for the rest.
+   */
+  payload: unknown;
+  /** What the student answered, in the shape the backend corrector reads; undefined when nothing. */
+  response: unknown;
+  /** The key of the question, only once the answers are revealed; undefined otherwise. */
+  answerKey: unknown;
 }
 
 /**
@@ -48,11 +61,24 @@ export interface ReviewQuestion {
  * from `student-view` and `result`; `manually_adjusted` comes from `result`).
  */
 export interface AttemptReviewFeedback {
+  /** The key travels only once the attempt is graded in full; false while a professor owes a grade. */
+  answersRevealed?: boolean;
   questions: readonly {
     itemVersionId: number;
     teacherFeedback?: string | null;
     aiAssisted?: boolean;
+    /** The key of the question (its criterion); null while it is not revealed and for an open one. */
+    correctAnswer?: unknown;
+    /** The professor annulled this question (integrity); its points are not the answer's. */
+    annulled?: boolean;
   }[];
+  /**
+   * The professor lets the student see the review of this challenge. False hides the questions;
+   * undefined (a backend without the field) counts as true.
+   */
+  correctionVisible?: boolean;
+  /** The professor annulled the whole attempt (integrity): the review says so instead of the answers' verdicts. */
+  annulled?: boolean;
 }
 
 /** What the "Ver mis respuestas" screen shows: the attempt state plus a row per question. */
@@ -66,5 +92,9 @@ export interface AttemptReview {
   manuallyAdjusted: boolean;
   scale: number;
   correctCount: number;
+  /** False when the professor hid the questions: the page then shows only the summary. */
+  correctionVisible: boolean;
+  /** The professor annulled the whole attempt (integrity); its grade stands as the back sends it. */
+  annulled: boolean;
   questions: ReviewQuestion[];
 }

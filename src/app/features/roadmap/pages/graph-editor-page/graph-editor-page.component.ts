@@ -1,10 +1,11 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -19,6 +20,10 @@ import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/route
 import { catchError, map, of, switchMap } from 'rxjs';
 
 import {
+  GenericBadge,
+  GenericCard,
+  GenericStat,
+  GenericTitle,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -28,6 +33,7 @@ import {
   GenericDisclosure,
   GenericDropdown,
   GenericEmptyState,
+  GenericIcon,
   GenericIconButton,
   GenericSwitch,
   GenericInput,
@@ -36,10 +42,7 @@ import {
   GenericSearchField,
   GenericSelect,
   type GenericMenuItem,
-  type GenericRadioOption,
-  type GenericSegmentedOption,
   type GenericSelectOption,
-  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -56,27 +59,12 @@ import {
   type SectionFormValue,
 } from '../../../courses/ui/section-form-modal/section-form-modal.component';
 import { SectionDeleteConfirmModalComponent } from '../../../courses/ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
-import type {
-  CourseContent,
-  SectionContentPublishRequest,
-} from '../../../courses/data-access/course-content.models';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import {
-  CREATED_CHALLENGE_STATE_KEY,
-  type CreatedChallengeForNode,
-} from '../../../challenges/utils/challenge-authoring-context.util';
 import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
-import {
-  NodeDraftStorage,
-  type NodeWizardDraft,
-} from '../../data-access/node-draft/node-draft.storage';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   CATALOG_RELATION_LABEL_KEY,
@@ -86,7 +74,6 @@ import {
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
 import type {
-  Activity,
   CatalogRelationType,
   PrerequisiteMode,
   RuleGroup,
@@ -124,26 +111,16 @@ import {
   describePrerequisiteRejection,
   prerequisitePolicy,
   type PrerequisiteRejection,
-  type PrerequisiteVerdict,
 } from '../../domain/prerequisite-policy';
 import {
-  addEmptyDraftGroup,
   applyCandidateBatch,
-  canvasVerdictOf,
-  dissolveDraftGroup,
   draftFromRule,
-  draftHasGroup,
   draftLeafIds,
   draftToRule,
-  invalidDraftLeafIds,
-  invalidMinXpGroupIds,
   removeDraftLeaf,
   requirementCanvasOf,
-  requirementGroupViews,
   requirementItemsOf,
   requirementSummary,
-  setDraftMinXp,
-  setDraftOp,
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { nodeMoveViolations } from '../../domain/semantic-move';
@@ -151,21 +128,10 @@ import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-mes
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
 import {
-  editedNodeFromEditor,
-  hasMandatoryChoice,
-} from '../../ui/entity-editor-dialog/editor-mappers';
-import {
-  EntityEditorDialogComponent,
-  type EditorResult,
-} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { prerequisiteOptionsOf } from '../../domain/prerequisite-options';
-import { nodeRuleCandidates } from '../../domain/unlock-rules';
-import { ITEM_EFFECTS } from '../../data-access/roadmap/roadmap.models';
-import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -183,20 +149,16 @@ import {
 } from '../../ui/node-connections/node-connections.component';
 import {
   NodeInspectorComponent,
-  type FooterStatus,
   type InspectorConnection,
-  type NodeInspectorTab,
-  type UnlockChoice,
 } from '../../ui/node-inspector/node-inspector.component';
 import {
   CreateTypeChooserComponent,
   type CreateChoice,
 } from '../../ui/create-type-chooser/create-type-chooser.component';
 import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../ui/node-creation-wizard/node-creation-wizard.component';
+  SectionCreateFormComponent,
+  type SectionCreateResult,
+} from '../../ui/section-create-form/section-create-form.component';
 import {
   GraphStructureTreeComponent,
   type GraphTreeSelection,
@@ -208,49 +170,19 @@ import {
 } from '../../ui/graph-overview-panel/graph-overview-panel.component';
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
-import { GraphEditorSession, type SaveState } from './graph-editor-session';
+import { GraphEditorSession } from './graph-editor-session';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
-/** Value of «Todas las unidades» in the popover's unit filter: no unit is filtered out. */
-const ALL_UNITS = 'all';
-/** Name limits of the «Datos» tab, after trimming. */
-const NAME_MIN = 3;
 /** Also the `maxlength` of the name input and of a relation's own label (`nameMax`). */
 const NAME_MAX = 80;
-/** Rows shown by the requirement search before asking to refine it. */
-const PICKER_LIMIT = 30;
-/**
- * Requirements (prerequisites and subgroups) listed before «+ N más». The node inspector's
- * «Mostrar menos» link checks the same 3 literally.
- */
-const REQUIREMENT_ROWS = 3;
 
 /**
  * Toolbar «Seleccionar / Relacionar». In `connect` each card shows a drag handle and a press on a
  * card relates instead of selecting it.
  */
 type EditorMode = 'select' | 'connect';
-/**
- * Case- and accent-insensitive text for the requirement search, applied to both the query and
- * each row's «name type · unit» text.
- */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
-/**
- * A draft that asks for nothing: no requirement and no positive minimum XP. `null` (no node)
- * counts as open too. An open draft reads as whatever the teacher picked in «¿Cómo se
- * desbloquea?»; any other reads «Con requisitos».
- */
-function isOpenDraft(draft: RequirementDraft | null): boolean {
-  return !draft || (draft.operands.length === 0 && !(Number(draft.minXpText) > 0));
-}
 
 /** One type a pending relation could take, with its sentence and why it is refused. */
 interface RelationOption {
@@ -318,9 +250,12 @@ interface PendingConnection {
   imports: [
     OverlayFocusDirective,
     ErrorStateComponent,
-    EntityEditorDialogComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
+    GenericBadge,
+    GenericCard,
+    GenericStat,
+    GenericTitle,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -330,6 +265,7 @@ interface PendingConnection {
     GenericDisclosure,
     GenericDropdown,
     GenericEmptyState,
+    GenericIcon,
     GenericIconButton,
     GenericInput,
     GenericSwitch,
@@ -341,7 +277,7 @@ interface PendingConnection {
     NodeConnectionsComponent,
     NodeInspectorComponent,
     CreateTypeChooserComponent,
-    NodeCreationWizardComponent,
+    SectionCreateFormComponent,
     NgTemplateOutlet,
     GraphStructureTreeComponent,
     GraphOverviewPanelComponent,
@@ -355,7 +291,7 @@ interface PendingConnection {
   styleUrl: './graph-editor-page.component.css',
   host: {
     '(window:resize)': 'measureWorkspace()',
-    '(keydown.escape)': 'cancelPickMode()',
+    '(keydown.escape)': 'cancelBatch()',
     '(window:keydown)': 'onPanelKeydown($event)',
   },
 })
@@ -372,23 +308,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly store = inject(RoadmapStore);
   private readonly session = inject(GraphEditorSession);
-  private readonly nodeDraftStorage = inject(NodeDraftStorage);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
-  private readonly challenges = inject(ChallengesService);
-  private readonly permissions = inject(PermissionsService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly contents = inject(CourseContentService);
   private readonly coursesSections = inject(SectionsService);
-  readonly contentUploading = signal(false);
-  readonly contentUploadError = signal<string | null>(null);
-  readonly uploadedContent = signal<CourseContent | null>(null);
   readonly challengePoolStore = inject(ChallengePoolStore);
   /** Effective PAR-01/PAR-13/PAR-20 of the cohort, handed to the node editors. */
   readonly courseParameters = inject(CourseParametersStore);
   /** The pool is only read once an editor that offers challenges opens. */
   private readonly enablePoolOnEditor = effect(() => {
-    if (this.creationContext() || this.editingNode()) {
+    if (this.creationContext() || this.inspectedActivity()?.challengeId) {
       untracked(() => this.challengePoolStore.enable());
     }
   });
@@ -398,25 +326,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly itemOffers = computed(() =>
     this.itemCatalog.error() ? [] : (this.itemCatalog.value() ?? []).map(mapOffer),
   );
-  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
-  readonly challengeAuthoring = signal(false);
-  readonly wizardDraft = signal<NodeWizardDraft | null>(null);
   private readonly toast = inject(ToastService);
   /** Kind picked in the type chooser; empty while the chooser is still open. */
-  readonly creationKind = signal('');
-  readonly creatingSection = computed(
-    () => this.creationKind() === 'section' || this.creationKind() === 'subsection',
-  );
+  readonly sectionFormOpen = signal(false);
   /** Course name for the top bar subtitle. */
   readonly courseName = injectCourseName(() => this.courseCohortId());
-  readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
   /** Any save in flight: the top bar reads «Guardando…» until it settles. */
   readonly saving = computed(
-    () =>
-      !!this.savingOwner() ||
-      this.creationSaving() ||
-      this.editingNodeSaving() ||
-      this.dataSaving(),
+    () => !!this.savingOwner() || this.creationSaving() || this.editingNodeSaving(),
   );
   readonly materialsOf = (id: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
     this.store.materialChoicesOf(id);
@@ -577,13 +494,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
-    this.creationKind.set('');
-    this.wizardDraft.set(null);
-    this.pickOwner.set(null);
+    this.sectionFormOpen.set(false);
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
-    this.pickerOpen.set(false);
     this.cancelPending(false);
     this.contextualPanelOpen.set(false);
   }
@@ -617,10 +531,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.cohortContext.loadCohort(course);
         });
     });
+    // The commission picked in the address also filters the nodes, not only the roadmaps: with a
+    // single roadmap it is the only way to see what one commission gets. It waits for the store to
+    // hold the course, since opening another course clears the filter.
     effect(() => {
-      const sections = this.store.sections();
-      if (sections.length) untracked(() => this.resumeWizard());
+      const course = this.store.courseCohortId();
+      const group = this.routeContext().get('group');
+      if (course) untracked(() => this.store.filterByGroup(group));
     });
+    // The store outlives the page: the other screens of the course read the whole roadmap again.
+    inject(DestroyRef).onDestroy(() => this.store.filterByGroup(null));
     effect(() => {
       const userId = this.tokenStore.userId();
       if (!userId) return;
@@ -635,7 +555,26 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         nodes.some(node => node.id === requested)
       ) {
         this.initialRequestedNodeOpened = true;
-        untracked(() => this.openContextualPanel());
+        untracked(() => {
+          this.onSelectNode({ id: requested });
+          afterNextRender(() => this.graphCanvas()?.focusElement({ id: requested, kind: 'node' }), {
+            injector: this.injector,
+          });
+        });
+      } else if (
+        !this.initialRequestedNodeOpened &&
+        requested &&
+        this.store.sectionById(requested)
+      ) {
+        this.initialRequestedNodeOpened = true;
+        untracked(() => {
+          this.onSelectUnit(requested);
+          this.announce('graphEditor.save.saved');
+          afterNextRender(
+            () => this.graphCanvas()?.focusElement({ id: requested, kind: 'section' }),
+            { injector: this.injector },
+          );
+        });
       }
     });
     // After each render where something above the workspace may have changed its height.
@@ -1071,7 +1010,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const own = relation.label?.trim() ? relation.label : '';
     return {
       relation,
-      name: this.nameOf(otherId),
+      name: this.nameOf(
+        otherId,
+        otherId === relation.sourceId ? relation.sourceKind : relation.targetKind,
+      ),
       type: own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]),
       text,
     };
@@ -1087,6 +1029,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * The unit view: name, biome icon and label, position among the units (from 1) and node count.
    * `null` when nothing is selected or the id is no longer a unit.
    */
+  readonly selectedSectionDetails = computed(() =>
+    withSubsections(this.store.sections()).find(section => section.id === this.selectedUnitId()),
+  );
+  readonly selectedSectionAccent = computed(() => {
+    const accent = regionThemeOf(this.selectedSectionDetails()?.biome).accent;
+    return accent === 'neutral' ? null : accent === 'warning' ? 'gold' : accent;
+  });
+
   readonly selectedUnit = computed(() => {
     return editorSelectedUnitOf(
       withSubsections(this.store.sections()),
@@ -1105,23 +1055,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.batchCanvasPick({ id: unitId, kind: 'section' });
       return;
     }
-    if (this.pickOwner()) {
-      this.pickCandidate({ id: unitId, kind: 'section' });
-      return;
-    }
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
     if (this.selectedUnitId()) this.openContextualPanel();
     else this.contextualPanelOpen.set(false);
   }
 
-  readonly editingNodeId = signal<string | null>(null);
-  readonly editingNode = computed(() => {
-    const node = this.activities().get(this.editingNodeId() ?? '');
-    return node && isEditableActivity(node) ? node : null;
-  });
   readonly editingNodeSaving = signal(false);
-  readonly editingNodeError = signal('');
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
   readonly showNodeDeleteDialog = signal(false);
@@ -1175,11 +1115,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       name: unit.name,
     })),
   ]);
-  /** The node whose editor opened to change its type; its rules stay as they are. */
-  private readonly changingNodeId = signal<string | null>(null);
-  readonly changingNode = computed(
-    () => !!this.editingNodeId() && this.changingNodeId() === this.editingNodeId(),
-  );
   readonly nodeMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
     const menus = new Map<string, GenericMenuItem[]>();
@@ -1189,6 +1124,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         const ids = [
           'edit',
           'change',
+          'rule',
           'move',
           ...(index > 0 ? ['up'] : []),
           ...(index < nodes.length - 1 ? ['down'] : []),
@@ -1202,29 +1138,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     return menus;
   });
-  readonly editingNodeRule = computed(() => {
-    const node = this.editingNode();
-    return node ? savedNodeRuleOf(node, this.store.connections()) : undefined;
-  });
-  readonly editingNodeRuleIds = computed(() => {
-    const rule = this.editingNodeRule();
-    return rule
-      ? ruleLeavesTyped(rule, 'node')
-          .filter(leaf => leaf.kind === 'node')
-          .map(leaf => leaf.id)
-      : [];
-  });
-  readonly editingNodeOptions = computed(() =>
-    prerequisiteOptionsOf(
-      this.store.sections(),
-      this.store.connections(),
-      this.editingNodeId() ?? '',
-    ),
-  );
-  readonly editingNodeCandidates = computed(() =>
-    nodeRuleCandidates(this.store.sections(), this.store.connections(), this.editingNodeId() ?? ''),
-  );
-
   nodeAction(request: { id: string; action: string }): void {
     if (
       !this.nodeMenus()
@@ -1239,94 +1152,46 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedId.set(request.id);
     this.creationContext.set(null);
-    this.editingNodeId.set(null);
     if (request.action !== 'edit' && request.action !== 'change') this.openContextualPanel();
-    if (request.action === 'edit' || request.action === 'change') {
-      this.changingNodeId.set(request.action === 'change' ? node.id : null);
-      this.editingNodeError.set('');
-      this.editingNodeId.set(node.id);
-      this.store.loadMaterials();
-      this.challengePoolStore.reload();
+    if (request.action === 'rule') {
+      this.openRules('node', node.id);
+    } else if (request.action === 'edit' || request.action === 'change') {
+      this.navigateNodeEdit(node, request.action === 'change');
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
       if (this.deleteDependents().length) this.showNodeDeleteDialog.set(true);
       else this.deleteNode();
-    } else if (request.action === 'move')
-      this.focusAfterRender('app-node-inspector .move-section select');
-    else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
+    } else if (request.action === 'move') {
+      this.captureDialogOrigin();
+      this.moveSectionError.set('');
+      this.moveDialogOpen.set(true);
+    } else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
   }
 
-  cancelNodeEdit(): void {
-    if (this.editingNodeSaving()) return;
-    const id = this.editingNodeId();
-    this.editingNodeId.set(null);
-    if (id)
-      this.focusAfterRender(`[data-node="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"]`);
-  }
-
-  saveNodeEdit(result: EditorResult): void {
-    const current = this.editingNode();
-    const owner = this.nodesById().get(current?.id ?? '');
-    if (!current || !owner || this.editingNodeSaving()) return;
-    this.editingNodeSaving.set(true);
-    this.editingNodeError.set('');
-    const fail = (): void => {
-      this.editingNodeSaving.set(false);
-      this.editingNodeError.set(this.i18n.t('graphEditor.nodeActions.saveFailed'));
-      this.liveAlert.set(this.editingNodeError());
-      this.toast.show('error', this.editingNodeError());
-    };
-    const finish = (): void =>
-      this.store.reloadConfirmed(() => {
-        this.editingNodeSaving.set(false);
-        this.editingNodeId.set(null);
-        this.announce('graphEditor.nodeActions.saved');
-        this.focusAfterRender(
-          `[data-node="${CSS.escape(current.id)}"], [data-tree-id="${CSS.escape(current.id)}"]`,
-        );
-      }, fail);
-    const saveAi = (): void => {
-      if (result.usesAi === undefined || result.usesAi === (current.usesAi ?? false)) finish();
-      else this.store.updateAiUsage(current.id, result.usesAi, finish, fail);
-    };
-    const saveEffects = (): void => {
-      const effects = result.allowedItemEffects;
-      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
-      if (
-        !effects ||
-        (effects.length === previous.length && effects.every(effect => previous.includes(effect)))
-      )
-        saveAi();
-      else this.store.updateItemEffects(current.id, effects, saveAi, fail);
-    };
-    const saveRules = (): void => {
-      if (result.ruleIds === undefined) {
-        saveEffects();
-        return;
-      }
-      this.store.saveRules(
-        current.id,
-        {
-          mode: result.ruleMode ?? 'AND',
-          prerequisiteIds: [...result.ruleIds],
-          ...(result.rule ? { rule: result.rule } : {}),
+  private navigateNodeEdit(node: EditorNode, change: boolean): void {
+    const unit = this.store.sectionById(node.unitId);
+    const kind = node.type === 'theory' || node.type === 'milestone' ? 'content' : 'challenge';
+    const sectionId = unit?.courseSectionId;
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        ...(sectionId ? ['sections', sectionId] : []),
+        kind,
+        node.id,
+        'edit',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: node.unitId,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          returnUrl: this.router.url,
+          ...(change && kind === 'challenge' ? { stepStart: 'challenge' } : {}),
         },
-        saveEffects,
-        fail,
-      );
-    };
-    const saveAvailability = (): void => {
-      if (result.available === undefined || result.available === (current.available ?? true))
-        saveRules();
-      else this.store.updateAvailability(current.id, result.available, saveRules, fail);
-    };
-    this.store.editActivity(
-      owner.unitId,
-      current.id,
-      editedNodeFromEditor(result, current),
-      saveAvailability,
-      fail,
+      },
     );
   }
 
@@ -1405,6 +1270,27 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  readonly biomeDialogOpen = signal(false);
+  readonly biomeDraft = signal('Forest');
+  readonly moveDialogOpen = signal(false);
+  private dialogOrigin: HTMLElement | null = null;
+
+  private captureDialogOrigin(): void {
+    this.dialogOrigin =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  closeEditDialog(kind: 'biome' | 'rename' | 'zone' | 'move'): void {
+    if (this.sectionActionBusy() || this.zoneSaving() || this.moveSectionBusy()) return;
+    if (kind === 'biome') this.biomeDialogOpen.set(false);
+    else if (kind === 'rename') this.renamingSectionId.set(null);
+    else if (kind === 'zone') this.zoneFormOpen.set(false);
+    else this.moveDialogOpen.set(false);
+    const origin = this.dialogOrigin;
+    this.dialogOrigin = null;
+    afterNextRender(() => origin?.isConnected && origin.focus(), { injector: this.injector });
+  }
+
   readonly sectionActionBusy = signal(false);
   readonly renamingSectionId = signal<string | null>(null);
   readonly sectionNameDraft = signal('');
@@ -1421,6 +1307,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         };
         add('biome');
         add('rule');
+        if (!this.isOwnRoadmap()) {
+          items.push({ id: 'openGeneral', label: this.i18n.t('graphEditor.wizard.openGeneral') });
+        }
         if (isSectionManagedInCourses(section) || this.isOwnRoadmap()) {
           if (depth < 5) add('add');
           add('rename');
@@ -1450,8 +1339,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
+    if (request.action === 'openGeneral') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general']);
+      return;
+    }
     if (request.action === 'biome') {
-      this.focusAfterRender('#section-biome select');
+      this.captureDialogOrigin();
+      this.biomeDraft.set(section.biome ?? 'Forest');
+      this.biomeDialogOpen.set(true);
       return;
     }
     if (request.action === 'rule') {
@@ -1464,14 +1359,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     switch (request.action) {
       case 'add':
+        this.captureDialogOrigin();
         this.zoneName.set('');
         this.zoneFormOpen.set(true);
-        this.focusAfterRender('#section-zone-name input');
         break;
       case 'rename':
+        this.captureDialogOrigin();
         this.sectionNameDraft.set(section.name);
         this.renamingSectionId.set(section.id);
-        this.focusAfterRender('#section-rename input');
         break;
       case 'delete':
         this.deletingSectionId.set(section.id);
@@ -1508,7 +1403,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly sectionBiomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+    return SELECTABLE_BIOMES.map(value => ({
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
@@ -1527,15 +1422,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.store.editSection(
       section.id,
       { name: section.name, xpThreshold: section.xpThreshold, biome: value as Biome },
-      () => this.sectionActionComplete(section.id),
+      () => this.sectionActionComplete(section.id, this.biomeDialogOpen() ? 'biome' : undefined),
       () => this.sectionActionFailed(),
     );
   }
 
   openSectionRules(id: string): void {
+    this.openRules('section', id);
+  }
+
+  private openRules(owner: 'section' | 'node', id: string): void {
     void this.router.navigate([this.unitRulesLink()], {
       queryParams: {
-        owner: 'section',
+        owner,
         id,
         returnUrl: this.router.url,
         ...(this.store.roadmapId() ? { roadmap: this.store.roadmapId() } : {}),
@@ -1618,7 +1517,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!this.canCreateSections() || this.creationSaving() || this.sectionActionBusy()) return;
     if (this.isOwnRoadmap()) {
       this.openCreation({});
-      this.creationKind.set('section');
+      this.sectionFormOpen.set(true);
       return;
     }
     this.managedError.set('');
@@ -1822,8 +1721,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       section.id,
       { name, xpThreshold: section.xpThreshold, biome: section.biome },
       () => {
-        this.renamingSectionId.set(null);
-        this.sectionActionComplete(section.id);
+        this.sectionActionComplete(section.id, 'rename');
       },
       () => this.sectionActionFailed(),
     );
@@ -1844,11 +1742,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  private sectionActionComplete(id: string): void {
+  private sectionActionComplete(id: string, dialog?: 'biome' | 'rename'): void {
     this.store.reloadConfirmed(
       () => {
         this.sectionActionBusy.set(false);
         this.announce('graphEditor.sectionActions.saved');
+        if (dialog) {
+          this.closeEditDialog(dialog);
+          return;
+        }
         this.focusAfterRender(
           `[data-section="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"], .tree-toggle`,
         );
@@ -1888,6 +1790,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.zoneSaving() ||
       this.creationSaving() ||
       this.pendingCreated() ||
+      this.selectedSectionManaged() ||
+      this.selectedSectionDepth() < 1 ||
       this.selectedSectionDepth() >= 5 ||
       name.length < 3 ||
       name.length > 80
@@ -1900,9 +1804,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       name,
       section => {
         this.zoneSaving.set(false);
-        this.zoneFormOpen.set(false);
+        const returnFocus = this.dialogOrigin;
+        this.closeEditDialog('zone');
         this.zoneName.set('');
-        this.createdEntity(section.id, 'section', origin);
+        this.createdEntity(section.id, 'section', origin, returnFocus);
       },
       {
         onError: () => {
@@ -1911,23 +1816,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         },
       },
     );
-  }
-
-  publishContent(request: SectionContentPublishRequest): void {
-    if (this.contentUploading()) return;
-    this.contentUploading.set(true);
-    this.contentUploadError.set(null);
-    this.contents.publish(this.courseCohortId(), request.draft, request.courseSectionId).subscribe({
-      next: content => {
-        this.contentUploading.set(false);
-        this.uploadedContent.set(content);
-        this.store.loadMaterials();
-      },
-      error: () => {
-        this.contentUploading.set(false);
-        this.contentUploadError.set(this.i18n.t('graphEditor.wizard.uploadFailed'));
-      },
-    });
   }
 
   /**
@@ -1952,7 +1840,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
-    this.creationKind.set(this.wizardDraft()?.nodeType ?? '');
+    this.sectionFormOpen.set(false);
     if (context.sectionId) {
       const section = this.nameOf(context.sectionId, 'section');
       if (context.prerequisiteId)
@@ -1966,8 +1854,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         prerequisite: this.nameOf(context.prerequisiteId, context.prerequisiteKind ?? 'node'),
       });
     } else this.announce('graphEditor.connect.createRequested');
-    this.uploadedContent.set(null);
-    this.contentUploadError.set(null);
     this.store.loadMaterials();
   }
 
@@ -1980,134 +1866,56 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.openNewSection();
       return;
     }
-    this.creationContext.set(
-      choice.sectionId ? { ...context, sectionId: choice.sectionId } : context,
+    if (choice.kind === 'section') {
+      this.sectionFormOpen.set(true);
+      return;
+    }
+    const cohortId = this.courseCohortId();
+    const unit = this.store.sectionById(choice.sectionId);
+    if (!cohortId || !unit) return;
+    const courseSectionId =
+      choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
+    const kind =
+      choice.kind === 'theory'
+        ? 'content'
+        : choice.kind === 'subsection'
+          ? 'subsection'
+          : 'challenge';
+    const type =
+      choice.kind === 'practical-challenge'
+        ? 'PRACTICAL'
+        : choice.kind === 'theoretical-challenge'
+          ? 'THEORETICAL'
+          : undefined;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          prerequisiteId: context.prerequisiteId,
+          prerequisiteKind: context.prerequisiteKind,
+          type,
+          returnUrl: this.router.url,
+        },
+      },
     );
-    this.creationKind.set(choice.kind);
   }
 
   closeCreation(): void {
-    const context = this.creationContext();
     this.creationContext.set(null);
-    this.creationKind.set('');
+    this.sectionFormOpen.set(false);
     this.contextualPanelOpen.set(false);
-    this.wizardDraft.set(null);
-    if (
-      !this.challengeAuthoring() &&
-      context?.sectionId &&
-      this.nodeDraftStorage.peek(context.sectionId)?.wizard
-    ) {
-      this.nodeDraftStorage.clear();
-    }
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });
-  }
-
-  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
-    if (!this.canAuthorChallenges() || this.challengeAuthoring() || this.creationSaving()) return;
-    const unitId = wizard.sectionId;
-    const draft = {
-      unitId,
-      courseSectionId: '',
-      intent: 'challenge' as const,
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: wizard.isMandatory,
-        nodeType: wizard.nodeType,
-        challengeId: wizard.challengeId,
-        difficulty: wizard.difficulty,
-        livesPolicy: wizard.livesPolicy,
-        usesAi: wizard.usesAi,
-        available: wizard.available,
-      },
-    };
-    if (!this.nodeDraftStorage.save(draft)) {
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
-      return;
-    }
-    this.challengeAuthoring.set(true);
-    const failed = (): void => {
-      this.nodeDraftStorage.clear();
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
-    };
-    void this.router
-      .navigate(['/challenges', 'new'], {
-        queryParams: {
-          description: wizard.description || null,
-          difficulty: wizard.difficulty,
-          usesAi: String(wizard.usesAi),
-          origin: 'course',
-          courseCohortId: this.store.courseCohortId(),
-          nodeUnitId: unitId,
-          returnUrl: this.router.url,
-        },
-      })
-      .then(ok => {
-        if (!ok) failed();
-      })
-      .catch(failed)
-      .finally(() => this.challengeAuthoring.set(false));
-  }
-
-  private resumeWizard(): void {
-    const state = this.location.getState() as Record<string, unknown> | null;
-    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
-    if (this.creationContext()) return;
-    const findDraft = (sections: readonly Section[]): NodeWizardDraft | null => {
-      for (const section of sections) {
-        const draft = this.nodeDraftStorage.peek(section.id)?.wizard;
-        if (draft) return draft;
-        const nested = findDraft(section.subsections ?? []);
-        if (nested) return nested;
-      }
-      return null;
-    };
-    const wizard = created
-      ? this.nodeDraftStorage.peek(created.nodeUnitId)?.wizard
-      : findDraft(this.store.sections());
-    if (!wizard) return;
-    this.wizardDraft.set(wizard);
-    this.openCreation({
-      sectionId: wizard.sectionId,
-      ...(wizard.prerequisiteId
-        ? {
-            prerequisiteId: wizard.prerequisiteId,
-            prerequisiteKind: wizard.prerequisiteKind ?? 'node',
-          }
-        : {}),
-    });
-    if (!created) return;
-    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
-    this.location.replaceState(this.location.path(true), '', rest);
-    this.challenges.getOwnChallenges({ size: 100 }).subscribe({
-      next: page => {
-        const challenge = page.content.find(
-          item => item.id === created.challengeId && item.status !== 'ARCHIVED',
-        );
-        const draft = this.wizardDraft();
-        if (!challenge || !draft) {
-          this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-          return;
-        }
-        this.wizardDraft.set({
-          ...draft,
-          challengeId: challenge.id,
-          challengeTitle: challenge.title ?? '',
-          nodeType:
-            challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-          difficulty: challenge.difficulty ?? draft.difficulty,
-          available: challenge.status === 'PUBLISHED' ? draft.available : false,
-        });
-        this.challengePoolStore.reload();
-      },
-      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
-    });
   }
 
   private creationSnapshot(): {
@@ -2132,8 +1940,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     id: string,
     kind: 'node' | 'section',
     origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>,
+    returnFocus?: HTMLElement | null,
   ): void {
-    this.pendingCreated.set({ id, kind, origin });
+    this.pendingCreated.set({ id, kind, origin, returnFocus });
     this.reconcileCreatedEntity();
   }
 
@@ -2178,6 +1987,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.selectedId.set(pending.kind === 'node' ? pending.id : null);
         this.openContextualPanel();
         this.announce('graphEditor.save.saved');
+        if (pending.returnFocus?.isConnected) {
+          afterNextRender(() => pending.returnFocus?.focus(), { injector: this.injector });
+          return;
+        }
         afterNextRender(
           () => {
             const stillSelected =
@@ -2217,7 +2030,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  saveCreatedSection(result: SectionWizardResult): void {
+  saveCreatedSection(result: SectionCreateResult): void {
     if (!this.isOwnRoadmap() || this.creationSaving() || this.pendingCreated()) return;
     const origin = this.creationSnapshot();
     this.creationSaving.set(true);
@@ -2239,40 +2052,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       },
       () => this.creationSaving.set(false),
     );
-  }
-
-  saveCreatedNode(result: NodeWizardResult): void {
-    if (this.creationSaving() || this.savingOwner() || this.pendingCreated()) return;
-    const origin = this.creationSnapshot();
-    const activities = (this.store.sectionById(result.sectionId)?.activities ?? []).filter(
-      isEditableActivity,
-    );
-    const position = result.position;
-    const after = activities.findIndex(item => item.id === position);
-    const sortOrder =
-      position === '__start'
-        ? activities.length
-          ? sortOrderOf(activities[0], 0)
-          : 1
-        : position === '__end' || after < 0
-          ? activities.length
-            ? sortOrderOf(activities[activities.length - 1], activities.length - 1) + 1
-            : 1
-          : sortOrderOf(activities[after], after) + 1;
-    this.creationSaving.set(true);
-    this.store.addActivity(result.sectionId, result.node, () => undefined, {
-      rule:
-        result.rule && (result.rule.operands.length > 0 || result.rule.minXp)
-          ? result.rule
-          : undefined,
-      sortOrder,
-      onCreatedDetails: node => this.createdEntity(node.id, 'node', origin),
-      onPartialCreated: node => {
-        this.liveAlert.set(this.i18n.t('roadmapStore.linkFailedOnCreate'));
-        this.createdEntity(node.id, 'node', origin);
-      },
-      onError: () => this.creationSaving.set(false),
-    });
   }
 
   retryCreatedRule(): void {
@@ -2325,10 +2104,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * `ownerRelationRows` keeps the active node's ones for «Conexiones».
    */
   readonly relationRows = computed(() =>
-    this.shownRelations().map(relation => ({
-      relation,
-      text: this.relationText(relation),
-    })),
+    this.relations()
+      .filter(relation => relation.kind === 'requires' || this.shownRelations().includes(relation))
+      .map(relation => ({ relation, text: this.relationText(relation) })),
   );
 
   /** «Entrega final requiere Introducción»; symmetric relations never read as a direction. */
@@ -2364,7 +2142,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       };
       return find(this.store.sections()) ?? id;
     }
-    return this.nodesById().get(id)?.name ?? this.activities().get(id)?.name ?? id;
+    return (
+      this.nodesById().get(id)?.name ??
+      this.activities().get(id)?.name ??
+      this.nameOf(id, 'section')
+    );
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -2460,14 +2242,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly searchQuery = signal('');
   readonly searchResults = computed<GraphTreeSelection[]>(() => {
-    const query = searchable(this.searchQuery());
+    const query = foldText(this.searchQuery());
     if (!query) return [];
     return [
       ...this.allSections()
-        .filter(section => searchable(section.name).includes(query))
+        .filter(section => foldText(section.name).includes(query))
         .map(section => ({ id: section.id, kind: 'section' as const })),
       ...this.nodes()
-        .filter(node => searchable(node.name).includes(query))
+        .filter(node => foldText(node.name).includes(query))
         .map(node => ({ id: node.id, kind: 'node' as const })),
     ];
   });
@@ -2521,10 +2303,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.batchCanvasPick(item);
       return;
     }
-    if (this.pickOwner()) {
-      this.pickCandidate(item);
-      return;
-    }
     this.mode.set('select');
     this.creationContext.set(null);
     this.openContextualPanel();
@@ -2539,6 +2317,30 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /** The node of the node view; `null` shows the empty inspector. */
+  readonly inspectedActivity = computed(
+    () => this.activities().get(this.selectedId() ?? '') ?? null,
+  );
+  readonly inspectedOrder = computed(() => {
+    const node = this.inspectedActivity();
+    const owner = this.owner();
+    if (!node || !owner) return null;
+    const siblings = this.store.sectionById(owner.unitId)?.activities ?? [];
+    return sortOrderOf(
+      node,
+      siblings.findIndex(item => item.id === node.id),
+    );
+  });
+  readonly inspectedChallengeName = computed(() => {
+    const id = this.inspectedActivity()?.challengeId;
+    if (!id) return '';
+    const catalog = this.challengePoolStore.catalog();
+    return (
+      [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges].find(
+        item => item.challengeId === id,
+      )?.title ?? ''
+    );
+  });
+
   readonly owner = computed<EditorNode | null>(() => {
     const id = this.selectedId();
     return id ? (this.nodesById().get(id) ?? null) : null;
@@ -2619,6 +2421,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           () => {
             this.moveSectionBusy.set(false);
             this.announce('graphEditor.data.moveSection.saved');
+            if (fromSelector && this.moveDialogOpen()) {
+              this.closeEditDialog('move');
+              return;
+            }
             afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
               injector: this.injector,
             });
@@ -2636,7 +2442,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           roadmapErrorMessage(error, this.i18n.t('graphEditor.data.moveSection.failed'), this.i18n),
         );
         this.liveAlert.set(this.moveSectionError());
-        if (fromSelector) this.focusAfterRender('app-node-inspector .move-section select');
+        if (fromSelector)
+          this.focusAfterRender(
+            this.moveDialogOpen()
+              ? '#move-dialog-select select'
+              : 'app-node-inspector .move-section select',
+          );
         else
           afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
             injector: this.injector,
@@ -2722,106 +2533,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  /** Saved activity of the active node: what «Guardar» on «Datos» edits. */
-  private readonly ownerActivity = computed<Activity | null>(() => {
-    const id = this.selectedId();
-    return id ? (this.activities().get(id) ?? null) : null;
-  });
-
-  // ---------------------------------------------------------------------------------------------
-  // «Datos» tab: name and mandatory, saved with the store's node edit (the entity editor's PUT).
-  // ---------------------------------------------------------------------------------------------
-
-  private readonly dataFields = this.session.dataFields(this.owner, this.selectedId);
-  readonly dataName = this.dataFields.name;
-  readonly dataMandatory = this.dataFields.mandatory;
-  readonly dataTouched = this.dataFields.touched;
-  readonly dataSaving = this.session.dataSaving;
-  readonly dataError = this.dataFields.error;
-
   /** `maxlength` of the name input and of a relation's own label. */
   readonly nameMax = NAME_MAX;
-
-  /** Only a reading or a challenge has a mandatory choice; other types keep what is saved. */
-  readonly mandatoryEditable = computed(() => {
-    const type = this.owner()?.type;
-    return !!type && hasMandatoryChoice(type);
-  });
-
-  /** Why the typed name cannot be saved (too short or too long once trimmed); empty when it can. */
-  private readonly nameProblem = computed(() => {
-    const length = this.dataName().trim().length;
-    if (length < NAME_MIN) return this.i18n.t('graphEditor.data.nameTooShort', { n: NAME_MIN });
-    if (length > NAME_MAX) return this.i18n.t('graphEditor.data.nameTooLong', { n: NAME_MAX });
-    return '';
-  });
-
-  /** The name input's error: `nameProblem`, only once `dataTouched`. */
-  readonly nameError = computed(() => (this.dataTouched() ? this.nameProblem() : ''));
-
-  /**
-   * Whether «Datos» differs from what is saved (the name compared trimmed): the tab's dot and the
-   * footer on that tab. Leaving the page does not guard it; only rule drafts are guarded.
-   */
-  readonly dataDirty = computed(() => {
-    const owner = this.owner();
-    if (!owner) return false;
-    return this.dataName().trim() !== owner.name || this.dataMandatory() !== owner.mandatory;
-  });
-
-  /**
-   * «Guardar» on «Datos», through the store's node edit. Changing mandatory changes which nodes
-   * can be prerequisites: the store reloads on success and every candidate and verdict of this
-   * page is derived from it again. A failure keeps what the teacher typed and shows the error in
-   * the tab, the footer and the alert region. Without a node, for an activity that is not
-   * editable, or while a save is in flight, nothing happens; an invalid name is shown and
-   * announced, and nothing is sent.
-   */
-  saveData(): void {
-    const owner = this.owner();
-    const activity = this.ownerActivity();
-    if (!owner || !activity || !isEditableActivity(activity) || this.dataSaving()) return;
-    this.dataTouched.set(true);
-    const problem = this.nameProblem();
-    if (problem) {
-      this.liveAlert.set(problem);
-      return;
-    }
-    const name = this.dataName().trim();
-    // A type without a mandatory choice sends what is saved, whatever the checkbox shows.
-    const isMandatory = this.mandatoryEditable() ? this.dataMandatory() : activity.isMandatory;
-    this.dataError.set('');
-    this.session.saveData(
-      owner,
-      activity,
-      name,
-      isMandatory,
-      () => {
-        this.announce('graphEditor.announce.dataSaved', { name });
-      },
-      () => {
-        const message = this.i18n.t('graphEditor.data.saveFailed');
-        this.dataError.set(message);
-        this.liveAlert.set(message);
-      },
-    );
-  }
-
-  /**
-   * The unit's own rule is edited in the requirements picker, which returns here. Query params of
-   * «Configurar prerrequisitos» in the node view; `null` without a node hides the link.
-   */
-  readonly unitRulesQuery = computed(() => {
-    const owner = this.owner();
-    const course = this.courseCohortId();
-    return owner
-      ? {
-          owner: 'section',
-          id: owner.unitId,
-          returnUrl: `/roadmap/teacher/course/${course}/graph`,
-        }
-      : null;
-  });
 
   /** Route of the prerequisites screen: «Configurar prerrequisitos» in the node and unit views. */
   readonly unitRulesLink = computed(
@@ -2829,104 +2542,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   );
 
   /**
-   * «Descartar» on «Datos»: puts back what is saved and clears the name and save errors. Never
-   * calls the store.
-   */
-  discardData(): void {
-    const owner = this.owner();
-    if (!owner) return;
-    this.dataName.set(owner.name);
-    this.dataMandatory.set(owner.mandatory);
-    this.dataTouched.set(false);
-    this.dataError.set('');
-    this.announce('graphEditor.announce.discarded');
-  }
-
-  /**
-   * Open tab of the node view. It starts on «Desbloqueo» and is kept while moving between nodes;
-   * a drafted REQUIRES and «Editar regla» switch to «Desbloqueo».
-   */
-  readonly tab = signal<NodeInspectorTab>('rule');
-
-  /** A dot on a tab with unsaved changes, so they are not forgotten behind the other tab. */
-  readonly tabs = computed<GenericTabItem[]>(() => [
-    {
-      id: 'data',
-      label: `${this.i18n.t('graphEditor.panel.tabData')}${this.dataDirty() ? ' •' : ''}`,
-    },
-    {
-      id: 'rule',
-      label: `${this.i18n.t('graphEditor.panel.tabUnlock')}${this.dirty() ? ' •' : ''}`,
-    },
-  ]);
-
-  // ---------------------------------------------------------------------------------------------
-  // Fixed footer: one save and one discard for the open tab, always in view.
-  // ---------------------------------------------------------------------------------------------
-
-  /** Unsaved changes in the open tab: shows «Descartar» and enables «Guardar». */
-  readonly footerDirty = computed(() => (this.tab() === 'data' ? this.dataDirty() : this.dirty()));
-
-  /** The open tab cannot be saved as it is (rule tab only): disables «Guardar», the reason shows. */
-  readonly footerBlocked = computed(() => this.tab() === 'rule' && !!this.ruleProblem());
-
-  /** A save of the open tab in flight: disables both footer buttons. */
-  readonly footerBusy = computed(() =>
-    this.tab() === 'data' ? this.dataSaving() : this.saveState() === 'saving',
-  );
-
-  /**
-   * Status at the left of the footer, by priority: saving, the open tab's failure, unsaved, saved.
-   * A rule failure shows only while `saveState` is still `error`.
-   */
-  readonly footerStatus = computed<FooterStatus>(() => {
-    const busy = this.footerBusy();
-    // A failed save first; otherwise why the draft cannot be saved as it is.
-    const ruleError = this.saveState() === 'error' ? this.saveError() : this.ruleProblem();
-    const error = this.tab() === 'data' ? this.dataError() : ruleError;
-    if (busy) return { tone: 'busy', text: this.i18n.t('graphEditor.footer.saving') };
-    if (error) return { tone: 'error', text: error };
-    return this.footerDirty()
-      ? { tone: 'dirty', text: this.i18n.t('graphEditor.footer.unsaved') }
-      : { tone: 'clean', text: this.i18n.t('graphEditor.footer.saved') };
-  });
-
-  /** Footer «Guardar»: saves the open tab only; the other tab keeps its changes. */
-  saveCurrent(): void {
-    if (this.tab() === 'data') this.saveData();
-    else this.save();
-  }
-
-  /** Footer «Descartar»: discards the open tab only. */
-  discardCurrent(): void {
-    if (this.tab() === 'data') this.discardData();
-    else this.discard();
-  }
-
-  /** The tab bar; any id other than `data` opens «Desbloqueo». */
-  setTab(id: string): void {
-    this.tab.set(id === 'data' ? 'data' : 'rule');
-  }
-
-  /**
    * Unsaved drafts by owner id: switching nodes keeps each one until saved or discarded. A draft
    * also goes when it matches the saved rule again (`commit`) or when the teacher leaves the page
    * discarding them; a failed save keeps it.
    */
   readonly drafts = this.session.drafts;
-  private readonly saveStates = this.session.saveStates;
-  /** Rule save of the open node: the footer status and the save buttons' busy state. */
-  readonly saveState = computed<SaveState>(() => {
-    const id = this.selectedId();
-    return (id ? this.saveStates().get(id)?.state : undefined) ?? 'idle';
-  });
-  /** Failure of the open node's last rule save or of its validation; shown while in `error`. */
-  readonly saveError = computed(() => {
-    const id = this.selectedId();
-    return (id ? this.saveStates().get(id)?.error : undefined) ?? '';
-  });
 
-  private readonly savingOwner = this.session.savingOwner;
+  protected readonly savingOwner = this.session.savingOwner;
 
   readonly creationContext = signal<LearningMapCreateRequest | null>(null);
   readonly creationSaving = signal(false);
@@ -2942,6 +2564,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     id: string;
     kind: 'node' | 'section';
     origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>;
+    returnFocus?: HTMLElement | null;
   } | null>(null);
   private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);
@@ -3001,12 +2624,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     ...this.batchOptions().map(item => ({ value: `${item.kind}:${item.id}`, label: item.name })),
   ]);
 
-  startBatch(owner: LearningMapEndpoint | null = null): void {
+  startBatch(): void {
     if (this.savingOwner()) return;
     this.mode.set('select');
-    this.pickOwner.set(null);
     this.batchSources.set([]);
-    this.batchTarget.set(owner);
+    this.batchTarget.set(null);
     this.batchPhase.set('sources');
     this.batchOperator.set('AND');
     this.batchError.set('');
@@ -3018,7 +2640,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   cancelBatch(): void {
-    if (this.savingOwner()) return;
+    if (!this.batchActive() || this.savingOwner()) return;
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -3139,8 +2761,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  readonly pickOwner = signal<LearningMapEndpoint | null>(null);
-  readonly pendingSectionRemoval = signal<InspectorConnection | null>(null);
   readonly removalError = signal('');
   readonly activeEndpoint = computed<LearningMapEndpoint | null>(() => {
     const section = this.selectedUnitId();
@@ -3188,44 +2808,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       item => item.leafId === active?.id && item.leafKind === active.kind,
     );
   });
-
-  startPickMode(): void {
-    const owner = this.activeEndpoint();
-    if (owner) this.startBatch(owner);
-  }
-
-  cancelPickMode(): void {
-    if (this.batchActive()) {
-      this.cancelBatch();
-      return;
-    }
-    if (!this.pickOwner()) return;
-    this.pickOwner.set(null);
-    this.announce('graphEditor.announce.connectOff');
-  }
-
-  pickCandidate(source: LearningMapEndpoint): void {
-    const target = this.pickOwner();
-    if (!target) return;
-    const verdict = this.validateCanvasConnection(source, target);
-    if (!verdict.allowed) {
-      this.liveAlert.set(verdict.reason);
-      return;
-    }
-    this.pickOwner.set(null);
-    this.onConnectionRequested({
-      sourceId: source.id,
-      sourceKind: source.kind,
-      targetId: target.id,
-      targetKind: target.kind,
-    });
-  }
-
-  confirmSectionRemoval(): void {
-    const connection = this.pendingSectionRemoval();
-    this.pendingSectionRemoval.set(null);
-    if (connection) this.removeSavedConnection(connection);
-  }
 
   removeEdgeFromCanvas(connection: Omit<InspectorConnection, 'name'>): void {
     const edge = this.relations().find(
@@ -3502,14 +3084,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : null;
   });
 
-  /** Policy verdict for one candidate of the active node; without a node every id is `missing`. */
-  private readonly verdictOf = computed(() => {
-    const canvas = this.canvas();
-    return canvas
-      ? canvasVerdictOf(canvas, 'node')
-      : (): PrerequisiteVerdict => ({ allowed: false, reasons: ['missing'] });
-  });
-
   /**
    * A node's saved rule read as a draft, invalid leaves kept; `null` for an unknown node. The
    * baseline that drafts are compared with, and what a node without a draft shows.
@@ -3528,51 +3102,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return this.drafts().get(id) ?? this.savedDraftOf(id);
   });
 
-  /** Whether the active node has a rule draft: the tab's dot and the footer on «Desbloqueo». */
-  readonly dirty = computed(() => {
-    const id = this.selectedId();
-    return !!id && this.drafts().has(id);
-  });
-
   /** Names of every node with a rule draft: the leave message and the footer status tooltip. */
   readonly dirtyNames = computed(() => [...this.drafts().keys()].map(id => this.nameOf(id)));
-
-  /** Group that receives candidates and new subgroups; resets to the root with the owner. */
-  readonly activeGroup = linkedSignal({ source: this.selectedId, computation: () => ROOT_GROUP });
-
-  /**
-   * Leaves of the draft the policy refuses now, usually saved before a change elsewhere: they stay
-   * visible with a note, and block «Guardar» until removed.
-   */
-  readonly invalidLeafIds = computed(() => {
-    const draft = this.draft();
-    return draft ? invalidDraftLeafIds(draft, this.verdictOf()) : [];
-  });
-
-  /**
-   * Every group of the draft, root first, with its leaves named and the invalid ones annotated with
-   * the policy's reason: the source of the group select, the active group and its rows.
-   */
-  readonly groupViews = computed(() => {
-    const draft = this.draft();
-    if (!draft) return [];
-    const invalid = new Set(this.invalidLeafIds());
-    return requirementGroupViews(
-      draft,
-      id => this.nameOf(id),
-      id => this.i18n.t('graphEditor.rule.subgroup', { n: id }),
-    ).map(group => ({
-      ...group,
-      leaves: group.leaves.map(leaf => ({
-        ...leaf,
-        invalidNote: invalid.has(leaf.id)
-          ? this.i18n.t('requirementsPicker.invalidNote', {
-              reason: this.reasonText(this.verdictOf()(leaf.id).reasons),
-            })
-          : '',
-      })),
-    }));
-  });
 
   /** Connectors and XP wording of `requirementSummary`, for the inspector and the cards alike. */
   private readonly summaryWords = computed(() => ({
@@ -3589,31 +3120,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Group whose minimum XP blocked the last save, marked on its XP field; -1 for none. Resets with
-   * the selected node and with the next XP edit.
-   */
-  readonly invalidXpGroup = linkedSignal({ source: this.selectedId, computation: () => -1 });
-
-  // ---------------------------------------------------------------------------------------------
-  // «Desbloqueo» tab: automatic, or with requirements, shown step by step.
-  // ---------------------------------------------------------------------------------------------
-
-  /**
-   * What the teacher picked while the draft asks for nothing; resets with the owner. Any edit of
-   * the requirements sets `rules`, so removing the last one stays in «Con requisitos»;
-   * «Descartar» sets `auto` again.
-   */
-  private readonly unlockIntent = linkedSignal<string | null, UnlockChoice>({
-    source: this.selectedId,
-    computation: () => 'auto',
-  });
-
-  /** A draft with requirements always reads «Con requisitos»; an open one, the teacher's pick. */
-  readonly unlockChoice = computed<UnlockChoice>(() =>
-    isOpenDraft(this.draft()) ? this.unlockIntent() : 'rules',
-  );
-
-  /**
    * The requirements set aside by «Automático», per node, back if the teacher changes their mind.
    * `drafted` tells whether they were an unsaved draft (put back) or the saved rule (the empty
    * draft is just dropped). Kept per node like the drafts themselves, so visiting another node and
@@ -3621,130 +3127,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * node's draft asks for something again.
    */
   private readonly stashes = this.session.stashes;
-
-  /** Options of «¿Cómo se desbloquea?». */
-  readonly unlockOptions = computed<GenericRadioOption[]>(() => [
-    { value: 'auto', label: this.i18n.t('graphEditor.unlock.auto') },
-    { value: 'rules', label: this.i18n.t('graphEditor.unlock.rules') },
-  ]);
-
-  /** «Cumplimiento»: Todos (AND) and Cualquiera (OR); the operator shows only in the tooltip. */
-  readonly matchOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'AND', label: this.i18n.t('graphEditor.unlock.all') },
-    { value: 'OR', label: this.i18n.t('graphEditor.unlock.any') },
-  ]);
-
-  /** Groups of the draft for «Grupo de requisitos», shown only once there is more than one. */
-  readonly groupOptions = computed<GenericSelectOption[]>(() =>
-    this.groupViews().map(group => ({ value: String(group.id), label: this.groupTitle(group.id) })),
-  );
-
-  /**
-   * The group being edited: its mode, minimum XP, requirements and subgroups. Falls back to the
-   * root when the active id is gone; each subgroup carries its mode and size for its row.
-   */
-  readonly activeGroupView = computed(() => {
-    const groups = this.groupViews();
-    const active = groups.find(group => group.id === this.activeGroup()) ?? groups[0] ?? null;
-    if (!active) return null;
-    return {
-      ...active,
-      subgroups: active.groups.map(child => {
-        const view = groups.find(group => group.id === child.id);
-        return {
-          id: child.id,
-          title: this.groupTitle(child.id),
-          mode: this.i18n.t(
-            view?.op === 'OR' ? 'graphEditor.unlock.any' : 'graphEditor.unlock.all',
-          ),
-          count: (view?.leaves.length ?? 0) + (view?.groups.length ?? 0),
-        };
-      }),
-    };
-  });
-
-  /**
-   * One status line under the name: «🔒 2 requisitos · Todos · ≥ 100 XP», from the draft being
-   * edited. The whole rule in words goes in its tooltip.
-   */
-  readonly unlockState = computed(() => {
-    const draft = this.draft();
-    if (!draft || isOpenDraft(draft)) {
-      return {
-        locked: false,
-        text: this.i18n.t(
-          this.unlockChoice() === 'rules'
-            ? 'graphEditor.unlock.stateEmpty'
-            : 'graphEditor.unlock.stateAuto',
-        ),
-        full: '',
-      };
-    }
-    const count = draftLeafIds(draft).length;
-    const xp = Number(draft.minXpText);
-    const parts = [
-      count > 0
-        ? this.i18n.t(
-            count === 1 ? 'graphEditor.unlock.countOne' : 'graphEditor.unlock.countMany',
-            { n: count },
-          )
-        : '',
-      // The mode is only worth saying when there is more than one requirement to combine.
-      count > 1
-        ? this.i18n.t(draft.op === 'OR' ? 'graphEditor.unlock.any' : 'graphEditor.unlock.all')
-        : '',
-      xp > 0 ? this.i18n.t('graphEditor.rule.xpAtLeast', { xp }) : '',
-    ].filter(Boolean);
-    return { locked: true, text: parts.join(' · '), full: this.summary() };
-  });
-
-  /**
-   * «¿Cómo se desbloquea?». «Automático» empties the draft (an unsaved change, discardable) and
-   * keeps what it had; «Con requisitos» brings it back. Never calls the store; the teacher saves
-   * with «Guardar». Picking the current choice, or a press without a node, does nothing.
-   */
-  setUnlockChoice(value: string): void {
-    const choice: UnlockChoice = value === 'rules' ? 'rules' : 'auto';
-    const id = this.selectedId();
-    const draft = this.draft();
-    if (!id || !draft || choice === this.unlockChoice()) return;
-    this.unlockIntent.set(choice);
-    if (choice === 'auto') {
-      this.pickerOpen.set(false);
-      this.closePicker();
-      // Nothing to set aside: the draft already asks for nothing.
-      if (isOpenDraft(draft)) return;
-      this.session.setStash(id, { draft, drafted: this.drafts().has(id) });
-      this.commit({ op: 'AND', minXpText: '', operands: [] });
-      this.activeGroup.set(ROOT_GROUP);
-      return;
-    }
-    const stash = this.stashes().get(id);
-    this.session.setStash(id, null);
-    // Nothing was set aside: «Con requisitos» starts from the empty draft.
-    if (!stash) return;
-    // A stashed draft is written back; a stashed saved rule returns by dropping the empty draft.
-    if (stash.drafted) this.commit(stash.draft);
-    else this.dropDraft(id);
-  }
-
-  /** «Cumplimiento» of the active group. */
-  setMatch(value: string): void {
-    this.setOp(this.activeGroupView()?.id ?? ROOT_GROUP, value);
-  }
-
-  /** «Grupo de requisitos» select: the group id as text; anything else is ignored. */
-  setActiveGroupValue(value: string): void {
-    const id = Number(value);
-    if (Number.isInteger(id)) this.setActiveGroup(id);
-  }
-
-  /** «Principal» for the root group, «Subgrupo N» for the others. */
-  groupTitle(groupId: number): string {
-    return groupId === ROOT_GROUP
-      ? this.i18n.t('graphEditor.rule.root')
-      : this.i18n.t('graphEditor.rule.subgroup', { n: groupId });
-  }
 
   /**
    * A card pressed on the map, ignored in «Relacionar», where a press relates instead. Opens the
@@ -3756,144 +3138,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.batchCanvasPick({ id: node.id, kind: 'node' });
       return;
     }
-    if (this.pickOwner()) {
-      this.pickCandidate({ id: node.id, kind: 'node' });
-      return;
-    }
     if (this.mode() === 'connect') return;
     this.selectedUnitId.set(null);
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
     this.openContextualPanel();
-    this.closePicker();
-    const owner = this.nodesById().get(node.id);
-    if (owner) {
-      this.announce('graphEditor.announce.selected', {
-        name: owner.name,
-        unit: owner.unitName,
-        rule: this.summary() || this.i18n.t('requirementsPicker.summaryEmpty'),
-      });
-    }
-  }
-
-  /**
-   * A subgroup row or the group select: that group receives new requirements and shows its rows.
-   * Changes nothing in the draft.
-   */
-  setActiveGroup(groupId: number): void {
-    this.activeGroup.set(groupId);
-    this.announce('requirementsPicker.announce.activeGroup', { group: this.groupTitle(groupId) });
-  }
-
-  /** Sets a group's mode in the draft; any value other than `OR` means `AND`. */
-  setOp(groupId: number, value: string): void {
-    const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
-    this.edit(draft => setDraftOp(draft, groupId, op));
-  }
-
-  /**
-   * «XP mínimo» of a group, typed into the draft as text; it is only validated on save, so the
-   * error from the last save clears with the typing.
-   */
-  setXp(groupId: number, text: string): void {
-    this.invalidXpGroup.set(-1);
-    this.edit(draft => setDraftMinXp(draft, groupId, text));
-  }
-
-  /** × on a requirement row: takes it out of the draft; a group left empty goes too. */
-  removeLeaf(id: string): void {
-    this.edit(draft => removeDraftLeaf(draft, id));
-    this.announce('graphEditor.announce.leafRemoved', { name: this.nameOf(id) });
-  }
-
-  /** × on a subgroup row: removes the group and keeps its requirements where it was. */
-  removeGroup(groupId: number): void {
-    this.edit(draft => dissolveDraftGroup(draft, groupId));
-    this.announce('requirementsPicker.announce.groupRemoved', { n: groupId });
-  }
-
-  /**
-   * «Crear grupo»: an empty OR group inside the active one, which becomes active. An empty group
-   * is dropped when the rule is built, so it is never sent as such. Never calls the store.
-   */
-  addSubgroup(): void {
-    const draft = this.draft();
-    if (!draft) return;
-    const created = addEmptyDraftGroup(draft, this.activeGroup(), 'OR');
-    if (!created) return;
-    this.commit(created.draft);
-    this.activeGroup.set(created.groupId);
-    this.announce('graphEditor.announce.subgroupAdded', {
-      group: this.groupTitle(created.groupId),
+    queueMicrotask(() => {
+      if (this.selectedId() !== node.id || this.selectedRelationKey() || this.selectedUnitId())
+        return;
+      const owner = this.nodesById().get(node.id);
+      if (owner) {
+        this.announce('graphEditor.announce.selected', {
+          name: owner.name,
+          unit: owner.unitName,
+          rule: this.summary() || this.i18n.t('requirementsPicker.summaryEmpty'),
+        });
+      }
     });
-  }
-
-  /**
-   * «Descartar» on «Desbloqueo»: throws the owner's draft away; the saved rule shows again. Also
-   * forgets the «Automático» stash and closes the popover. Never calls the store.
-   */
-  discard(): void {
-    const id = this.selectedId();
-    if (!id) return;
-    this.dropDraft(id);
-    this.unlockIntent.set('auto');
-    this.session.setStash(id, null);
-    this.closePicker();
-    this.announce('graphEditor.announce.discarded');
-  }
-
-  /**
-   * Removes one node's draft, so its saved rule shows again. When it is the open node the root
-   * becomes the active group; a stale save status clears.
-   */
-  private dropDraft(ownerId: string): void {
-    this.session.dropDraft(ownerId);
-    if (ownerId === this.selectedId()) this.activeGroup.set(ROOT_GROUP);
-  }
-
-  /**
-   * «Guardar» on «Desbloqueo»: revalidates every leaf and minimum XP, then sends the draft with the
-   * store's rule endpoint. The draft is cleared only when the service confirms; a failure keeps it
-   * and shows the error in the footer and the alert region. An invalid prerequisite or minimum XP
-   * blocks the save the same way, before anything is sent (the first invalid XP field is marked).
-   * Nothing happens without a node or while another rule save is in flight.
-   */
-  save(): void {
-    const id = this.selectedId();
-    const draft = this.draft();
-    if (!id || !draft || this.savingOwner()) return;
-    if (this.invalidLeafIds().length > 0) {
-      this.failSave(this.i18n.t('requirementsPicker.invalidBlock'));
-      return;
-    }
-    const invalidXp = invalidMinXpGroupIds(draft);
-    if (invalidXp.length > 0) {
-      this.invalidXpGroup.set(invalidXp[0]);
-      this.failSave(this.i18n.t('requirementsPicker.xpInvalid'));
-      return;
-    }
-    const rule = this.ruleOf(draft);
-    // A rule the backend would refuse (an empty nested group, too deep) never leaves the screen.
-    const problem = this.ruleProblemOf(rule);
-    if (problem) {
-      this.failSave(problem);
-      return;
-    }
-    this.session.saveRules(
-      id,
-      rule,
-      () => this.announce('graphEditor.announce.saved', { name: this.nameOf(id) }),
-      () => this.failSave(this.i18n.t('graphEditor.status.saveFailed'), id),
-    );
-  }
-
-  /**
-   * Shows a refused or failed rule save in that node's footer and in the alert region; the draft
-   * stays. `ownerId` is the node whose save failed, which may no longer be the open one.
-   */
-  private failSave(message: string, ownerId = this.selectedId()): void {
-    if (ownerId) this.session.setSaveState(ownerId, 'error', message);
-    this.liveAlert.set(message);
   }
 
   /** The draft as the wire rule, with the leaves in course order (not the order they were added). */
@@ -3915,24 +3176,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return issue ? this.i18n.t(`graphEditor.rule.issue.${issue.code}`) : '';
   }
 
-  /** The open node's draft problem, if any: it disables «Guardar» and is shown in the footer. */
-  readonly ruleProblem = computed(() => {
-    const draft = this.draft();
-    return draft && this.dirty() ? this.ruleProblemOf(this.ruleOf(draft)) : '';
-  });
-
-  /**
-   * Applies a change to the active owner's draft (or to its saved rule, which becomes a draft).
-   * Never calls the store; the teacher saves with «Guardar».
-   */
-  private edit(change: (draft: RequirementDraft) => RequirementDraft): void {
-    const draft = this.draft();
-    if (!draft) return;
-    // Editing requirements keeps «Con requisitos» even when the last one is removed.
-    this.unlockIntent.set('rules');
-    this.commit(change(draft));
-  }
-
   /**
    * Writes a draft; one that equals the saved rule again is dropped, so nothing reads as unsaved.
    * `ownerId` defaults to the active node; a relation drawn or removed on the map writes its
@@ -3942,168 +3185,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private commit(draft: RequirementDraft, ownerId = this.selectedId()): void {
     if (!ownerId) return;
     this.session.commit(ownerId, draft, this.savedDraftOf(ownerId));
-    // A dissolved or emptied group can no longer receive requirements: back to the root.
-    if (ownerId === this.selectedId() && !draftHasGroup(draft, this.activeGroup())) {
-      this.activeGroup.set(ROOT_GROUP);
-    }
   }
-
-  // ---------------------------------------------------------------------------------------------
-  // «Agregar requisito»: a popover that searches first and filters by unit, never every unit open.
-  // ---------------------------------------------------------------------------------------------
-
-  /**
-   * Whether the «+ Agregar» popover is open. Closed by «Listo», «+ Crear grupo», selecting a node,
-   * «Descartar», «Automático» and opening a rule from the relation view.
-   */
-  readonly pickerOpen = signal(false);
-  /** The popover's «Unidad» filter; resets to every unit with the selected node. */
-  readonly unitFilter = linkedSignal({ source: this.selectedId, computation: () => ALL_UNITS });
-  /** The popover's search text; resets with the selected node. */
-  readonly pickerQuery = linkedSignal({ source: this.selectedId, computation: () => '' });
-
-  /** Every prerequisite of the active draft, in any group: marks rows «Ya está en la regla». */
-  readonly leafIds = computed(() => {
-    const draft = this.draft();
-    return draft ? draftLeafIds(draft) : [];
-  });
-
-  /** «Unidad» options: every unit, then each unit that has at least one candidate. */
-  readonly unitOptions = computed<GenericSelectOption[]>(() => [
-    { value: ALL_UNITS, label: this.i18n.t('graphEditor.picker.allUnits') },
-    ...(this.canvas()?.units ?? [])
-      .filter(unit => unit.items.length > 0)
-      .map(unit => ({ value: unit.id, label: unit.name })),
-  ]);
-
-  /** Every candidate matching the search and the unit: addable first, refused ones last. */
-  private readonly pickerMatches = computed(() => {
-    const query = searchable(this.pickerQuery());
-    const filter = this.unitFilter();
-    const inRule = new Set(this.leafIds());
-    const rows = (this.canvas()?.units ?? [])
-      .filter(unit => filter === ALL_UNITS || unit.id === filter)
-      .flatMap(unit =>
-        unit.items
-          // The node being edited is never offered as its own requirement.
-          .filter(item => !item.self)
-          .map(item => {
-            const node = this.nodesById().get(item.id);
-            const added = inRule.has(item.id);
-            return {
-              id: item.id,
-              name: item.name,
-              meta: [node ? this.typeLabel(node) : '', unit.name].filter(Boolean).join(' · '),
-              added,
-              allowed: item.eligible && !added,
-              reason: item.eligible || added ? '' : this.reasonText(item.reasons),
-            };
-          }),
-      )
-      .filter(row => !query || searchable(`${row.name} ${row.meta}`).includes(query));
-    // Addable, then already in the rule, then refused; the sort is stable, so canvas order holds.
-    const rank = (row: { allowed: boolean; added: boolean }): number =>
-      row.allowed ? 0 : row.added ? 1 : 2;
-    return rows.sort((a, b) => rank(a) - rank(b));
-  });
-
-  /** A short list: the teacher refines the search instead of scrolling hundreds of rows. */
-  readonly pickerResults = computed(() => this.pickerMatches().slice(0, PICKER_LIMIT));
-  /** Every match before the cap: the results count and «refiná la búsqueda». */
-  readonly pickerTotal = computed(() => this.pickerMatches().length);
-
-  /** The popover's own open and close: its trigger, a click outside, Escape. */
-  setPickerOpen(open: boolean): void {
-    this.pickerOpen.set(open);
-  }
-
-  /** The popover's «Unidad» select. */
-  setUnitFilter(value: string): void {
-    this.unitFilter.set(value);
-  }
-
-  /**
-   * One click adds the node to the active group; the popover stays open to add more. A refusal by
-   * the policy (revalidated now) is announced in the alert region and adds nothing; a node
-   * already in the rule changes nothing. Never calls the store.
-   */
-  addRequirement(id: string): void {
-    const draft = this.draft();
-    if (!draft) return;
-    const target = this.activeGroup();
-    const result = applyCandidateBatch(draft, [id], target, 'active', this.verdictOf());
-    if (!result.ok) {
-      this.liveAlert.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
-      return;
-    }
-    if (result.added.length === 0) return;
-    this.unlockIntent.set('rules');
-    this.commit(result.draft);
-    this.announce('graphEditor.announce.leafAdded', {
-      name: this.nameOf(id),
-      group: this.groupTitle(result.groupId ?? target),
-    });
-  }
-
-  /**
-   * «Crear grupo» at the foot of the popover: an empty subgroup that becomes active. The popover
-   * closes, and the choice stays «Con requisitos» while the new group is empty.
-   */
-  createGroup(): void {
-    this.pickerOpen.set(false);
-    this.unlockIntent.set('rules');
-    this.addSubgroup();
-  }
-
-  /** «Listo», and every change of view that should not leave the popover floating. */
-  closePicker(): void {
-    this.pickerOpen.set(false);
-  }
-
-  /** The rule's requirements, capped at a few rows until «+ N más». Resets with the owner. */
-  readonly showAllRequirements = linkedSignal({
-    source: this.selectedId,
-    computation: () => false,
-  });
-
-  /**
-   * Rows of «REQUISITOS» for the active group: its prerequisites (with an invalid note when the
-   * policy refuses them), then its subgroups (mode and size); a subgroup row opens that group.
-   */
-  readonly requirementRows = computed(() => {
-    const group = this.activeGroupView();
-    if (!group) return [];
-    return [
-      ...group.leaves.map(leaf => ({
-        kind: 'leaf' as const,
-        key: `leaf-${leaf.id}`,
-        id: leaf.id,
-        groupId: -1,
-        name: leaf.name,
-        note: leaf.invalidNote,
-      })),
-      ...group.subgroups.map(sub => ({
-        kind: 'group' as const,
-        key: `group-${sub.id}`,
-        id: '',
-        groupId: sub.id,
-        name: sub.title,
-        note: this.i18n.t('graphEditor.unlock.subgroupMeta', { mode: sub.mode, n: sub.count }),
-      })),
-    ];
-  });
-
-  /** The first `REQUIREMENT_ROWS` rows, or every row once «+ N más» was pressed. */
-  readonly visibleRequirementRows = computed(() =>
-    this.showAllRequirements()
-      ? this.requirementRows()
-      : this.requirementRows().slice(0, REQUIREMENT_ROWS),
-  );
-
-  /** The N of «+ N más»; 0 hides the link. */
-  readonly hiddenRequirementCount = computed(
-    () => this.requirementRows().length - this.visibleRequirementRows().length,
-  );
 
   // ---------------------------------------------------------------------------------------------
   // Connect mode: the map proposes source → target; the quick picker next to the drop (or the
@@ -4278,7 +3360,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * opens the quick picker next to the drop with the first allowed type chosen, announces the
    * pair and focuses the first enabled option. Nothing is created or drafted yet.
    */
+  private pendingTrigger: HTMLElement | null = null;
+
   onConnect(edge: LearningMapConnection): void {
+    this.pendingTrigger =
+      document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     this.pending.set({ from: edge.from, to: edge.to });
     this.pendingError.set('');
     this.pendingInInspector.set(false);
@@ -4321,9 +3409,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * A type in the quick picker, or «Crear» in the new relation view. A `requires` adds the source
-   * to the target's draft root and opens the target's «Desbloqueo» (the teacher saves it with
-   * «Guardar»); the other types are saved at once as their own relation. A refusal, or a failed
+   * A type in the quick picker, or «Crear» in the new relation view. A `requires` saves the target rule immediately; the other types are saved as their own relation. A refusal, or a failed
    * save, keeps the picker or view open with the reason and adds nothing. Nothing happens without
    * a pending relation or while one is being saved.
    */
@@ -4354,16 +3440,36 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         'active',
         () => verdict,
       );
-      if (result.ok && result.added.length > 0) this.commit(result.draft, pending.to);
-      // Either way the target's rule opens, where the drafted prerequisite waits for «Guardar».
-      this.pending.set(null);
-      this.selectedId.set(pending.to);
-      this.tab.set('rule');
-      this.announce(
-        result.ok && result.added.length > 0
-          ? 'graphEditor.announce.requiresDrafted'
-          : 'requirementsPicker.announce.batchNothing',
-        { source: this.nameOf(pending.from), target: this.nameOf(pending.to) },
+      const names = { source: this.nameOf(pending.from), target: this.nameOf(pending.to) };
+      if (!result.ok || result.added.length === 0) {
+        this.pending.set(null);
+        this.selectedId.set(pending.to);
+        this.announce('requirementsPicker.announce.batchNothing', names);
+        return;
+      }
+      // The inspector is read-only now: confirming the connection saves the rule right away.
+      const rule = this.ruleOf(result.draft);
+      const problem = this.ruleProblemOf(rule);
+      if (problem) {
+        this.rejectPending(problem);
+        return;
+      }
+      this.pendingBusy.set(true);
+      this.session.saveRules(
+        pending.to,
+        rule,
+        () => {
+          this.pendingBusy.set(false);
+          this.pending.set(null);
+          this.selectedId.set(pending.to);
+          this.announce('graphEditor.announce.requiresSaved', names);
+        },
+        (err: unknown) => {
+          this.pendingBusy.set(false);
+          this.rejectPending(
+            this.store.failureMessage(err, this.i18n.t('graphEditor.status.saveFailed')),
+          );
+        },
       );
       return;
     }
@@ -4386,8 +3492,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.pending.set(null);
         this.announce('courseMap.connected');
       },
-      () => {
-        this.rejectPending(this.i18n.t('courseMap.cannotConnect'));
+      (err: unknown) => {
+        this.rejectPending(this.store.failureMessage(err, this.i18n.t('courseMap.cannotConnect')));
       },
     );
   }
@@ -4398,10 +3504,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   cancelPending(announce = true): void {
     if (!this.pending()) return;
+    const restoreFocus = announce && this.host.nativeElement.contains(document.activeElement);
+    const trigger = this.pendingTrigger;
+    this.pendingTrigger = null;
     this.pending.set(null);
     this.pendingAnchor.set(null);
     this.pendingInInspector.set(false);
     this.pendingError.set('');
+    if (restoreFocus && trigger?.isConnected) {
+      // `preventScroll`: focusing a card inside the clipped map would scroll it and shift the view.
+      afterNextRender(() => trigger.isConnected && trigger.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
+    }
     if (announce) this.announce('graphEditor.announce.pendingCancelled');
   }
 
@@ -4488,30 +3603,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   });
 
-  /**
-   * Whether the prerequisite of a selected REQUIRES relation is still in its target's draft. When
-   * not, the view shows the pending removal with «Deshacer»; the arrow stays until the rule is
-   * saved.
-   */
-  readonly requiresInDraft = computed(() => {
-    const relation = this.selectedRelation();
-    if (relation?.kind !== 'requires') return false;
-    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
-    return !!draft && draftLeafIds(draft).includes(relation.sourceId);
-  });
-
-  /** Name of the selected relation's target node. The current template does not bind it. */
-  readonly requiresTargetName = computed(() => {
-    const relation = this.selectedRelation();
-    return relation ? this.nameOf(relation.targetId) : '';
-  });
-
-  /** Name of the selected relation's source node. The current template does not bind it. */
-  readonly requiresSourceName = computed(() => {
-    const relation = this.selectedRelation();
-    return relation ? this.nameOf(relation.sourceId) : '';
-  });
-
   /** Whether the relation is the one in the relation view: a connection row's pressed state. */
   isSelectedRelation(relation: EditorRelation): boolean {
     return this.selectedRelationKey() === relation.key;
@@ -4564,15 +3655,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       () => {
         this.announce('graphEditor.edge.saved');
       },
-      () => {
-        this.failEdge('graphEditor.edge.saveFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.saveFailed', err);
       },
     );
   }
 
   /**
    * «Eliminar relación» on an informational relation: asks first, since it is saved at once. A
-   * REQUIRES relation goes through `removeRequiresFromDraft` instead.
+   * REQUIRES relations are changed through the rule editor instead.
    */
   requestRemoveRelation(): void {
     if (this.selectedRelation()?.kind === 'info') this.confirmRemoveRelation.set(true);
@@ -4598,99 +3689,30 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         // moves focus nowhere.
         this.focusAfterRender('#graph-relations-heading');
       },
-      () => {
-        this.failEdge('graphEditor.edge.removeFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.removeFailed', err);
       },
     );
   }
 
-  /** «Editar regla» of a REQUIRES relation: the target owns the prerequisite, so its rule opens. */
+  /** Open the rule editor belonging to the dependent endpoint. */
   editRequiresRule(): void {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'requires') return;
-    this.openRuleOf(relation.targetId);
-  }
-
-  /**
-   * «Eliminar relación» on a REQUIRES relation: takes the prerequisite out of the target's draft
-   * only, keeping the draft from before in `beforeRemoval` for «Deshacer». Nothing is saved here:
-   * the view stays on the relation as pending removal, and the arrow goes once the teacher saves
-   * the target's rule with «Guardar».
-   */
-  removeRequiresFromDraft(): void {
-    const relation = this.selectedRelation();
-    if (relation?.kind !== 'requires') return;
-    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
-    if (!draft || !draftLeafIds(draft).includes(relation.sourceId)) return;
-    this.beforeRemoval.set({ key: relation.key, draft });
-    this.commit(removeDraftLeaf(draft, relation.sourceId), relation.targetId);
-    // Removing the last requirement leaves an open draft: the target keeps «Con requisitos»
-    // instead of falling back to «Automático» while the removal is still pending.
-    if (relation.targetId === this.selectedId()) this.unlockIntent.set('rules');
-    this.announce('graphEditor.edge.pendingTitle');
-  }
-
-  /**
-   * The rule's draft right before «Eliminar relación», so «Deshacer» puts it back exactly. Keyed by
-   * relation and only one deep: the last removal is the one that can be restored exactly.
-   */
-  private readonly beforeRemoval = this.session.beforeRemoval;
-
-  /**
-   * «Deshacer»: the prerequisite goes back into its rule's draft, so nothing is removed. With the
-   * snapshot of this relation the exact draft from before returns, subgroup included, dropping
-   * later edits to that rule. Without one the prerequisite is added to the root again, if the
-   * policy still allows it; a refusal is announced and changes nothing. Never calls the store.
-   */
-  undoRemoveRequires(): void {
-    const relation = this.selectedRelation();
-    if (relation?.kind !== 'requires') return;
-    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
-    // Already back in the rule: nothing to undo.
-    if (!draft || draftLeafIds(draft).includes(relation.sourceId)) return;
-    const before = this.beforeRemoval();
-    this.beforeRemoval.set(null);
-    if (before?.key === relation.key) {
-      this.commit(before.draft, relation.targetId);
-      this.announce('graphEditor.edge.undone');
+    if (relation.targetKind === 'section') {
+      this.openSectionRules(relation.targetId);
       return;
     }
-    // No snapshot for this relation (removed from the rule tab, or another removal since).
-    const verdict = this.policy()(
-      { kind: 'node', id: relation.targetId },
-      { kind: 'node', id: relation.sourceId },
-    );
-    const result = applyCandidateBatch(
-      draft,
-      [relation.sourceId],
-      ROOT_GROUP,
-      'active',
-      () => verdict,
-    );
-    if (!result.ok) {
-      this.liveAlert.set(this.reasonText(verdict.reasons));
-      return;
-    }
-    this.commit(result.draft, relation.targetId);
-    this.announce('graphEditor.edge.undone');
-  }
-
-  /**
-   * Opens a node's «Desbloqueo» from the relation view: selects it, closes the relation view and
-   * the popover, and focuses the panel heading.
-   */
-  private openRuleOf(ownerId: string): void {
-    this.selectedId.set(ownerId);
+    this.openRules('node', relation.targetId);
     this.selectedRelationKey.set(null);
-    this.tab.set('rule');
-    this.closePicker();
-    this.pickerOpen.set(false);
-    this.focusAfterRender('#graph-panel-title');
   }
 
-  /** Shows a failed save or removal of a relation under its fields and in the alert region. */
-  private failEdge(key: string): void {
-    const message = this.i18n.t(key);
+  /**
+   * Shows a failed save or removal of a relation under its fields and in the alert region, with
+   * the reason the store resolves from the error (the store adds no toast for these saves).
+   */
+  private failEdge(key: string, err: unknown): void {
+    const message = this.store.failureMessage(err, this.i18n.t(key));
     this.edgeError.set(message);
     this.liveAlert.set(message);
   }

@@ -20,6 +20,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
@@ -30,6 +31,7 @@ interface WorldsInternals {
   hoveredId: WritableSignal<string | null>;
   hoverPos: WritableSignal<{ x: number; y: number }>;
   complete(sectionId: string): boolean;
+  visitedOf(sectionId: string): number;
   lockMessage(sectionId: string): string | null;
   chosenId: WritableSignal<string | null>;
   pageIndex: WritableSignal<number>;
@@ -127,6 +129,8 @@ describe('WorldsComponent (island map)', () => {
         { provide: RoadmapDataPort, useClass: port },
         { provide: Archipelago3dService, useValue: mock3d },
         { provide: CoursesService, useValue: { getCohortById: cohort } },
+        // The descriptions of the units live in Courses; none of these tests needs them.
+        { provide: SectionsService, useValue: { getAllActiveSections: () => of([]) } },
         { provide: CohortContextFacade, useValue: { cohort: signal(cachedCohort) } },
         {
           provide: ActivatedRoute,
@@ -172,9 +176,26 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('keeps the ranking shortcut for students and drops it for a professor', async () => {
+    const student = await create();
+    const studentRoot = student.nativeElement as HTMLElement;
+    expect(studentRoot.querySelector('.worlds-hud-right a.worlds-action')).not.toBeNull();
+    expect(studentRoot.hasAttribute('data-worlds-header')).toBe(true);
+    TestBed.resetTestingModule();
+
+    const professor = await create({ role: 'teacher' });
+    const professorRoot = professor.nativeElement as HTMLElement;
+    expect(professorRoot.querySelector('.worlds-hud-right a.worlds-action')).toBeNull();
+    expect(professorRoot.hasAttribute('data-worlds-header')).toBe(true);
+  });
+
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
+    const rankingLink = root.querySelector<HTMLAnchorElement>('.worlds-hud-right a.worlds-action');
+    expect(rankingLink).not.toBeNull();
+    expect(rankingLink?.getAttribute('aria-label')).toBe('Ranking');
+    expect(rankingLink?.querySelector('svg')).not.toBeNull();
     const button = root.querySelector<HTMLButtonElement>(
       '.worlds-hud-right button[aria-label="Menú"]',
     );
@@ -191,12 +212,13 @@ describe('WorldsComponent (island map)', () => {
     expect(root.querySelector('app-world-settings [role=dialog]')).toBeNull();
   });
 
-  it('pins the dark tokens on its own container, never on the document', async () => {
+  it('inherits the selected theme without forcing conflicting dark tokens', async () => {
     const before = document.documentElement.dataset['theme'];
     const fixture = await create();
     const root = fixture.debugElement.query(By.css('.worlds')).nativeElement as HTMLElement;
 
-    expect(root.dataset['theme']).toBe('dark');
+    expect(root.dataset['theme']).toBeUndefined();
+    expect(root.classList.contains('rm-dark')).toBe(false);
     expect(document.documentElement.dataset['theme']).toBe(before);
   });
 
@@ -399,6 +421,38 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.updateSections.mock.calls[0][0]).not.toEqual(initial);
   });
 
+  it('reconciles the latest canvas size after initialization and follows later resizes', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const canvas = fixture.debugElement.query(By.css('canvas')).nativeElement as HTMLCanvasElement;
+    let width = 1200;
+    let height = 800;
+    vi.spyOn(canvas, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(canvas, 'clientHeight', 'get').mockImplementation(() => height);
+    window.dispatchEvent(new Event('resize'));
+    width = 800;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).not.toHaveBeenCalled();
+
+    width = 900;
+    height = 700;
+    finishInitialization();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(mock3d.resize).toHaveBeenCalledTimes(1);
+    expect(mock3d.resize).toHaveBeenLastCalledWith(900, 700);
+
+    width = 640;
+    height = 480;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).toHaveBeenLastCalledWith(640, 480);
+  });
+
   it('stops music and ignores initialization finishing after the page is destroyed', async () => {
     let finishInitialization!: () => void;
     mock3d.init.mockReturnValueOnce(
@@ -414,12 +468,14 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.destroy).toHaveBeenCalled();
     mock3d.setSelectedSection.mockClear();
     mock3d.updateSections.mockClear();
+    mock3d.resize.mockClear();
 
     finishInitialization();
     await Promise.resolve();
 
     expect(mock3d.setSelectedSection).not.toHaveBeenCalled();
     expect(mock3d.updateSections).not.toHaveBeenCalled();
+    expect(mock3d.resize).not.toHaveBeenCalled();
   });
 
   it('draws the islands of a course created in the node model (not in the legacy model)', async () => {
@@ -558,10 +614,10 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit page loading, while the course is on its way', async () => {
+    it('says it is loading, with the shared 3D loader, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-page-loading'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('app-avatar-run-loader'))).toBeTruthy();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });
@@ -570,6 +626,14 @@ describe('WorldsComponent (island map)', () => {
       const fixture = await create({ port: portAnswering(throwError(() => ({ status: 404 }))) });
 
       expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
+    });
+
+    it('shows the not-found state for a malformed course id (400)', async () => {
+      const fixture = await create({ port: portAnswering(throwError(() => ({ status: 400 }))) });
+
+      expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
       expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
     });
 
@@ -641,8 +705,6 @@ describe('WorldsComponent (island map)', () => {
     const tooltip = (fixture.nativeElement as HTMLElement).querySelector('.hover-card');
     expect(tooltip).toBeTruthy();
     expect(tooltip?.textContent).toContain(sectionSeed.name);
-    expect(tooltip?.textContent).toContain('torres');
-    expect(tooltip?.textContent).toContain('Clic para navegar hacia la isla');
   });
 
   it('updates the sections live when receiving the course_updated event', async () => {
@@ -662,13 +724,30 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
+    const completed = (ids: string[]): void => {
+      Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(ids) });
+    };
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    completed(chests);
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    completed([...chests, ...towers]);
     expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('counts only the readings the backend has, not marks this browser kept', async () => {
+    const fixture = await create();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    expect(chests.length).toBeGreaterThan(0);
+    // A chest marked read before its POST answered (older versions) is not a reading.
+    localStorage.setItem(`educa.visited.${COURSE_SEED_ID}`, JSON.stringify({ v: chests }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(towers) });
+
+    expect(comp.visitedOf(section.id)).toBe(0);
+    expect(comp.complete(section.id)).toBe(false);
   });
 
   it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
@@ -713,12 +792,14 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
-
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers]),
+    });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers, 'zone-challenge']),
+    });
     expect(comp.complete(section.id)).toBe(true);
   });
 
@@ -740,13 +821,12 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const section = comp.store.sections()[0];
     const chests = section.activities.map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
     expect(chests.length).toBeGreaterThan(0);
 
-    localStorage.setItem(key, JSON.stringify({ v: [], p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set<string>() });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(chests) });
     expect(comp.complete(section.id)).toBe(true);
   });
 

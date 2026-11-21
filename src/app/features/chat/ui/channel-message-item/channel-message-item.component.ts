@@ -13,6 +13,7 @@ import {
 
 import { GenericBadge, GenericButtonStyle, GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -36,6 +37,9 @@ import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.componen
 import { ChatBroadcastIconComponent } from '../chat-broadcast-icon/chat-broadcast-icon.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
+
+/** A tap on any of these uses that control: it does not ask for the time of the message. */
+const BUBBLE_CONTROLS = 'a, button, input, select, textarea, audio, [role="button"]';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -137,7 +141,11 @@ export interface CourseChannelMessage {
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
       [class.message--poll]="message().kind === 'POLL'"
+      [class.message--emoji-only]="emojiOnly()"
+      [class.message--time-shown]="timeShown()"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
+      (click)="toggleTime($event)"
+      (keydown.enter)="toggleTime($event)"
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
@@ -254,7 +262,7 @@ export interface CourseChannelMessage {
           </p>
         }
         @if (message().agent && (message().citations?.length ?? 0) > 0) {
-          <app-agent-sources [citations]="message().citations ?? []" />
+          <app-agent-sources [citations]="message().citations ?? []" [collapsibleExcerpts]="true" />
         }
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
@@ -311,6 +319,9 @@ export interface CourseChannelMessage {
         </div>
       }
     </article>
+    @if (sentTime(); as time) {
+      <time class="message__time" [attr.datetime]="message().createdAt">{{ time }}</time>
+    }
     @if (isReviewed()) {
       <span
         class="message__reviewed"
@@ -370,15 +381,15 @@ export interface CourseChannelMessage {
     .message--me {
       border: 0;
       border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
-      background: #b9e4f7;
-      box-shadow: 0 8px 18px rgb(90 170 210 / 28%);
+      background: #d7e4eb;
+      box-shadow: 0 3px 8px rgb(90 120 140 / 14%);
       color: #111;
     }
 
     .message:not(.message--me) {
-      background: #e6e8ec;
+      background: #e6eaee;
       color: #111;
-      border: 1px solid #d5d8de;
+      border: 1px solid #d6dde4;
     }
 
     .message--professor:not(.message--me) {
@@ -488,6 +499,38 @@ export interface CourseChannelMessage {
       border-top: 1px solid var(--border-subtle);
     }
 
+    /* Beside the bubble, with its room always kept: showing it never moves the conversation. */
+    .message__time {
+      flex: none;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+
+    :host:has(.message--me) .message__time {
+      order: -1;
+    }
+
+    .message:focus-visible ~ .message__time,
+    .message:has(:focus-visible) ~ .message__time {
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      .message:hover ~ .message__time {
+        opacity: 1;
+      }
+    }
+
+    /* No hover on touch screens: a tap on the bubble shows it and a second one hides it. */
+    @media (hover: none) {
+      .message--time-shown ~ .message__time {
+        opacity: 1;
+      }
+    }
+
     .message:hover .message__actions,
     .message:focus-within .message__actions,
     .message__actions:has([aria-expanded='true']) {
@@ -510,7 +553,7 @@ export interface CourseChannelMessage {
     .message__name,
     .message__meta .trigger {
       color: #111 !important;
-      font-size: 0.9rem;
+      font-size: var(--fs-body-sm);
       font-weight: 800;
       letter-spacing: 0.01em;
     }
@@ -586,12 +629,18 @@ export interface CourseChannelMessage {
       overflow-wrap: break-word;
       word-break: normal;
       hyphens: none;
-      line-height: 1.4;
+      font-size: var(--fs-title-2);
+      line-height: 1.45;
     }
 
     /* Only the plain-text spans keep their line breaks: the template's own spaces stay collapsed. */
     .message__text > span {
       white-space: pre-wrap;
+    }
+
+    .message--emoji-only .message__text {
+      font-size: var(--fs-display, 3.5rem);
+      line-height: 1.15;
     }
 
     .message--blocked .message__text {
@@ -617,14 +666,14 @@ export interface CourseChannelMessage {
     }
 
     .message__status {
-      font-size: 0.75rem;
+      font-size: var(--fs-caption);
       opacity: 0.8;
     }
 
     .message__seen {
       align-self: flex-end;
       color: #53bdeb;
-      font-size: 0.68rem;
+      font-size: var(--fs-micro);
       font-weight: 600;
       letter-spacing: 0.02em;
     }
@@ -691,8 +740,8 @@ export interface CourseChannelMessage {
     }
 
     :host(.message-compact) .message__text {
-      font-size: var(--fs-ui);
-      line-height: 1.35;
+      font-size: var(--fs-lead);
+      line-height: 1.4;
     }
 
     /* Agent bubble: distinct indigo tint, stronger border, no rounded bottom-left (comes from AI). */
@@ -754,6 +803,8 @@ export class ChannelMessageItemComponent {
   readonly institutional = input(false);
   /** Report of someone else's message to LLM moderation and teaching staff (HU 5/3). */
   readonly report = output<void>();
+  /** Whether the room accepts reports; only course groups do, 1:1 rooms hide the action. */
+  readonly reportable = input(true);
   /** The person picked "Responder". The reply itself is built by a later feature. */
   readonly reply = output<void>();
   /** Whether the room lets its members pin messages (course channels only). */
@@ -768,6 +819,7 @@ export class ChannelMessageItemComponent {
   readonly loadAudio = output<void>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -825,15 +877,30 @@ export class ChannelMessageItemComponent {
   /** A delivered message from someone else that the server stored can be reported, unless already reported. */
   readonly canReport = computed(
     () =>
+      this.reportable() &&
       !this.message().agent &&
       !this.message().reported &&
-      this.message().review !== 'cleared' &&
+      this.message().review === undefined &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
 
   /** Only a delivered, non-reported message has actions. */
+  /** When the message was sent, in the regional format; empty without a readable date. */
+  protected readonly sentTime = computed(() => {
+    const createdAt = this.message().createdAt;
+    return createdAt && this.regional.dayKey(createdAt) ? this.regional.time(createdAt) : '';
+  });
+
+  /** The person tapped the bubble to read its time, since a touch screen has no hover. */
+  protected readonly timeShown = signal(false);
+
+  protected toggleTime(event: Event): void {
+    if (event.target instanceof Element && event.target.closest(BUBBLE_CONTROLS)) return;
+    this.timeShown.update(shown => !shown);
+  }
+
   protected readonly hasMenu = computed(
     () => this.message().status === 'DELIVERED' && !this.isUnderReview(),
   );
@@ -926,6 +993,17 @@ export class ChannelMessageItemComponent {
       segment.mention ? [segment] : linkSegments(segment.text),
     ),
   );
+
+  /** A text-only message made of emoji: shown larger. */
+  readonly emojiOnly = computed(() => {
+    const text = this.cleanText().trim();
+    if (!text || this.message().kind === 'POLL' || this.message().kind === 'AUDIO') return false;
+    const hasEmoji = /\p{Extended_Pictographic}/u.test(text);
+    return (
+      hasEmoji &&
+      /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\uFE0F|\u200D|\s)+$/u.test(text)
+    );
+  });
 
   /** Role announced to assistive tech. The visible heading stays the person's name. */
   readonly roleLabelKey = computed(() => chatRoleLabelKey(this.message().authorRole));

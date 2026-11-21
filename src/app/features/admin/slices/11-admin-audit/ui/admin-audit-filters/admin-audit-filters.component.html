@@ -9,7 +9,16 @@
       (valueChange)="search.set($event)"
     />
 
-    <!-- 2. Entity / Theme Select: only when there is more than one theme to choose -->
+    <!-- 2. Course Filter -->
+    <app-course-picker
+      [label]="'admin.backoffice.audit.filters.course' | t"
+      [allowAll]="true"
+      [allLabel]="'admin.backoffice.audit.filters.allCourses' | t"
+      [value]="courseId()"
+      (valueChange)="courseId.set($event)"
+    />
+
+    <!-- 3. Entity / Theme Select: only when there is more than one theme to choose -->
     @if (showsEntity) {
       <generic-select
         [label]="'admin.backoffice.audit.filters.entity' | t"
@@ -19,7 +28,7 @@
       />
     }
 
-    <!-- 3. Event Type Multi-Select Dropdown -->
+    <!-- 4. Event Type Multi-Select Dropdown -->
     <div class="field-container event-field tpi-field">
       <span id="eventTypeLabel">
         {{ 'admin.backoffice.audit.filters.eventType' | t }}
@@ -91,15 +100,27 @@
       }
     </div>
 
-    <!-- 3. Period Select -->
-    <generic-select
-      [label]="'admin.backoffice.audit.filters.period' | t"
-      [options]="periodOptions()"
-      [value]="period()"
-      (valueChange)="setPeriod($event)"
+    <!-- 5. Resource Type Multi-Select Dropdown -->
+    <app-multi-select-dropdown
+      class="entity-type-filter"
+      [showNames]="true"
+      [label]="'admin.backoffice.audit.filters.entityType' | t"
+      [emptyLabel]="'admin.backoffice.audit.filters.allEntityTypes' | t"
+      [options]="entityTypeOptions()"
+      [selected]="selectedEntityTypes()"
+      (selectionChange)="selectedEntityTypes.set($event)"
     />
 
-    <!-- 4. Action Buttons -->
+    <!-- 6. Period: one choice, drawn like the event type dropdown beside it -->
+    <app-multi-select-dropdown
+      [single]="true"
+      [label]="'admin.backoffice.audit.filters.period' | t"
+      [options]="periodOptions()"
+      [selected]="[period()]"
+      (selectionChange)="setPeriod($event[0] ?? defaultPeriod)"
+    />
+
+    <!-- 7. Action Buttons -->
     <div class="toolbar-actions">
       @if (hasFilters()) {
         <generic-button variant="ghost" size="md" (click)="clear()">
@@ -149,7 +170,9 @@
         />
       </div>
       @if (rangeError()) {
-        <span id="customRangeError" class="range-error" role="alert">{{ rangeError() | t }}</span>
+        <span id="customRangeError" class="range-error" role="alert">
+          {{ rangeError() | t: rangeErrorParams() }}
+        </span>
       }
     </div>
   }

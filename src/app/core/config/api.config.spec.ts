@@ -11,6 +11,9 @@ describe('Organization Git integration API path', () => {
 
   it('reads the git-link switch from the organization route of Users, not from the platform-wide one', () => {
     expect(API.myOrganizationGitLinkSettings).toBe('/api/users/me/organization/settings/git-link');
+    expect(API.myOrganizationTrustedDevicesSettings).toBe(
+      '/api/users/me/organization/settings/trusted-devices',
+    );
     expect(Object.values(API)).not.toContain('/api/users/admin/settings/git-link');
   });
 
@@ -68,5 +71,28 @@ describe('Market chest API paths', () => {
     expect(API.marketStudentChestPurchase(courseId, chestId)).toBe(
       `/api/market/courses/${encodedCourse}/catalog/chests/${chestId}/orders`,
     );
+  });
+});
+
+describe('Market auction API paths', () => {
+  it('reads one auction and its ranking under the auction of the course', () => {
+    expect(API.marketAuctionDetail('c-1', 'a-1')).toBe(
+      '/api/market/courses/c-1/auctions/a-1/detail',
+    );
+    expect(API.marketAuctionRanking('c-1', 'a-1')).toBe(
+      '/api/market/courses/c-1/auctions/a-1/ranking',
+    );
+  });
+
+  it('encodes the course and the auction as one path segment each', () => {
+    expect(API.marketAuctionRanking('c/1', 'a 1')).toBe(
+      '/api/market/courses/c%2F1/auctions/a%201/ranking',
+    );
+  });
+});
+
+describe('Help step image API path', () => {
+  it('encodes the image id as a single segment', () => {
+    expect(API.helpStepImage('a/b')).toBe('/api/llm/v1/help/step-images/a%2Fb/content');
   });
 });

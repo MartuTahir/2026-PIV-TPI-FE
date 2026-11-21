@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
@@ -34,16 +36,30 @@ describe('AuctionCardComponent', () => {
   async function render(auction: Partial<AuctionListItem> = {}): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [AuctionCardComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AuctionCardComponent);
     fixture.componentRef.setInput(
       'auction',
-      toAuctionCardView(TestBed.inject(I18nPort), { ...AUCTION, ...auction }),
+      toAuctionCardView(TestBed.inject(I18nPort), TestBed.inject(RegionalFormatService), {
+        ...AUCTION,
+        ...auction,
+      }),
     );
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('renders lot description when present', async () => {
+    const root = await render({
+      lot: {
+        itemType: 'SHIELD',
+        name: 'Escudo del final',
+        description: 'Absorbe fallos en el examen final',
+      },
+    });
+    expect(root.querySelector('.lot-desc')?.textContent).toBe('Absorbe fallos en el examen final');
+  });
 
   it('draws compact chips, like the other market cards', async () => {
     await render();
@@ -70,7 +86,10 @@ describe('AuctionCardComponent', () => {
     const root = await render({ status: 'CLOSED' });
     expect(root.querySelector('.auction-card')?.classList).toContain('is-inactive');
 
-    fixture.componentRef.setInput('auction', toAuctionCardView(TestBed.inject(I18nPort), AUCTION));
+    fixture.componentRef.setInput(
+      'auction',
+      toAuctionCardView(TestBed.inject(I18nPort), TestBed.inject(RegionalFormatService), AUCTION),
+    );
     fixture.detectChanges();
     expect(root.querySelector('.auction-card')?.classList).not.toContain('is-inactive');
   });
@@ -94,5 +113,34 @@ describe('AuctionCardComponent', () => {
 
     expect(rulesFigure.querySelector('.muted')?.textContent?.trim()).toBe('Sin base');
     expect(rulesFigure.querySelector('.rules-increment')).toBeNull();
+  });
+
+  it('adds the re-bid after withdrawal rule to the rules figure of a blind auction', async () => {
+    const root = await render({ mode: 'BLIND', allowRebidAfterWithdrawal: true });
+    const rulesFigure = root.querySelectorAll('.figures .figure')[1];
+
+    expect(rulesFigure.querySelector('.rules-rebid')?.textContent?.trim()).toBe(
+      'Se puede volver a ofertar tras retirar',
+    );
+  });
+
+  it('leaves the re-bid rule out of a visible auction', async () => {
+    const root = await render({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true });
+
+    expect(root.querySelector('.rules-rebid')).toBeNull();
+  });
+
+  it('tints its best bid and its status only for changes of its own auction', async () => {
+    const root = await render();
+    fixture.componentRef.setInput('flash', new Set(['other:bid', 'a1:status']));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.figure')?.getAttribute('data-flash')).toBeNull();
+
+    fixture.componentRef.setInput('flash', new Set(['a1:bid']));
+    fixture.detectChanges();
+    expect(root.querySelector('.figure')?.getAttribute('data-flash')).toBe('true');
+    expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBeNull();
   });
 });

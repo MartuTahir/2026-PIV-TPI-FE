@@ -1,14 +1,33 @@
-# Navigation: breadcrumb, tabs and back links
+# Navigation: destinations, breadcrumb, tabs and back links
 
 How a screen tells the user where they are and how to get out of it. Applies to every feature; checked in part by `npm run lint:all` (`scripts/check-back-links.mjs`).
 
 ## One job each
 
-| Element                  | Job                                                             | Where it comes from                             |
-| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------- |
-| **Breadcrumb** (top bar) | Where am I, and go up the hierarchy. Always present.            | `BreadcrumbService` (`core/layout/breadcrumb/`) |
-| **Page header**          | Where am I, back link, title (`h1`) and actions in one header.  | `<app-page>` (`core/layout/page/`)              |
-| **Tabs**                 | Move between siblings of one section. Hidden on detail screens. | `<app-route-tabs>` / `generic-tabs`             |
+| Element         | Job                                                                     | Where it comes from                              |
+| --------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| **Rail**        | Move between the sections of a role that has many. Admin and manager.   | `NAVIGATION_BY_ROLE` (`core/layout/navigation/`) |
+| **Breadcrumb**  | Where am I, and go up the hierarchy. On its own line under the top bar. | `BreadcrumbService` (`core/layout/breadcrumb/`)  |
+| **Page header** | Where am I, back link, title and actions in one header.                 | `<app-page>` (`core/layout/page/`)               |
+| **Tabs**        | Move between siblings of one section. Hidden on detail screens.         | `<generic-nav-tabs>` / `generic-tabs`            |
+
+## Where each destination lives
+
+What belongs to one course lives inside that course, not in the global navigation.
+
+| Role                  | Global navigation           | Course tabs                                                                                   | Course menu ("Administrar curso")                     |
+| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Student**           | No rail: home and courses   | General, Mi progreso, Ranking, Mercado, Inventario, Comunidad                                 | None                                                  |
+| **Professor**         | No rail: home and courses   | General, Resumen, Participantes, Asistencias, Calificaciones, Ranking, Comunidad, Mercado, IA | Configuración, Grupos, Parámetros, Banco de preguntas |
+| **Admin and manager** | Rail with Backoffice groups | The professor's, minus the tabs their permission pack does not grant                          | Same, plus Asignar profesores for the manager         |
+
+- **Inventario** is its own course tab, separate from Mercado, and holds the wallet, the equipment and the movements.
+- **Mi progreso** groups the student's attempts, attendance and wellbeing.
+- The rail hides by itself once a role has only the home and the courses, so moving a destination into the course is what removes it.
+- The submissions to review have no tab: they open from Calificaciones. The old `integrity` URL redirects to them.
+- The permission pack is the organization's: `hiddenTabs` in `cohort-layout-page` removes the tabs it does not grant, so no tab opens on a 403.
+
+This is the target. The Ranking and Inventario tabs, Mi progreso and the removal of the rail land with #2011; until then `develop` keeps the previous place. The PR that moves a destination also redirects its old URLs.
 
 ## When a back link exists
 
@@ -20,7 +39,9 @@ Classify every back link before adding or keeping it:
 
 ## How to write the ones that stay
 
-Every screen starts with `<app-page>` (`core/layout/page/`): the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+Use `<app-page>` (`core/layout/page/`) where a screen needs a way back: detail and inner screens, in any area. It gives the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+
+It is optional on a section's main screens, which the rail, the tabs and the breadcrumb already cover: do not migrate a screen only to adopt it.
 
 Exception: a screen drawn inside the course layout (the community under `/courses/:id/community/...`) does not own the `h1`: the course header does. Its `<app-page>` takes `[titleLevel]="2"`, so the page title is an `h2` and the screen has exactly one `h1`. Any other screen keeps the default `h1`.
 
@@ -49,7 +70,7 @@ Pass `backLink` (+ `backQueryParams`) only when the way back needs state the cru
 
 `<app-back-link>` (`shared/ui/back-link`) is used exclusively inside `<app-page>`: do not use `<app-back-link>` directly in screens (`scripts/check-back-links.mjs` enforces this). Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows.
 
-Tabs that change the URL use `<app-route-tabs>` (`core/layout/route-tabs/`). It renders `<generic-nav-tabs>` with in-app `routerLink` tabs and renders nothing when there are fewer than two tabs. Detail screens have no tabs: they have the back link.
+Tabs that change the URL use the kit `<generic-nav-tabs>` with `link` (and `queryParams`) on each item: it renders in-app `routerLink` tabs and marks the tab of the current URL (the longest match wins, so a parent tab never shadows its children). Pass `activeId` only when the current tab is not the URL match. Draw it only with two tabs or more: wrap it in `@if (tabs().length > 1)`. Detail screens have no tabs: they have the back link.
 
 Leaving a flow (cancel, exit, previous step) is **not** a back link: it is an action button, worded as the action ("Cancelar", "Salir", the step name).
 

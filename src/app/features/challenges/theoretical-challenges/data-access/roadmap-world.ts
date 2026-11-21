@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, map, of } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -81,34 +81,39 @@ export class ChallengeWorldService {
     return defer(() => {
       this.current.set(DEFAULT_WORLD);
       if (!challengeId) return of(null);
-      return this.http
-        .get<ApiResponse<ChallengeWorldResponse>>(challengeWorldEndpoint(challengeId))
-        .pipe(
-          map(({ data: response }) => {
-            // Roadmap names its biomes in capitals; a stray space or case must not lose the scene.
-            const world = response.world?.trim().toUpperCase();
-            if (isRoadmapWorld(world)) {
-              this.current.set(world);
-            } else {
-              this.logger.warn(
-                'Roadmap sent a world the arcade has no art for: drawing the meadow',
-                {
-                  challengeId,
-                  world: response.world,
-                },
-              );
-            }
-            // The course is known even when its biome is not: the student's pet lives there.
-            return response.courseId ?? null;
-          }),
-          catchError((error: unknown) => {
-            this.logger.warn('Roadmap has no world for the challenge: drawing the meadow', {
-              challengeId,
-              status: (error as { status?: number } | null)?.status,
-            });
-            return of(null);
-          }),
-        );
+      return (
+        this.http
+          // A failure draws the meadow (catchError below): no toast.
+          .get<ApiResponse<ChallengeWorldResponse>>(challengeWorldEndpoint(challengeId), {
+            context: skipErrorToast(),
+          })
+          .pipe(
+            map(({ data: response }) => {
+              // Roadmap names its biomes in capitals; a stray space or case must not lose the scene.
+              const world = response.world?.trim().toUpperCase();
+              if (isRoadmapWorld(world)) {
+                this.current.set(world);
+              } else {
+                this.logger.warn(
+                  'Roadmap sent a world the arcade has no art for: drawing the meadow',
+                  {
+                    challengeId,
+                    world: response.world,
+                  },
+                );
+              }
+              // The course is known even when its biome is not: the student's pet lives there.
+              return response.courseId ?? null;
+            }),
+            catchError((error: unknown) => {
+              this.logger.warn('Roadmap has no world for the challenge: drawing the meadow', {
+                challengeId,
+                status: (error as { status?: number } | null)?.status,
+              });
+              return of(null);
+            }),
+          )
+      );
     });
   }
 

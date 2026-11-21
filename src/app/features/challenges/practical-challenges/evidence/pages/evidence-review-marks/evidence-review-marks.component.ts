@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
@@ -31,6 +32,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -65,6 +67,7 @@ import {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -364,7 +367,7 @@ import {
                       variant="ghost"
                       size="sm"
                       [disabled]="submitting()"
-                      (click)="move(mark, 'DISMISSED')"
+                      (click)="discardMark.set(mark)"
                     >
                       {{ 'evidencePanel.review.marks.discard' | t }}
                     </generic-button>
@@ -376,6 +379,17 @@ import {
         </ul>
       }
     </section>
+
+    <generic-confirm-modal
+      [open]="discardMark() !== null"
+      [title]="'evidencePanel.review.marks.discardConfirm.title' | t"
+      [message]="'evidencePanel.review.marks.discardConfirm.body' | t"
+      [confirmLabel]="'evidencePanel.review.marks.discardConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardMark.set(null)"
+    />
   `,
   styles: `
     :host {
@@ -441,6 +455,7 @@ import {
     }
     .marks__submit {
       justify-content: flex-end;
+      margin-block-end: var(--space-4);
     }
     .marks__picker {
       display: grid;
@@ -576,6 +591,7 @@ import {
 export class EvidenceReviewMarksComponent {
   protected readonly help = EVIDENCE_HELP_TOPICS;
   protected readonly fieldHelp = EVIDENCE_REVIEW_FIELD_HELP;
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly destroyRef = inject(DestroyRef);
@@ -660,6 +676,8 @@ export class EvidenceReviewMarksComponent {
     return [];
   });
   readonly submitting = signal(false);
+  /** The mark waiting for its discard confirmation, or null. */
+  readonly discardMark = signal<ReviewMark | null>(null);
   readonly failed = signal(false);
   /** Set by the first press of "Mark and affirm": from then on the fields say what is missing. */
   readonly attempted = linkedSignal(() => {
@@ -837,6 +855,12 @@ export class EvidenceReviewMarksComponent {
     return state === 'OPEN' || state === 'APPEALED';
   }
 
+  confirmDiscard(): void {
+    const mark = this.discardMark();
+    this.discardMark.set(null);
+    if (mark) this.move(mark, 'DISMISSED');
+  }
+
   canDiscard(state: string): boolean {
     return state !== 'DISMISSED';
   }
@@ -873,6 +897,6 @@ export class EvidenceReviewMarksComponent {
   }
 
   timestamp(value: string | null): string {
-    return value ? formatEvidenceTimestamp(value, this.i18n.locale()) : '';
+    return value ? formatEvidenceTimestamp(value, this.regionalFormat) : '';
   }
 }

@@ -1,10 +1,15 @@
-import { untracked } from '@angular/core';
+import { DebugElement, getDebugNode, untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+
+import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import {
   HttpGenericService,
   type RequestOptions,
@@ -21,10 +26,12 @@ import type {
   UserNotification,
   UserNotificationsPage,
 } from '../../data-access/models/notification.model';
+import { EMPTY_NOTIFICATION_FILTERS } from '../../data-access/notification-filters';
 import {
   NOTIFICATION_EVENT_SOURCE_FACTORY,
   NotificationsService,
 } from '../../data-access/services/notifications.service';
+import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
 import { NotificationBellComponent } from './notification-bell.component';
 
 class FakeEventSource {
@@ -141,6 +148,7 @@ describe('NotificationBellComponent', () => {
       providers: [
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         {
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
           useValue: (): EventSource => new FakeEventSource() as unknown as EventSource,
@@ -215,11 +223,15 @@ describe('NotificationBellComponent', () => {
     expect(host().querySelector('generic-badge')?.textContent).toContain('99+');
   });
 
-  it('opens an empty panel', async () => {
+  it('opens an empty panel with the up-to-date message as a background, not as a notice', async () => {
     await create();
     await clickTrigger();
 
-    expect(panel().textContent).toContain('Sin notificaciones');
+    const message = panel().querySelector('.bell-caught-up');
+    expect(message?.textContent).toContain('Estás al día con tus notificaciones');
+    expect(message?.textContent).toContain('Las que ya leíste siguen en el historial.');
+    expect(message?.closest('.bell-item, .bell-list')).toBeNull();
+    expect(panel().querySelector('.bell-item')).toBeNull();
   });
 
   it('announces panel updates politely', async () => {
@@ -239,7 +251,7 @@ describe('NotificationBellComponent', () => {
     await clickTrigger();
 
     expect(panel().textContent).toContain('Nuevo desafio');
-    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10, unreadOnly: true });
     const loadMore = [...panel().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Cargar más'),
     );
@@ -344,7 +356,7 @@ describe('NotificationBellComponent', () => {
 
     expect(navigated).toEqual(['/challenges/1']);
     const service = TestBed.inject(NotificationsService);
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications()).toEqual([]);
     expect(service.isPanelOpen()).toBe(false);
   });
 
@@ -387,6 +399,76 @@ describe('NotificationBellComponent', () => {
     expect(navigated).toEqual([]);
   });
 
+  /** One of each chat notice, as the backend types them. */
+  function chatNotices(): UserNotification[] {
+    const room = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    return [
+      {
+        ...notification('message'),
+        title: 'Aviso de mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_SENT',
+        targetUrl: `/chat/${room}`,
+      },
+      {
+        ...notification('mention'),
+        title: 'Aviso de mencion',
+        category: 'CHAT',
+        notificationType: 'CHAT_MENTION',
+        targetUrl: `/chat/courses/${room}`,
+      },
+      {
+        ...notification('request'),
+        title: 'Solicitud de mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_REQUEST',
+        targetUrl: '/chat/requests',
+      },
+      {
+        ...notification('invitation'),
+        title: 'Invitacion a un grupo',
+        category: 'CHAT',
+        notificationType: 'CHAT_GROUP_INVITATION',
+        targetUrl: '/chat/invitations',
+      },
+    ];
+  }
+
+  // The topbar turns the chat panel on for students and professors only.
+  it.each(['STUDENT', 'PROFESSOR'])(
+    'shows a %s message requests and invitations, but no messages or mentions',
+    async () => {
+      http.items = [...chatNotices(), notification('other')];
+      await create();
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
+      await clickTrigger();
+
+      const text = panel().textContent ?? '';
+      expect(text).not.toContain('Aviso de mensaje');
+      expect(text).not.toContain('Aviso de mencion');
+      expect(text).toContain('Solicitud de mensaje');
+      expect(text).toContain('Invitacion a un grupo');
+      expect(text).toContain('Nuevo desafio');
+    },
+  );
+
+  it.each(['ADMIN', 'GESTOR'])(
+    'shows a %s, who has no chat panel, no chat notice at all',
+    async () => {
+      http.items = [...chatNotices(), notification('other')];
+      await create();
+      TestBed.inject(ChatPanelStateService).setAvailable(false);
+      await clickTrigger();
+
+      const text = panel().textContent ?? '';
+      expect(text).not.toContain('Aviso de mensaje');
+      expect(text).not.toContain('Aviso de mencion');
+      expect(text).not.toContain('Solicitud de mensaje');
+      expect(text).not.toContain('Invitacion a un grupo');
+      expect(text).toContain('Nuevo desafio');
+    },
+  );
+
   it('follows the target url the backend stored for a market notification', async () => {
     http.items = [marketNotification('market-1')];
     await create();
@@ -401,21 +483,76 @@ describe('NotificationBellComponent', () => {
 
     expect(navigated).toEqual(['/courses/course-101/trades/offer-123']);
     const service = TestBed.inject(NotificationsService);
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications()).toEqual([]);
     expect(service.isPanelOpen()).toBe(false);
   });
 
-  it('marks unread items with a dot and a screen-reader label, and read ones without', async () => {
-    http.items = [notification('n1'), { ...notification('n2'), isRead: true }];
+  it('lists unread notices with a dot and a screen-reader label, and never a read one', async () => {
+    http.items = [notification('n1'), { ...notification('n2'), title: 'Ya leido', isRead: true }];
     await create();
     await clickTrigger();
 
     const items = [...panel().querySelectorAll('.bell-item')];
+    expect(items.length).toBe(1);
     expect(items[0]?.classList.contains('bell-item-unread')).toBe(true);
     expect(items[0]?.querySelector('.bell-dot')).not.toBeNull();
     expect(items[0]?.textContent).toContain('No leída');
-    expect(items[1]?.querySelector('.bell-dot')).toBeNull();
-    expect(panel().textContent).not.toContain('Leída');
+    expect(panel().textContent).not.toContain('Ya leido');
+  });
+
+  it('has no "unread" checkbox: the bell only lists unread notices', async () => {
+    await create();
+    await clickTrigger();
+
+    expect(panel().querySelector('generic-checkbox')).toBeNull();
+  });
+
+  it('takes a notice out of the list when it is opened, then says you are up to date', async () => {
+    http.items = [notification('n1'), { ...notification('n2'), title: 'Segundo aviso' }];
+    await create();
+    await clickTrigger();
+
+    // The server no longer lists a notice once it is read.
+    http.items = [{ ...notification('n2'), title: 'Segundo aviso' }];
+    panel().querySelector<HTMLButtonElement>('.bell-item')?.click();
+    fixture.detectChanges();
+    expect(
+      TestBed.inject(NotificationsService)
+        .notifications()
+        .map(item => item.id),
+    ).toEqual(['n2']);
+    await clickTrigger();
+
+    expect(panel().querySelectorAll('.bell-item').length).toBe(1);
+    expect(panel().textContent).toContain('Segundo aviso');
+
+    http.items = [];
+    panel().querySelector<HTMLButtonElement>('.bell-item')?.click();
+    fixture.detectChanges();
+    await clickTrigger();
+
+    expect(panel().querySelector('.bell-item')).toBeNull();
+    expect(panel().querySelector('.bell-caught-up')?.textContent).toContain(
+      'Estás al día con tus notificaciones',
+    );
+  });
+
+  it('empties the list on "mark all as read" and shows the up-to-date message', async () => {
+    http.items = [notification('n1'), notification('n2')];
+    await create();
+    await clickTrigger();
+
+    const markAll = [...panel().querySelectorAll<HTMLButtonElement>('button')].find(button =>
+      button.textContent?.includes('Marcar todo como leído'),
+    );
+    markAll?.click();
+    fixture.detectChanges();
+
+    expect(http.posts).toContain('/api/notifications/read-all');
+    expect(panel().querySelector('.bell-item')).toBeNull();
+    expect(panel().querySelector('.bell-caught-up')?.textContent).toContain(
+      'Estás al día con tus notificaciones',
+    );
   });
 
   it('loads the categories when the panel opens and names each item by its category', async () => {
@@ -432,6 +569,49 @@ describe('NotificationBellComponent', () => {
     expect(item?.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
       'info',
     );
+  });
+
+  it.each([
+    {
+      type: 'COMMUNITY_CONTENT_MODERATED',
+      params: { action: 'UNLOCK' },
+      icon: 'chat',
+      tone: 'info',
+    },
+    { type: 'COMMUNITY_REPORT_CREATED', params: null, icon: 'chat', tone: 'danger' },
+    { type: 'COMMUNITY_REPORT_REVIEWED', params: null, icon: 'chat', tone: 'info' },
+    {
+      type: 'COMMUNITY_CHALLENGE_RESOLUTIONS_RELEASED',
+      params: null,
+      icon: 'check',
+      tone: 'success',
+    },
+    { type: undefined, params: null, icon: 'users', tone: 'info' },
+  ])('renders community notice $type with its visual', async ({ type, params, icon, tone }) => {
+    const item = {
+      ...notification('community-1'),
+      category: 'COMUNIDAD',
+      title: 'Aviso de comunidad',
+      body: 'Hay novedades en comunidad.',
+      notificationType: type,
+      params,
+    };
+    http.items = [item];
+    await create();
+    await clickTrigger();
+
+    const element = panel().querySelector('app-notification-icon');
+    if (!element) throw new Error('Notification icon was not rendered');
+    const debug = getDebugNode(element) as DebugElement | null;
+    if (!debug) throw new Error('Notification icon debug node was not found');
+    const child = debug.injector.get(NotificationIconComponent);
+    const drawing = debug.query(By.directive(GenericIcon)).componentInstance as GenericIcon;
+    expect(child.notificationType()).toBe(type);
+    expect(child.params()).toEqual(params);
+    expect(drawing.name()).toBe(icon);
+    expect(element.querySelector('.tile')?.getAttribute('data-tone')).toBe(tone);
+    expect(element.querySelector('.tile')?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel().textContent).toContain(item.title);
   });
 
   it('reloads the panel with the filters picked in it', async () => {
@@ -455,24 +635,23 @@ describe('NotificationBellComponent', () => {
     });
   });
 
-  it('says nothing matches the filters and offers to clear them', async () => {
+  it('says a category tab has nothing unread, and clears back to every unread notice', async () => {
     await create();
     await clickTrigger();
     fixture.componentInstance.applyFilters({
-      categories: [],
-      unreadOnly: true,
-      from: null,
-      to: null,
-      q: '',
+      ...EMPTY_NOTIFICATION_FILTERS,
+      categories: ['MARKET'],
     });
     fixture.detectChanges();
 
-    expect(panel().textContent).toContain('No tienen notificaciones sin leer');
+    const message = panel().querySelector('.bell-caught-up');
+    expect(message?.textContent).toContain('No tenés avisos sin leer en esta categoría.');
+    expect(message?.textContent).not.toContain('Estás al día');
     expect(panel().textContent).not.toContain('Limpiar filtros');
     fixture.componentInstance.clearFilters();
     fixture.detectChanges();
 
-    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10, unreadOnly: true });
   });
 
   it('shows a failed load as a danger callout with a retry', async () => {

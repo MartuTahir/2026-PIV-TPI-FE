@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { GoalCardComponent } from './goal-card.component';
@@ -62,6 +63,44 @@ describe('GoalCardComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders reward item benefit with name, summary and description', () => {
+    const root = render({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    expect(root.querySelector('.goal-benefit-box app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box .name')?.textContent).toBe('Escudo protector');
+    expect(root.querySelector('.goal-benefit-box .summary')?.textContent).toContain('Cargas: 2');
+    expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
+      'Protege contra fallas',
+    );
+  });
+
+  it('renders external benefit with badge and description', () => {
+    const root = render({
+      benefitType: 'EXTERNAL',
+      externalBenefit: {
+        title: 'Punto extra en parcial',
+        description: 'Válido para el recuperatorio',
+      },
+    });
+    expect(root.querySelector('.goal-benefit-box app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+    expect(root.querySelector('.goal-benefit-box .name')?.textContent).toBe(
+      'Punto extra en parcial',
+    );
+    expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
+      'Válido para el recuperatorio',
+    );
+  });
+
   it('renders goal title and progress, with the thousands grouped', () => {
     const native = fixture.nativeElement as HTMLElement;
     expect(native.textContent).toContain('Comprar proyector');
@@ -106,11 +145,17 @@ describe('GoalCardComponent', () => {
     expect(component.statusTone()).toBe('primary');
   });
 
+  /** Visible texts of the buttons and links; the menu trigger has no text and is left out. */
   function actionLabels(): string[] {
     const root = fixture.nativeElement as HTMLElement;
-    return Array.from(root.querySelectorAll('button, a[genericButton]')).map(
-      action => action.textContent?.trim() ?? '',
-    );
+    return Array.from(root.querySelectorAll('.card-actions button, .card-actions a'))
+      .map(action => action.textContent?.trim() ?? '')
+      .filter(Boolean);
+  }
+
+  /** The entries of the "more" menu, as the card hands them to the kit dropdown. */
+  function menu(): { id: string; label: string; danger?: boolean }[] {
+    return component.menuItems();
   }
 
   function clickAction(label: string): void {
@@ -120,19 +165,22 @@ describe('GoalCardComponent', () => {
       ?.click();
   }
 
-  it('offers edit and cancel on an OPEN goal, and cancelling emits its id', () => {
+  it('moves cancelling an OPEN goal to the menu in red; no destructive button stays in view (P8)', () => {
     let cancelledId: number | null = null;
     component.cancelGoal.subscribe(id => (cancelledId = id));
 
-    expect(actionLabels()).toEqual(expect.arrayContaining(['Editar', 'Cancelar meta']));
-    expect(actionLabels()).not.toContain('Publicar meta');
-    expect(actionLabels()).not.toContain('Descartar borrador');
+    expect(actionLabels()).toEqual([]);
+    expect(menu()).toEqual([
+      { id: 'viewDetail', label: 'Ver detalle' },
+      { id: 'edit', label: 'Editar' },
+      { id: 'cancel', label: 'Cancelar meta', danger: true },
+    ]);
 
-    clickAction('Cancelar meta');
+    component.pick(menu()[2]);
     expect(cancelledId).toBe(42);
   });
 
-  it('offers publish, edit and discard on a DRAFT goal, and each emits its id', () => {
+  it('keeps only publishing in view on a DRAFT goal; discarding goes last and in red', () => {
     fixture.componentRef.setInput('goal', { ...mockGoal, status: 'DRAFT' });
     fixture.detectChanges();
     let publishedId: number | null = null;
@@ -140,15 +188,35 @@ describe('GoalCardComponent', () => {
     component.publish.subscribe(id => (publishedId = id));
     component.discard.subscribe(id => (discardedId = id));
 
-    expect(actionLabels()).toEqual(
-      expect.arrayContaining(['Publicar meta', 'Editar', 'Descartar borrador']),
-    );
-    expect(actionLabels()).not.toContain('Cancelar meta');
+    expect(actionLabels()).toEqual(['Publicar meta']);
+    expect(menu()).toEqual([
+      { id: 'viewDetail', label: 'Ver detalle' },
+      { id: 'edit', label: 'Editar' },
+      { id: 'discardDraft', label: 'Descartar borrador', danger: true },
+    ]);
 
     clickAction('Publicar meta');
-    clickAction('Descartar borrador');
+    component.pick(menu()[2]);
     expect(publishedId).toBe(42);
     expect(discardedId).toBe(42);
+  });
+
+  it('emits detail and edit requests without navigating from the card', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const view = vi.fn();
+    const edit = vi.fn();
+    component.viewDetail.subscribe(view);
+    component.edit.subscribe(edit);
+    component.pick(menu()[0]);
+    component.pick(menu()[1]);
+    expect(view).toHaveBeenCalledWith(42);
+    expect(edit).toHaveBeenCalledWith(42);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('makes the whole card a link to the goal detail', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
+    expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
   });
 
   it('turns only the pressed action into its busy text while the card is busy', () => {
@@ -160,7 +228,6 @@ describe('GoalCardComponent', () => {
     fixture.detectChanges();
 
     expect(actionLabels()).toContain('Publicando…');
-    expect(actionLabels()).toContain('Descartar borrador');
     expect(actionLabels()).not.toContain('Publicar meta');
 
     fixture.componentRef.setInput('busy', false);
@@ -195,13 +262,7 @@ describe('GoalCardComponent', () => {
   });
 
   it('shows the closing date read as UTC, next to the time left on the given clock', () => {
-    const expectedDate = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const expectedDate = TestBed.inject(RegionalFormatService).dateTime('2026-12-01T23:59:59Z');
     const native = fixture.nativeElement as HTMLElement;
 
     expect(native.textContent).toContain(expectedDate);

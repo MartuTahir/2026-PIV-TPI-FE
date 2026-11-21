@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -48,11 +49,10 @@ export const formatRemaining = (ms: number): string => {
  */
 @Component({
   selector: 'app-attempt-timer',
-  imports: [TPipe, GenericBadge, GenericIcon],
+  imports: [TPipe, GenericBadge, GenericIcon, NgTemplateOutlet],
   host: { '[attr.data-tone]': 'tone()' },
   template: `
-    <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
-    <generic-badge [tone]="badgeTone()" appearance="outline">
+    <ng-template #face>
       @if (closesAt()) {
         <span
           class="timer"
@@ -71,7 +71,18 @@ export const formatRemaining = (ms: number): string => {
           <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
         </span>
       }
-    </generic-badge>
+    </ng-template>
+    <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
+    @if (themed()) {
+      <!-- Over the arcade scene: a plate of the world's colors, not the kit's badge. -->
+      <span class="clock">
+        <ng-container [ngTemplateOutlet]="face" />
+      </span>
+    } @else {
+      <generic-badge [tone]="badgeTone()" appearance="outline">
+        <ng-container [ngTemplateOutlet]="face" />
+      </generic-badge>
+    }
     @if (pastDeadline()) {
       <p class="past-deadline" role="status">{{ 'theoretical.attempt.timer.pastDeadline' | t }}</p>
     }
@@ -93,90 +104,7 @@ export const formatRemaining = (ms: number): string => {
       }
     </span>
   `,
-  styles: [
-    `
-      :host {
-        display: inline-flex;
-        --timer-accent: var(--tpi-primary);
-      }
-
-      :host([data-tone='none']) {
-        --timer-accent: var(--tpi-text-secondary);
-      }
-
-      :host([data-tone='warning']) {
-        --timer-accent: var(--tpi-warning);
-      }
-
-      :host([data-tone='danger']) {
-        --timer-accent: var(--tpi-danger);
-      }
-
-      /* Inside the kit's outline badge: the clock, the caption and the time on one line. */
-      .timer {
-        display: inline-flex;
-        gap: 0.5rem;
-        align-items: center;
-        color: var(--tpi-text);
-        line-height: 1.2;
-      }
-
-      .icon {
-        flex: none;
-        color: var(--timer-accent);
-      }
-
-      .caption {
-        color: var(--tpi-text-secondary);
-        font-size: 0.85rem;
-      }
-
-      :host([data-tone='none']) .caption {
-        color: var(--tpi-text);
-      }
-
-      .time {
-        min-width: 3.2rem;
-        color: var(--timer-accent);
-        font-size: 1.05rem;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-        text-align: end;
-      }
-
-      /* The last minute beats softly, to be noticed without a reader having to look for it. */
-      :host([data-tone='danger']) .time {
-        animation: timer-beat 1s ease-in-out infinite;
-      }
-
-      @keyframes timer-beat {
-        50% {
-          opacity: 0.45;
-        }
-      }
-
-      .past-deadline {
-        margin: 0;
-        color: var(--tpi-danger);
-        font-size: var(--fs-small);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        :host([data-tone='danger']) .time {
-          animation: none;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-timer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptTimerComponent {
@@ -192,6 +120,9 @@ export class AttemptTimerComponent {
    * moment the timer appears.
    */
   readonly receivedAt = input<number | null>(null);
+
+  /** Draws the clock in the colors of the arcade scene instead of the kit's badge. */
+  readonly themed = input(false);
 
   /** Stops the count, once the attempt was submitted. */
   readonly stopped = input(false);

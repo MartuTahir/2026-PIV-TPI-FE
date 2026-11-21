@@ -58,8 +58,8 @@ describe('AuthoringOpenFilesComponent', () => {
 
     expect(selectButton(0).getAttribute('aria-pressed')).toBe('false');
     expect(selectButton(1).getAttribute('aria-pressed')).toBe('true');
-    expect(tabs()[1].classList.contains('open-file--active')).toBe(true);
-    expect(tabs()[0].classList.contains('open-file--active')).toBe(false);
+    expect(tabs()[1].classList.contains('open-file-active')).toBe(true);
+    expect(tabs()[0].classList.contains('open-file-active')).toBe(false);
   });
 
   it('flags only the files carried by modifiedPaths', () => {

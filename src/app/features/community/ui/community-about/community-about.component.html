@@ -21,13 +21,14 @@
         <div class="stat">
           <generic-icon class="stat-icon" name="clock" [size]="18" aria-hidden="true" />
           <dt class="stat-label">{{ 'community.about.stats.median' | t }}</dt>
-          <dd class="stat-value">
+          <dd class="stat-value stat-value-help">
             @if (median(); as duration) {
               {{ 'community.about.duration.' + duration.unit | t: { count: duration.count } }}
             } @else {
               <span aria-hidden="true">—</span>
               <span class="visually-hidden">{{ 'community.about.stats.noMedian' | t }}</span>
             }
+            <app-help-hint [topic]="help.firstResponse" />
           </dd>
         </div>
       </dl>

@@ -110,7 +110,16 @@ export class GraphEditorSession {
     if (this.saveStates().get(ownerId)?.state !== 'saving') this.setSaveState(ownerId, 'idle');
   }
 
-  saveRules(ownerId: string, rule: RuleGroup, onOk: () => void, onError: () => void): void {
+  /**
+   * The saves below leave a plain failure to the editor (`inlineError`): its tab, footer or
+   * relation view says why, so the store adds no toast and `onError` gets the error to word it.
+   */
+  saveRules(
+    ownerId: string,
+    rule: RuleGroup,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
     this.savingOwner.set(ownerId);
     this.setSaveState(ownerId, 'saving');
     this.store.saveRules(
@@ -128,10 +137,11 @@ export class GraphEditorSession {
         this.setSaveState(ownerId, 'saved');
         onOk();
       },
-      () => {
+      (err: unknown) => {
         this.savingOwner.set(null);
-        onError();
+        onError(err);
       },
+      { inlineError: true },
     );
   }
 
@@ -177,7 +187,7 @@ export class GraphEditorSession {
     name: string,
     isMandatory: boolean,
     onOk: () => void,
-    onError: () => void,
+    onError: (err: unknown) => void,
   ): void {
     this.dataSaving.set(true);
     this.store.editActivity(
@@ -188,10 +198,11 @@ export class GraphEditorSession {
         this.dataSaving.set(false);
         onOk();
       },
-      () => {
+      (err: unknown) => {
         this.dataSaving.set(false);
-        onError();
+        onError(err);
       },
+      { inlineError: true },
     );
   }
 
@@ -200,7 +211,7 @@ export class GraphEditorSession {
     to: string,
     type: CatalogRelationType,
     onOk: () => void,
-    onError: () => void,
+    onError: (err: unknown) => void,
   ): void {
     this.pendingBusy.set(true);
     this.store.addRelation(
@@ -211,14 +222,20 @@ export class GraphEditorSession {
         this.pendingBusy.set(false);
         onOk();
       },
-      () => {
+      (err: unknown) => {
         this.pendingBusy.set(false);
-        onError();
+        onError(err);
       },
+      { inlineError: true },
     );
   }
 
-  updateRelation(id: string, patch: RelationPatch, onOk: () => void, onError: () => void): void {
+  updateRelation(
+    id: string,
+    patch: RelationPatch,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
     this.edgeSaving.set(true);
     this.store.updateRelation(
       id,
@@ -227,14 +244,15 @@ export class GraphEditorSession {
         this.edgeSaving.set(false);
         onOk();
       },
-      () => {
+      (err: unknown) => {
         this.edgeSaving.set(false);
-        onError();
+        onError(err);
       },
+      { inlineError: true },
     );
   }
 
-  removeRelation(id: string, onOk: () => void, onError: () => void): void {
+  removeRelation(id: string, onOk: () => void, onError: (err: unknown) => void): void {
     this.edgeSaving.set(true);
     this.store.removeRelation(
       id,
@@ -242,10 +260,11 @@ export class GraphEditorSession {
         this.edgeSaving.set(false);
         onOk();
       },
-      () => {
+      (err: unknown) => {
         this.edgeSaving.set(false);
-        onError();
+        onError(err);
       },
+      { inlineError: true },
     );
   }
 }

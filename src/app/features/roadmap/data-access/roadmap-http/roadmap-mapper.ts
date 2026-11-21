@@ -35,6 +35,10 @@ import {
   CourseMaterials,
   ITEM_EFFECTS,
   type AiRole,
+  type AiMode,
+  type AgentLevel,
+  isAiMode,
+  isAgentLevel,
   type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -183,6 +187,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     challengeUnavailable: node.challengeUnavailable,
+    challengePublished: node.challengePublished ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
@@ -191,6 +196,8 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...itemEffectsOf(node),
     ...aiUsageOf(node),
     ...aiRolesOf(node),
+    // The only line that reads the lock from the wire: renaming the backend field changes it here.
+    ...(node.aiLocked === true ? { aiLocked: true } : {}),
   };
 }
 
@@ -198,8 +205,20 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
  * `uses_ai` of a node. An absent or `null` value means the node sets no override, so no `usesAi`
  * key is added and the challenge and the cohort decide.
  */
-function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
-  return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+function aiUsageOf(dto: {
+  usesAi?: boolean | null;
+  aiMode?: string | null;
+  agentLevel?: string | null;
+}): { usesAi?: boolean; aiMode?: AiMode; agentLevel?: AgentLevel } {
+  if (typeof dto.usesAi !== 'boolean') return {};
+  if (!dto.usesAi) return { usesAi: false };
+  // A node saved with the AI on before the modes existed has none: it was the tutor all along.
+  const aiMode: AiMode = isAiMode(dto.aiMode) ? dto.aiMode : 'TUTOR';
+  return {
+    usesAi: true,
+    aiMode,
+    ...(aiMode === 'AGENT' && isAgentLevel(dto.agentLevel) ? { agentLevel: dto.agentLevel } : {}),
+  };
 }
 
 /** `ai_roles` of a node; absent or `null` means the node inherits the challenge's own. */
@@ -470,6 +489,8 @@ export function toBackendNodePatchBody(changes: {
   positionY?: number;
   biome?: Biome;
   allowedRetries?: number | null;
+  /** `null` is a real value here: it gives the challenge's own assistants back. */
+  aiRoles?: AiRole[] | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -487,6 +508,8 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
   if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
+  // `null` is a real value here: it gives the challenge's own assistants back.
+  if (changes.aiRoles !== undefined) body.aiRoles = changes.aiRoles;
   return body;
 }
 
@@ -555,7 +578,28 @@ export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChan
     patch.resourceType = dto.resourceType;
   }
   if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  // Assistants: `null` is "inherit the challenge's own" and a list is the node's choice, so an
+  // empty list is a change and not the same as having no override.
+  if (dto.aiRoles !== undefined && !sameAiRoles(dto.aiRoles, current.aiRoles)) {
+    patch.aiRoles = dto.aiRoles;
+  }
   return patch;
+}
+
+/**
+ * Whether two assistant choices mean the same thing: both inherit the challenge's own, or the
+ * same set of assistants.
+ * @param next assistants the edit asks for
+ * @param current assistants the saved node has; undefined means it inherits
+ * @returns true when saving would change nothing
+ */
+function sameAiRoles(
+  next: readonly AiRole[] | null,
+  current: readonly AiRole[] | undefined,
+): boolean {
+  if (next === null) return current === undefined;
+  if (current === undefined) return false;
+  return next.length === current.length && next.every(role => current.includes(role));
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -683,6 +727,9 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
+    ...(dto.reservedLives === undefined ? {} : { reservedLives: dto.reservedLives }),
+    ...(dto.freeLives === undefined ? {} : { freeLives: dto.freeLives }),
+    ...(dto.recoveryPending === undefined ? {} : { recoveryPending: dto.recoveryPending }),
     currentStreak: dto.currentStreak ?? 0,
     maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {
@@ -691,6 +738,9 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
       const res: NodeProgress = {
         nodeId: node.nodeId,
         status: node.status,
+        ...(node.completionCountable === undefined
+          ? {}
+          : { completionCountable: node.completionCountable }),
       };
       if (blockReason !== undefined) {
         res.blockReason = blockReason;
@@ -735,6 +785,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'challenge_not_published',
   'date_restricted',
   'exam_date_restricted',
   'group_restricted',

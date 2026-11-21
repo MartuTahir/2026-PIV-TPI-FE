@@ -36,6 +36,53 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     });
   }
 
+  function sendValidationFailed(res, cohortId, detail) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail,
+      instance: `/api/community/cohorts/${cohortId}/forums/order`,
+      request_id: randomUUID(),
+    });
+  }
+
+  // Like the backend: a cohort holds at most 50 forums (archived included) and a description at most
+  // 400 characters.
+  const MAX_FORUMS = 50;
+  const MAX_DESCRIPTION_LENGTH = 400;
+
+  function sendForumLimitReached(res, cohortId) {
+    res.status(409).json({
+      type: 'https://tpi.utn.edu.ar/errors/forum-limit-reached',
+      title: 'forum-limit-reached',
+      status: 409,
+      detail: `The cohort already has the maximum of ${MAX_FORUMS} forums.`,
+      instance: `/api/community/cohorts/${cohortId}/forums`,
+      params: { max: MAX_FORUMS },
+      request_id: randomUUID(),
+    });
+  }
+
+  function sendDescriptionTooLong(res, instance) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail: `description must have at most ${MAX_DESCRIPTION_LENGTH} characters.`,
+      instance,
+      errors: [
+        {
+          field: 'description',
+          code: 'VALIDATION_TOO_LONG',
+          params: { max: MAX_DESCRIPTION_LENGTH },
+          message: `description must have at most ${MAX_DESCRIPTION_LENGTH} characters.`,
+        },
+      ],
+      request_id: randomUUID(),
+    });
+  }
+
   let forums = [
     {
       id: 'f-general',
@@ -71,6 +118,47 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       created_at: '2026-10-15T12:00:00Z',
     },
   ];
+
+  // Content formats like the backend: posts and answers are MARKDOWN (default) or HTML, comments are
+  // MARKDOWN when written now. Anything else is a 422. Rows without a format read as the default.
+  const POST_FORMATS = ['MARKDOWN', 'HTML'];
+  const COMMENT_FORMATS = ['MARKDOWN'];
+
+  /** The format of a request body, the default when absent, or null when it is not allowed. */
+  function requestedFormat(body, allowed) {
+    const value = body?.contentFormat ?? body?.content_format;
+    if (value === undefined || value === null) return 'MARKDOWN';
+    return allowed.includes(value) ? value : null;
+  }
+
+  function sendInvalidContentFormat(res, instance) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail: 'content_format is not allowed here.',
+      instance,
+      request_id: randomUUID(),
+    });
+  }
+
+  // Comments by the id of what they hang from: a post id, or an answer id.
+  const commentsStore = {};
+
+  function commentsOf(targetId) {
+    return (commentsStore[targetId] || []).map(comment => ({
+      ...comment,
+      content_format: comment.content_format || 'TEXT',
+    }));
+  }
+
+  function answerWithFormat(answer) {
+    return {
+      ...answer,
+      content_format: answer.content_format || 'MARKDOWN',
+      comments: commentsOf(answer.id),
+    };
+  }
 
   let posts = [
     {
@@ -645,12 +733,19 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     if (isReadOnly(req, cohortId)) {
       return sendCommunityReadOnlyConflict(res, cohortId);
     }
+    if (String(req.body?.description ?? '').length > MAX_DESCRIPTION_LENGTH) {
+      return sendDescriptionTooLong(res, `/api/community/cohorts/${cohortId}/forums`);
+    }
+    if (forums.length >= MAX_FORUMS) {
+      return sendForumLimitReached(res, cohortId);
+    }
     const newForum = {
-      id: `f-${Date.now()}`,
+      id: `f-${randomUUID()}`,
       cohort_id: cohortId,
       title: req.body?.title || 'Nuevo Foro',
       description: req.body?.description || '',
-      display_order: forums.length + 1,
+      // Like the backend: without a display order the forum goes at the end (MAX + 1).
+      display_order: forums.reduce((max, f) => Math.max(max, f.display_order), -1) + 1,
       is_official: false,
       is_archived: false,
       created_by_user_id: 'user-mock-123',
@@ -660,12 +755,44 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     res.status(201).json(newForum);
   });
 
+  // PUT /api/community/cohorts/:cohortId/forums/order (Save the whole forum order)
+  // forum_ids must be exactly the forums of the cohort, archived included; otherwise 422.
+  app.put(`${base}/cohorts/:cohortId/forums/order`, (req, res) => {
+    const { cohortId } = req.params;
+    if (isReadOnly(req, cohortId) || is409Scenario(req, cohortId)) {
+      return sendCommunityReadOnlyConflict(res, cohortId);
+    }
+
+    const ids = req.body?.forum_ids ?? req.body?.forumIds;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return sendValidationFailed(res, cohortId, 'forum_ids must list the forums of the cohort.');
+    }
+    const known = new Set(forums.map(f => f.id));
+    const isExactSet =
+      ids.length === forums.length &&
+      new Set(ids).size === ids.length &&
+      ids.every(id => known.has(id));
+    if (!isExactSet) {
+      return sendValidationFailed(
+        res,
+        cohortId,
+        'forum_ids must contain every forum of the cohort exactly once.',
+      );
+    }
+
+    forums = ids.map((id, index) => ({ ...forums.find(f => f.id === id), display_order: index }));
+    res.json(forums.map(f => ({ ...f, cohort_id: cohortId })));
+  });
+
   // PATCH /api/community/forums/:forumId (Update forum)
   app.patch(`${base}/forums/:forumId`, (req, res) => {
     const { forumId } = req.params;
     const forum = forums.find(f => f.id === forumId);
     if (!forum) {
       return res.status(404).json({ title: 'Foro no encontrado', status: 404 });
+    }
+    if (String(req.body?.description ?? '').length > MAX_DESCRIPTION_LENGTH) {
+      return sendDescriptionTooLong(res, `/api/community/forums/${forumId}`);
     }
     if (req.body?.title !== undefined) forum.title = req.body.title;
     if (req.body?.description !== undefined) forum.description = req.body.description;
@@ -700,9 +827,12 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       );
     }
 
-    // Filter by tag
-    if (req.query.tag) {
-      const tagQuery = String(req.query.tag).toLowerCase().trim();
+    // Filter by tag: repeated ?tag=a&tag=b, a post must carry all of them
+    const wantedTags = []
+      .concat(req.query.tag ?? [])
+      .map(tag => String(tag).toLowerCase().trim())
+      .filter(Boolean);
+    for (const tagQuery of wantedTags) {
       filtered = filtered.filter(p =>
         p.tags.some(t => t.name.toLowerCase() === tagQuery || t.normalized_name === tagQuery),
       );
@@ -756,6 +886,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       content_markdown:
         post.content_markdown ||
         'Buenas gente, les comparto esta consulta sobre el avance del proyecto.',
+      content_format: post.content_format || 'MARKDOWN',
       status: post.status,
       score: post.score,
       upvotes_count: Math.max(0, post.score),
@@ -770,8 +901,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       updated_at: post.created_at,
       tags: post.tags,
       attachments: [],
-      comments: [],
-      answers: postAnswers,
+      comments: commentsOf(post.id),
+      answers: postAnswers.map(answerWithFormat),
       page: 0,
       size: 50,
       total_answers: postAnswers.length,
@@ -810,6 +941,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
   app.post(`${base}/posts/:postId/answers`, (req, res) => {
     const { postId } = req.params;
     const post = posts.find(p => p.id === postId);
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/posts/${postId}/answers`);
 
     const newAnswer = {
       id: `ans-${Date.now()}`,
@@ -822,6 +955,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       },
       content_markdown:
         req.body?.contentMarkdown || req.body?.content_markdown || 'Respuesta agregada.',
+      content_format: contentFormat,
       score: 1,
       upvotes_count: 1,
       downvotes_count: 0,
@@ -900,6 +1034,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     const forum = forums.find(f => f.id === forumId) || forums[0];
     const postType = req.body?.postType || req.body?.post_type || 'QUESTION';
     const tagNames = req.body?.tags || ['general'];
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/forums/${forumId}/posts`);
 
     const newPost = {
       id: `post-${Date.now()}`,
@@ -908,6 +1044,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       title: req.body?.title || 'Nueva consulta',
       content_markdown:
         req.body?.contentMarkdown || req.body?.content_markdown || req.body?.content || '',
+      content_format: contentFormat,
       status: 'OPEN',
       author: {
         user_id: 'user-mock-123',
@@ -935,8 +1072,89 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       forumId: newPost.forum_id,
       title: newPost.title,
       postType: newPost.post_type,
+      contentFormat: newPost.content_format,
       createdAt: newPost.created_at,
     });
+  });
+
+  // PATCH /api/community/posts/:postId (edit title, body and the format of the body)
+  app.patch(`${base}/posts/:postId`, (req, res) => {
+    const post = posts.find(p => p.id === req.params.postId);
+    if (!post) return res.status(404).json({ title: 'not-found', status: 404 });
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/posts/${post.id}`);
+
+    const content = req.body?.contentMarkdown ?? req.body?.content_markdown;
+    if (typeof req.body?.title === 'string') post.title = req.body.title;
+    if (typeof content === 'string') {
+      post.content_markdown = content;
+      post.content_format = contentFormat;
+    }
+    res.json({ ...post, content_format: post.content_format || 'MARKDOWN' });
+  });
+
+  // PATCH /api/community/answers/:answerId (edit body and the format of the body)
+  app.patch(`${base}/answers/:answerId`, (req, res) => {
+    const { answerId } = req.params;
+    const answer = Object.values(answersStore)
+      .flat()
+      .find(a => a.id === answerId);
+    if (!answer) return res.status(404).json({ title: 'not-found', status: 404 });
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/answers/${answerId}`);
+
+    const content = req.body?.contentMarkdown ?? req.body?.content_markdown;
+    if (typeof content === 'string') {
+      answer.content_markdown = content;
+      answer.content_format = contentFormat;
+      answer.updated_at = new Date().toISOString();
+    }
+    res.json(answerWithFormat(answer));
+  });
+
+  function createComment(req, res, { postId, answerId }) {
+    const targetId = answerId ?? postId;
+    const contentFormat = requestedFormat(req.body, COMMENT_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, req.originalUrl);
+    const text = req.body?.contentText ?? req.body?.content_text;
+    if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
+      return res.status(422).json({
+        type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+        title: 'validation-failed',
+        status: 422,
+        detail: 'content_text must have between 1 and 1000 characters.',
+        instance: req.originalUrl,
+        request_id: randomUUID(),
+      });
+    }
+
+    const comment = {
+      id: `comment-${randomUUID()}`,
+      post_id: postId,
+      answer_id: answerId ?? null,
+      author_user_id: 'user-mock-123',
+      author: { user_id: 'user-mock-123', display_name: 'Alumno D.', avatar_url: null },
+      content_text: text,
+      content_format: contentFormat,
+      is_hidden: false,
+      is_deleted: false,
+      created_at: new Date().toISOString(),
+    };
+    (commentsStore[targetId] ||= []).push(comment);
+    res.status(201).json(comment);
+  }
+
+  // POST /api/community/posts/:postId/comments
+  app.post(`${base}/posts/:postId/comments`, (req, res) =>
+    createComment(req, res, { postId: req.params.postId }),
+  );
+
+  // POST /api/community/answers/:answerId/comments
+  app.post(`${base}/answers/:answerId/comments`, (req, res) => {
+    const answer = Object.values(answersStore)
+      .flat()
+      .find(a => a.id === req.params.answerId);
+    createComment(req, res, { postId: answer?.post_id ?? '', answerId: req.params.answerId });
   });
 
   // POST /api/community/cohorts/:cohortId/questions (Legacy question creation endpoint)
@@ -1015,6 +1233,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
           role: 'STUDENT',
           status: 'ACTIVE',
           is_active: true,
+          casino_enabled: true,
         },
       ],
       total_elements: 1,
@@ -1024,12 +1243,18 @@ export function registerCommunityMock(app, { requireSession } = {}) {
 
   app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
     const { cohortId } = req.params;
+    const user = requireSession(req, res);
+    if (!user) return;
+    // The session that asks decides the membership: a professor opening the cohort needs to be a
+    // teaching member, or every authoring screen inside it redirects away.
+    const professor = user.role === 'PROFESSOR' || user.role === 'GESTOR';
+    const role = professor ? 'PROFESSOR' : 'STUDENT';
     res.json({
       course_cohort_id: cohortId,
       cohort_id: cohortId,
-      user_id: 'u-student',
-      roles: ['STUDENT'],
-      role: 'STUDENT',
+      user_id: user.id,
+      roles: [role],
+      role,
       status: 'ACTIVE',
       is_active: true,
       can_read: true,
@@ -1049,6 +1274,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       is_active: true,
       short_description: 'Comisión 2K6 - 2026',
       ai_enabled: true,
+      casino_enabled: true,
     });
   });
 

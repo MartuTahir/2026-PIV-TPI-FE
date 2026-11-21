@@ -14,6 +14,8 @@ export class ArcadeActorComponent {
   readonly mode = input.required<ArcadeActorMode>();
   readonly spriteStyle = input.required<Record<string, string>>();
   readonly facingLeft = input(false);
+  /** Pausing preserves the current sprite frame while it is safely outside the camera. */
+  readonly animated = input(true);
   readonly answered = input(false);
   readonly outcome = input<QuestionOutcome | null>(null);
   readonly outcomeLabel = input<string | null>(null);

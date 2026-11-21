@@ -2,9 +2,10 @@ import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
-import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -34,11 +35,13 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { PracticalAuthoringService } from '../../data-access/practical-authoring.service';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent provisioning', () => {
@@ -85,6 +88,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   ];
 
   const api = {
+    saveRetrying: signal(false),
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
@@ -259,6 +263,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         providers: [
           ChallengeProvisioningPoller,
           { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ExecutionTargetStore,
         ],
       },
     });
@@ -387,6 +392,95 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
   });
 
+  it('unblocks the open component dialog only after the READY repository baseline is verified', () => {
+    const baselineRead = new Subject<TemplateBaselineRead>();
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(baselineRead);
+    render({ source: 'SNAPSHOT' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.editContent('class Main { int a; }', MAIN);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyingBaseline()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+
+    const refs: TemplateRefExpectation[] = [
+      { ref: 'refs/heads/main', sha: 'verified-main-sha' },
+      { ref: 'refs/heads/tests', sha: null },
+    ];
+    baselineRead.next({ files: snapshot, refs });
+    baselineRead.complete();
+    fixture.detectChanges();
+
+    // The original resource still carries SNAPSHOT; only the adopted baseline advanced.
+    expect(api.templateSource()).toBe('SNAPSHOT');
+    expect(page.componentAddOpen()).toBe(true);
+    expect(dialog.unavailableReason()).toBeNull();
+    expect(page.draftFiles().find(file => file.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(api.adoptBaselineRefs).toHaveBeenLastCalledWith(refs);
+    expect(api.templateFiles.reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the component dialog blocked after failed verification even without snapshot headers', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(throwError(() => new Error('Repository read failed')));
+    render({ status: 'PROVISIONING', source: 'REPOSITORY' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyFailed()).toBe(true);
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+  });
+
+  it('unblocks the component dialog when the detail still says PROVISIONING but the poller read READY', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'verified-main-sha'));
+    render({ status: 'PROVISIONING', source: 'REPOSITORY' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    // Nothing reloads the challenge detail when the repository becomes ready, so the only source
+    // that leaves PROVISIONING is the poller: it has to unblock the dialog on its own.
+    expect(api.challenge.value()).toMatchObject({ provisioningStatus: 'PROVISIONING' });
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyingBaseline()).toBe(false);
+    expect(page.verifyFailed()).toBe(false);
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).toBeNull();
+  });
+
   it('re-applies disjoint local edits on top of a different repository baseline', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
     api.readTemplateBaseline.mockReturnValue(
@@ -407,46 +501,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     expect(fixture.componentInstance.pendingChanges()).toBe(1);
     expect(saveDisabled()).toBe(false);
-    // The re-applied case needs a visible notice, not only the screen-reader status.
-    const notice = host().querySelector<HTMLElement>('.provisioning-banners #baseline-notice');
-    expect(notice).not.toBeNull();
-    expect(notice?.textContent).toContain(
+    // The re-applied case no longer renders a callout; only the screen-reader status reports it.
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+    expect(host().querySelector('.provisioning-banners')?.textContent ?? '').not.toContain(
       'El repositorio tenía cambios respecto de la plantilla inicial',
     );
-
-    // Discarding drops the notice with the edits it announced.
-    fixture.componentInstance.cancelChanges();
-    fixture.detectChanges();
-    expect(host().querySelector('#baseline-notice')).toBeNull();
-  });
-
-  it('clears the baseline notice after a successful save', () => {
-    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateBaseline.mockReturnValue(
-      readOf([
-        { path: MAIN, content: 'class Main {}' },
-        { path: UTIL, content: 'class Util { /* from repo */ }' },
-      ]),
+    expect(host().querySelector('.sr-status')?.textContent).toContain(
+      'El repositorio tenía cambios respecto de la plantilla inicial',
     );
-    api.syncTemplate.mockReturnValue(of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }));
-    render({ source: 'SNAPSHOT' });
-    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
-
-    vi.advanceTimersByTime(1000);
-    fixture.detectChanges();
-    expect(host().querySelector('#baseline-notice')).not.toBeNull();
-
-    // After the save the repository serves exactly what was saved.
-    api.readTemplateBaseline.mockReturnValue(
-      readOf([
-        { path: MAIN, content: 'class Main { int a; }' },
-        { path: UTIL, content: 'class Util { /* from repo */ }' },
-      ]),
-    );
-    saveWithPrompt();
-    fixture.detectChanges();
-
-    expect(host().querySelector('#baseline-notice')).toBeNull();
   });
 
   it('keeps the draft and lists the files when the repository changed the same path', () => {
@@ -469,8 +531,6 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     );
     expect(host().textContent).toContain('Revisá estos archivos');
     expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
-    // With conflicts the review callout is the visible flow; no extra baseline notice.
-    expect(host().querySelector('#baseline-notice')).toBeNull();
 
     fixture.componentInstance.useRepositoryVersions();
     fixture.detectChanges();
@@ -544,6 +604,133 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(api.provisioningStatus).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+  });
+
+  describe('code editor while the repository is not ready', () => {
+    const editorWait = (): HTMLElement | null =>
+      host().querySelector('[data-testid="editor-repository-wait"]');
+    const monaco = (): HTMLElement | null => host().querySelector('app-monaco-editor');
+    const explorerShown = (): boolean =>
+      host().querySelector<HTMLElement>('#authoring-explorer')?.style.display !== 'none';
+    const expandExplorer = (): HTMLElement | null =>
+      host().querySelector('app-authoring-open-files button.explorer-toggle');
+
+    it('shows a repository loading notice instead of Monaco and the explorer', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      render({ source: 'SNAPSHOT' });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+      // Busy for assistive technology, and its heading follows the page h1 (the explorer h2 is hidden).
+      expect(editorWait()?.getAttribute('aria-busy')).toBe('true');
+      expect(
+        editorWait()?.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent,
+      ).toContain('Cargando repositorio');
+      // The file explorer waits with the editor, and cannot be opened meanwhile.
+      expect(explorerShown()).toBe(false);
+      expect(host().querySelector('.editor-layout')?.classList).toContain('explorer-collapsed');
+      expect(expandExplorer()).toBeNull();
+      // The open files bar and the banner stay on screen.
+      expect(host().querySelector('app-authoring-open-files')).not.toBeNull();
+      expect(banner()).not.toBeNull();
+    });
+
+    it('keeps the explorer collapsed by the professor once the repository is ready', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
+      render({ source: 'SNAPSHOT' });
+      fixture.componentInstance.explorerCollapsed.set(true);
+      fixture.detectChanges();
+      expect(expandExplorer()).toBeNull();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(false);
+      expect(expandExplorer()).not.toBeNull();
+    });
+
+    it('waits for the challenge detail status before opening Monaco', () => {
+      render({ hasDetail: false });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+    });
+
+    it('opens Monaco once the repository is READY and its content was verified', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
+      render({ source: 'SNAPSHOT' });
+      expect(monaco()).toBeNull();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(editorWait()).toBeNull();
+      expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(true);
+    });
+
+    it('keeps Monaco closed while the READY content is still being compared', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      render({ source: 'SNAPSHOT' });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.verifyingBaseline()).toBe(true);
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+    });
+
+    it('points to the notice above instead of loading when the repository failed', () => {
+      render({ source: 'SNAPSHOT', status: 'FAILED', errorCode: 'GITHUB_RATE_LIMIT' });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).not.toContain('Cargando repositorio');
+      expect(editorWait()?.hasAttribute('aria-busy')).toBe(false);
+      expect(editorWait()?.querySelector('[role="status"]')?.textContent).toContain(
+        'aviso de arriba',
+      );
+    });
+
+    it('opens Monaco right away for a repository that is already READY', () => {
+      render({ status: 'READY' });
+
+      expect(editorWait()).toBeNull();
+      expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(true);
+    });
+
+    it('closes Monaco when a save finds the repository being created', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      api.syncTemplate.mockReturnValue(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(409, 'provisioning', {
+              type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+              title: undefined,
+              detail: undefined,
+              retryAfter: '3',
+            }),
+        ),
+      );
+      render({});
+      expect(monaco()).not.toBeNull();
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      expect(monaco()).toBeNull();
+      expect(explorerShown()).toBe(false);
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+    });
   });
 
   it('stops polling when the page is destroyed', () => {
@@ -781,7 +968,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       const draft = fixture.componentInstance.draftFiles();
       expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
       expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
-      expect(host().querySelector('#baseline-notice')).not.toBeNull();
+      expect(host().querySelector('#baseline-notice')).toBeNull();
       expect(saveDisabled()).toBe(false);
     });
 
@@ -1183,7 +1370,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         { path: MAIN, content: 'class Main { int a; }' },
         { path: UTIL, content: 'class Util { int b; }' },
       ]);
-      expect(fixture.componentInstance.baselineNotice()).toBe(true);
+      expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     });
 
     it('adopts the current refs and resends once after a stale-refs 409 on an unchanged template', () => {

@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  model,
   linkedSignal,
   output,
   signal,
@@ -15,15 +16,18 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
-  GenericIcon,
-  GenericTooltip,
+  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -34,15 +38,28 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
   ALERT_INDICATORS,
+  ALERT_SORT_FIELDS,
   Alert,
+  AlertIndicator,
   AlertPageQuery,
   AlertStatus,
+  CARDS_DEFAULT_PAGE_SIZE,
+  CARDS_PAGE_SIZE_OPTIONS,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  NOT_NOTIFIED_SORT_VALUE,
+  sortParam,
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 /** i18n prefix of the list texts. */
 const LIST_KEYS = 'admin.alerts.list';
@@ -59,32 +76,23 @@ export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
 
-/** Alerts per page: cards are taller than rows, so a page of cards holds fewer. */
-export const CARDS_PAGE_SIZE = 6;
-export const LIST_PAGE_SIZE = 10;
-
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(ALERTS_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(ALERTS_VIEW_KEY, 'cards');
 }
 
-/** Lower case and without accents, so "reprobacion" finds "reprobación". */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
+/** Value of the indicator filter that shows every indicator. */
+export const ALL_INDICATORS = 'ALL';
+
+/** Indicator filter of the toolbar: every indicator, or one alert indicator. */
+export type IndicatorFilter = typeof ALL_INDICATORS | AlertIndicator;
 
 /** What the toolbar narrows the list by; a change of any of them goes back to the first page. */
 interface AlertFilters {
   readonly query: string;
   readonly course: string;
   readonly status: AlertStatusFilter;
+  readonly indicator: IndicatorFilter;
 }
 
 /**
@@ -104,13 +112,13 @@ interface AlertFilters {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
-    GenericIcon,
-    GenericTooltip,
     GenericPagination,
     GenericSkeleton,
     GenericSegmented,
+    GenericSelect,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
@@ -148,12 +156,30 @@ export class ActiveAlertsListComponent {
   readonly courseFilter = signal('');
 
   /** Status picked in the filter. */
-  readonly statusFilter = signal<AlertStatusFilter>(ALL_STATUSES);
+  readonly statusFilter = signal<AlertStatusFilter>('ACTIVE');
+
+  /**
+   * Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. It
+   * starts over with the filters: those rebuild the table, which comes back
+   * without its sorted header, so the query must not keep an order the screen does not show.
+   */
+  readonly sort = linkedSignal<unknown, string | undefined>({
+    source: () => this.filters(),
+    computation: () => undefined,
+  });
 
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
 
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
+  readonly cardsPageSize = model<number>(CARDS_DEFAULT_PAGE_SIZE);
+  readonly listPageSize = model<number>(DEFAULT_PAGE_SIZE);
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? [...CARDS_PAGE_SIZE_OPTIONS] : [...DEFAULT_PAGE_SIZE_OPTIONS],
+  );
 
   /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
@@ -180,21 +206,38 @@ export class ActiveAlertsListComponent {
     ];
   });
 
+  /** Indicator picked in the filter. */
+  readonly indicatorFilter = signal<IndicatorFilter>(ALL_INDICATORS);
+
+  /** Label and options of the indicator filter, in the active language. */
+  readonly indicatorLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${LIST_KEYS}.indicatorFilter.label`);
+  });
+  readonly indicatorOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: ALL_INDICATORS, label: this.i18n.t(`${LIST_KEYS}.indicatorFilter.all`) },
+      ...ALERT_INDICATORS.map(value => ({ value, label: indicatorName(this.i18n, value) })),
+    ];
+  });
+
   private readonly filters = computed<AlertFilters>(() => ({
-    query: searchable(this.searchName().trim()),
+    query: foldText(this.searchName().trim()),
     course: this.courseFilter(),
     status: this.statusFilter(),
+    indicator: this.indicatorFilter(),
   }));
 
   /** Whether any filter is narrowing the list. */
   readonly hasFilters = computed(() => {
-    const { query, course, status } = this.filters();
-    return query !== '' || course !== '' || status !== ALL_STATUSES;
+    const { query, course, status, indicator } = this.filters();
+    return query !== '' || course !== '' || status !== 'ACTIVE' || indicator !== ALL_INDICATORS;
   });
 
   /** Filters reset the window; refreshing data keeps the page being read. */
   readonly page = linkedSignal({
-    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    source: () => ({ filters: this.filters(), size: this.pageSize(), sort: this.sort() }),
     computation: () => 0,
   });
 
@@ -204,7 +247,7 @@ export class ActiveAlertsListComponent {
   constructor() {
     effect(() => {
       this.i18n.lang();
-      const { query, course, status } = this.filters();
+      const { query, course, status, indicator } = this.filters();
       this.queryChange.emit({
         page: this.page(),
         size: this.pageSize(),
@@ -212,23 +255,27 @@ export class ActiveAlertsListComponent {
         courseId: course && course !== PLATFORM_ONLY ? course : undefined,
         platform: course === PLATFORM_ONLY,
         q: query,
+        indicator: indicator === ALL_INDICATORS ? undefined : indicator,
         indicators: query
           ? ALERT_INDICATORS.filter(value =>
-              searchable(indicatorName(this.i18n, value)).includes(query),
+              foldText(indicatorName(this.i18n, value)).includes(query),
             )
           : [],
         courses: query
           ? [...this.courseNames()]
-              .filter(([, name]) => searchable(name).includes(query))
+              .filter(([, name]) => foldText(name).includes(query))
               .map(([id]) => id)
           : [],
-        globalMatch: !!query && searchable(this.i18n.t('admin.alerts.list.global')).includes(query),
+        globalMatch: !!query && foldText(this.i18n.t('admin.alerts.list.global')).includes(query),
+        sort: this.sort(),
       });
     });
     effect(() => {
       if (!this.loading()) {
         const last = Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1);
         if (this.page() > last) this.page.set(last);
+        // No rows: the table goes away, and it comes back without the header that was sorted.
+        if (this.total() === 0 && this.sort() !== undefined) this.sort.set(undefined);
       }
     });
   }
@@ -249,13 +296,38 @@ export class ActiveAlertsListComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${LIST_KEYS}.columns.${column}`);
     return [
+      // Only the columns the backend orders (ALERT_SORT_FIELDS) sort, so a header always orders the
+      // whole history. The course is a name read from another service: sorting it would order only
+      // the page on screen (AD-03). Nor is the indicator: it shows a translated name while the
+      // server orders by its code.
       { key: 'indicator', header: header('indicator') },
       { key: 'course', header: header('course') },
-      { key: 'status', header: header('status') },
-      { key: 'value', header: header('value') },
-      { key: 'triggeredAt', header: header('triggeredAt') },
-      { key: 'notification', header: header('notification') },
-      { key: 'actions', header: header('actions'), align: 'right' },
+      { key: 'status', header: header('status'), sortable: true },
+      { key: 'value', header: header('value'), sortable: true },
+      { key: 'triggeredAt', header: header('triggeredAt'), sortable: true },
+      { key: 'notification', header: header('notification'), sortable: true },
+    ];
+  });
+
+  /**
+   * The only row action: deleting, in the kit's ⋮ menu like every table of the platform with a
+   * destructive action (`ui-standardization` tables §4.2). The page asks for confirmation.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  /** The same action in each card's ⋮, off while a deletion is pending. */
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'delete',
+        label: this.i18n.t('common.actions.delete'),
+        danger: true,
+        disabled: this.deleting(),
+      },
     ];
   });
 
@@ -264,37 +336,72 @@ export class ActiveAlertsListComponent {
     this.i18n.lang();
     return this.visible().map(alert => ({
       id: alert.id,
+      // Not a column: it names the row's ⋮ menu, so two alerts of one indicator stay apart.
+      name: this.alertName(alert),
       indicator: this.getIndicatorLabel(alert),
+      // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+      // backend sorts by (a code, a number, an instant) and its template shows the words.
       course: this.courseLabel(alert),
-      status: this.statusLabel(alert),
-      value: this.formatValue(alert),
-      triggeredAt: this.dateTime(alert.triggeredAt),
-      notification: alert.notifiedAt ? this.notifiedLabel(alert) : '',
+      status: alert.status,
+      statusText: this.statusLabel(alert),
+      value: alert.currentValue,
+      valueText: this.formatValue(alert),
+      triggeredAt: alert.triggeredAt,
+      triggeredAtText: this.dateTime(alert.triggeredAt),
+      notification: alert.notifiedAt ?? NOT_NOTIFIED_SORT_VALUE,
+      notificationText: alert.notifiedAt ? this.notifiedLabel(alert) : '',
     }));
   });
+
+  /** Orders the whole history on the server by a header; the page goes back to the first one. */
+  onSortChange(event: { key: string; direction: string }): void {
+    const sort = sortParam(ALERT_SORT_FIELDS, event.key, event.direction);
+    if (sort !== undefined) {
+      this.sort.set(sort);
+    }
+  }
 
   /** The alert behind a table row, for its status badge and its notify action. */
   alertOf(row: GenericTableRow): Alert | undefined {
     return this.visible().find(alert => alert.id === row['id']);
   }
 
-  deleteLabel(alert: Alert): string {
-    return this.i18n.t('admin.alerts.list.deleteLabel', {
-      indicator: this.getIndicatorLabel(alert),
-      course: this.courseLabel(alert),
-    });
-  }
-
-  setMode(mode: ViewMode): void {
-    this.mode.set(mode);
-    try {
-      localStorage.setItem(ALERTS_VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
+  /** A pick in a row's ⋮ menu: the page confirms before deleting. */
+  onRowAction(row: GenericTableRow): void {
+    const alert = this.alertOf(row);
+    if (alert) {
+      this.delete.emit(alert);
     }
   }
 
-  /** Return keyboard focus to the results after explicit pagination. */
+  /** "Días de inactividad — Programación IV": tells apart two alerts of one indicator. */
+  alertName(alert: Alert): string {
+    return `${this.getIndicatorLabel(alert)} — ${this.courseLabel(alert)}`;
+  }
+
+  /** Name of a card's ⋮, worded like the table's ("Acciones: …") so both views read the same. */
+  actionsLabel(alert: Alert): string {
+    return `${this.i18n.t(`${LIST_KEYS}.columns.actions`)}: ${this.alertName(alert)}`;
+  }
+
+  setMode(mode: ViewMode): void {
+    if (mode !== this.mode()) {
+      // The table is rebuilt when the view comes back, and the kit cannot draw a sort it was not
+      // given: the order starts over so the header and the rows always agree.
+      this.sort.set(undefined);
+    }
+    this.mode.set(mode);
+    persistViewMode(ALERTS_VIEW_KEY, mode);
+  }
+
+  /** Applies the rows per page picked in the pager to the current view; the page starts over. */
+  changePageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+    this.focusResults();
+  }
+
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();
@@ -309,10 +416,18 @@ export class ActiveAlertsListComponent {
     this.statusFilter.set(value === 'ACTIVE' || value === 'RESOLVED' ? value : ALL_STATUSES);
   }
 
+  /** Narrows to one indicator; any other value (the empty pick included) shows them all. */
+  setIndicatorFilter(value: string): void {
+    this.indicatorFilter.set(
+      ALERT_INDICATORS.find(indicator => indicator === value) ?? ALL_INDICATORS,
+    );
+  }
+
   clearFilters(): void {
     this.searchName.set('');
+    this.indicatorFilter.set(ALL_INDICATORS);
     this.courseFilter.set('');
-    this.statusFilter.set(ALL_STATUSES);
+    this.statusFilter.set('ACTIVE');
   }
 
   /** Only an active alert of a course, not notified yet, offers "Notificar Alumnos". */

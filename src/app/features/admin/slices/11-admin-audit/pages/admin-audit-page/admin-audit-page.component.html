@@ -1,10 +1,13 @@
 <section class="admin-audit-page">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <header class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
-    @if (!platformScope()) {
-      <app-help-hint [topic]="help.overview" />
-    }
+  <header class="page-title">
+    <div class="title-row">
+      <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
+      @if (!platformScope()) {
+        <app-help-hint [topic]="help.overview" />
+      }
+    </div>
+    <generic-subtitle>{{ 'admin.backoffice.audit.page.subtitle' | t }}</generic-subtitle>
   </header>
 
   <!-- A platform session has no organization to read: nothing below is mounted, so nothing is asked. -->
@@ -15,8 +18,8 @@
     />
   } @else {
     <!-- One tab per audit source: each pages, filters and counts its whole history on the server.
-       Without the users code there is one source left, so no tabs. -->
-    @if (canReadUsersAudit()) {
+       Without the users and the economy codes there is one source left, so no tabs. -->
+    @if (hasTabs()) {
       <generic-tabs
         idPrefix="audit-tabs"
         [tabs]="tabs()"
@@ -29,24 +32,15 @@
     <section
       class="tab-panel"
       id="audit-tabs-panel-parameters"
-      [attr.role]="canReadUsersAudit() ? 'tabpanel' : null"
-      [attr.aria-labelledby]="canReadUsersAudit() ? 'audit-tabs-tab-parameters' : null"
+      [attr.role]="hasTabs() ? 'tabpanel' : null"
+      [attr.aria-labelledby]="hasTabs() ? 'audit-tabs-tab-parameters' : null"
       [hidden]="activeTab() !== 'parameters'"
     >
-      <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
-        <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
-        <app-admin-audit-export
-          filtersAction
-          [formats]="exportFormats()"
-          [disabled]="exportDisabled()"
-          [exporting]="exporting()"
-          (exportRequested)="exportHistory($event)"
-        />
-      </app-admin-audit-filters>
+      <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
 
       <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
       <p class="tpi-sr-only" role="status">
-        @if (loading()) {
+        @if (loading() || showingHeldPage()) {
           {{ 'admin.backoffice.audit.table.loading' | t }}
         }
       </p>
@@ -94,6 +88,11 @@
           }
         }
         @if (failure() === null || entries().length > 0) {
+          @if (sortUnavailable()) {
+            <generic-callout tone="info">
+              <p>{{ 'admin.backoffice.audit.page.sortUnavailable' | t }}</p>
+            </generic-callout>
+          }
           @if (exportNotice(); as notice) {
             <generic-callout
               tone="warning"
@@ -110,9 +109,32 @@
               <p>{{ error.message }}</p>
             </generic-callout>
           }
+          <!-- Over the results, on the right: the export of the filtered history (FX-02) and the
+               table or cards toggle. -->
+          <div class="results-head">
+            <app-admin-audit-export
+              [formats]="exportFormats()"
+              [disabled]="exportDisabled()"
+              [exporting]="exporting()"
+              (exportRequested)="exportHistory($event)"
+            />
+            <generic-view-toggle
+              [mode]="view()"
+              (modeChange)="setView($event)"
+              [groupLabel]="'admin.backoffice.audit.table.viewMode' | t"
+              [cardsLabel]="'admin.backoffice.audit.table.viewCardsLabel' | t"
+              [cardsTitle]="'admin.backoffice.audit.table.viewCards' | t"
+              [listLabel]="'admin.backoffice.audit.table.viewListLabel' | t"
+              [listTitle]="'admin.backoffice.audit.table.viewList' | t"
+            />
+          </div>
+          <!-- The next window is on its way while the last one stays: busy, and announced above. -->
           <app-admin-audit-table
+            [attr.aria-busy]="showingHeldPage() || null"
+            [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
+            [courseNames]="courseNames()"
             [resolving]="userLookup.pending()"
             (changeRequested)="showChange($event)"
             (sortRequested)="setSort($event)"
@@ -127,7 +149,6 @@
           @if (entries().length > 0) {
             <div class="pager-row">
               <generic-pagination
-                appAnnouncePagination
                 [noun]="'admin.backoffice.audit.page.noun' | t"
                 [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -137,9 +158,10 @@
                 [nextLabel]="'common.pagination.next' | t"
                 [pageLabel]="'common.pagination.page' | t"
                 [summaryText]="rangeLabel()"
-                [page]="pageIndex()"
+                [page]="paginatorPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="pagerTotal()"
                 (pageChange)="goToPage($event)"
                 (pageSizeChange)="setPageSize($event)"
@@ -163,11 +185,25 @@
       </section>
     }
 
+    <!-- Mounted the first time the tab opens, so Accounting is asked only when wanted. -->
+    @if (coinGrantsTabOpened()) {
+      <section
+        class="tab-panel"
+        role="tabpanel"
+        id="audit-tabs-panel-coinGrants"
+        aria-labelledby="audit-tabs-tab-coinGrants"
+        [hidden]="activeTab() !== 'coinGrants'"
+      >
+        <app-coin-grants-audit-panel [active]="activeTab() === 'coinGrants'" />
+      </section>
+    }
+
     <!-- Before/after of one change (S3-15): a drawer, so the history stays in sight -->
     <app-audit-change-drawer
       [entry]="openChange()"
       [heading]="openChangeTitle()"
       [subtitle]="openChangeSubtitle()"
+      [when]="openChangeMoment()"
       [actor]="openChangeActor()"
       (closed)="closeChange()"
     />

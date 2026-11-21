@@ -25,7 +25,7 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
 
 /**
  * Course parameters of the current cohort, a tab of its own in the course navigation.
- * Each parameter is saved or restored on its own, so there is nothing pending on leave.
+ * Parameters save individually. The goals and streaks live among the course settings.
  */
 @Component({
   selector: 'app-cohort-parameters-page',
@@ -45,7 +45,7 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
           [loading]="parametersResource.isLoading()"
           [error]="parametersError()"
           [mutationError]="parametersMutationError()"
-          [readOnly]="readOnlyReason() !== ''"
+          [readOnly]="readOnly()"
           [saving]="isSavingParameters()"
           [mutationSuccessVersion]="mutationSuccessVersion()"
           (saveRequested)="saveParameters($event)"
@@ -65,7 +65,6 @@ export class CohortParametersPageComponent {
   private readonly toast = inject(ToastService);
 
   readonly cohort = this.facade.cohort;
-
   readonly parametersResource = this.service.getCohortParametersResource(() => this.cohort()?.id);
   /** A failed load throws on value(), which would break the page instead of showing the error. */
   readonly parametersConfiguration = linkedSignal(() =>
@@ -84,15 +83,16 @@ export class CohortParametersPageComponent {
   /** Why the parameters cannot be edited, or an empty string when they can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canWrite());
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.hasWriteRole());
     return key ? this.i18n.t(key) : '';
   });
+  /** Whether the parameters are locked, also while the cohort reloads (which shows no reason). */
+  readonly readOnly = computed(() => !this.facade.canWrite());
 
   saveParameters(payload: CohortParametersPatchRequest): void {
     const cohortId = this.cohort()?.id;
     const revision = this.parametersConfiguration()?.revision;
-    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
-      return;
+    if (!cohortId || revision === undefined || this.readOnly() || this.isSavingParameters()) return;
 
     this.isSavingParameters.set(true);
     this.parametersMutationError.set(null);
@@ -112,8 +112,7 @@ export class CohortParametersPageComponent {
   restoreParameter(key: string): void {
     const cohortId = this.cohort()?.id;
     const revision = this.parametersConfiguration()?.revision;
-    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
-      return;
+    if (!cohortId || revision === undefined || this.readOnly() || this.isSavingParameters()) return;
 
     this.isSavingParameters.set(true);
     this.parametersMutationError.set(null);

@@ -24,6 +24,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericPageLoading,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -71,6 +72,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
     GenericConfirmModal,
     GenericEmptyState,
     GenericPageLoading,
+    GenericTitle,
     SokobanBoardComponent,
     ConfettiComponent,
     SokobanGateDialogComponent,
@@ -144,6 +146,12 @@ export class SokobanPlayPageComponent {
     if (isTypingTarget(event.target)) return;
     if (this.store.phase() !== 'ready' || this.store.overlayOpen()) return;
     event.preventDefault();
+    this.store.move(direction);
+  }
+
+  /** A direction of the touch pad moves the player, like the arrow keys, unless a popup is open. */
+  move(direction: SokobanDirection): void {
+    if (this.store.phase() !== 'ready' || this.store.overlayOpen()) return;
     this.store.move(direction);
   }
 

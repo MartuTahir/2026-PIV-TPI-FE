@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -7,9 +7,8 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
 
 /**
  * Button that opens the download of the practical environment (the IDE) of a course. It is the
- * same control in the student HUD and in the teacher header: the image is the general one of the
- * platform, so both roles see the same command. The caller decides whether the course offers it
- * (a course with a Git organization), never this component.
+ * control of the student HUD: the teacher no longer shows it. The caller decides whether the
+ * course offers it (a course with a Git organization), never this component.
  *
  * The dialog is mounted only while it is open, so the environment is read on demand.
  */
@@ -32,7 +31,7 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
         class="environment-link"
         (click)="environmentOpen.set(true)"
       >
-        <generic-icon name="terminal" [size]="16" />
+        <generic-icon name="folder" [size]="16" />
         {{ 'practicalEnvironment.open' | t }}
       </button>
     </generic-tooltip>
@@ -46,25 +45,33 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
       display: inline-flex;
     }
 
-    /*
-     * A tool, not inventory: the page background (darker than the HUD surface) keeps this button
-     * apart from "Mochila" and "Mis insignias" without inventing a color.
-     */
     .environment-link {
       justify-content: center;
       white-space: nowrap;
+    }
+
+    /*
+     * In the student HUD it is a tool, not inventory: the page background (darker than the HUD
+     * surface) keeps it apart from "Mochila" and "Mis insignias" without inventing a color. In the
+     * teacher header it keeps the plain secondary look, like the bank beside it.
+     */
+    :host(.in-hud) .environment-link {
       background: var(--tpi-bg);
       border-color: var(--tpi-border);
       color: var(--tpi-text);
     }
 
-    .environment-link:hover {
+    :host(.in-hud) .environment-link:hover {
       background: color-mix(in srgb, var(--tpi-text) 8%, var(--tpi-bg));
     }
   `,
+  host: { '[class.in-hud]': 'inHud()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticalEnvironmentButtonComponent {
+  /** It sits in the student HUD, among the inventory links, and needs to stand apart from them. */
+  readonly inHud = input(false);
+
   /** The download of the IDE is open. */
   protected readonly environmentOpen = signal(false);
 }

@@ -6,11 +6,6 @@
   height: 100%;
 }
 
-.inline-editor-header {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
 .inline-editor-body {
   min-height: 0;
   min-width: 0;
@@ -59,6 +54,13 @@
   flex: 1 1 auto;
   min-width: 0;
   max-width: 18rem;
+}
+
+/* The fixed icon of a recovery node: the reason is a hint, never a disabled control without one. */
+.icon-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .field {
@@ -418,6 +420,14 @@
   color: var(--tpi-danger);
 }
 
+/* A resource was published (editor hosted on a page): confirmed in the action bar. */
+.published-note {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
 @media (width >= 640px) {
   .field-grid {
     grid-template-columns: 1fr 1fr;
@@ -558,6 +568,11 @@
   font-size: var(--fs-small);
 }
 
+.material-source-heading {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
 .uploaded-resources ul {
   display: grid;
   gap: var(--space-1);
@@ -585,4 +600,9 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 0;
+}
+
+/* The format selector keeps its own space above the code editor instead of touching it. */
+.html-editor-card > generic-segmented {
+  margin-block-end: var(--space-3);
 }

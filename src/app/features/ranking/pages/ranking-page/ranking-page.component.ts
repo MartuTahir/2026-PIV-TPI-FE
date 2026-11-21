@@ -1,4 +1,6 @@
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   Injector,
@@ -30,6 +32,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericProgress,
   GenericSearchField,
@@ -38,30 +41,32 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
+  GenericSpinner,
   GenericSubtitle,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+  GenericTableSeparator,
   GenericTitle,
   GenericTooltip,
-  GenericViewToggle,
-  type ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
-import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import {
-  readRankingView,
-  readRankingViewOrder,
-  storeRankingView,
-  storeRankingViewOrder,
+  readRankingScene,
+  takeRankingSceneRequest,
+  storeRankingScene,
 } from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
@@ -81,15 +86,21 @@ import {
   activeCutoffs,
   censorRow,
   consecutiveCourseRows,
+  meetsPromotionRequirements,
   standingOf,
   positionGap,
-  rankBy,
   rankGroups,
   type RankedGroup,
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
-import { RankingOwnCharacterComponent } from '../../ui/ranking-own-character/ranking-own-character.component';
+import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
+import { RankingPodium3dComponent } from '../../ui/ranking-podium-3d/ranking-podium-3d.component';
+import {
+  PODIUM_LIST_ROWS,
+  type RankingPodiumListRow,
+  type RankingPodiumStageStep,
+} from '../../ui/ranking-podium-3d/ranking-podium-3d.models';
 import { ConfettiComponent } from '../../../../shared/ui/confetti/confetti.component';
 import {
   RankingCoursePickerComponent,
@@ -98,9 +109,9 @@ import {
 } from '../../ui/ranking-course-picker/ranking-course-picker.component';
 import { RankingGroupDetailComponent } from '../../ui/ranking-group-detail/ranking-group-detail.component';
 import { RankingGroupsComponent } from '../../ui/ranking-groups/ranking-groups.component';
+import { RankingPlaceComponent } from '../../ui/ranking-place/ranking-place.component';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
-import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { compareText } from '../../../../core/format';
@@ -109,7 +120,6 @@ import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
-const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
@@ -188,6 +198,8 @@ interface Line {
   standing: Standing;
   /** Dictionary key of the criterion that settled the XP tie of the row; null when not tied. */
   tiebreakKey: string | null;
+  /** The place is shared with a neighbour (same XP, no criterion settled it). */
+  shared: boolean;
   /** Row as the adapter sent it, already trimmed by role; the detail renders it as is. */
   row: RankingRow | RankingAnonRow;
 }
@@ -255,13 +267,6 @@ function compareLines(
   return dir === 'asc' ? cmp : -cmp;
 }
 
-/** Dictionary key of the title of the own-position card, by the zone the student is in. */
-const ME_TITLE: Record<Standing, string> = {
-  promo: 'ranking.page.meTitle.promo',
-  regular: 'ranking.page.meTitle.regular',
-  risk: 'ranking.page.meTitle.risk',
-};
-
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
 /** Dictionary key of the state of each zone, as the table and the export write it. */
@@ -315,10 +320,7 @@ export function exportFileName(courseName: string | null, day: Date): string {
  */
 interface PodiumStep {
   tier: 'gold' | 'silver' | 'bronze';
-  tone: 'gold' | 'secondary' | 'neutral';
   medal: string;
-  /** The medal itself: an emoji, since the kit hides its decorative medal icon in sober mode. */
-  emoji: string;
   position: number | null;
   lead: Line | null;
   others: number;
@@ -327,10 +329,10 @@ interface PodiumStep {
 /** How long the confetti of the podium stays when the ranking opens. */
 const CELEBRATION_MS = 3000;
 
-const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'tone' | 'medal' | 'emoji'>[] = [
-  { tier: 'gold', tone: 'gold', medal: 'ranking.page.topThree.gold', emoji: '🥇' },
-  { tier: 'silver', tone: 'secondary', medal: 'ranking.page.topThree.silver', emoji: '🥈' },
-  { tier: 'bronze', tone: 'neutral', medal: 'ranking.page.topThree.bronze', emoji: '🥉' },
+const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'medal'>[] = [
+  { tier: 'gold', medal: 'ranking.page.topThree.gold' },
+  { tier: 'silver', medal: 'ranking.page.topThree.silver' },
+  { tier: 'bronze', medal: 'ranking.page.topThree.bronze' },
 ];
 
 /** Short text shown under the name of a row tied on XP (HU-25, CA4). */
@@ -351,6 +353,7 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   selector: 'app-ranking-page',
   imports: [
     AnnouncePaginationDirective,
+    NgTemplateOutlet,
     RouterLink,
     GenericAvatar,
     GenericBadge,
@@ -359,31 +362,46 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericProgress,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    GenericSpinner,
     GenericSubtitle,
+    GenericTable,
+    GenericTableCell,
+    GenericTableSeparator,
     GenericTitle,
     GenericTooltip,
-    GenericViewToggle,
-    CourseSwitcherComponent,
     ErrorStateComponent,
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
     ConfettiComponent,
-    RankingOwnCharacterComponent,
+    AvatarRunLoaderComponent,
+    RankingPodium3dComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
+    RankingPlaceComponent,
     RankingDetailComponent,
-    RankingOrderSelectorComponent,
     TPipe,
   ],
+  host: {
+    '[class.immersive]': 'fullScreen()',
+    '[attr.data-shell-mode]': "fullScreen() ? 'fullbleed' : null",
+    '[attr.data-shell-fullbleed]': "fullScreen() ? '' : null",
+    // Inside the course the scene takes the whole window: the course header and tabs step aside.
+    '[attr.data-focus-task]': "fullScreen() ? '' : null",
+  },
   templateUrl: './ranking-page.component.html',
-  styleUrls: ['./ranking-page.component.css', './ranking-page.rows.css'],
+  styleUrls: [
+    '../../ui/scene-palette.css',
+    './ranking-page.component.css',
+    './ranking-page.rows.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
@@ -408,16 +426,22 @@ export class RankingPageComponent {
   private readonly photoPending = new Set<string>();
   private ownPhotoRetried = false;
 
-  /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
-  protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
-    initialValue: null,
-  });
+  /**
+   * Course of the URL (`/courses/:cohortId/ranking`, NAV-10); null when the sidebar opened
+   * `/ranking` alone and the student still has to pick one.
+   */
+  private readonly courseId$ = (this.route.parent?.paramMap ?? of(convertToParamMap({}))).pipe(
+    map(p => p.get('cohortId')),
+  );
+  protected readonly courseId = toSignal(this.courseId$, { initialValue: null });
   private readonly visibleRoadmapsResource = this.courseRoadmaps.listResource(
     () => this.courseId() ?? '',
+    { quiet: true },
   );
   protected readonly roadmapRankingChoices = computed(() => {
-    const roadmaps = this.visibleRoadmapsResource.value();
-    return (Array.isArray(roadmaps) ? roadmaps : []).filter(
+    const resource = this.visibleRoadmapsResource;
+    const roadmaps = resource.hasValue() ? resource.value() : [];
+    return roadmaps.filter(
       (roadmap: CourseRoadmap) =>
         roadmap.visibleToAll === false && roadmap.progressScope === 'ROADMAP',
     );
@@ -484,15 +508,15 @@ export class RankingPageComponent {
   });
 
   constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      const name = this.courseName();
-      return name ? [{ label: name }] : [];
+    // A podium that comes back (another course, or after a failure) is waited for again.
+    effect(() => {
+      if (!this.immersive()) this.podiumSettled.set(false);
     });
     // With a single course there is nothing to choose: go straight to its ranking.
     effect(() => {
       const [only, ...rest] = this.choices();
       if (!this.courseId() && only && rest.length === 0) {
-        void this.router.navigate(['/ranking', only.id], { replaceUrl: true });
+        void this.router.navigate(['/courses', only.id, 'ranking'], { replaceUrl: true });
       }
     });
     // Preloads every photo on screen (and the open row's) to know which ones really load.
@@ -547,7 +571,6 @@ export class RankingPageComponent {
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
 
-  protected readonly viewMode = signal<ViewMode>(readRankingView());
   protected readonly searchQuery = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
 
@@ -555,34 +578,13 @@ export class RankingPageComponent {
   protected readonly sortDirection = signal<SortDirection>('asc');
 
   protected readonly isDefaultSort = computed(
-    () =>
-      this.viewMode() === 'cards' || (this.sortField() === 'pos' && this.sortDirection() === 'asc'),
+    () => this.sortField() === 'pos' && this.sortDirection() === 'asc',
   );
 
-  protected toggleSort(field: RankingSortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(dir => (dir === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      const defaultDesc: RankingSortField[] = ['xp', 'badges', 'level', 'mandatory'];
-      this.sortDirection.set(defaultDesc.includes(field) ? 'desc' : 'asc');
-    }
-    this.page.set(0);
-  }
-
-  protected sortAria(field: RankingSortField): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
-  }
-
-  protected sortIcon(field: RankingSortField): string {
-    if (this.sortField() !== field) return '↕';
-    return this.sortDirection() === 'asc' ? '▲' : '▼';
-  }
-
-  protected setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    storeRankingView(mode);
+  /** The table sorts its page; the page keeps the same order across all of them. */
+  protected onTableSort({ key, direction }: { key: string; direction: SortDirection }): void {
+    this.sortField.set(key as RankingSortField);
+    this.sortDirection.set(direction);
     this.page.set(0);
   }
 
@@ -591,8 +593,9 @@ export class RankingPageComponent {
     this.page.set(0);
   }
 
-  protected onStandingChange(standing: string): void {
-    this.standingFilter.set(standing as 'all' | Standing);
+  /** A pressed stat is the filter; releasing it brings the whole course back. */
+  protected pressStanding(standing: Standing, pressed: boolean): void {
+    this.standingFilter.set(pressed ? standing : 'all');
     this.page.set(0);
   }
 
@@ -609,10 +612,7 @@ export class RankingPageComponent {
     if (this.groupsMode()) return this.exportGroupsCsv();
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: ExportRow[] = [...this.lines()]
       .sort((a, b) => a.coursePlace - b.coursePlace)
       .map(line => {
@@ -624,7 +624,7 @@ export class RankingPageComponent {
           fileNumber: r.fileNumber,
           level: line.level ?? '',
           xp: line.xp,
-          score: line.avgScore === null ? '' : decimals.format(line.avgScore),
+          score: line.avgScore === null ? '' : this.regional.number(line.avgScore, '1.0-2'),
           badges: line.badges,
           mandatory: line.mandatoryPct,
           lostLives: line.lostLives ?? '',
@@ -633,9 +633,9 @@ export class RankingPageComponent {
       });
     const columns: CsvColumn<ExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
+      { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
       { key: 'lastName', header: t('ranking.page.export.lastName') },
       { key: 'name', header: t('ranking.page.export.firstName') },
-      { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
       { key: 'level', header: t('ranking.page.col.level') },
       { key: 'xp', header: t('ranking.page.col.xp') },
       { key: 'score', header: t('ranking.page.col.score') },
@@ -650,16 +650,13 @@ export class RankingPageComponent {
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
   private exportGroupsCsv(): void {
     const t = (key: string): string => this.i18n.t(key);
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: GroupExportRow[] = this.rankedGroups().map(group => ({
       position: group.position,
       name: group.name,
       size: group.size,
-      avgXp: decimals.format(group.avgXp),
-      avgScore: group.avgScore === null ? '' : decimals.format(group.avgScore),
+      avgXp: this.regional.number(group.avgXp, '1.0-2'),
+      avgScore: group.avgScore === null ? '' : this.regional.number(group.avgScore, '1.0-2'),
     }));
     const columns: CsvColumn<GroupExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
@@ -681,9 +678,7 @@ export class RankingPageComponent {
     columns: CsvColumn<T>[],
     name: string,
   ): void {
-    const delimiter = new Intl.NumberFormat(this.i18n.locale()).format(1.5).includes(',')
-      ? ';'
-      : ',';
+    const delimiter = this.regional.numberSeparators().csvDelimiter;
     const csv = this.exporter.convertToCsv(rows, columns, delimiter);
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     this.exporter.saveBlob(blob, `${name}.csv`);
@@ -696,9 +691,29 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  private readonly configuredStudentView = computed(() => {
+    const view = this.view();
+    return view?.role === 'STUDENT' && view.visibility ? view : null;
+  });
+  protected readonly fullStudentRanking = computed(
+    () => this.configuredStudentView()?.visibility === 'FULL',
+  );
+  protected goToMyPosition(): void {
+    const index = this.filteredLines().findIndex(line => line.isMe);
+    if (index < 0) return;
+    this.page.set(Math.floor(index / this.pageSize()));
+    afterNextRender(
+      () => {
+        const target = this.document.getElementById('ranking-my-row');
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
+  }
   /** One placeholder row per row of a full page. */
-  protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   protected readonly selectedGroup = toSignal(
     this.route.queryParamMap.pipe(
@@ -720,10 +735,7 @@ export class RankingPageComponent {
    */
   private readonly result = toSignal(
     combineLatest([
-      this.route.paramMap.pipe(
-        map(p => p.get('courseId')),
-        distinctUntilChanged(),
-      ),
+      this.courseId$.pipe(distinctUntilChanged()),
       // Staff filter by group on the page (`staffGroup`): only a student's group goes to the
       // backend, so picking a group does not read the whole ranking again.
       this.route.queryParamMap.pipe(
@@ -886,10 +898,9 @@ export class RankingPageComponent {
     });
   }
 
-  /** Another course of the picker: its ranking, from the whole course (its groups are its own). */
+  /** A course of the picker: its ranking, inside the course (NAV-10). */
   protected onCourseChange(courseId: string): void {
-    if (courseId === this.courseId()) return;
-    void this.router.navigate(['/ranking', courseId]);
+    void this.router.navigate(['/courses', courseId, 'ranking']);
   }
 
   protected onGroupChange(value: string): void {
@@ -922,6 +933,11 @@ export class RankingPageComponent {
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
+  /** Names, file numbers or groups of the staff view could not be read: the table still shows. */
+  protected readonly identityIncomplete = computed(() => {
+    const v = this.view();
+    return v?.role === 'TEACHER' && v.identityIncomplete === true;
+  });
   /** Students in the ranking: those of the picked group, or the enrolled of the course. */
   protected readonly total = computed(() =>
     this.staffGroup() ? this.staffRows().length : (this.view()?.totalEnrolled ?? 0),
@@ -932,16 +948,8 @@ export class RankingPageComponent {
     () => this.view()?.rankingOrder ?? 'XP',
   );
 
-  /** Order a staff member picked for their own view, kept in this browser; null = the course's. */
-  private readonly viewOrder = signal<RankingOrder | null>(readRankingViewOrder());
-
-  /**
-   * Order the page shows: staff look with their own pick (it changes nothing for anyone else and
-   * never reaches the backend); a student always sees the ranking by XP.
-   */
-  protected readonly currentOrder = computed<RankingOrder>(() =>
-    this.staff() ? (this.viewOrder() ?? this.officialOrder()) : 'XP',
-  );
+  /** The page follows the order used by roadmap for the course ranking. */
+  protected readonly currentOrder = computed<RankingOrder>(() => this.officialOrder());
 
   /** Whether staff picked the groups; it starts over with each course. */
   private readonly groupsPicked = linkedSignal({
@@ -977,8 +985,7 @@ export class RankingPageComponent {
   protected readonly rankedGroups = computed<RankedGroup[]>(() => {
     const v = this.view();
     if (v?.role !== 'TEACHER') return [];
-    // The places of the table (consecutive, in the order shown) over the whole course, so a member
-    // reads the same place in the detail of its group as in the list.
+    // Keep the official course places in group details as well as in the course table.
     const placed = this.inViewOrder(
       v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)),
     ).map(line => line.row as RankingRow);
@@ -999,12 +1006,6 @@ export class RankingPageComponent {
     if (groups && this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected onOrderSelected(order: RankingOrder): void {
-    this.viewOrder.set(order);
-    storeRankingViewOrder(order);
-    this.page.set(0);
-  }
-
   /**
    * RF-RNK-09: with fewer than 10 enrolled there are no P90/P10 zones, so the table drops the zone
    * headers and the state column and only orders by the active criterion (XP or score).
@@ -1019,7 +1020,28 @@ export class RankingPageComponent {
     if (!this.zonesActive()) return null;
     const total = this.total();
     const decile = Math.max(1, Math.floor(total / 10));
-    return { p90: decile, p10: total - decile + 1 };
+    const view = this.view();
+    const visible = this.lines();
+    const backendP90 = view?.role === 'STUDENT' ? view.cutoffs?.p90?.position : view?.cutoffs?.p90;
+    const backendP10 = view?.role === 'STUDENT' ? view.cutoffs?.p10.position : view?.cutoffs?.p10;
+    const p10Ordinal = this.staffGroup() ? total - decile + 1 : backendP10;
+    const p10Place =
+      view?.role === 'TEACHER' && p10Ordinal
+        ? (visible[p10Ordinal - 1]?.coursePlace ?? p10Ordinal)
+        : (p10Ordinal ?? total - decile + 1);
+    return {
+      p90: this.staffGroup()
+        ? visible.filter(line => line.row.zone === 'p90').length
+        : (backendP90 ?? 0),
+      p10:
+        view?.role === 'STUDENT'
+          ? view.cutoffs?.p10.zone === 'p10'
+            ? p10Place
+            : 0
+          : visible.some(line => line.row.zone === 'p10')
+            ? p10Place
+            : 0,
+    };
   });
 
   protected readonly lines = computed<Line[]>(() => {
@@ -1046,58 +1068,46 @@ export class RankingPageComponent {
                 : (anonymousAlias(courseId, (index % 512) + 1, lang) ?? ''));
             return this.toLine(censorRow(r, pseudonym), pseudonym, false);
           });
-    return this.inViewOrder(this.withZones(all));
+    return this.withZones(this.inViewOrder(all));
   });
 
-  /**
-   * Zone, percentile and state of each row from its consecutive place in the order of the course
-   * (RF-RNK-02/04/05/06), the places the page shows. The backend counts a shared place instead,
-   * so in a course where many tie at 0 XP no row reached the last tenth and nobody was at risk.
-   * The zones stay those of the course when staff reorder their own view.
-   */
+  /** Preserve roadmap's course placement; recalculate zones only for a selected group. */
   private withZones(lines: Line[]): Line[] {
+    if (!this.staffGroup()) return lines;
     const total = this.total();
+    const available = Math.min(
+      Math.max(1, Math.floor(total / 10)),
+      lines.filter(line => meetsPromotionRequirements(line.row)).length,
+    );
     return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
+      if (zone === 'p90' && place > available) zone = 'none';
+      if (activeCutoffs(total) && zone !== 'p90') percentile = Math.min(percentile, 89);
       const row = { ...line.row, zone, percentile };
       return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
     });
   }
 
-  /**
-   * The lines placed in the order the page shows (`currentOrder`), each with a place of its own
-   * (1, 2, 3...), so the ranking reads in sequence. In the course order the backend already ranked
-   * them with the RF-RNK-11 cascade: its order and its tiebreak notes stay, and a place it shared
-   * between rows nothing tells apart becomes consecutive (no "shared" note). In another order the
-   * cascade runs here. The place and the note go into the row too, so the detail and the gap to
-   * the position above read the same numbers as the table.
-   */
+  /** Keep official course positions; selected groups have their own local positions. */
   private inViewOrder(lines: Line[]): Line[] {
-    const order = this.currentOrder();
-    if (order === this.officialOrder()) {
-      return [...lines]
-        .sort((a, b) => a.position - b.position)
-        .map((line, i) => {
-          const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);
-          return {
-            ...line,
-            position: i + 1,
-            tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
-            row: { ...line.row, position: i + 1, tiebreak },
-          };
-        });
-    }
-    return rankBy(
-      lines.map(line => line.row),
-      order,
-    ).map(({ index, position, tiebreak }) => {
-      const line = lines[index];
-      return {
-        ...line,
-        position,
-        tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
-        row: { ...line.row, position, tiebreak },
-      };
-    });
+    if (!this.staffGroup()) return [...lines].sort((a, b) => a.position - b.position);
+    return [...lines]
+      .sort(
+        (a, b) =>
+          (this.zonesActive()
+            ? Number(meetsPromotionRequirements(b.row)) - Number(meetsPromotionRequirements(a.row))
+            : 0) || a.position - b.position,
+      )
+      .map((line, i) => {
+        const position = i + 1;
+        const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);
+        return {
+          ...line,
+          position,
+          tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
+          shared: false,
+          row: { ...line.row, position, tiebreak },
+        };
+      });
   }
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
@@ -1106,66 +1116,6 @@ export class RankingPageComponent {
   private readonly allRows = computed<(RankingRow | RankingAnonRow)[]>(() =>
     this.lines().map(line => line.row),
   );
-
-  /** XP or Score the student needs to reach the position above (own-position card). */
-  protected readonly meGap = computed<PositionGap | null>(() => {
-    const m = this.me();
-    return m ? positionGap(m.row, this.allRows(), this.currentOrder()) : null;
-  });
-
-  /**
-   * XP the student needs to enter the promotion zone (P90), measured against the last row inside
-   * it. Null inside the zone, without zones or without an own row; 0 when level with the cutoff,
-   * where the tiebreak decides.
-   */
-  protected readonly meZoneGap = computed<number | null>(() => {
-    const m = this.me();
-    const cutoffs = this.cutPlaces();
-    if (this.staff() || !m || !cutoffs || m.row.zone === 'p90') return null;
-    const last = this.lines().find(l => l.coursePlace === cutoffs.p90);
-    return last ? Math.max(0, last.xp - m.xp) : null;
-  });
-
-  /**
-   * Bar of the own-position card: own primary metric against the metric of the position above.
-   * Full (`done`) when the student is first or tied, since there is nothing left to earn to move up.
-   */
-  protected readonly meBar = computed<{ target: number; done: boolean } | null>(() => {
-    const m = this.me();
-    const gap = this.meGap();
-    if (!m || !gap) return null;
-    if (gap.kind !== 'behind') {
-      const current = this.currentOrder() === 'SCORE' ? (m.row.avgScore ?? 0) : m.xp;
-      return { target: Math.max(current, 1), done: true };
-    }
-    if (this.currentOrder() === 'SCORE') {
-      const score = m.row.avgScore ?? 0;
-      return {
-        target: Math.min(100, Math.round((score + (gap.score ?? 0)) * 10) / 10),
-        done: false,
-      };
-    }
-    return { target: m.xp + (gap.xp ?? 0), done: false };
-  });
-
-  /** Columns of the table, to span the cutoff marks across all of them. */
-  protected readonly columns = computed(
-    () => (this.staff() ? 10 : 7) - (this.zonesActive() ? 0 : 2),
-  );
-
-  /** Dictionary key of the own-position card title; only read while `me()` is set. */
-  protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
-
-  /** Filter options for student academic standing. */
-  protected readonly standingOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'all', label: this.i18n.t('ranking.page.filter.standingAll') },
-      { value: 'promo', label: this.i18n.t('ranking.page.filter.standingPromo') },
-      { value: 'regular', label: this.i18n.t('ranking.page.filter.standingRegular') },
-      { value: 'risk', label: this.i18n.t('ranking.page.filter.standingRisk') },
-    ];
-  });
 
   /**
    * Search or state narrow the list: the podium and the cutoff marks no longer stand for the
@@ -1182,15 +1132,7 @@ export class RankingPageComponent {
   protected readonly filteredLines = computed<Line[]>(() => {
     let list = this.lines();
     const standing = this.standingFilter();
-    if (standing === 'promo') {
-      // The label names the promotion zone; keep working when the source does not bring the
-      // optional lives/mandatory detail that makes a row an official candidate.
-      list = list.filter(l => l.standing === 'promo' || l.row.zone === 'p90');
-    } else if (standing === 'risk') {
-      list = list.filter(l => l.standing === 'risk' || l.row.zone === 'p10');
-    } else if (standing !== 'all') {
-      list = list.filter(l => l.standing === standing);
-    }
+    if (standing !== 'all') list = list.filter(l => l.standing === standing);
     const q = this.searchQuery().trim().toLowerCase();
     if (q) {
       list = list.filter(l => {
@@ -1202,7 +1144,7 @@ export class RankingPageComponent {
     }
     // A student sees the first three, their own place, the last three and the rows on the P90
     // and P10 cutoffs (RF-RNK-03), all anonymous but the own: 1, 2, 3 ... 10 ... 41 ... 91 ... 100.
-    if (!this.staff() && this.me()) {
+    if (!this.staff() && this.me() && !this.configuredStudentView()) {
       const last = this.lines().length;
       const cutoffs = this.cutPlaces();
       list = list.filter(
@@ -1219,8 +1161,7 @@ export class RankingPageComponent {
     const dir = this.sortDirection();
     const locale = this.i18n.locale();
 
-    // Cards view does not support custom column sorting; keeps natural ranking order
-    if (this.viewMode() === 'cards' || (field === 'pos' && dir === 'asc')) {
+    if (field === 'pos' && dir === 'asc') {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
@@ -1235,7 +1176,12 @@ export class RankingPageComponent {
   private celebratedCourse: string | null = null;
   private readonly celebrate = effect(onCleanup => {
     const courseId = this.courseId();
-    if (!courseId || !this.podium().some(step => step.lead) || this.celebratedCourse === courseId)
+    if (
+      !courseId ||
+      this.configuredStudentView()?.visibility === 'COMPACT' ||
+      !this.podium().some(step => step.lead) ||
+      this.celebratedCourse === courseId
+    )
       return;
     this.celebratedCourse = courseId;
     this.celebrating.set(true);
@@ -1244,14 +1190,33 @@ export class RankingPageComponent {
   });
 
   /**
-   * Podium of the first page without filters: the first three places of the whole course, by
-   * position. Tied rows share their step, shown by the own row when it is one of them, so after a
-   * tie the bronze may be the 4th place. Small courses keep their students here even before anyone
-   * earns XP; a step nobody reached stays, empty.
+   * Podium of the course: the first three places of the whole ranking, by position, whatever
+   * page or filter the list is on (the scene is the tab, it does not move with them). Tied rows
+   * share their step, shown by the own row when it is one of them, so after a tie the bronze may
+   * be the 4th place. Small courses keep their students here even before anyone earns XP; a step
+   * nobody reached stays, empty.
    */
   protected readonly podium = computed<PodiumStep[]>(() => {
-    if (this.page() !== 0 || this.narrowed()) return [];
     const ranked = this.lines();
+    const view = this.view();
+    if (view?.role === 'STUDENT' && view.visibility) {
+      const compact = view.visibility === 'COMPACT';
+      const mine = ranked.findIndex(line => line.isMe);
+      const podium = compact
+        ? [ranked[mine], ...ranked.filter(line => !line.isMe)]
+        : ranked.slice(0, 3);
+      return PODIUM_STEPS.map((step, index) => {
+        const lead = podium[index] ?? null;
+        const medal = !compact
+          ? step.medal
+          : index === 0
+            ? 'ranking.page.you'
+            : lead && ranked.indexOf(lead) < mine
+              ? 'ranking.settings.previousPosition'
+              : 'ranking.settings.nextPosition';
+        return { ...step, medal, position: lead?.position ?? null, lead, others: 0 };
+      });
+    }
     // Small courses keep their students on the podium too: earning no XP yet is not a reason
     // to leave them out of the ranking.
     const places = [...new Set(ranked.map(l => l.position))].sort((x, y) => x - y).slice(0, 3);
@@ -1270,26 +1235,50 @@ export class RankingPageComponent {
    */
   protected readonly pageRows = computed(() => {
     const all = this.filteredLines();
-    const start = this.page() * PAGE_SIZE;
+    const start = this.page() * this.pageSize();
     const marks =
       this.zonesActive() &&
       !this.narrowed() &&
       this.isDefaultSort() &&
       this.currentOrder() === this.officialOrder();
-    return all.slice(start, start + PAGE_SIZE).map((line, i) => {
+    const cutPlaces = this.cutPlaces();
+    return all.slice(start, start + this.pageSize()).map((line, i) => {
       const prev = all[start + i - 1];
       let cut: Zone | null = null;
       if (marks && prev) {
-        if (prev.row.zone === 'p90' && line.row.zone !== 'p90') cut = 'p90';
+        if (this.staff() && cutPlaces) {
+          if (
+            cutPlaces.p90 > 0 &&
+            prev.coursePlace <= cutPlaces.p90 &&
+            line.coursePlace > cutPlaces.p90
+          ) {
+            cut = 'p90';
+          } else if (prev.coursePlace < cutPlaces.p10 && line.coursePlace >= cutPlaces.p10) {
+            cut = 'p10';
+          }
+        } else if (prev.row.zone === 'p90' && line.row.zone !== 'p90') cut = 'p90';
         else if (line.row.zone === 'p10' && prev.row.zone !== 'p10') cut = 'p10';
       }
       const gapBefore = i > 0 && line.position - prev.position > 1;
-      return { line, cut, gapBefore };
+      const cutoffLine = cut === 'p90' ? prev : cut === 'p10' ? line : null;
+      return {
+        line,
+        cut,
+        gapBefore,
+        cutPlace:
+          this.staff() && cutPlaces && cut ? cutPlaces[cut] : (cutoffLine?.coursePlace ?? null),
+      };
     });
   });
 
   /** Row whose detail is open in the side drawer; null when it is closed. */
   protected readonly selected = signal<RankingRow | RankingAnonRow | null>(null);
+  protected readonly inspectedTier = signal<PodiumStep['tier'] | null>(null);
+
+  protected closeCharacter(): void {
+    this.inspectedTier.set(null);
+    this.selected.set(null);
+  }
 
   /**
    * Current lives of a row staff opens. The ranking endpoint does not bring them, so they are read
@@ -1300,7 +1289,9 @@ export class RankingPageComponent {
     toObservable(this.selected).pipe(
       switchMap(sel => {
         const courseId = this.courseId();
-        if (!sel || !('studentId' in sel) || !courseId || this.isOwn(sel)) return of(null);
+        if (!this.staff() || !sel || !('studentId' in sel) || !courseId || this.isOwn(sel)) {
+          return of(null);
+        }
         return this.data.getCurrentLives(courseId, sel.studentId).pipe(
           catchError(() => of(null)),
           startWith(undefined),
@@ -1318,7 +1309,9 @@ export class RankingPageComponent {
     toObservable(this.selected).pipe(
       switchMap(sel => {
         const courseId = this.courseId();
-        if (!sel || !('studentId' in sel) || !courseId) return of(null);
+        if (!sel || !('studentId' in sel) || !courseId || (!this.staff() && !this.isOwn(sel))) {
+          return of(null);
+        }
         return this.data
           .getAccount(courseId, sel.studentId, this.isOwn(sel))
           .pipe(catchError(() => of(null)));
@@ -1343,6 +1336,7 @@ export class RankingPageComponent {
   /** Gap of the row whose detail is open. */
   protected readonly selectedGap = computed<PositionGap | null>(() => {
     const sel = this.selected();
+    if (this.configuredStudentView()?.hiddenFields?.includes('XP')) return null;
     return sel ? positionGap(sel, this.allRows(), this.currentOrder()) : null;
   });
 
@@ -1395,16 +1389,518 @@ export class RankingPageComponent {
 
   /** A podium step opens the detail of whoever holds it; an empty place has nothing to open. */
   protected openPodiumStep(step: PodiumStep): void {
-    if (step.lead) this.selected.set(step.lead.row);
+    if (step.lead) {
+      this.inspectedTier.set(this.immersive() ? step.tier : null);
+      this.selected.set(step.lead.row);
+    }
   }
 
-  /** Students in each zone, for the summary above the cards (K-01). */
-  protected readonly standingCounts = computed(() => {
-    const counts: Record<Standing, number> = { promo: 0, regular: 0, risk: 0 };
-    // The summary describes the cards below it, so it follows the active filters.
-    for (const line of this.filteredLines()) counts[line.standing] += 1;
-    return counts;
+  /** The complete view keeps the course podium; compact shows only the student's neighborhood. */
+  protected readonly scenePodium = computed<PodiumStep[]>(() => {
+    const view = this.view();
+    if (view?.role !== 'STUDENT' || view.visibility !== 'COMPACT') return this.podium();
+    const ranked = this.lines();
+    const mine = ranked.findIndex(line => line.isMe);
+    if (mine < 0)
+      return PODIUM_STEPS.map((step, index) => ({
+        ...step,
+        lead: ranked[index] ?? null,
+        position: ranked[index]?.position ?? null,
+        others: 0,
+      }));
+
+    // Slots are left, center, right. At the ends the own row moves to the available side.
+    const from = Math.max(0, Math.min(mine - 1, ranked.length - 3));
+    const nearby = ranked.slice(from, from + 3);
+    const occupants =
+      nearby.length === 1
+        ? [nearby[0], null, null]
+        : [nearby[1] ?? null, nearby[0], nearby[2] ?? null];
+    return PODIUM_STEPS.map((step, index) => {
+      const lead = occupants[index] ?? null;
+      return {
+        ...step,
+        medal: lead?.isMe
+          ? 'ranking.page.you'
+          : lead && lead.position < ranked[mine].position
+            ? 'ranking.settings.previousPosition'
+            : 'ranking.settings.nextPosition',
+        lead,
+        position: lead?.position ?? null,
+        others: 0,
+      };
+    });
   });
+
+  /** Role-permitted names, real places and values for the independent 3D selection. */
+  protected readonly podiumStage = computed<RankingPodiumStageStep[]>(() => {
+    const score = this.currentOrder() === 'SCORE';
+    const hidden = this.configuredStudentView()?.hiddenFields ?? [];
+    const variant =
+      this.configuredStudentView()?.visibility === 'COMPACT' && this.lines().some(line => line.isMe)
+        ? 'nearby'
+        : 'podium';
+    return this.scenePodium().map(step => ({
+      variant,
+      celebrationDance: step.lead?.row.celebrationDance,
+      celebrationAvatar: step.lead?.row.celebrationAvatar ?? null,
+      badges:
+        step.lead && !step.lead.isMe && hidden.includes('BADGES') ? undefined : step.lead?.badges,
+      level:
+        step.lead && !step.lead.isMe && hidden.includes('LEVEL') ? undefined : step.lead?.level,
+      tier: step.tier,
+      medalKey: step.medal,
+      position: step.position,
+      label:
+        step.lead && !step.lead.isMe && hidden.includes('NAME')
+          ? this.i18n.t('ranking.page.hidden.student')
+          : (step.lead?.label ?? null),
+      isMe: step.lead?.isMe ?? false,
+      others: step.others,
+      value:
+        step.lead && (step.lead.isMe || !hidden.includes('XP'))
+          ? score
+            ? step.lead.avgScore
+            : step.lead.xp
+          : null,
+      metric: score ? 'score' : 'xp',
+    }));
+  });
+
+  /**
+   * The table beside the podium, as the ranking of the course reads it: the places in order, with the P90 and P10 cutoffs where they fall (RF-RNK-04), the standing of
+   * each row and the student's own row always in it. When the course is longer than the table,
+   * it keeps the places right after the podium, the rows around each cutoff, the own row and the
+   * last ones, and marks the jumps. Same names as the lines (aliases for others, RF-RNK-03).
+   */
+  protected readonly podiumRows = computed<RankingPodiumListRow[]>(() => {
+    const score = this.currentOrder() === 'SCORE';
+    const marks = this.zonesActive();
+    // The whole course, the podium included: the own row is always in the table, lit.
+    const all = this.lines();
+    const rest = all;
+    const cutOf = (line: Line): 'p90' | 'p10' | null => {
+      if (!marks) return null;
+      const prev = all[all.indexOf(line) - 1];
+      if (!prev) return null;
+      if (prev.row.zone === 'p90' && line.row.zone !== 'p90') return 'p90';
+      if (line.row.zone === 'p10' && prev.row.zone !== 'p10') return 'p10';
+      return null;
+    };
+    let shown = rest;
+    if (rest.length > PODIUM_LIST_ROWS) {
+      const keep = new Set<Line>(rest.slice(0, 3));
+      const mine = rest.findIndex(line => line.isMe);
+      if (mine >= 0) rest.slice(Math.max(0, mine - 1), mine + 2).forEach(line => keep.add(line));
+      rest.forEach((line, i) => {
+        if (!cutOf(line)) return;
+        keep.add(line);
+        const before = rest[i - 1];
+        if (before) keep.add(before);
+      });
+      rest.slice(-2).forEach(line => keep.add(line));
+      shown = rest.filter(line => keep.has(line));
+    }
+    const rows: RankingPodiumListRow[] = shown.map((line, i) => {
+      const previous = shown[i - 1];
+      return {
+        position: line.position,
+        blurredFields: line.isMe ? [] : (this.configuredStudentView()?.hiddenFields ?? []),
+        label: line.label,
+        value:
+          line.isMe || !this.configuredStudentView()?.hiddenFields?.includes('XP')
+            ? score
+              ? line.avgScore
+              : line.xp
+            : null,
+        metric: score ? 'score' : 'xp',
+        isMe: line.isMe,
+        standing:
+          !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('STATE')
+            ? 'regular'
+            : line.standing,
+        cut: cutOf(line),
+        gapBefore: !!previous && line.position - previous.position > 1,
+        level:
+          !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('LEVEL')
+            ? null
+            : line.level,
+        badges:
+          !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('BADGES')
+            ? null
+            : line.badges,
+        mandatoryPct:
+          !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('STATE')
+            ? null
+            : line.mandatoryPct,
+        percentile:
+          this.zonesActive() &&
+          (line.isMe || !this.configuredStudentView()?.hiddenFields?.includes('PERCENTILE'))
+            ? line.percentile
+            : null,
+      };
+    });
+    const view = this.configuredStudentView();
+    if (view?.visibility !== 'COMPACT' || !rows.length) return rows;
+    const placeholder = (position: number): RankingPodiumListRow => ({
+      position,
+      hidden: true,
+      label: '',
+      value: null,
+      metric: score ? 'score' : 'xp',
+      isMe: false,
+      standing: 'regular',
+      cut: null,
+      gapBefore: false,
+      level: null,
+      badges: 0,
+      mandatoryPct: 0,
+      percentile: null,
+    });
+    if (rows[0].position > 1) rows.unshift(placeholder(1));
+    if (rows.at(-1)!.position < view.totalEnrolled) rows.push(placeholder(view.totalEnrolled));
+    return rows.map((row, index) => ({
+      ...row,
+      gapBefore: index > 0 && row.position - rows[index - 1].position > 1,
+    }));
+  });
+
+  /** The student's own place for the scene, so they find themselves; null for staff. */
+  protected readonly podiumMe = computed(() => {
+    const me = this.me();
+    if (!me) return null;
+    const score = this.currentOrder() === 'SCORE';
+    return {
+      position: me.position,
+      value: score ? me.avgScore : me.xp,
+      metric: score ? ('score' as const) : ('xp' as const),
+    };
+  });
+
+  protected openPodiumTier(tier: PodiumStep['tier']): void {
+    const step = this.scenePodium().find(s => s.tier === tier);
+    if (step) this.openPodiumStep(step);
+  }
+
+  /**
+   * Whether the course has a podium for the 3D scene: loading, errors, the course picker, the
+   * ranking of groups and an empty course keep the plain page. It does not depend on the filters
+   * or the page of the list, so searching never flips the layout.
+   */
+  protected readonly sceneAvailable = computed(
+    () =>
+      !!this.courseId() &&
+      !this.loading() &&
+      !this.failure() &&
+      !this.groupsMode() &&
+      this.podium().some(step => step.lead),
+  );
+
+  /**
+   * What the person picked, kept in this browser: every role opens on the plain page, unless the
+   * link that brought them asked for the scene once (the archipelago's ranking button does).
+   */
+  private readonly sceneChosen = signal(takeRankingSceneRequest() || readRankingScene());
+
+  /**
+   * The tab is the 3D scene when the person chose it: the shell gives it the whole viewport and
+   * the list lives in a panel over it. The scene shows what the role may see, like the list.
+   */
+  protected readonly immersive = computed(() => this.sceneAvailable() && this.sceneChosen());
+
+  /**
+   * The ranking of a course that will open as the scene, still loading: the page takes the whole
+   * window and one spinner from the start, so the plain page never flashes before the scene.
+   */
+  private readonly sceneLoading = computed(
+    () => !!this.courseId() && this.loading() && this.sceneChosen(),
+  );
+
+  /** The page takes the whole window: the scene, or the wait for it. */
+  protected readonly fullScreen = computed(() => this.immersive() || this.sceneLoading());
+
+  protected setScene(scene: boolean): void {
+    this.sceneChosen.set(scene);
+    storeRankingScene(scene);
+    this.panelOpen.set(false);
+    this.inspectedTier.set(null);
+  }
+
+  /** Back to the plain page of the ranking, for every role. */
+  protected leaveScene(): void {
+    this.setScene(false);
+  }
+
+  /** The scene and the figures of the podium are in: until then a spinner covers the page. */
+  protected readonly podiumSettled = signal(false);
+
+  /** The panel with the position, the filters and the list; closed, the scene is all there is. */
+  protected readonly panelOpen = signal(false);
+  private readonly document = inject(DOCUMENT);
+
+  protected togglePanel(): void {
+    const open = !this.panelOpen();
+    this.panelOpen.set(open);
+    // The panel is inert while closed: focus moves in once it is not.
+    if (open) this.focusAfterRender('ranking-panel');
+  }
+
+  protected closePanel(): void {
+    if (!this.panelOpen()) return;
+    this.panelOpen.set(false);
+    this.focusAfterRender('ranking-panel-toggle');
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => this.document.getElementById(id)?.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  protected readonly staffColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    const metric = this.currentOrder() === 'SCORE' ? 'score' : 'xp';
+    return [
+      { key: 'pos', header: '#', sortable: true, align: 'center', width: '7rem' },
+      {
+        key: 'fileNumber',
+        header: t('ranking.page.col.fileNumber'),
+        sortable: true,
+        priority: 'secondary',
+      },
+      { key: 'name', header: t('ranking.page.col.staffStudent'), sortable: true },
+      { key: 'level', header: t('ranking.page.col.level'), sortable: true, align: 'right' },
+      { key: 'xp', header: t('ranking.page.col.' + metric), sortable: true, align: 'right' },
+      { key: 'badges', header: t('ranking.page.col.badges'), sortable: true, align: 'right' },
+      { key: 'mandatory', header: t('ranking.page.col.mandatory'), sortable: true, align: 'right' },
+      { key: 'lostLives', header: t('ranking.page.col.lostLives'), sortable: true, align: 'right' },
+      ...(this.zonesActive()
+        ? ([
+            {
+              key: 'percentile',
+              header: t('ranking.page.col.percentile'),
+              sortable: true,
+              align: 'right',
+              help: t('ranking.page.metricTooltip.percentile'),
+            },
+            {
+              key: 'standing',
+              header: t('ranking.page.col.state'),
+              sortable: true,
+              align: 'center',
+            },
+          ] satisfies GenericTableColumn[])
+        : []),
+    ];
+  });
+
+  /** The current page for the table: plain values to sort by, and the cutoff marks between rows. */
+  protected readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.pageRows().flatMap(({ line, cut, cutPlace }) => {
+      const row: GenericTableRow = {
+        key: this.keyOf(line),
+        cut: null,
+        pos: line.position,
+        shared: line.shared,
+        tiebreak: line.tiebreakKey,
+        name: line.label,
+        fileNumber: line.fileNumber ?? null,
+        level: line.level,
+        xp: this.currentOrder() === 'SCORE' ? line.avgScore : line.xp,
+        badges: line.badges,
+        mandatory: line.mandatoryPct,
+        lostLives: line.lostLives ?? null,
+        percentile: line.percentile,
+        standing: ZONE_ORDER.indexOf(line.standing),
+      };
+      return cut ? [{ key: `cut-${cut}`, cut, cutPlace }, row] : [row];
+    }),
+  );
+
+  protected readonly isCutRow = (row: GenericTableRow): boolean => !!row['cut'];
+
+  protected readonly staffRowTone = (row: GenericTableRow): 'success' | 'danger' | null => {
+    if (this.isCutRow(row)) return null;
+    const standing = this.lineOf(row).standing;
+    return standing === 'promo' ? 'success' : standing === 'risk' ? 'danger' : null;
+  };
+
+  protected readonly rowToneLabels = computed(() => {
+    this.i18n.lang();
+    return {
+      success: this.i18n.t(STATE_LABEL.promo),
+      danger: this.i18n.t(STATE_LABEL.risk),
+    };
+  });
+
+  /** A student's columns: none sorts, since a student's ranking only goes by XP. */
+  protected readonly studentColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    return [
+      { key: 'pos', header: '#', align: 'center', width: '7rem' },
+      { key: 'name', header: t('ranking.page.col.student') },
+      { key: 'level', header: t('ranking.page.col.level'), align: 'right', priority: 'secondary' },
+      {
+        key: 'xp',
+        header: t(
+          this.currentOrder() === 'SCORE' ? 'ranking.page.col.score' : 'ranking.page.col.xp',
+        ),
+        align: 'right',
+      },
+      {
+        key: 'badges',
+        header: t('ranking.page.col.badges'),
+        align: 'right',
+        priority: 'secondary',
+      },
+      ...(this.zonesActive()
+        ? ([
+            {
+              key: 'percentile',
+              header: t('ranking.page.col.percentile'),
+              align: 'right',
+              priority: 'secondary',
+              help: t('ranking.page.metricTooltip.percentile'),
+            },
+            { key: 'standing', header: t('ranking.page.col.state'), align: 'center' },
+          ] satisfies GenericTableColumn[])
+        : []),
+    ];
+  });
+
+  /**
+   * A student's current page for the table: the cutoff marks, and a rule before a row whose place
+   * the list skips (the top, their own place, the bottom), as separators between the rows.
+   */
+  protected readonly studentRows = computed<GenericTableRow[]>(() => {
+    const view = this.configuredStudentView();
+    const rows = this.pageRows().flatMap(({ line, cut, gapBefore, cutPlace }) => {
+      const key = this.keyOf(line);
+      const row: GenericTableRow = {
+        key,
+        pos: line.position,
+        shared: line.shared,
+        tiebreak: line.tiebreakKey,
+        name: line.label,
+        level: line.level,
+        xp: this.currentOrder() === 'SCORE' ? line.avgScore : line.xp,
+        badges: line.badges,
+        percentile: line.percentile,
+        standing: line.standing,
+      };
+      return [
+        ...(gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
+        ...(cut && !view ? [{ key: `cut-${cut}`, cut, cutPlace }] : []),
+        row,
+      ];
+    });
+    if (!view || !rows.length) return rows;
+    const compact = view.visibility === 'COMPACT';
+    if (compact && Number(rows[0]['pos']) > 1) {
+      rows.unshift({ key: 'hidden-first', pos: 1, hidden: true });
+    }
+    if (compact && Number(rows.at(-1)?.['pos']) < view.totalEnrolled) {
+      rows.push({ key: 'hidden-last', pos: view.totalEnrolled, hidden: true });
+    }
+    const cutPlaces = this.cutPlaces();
+    if (!cutPlaces) return rows;
+    for (const cut of ['p90', 'p10'] as const) {
+      const cutPlace = cutPlaces[cut];
+      if (!cutPlace) continue;
+      const boundary = cutPlace + (cut === 'p90' ? 1 : 0);
+      const index = rows.findIndex(row => Number(row['pos']) >= boundary);
+      if (!compact && (index < 0 || boundary < (this.pageRows()[0]?.line.position ?? 0))) continue;
+      rows.splice(index < 0 ? rows.length : index, 0, {
+        key: `cut-${cut}`,
+        cut,
+        cutPlace,
+      });
+    }
+    return rows;
+  });
+
+  protected readonly isStudentSeparatorRow = (row: GenericTableRow): boolean =>
+    !!row['cut'] || !!row['gap'];
+
+  protected studentFieldHidden(row: GenericTableRow, field: string): boolean {
+    if (row['hidden'] || this.isStudentSeparatorRow(row)) return false;
+    const view = this.configuredStudentView();
+    if (!view || this.lineOf(row).isMe) return false;
+    const fields: Record<string, string> = {
+      name: 'NAME',
+      level: 'LEVEL',
+      xp: 'XP',
+      badges: 'BADGES',
+      percentile: 'PERCENTILE',
+      standing: 'STATE',
+    };
+    return (
+      view.hiddenFields?.includes(fields[field] as NonNullable<typeof view.hiddenFields>[number]) ??
+      false
+    );
+  }
+
+  /** Green candidates (RF-RNK-05), red risk (RF-RNK-06), and the own row when it is in no zone. */
+  protected readonly studentRowTone = (
+    row: GenericTableRow,
+  ): 'success' | 'danger' | 'primary' | null => {
+    if (this.isStudentSeparatorRow(row) || row['hidden']) return null;
+    const line = this.lineOf(row);
+    if (!this.studentFieldHidden(row, 'standing')) {
+      if (line.standing === 'promo') return 'success';
+      if (line.standing === 'risk') return 'danger';
+    }
+    return line.isMe ? 'primary' : null;
+  };
+
+  protected readonly studentRowToneLabels = computed(() => {
+    this.i18n.lang();
+    return {
+      success: this.i18n.t(STATE_LABEL.promo),
+      danger: this.i18n.t(STATE_LABEL.risk),
+      primary: this.i18n.t('ranking.page.you'),
+    };
+  });
+
+  /**
+   * One key per line: its index in `lines()`. The course place is not unique: a student's partial
+   * list can give two tied lines the same place, and a shared key would render one of them twice.
+   */
+  private readonly keysByLine = computed(
+    () => new Map<Line, string>(this.lines().map((line, index) => [line, `line-${index}`])),
+  );
+
+  private readonly linesByKey = computed(
+    () => new Map<string, Line>(this.lines().map((line, index) => [`line-${index}`, line])),
+  );
+
+  private keyOf(line: Line): string {
+    return this.keysByLine().get(line) ?? `line-${line.position}-${line.label}`;
+  }
+
+  protected lineOf(row: GenericTableRow): Line {
+    return this.linesByKey().get(String(row['key']))!;
+  }
+
+  protected openStaffRow(row: GenericTableRow): void {
+    if (!this.isCutRow(row)) this.openDetail(this.lineOf(row));
+  }
+
+  protected readonly selectedRowKey = computed(() => {
+    const selected = this.selected();
+    const line = selected && this.lines().find(candidate => candidate.row === selected);
+    return line ? this.keyOf(line) : null;
+  });
+
+  protected stateKey(standing: Standing): string {
+    return STATE_LABEL[standing];
+  }
+
+  protected standingTone(standing: Standing): 'success' | 'danger' | 'neutral' {
+    return standing === 'promo' ? 'success' : standing === 'risk' ? 'danger' : 'neutral';
+  }
 
   protected retry(): void {
     this.reloadCount.update(count => count + 1);
@@ -1426,7 +1922,8 @@ export class RankingPageComponent {
       coursePlace: r.position,
       percentile: r.percentile,
       standing: standingOf(r),
-      tiebreakKey: r.tiebreak ? TIEBREAK_KEY[r.tiebreak] : null,
+      tiebreakKey: r.tiebreak && r.tiebreak !== 'shared' ? TIEBREAK_KEY[r.tiebreak] : null,
+      shared: r.tiebreak === 'shared',
       row: r,
     };
   }

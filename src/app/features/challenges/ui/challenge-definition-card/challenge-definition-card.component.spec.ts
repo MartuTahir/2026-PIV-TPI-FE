@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -55,6 +56,21 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(heading?.textContent?.trim()).toBe(component.title());
     expect(heading?.closest('generic-tooltip')).not.toBeNull();
     expect(heading?.hasAttribute('title')).toBe(false);
+  });
+
+  it('keeps the difficulty beside the type when the node wizard asks the practical fields later (issue #2284)', () => {
+    fixture.componentRef.setInput('hidePracticalFields', true);
+    fixture.detectChanges();
+
+    const side = elementOf(fixture).querySelector('.def-side');
+    expect(side?.querySelector('.type-seg')).not.toBeNull();
+    expect(side?.textContent).toContain('Dificultad');
+    expect(side?.querySelector('#modality')).toBeNull();
+
+    fixture.debugElement
+      .query(By.css('.def-side generic-carousel'))
+      .triggerEventHandler('valueChange', 'ADVANCED');
+    expect(component.difficulty()).toBe('ADVANCED');
   });
 
   it('hides practical fields for theoretical challenges', () => {
@@ -185,34 +201,42 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
     });
 
-    it('asks inline before SQL alone replaces the pick and keeps only SQL once confirmed', () => {
+    it('uses SQL as H2 beside Java without changing the other selection', () => {
       const store = TestBed.inject(TechnologySelectionStore);
-      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('angular', { kind: 'frontend' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
       store.toggle('java', true);
+      store.toggle('angular', true);
       fixture.detectChanges();
-      boxes()[1]?.click();
+      boxes()[2]?.click();
       fixture.detectChanges();
-      expect(store.selection()).toEqual(['java']);
-      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
-      expect(alert?.textContent).toContain('Pasar a solo SQL');
-      alert?.querySelectorAll('button')[0]?.click();
-      fixture.detectChanges();
-      expect(store.selection()).toEqual(['sql-query']);
-      expect(boxes()[0]?.getAttribute('aria-disabled')).toBe('true');
+      expect(store.selection()).toEqual(['java', 'angular', 'h2']);
+      expect(boxes()[2]?.querySelector('.card-role')?.textContent?.trim()).toBe('Persistencia');
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
     });
 
-    it('cancels the SQL switch without changing selection', () => {
+    it('blocks SQL beside a non-Java technology without changing the selection', () => {
       const store = TestBed.inject(TechnologySelectionStore);
-      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
-      store.toggle('java', true);
+      fakeLanguageCatalog().options.set([
+        option('csharp', { language: 'CSHARP' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
+      store.toggle('csharp', true);
       fixture.detectChanges();
       boxes()[1]?.click();
       fixture.detectChanges();
-      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
-      alert?.querySelectorAll('button')[1]?.click();
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      boxes()[1]?.focus();
       fixture.detectChanges();
-      expect(store.selection()).toEqual(['java']);
-      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain(
+        'marcá Java primero',
+      );
+      expect(store.selection()).toEqual(['csharp']);
     });
 
     it('uses SQL as the H2 database of a Java project and drops it when Java is unticked', () => {
@@ -232,6 +256,28 @@ describe('ChallengeDefinitionCardComponent', () => {
       boxes()[0]?.click();
       fixture.detectChanges();
       expect(store.selection()).toEqual([]);
+      expect(elementOf(fixture).textContent).toContain(
+        'Se desmarcó la base H2 porque requiere Java',
+      );
+    });
+
+    it('shows the catalog reason when H2 is unavailable beside Java', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence', available: false, reason: 'Falta la plantilla base' }),
+      ]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      boxes()[1]?.focus();
+      fixture.detectChanges();
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain(
+        'Falta la plantilla base',
+      );
+      boxes()[1]?.click();
+      expect(store.selection()).toEqual(['java']);
     });
 
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
@@ -338,8 +384,8 @@ describe('ChallengeDefinitionCardComponent', () => {
     const SPRING = {
       stack_id: 'java-spring-boot-h2',
       technology_id: 'java',
-      framework: 'spring-boot',
-      persistence: 'h2',
+      framework: 'spring_boot',
+      persistence: 'jpa_h2',
       mode: 'server',
       available: true,
     };
@@ -347,7 +393,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       stack_id: 'java-javalin-h2',
       technology_id: 'java',
       framework: 'javalin',
-      persistence: 'h2',
+      persistence: 'jpa_h2',
       mode: 'server',
       available: false,
       unavailable_reason: 'TEMPLATE_PIN_MISSING',
@@ -360,8 +406,8 @@ describe('ChallengeDefinitionCardComponent', () => {
       const root = elementOf(fixture);
       const selector = root.querySelector('app-web-stack-selector');
       expect(selector).not.toBeNull();
-      expect(selector?.textContent).toContain('Java');
-      expect(selector?.textContent).toContain('Framework: spring-boot');
+      expect(selector?.textContent).toContain('Spring Boot');
+      expect(selector?.textContent).toContain('Java · JPA + H2 en memoria');
       expect(selector?.textContent).toContain('Al stack le falta la plantilla verificada.');
       expect(
         root.querySelector('app-technology-selector')!.compareDocumentPosition(selector!) &
@@ -434,9 +480,10 @@ describe('ChallengeDefinitionCardComponent', () => {
       store.replace(['java']);
       fixture.detectChanges();
 
-      const cards = fixture.debugElement.query(debug => debug.name === 'generic-option-cards')
-        .componentInstance as { value: { set: (value: string) => void } };
-      cards.value.set('java-spring-boot-h2');
+      const radio = fixture.debugElement
+        .queryAll(By.css('app-web-stack-selector input[type="radio"]'))
+        .find(input => (input.nativeElement as HTMLInputElement).value === 'java-spring-boot-h2');
+      (radio!.nativeElement as HTMLInputElement).click();
       fixture.detectChanges();
 
       expect(store.chosenStackId()).toBe('java-spring-boot-h2');
@@ -472,14 +519,13 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(component.difficulty()).toBe('BASIC');
   });
 
-  it('keeps the difficulty carousel out of reach while the card is read only', () => {
+  it('shows the difficulty as plain text, with no carousel, while the card is read only', () => {
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
 
-    const next = elementOf(fixture).querySelector<HTMLButtonElement>(
-      'generic-carousel .arrow.next',
-    )!;
-    expect(next.disabled).toBe(true);
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-carousel')).toBeNull();
+    expect(root.querySelector('.difficulty-read')?.textContent?.trim()).toBeTruthy();
     expect(component.difficulty()).toBe('MEDIUM');
   });
 

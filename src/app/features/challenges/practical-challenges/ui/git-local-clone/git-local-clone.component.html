@@ -21,6 +21,102 @@
           [maxlength]="deviceLabelMaxLength"
           autocomplete="off"
         />
+
+        <generic-segmented
+          [options]="accessModeOptions()"
+          [value]="accessMode()"
+          (valueChange)="setAccessMode($event)"
+          [label]="'profile.gitCredentials.filters.mode.label' | t"
+          [fullWidth]="true"
+        />
+        <p class="hint">{{ 'profile.gitCredentials.expiration.permissionsHint' | t }}</p>
+
+        <generic-combobox
+          #groupPicker
+          [label]="'profile.gitCredentials.filters.group.label' | t"
+          [ariaLabel]="'profile.gitCredentials.filters.group.label' | t"
+          [searchPlaceholder]="'gitLocalClone.group.placeholder' | t"
+          [emptyLabel]="'gitLocalClone.group.empty' | t"
+          [options]="groupOptions()"
+          [value]="groupCreateError() ? '__creation_failed' : groupValue()"
+          [searchable]="true"
+          [disabled]="loading() || groupCreating()"
+          (valueChange)="setGroupValue($event)"
+        />
+        <p class="hint">{{ 'profile.gitCredentials.expiration.groupHint' | t }}</p>
+        @if (groupsLoading()) {
+          <p class="hint" role="status">{{ 'gitLocalClone.group.loading' | t }}</p>
+        }
+        @if (groupsError(); as groupError) {
+          <generic-callout tone="danger" density="compact">
+            <p>{{ groupError }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="retryGroups.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @if (groupCreateError(); as groupError) {
+          <generic-callout tone="danger" density="compact">
+            <p>{{ groupError }}</p>
+            <p>{{ newGroupName() }}</p>
+            <generic-button
+              action
+              variant="ghost"
+              size="sm"
+              [disabled]="!canCreateGroup()"
+              (click)="submitGroup()"
+            >
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @if (groupsTotal() > groupsPageSize()) {
+          <generic-pagination
+            [page]="groupsPage()"
+            (pageChange)="setGroupPage($event)"
+            [pageSize]="groupsPageSize()"
+            [pageSizeOptions]="[]"
+            [total]="groupsTotal()"
+            [showSummary]="false"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        }
+
+        <generic-select
+          [label]="'profile.gitCredentials.expiration.label' | t"
+          [hint]="expirationHint()"
+          [options]="expirationOptions()"
+          [value]="expirationMode()"
+          (valueChange)="setExpirationMode($event)"
+          [disabled]="loading()"
+        />
+
+        @if (isCustomExpiration()) {
+          <generic-date-field
+            data-testid="expiration-date"
+            [label]="'profile.gitCredentials.expiration.dateLabel' | t"
+            [hint]="dateHint()"
+            [value]="customDate()"
+            (valueChange)="setCustomDate($event)"
+            [min]="todayIso"
+            [error]="customDate() ? customDateError() : ''"
+            [dateLabel]="'profile.gitCredentials.expiration.dateLabel' | t"
+            [pickerLabel]="'profile.gitCredentials.expiration.openCalendar' | t"
+            [previousMonthLabel]="'profile.gitCredentials.expiration.previousMonth' | t"
+            [nextMonthLabel]="'profile.gitCredentials.expiration.nextMonth' | t"
+            [invalidLabel]="'profile.gitCredentials.expiration.invalidDate' | t"
+            [outOfRangeLabel]="'profile.gitCredentials.expiration.invalidDate' | t"
+            [locale]="dateLocale()"
+            [disabled]="loading()"
+          />
+          <p class="hint">
+            {{ 'profile.gitCredentials.expiration.timeZone' | t: { zone: timeZone } }}
+          </p>
+        }
+
         <generic-button type="submit" variant="primary" [disabled]="!canGenerate()">
           {{ (loading() ? 'gitLocalClone.generating' : 'gitLocalClone.generate') | t }}
         </generic-button>

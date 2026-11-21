@@ -3,9 +3,9 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
-import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
@@ -99,33 +99,6 @@ export const CHALLENGES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/submission-tracking-page/submission-tracking-page.component').then(
             m => m.SubmissionTrackingPageComponent,
-          ),
-      },
-      {
-        path: ':challengeId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
-          ),
-      },
-      {
-        path: ':challengeId/courses/:courseId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
-          ),
-      },
-      {
-        path: 'courses/:courseId/challenges/:challengeId/attempts',
-        canMatch: [permissionGuard('viewCourseAttempts')],
-        title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
-          import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
-            m => m.ChallengeStudentAttemptsPageComponent,
           ),
       },
       {

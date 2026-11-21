@@ -43,6 +43,7 @@ go away with the swap.
 | K13 | badge icon, translatable domain badges, router links in breadcrumb and nav tabs, read-only stepper |
 | K14 | drag to reorder (no issue)                                                                         |
 | K15 | `GenericPageHeader`, page width tokens, actions slot in `GenericSectionCard`                       |
+| K16 | stacked segments in `GenericProgress`, tone of the status of `GenericSectionCard`                  |
 
 Existing issues referenced by the plans: `#152`, `#161`, `#162` (searchable combobox; until then
 `app-searchable-select`), `#163`, `#164`.

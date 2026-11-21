@@ -1,31 +1,36 @@
-<div class="inline-dropdown-menu multi-group-menu" role="menu" [ngStyle]="menuStyle()">
-  <div class="menu-header-hint">
-    {{ 'courses.participantsTable.cohortGroups' | t }}
-  </div>
-  @if (groups().length === 0) {
-    <div class="menu-empty-hint">
-      {{ 'courses.participantsTable.noGroups' | t }}
-    </div>
-  } @else {
-    @for (grp of groups(); track grp.id) {
-      <button
-        genericButton
-        variant="quiet"
-        type="button"
-        class="dropdown-menu-item checkbox-item"
-        role="menuitemcheckbox"
-        [attr.aria-checked]="isMember(grp)"
-        (click)="groupToggle.emit(grp)"
-      >
-        <span class="checkbox-label">
-          <span class="custom-checkbox-indicator" [class.checked]="isMember(grp)">
-            @if (isMember(grp)) {
-              ✓
-            }
-          </span>
-          {{ grp.name }}
-        </span>
-      </button>
+<generic-popover
+  [(open)]="open"
+  [triggerLabel]="'courses.participantsTable.manageGroupsAria' | t: { name: participantName() }"
+  [panelLabel]="'courses.participantsTable.cohortGroups' | t"
+  placement="bottom"
+  alignment="start"
+  [width]="260"
+>
+  <span popoverTrigger class="groups-trigger">
+    <span class="groups-summary">
+      @if (memberOf().length === 1) {
+        {{ memberOf()[0].name }}
+      } @else if (memberOf().length > 1) {
+        {{ 'courses.participantsTable.groupsCount' | t: { count: memberOf().length } }}
+      } @else {
+        {{ 'courses.participantsTable.noGroup' | t }}
+      }
+    </span>
+    <generic-icon name="chevron" [size]="12" label="" />
+  </span>
+
+  <fieldset class="groups-panel">
+    <legend class="groups-legend">{{ 'courses.participantsTable.cohortGroups' | t }}</legend>
+    @if (groups().length === 0) {
+      <p class="groups-empty">{{ 'courses.participantsTable.noGroups' | t }}</p>
+    } @else {
+      @for (grp of groups(); track grp.id) {
+        <generic-checkbox
+          [label]="grp.name"
+          [checked]="isMember(grp)"
+          (checkedChange)="groupToggle.emit(grp)"
+        />
+      }
     }
-  }
-</div>
+  </fieldset>
+</generic-popover>

@@ -23,7 +23,7 @@ import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
-type AccountStatus = 'PENDING' | 'ACTIVE';
+type AccountStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 
 interface GatesState {
   accountStatus?: AccountStatus | null;
@@ -49,6 +49,7 @@ function stubStore(
   | 'mustChangePassword'
   | 'onboardingPending'
   | 'termsReacceptanceRequired'
+  | 'clear'
 > {
   const authenticatedSignal = signal(authenticated);
   const rolesSignal = signal(roles);
@@ -63,6 +64,7 @@ function stubStore(
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
     onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
     termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
+    clear: vi.fn(),
   };
 }
 
@@ -245,6 +247,15 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/account-pending');
   });
 
+  it('ends a suspended session and sends it to the login, never to /account-pending', () => {
+    setup(true, ['STUDENT'], { accountStatus: 'SUSPENDED' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/login?reason=account-suspended');
+    expect(TestBed.inject(TokenStoreService).clear).toHaveBeenCalledTimes(1);
+  });
+
   it('sends a forced password change to /change-password', () => {
     setup(true, ['STUDENT'], { mustChangePassword: true });
     const tree = asUrlTree(
@@ -289,6 +300,18 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/accept-terms');
+  });
+
+  it('keeps /desktop-setup closed while onboarding is pending, and opens it once it is done', () => {
+    setup(true, ['STUDENT'], { onboardingPending: true });
+    const closed = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(closed.toString()).toBe('/onboarding');
+
+    TestBed.resetTestingModule();
+    setup(true, ['STUDENT'], { onboardingPending: false });
+    expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
   });
 
   it('lets an ACTIVE, gate-clear visitor through', () => {
@@ -406,6 +429,33 @@ describe('permissionGuard', () => {
       permissionGuard('createUsers')({}, [], {} as PartialMatchRouteSnapshot),
     );
     expect(result).toBe(true);
+  });
+
+  it('lets the parent authGuard answer when the session ends while the snapshot loads', async () => {
+    const authenticated = signal(true);
+    const store = { ...stubStore(true, ['ADMIN']), isAuthenticated: authenticated.asReadonly() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): CapabilityLoadState => 'loading',
+            ensureLoaded: (): Observable<CapabilityLoadState> => of('error'),
+            has: (_permission: string): boolean => false,
+          },
+        },
+        { provide: TokenStoreService, useValue: store },
+      ],
+    });
+
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('manageUsers')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+    // A 401 on GET /me/capabilities makes the interceptor clear the session while the guard waits.
+    authenticated.set(false);
+
+    expect(await firstValueFrom(result as Observable<unknown>)).toBe(true);
   });
 });
 

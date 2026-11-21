@@ -232,7 +232,7 @@ describe('CommunityService', () => {
 
   it('creates a forum with POST on the cohort forums collection', () => {
     httpMock.post.mockReturnValue(of(mockForums[0]));
-    const request = { title: 'General', description: 'Dudas', displayOrder: 2 };
+    const request = { title: 'General', description: 'Dudas' };
     let created: Forum | undefined;
 
     service.createForum(mockCohortId, request).subscribe(forum => (created = forum));
@@ -243,6 +243,22 @@ describe('CommunityService', () => {
     expect(url).toBe(`/community/cohorts/${mockCohortId}/forums`);
     expect(body).toEqual(request);
     // The form shows the error inline, so the global toast must not fire as well
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('saves the forum order with PUT on the order sub-resource and returns the new list', () => {
+    const reordered: Forum[] = [{ ...mockForums[0], displayOrder: 0 }];
+    httpMock.put.mockReturnValue(of(reordered));
+    let result: Forum[] | undefined;
+
+    service.reorderForums(mockCohortId, ['f-2', 'f-1']).subscribe(forums => (result = forums));
+
+    expect(result).toEqual(reordered);
+    expect(httpMock.put).toHaveBeenCalledTimes(1);
+    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/forums/order`);
+    expect(body).toEqual({ forumIds: ['f-2', 'f-1'] });
+    // The page restores the order and tells the failure, so the global toast must not fire as well
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
@@ -414,10 +430,60 @@ describe('CommunityService', () => {
       '/community/posts/p-1/answers',
       {
         contentMarkdown: mockAnswer.contentMarkdown,
+        contentFormat: 'MARKDOWN',
       },
       { context: ANY_CONTEXT },
     );
     expect(result).toEqual(mockAnswer);
+  });
+
+  it('sends the format an answer is written in', () => {
+    httpMock.post.mockReturnValue(of({ id: 'a-2' }));
+
+    service.createAnswer('p-1', '<p>hola</p>', 'HTML').subscribe();
+
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/posts/p-1/answers',
+      { contentMarkdown: '<p>hola</p>', contentFormat: 'HTML' },
+      { context: ANY_CONTEXT },
+    );
+  });
+
+  it('sends the format of a post on creation and on edit', () => {
+    httpMock.post.mockReturnValue(of({ id: 'p-9' }));
+    httpMock.patch.mockReturnValue(of({ id: 'p-9' }));
+    const request = {
+      title: 'Una tabla',
+      contentMarkdown: '<table></table>',
+      contentFormat: 'HTML' as const,
+      tags: ['java'],
+      postType: 'QUESTION' as const,
+    };
+
+    service.createPost('f-1', request).subscribe();
+    service.updatePost('p-9', { contentMarkdown: '<p>x</p>', contentFormat: 'HTML' }).subscribe();
+
+    expect(httpMock.post.mock.calls[0][1]).toEqual(request);
+    expect(httpMock.patch.mock.calls[0][1]).toEqual({
+      contentMarkdown: '<p>x</p>',
+      contentFormat: 'HTML',
+    });
+  });
+
+  it('keeps the format the backend sends on a thread, null when the body is masked', () => {
+    const detail: Partial<PostDetail> = {
+      id: 'p-1',
+      contentMarkdown: null,
+      contentFormat: null,
+      answers: [{ id: 'a-1', contentMarkdown: '<p>x</p>', contentFormat: 'HTML' } as ThreadAnswer],
+    };
+    httpMock.get.mockReturnValue(of(detail));
+
+    let result: PostDetail | undefined;
+    service.getPostThread('p-1').subscribe(res => (result = res));
+
+    expect(result?.contentFormat).toBeNull();
+    expect(result?.answers[0].contentFormat).toBe('HTML');
   });
 
   it('accepts an answer and returns updated post detail', () => {
@@ -811,7 +877,8 @@ describe('CommunityService', () => {
       expect(result).toEqual(createdComment);
       const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
       expect(url).toBe('/community/posts/p-1/comments');
-      expect(body).toEqual({ contentText: 'Buen punto' });
+      // Comments are written in Markdown now; the backend keeps the older ones as TEXT
+      expect(body).toEqual({ contentText: 'Buen punto', contentFormat: 'MARKDOWN' });
       // The composer shows the failure inline, so the global toast must not fire as well
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
@@ -825,7 +892,7 @@ describe('CommunityService', () => {
       expect(result?.answerId).toBe('a-1');
       const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
       expect(url).toBe('/community/answers/a-1/comments');
-      expect(body).toEqual({ contentText: 'Gracias' });
+      expect(body).toEqual({ contentText: 'Gracias', contentFormat: 'MARKDOWN' });
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
@@ -1006,6 +1073,25 @@ describe('CommunityService', () => {
     });
   });
 
+  describe('forums resource', () => {
+    type Request = { url: string; context: HttpContext } | undefined;
+
+    it('stays idle until a cohort is given, then reads its forums without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.forums(cohortId);
+      const request = httpMock.resource.mock.calls[0][0] as () => Request;
+
+      expect(request()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      expect(request()?.url).toBe(`/community/cohorts/${mockCohortId}/forums`);
+      expect(request()?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+      cohortId.set('c-200');
+      expect(request()?.url).toBe('/community/cohorts/c-200/forums');
+    });
+  });
+
   describe('moderation audit resource', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 
@@ -1080,7 +1166,9 @@ describe('CommunityService', () => {
       getCommunity: () => service.getCommunity(mockCohortId),
       getMe: () => service.getMe(mockCohortId),
       getForums: () => service.getForums(mockCohortId),
+      forums: () => service.forums(cohort),
       createForum: () => service.createForum(mockCohortId, BODY),
+      reorderForums: () => service.reorderForums(mockCohortId, ['f-1']),
       updateForum: () => service.updateForum('f-1', BODY),
       deleteForum: () => service.deleteForum('f-1'),
       reportPage: () => service.reportPage(pageQuery),

@@ -4,13 +4,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { I18nPort } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryPanelComponent } from './access-history-panel.component';
 
-const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=10';
-const URL_PAGE_1 = '/api/users/me/access-history?page=1&size=10';
+const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=20';
+const URL_PAGE_1 = '/api/users/me/access-history?page=1&size=20';
 
 /** What users-service sends on the wire; the interceptor turns it into camelCase. */
 const PAGE_0 = {
@@ -32,8 +31,8 @@ const PAGE_0 = {
     },
   ],
   page: 0,
-  size: 10,
-  total_elements: 12,
+  size: 20,
+  total_elements: 32,
   total_pages: 2,
   retention_days: 30,
 };
@@ -235,7 +234,7 @@ describe('AccessHistoryPanelComponent', () => {
   });
 
   describe('keyboard focus in the pager', () => {
-    const THREE_PAGES = { ...PAGE_0, total_elements: 25, total_pages: 3 };
+    const THREE_PAGES = { ...PAGE_0, total_elements: 45, total_pages: 3 };
     const arrow = (name: 'next' | 'previous'): HTMLButtonElement =>
       host().querySelector<HTMLButtonElement>(
         `button[aria-label="profile.accessHistory.${name}"]`,
@@ -324,11 +323,7 @@ describe('AccessHistoryPanelComponent', () => {
     it('formats the date with a short, locale-aware style', async () => {
       await openWith(PAGE_0);
 
-      const locale = HTML_LANG[TestBed.inject(I18nPort).lang()];
-      const expected = new Date('2026-10-07T12:00:00Z').toLocaleString(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
+      const expected = TestBed.inject(RegionalFormatService).dateTime('2026-10-07T12:00:00Z');
       expect(host().textContent).toContain(expected);
     });
 

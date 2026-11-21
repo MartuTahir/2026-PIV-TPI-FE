@@ -18,6 +18,13 @@ export class FakeAuthoringParametersService {
   readonly value = signal<AuthoringParameters | null>(null);
   readonly parameters = this.value.asReadonly();
   readonly maxRetries = computed(() => this.value()?.maxRetries ?? null);
+  readonly failed = signal(false);
+  /** How many times a form asked to read the parameters again. */
+  reloads = 0;
+
+  reload(): void {
+    this.reloads++;
+  }
 }
 
 /**

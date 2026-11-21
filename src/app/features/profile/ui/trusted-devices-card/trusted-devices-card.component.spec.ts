@@ -104,13 +104,16 @@ describe('TrustedDevicesCardComponent', () => {
     expect(host.textContent).toContain('Este dispositivo');
     expect(host.textContent).toContain('Android · Firefox');
     expect(host.textContent).toContain('Máximo 5 dispositivos');
+    expect(host.querySelector('.srow.stacked')).not.toBeNull();
   });
 
-  it('shows the empty state and disables revoking all when there are no devices', () => {
+  it('shows the plain empty text, with no bulk action nor maximum, when there are no devices', () => {
     create({ maxDevices: 5, trimmed: 0, items: [] });
 
-    expect(host.querySelector('generic-empty-state')).not.toBeNull();
-    expect(button('Revocar todos')?.disabled).toBe(true);
+    expect(host.textContent).toContain('No tenés dispositivos de confianza');
+    expect(host.textContent).not.toContain('Máximo');
+    expect(host.querySelector('.srow.stacked')).toBeNull();
+    expect(button('Revocar todos')).toBeUndefined();
   });
 
   it('says the administrator turned the function off', () => {
@@ -289,6 +292,21 @@ describe('TrustedDevicesCardComponent', () => {
     expect(host.querySelector('.device form.edit')).not.toBeNull();
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(field().getAttribute('maxlength')).toBe('40');
+  });
+
+  it('puts the ghost cancel on the left of the primary save in the row editor', () => {
+    create(LIST);
+    renameButton('d2').click();
+    fixture.detectChanges();
+
+    const actions = Array.from(host.querySelectorAll<HTMLButtonElement>('.edit-actions button'));
+    const save = actions.find(item => item.textContent?.includes('Guardar'));
+    const cancel = actions.find(item => item.textContent?.includes('Cancelar'));
+
+    expect(actions).toHaveLength(2);
+    expect(save?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.compareDocumentPosition(save!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('gives the rename button an accessible name with the device', () => {

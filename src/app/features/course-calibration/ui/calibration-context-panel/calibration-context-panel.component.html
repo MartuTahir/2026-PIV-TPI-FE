@@ -40,6 +40,9 @@
     @if (dirty()) {
       <p class="muted" role="status">{{ 'courses.calibration.context.skills.unsaved' | t }}</p>
       <div class="actions">
+        <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="discard()">
+          {{ 'courses.calibration.context.skills.discard' | t }}
+        </generic-button>
         <generic-button variant="secondary" size="sm" [disabled]="saving()" (click)="save()">
           {{
             (saving()
@@ -47,9 +50,6 @@
               : 'courses.calibration.context.skills.save'
             ) | t
           }}
-        </generic-button>
-        <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="discard()">
-          {{ 'courses.calibration.context.skills.discard' | t }}
         </generic-button>
       </div>
     }

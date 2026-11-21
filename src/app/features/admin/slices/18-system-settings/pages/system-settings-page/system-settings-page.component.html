@@ -1,18 +1,21 @@
 <section class="settings-page" aria-labelledby="h-system-settings">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
   <header class="page-head">
-    <div class="head-title-wrap">
-      <generic-title id="h-system-settings" [level]="1">
-        {{ 'admin.settings.title' | t }}
-      </generic-title>
-      @if (canManageSystemSettings()) {
-        <app-help-hint [topic]="help.overview" />
-      }
+    <div class="page-title">
+      <div class="head-title-wrap">
+        <generic-title id="h-system-settings" [level]="1">
+          {{ 'admin.settings.title' | t }}
+        </generic-title>
+        @if (canManageSystemSettings()) {
+          <app-help-hint [topic]="help.overview" />
+        }
+      </div>
+      <generic-subtitle>{{ 'admin.settings.subtitle' | t }}</generic-subtitle>
     </div>
     @if (!isReadOnly()) {
       <div class="head-actions">
         <generic-button variant="primary" (click)="openCreateDrawer()">
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
+          + {{ 'admin.settings.createConfigButton' | t }}
         </generic-button>
         <app-help-hint [topic]="parameterHelp.catalog" />
       </div>
@@ -27,6 +30,9 @@
       [timeZoneOptions]="timeZoneOptions()"
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
+      [viewModeOptions]="viewModeOptions()"
+      [pageSizeOptions]="pageSizeOptions()"
+      [pageSize]="pageSizeField()"
       [preview]="preview()"
       [currentBrandName]="currentBrandName()"
       [currentLogoUrl]="currentLogoUrl()"
@@ -42,13 +48,19 @@
       (organizationGitRetry)="retryOrganizationGit()"
       [gitLink]="gitLink()"
       [showGitLink]="canManageOrganizationGitLink()"
+      [mascot]="mascot()"
+      [showMascot]="canManageOrganizationMascot()"
       [trustedDevices]="trustedDevices()"
+      [showTrustedDevices]="canManageTrustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
       (gitLinkRetry)="retryGitLink()"
+      (mascotChange)="onMascotChange($event)"
+      (mascotRetry)="retryMascot()"
       (trustedDevicesChange)="onTrustedDevicesChange($event)"
       (trustedDevicesBlur)="onTrustedDevicesBlur()"
       (trustedDevicesRetry)="retryTrustedDevices()"
+      (pageSizeCustomChange)="onPageSizeCustomChange($event)"
       (limitChange)="onLimitChange($event)"
       (limitBlur)="onLimitBlur($event)"
       (domainBlur)="onDomainBlur()"
@@ -137,6 +149,10 @@
     >
       <p class="leave-pending">{{ pendingSummary() }}</p>
     </generic-confirm-modal>
+  }
+
+  @if (canExportOrganizationSummary()) {
+    <app-organization-period-report-section />
   }
 
   @if (canCreateParameters()) {

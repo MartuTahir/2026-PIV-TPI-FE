@@ -18,6 +18,9 @@ export type NavIconName =
   | 'wallet'
   | 'chat'
   | 'bag'
+  | 'store'
+  | 'backpack'
+  | 'dice'
   | 'map'
   | 'bot'
   | 'survey'
@@ -25,7 +28,9 @@ export type NavIconName =
   | 'key'
   | 'users'
   | 'eye'
-  | 'report';
+  | 'report'
+  | 'help'
+  | 'trending-up';
 
 /** One destination of the shell navigation. */
 export interface NavItem {
@@ -37,20 +42,54 @@ export interface NavItem {
   /**
    * Sub-routes owned by sibling items, so a parent such as `/admin` does not light up with them.
    * List a route here only when another menu item owns it: any other subpage (even one rendered
-   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active.
+   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active. A prefix is a
+   * string; a pattern (a section of every course) is a RegExp.
    */
-  readonly excludes?: readonly string[];
-  /** Further route prefixes that also keep the item active, for an item that stands for a group of screens. */
-  readonly match?: readonly string[];
+  readonly excludes?: readonly NavRouteMatcher[];
+  /** Further routes that also keep the item active, for an item that stands for a group of screens. */
+  readonly match?: readonly NavRouteMatcher[];
+  /**
+   * The section of every course the item stands for (`/courses/:cohortId/<courseSection>`): the item
+   * lights up inside any course there and, with a course on screen, links straight to that course.
+   */
+  readonly courseSection?: string;
+  /**
+   * The role's home under its own name (the student's Mis cursos): the trail names it, so the
+   * generic home crumb is left out.
+   */
+  readonly namedHome?: true;
 }
 
-const isUnder = (url: string, base: string): boolean => url === base || url.startsWith(`${base}/`);
+/** A route prefix, or a pattern over the whole path for routes that carry an id in the middle. */
+export type NavRouteMatcher = string | RegExp;
+
+const isUnder = (url: string, base: NavRouteMatcher): boolean =>
+  typeof base === 'string' ? url === base || url.startsWith(`${base}/`) : base.test(url);
 
 /** Whether `url` is the item's route or one of its subpages, and not a sibling's route. */
 export function isNavItemActive(item: NavItem, url: string): boolean {
   const path = stripOrganizationRoutePrefix(url);
-  const owned = isUnder(path, item.path) || !!item.match?.some(base => isUnder(path, base));
+  const owned =
+    isUnder(path, item.path) ||
+    !!item.match?.some(base => isUnder(path, base)) ||
+    (item.courseSection !== undefined && courseSection(item.courseSection).test(path));
   return owned && !item.excludes?.some(base => isUnder(path, base));
+}
+
+/**
+ * Where the item leads with a course on screen: the section of that course, with no redirect in
+ * between, for an item that stands for a course section; its own route otherwise.
+ */
+export function navItemLink(item: NavItem, courseId: string | null): string {
+  return courseId && item.courseSection ? `/courses/${courseId}/${item.courseSection}` : item.path;
+}
+
+/**
+ * The same section inside every course (`/courses/:cohortId/<section>` and below), for a menu item
+ * that stands for that section wherever the person is.
+ */
+export function courseSection(section: string): RegExp {
+  return new RegExp(`^/courses/[^/]+/${section}(?:/|$)`);
 }
 
 /** Current router URL as a signal; call in an injection context. */
@@ -65,6 +104,12 @@ export function injectCurrentUrl(): Signal<string> {
   );
 }
 
+/**
+ * The home pages of the roles (the dashboard and the Backoffice overview): the home crumb already
+ * names them, so the trail never repeats them.
+ */
+export const ROLE_HOME_PATHS: ReadonlySet<string> = new Set(['/dashboard', HOME_SECTION.route]);
+
 /** Navigation of one role: main destinations and the rest of its sections. */
 export interface RoleNavigation {
   readonly primary: readonly NavItem[];
@@ -73,7 +118,66 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
-const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
+const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.courses' };
+
+// ── Student: the courses, the store and the economy (redesign mock). Mi progreso, Ranking and
+// Comunidad are tabs of each course, so the courses stay lit on them. ──
+/**
+ * The courses of the student; the store of a course has its own item. The review of an attempt
+ * (`/attempts`) belongs to a course too.
+ */
+const studentCourses: NavItem = {
+  ...courses,
+  // Mis cursos is the student's home (the courses and the summary widgets): it leads to the
+  // dashboard and stays lit on the course list and inside every course.
+  path: '/dashboard',
+  namedHome: true,
+  match: ['/courses', '/attempts'],
+  excludes: ['/courses/market', courseSection('market')],
+};
+/**
+ * The store of the last course (Tienda); the old global picker lights it too.
+ */
+const market: NavItem = {
+  path: '/courses/market',
+  labelKey: 'navbar.items.marketplace',
+  icon: 'store',
+  courseSection: 'market',
+  match: ['/marketplace'],
+};
+/** The game rooms of a course (Sala de Juegos): a global page that picks the course. */
+const gameRooms: NavItem = {
+  path: '/game-rooms',
+  labelKey: 'navbar.items.gameRooms',
+  icon: 'dice',
+};
+/**
+ * The stores of the courses the staff manages (Tienda): the course picker whose title the
+ * breadcrumb repeats. The market of each course stays a tab of the course.
+ */
+const staffMarket: NavItem = {
+  path: '/marketplace',
+  labelKey: 'navbar.items.marketplace',
+  icon: 'store',
+};
+/** The staff economy shortcuts (Tienda, Sala de Juegos), for whoever manages course catalogs. */
+function staffEconomyItems(can: (capability: Capability) => boolean): NavItem[] {
+  return can('manageCourseCatalog') ? [staffMarket, gameRooms] : [];
+}
+/** The inventory of the student (Mochila): a section of the global wallet with its own item. */
+const backpack: NavItem = {
+  path: '/accounting/inventory',
+  labelKey: 'navbar.items.backpack',
+  icon: 'backpack',
+};
+/** The wallet of the student (Billetera) and its movements: a global page that picks the course. */
+const wallet: NavItem = {
+  path: '/accounting',
+  labelKey: 'navbar.items.resources',
+  icon: 'wallet',
+  excludes: [backpack.path],
+};
+
 /** Chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',
@@ -81,14 +185,11 @@ export const CHAT_ITEM: NavItem = {
   icon: 'chat',
 };
 
-/** Roles that get the chat shortcut in the top bar. */
-/** Gestor has no conversations, so the chat icon stays hidden for that role. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
-const marketplace: NavItem = {
-  path: '/marketplace',
-  labelKey: 'navbar.items.marketplace',
-  icon: 'bag',
-};
+/**
+ * Roles that get the chat shortcut in the top bar. Admins and gestores have no chat: the backend
+ * refuses them every chat route, so the icon, the panel and its polling stay off for them.
+ */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
@@ -106,7 +207,20 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...backofficeGroupItems(can)], secondary: [courses] };
+  const groups = backofficeGroupItems(can);
+  const settingsIndex = groups.findIndex(
+    item => item.path.includes('/parameters') || item.path.includes('/settings'),
+  );
+  const settings = settingsIndex >= 0 ? groups.splice(settingsIndex, 1)[0] : null;
+  const ordered = [
+    overview,
+    ...(groups.length > 0 ? [groups[0]] : []),
+    courses,
+    ...staffEconomyItems(can),
+    ...groups.slice(1),
+    ...(settings ? [settings] : []),
+  ];
+  return { primary: ordered, secondary: [] };
 }
 
 /** One rail item per Backoffice group that has at least one permitted screen. */
@@ -136,6 +250,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
           '/platform/accounts',
           '/platform/permissions',
           '/platform/base-packs',
+          '/platform/legal/terms',
           '/platform/access-denied',
         ],
       },
@@ -161,11 +276,19 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
     },
     {
       item: {
-        path: '/platform/audit',
-        labelKey: 'admin.backoffice.sections.audit',
-        icon: 'eye',
+        path: '/platform/legal/terms',
+        labelKey: 'organization.platform.navigation.legalTerms',
+        icon: 'report',
       },
-      capability: 'readPlatformAccess',
+      capability: 'manageTerms',
+    },
+    {
+      item: {
+        path: '/platform/help-manuals',
+        labelKey: 'organization.platform.navigation.helpManuals',
+        icon: 'book',
+      },
+      capability: 'manageHelpManuals',
     },
   ];
 
@@ -178,31 +301,34 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
 /** Everything the Backoffice offers, for a role that may open it all. */
 const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
 
-/** The manager also reaches the ranking, to follow every course it manages, beside the courses. */
-function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
-  return { ...navigation, secondary: [...navigation.secondary, ranking] };
+/** The Backoffice group the manager's Usuarios item stands for. */
+const ACCOUNTS_GROUP_LABEL = GROUPS.find(group => group.id === 'accounts')?.labelKey;
+
+/**
+ * The manager's rail after the redesign: its home, the users (when it may open them) and the
+ * courses. The rest of its Backoffice screens are reached from its home.
+ */
+function managerNavigation(navigation: RoleNavigation): RoleNavigation {
+  const [home, ...rest] = navigation.primary;
+  const users = rest.find(item => item.labelKey === ACCOUNTS_GROUP_LABEL);
+  return {
+    primary: [
+      home,
+      ...(users ? [{ ...users, labelKey: 'admin.backoffice.sections.users' }] : []),
+      adminCourses,
+    ],
+    secondary: [],
+  };
 }
 
 /**
- * Shell navigation per global role, following the redesign mock: the primary items are
- * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
+ * Shell navigation per global role, following the redesign mock. Everything that belongs to a
+ * course (progress, ranking, community, grades, AI...) is a tab of the course, not a rail item.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  STUDENT: {
-    primary: [
-      dashboard,
-      courses,
-      ranking,
-      { path: '/accounting', labelKey: 'navbar.items.wallet', icon: 'wallet' },
-      marketplace,
-    ],
-    secondary: [],
-  },
-  PROFESSOR: {
-    primary: [dashboard, courses, ranking, marketplace],
-    secondary: [],
-  },
-  GESTOR: withManagerRanking(ADMIN_NAVIGATION),
+  STUDENT: { primary: [studentCourses, market, gameRooms, wallet, backpack], secondary: [] },
+  PROFESSOR: { primary: [dashboard, courses, staffMarket, gameRooms], secondary: [] },
+  GESTOR: managerNavigation(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };
 
@@ -218,15 +344,16 @@ export function navigationForRole(
   if (role === 'ADMIN' || role === 'GESTOR') {
     if (hasBackoffice) {
       const navigation = backofficeNavigation(can);
-      return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
+      return role === 'GESTOR' ? managerNavigation(navigation) : navigation;
     }
     const granted = hasOrganizationGit ? backofficeGroupItems(can) : [];
     const navigation =
       granted.length > 0
         ? { primary: [dashboard, ...granted], secondary: [courses] }
         : { primary: [dashboard, courses], secondary: [] };
-    return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
+    return role === 'GESTOR' ? managerNavigation(navigation) : navigation;
   }
+  // A PROFESSOR reads the teacher panel from the course tab, so it gets no rail item of its own.
   const granted = hasBackoffice || hasOrganizationGit ? backofficeGroupItems(can) : [];
   const base = NAVIGATION_BY_ROLE[role];
   return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;

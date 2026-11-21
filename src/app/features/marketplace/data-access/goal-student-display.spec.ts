@@ -1,10 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 
 import { GoalStudentView } from './course-goals-student.models';
 import {
+  GOAL_MIN_VISIBLE_PROGRESS,
   allowanceBlockReason,
   formatGoalDate,
   goalOutcomeText,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
   hasContributed,
   studentGoalTab,
 } from './goal-student-display';
@@ -20,12 +33,35 @@ describe('studentGoalTab', () => {
 });
 
 describe('formatGoalDate', () => {
-  it('keeps an unparseable value as is', () => {
-    expect(formatGoalDate('not-a-date', 'es-AR')).toBe('not-a-date');
+  let settings: SystemSettingsStub;
+  let format: RegionalFormatService;
+
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+  beforeEach(() => {
+    settings = createSystemSettingsStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: SystemSettingsService, useValue: settings }],
+    });
+    format = TestBed.inject(RegionalFormatService);
   });
 
-  it('formats a zoneless date', () => {
-    expect(formatGoalDate('2026-11-20T12:00:00', 'es-AR')).toContain('2026');
+  it('keeps an unparseable value as is', () => {
+    expect(formatGoalDate('not-a-date', format)).toBe('not-a-date');
+  });
+
+  it('reads a zoneless date as UTC and shows it in the SYS-02 zone', () => {
+    expect(formatGoalDate('2026-11-20T12:00:00', format)).toBe('20/11/2026 09:00');
+  });
+
+  it('follows the SYS-03 pattern and the SYS-02 zone', () => {
+    settings.settings.update(current => ({
+      ...current,
+      timeZone: 'Asia/Tokyo',
+      dateTimeFormat: 'yyyy-MM-dd hh:mm a',
+    }));
+
+    expect(formatGoalDate('2026-11-20T12:00:00', format)).toBe('2026-11-20 09:00 p.\u202fm.');
   });
 });
 
@@ -168,5 +204,25 @@ describe('allowanceBlockReason', () => {
 
   it('otherwise blames the contributions in flight that already cover the goal', () => {
     expect(allowanceBlockReason(blocked({}))).toBe('goalCommitted');
+  });
+});
+
+describe('goalProgressPercentLabel and goalProgressBarValue (A18)', () => {
+  it('shows "<1" and minimum visible bar fill when confirmed > 0 rounds to 0%', () => {
+    expect(goalProgressPercentLabel(134, 676767, 0)).toBe('<1');
+    expect(goalProgressPercentLabel(1, 1000, 0.1)).toBe('<1');
+    expect(goalProgressBarValue(134, 676767, 0)).toBe(GOAL_MIN_VISIBLE_PROGRESS);
+  });
+
+  it('keeps "0" and 0 fill when no coins have been confirmed yet', () => {
+    expect(goalProgressPercentLabel(0, 1000, 0)).toBe('0');
+    expect(goalProgressBarValue(0, 1000, 0)).toBe(0);
+  });
+
+  it('clamps normal and over-target percentages into [0, 100]', () => {
+    expect(goalProgressPercentLabel(400, 1000, 40)).toBe('40');
+    expect(goalProgressBarValue(400, 1000, 40)).toBe(40);
+    expect(goalProgressPercentLabel(1200, 1000, 120)).toBe('100');
+    expect(goalProgressBarValue(1200, 1000, 120)).toBe(100);
   });
 });

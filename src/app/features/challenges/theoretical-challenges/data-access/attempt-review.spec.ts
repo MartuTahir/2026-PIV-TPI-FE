@@ -214,5 +214,71 @@ describe('attempt review', () => {
       expect(review.questions.every(q => q.outcome === 'pending')).toBe(true);
       expect(review.questions[0].pointsPossible).toBe('5,00');
     });
+
+    it('carries the annulment of the attempt and of each question from the review', () => {
+      const review = buildAttemptReview(
+        view,
+        result({
+          grade: 0,
+          items: [
+            { itemVersionId: 1, pointsObtained: 0, pointsPossible: 50 },
+            { itemVersionId: 2, pointsObtained: 0, pointsPossible: 30 },
+            { itemVersionId: 3, pointsObtained: 0, pointsPossible: 20 },
+          ],
+        }),
+        new FakeI18nPort(),
+        {
+          annulled: true,
+          questions: [
+            { itemVersionId: 1, annulled: true },
+            { itemVersionId: 2, annulled: false },
+          ],
+        },
+      );
+
+      expect(review.annulled).toBe(true);
+      expect(review.questions.map(q => q.annulled)).toEqual([true, false, false]);
+    });
+
+    it('keeps the reason of an annulled question away from the student', () => {
+      const fromBackend = {
+        questions: [{ itemVersionId: 1, annulled: true, annulmentReason: 'Copió del compañero' }],
+      };
+      const review = buildAttemptReview(view, result(), new FakeI18nPort(), fromBackend);
+
+      expect(review.questions[0].annulled).toBe(true);
+      expect('annulmentReason' in review.questions[0]).toBe(false);
+      expect(JSON.stringify(review)).not.toContain('Copió del compañero');
+    });
+
+    it('reads no annulment when the review does not say so', () => {
+      const review = buildAttemptReview(view, result(), new FakeI18nPort());
+
+      expect(review.annulled).toBe(false);
+      expect(review.questions.every(q => !q.annulled)).toBe(true);
+    });
+
+    it('never shows the weighted criteria of an open answer to the student (D24)', () => {
+      // Even if a payload leaked the criterion, the review only reads the answer and the points.
+      const leaked = {
+        ...view,
+        questions: view.questions.map(question => ({
+          ...question,
+          criterion: {
+            gradingInstructions: 'General instruction',
+            criteria: [
+              { key: 'concept', name: 'Secret criterion', description: 'Hidden', weight: 100 },
+            ],
+          },
+        })),
+      } as StudentContent;
+
+      const review = buildAttemptReview(leaked, result(), new FakeI18nPort());
+
+      const shown = JSON.stringify(review);
+      expect(shown).not.toContain('Secret criterion');
+      expect(shown).not.toContain('Hidden');
+      expect(shown).not.toContain('General instruction');
+    });
   });
 });

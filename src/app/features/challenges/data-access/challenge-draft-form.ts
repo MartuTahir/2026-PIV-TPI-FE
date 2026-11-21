@@ -3,6 +3,7 @@ import { computed, effect, inject, signal, untracked } from '@angular/core';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
+import { isInlineType } from '../practical-challenges/data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../practical-challenges/data-access/language-catalog.service';
 import {
   ChallengeType as PracticalChallengeType,
@@ -20,7 +21,10 @@ import { TechnologySelectionStore } from '../practical-challenges/data-access/te
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
+  DEFAULT_TUTOR_MODE,
   allowsSingleAttempt,
+  resolveChallengeSettings,
+  withoutRetiredAiCeiling,
   withoutRetryOptions,
 } from '../types/challenge-settings';
 import type {
@@ -33,10 +37,13 @@ import { baseXpFor, settingsContext, xpRangeFor } from '../utils/challenge-autho
 import { AuthoringParametersService } from './authoring-parameters.service';
 import type { ChallengeFormField, RefusedValues } from './challenge-refusal';
 
-/** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
+/**
+ * Settings a new challenge starts with. Rewards are not authorable: the engine resolves the XP
+ * from the difficulty (PAR-01) and the coins from the platform amount (PAR-03), so both stay null.
+ */
 export const CREATE_SETTINGS: ChallengeSettings = {
   ...CHALLENGE_SETTINGS_DEFAULTS,
-  coins: 50,
+  coins: null,
   llmAllowed: false,
 };
 
@@ -45,6 +52,10 @@ export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
+
+/** Language and frontend of a form where nothing has been picked yet. */
+const DEFAULT_LANGUAGE: string = ProgrammingLanguage.Java;
+const DEFAULT_FRONTEND_KIND = 'none';
 
 /**
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
@@ -62,11 +73,6 @@ export function createChallengeDraftForm() {
 
   const title = signal('');
   const description = signal('');
-  /**
-   * How the title and description are written. A new challenge starts in manual mode; an existing
-   * one opens rich so its stored format is kept.
-   */
-  const descriptionMode = signal<'rich' | 'manual'>('manual');
   const type = signal<ChallengeType>('PRACTICAL');
   const difficulty = signal<ChallengeDifficulty>('MEDIUM');
   const retries = signal('2');
@@ -74,9 +80,11 @@ export function createChallengeDraftForm() {
   /** Configurable behavior of the new challenge (G09-HU37). */
   const settings = signal<ChallengeSettings>({ ...CREATE_SETTINGS });
   const practicalType = signal<string>(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-  const programmingLanguage = signal<string>(ProgrammingLanguage.Java);
-  const frontendKind = signal<string>('none');
+  const programmingLanguage = signal<string>(DEFAULT_LANGUAGE);
+  const frontendKind = signal<string>(DEFAULT_FRONTEND_KIND);
   const aiEvaluator = signal(false);
+  /** The author asked for the IDE tutorial; only counts for a practical workspace challenge (`ideTutorial`). */
+  const ideTutorialChosen = signal(false);
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   const refused = signal<RefusedValues>({});
@@ -87,23 +95,88 @@ export function createChallengeDraftForm() {
     languageCatalog.languages().map(language => ({ value: language.code, label: language.name })),
   );
   /**
-   * Types the form has a flow for that the technology catalog publishes for the resolved language
-   * (`challenge_types`); which language accepts which type is never decided here.
+   * The one language the ticked technologies stand for, or null when they name none or several. It is read
+   * from what is ticked now, so the modalities offered never depend on which answer arrived last.
+   */
+  const pickedLanguage = computed<string | null>(() => {
+    const options = selection.options();
+    const languages = new Set(
+      selection.selection().flatMap(id => {
+        const language = options.find(option => option.id === id)?.language;
+        return language ? [language] : [];
+      }),
+    );
+    return languages.size === 1 ? ([...languages][0] ?? null) : null;
+  });
+  /**
+   * The language the modalities are narrowed by: the one the ticked technologies stand for, or else the one the
+   * resolver answered for exactly this pick. Never the last answer received for an earlier pick.
+   */
+  const modalityLanguage = computed<string | null>(
+    () =>
+      pickedLanguage() ?? (selection.resolved() ? (selection.result()?.language ?? null) : null),
+  );
+  /**
+   * Types the form has a flow for that the technology catalog publishes for the language of the pick
+   * (`challenge_types`); which language accepts which type is never decided here. SQL has no
+   * project to build: besides the query it only offers the inline modalities (bug hunting and code
+   * completion), where SQL is the language of the one file the student reads.
    */
   const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
-    const published = publishedChallengeTypes(selection.options(), programmingLanguage());
-    return FORM_PRACTICAL_TYPES.filter(value => published.has(value));
+    const language = modalityLanguage();
+    // With no language to narrow by (nothing ticked, or an unresolved mixed pick) every modality the
+    // catalog publishes is offered: the list never stays narrowed by a pick that is no longer there.
+    const published = language
+      ? publishedChallengeTypes(selection.options(), language)
+      : new Set(
+          selection
+            .options()
+            .flatMap(option => option.combinations.map(pair => pair.challengeType)),
+        );
+    const publishedForForm = FORM_PRACTICAL_TYPES.filter(value => published.has(value));
+    return language === String(ProgrammingLanguage.Sql)
+      ? publishedForForm.filter(
+          value => value === PracticalChallengeType.SqlQuery || isInlineType(value),
+        )
+      : publishedForForm;
   });
   /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
   const isCreatableType = (value: string): value is PracticalChallengeType =>
     (creatableTypes() as readonly string[]).includes(value);
+  /**
+   * The modalities the select offers: every one the form has a flow for, at all times and in the form's own order.
+   * The modality is chosen first and the technologies follow from it, so the list never narrows with what is
+   * ticked. A modality that the ticked technologies do not take says so in words (this only happens when the
+   * modality was set by something other than the select, such as a saved challenge).
+   */
   const practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     i18n.lang();
-    return creatableTypes().map(value => ({
-      value,
-      label: i18n.t('contentPage.type.' + value),
-    }));
+    const taken: readonly string[] = creatableTypes();
+    const hasPick = selection.selection().length > 0;
+    return FORM_PRACTICAL_TYPES.map(value => {
+      const label = i18n.t('contentPage.type.' + value);
+      return {
+        value,
+        label:
+          !hasPick || taken.includes(value)
+            ? label
+            : i18n.t('technologySelector.modalityUnavailable', { type: label }),
+      };
+    });
   });
+  /**
+   * The author picks a modality in the select: it becomes the modality and the ticked technologies are cleared,
+   * because the technologies on offer depend on it. Choosing the modality already chosen changes nothing. Loading a
+   * saved challenge or a route sets the modality directly and keeps its technologies, so it does not come here.
+   *
+   * @param value the modality the author chose
+   */
+  const chooseModality = (value: string): void => {
+    if (value === practicalType()) return;
+    practicalType.set(value);
+    selection.replace([]);
+    pendingType.set(null);
+  };
   /** Name of a modality, as the selector shows it. */
   const typeLabel = (value: string): string => i18n.t('contentPage.type.' + value);
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
@@ -316,11 +389,35 @@ export function createChallengeDraftForm() {
     approvalThreshold: approvalThreshold(),
   });
 
+  /**
+   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved before
+   * `tutor_mode` loads its tutor from the deprecated ceiling, and the retired "no AI" one loads
+   * with the AI off, which is what it meant.
+   */
+  const loadSettings = (loaded: ChallengeSettings | undefined): void => {
+    settings.set(withoutRetiredAiCeiling(resolveChallengeSettings(loaded)));
+  };
+
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
-    const chosen: ChallengeSettings = { ...settings(), llmAllowed };
+    const chosen: ChallengeSettings = {
+      ...settings(),
+      llmAllowed,
+      // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
+      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
+    };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
+
+  /**
+   * Whether the IDE tutorial can be offered: the guided mode opens the IDE, so only a practical workspace
+   * challenge. Theoretical and inline modalities never offer it.
+   */
+  const offersIdeTutorial = computed(
+    () => type() === 'PRACTICAL' && isWorkspaceType(practicalType()),
+  );
+  /** The tutorial mark that is really sent: chosen AND still offered (a type change drops it). */
+  const ideTutorial = computed(() => ideTutorialChosen() && offersIdeTutorial());
 
   /** What the engine receives to create the challenge. */
   const createRequest = (llmAllowed: boolean): CreateChallengeRequest => ({
@@ -331,25 +428,25 @@ export function createChallengeDraftForm() {
     retries: Number(retries().trim()),
     approvalThreshold: Number(approvalThreshold().trim()),
     settings: settingsToSend(llmAllowed),
+    ...(ideTutorial() ? { ideTutorial: true } : {}),
   });
 
   /**
    * Language and frontend that travel with the practical hand-off. Java without a frontend keeps
-   * the legacy request shape; a Java frontend keeps the optional language position empty.
+   * the legacy request shape; a Java frontend keeps the optional language position empty. Any other
+   * language sends its own language, and the frontend it resolved when the deployment publishes one
+   * for it (C# next to Angular), so the hand-off never drops a choice the author made.
    */
   const creationArguments = (
     modality: PracticalChallengeType,
   ): [language: string | undefined, frontendKind: string | undefined] => {
     const language = fixedLanguageOf(modality) ?? programmingLanguage();
     // Refactoring is a single-project challenge: it never carries a frontend.
-    if (
-      modality === PracticalChallengeType.Refactoring ||
-      language !== String(ProgrammingLanguage.Java)
-    ) {
-      return [language, undefined];
-    }
+    if (modality === PracticalChallengeType.Refactoring) return [language, undefined];
     const frontend = frontendKind();
-    return [undefined, frontend === 'none' ? undefined : frontend];
+    const selected = frontend === 'none' ? undefined : frontend;
+    if (language !== String(ProgrammingLanguage.Java)) return [language, selected];
+    return [undefined, selected];
   };
 
   // The resolved technologies are the source of the language and the frontend; the backend judges
@@ -362,19 +459,21 @@ export function createChallengeDraftForm() {
       frontendKind.set((answer.frontendKind ?? 'none').toLowerCase());
     });
   });
+  // An empty pick resolves nothing, so the last answer would keep narrowing the modalities (SQL
+  // offers only the query): the language and frontend go back to what they were before any pick.
+  effect(() => {
+    if (selection.selection().length > 0) return;
+    untracked(() => {
+      programmingLanguage.set(DEFAULT_LANGUAGE);
+      frontendKind.set(DEFAULT_FRONTEND_KIND);
+    });
+  });
   effect(() => {
     const chosen = practicalType();
     untracked(() => selection.challengeType.set(chosen));
   });
-  // Picking a technology the chosen modality does not accept (SQL under algorithms) moves the
-  // modality to one it accepts, so the pick and the modality are never a circular restriction.
-  effect(() => {
-    const chosen = selection.challengeType();
-    if (!chosen || !(FORM_PRACTICAL_TYPES as readonly string[]).includes(chosen)) return;
-    untracked(() => {
-      if (practicalType() !== chosen) practicalType.set(chosen);
-    });
-  });
+  // The modality is the author's: no pick, answer or untick writes it. `practicalType` is the only
+  // owner and the store only reads it (effect above), so there is no second copy to fall out of step.
   // A resolved language that does not offer the chosen modality (a query technology only offers
   // the query) never swaps it silently: the author confirms the replacement or changes the pick.
   effect(() => {
@@ -393,7 +492,6 @@ export function createChallengeDraftForm() {
   return {
     title,
     description,
-    descriptionMode,
     type,
     difficulty,
     retries,
@@ -403,6 +501,9 @@ export function createChallengeDraftForm() {
     programmingLanguage,
     frontendKind,
     aiEvaluator,
+    ideTutorialChosen,
+    offersIdeTutorial,
+    ideTutorial,
     hasSubmitted,
     refused,
     languageCatalog,
@@ -412,6 +513,7 @@ export function createChallengeDraftForm() {
     creatableTypes,
     isCreatableType,
     practicalTypeOptions,
+    chooseModality,
     typeLabel,
     composition,
     technologiesFor,
@@ -435,6 +537,7 @@ export function createChallengeDraftForm() {
     evaluatorAvailable,
     evaluatorReason,
     sentValues,
+    loadSettings,
     settingsToSend,
     createRequest,
     creationArguments,

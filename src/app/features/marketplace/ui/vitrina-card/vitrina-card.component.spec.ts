@@ -197,6 +197,55 @@ describe('VitrinaCardComponent', () => {
     expect(actionOf(el)).toEqual({ text: 'Armar vitrina', describes: true });
   });
 
+  describe('empty vitrina text', () => {
+    const empty: CohortCatalogSummaryState = {
+      courseId: 'c-1',
+      activeOffers: 0,
+      inactiveOffers: 0,
+      lastUpdatedAt: null,
+    };
+
+    it('tells a student there are no offers instead of asking them to publish', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no hay ofertas en este curso');
+      expect(stock).not.toContain('publicaste');
+    });
+
+    it('tells a student the same in the list layout', () => {
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('enterMode', true);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no hay ofertas en este curso');
+      expect(stock).not.toContain('publicaste');
+    });
+
+    it('keeps inviting the professor to publish', () => {
+      fixture.componentRef.setInput('enterMode', false);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no publicaste ofertas');
+      expect(stock).not.toContain('en este curso');
+    });
+
+    it('counts the active offers for both the student and the professor', () => {
+      for (const enterMode of [true, false]) {
+        fixture.componentRef.setInput('enterMode', enterMode);
+        const el = render(cohort(), { ...empty, activeOffers: 3 });
+        const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+        expect(stock).toContain('3');
+        expect(stock).toContain('ofertas activas');
+        expect(stock).not.toContain('Todavía no');
+      }
+    });
+  });
+
   it('summarizes active and paused offers and when it was updated', () => {
     const today = new Date();
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -284,5 +333,32 @@ describe('VitrinaCardComponent', () => {
     const el = render(cohort());
 
     expect(el.querySelector('.vit-card')?.classList).toContain('is-list');
+  });
+
+  describe('student enter mode (A13–A16)', () => {
+    it('hides the unexplained color dot, shows the coin balance, and makes the CTA a focusable link', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 420);
+      const el = render(cohort({ settings: { color: '#3b82f6' } }));
+
+      expect(el.querySelector('.vit-name .color-mark')).toBeNull();
+      expect(el.querySelector('.vit-name a')).toBeNull();
+      expect(el.querySelector('.vit-wallet')?.textContent).toContain('420 monedas');
+      const cta = el.querySelector<HTMLAnchorElement>('.vit-foot a.vit-button');
+      expect(cta?.getAttribute('href')).toBe('/courses/c-1/market');
+      expect(cta?.textContent).toContain('Entrar a la tienda');
+      expect(cta?.getAttribute('tabindex')).toBeNull();
+      expect(cta?.getAttribute('aria-label')).toContain('Programación IV');
+    });
+
+    it('uses singular "moneda" when the student has exactly 1 coin', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 1);
+      const el = render(cohort());
+
+      expect(el.querySelector('.vit-wallet')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '1 moneda',
+      );
+    });
   });
 });

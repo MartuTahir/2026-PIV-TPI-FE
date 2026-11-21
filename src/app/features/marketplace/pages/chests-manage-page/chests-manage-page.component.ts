@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
 
@@ -42,12 +42,14 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
 import { ChestCommand, chestCommandFailure } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
@@ -57,9 +59,9 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
 
-const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
+
 /** tpi-market answers a longer term with 400 VALIDATION_TOO_LONG (`ChestLimits.MAX_SEARCH_LENGTH`). */
 const SEARCH_MAX_LENGTH = 100;
 /** The empty state quotes at most this much of the term, so a long one does not take over the card. */
@@ -104,7 +106,9 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestsManagePageComponent {
+  readonly celebration = createMarketCelebration<number>();
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly chestService = inject(ChestManageService);
   private readonly contextService = inject(CourseMarketContextService);
   private readonly permissions = inject(PermissionsService);
@@ -147,14 +151,18 @@ export class ChestsManagePageComponent {
   protected readonly searchTruncated = computed(
     () => this.searchQuery().trim().length > SEARCH_MAX_LENGTH,
   );
-  /** Another search starts again from the first page, in the same request. */
+  /** Another search or page size starts again from the first page, in the same request. */
   readonly page = linkedSignal<string, number>({
-    source: () => this.appliedSearch(),
+    source: () => `${this.appliedSearch()}|${this.pageSize()}`,
     computation: () => 0,
   });
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
-  protected readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  protected readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   // Chests resource
   readonly chestsResource = this.chestService.chests(() => this.courseId(), {
@@ -192,10 +200,6 @@ export class ChestsManagePageComponent {
     return this.loaded()?.page.totalElements ?? 0;
   });
 
-  protected readonly totalPages = computed(() => {
-    return this.loaded()?.page.totalPages ?? 0;
-  });
-
   protected readonly activeFiltersCount = computed(() => {
     return this.selectedStatus() !== 'ALL' ? 1 : 0;
   });
@@ -223,7 +227,7 @@ export class ChestsManagePageComponent {
     })),
   );
 
-  protected readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'publish'));
+  readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'new'));
 
   protected readonly countLabel = computed(() => chestCountText(this.totalElements(), this.i18n));
 
@@ -264,6 +268,11 @@ export class ChestsManagePageComponent {
     });
   }
 
+  protected openChest(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'chests', ...segments));
+  }
+
   protected onViewModeChange(mode: ViewMode): void {
     this.viewMode.set(mode);
     this.page.set(0);
@@ -272,6 +281,11 @@ export class ChestsManagePageComponent {
   protected onStatusChange(status: string): void {
     this.selectedStatus.set(status as ChestStatus | 'ALL');
     this.page.set(0);
+  }
+
+  protected setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.pageSize.set(size);
   }
 
   protected onPageChange(newPage: number): void {
@@ -309,6 +323,7 @@ export class ChestsManagePageComponent {
   // Status actions of the cards and rows (Taiga #14150), like the goals page.
   readonly publishModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
+  readonly deactivateModalOpen = signal(false);
   /** The chest the open dialog asks about. */
   readonly pendingChest = signal<ChestResponse | null>(null);
   /** The command running in the list: every command button waits, and this one shows its busy text. */
@@ -336,6 +351,13 @@ export class ChestsManagePageComponent {
     this.discardModalOpen.set(true);
   }
 
+  openDeactivateModal(chest: ChestResponse): void {
+    if (!this.canAct()) return;
+    this.opener = overlayTrigger(this.document);
+    this.pendingChest.set(chest);
+    this.deactivateModalOpen.set(true);
+  }
+
   confirmPublish(): void {
     const chest = this.pendingChest();
     this.closeModals();
@@ -348,17 +370,21 @@ export class ChestsManagePageComponent {
     if (chest) this.run('discardDraft', chest);
   }
 
+  confirmDeactivate(): void {
+    const chest = this.pendingChest();
+    this.closeModals();
+    if (chest) this.run('deactivate', chest);
+  }
+
   /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
   dismissDialog(): void {
     this.closeModals();
     this.restoreFocus();
   }
 
-  /** Deactivating and reactivating ask for no confirmation (US-14145, CA2). */
+  /** Deactivating asks for destructive confirmation before disabling the chest. */
   deactivate(chest: ChestResponse): void {
-    if (!this.canAct()) return;
-    this.opener = overlayTrigger(this.document);
-    this.run('deactivate', chest);
+    this.openDeactivateModal(chest);
   }
 
   reactivate(chest: ChestResponse): void {
@@ -374,6 +400,7 @@ export class ChestsManagePageComponent {
   private closeModals(): void {
     this.publishModalOpen.set(false);
     this.discardModalOpen.set(false);
+    this.deactivateModalOpen.set(false);
     this.pendingChest.set(null);
   }
 
@@ -396,6 +423,7 @@ export class ChestsManagePageComponent {
     this.focusStableTarget();
     this.request(command, chest.chestId).subscribe({
       next: () => {
+        if (command === 'publish' || command === 'reactivate') this.celebration.play(chest.chestId);
         this.inFlight.set(null);
         this.opener = null;
         this.toast.success(

@@ -3,16 +3,23 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER, Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericToast, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import {
+  AuctionOwnBidResponse,
+  StudentAuctionItem,
+  AuctionBidStatus,
+} from '../../data-access/course-auctions-student.models';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import {
@@ -66,31 +73,32 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let mockOwnBids: Record<
     string,
-    { bidId: number; auctionId: string; amount: number; status: 'ACTIVE' }
+    { bidId: number; auctionId: string; amount: number; status: AuctionBidStatus }
   > = {
     'auc-1': { bidId: 1, auctionId: 'auc-1', amount: 45, status: 'ACTIVE' },
   };
 
   const mockAuctionService = {
     openAuctions: (): typeof auctionsResource => auctionsResource,
-    getOwnBid: (): Observable<{
-      bidId: number;
-      auctionId: string;
-      amount: number;
-      status: 'ACTIVE';
-    } | null> => of({ bidId: 1, auctionId: 'auc-1', amount: 45, status: 'ACTIVE' as const }),
+    getOwnBid: (): Observable<AuctionOwnBidResponse | null> =>
+      of({
+        bidId: 1,
+        auctionId: 'auc-1',
+        amount: 45,
+        status: 'ACTIVE',
+        createdAt: '2026-10-24T12:00:00Z',
+      }),
     fetchOwnBids: (): Observable<{
-      bids: Record<string, { bidId: number; auctionId: string; amount: number; status: 'ACTIVE' }>;
+      bids: Record<
+        string,
+        { bidId: number; auctionId: string; amount: number; status: AuctionBidStatus }
+      >;
       hasErrors: boolean;
     }> =>
       of({
         bids: { ...mockOwnBids },
         hasErrors: false,
       }),
-    placeBid: (): Observable<{ attemptId: number; status: 'PENDING' }> =>
-      of({ attemptId: 10, status: 'PENDING' as const }),
-    withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
-      of({ bidId: 1, status: 'WITHDRAWN' as const }),
   };
 
   const mockContext = {
@@ -100,10 +108,12 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let wallet: { available: number; reserved: number } | undefined;
   const mockHeaderData = {
+    accountErrorOf: (): boolean => false,
+    accountOf: (): undefined => undefined,
+    accountLoadingOf: (): boolean => false,
     walletOf: (): { available: number; reserved: number } | undefined => wallet,
-    reloadAccount: (): void => {
-      /* noop */
-    },
+    reloadAccount: vi.fn(),
+    refreshOpenAccount: vi.fn(),
     courses: signal([]),
     assigned: { isLoading: signal(false) },
     openAccount: (): void => {
@@ -118,11 +128,26 @@ describe('CourseAuctionsStudentPageComponent', () => {
     error: vi.fn((): string => 'id-3'),
   };
 
+  const seenNotices = new Map<string, string>();
+  const mockScopedStorage = {
+    getItem: (feature: string, key: string): string | null =>
+      seenNotices.get(feature + ':' + key) ?? null,
+    setItem: (feature: string, key: string, value: string): void => {
+      seenNotices.set(feature + ':' + key, value);
+    },
+  };
+  const currentUser = signal<{ id: string } | null>({ id: 'stu-1' });
+  const mockAuth = { currentUser };
+
   beforeEach(async () => {
+    seenNotices.clear();
+    currentUser.set({ id: 'stu-1' });
     mockToast.show.mockClear();
     mockToast.success.mockClear();
     mockToast.info.mockClear();
     mockToast.error.mockClear();
+    mockHeaderData.reloadAccount.mockClear();
+    auctionsResource.reload.mockClear();
     wallet = { available: 200, reserved: 45 };
     auctionsSignal.set(mockAuctions);
     auctionsResource.isLoading.set(false);
@@ -138,6 +163,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
         { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
         { provide: CourseMarketContextService, useValue: mockContext },
         { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: AuthService, useValue: mockAuth },
+        { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
         { provide: ToastService, useValue: mockToast },
       ],
     }).compileComponents();
@@ -159,6 +186,57 @@ describe('CourseAuctionsStudentPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const cards = el.querySelectorAll('app-student-auction-card');
     expect(cards.length).toBe(2);
+  });
+
+  describe('empty state', () => {
+    interface EmptyStatePage {
+      setViewMode: (mode: 'cards' | 'list') => void;
+      setSearch: (value: string) => void;
+      setMode: (mode: string) => void;
+    }
+    const pageOf = (): EmptyStatePage => fixture.componentInstance as unknown as EmptyStatePage;
+    const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    afterEach(() => pageOf().setViewMode('cards'));
+
+    it.each(['cards', 'list'] as const)(
+      'hides search, filters, legend and counters when the course has no auctions (%s view)',
+      view => {
+        auctionsSignal.set([]);
+        pageOf().setViewMode(view);
+        fixture.detectChanges();
+
+        const el = fixture.nativeElement as HTMLElement;
+        expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
+        expect(el.querySelector('generic-search-field')).toBeNull();
+        expect(el.querySelector('app-manage-market-frame')).toBeNull();
+        expect(el.querySelector('.legend')).toBeNull();
+        expect(el.querySelector('.head-actions')).toBeNull();
+      },
+    );
+
+    it.each(['cards', 'list'] as const)(
+      'keeps the filters message when the search hides every auction (%s view)',
+      view => {
+        pageOf().setViewMode(view);
+        pageOf().setSearch('sin coincidencias');
+        fixture.detectChanges();
+
+        expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+      },
+    );
+
+    it('keeps the filters message when the mode filter hides every auction', () => {
+      auctionsSignal.set([mockAuctions[0]]); // only a VISIBLE auction
+      pageOf().setViewMode('cards');
+      pageOf().setMode('BLIND');
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+      expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+    });
   });
 
   it('correctly identifies closed auctions', () => {
@@ -236,6 +314,31 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
   });
 
+  it('sums the coins held by own bids, an outbid one included, but not a hold still requested nor a settled win', () => {
+    mockOwnBids = {
+      'won-closed': { bidId: 4, auctionId: 'won-closed', amount: 80, status: 'WINNING' },
+      'open-no-bid': { bidId: 1, auctionId: 'open-no-bid', amount: 100, status: 'ACTIVE' },
+      'bid-z': { bidId: 2, auctionId: 'bid-z', amount: 50, status: 'OUTBID' },
+      'bid-a': { bidId: 3, auctionId: 'bid-a', amount: 30, status: 'HOLD_REQUESTED' },
+    };
+    auctionsSignal.set(
+      ['open-no-bid', 'bid-z', 'bid-a', 'won-closed'].map(id => ({
+        id,
+        status: 'OPEN',
+        mode: 'VISIBLE',
+        endsAt: '2099-01-01T00:00:00Z',
+        lot: { name: id, itemType: 'SHIELD', templateId: 't-' + id },
+      })),
+    );
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance as unknown as { reservedInBids: () => number };
+    expect(comp.reservedInBids()).toBe(150);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-chip.active'),
+    ).not.toBeNull();
+  });
+
   it('keeps the auctions and the bids count on screen while the auctions reload after a bid', () => {
     const el = fixture.nativeElement as HTMLElement;
     const comp = fixture.componentInstance as unknown as { myBidsCount: () => number };
@@ -260,31 +363,131 @@ describe('CourseAuctionsStudentPageComponent', () => {
     pending.mockRestore();
   });
 
-  it('hands the cards an unknown balance, not 0, while the wallet loads', async () => {
-    TestBed.resetTestingModule();
-    wallet = undefined;
-    await TestBed.configureTestingModule({
-      imports: [CourseAuctionsStudentPageComponent],
-      providers: [
-        provideRouter([]),
-        { provide: I18nPort, useValue: new FakeI18nPort() },
-        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
-        { provide: CourseMarketContextService, useValue: mockContext },
-        { provide: MarketHeaderDataService, useValue: mockHeaderData },
-        { provide: ToastService, useValue: mockToast },
-      ],
-    }).compileComponents();
-    const loading = TestBed.createComponent(CourseAuctionsStudentPageComponent);
-    loading.componentRef.setInput('courseId', 'course-prog4');
-    loading.detectChanges();
+  describe('background refresh', () => {
+    /** A page created under fake timers, so its poll ticks when the test moves the clock. */
+    function pollingPage(): ComponentFixture<CourseAuctionsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-prog4');
+      page.detectChanges();
+      return page;
+    }
 
-    const balances = loading.debugElement
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the auctions again on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      pollingPage();
+      auctionsResource.reload.mockClear();
+
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(true);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+
+      auctionsResource.isLoading.set(false);
+      vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for the own bids again only when the listed auctions change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      // A background read that brings the same auctions.
+      auctionsSignal.set([...mockAuctions]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).not.toHaveBeenCalled();
+
+      // One auction closed and left the list.
+      auctionsSignal.set([mockAuctions[0]]);
+      fixture.detectChanges();
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenLastCalledWith('course-prog4', ['auc-1']);
+      fetchOwnBids.mockRestore();
+    });
+
+    it('asks for the own bids again on retry, although the auctions did not change', () => {
+      const fetchOwnBids = vi.spyOn(mockAuctionService, 'fetchOwnBids');
+      fetchOwnBids.mockClear();
+
+      (fixture.componentInstance as unknown as { retry: () => void }).retry();
+      fixture.detectChanges();
+
+      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
+      expect(fetchOwnBids).toHaveBeenCalledTimes(1);
+      fetchOwnBids.mockRestore();
+    });
+  });
+
+  it('hands each card its course, the page clock and the own bid of its auction', () => {
+    const cards = fixture.debugElement
       .queryAll(By.directive(StudentAuctionCardComponent))
-      .map(card => (card.componentInstance as StudentAuctionCardComponent).balance());
-    expect(balances).toEqual([null, null]);
-    expect((loading.nativeElement as HTMLElement).textContent).not.toContain(
-      'marketplace.studentAuctions.notEnough',
+      .map(card => card.componentInstance as StudentAuctionCardComponent);
+
+    expect(cards.map(card => card.courseId())).toEqual(['course-prog4', 'course-prog4']);
+    expect(cards.map(card => card.myBid())).toEqual([45, undefined]);
+    expect(cards.every(card => card.now() > 0)).toBe(true);
+  });
+
+  it('shows the key of the stage colours above the results, in order', () => {
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.legend .legend-item'),
     );
+
+    expect(items.map(item => item.getAttribute('data-stage'))).toEqual([
+      'green',
+      'yellow',
+      'red',
+      'bordo',
+      'closed',
+    ]);
+    expect(items[0]?.textContent).toContain('marketplace.studentAuctions.legend.green');
+  });
+
+  it('draws the auctions as horizontal rows in the list view', () => {
+    (fixture.componentInstance as unknown as { setViewMode: (mode: string) => void }).setViewMode(
+      'list',
+    );
+    fixture.detectChanges();
+
+    const rows = fixture.debugElement
+      .queryAll(By.directive(StudentAuctionCardComponent))
+      .map(card => (card.componentInstance as StudentAuctionCardComponent).layout());
+    expect(rows).toEqual(['row', 'row']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.list-head')).toBeNull();
+    localStorage.removeItem('tpi.view.marketplace.auctions-student');
+  });
+
+  it('pages by the size the student picks in each view, from the first page', () => {
+    interface Paging {
+      page: { set(page: number): void; (): number };
+      setPageSize(size: number): void;
+      setViewMode(mode: string): void;
+    }
+    const paging = fixture.componentInstance as unknown as Paging;
+    const cards = (): number =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-student-auction-card').length;
+    auctionsSignal.set(
+      Array.from({ length: 30 }, (_, i) => ({ ...mockAuctions[0], id: `many-${i}` })),
+    );
+    fixture.detectChanges();
+    expect(cards()).toBe(12);
+    paging.page.set(2);
+
+    paging.setPageSize(24);
+    fixture.detectChanges();
+    expect(paging.page()).toBe(0);
+    expect(cards()).toBe(24);
+
+    paging.setViewMode('list');
+    fixture.detectChanges();
+    expect(cards()).toBe(10);
+    paging.setViewMode('cards');
+    fixture.detectChanges();
+    expect(cards()).toBe(12);
+    localStorage.removeItem('tpi.view.marketplace.auctions-student');
   });
 
   it('shows the error state when the auctions fail to load', () => {
@@ -334,9 +537,60 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(mockToast.show).toHaveBeenCalledTimes(1);
   });
 
+  it('does not show the coin reservation toast on an empty course or on a second visit by the same student (A22)', () => {
+    // Already shown once in beforeEach for this student; a second visit does not repeat it.
+    mockToast.show.mockClear();
+    const secondVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    secondVisit.componentRef.setInput('courseId', 'course-prog4');
+    secondVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    secondVisit.destroy();
+
+    // Fresh student visiting an empty course also sees no reservation toast.
+    seenNotices.clear();
+    auctionsSignal.set([]);
+    const emptyVisit = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    emptyVisit.componentRef.setInput('courseId', 'course-prog4');
+    emptyVisit.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    emptyVisit.destroy();
+  });
+
+  it('waits for the student before showing the reservation notice, then shows it once per student', () => {
+    TestBed.resetTestingModule();
+    seenNotices.clear();
+    currentUser.set(null);
+    mockToast.show.mockClear();
+    TestBed.configureTestingModule({
+      imports: [CourseAuctionsStudentPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: I18nPort, useValue: new FakeI18nPort() },
+        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
+        { provide: CourseMarketContextService, useValue: mockContext },
+        { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: AuthService, useValue: mockAuth },
+        { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
+        { provide: ToastService, useValue: mockToast },
+      ],
+    });
+    const page = TestBed.createComponent(CourseAuctionsStudentPageComponent);
+    page.componentRef.setInput('courseId', 'course-prog4');
+    page.detectChanges();
+    expect(mockToast.show).not.toHaveBeenCalled();
+    expect(seenNotices.size).toBe(0);
+
+    currentUser.set({ id: 'stu-2' });
+    page.detectChanges();
+    expect(mockToast.show).toHaveBeenCalledTimes(1);
+    expect([...seenNotices.keys()]).toEqual(['marketplace:auctions.reservedNoticeSeen.stu-2']);
+    page.destroy();
+  });
+
   it('auto-dismisses the reserve toast after 10 seconds, pauses on hover/focus, and allows user dismissal', () => {
     vi.useFakeTimers();
     try {
+      seenNotices.clear();
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [CourseAuctionsStudentPageComponent, GenericToast],
@@ -346,6 +600,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
           { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
           { provide: CourseMarketContextService, useValue: mockContext },
           { provide: MarketHeaderDataService, useValue: mockHeaderData },
+          { provide: AuthService, useValue: mockAuth },
+          { provide: OrganizationScopedStorageService, useValue: mockScopedStorage },
           ToastService,
           UiToastService,
         ],
@@ -382,7 +638,8 @@ describe('CourseAuctionsStudentPageComponent', () => {
       vi.advanceTimersByTime(4_000);
       expect(uiToast.toasts().length).toBe(0);
 
-      // Re-create page to verify manual dismissal via the close button
+      // Clear the seen flag to simulate a fresh student and verify manual dismissal via the close button
+      seenNotices.clear();
       const secondPage = TestBed.createComponent(CourseAuctionsStudentPageComponent);
       secondPage.componentRef.setInput('courseId', 'course-prog4');
       secondPage.detectChanges();
@@ -400,5 +657,29 @@ describe('CourseAuctionsStudentPageComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('isAuctionClosed with an end sent without offset', () => {
+  const auction = (endsAt: string): StudentAuctionItem => ({
+    id: 'a',
+    status: 'OPEN',
+    mode: 'VISIBLE',
+    endsAt,
+  });
+  const now = Date.parse('2026-11-07T04:00:00Z');
+
+  it('reads the end as UTC: closed once it passed in UTC, though not yet in Argentina', () => {
+    // 02:42Z is 23:42 in Argentina the day before, 04:00Z is 01:00 there.
+    expect(isAuctionClosed(auction('2026-11-07T02:42:26'), now)).toBe(true);
+  });
+
+  it('stays open before the UTC end', () => {
+    expect(isAuctionClosed(auction('2026-11-07T05:00:00'), now)).toBe(false);
+  });
+
+  it('answers the same with an explicit offset', () => {
+    expect(isAuctionClosed(auction('2026-11-07T02:42:26Z'), now)).toBe(true);
+    expect(isAuctionClosed(auction('2026-11-07T05:00:00Z'), now)).toBe(false);
   });
 });

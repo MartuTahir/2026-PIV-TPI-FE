@@ -19,6 +19,9 @@ export const GLOBAL_SCOPE: LlmScope = { kind: 'global' };
 /** The calling teacher's own keys ("Mis claves"). */
 export const MINE_SCOPE: LlmScope = { kind: 'mine' };
 
+/** Longest secret a key field accepts: room for a service-account JSON, not for an endless paste. */
+export const SECRET_MAX_LENGTH = 4096;
+
 /** A field an installed protocol asks for when adding a provider (`GET /llm/admin/providers`). */
 export interface CredentialField {
   readonly key: string;
@@ -172,6 +175,15 @@ export function toProviderProblem(failure: unknown): ProviderProblem {
   };
 }
 
+/**
+ * @param status HTTP status of a failed connection test
+ * @returns whether the provider refused the key (400/422); 401, 403, 404 and 429 are about the
+ *   session, the permission or the rate, and 5xx or a network error may be transient
+ */
+export function isKeyRefusal(status: number): boolean {
+  return status === 400 || status === 422;
+}
+
 /** @returns whether a protocol needs a key (ONNX local, for instance, does not) */
 export function needsKey(protocol: ProviderProtocol): boolean {
   return protocol.credentialFields.some(field => field.secret);
@@ -313,4 +325,38 @@ export function modelKindLabel(kind: string, i18n: Pick<Translator, 't'>): strin
     return i18n.t('admin.llm.providers.detail.kindEmbedding');
   }
   return kind || '—';
+}
+
+/** How much of the loaded balance of a key is spent, for the bar of the card and the detail. */
+export interface KeyFundsMeter {
+  /** Share of the loaded balance already spent, 0 to 100. */
+  readonly percent: number;
+  /** Nothing is left: the provider will refuse the calls of the key. */
+  readonly depleted: boolean;
+  /** Colour of the bar: red once spent, amber from 80 % spent, the brand colour before. */
+  readonly tone: 'primary' | 'gold' | 'danger';
+}
+
+/**
+ * The bar of a key: only a key with a loaded balance has one.
+ *
+ * @param funds approximate balance of the key, when llm-service sends it
+ * @returns the share spent, or null when no balance was ever loaded
+ */
+export function keyFundsMeter(funds: KeyFunds | null | undefined): KeyFundsMeter | null {
+  if (!funds?.lastMovement) {
+    return null;
+  }
+  const funded = Number(funds.fundedUsd);
+  if (!(funded > 0)) {
+    return null;
+  }
+  // `Number(null)` and `Number('')` are 0: a balance that did not arrive is not an empty one.
+  const remaining = funds.remainingUsd ? Number(funds.remainingUsd) : NaN;
+  if (!Number.isFinite(funded) || !Number.isFinite(remaining)) {
+    return null;
+  }
+  const percent = Math.min(100, Math.max(0, Math.round(((funded - remaining) / funded) * 100)));
+  const depleted = remaining <= 0;
+  return { percent, depleted, tone: depleted ? 'danger' : percent >= 80 ? 'gold' : 'primary' };
 }

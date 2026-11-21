@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 
 /** Weight the plan must add up to. */
 const PLAN_TOTAL = 100;
@@ -45,10 +46,10 @@ const PLAN_TOTAL = 100;
 })
 export class PlanTotalComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Writes a percentage with the separators of the active language ("63,64" in Spanish). */
   readonly format = computed(() => {
-    const numbers = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
-    return (value: number): string => numbers.format(value);
+    return (value: number): string => this.regionalFormat.number(value, '1.0-2');
   });
 
   /** Sum of the weights assigned so far. */

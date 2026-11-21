@@ -27,3 +27,9 @@ h1 {
   margin: var(--space-1) 0 0;
   color: var(--text-muted);
 }
+
+.title-with-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

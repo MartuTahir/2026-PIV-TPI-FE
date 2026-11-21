@@ -315,4 +315,27 @@ describe('TeacherPanelService', () => {
     // The panel words a failure in its own toast: no global toast, no Backoffice banner.
     expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
+
+  it('sendManualNotices_postsOneManualAlertNamingEveryStudent', async () => {
+    // GIVEN
+    const studentIds = ['stu-1', 'stu-2', 'stu-3'];
+
+    // WHEN
+    await firstValueFrom(service.sendManualNotices('COH-1', studentIds, 'Para todos', 'key-9'));
+
+    // THEN: one request, one idempotency key, the students in the order given
+    expect(httpService.lastPost?.url).toBe('/backoffice/reports/alerts/manual');
+    expect(httpService.lastPost?.body).toEqual({
+      courseId: 'COH-1',
+      title: 'Aviso del docente',
+      message: 'Para todos',
+      recipients: 'SELECTED',
+      studentIds: ['stu-1', 'stu-2', 'stu-3'],
+    });
+    const options = httpService.lastPost?.options as
+      { headers?: Record<string, string>; context?: HttpContext } | undefined;
+    expect(options?.headers).toEqual({ 'Idempotency-Key': 'key-9' });
+    // Like the notice to one student, a failure is worded by the panel only.
+    expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
 });

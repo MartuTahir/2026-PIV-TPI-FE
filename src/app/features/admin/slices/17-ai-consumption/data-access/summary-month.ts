@@ -16,6 +16,8 @@ const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 const TWO_DIGITS = 2;
 
+const YEAR_LENGTH = 4;
+
 /**
  * Whether a value is a month written as `YYYY-MM`.
  *
@@ -89,6 +91,54 @@ export function formatMonth(month: MonthKey, locale: string): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, number - 1, 1)));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Years that hold at least one of the offered months, newest first.
+ *
+ * @param months offered months as `YYYY-MM`.
+ * @returns the years as text, without repeats.
+ */
+export function yearsOf(months: readonly MonthKey[]): string[] {
+  return [...new Set(months.filter(isMonthKey).map(month => month.slice(0, YEAR_LENGTH)))];
+}
+
+/**
+ * Month the selector lands on when the admin changes the year: the same month number when that
+ * year offers it, otherwise the newest offered month of that year.
+ *
+ * @param year year picked, as text.
+ * @param current month on display.
+ * @param months offered months as `YYYY-MM`, newest first.
+ * @returns the month to show, or the current one when the year offers none.
+ */
+export function monthForYear(
+  year: string,
+  current: MonthKey,
+  months: readonly MonthKey[],
+): MonthKey {
+  const sameNumber = `${year}${current.slice(YEAR_LENGTH)}`;
+  return months.includes(sameNumber)
+    ? sameNumber
+    : (months.find(month => month.startsWith(`${year}-`)) ?? current);
+}
+
+/**
+ * Writes only the name of a month, in the language of the user and always in UTC.
+ *
+ * @param month month as `YYYY-MM`.
+ * @param locale locale of the active language (`I18nPort.locale()`).
+ * @returns the month name with a capital letter, or the input when it is not a month.
+ */
+export function formatMonthName(month: MonthKey, locale: string): string {
+  if (!isMonthKey(month)) {
+    return month;
+  }
+  const [year, number] = parts(month);
+  const text = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, number - 1, 1)),
+  );
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

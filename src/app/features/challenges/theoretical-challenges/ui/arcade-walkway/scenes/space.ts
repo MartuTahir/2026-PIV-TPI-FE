@@ -10,8 +10,6 @@ export const SPACE_SCENE: SceneArt = {
     { image: `${ART}/space/background/layer-2.png`, depth: 0.15 },
     { image: `${ART}/space/background/layer-3.png`, depth: 0.3 },
     { image: `${ART}/space/background/layer-4.png`, depth: 0.5 },
-    // The floor layer: depth 1, so the platforms stand on the ground at the same speed.
-    { image: `${ART}/space/background/layer-5.png`, depth: 1 },
   ],
   characters: [1, 2, 3].map(n => ({
     idle: { image: `${ART}/space/characters/npc-${n}-idle.png`, frames: 4 },
@@ -43,18 +41,22 @@ export const SPACE_SCENE: SceneArt = {
       boardSlice: 12,
       ribbon: `${ART}/space/props/sign-ribbon.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#ffffff',
+      ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 10,
   props: {
     // One background pixel of the 160 px sky: 100 / 160.
     pixel: 0.625,
-    chestClosed: `${ART}/space/props/chest-closed.png`,
-    chestOpen: `${ART}/space/props/chest-open.png`,
+    chestClosed: `${ART}/space/props/handshake-flag.png`,
+    chestOpen: `${ART}/space/props/handshake-flag.png`,
     plank: `${ART}/space/props/plank.png`,
     bottle: `${ART}/space/props/bottle.png`,
     anchor: `${ART}/space/props/anchor.png`,
-    box: `${ART}/space/props/box.png`,
-    barrel: `${ART}/space/props/barrel.png`,
+    box: `${ART}/space/props/matching-item.png`,
+    barrel: `${ART}/space/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

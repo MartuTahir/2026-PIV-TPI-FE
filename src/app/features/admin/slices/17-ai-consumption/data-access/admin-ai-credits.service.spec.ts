@@ -15,6 +15,7 @@ import course from '../testing/credits/course-summary.json';
 import policy from '../testing/credits/admin-policy.json';
 import { AdminCourseCreditQuery } from './admin-ai-credit.models';
 import { AdminAiCreditsService, rangeParams } from './admin-ai-credits.service';
+import { budgetFixture, poolFixture } from '../testing/course-budget.fixture';
 
 const COURSE = course.course_cohort_id;
 
@@ -34,6 +35,41 @@ describe('AdminAiCreditsService', () => {
   });
 
   afterEach(() => controller.verify());
+
+  it('reads the USD budget only for a selected cohort and preserves exact amounts and revisions', async () => {
+    const courseId = signal('');
+    const resource = start(() => service.budgetResource(courseId));
+    controller.expectNone(() => true);
+    courseId.set(COURSE);
+    TestBed.inject(ApplicationRef).tick();
+    const request = expectGet(`/api/llm/courses/${COURSE}/ai-budget`);
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush(budgetFixture(COURSE, '99999999.9999', 9));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()).toMatchObject({
+      courseCohortId: COURSE,
+      totalUsd: '99999999.9999',
+      version: 9,
+    });
+  });
+
+  it('reads pool credits independently of USD or period parameters, including negative balances', async () => {
+    const resource = start(() => service.poolResource(() => COURSE));
+    const request = expectGet(`/api/llm/courses/${COURSE}/ai-budget/credits`);
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush({
+      ...poolFixture(COURSE),
+      available: { credits: '-1', exact_credits: '-0.100' },
+      distributable_credits: '0',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()).toMatchObject({
+      configured: true,
+      available: { exactCredits: '-0.100' },
+      distributableCredits: '0',
+    });
+    expect(resource.value()?.total).not.toHaveProperty('usd');
+  });
 
   /** Creates a resource in an injection context and lets it send its request. */
   function start<T>(create: () => T): T {

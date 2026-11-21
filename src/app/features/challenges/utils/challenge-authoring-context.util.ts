@@ -32,6 +32,12 @@ export interface ChallengeAuthoringContext {
   /** Programming language chosen when the challenge was created; absent means the default (Java). */
   readonly language?: string;
   /**
+   * Initial instruction for the practical authoring copilot when the flow already knows what the
+   * challenge is about, e.g. the guided recovery flow. It only prefills the panel; the professor
+   * still starts the generation and reviews the proposal.
+   */
+  readonly copilotInstruction?: string;
+  /**
    * The course page that opened the editor waits for it on a step of its own: `content` is the
    * «Contenido» step of the page that adds a challenge to a section. The way back names it.
    */
@@ -46,6 +52,9 @@ const LANGUAGE_PATTERN = /^[A-Z][A-Z0-9_]{0,31}$/;
 
 /** Plain identifier: roadmap ids are opaque, so only their character set is checked. */
 const ID_PATTERN = /^[\w-]{1,64}$/;
+
+/** Largest copilot instruction that travels in the URL; the panel trims what it receives. */
+const COPILOT_INSTRUCTION_MAX = 1_000;
 
 function readUuid(params: Pick<ParamMap, 'get'>, name: string): string | undefined {
   const value = params.get(name)?.trim() ?? '';
@@ -74,6 +83,7 @@ export function readChallengeAuthoringContext(
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
   const publishVisible = params.get('publishVisible')?.trim();
+  const copilotInstruction = params.get('copilotInstruction')?.trim() ?? '';
   const returnTo = params.get('returnTo')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
@@ -97,9 +107,20 @@ export function readChallengeAuthoringContext(
       ? { publishVisible: publishVisible === 'true' }
       : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
+    ...(copilotInstruction.length > 0 && copilotInstruction.length <= COPILOT_INSTRUCTION_MAX
+      ? { copilotInstruction }
+      : {}),
     // Only with a way back: the step it names is on the return page.
     ...(returnTo === 'content' && returnUrl ? { returnTo } : {}),
   };
+}
+
+/**
+ * Whether the authoring flow was opened from a roadmap node and goes back to it: the way back then
+ * names the node, not the course. A flow that waits on the «Contenido» step names that step instead.
+ */
+export function returnsToNode(context: ChallengeAuthoringContext): boolean {
+  return Boolean(context.nodeUnitId && context.returnUrl) && context.returnTo !== 'content';
 }
 
 /** History-state key under which a challenge created for a roadmap node travels back. */
@@ -116,15 +137,25 @@ export interface CreatedChallengeForNode {
   readonly nodeId?: string;
   /** Whether that node becomes visible to students once the challenge is published. */
   readonly publishVisible?: boolean;
+  /**
+   * The content editor saved the challenge at least once in this tab, so the roadmap wizard may
+   * continue even if the editor is left without saving again. A failed save, or an editor that
+   * never saved, leaves it out.
+   */
+  readonly contentSaved?: boolean;
 }
 
 /**
  * History state that hands the challenge back to the node editor that asked for it, or undefined
  * when the authoring flow was not opened from one.
+ * @param context the authoring context of the flow
+ * @param challengeId the challenge handed back
+ * @param contentSaved whether its content was saved at least once in this tab
  */
 export function nodeHandBackState(
   context: ChallengeAuthoringContext,
   challengeId: string | undefined,
+  contentSaved = false,
 ): Record<string, CreatedChallengeForNode> | undefined {
   if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
   return {
@@ -133,6 +164,20 @@ export function nodeHandBackState(
       challengeId,
       ...(context.nodeId ? { nodeId: context.nodeId } : {}),
       ...(context.publishVisible === undefined ? {} : { publishVisible: context.publishVisible }),
+      ...(contentSaved ? { contentSaved: true } : {}),
     },
   };
+}
+
+/**
+ * Whether a history state hands back, with its content saved, the challenge a page waits for.
+ * @param state the history state the page was opened with
+ * @param challengeId the challenge the page waits for
+ * @returns true only for that challenge, saved
+ */
+export function handsBackSavedContent(state: unknown, challengeId: string): boolean {
+  if (typeof state !== 'object' || state === null) return false;
+  const handBack = (state as Record<string, unknown>)[CREATED_CHALLENGE_STATE_KEY] as
+    Partial<CreatedChallengeForNode> | undefined;
+  return handBack?.contentSaved === true && handBack.challengeId === challengeId;
 }

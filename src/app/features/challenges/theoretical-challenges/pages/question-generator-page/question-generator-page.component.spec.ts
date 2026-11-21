@@ -7,6 +7,9 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../../core/mascot/mascot.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
@@ -19,10 +22,16 @@ import {
   EMPTY_TYPE_PERCENT,
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
+  formatIsoDate,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
+import { GenericViewToggle } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
+import { REQUESTS_VIEW_KEY } from './question-generator-page.component';
 import {
   QuestionGeneratorPageComponent,
   generationMood,
@@ -100,8 +109,14 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   let requests: FakeResource<GenerationRequestList>;
   let followed: FakeResource<GenerationRequest>;
   let createRequest: ReturnType<typeof vi.fn>;
+  const appMascot = signal<MascotKind>('ROBOT');
+  /** The course context the rest of the app reads: empty unless a test loads it. */
+  const courseContext = signal<{ id: string; courseBaseName: string; settings?: object } | null>(
+    null,
+  );
 
   beforeEach(() => {
+    courseContext.set(null);
     cohorts = fakeResource({
       content: [
         {
@@ -124,12 +139,15 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     requests = fakeResource<GenerationRequestList>({ items: [] });
     followed = fakeResource<GenerationRequest>();
     createRequest = vi.fn().mockReturnValue(of(request()));
+    appMascot.set('ROBOT');
 
     TestBed.configureTestingModule({
       imports: [QuestionGeneratorPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+        { provide: CohortContextFacade, useValue: { cohort: courseContext } },
         {
           provide: QuestionGeneratorService,
           useValue: {
@@ -222,11 +240,25 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
 
     expect(host(fixture).querySelector('generic-title')?.textContent).toContain(
-      'Programación IV (desde 2026-03-01)',
+      'Programación IV (desde 01/03/2026)',
     );
     expect(host(fixture).querySelector('generic-select')).toBeNull();
     expect(host(fixture).querySelector('#cohort-heading')).toBeNull();
     expect(text(fixture)).not.toContain('Redes');
+  });
+
+  it('H-49 - names the course as the rest of the app when its context is loaded', () => {
+    courseContext.set({ id: 'c-1', courseBaseName: 'Programación IV', settings: {} });
+
+    const fixture = render();
+
+    expect(host(fixture).querySelector('generic-title')?.textContent).toContain('Programación IV');
+    expect(host(fixture).querySelector('generic-title')?.textContent).not.toContain('desde');
+  });
+
+  it('H-49 - writes the start date of the course as dd/mm/yyyy', () => {
+    expect(formatIsoDate('2026-10-29')).toBe('29/10/2026');
+    expect(formatIsoDate(undefined)).toBe('');
   });
 
   it('HU120 - is titled after the generator while it has no course', () => {
@@ -325,17 +357,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     expect(text(fixture)).toContain('Tu pedido está en cola');
     expect(requests.reload).toHaveBeenCalled();
-  });
-
-  it('HU120 - does not send difficulties that do not add up to the total and says where', () => {
-    const fixture = render();
-
-    fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-
-    expect(createRequest).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain(
-      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
-    );
   });
 
   it('CA3 - shows the violations of a 400 next to the form and keeps what was filled in', () => {
@@ -509,6 +530,55 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(text(fixture)).toContain('No pudimos cargar tus cursos');
   });
 
+  it('says in its trail that it hangs from the bank of the course', () => {
+    render();
+
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels[0]).toBe('Mis cursos');
+    expect(labels.at(-1)).toBe('Banco de preguntas');
+    expect(labels).toHaveLength(3);
+  });
+
+  describe('the view of the requests', () => {
+    afterEach(() => localStorage.removeItem(REQUESTS_VIEW_KEY));
+
+    it('starts on the list, shows the grid when asked and remembers it', () => {
+      requests.value.set({ items: [request({ status: 'READY' })] });
+      const fixture = render();
+      const list = historyList(fixture);
+      const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+        .componentInstance as GenericViewToggle;
+      expect(list.view()).toBe('list');
+
+      toggle.mode.set('cards');
+      fixture.detectChanges();
+
+      expect(list.view()).toBe('cards');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.requests.cards'),
+      ).not.toBeNull();
+      expect(localStorage.getItem(REQUESTS_VIEW_KEY)).toBe('cards');
+    });
+
+    it('offers no view without requests to show', () => {
+      requests.value.set({ items: [] });
+      const fixture = render();
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[role="tab"]',
+        ),
+      ]
+        .find(candidate => candidate.textContent?.includes('Tus pedidos'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.directive(GenericViewToggle))).toBeNull();
+    });
+  });
+
   it('HU86 - a ready request opens its review', () => {
     requests.value.set({ items: [request({ status: 'READY' })] });
     const fixture = render();
@@ -642,6 +712,20 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(text(fixture)).toContain('Reintentar');
     });
 
+    it('leaves the states with their message and no mascot when the organization has none', () => {
+      appMascot.set('NONE');
+      cohorts.value.set(undefined);
+      cohorts.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual([]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-platform-mascot'),
+      ).toBeNull();
+      expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
     it('is decorative: it never replaces the message of the state', () => {
       const fixture = render('history');
 
@@ -672,7 +756,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     it.each([
       ['PENDING', '1', 'En cola'],
       ['GENERATING', '2', 'Generando'],
-      ['READY', '3', 'Listo para revisar'],
     ] as const)(
       '%s fills %s of the three steps and is named like the history',
       (status, value, label) => {
@@ -686,6 +769,14 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
       },
     );
+
+    it('has no bar once the request is ready, when the notice already says so', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'READY');
+
+      expect(bar(fixture)).toBeNull();
+    });
 
     it('has no bar once the request failed', () => {
       const fixture = render();
@@ -843,16 +934,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(createRequest).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(
         host(fixture).querySelector('[data-group="documents"] input[type="checkbox"]'),
-      );
-    });
-
-    it('a failing split takes the focus to its first level', async () => {
-      const fixture = render();
-      fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-      await fixture.whenStable();
-
-      expect(document.activeElement).toBe(
-        host(fixture).querySelector('[data-group="difficulty"] input'),
       );
     });
   });
@@ -1409,7 +1490,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       // HU120: the 5 questions at 40/30/10/20 % and 20/50/30 %, counted as llm-service does.
       expect(form(fixture).value()).toEqual({
         typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: 2, trueFalse: 2, openAnswer: 1 },
-        difficultyCount: { easy: 1, medium: 3, hard: 1 },
+        typePlans: {
+          MULTIPLE_CHOICE: { mode: 'CUSTOM', custom: { easy: 1, medium: 1, hard: 0 }, choices: [] },
+          TRUE_FALSE: { mode: 'CUSTOM', custom: { easy: 0, medium: 2, hard: 0 }, choices: [] },
+          OPEN_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+        },
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
@@ -1529,11 +1614,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       openFailed(fixture);
 
       await adjust(fixture);
-      // HU120: the professor drops a type and spreads the 4 questions left among the levels.
+      // HU120: the professor drops a type; the others keep their difficulties.
       form(fixture).value.update(current => ({
         ...current,
         typeCount: { ...current.typeCount, openAnswer: 0 },
-        difficultyCount: { easy: 1, medium: 2, hard: 1 },
       }));
       form(fixture).submitted.emit();
       fixture.detectChanges();
@@ -1545,7 +1629,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         kind: 'THEORY',
         totalQuestions: 4,
         typePercent: { multipleChoice: 50, trueFalse: 50, shortAnswer: 0, openAnswer: 0 },
-        difficultyPercent: { easy: 25, medium: 50, hard: 25 },
+        difficultyPercent: { easy: 25, medium: 75, hard: 0 },
+        distribution: [
+          { type: 'MULTIPLE_CHOICE', easy: 1, medium: 1, hard: 0 },
+          { type: 'TRUE_FALSE', easy: 0, medium: 2, hard: 0 },
+        ],
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',

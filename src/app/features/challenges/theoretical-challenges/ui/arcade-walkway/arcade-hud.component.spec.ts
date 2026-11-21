@@ -19,6 +19,63 @@ describe('ArcadeHudComponent', () => {
     fixture.componentRef.setInput('nextLabel', 'Siguiente');
   });
 
+  it('pages question chips in tens without changing their question indexes', () => {
+    fixture.componentRef.setInput('autopilot', true);
+    fixture.componentRef.setInput('canJump', true);
+    fixture.componentRef.setInput(
+      'chips',
+      Array.from({ length: 16 }, (_, index) => ({
+        number: index + 1,
+        answered: false,
+        current: index === 0,
+        outcome: null,
+      })),
+    );
+    const jump = vi.fn();
+    fixture.componentInstance.jump.subscribe(jump);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const numbers = (): string[] =>
+      Array.from(host.querySelectorAll('.chip')).map(chip => chip.textContent.trim());
+    expect(numbers()).toEqual(Array.from({ length: 10 }, (_, index) => String(index + 1)));
+    expect(host.querySelector('.chips-previous')).toBeNull();
+    host.querySelector<HTMLButtonElement>('.chips-next')!.click();
+    fixture.detectChanges();
+    expect(numbers()).toEqual(['11', '12', '13', '14', '15', '16']);
+    expect(host.querySelector('.chips-next')).toBeNull();
+    host.querySelectorAll<HTMLButtonElement>('.chip')[5].click();
+    expect(jump).toHaveBeenCalledWith(15);
+    host.querySelector<HTMLButtonElement>('.chips-previous')!.click();
+    fixture.detectChanges();
+    expect(numbers()[0]).toBe('1');
+    fixture.componentRef.setInput('chips', fixture.componentInstance.chips().slice(0, 10));
+    fixture.detectChanges();
+    expect(host.querySelector('.chip-page')).toBeNull();
+  });
+
+  it('reveals the current question block and allows paging through submitted results', () => {
+    fixture.componentRef.setInput('submitted', true);
+    fixture.componentRef.setInput(
+      'chips',
+      Array.from({ length: 23 }, (_, index) => ({
+        number: index + 1,
+        answered: true,
+        current: index === 22,
+        outcome: 'correct',
+      })),
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(Array.from(host.querySelectorAll('.chip')).map(chip => chip.textContent.trim())).toEqual(
+      ['21', '22', '23'],
+    );
+    expect(host.querySelector('.chips-next')).toBeNull();
+    host.querySelector<HTMLButtonElement>('.chips-previous')!.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.chip').length).toBe(10);
+    expect(host.querySelector('.chip')!.textContent.trim()).toBe('11');
+  });
+
   it('keeps the HUD actions and touch releases independently wired', () => {
     const cycleSpeed = vi.fn<() => void>();
     const move = vi.fn<(direction: number) => void>();

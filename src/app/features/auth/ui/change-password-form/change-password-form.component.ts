@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -14,6 +14,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN } from '../../data-access/account-field-limits';
 import { PasswordStrength } from '../password-strength/password-strength';
 
 function passwordsMatch(group: {
@@ -64,6 +65,27 @@ export class ChangePasswordFormComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
+  /** Set by `/change-password` for the mandatory flow; left `false` for the profile drawer. */
+  readonly forced = input(false);
+
+  /**
+   * Tone, title and body of the single session-notice banner, computed together so they can
+   * never fall out of sync, and each tone can take its own body key without a template change.
+   */
+  protected readonly banner = computed(() =>
+    this.forced()
+      ? {
+          tone: 'warning' as const,
+          titleKey: 'auth.changePassword.forcedTitle',
+          bodyKey: 'auth.changePassword.forcedNoticeText',
+        }
+      : {
+          tone: 'info' as const,
+          titleKey: 'auth.changePassword.sessionNoticeTitle',
+          bodyKey: 'auth.changePassword.sessionNoticeText',
+        },
+  );
+
   protected readonly newPassword = signal('');
   /** What the strength meter knows about the person, so a password built on it is flagged. */
   protected readonly userInputs = computed(() => {
@@ -71,16 +93,18 @@ export class ChangePasswordFormComponent {
     return user ? [user.firstName, user.lastName, user.email] : [];
   });
 
+  /** Shortest password the service accepts, for the hint under the field. */
+  protected readonly passwordMinLength = PASSWORD_MIN_LENGTH;
+
   protected readonly form = this.formBuilder.nonNullable.group(
     {
       currentPassword: ['', Validators.required],
-      // Mirrors PasswordPolicy.MIN_CHARACTERS in users-service; keep both in sync.
       newPassword: [
         '',
         [
           Validators.required,
-          Validators.minLength(12),
-          Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+          Validators.minLength(PASSWORD_MIN_LENGTH),
+          Validators.pattern(PASSWORD_PATTERN),
         ],
       ],
       confirmPassword: ['', Validators.required],

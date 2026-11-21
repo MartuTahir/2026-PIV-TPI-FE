@@ -7,7 +7,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** A section of the professor's course market, under `/courses/:courseId/market`. */
-export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'chests' | 'analysis';
+export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'chests' | 'movements';
 
 /** Path segment of each section; the store is the course root. */
 export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, string>> = {
@@ -15,16 +15,23 @@ export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, s
   goals: 'goals',
   auctions: 'auctions',
   chests: 'chests',
-  analysis: 'sales',
+  movements: 'movements',
 };
 
+/**
+ * The tabs of the header, in the student market's order (without its showcase), then the movements
+ * of the course, which only the staff reads.
+ */
 const SECTIONS: readonly ManageMarketSection[] = [
   'store',
-  'goals',
   'auctions',
+  'goals',
   'chests',
-  'analysis',
+  'movements',
 ];
+
+/** The game rooms of the course live in the casino routes; the tab only links there. */
+const GAME_ROOMS_TAB = 'gameRooms';
 
 /**
  * Header of the professor's course market, on one row: the title (left) and one tab per section
@@ -78,7 +85,7 @@ export class ManageMarketHeaderComponent {
     this.i18n.lang();
     // RouterLink encodes the URL itself; encoding the id here too would double it.
     const base = this.link(this.courseId()).join('/');
-    return SECTIONS.map(section => {
+    const sections = SECTIONS.map(section => {
       const path = MANAGE_MARKET_SECTION_PATHS[section];
       return {
         id: section,
@@ -86,5 +93,13 @@ export class ManageMarketHeaderComponent {
         href: path ? `${base}/${path}` : base,
       };
     });
+    return [
+      ...sections,
+      {
+        id: GAME_ROOMS_TAB,
+        label: this.i18n.t('marketplace.professor.nav.gameRooms'),
+        href: `/game-rooms/${this.courseId()}`,
+      },
+    ];
   });
 }

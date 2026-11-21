@@ -11,13 +11,14 @@ import {
   ConsumptionFilters,
   CredentialFunds,
   CredentialsConsumption,
+  CredentialsQuery,
   ProvidersConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
   ConsumptionProvidersPageComponent,
   SEARCH_DEBOUNCE_MS,
-  formatDateTime,
 } from './consumption-providers-page.component';
 
 const PAGE_URL = '/admin/ai-consumption/providers';
@@ -110,7 +111,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     reload: ReturnType<typeof vi.fn>;
   };
   let providersFilters: (() => ConsumptionFilters | undefined) | undefined;
-  let keysFilters: (() => ConsumptionFilters | undefined) | undefined;
+  let keysFilters: (() => CredentialsQuery | undefined) | undefined;
   let canEditFunds = true;
 
   const createComponent = async (
@@ -139,8 +140,9 @@ describe('ConsumptionProvidersPageComponent', () => {
           { path: 'admin/ai-consumption/providers', component: ConsumptionProvidersPageComponent },
         ]),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         { provide: AiConsumptionService, useValue: mockService },
-        { provide: PermissionsService, useValue: { can: () => canEditFunds } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditFunds } },
       ],
     });
 
@@ -162,7 +164,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     expect(host().textContent).toContain('Saldo por proveedor');
-    expect(host().querySelector('.table-container generic-table')).not.toBeNull();
+    expect(host().querySelector('app-provider-balance-list')).not.toBeNull();
     expect(host().querySelector('.cards-grid')).toBeNull();
   });
 
@@ -203,9 +205,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     // THEN: table, with no broken characters
-    const tableText = host().querySelector('.table-container generic-table')?.textContent ?? '';
-    expect(host().querySelector('.update-date')).not.toBeNull();
-    expect(host().querySelector('.muted')?.textContent?.trim()).toBe('-');
+    const tableText = host().querySelector('app-provider-balance-list')?.textContent ?? '';
     expect(tableText).not.toContain('â');
 
     // WHEN: cards
@@ -227,7 +227,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN
     expect(component.viewMode()).toBe('cards');
     expect(host().querySelector('.cards-grid')).not.toBeNull();
-    expect(host().querySelector('.table-container generic-table')).toBeNull();
+    expect(host().querySelector('app-provider-balance-list')).toBeNull();
   });
 
   it('viewToggle_switched_keepsTheViewInTheUrl', async () => {
@@ -242,7 +242,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN
     expect(router.url).toContain('view=cards');
     expect(host().querySelector('.cards-grid')).not.toBeNull();
-    expect(host().querySelector('.table-container generic-table')).toBeNull();
+    expect(host().querySelector('app-provider-balance-list')).toBeNull();
 
     // WHEN: back to the table, the default, so it leaves the URL
     component.onViewModeChange('list');
@@ -250,19 +250,18 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     // THEN
     expect(router.url).not.toContain('view=');
-    expect(host().querySelector('.table-container generic-table')).not.toBeNull();
+    expect(host().querySelector('app-provider-balance-list')).not.toBeNull();
   });
 
   it('formats rows accurately with locale currency and percentages', async () => {
     await createComponent();
 
-    const rows = component.rows();
+    const rows = component.cards();
     expect(rows.length).toBe(2);
-    const openAiRow = rows.find(r => r['provider'] === 'OpenAI');
+    const openAiRow = rows.find(r => r.displayName === 'OpenAI');
     expect(openAiRow).toBeDefined();
-    expect(openAiRow!['fundedLabel']).toContain('500');
-    expect(openAiRow!['consumedPctLabel']).toContain('%');
-    expect(openAiRow!['funded']).toBe(500);
+    expect(openAiRow!.funded).toContain('500');
+    expect(openAiRow!.consumedPct).toContain('%');
   });
 
   it('cards_rendered_showTheSameFormattedValuesAsTheTable', async () => {
@@ -276,9 +275,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     const secondCard = cardsElements[1];
 
     // THEN: one formatting for both views, including the date and time of the last update
-    expect(component.rows()[0]['fundedLabel']).toBe(anthropic.funded);
-    expect(component.rows()[1]['fundedLabel']).toBe(openai.funded);
-    expect(openai.lastUpdate).toBe(formatDateTime('2026-10-01T10:00:00Z', 'es-AR'));
+    expect(openai.lastUpdate).toBe('01/10/2026 07:00');
     expect(anthropic.lastUpdate).toBeNull();
     expect(firstCard?.textContent).toContain(anthropic.funded);
     expect(firstCard?.textContent).toContain(anthropic.consumedPct);
@@ -303,7 +300,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     component.onSearchChange('nonexistent');
     await harness.fixture.whenStable();
     expect(component.filteredItems().length).toBe(0);
-    expect(component.rows().length).toBe(0);
+    expect(component.cards().length).toBe(0);
   });
 
   it('search_typedFast_keepsTheTextAndWritesTheUrlOnceAfterThePause', async () => {
@@ -369,6 +366,18 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(component.filteredItems().length).toBe(2);
   });
 
+  it('legacyKeyParam_inTheUrl_isRemovedSoItDoesNotRideAlongOnEveryNavigation', async () => {
+    await createComponent();
+
+    await harness.navigateByUrl(
+      `${PAGE_URL}?key=${COURSE_KEY.credentialId}`,
+      ConsumptionProvidersPageComponent,
+    );
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('key=');
+  });
+
   it('sorts providers according to sortBy option', async () => {
     await createComponent();
 
@@ -405,15 +414,14 @@ describe('ConsumptionProvidersPageComponent', () => {
   it('providerRows_carryNoFundsAction_andSayWhatTheyAddUp', async () => {
     // GIVEN the balance is kept per key since 4.17.0
     await createComponent();
-    const providers = host().querySelector<HTMLElement>('.table-container')!;
+    const providers = host().querySelector<HTMLElement>('app-provider-balance-list')!;
 
     // THEN a provider is a subtotal: no "Fijar saldo total", only its keys and its usage
     // without a key
     expect(providers.querySelector('generic-dropdown')).toBeNull();
     expect(providers.querySelector('generic-button')).toBeNull();
     expect(providers.textContent).not.toContain('Fijar saldo total');
-    expect(providers.textContent).toContain('1 key');
-    expect(providers.textContent).toMatch(/2 keys · US\$\s?0,08 sin key/);
+    expect(providers.textContent).toMatch(/US\$\s?0,08 sin key/);
   });
 
   it('period_byDefault_isTheCurrentMonth_forTheProvidersAndTheKeys', async () => {
@@ -424,7 +432,7 @@ describe('ConsumptionProvidersPageComponent', () => {
 
       const expected = { from: '2026-10-01', to: '2026-10-23', includeNonAi: false };
       expect(providersFilters?.()).toEqual(expected);
-      expect(keysFilters?.()).toEqual(expected);
+      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 20, q: '', sort: 'key-asc' });
       expect(component.from()).toBe('2026-10-01');
       expect(component.to()).toBe('2026-10-23');
     } finally {
@@ -440,7 +448,15 @@ describe('ConsumptionProvidersPageComponent', () => {
       to: '2026-09-30',
       includeNonAi: false,
     });
-    expect(keysFilters?.()).toEqual(providersFilters?.());
+    expect(keysFilters?.()).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      includeNonAi: false,
+      page: 0,
+      size: 20,
+      q: '',
+      sort: 'key-asc',
+    });
   });
 
   it('period_inTheUrlThatIsNotADay_fallsBackToTheDefault', async () => {
@@ -471,13 +487,12 @@ describe('ConsumptionProvidersPageComponent', () => {
 
   it('periodSpent_shownPerProvider_withWhatItSpentWithoutAKeyBelow', async () => {
     await createComponent();
-    const providers = host().querySelector<HTMLElement>('.table-container')!;
+    const providers = host().querySelector<HTMLElement>('app-provider-balance-list')!;
 
     const text = providers.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(text).toContain('Gasto del período');
     expect(text).toMatch(/US\$\s?12,34/);
     expect(text).toMatch(/\+ US\$\s?0,02 sin key/);
-    expect(providers.querySelectorAll('.period-without-key').length).toBe(1);
   });
 
   it('periodSpent_sortedDescending_putsTheProviderThatSpentMoreFirst', async () => {
@@ -509,19 +524,101 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(keys.textContent).toContain('Groq A');
     expect(keys.textContent).toContain('Claude del curso');
     expect(keys.textContent).toContain('Curso');
-    expect(keys.querySelectorAll('.remaining.spent').length).toBe(2);
+    expect(keys.querySelectorAll('.amount.spent').length).toBe(2);
   });
 
-  it('keys_searched_filtersTheKeysByTheirProviderToo', async () => {
+  it('keys_searchUsesTheServerQueryForTheProviderName', async () => {
+    await createComponent();
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=anthropic`,
+      ConsumptionProvidersPageComponent,
+    );
+    expect(component.credentialsQuery().q).toBe('anthropic');
+
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=groq`,
+      ConsumptionProvidersPageComponent,
+    );
+    expect(component.credentialsQuery().q).toBe('groq');
+  });
+
+  it('search_label_saysItFiltersProvidersAndKeys', async () => {
+    // GIVEN the box filters both lists: the providers here and the keys on the server
     await createComponent();
 
-    component.onSearchChange('anthropic');
+    // WHEN
+    const input = host().querySelector<HTMLInputElement>('.filter-search input');
+
+    // THEN its name and placeholder say so
+    expect(input?.getAttribute('aria-label')).toBe('Buscar proveedor o key');
+    expect(input?.getAttribute('placeholder')).toBe('Buscar proveedor o key...');
+  });
+
+  it('sort_picked_ordersTheKeysTooWhenTheyHaveThatField', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    // WHEN the admin picks "Mayor saldo restante"
+    component.onSortChange('remaining-desc');
     await harness.fixture.whenStable();
 
-    expect(component.filteredKeys()).toEqual([COURSE_KEY]);
+    // THEN the providers and the keys follow the same order
+    expect(router.url).toContain('sort=remaining-desc');
+    expect(router.url).toContain('keys_sort=remaining-desc');
+    expect(component.keySort()).toBe('remaining-desc');
+    expect(keysFilters?.()?.sort).toBe('remaining-desc');
 
-    component.onSearchChange('groq');
-    expect(component.filteredKeys()).toEqual([GROQ_A]);
+    // WHEN the order goes back to the default, by name
+    component.onSortChange('name-asc');
+    await harness.fixture.whenStable();
+
+    // THEN both lists are by name again and the URL is clean
+    expect(router.url).not.toContain('sort=');
+    expect(component.keySort()).toBe('key-asc');
+  });
+
+  it('sort_byLastLoad_mapsToTheLastMovementOfTheKeys', async () => {
+    // GIVEN
+    await createComponent();
+
+    // WHEN
+    component.onSortChange('lastUpdate-desc');
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(component.keySort()).toBe('lastMovement-desc');
+  });
+
+  it('sort_byAFieldOnlyProvidersHave_leavesTheKeysAsTheyAre', async () => {
+    // GIVEN the keys ordered by what they spent
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?keys_sort=periodSpent-desc`);
+
+    // WHEN the providers are ordered by % consumed, which a key row does not have
+    component.onSortChange('consumedPct-desc');
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(component.sortBy()).toBe('consumedPct-desc');
+    expect(component.keySort()).toBe('periodSpent-desc');
+  });
+
+  it('keysQuery_urlChangeThatIsNotAboutTheKeys_doesNotAskForThemAgain', async () => {
+    // GIVEN the query the keys were asked with
+    await createComponent();
+    const asked = keysFilters?.();
+    const providersAsked = providersFilters?.();
+
+    // WHEN the admin switches the view and pages the providers
+    component.onViewModeChange('cards');
+    await harness.fixture.whenStable();
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+
+    // THEN both requests keep the very same input, so neither endpoint is requested twice
+    expect(TestBed.inject(Router).url).toContain('view=cards');
+    expect(keysFilters?.()).toBe(asked);
+    expect(providersFilters?.()).toBe(providersAsked);
   });
 
   it('keyLoad_picked_opensTheKeyFormOnTheAdminApi', async () => {
@@ -544,68 +641,24 @@ describe('ConsumptionProvidersPageComponent', () => {
     );
   });
 
-  it('sortHeader_renderedForEveryDataColumn_exceptKeys', async () => {
-    await createComponent();
-    const providers = host().querySelector<HTMLElement>('.table-container')!;
-
-    const sortable = providers.querySelectorAll('th.tpi-sortable-th');
-    const headers = providers.querySelectorAll('th');
-
-    expect(sortable.length).toBe(8);
-    expect(headers.length).toBe(9);
-  });
-
-  it('sortHeader_clicked_ordersEveryProviderAndKeepsTheSortInTheUrl', async () => {
-    // GIVEN
+  it('columnTitle_clicked_ordersTheProvidersAscendingFirstThenFlips', async () => {
     await createComponent();
     const router = TestBed.inject(Router);
-    const fundedHeader = host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1];
 
-    // WHEN: first click is ascending (Anthropic 300 < OpenAI 500)
-    fundedHeader.querySelector('button')!.click();
+    component.onColumnSort('funded');
     await harness.fixture.whenStable();
 
-    // THEN
     expect(router.url).toContain('sort=funded-asc');
     expect(component.filteredItems()[0].displayName).toBe('Anthropic');
-    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
-      'ascending',
-    );
 
-    // WHEN: second click flips it
-    host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1].querySelector('button')!.click();
+    component.onColumnSort('funded');
     await harness.fixture.whenStable();
 
-    // THEN
     expect(router.url).toContain('sort=funded-desc');
     expect(component.filteredItems()[0].displayName).toBe('OpenAI');
-    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
-      'descending',
+    expect(host().querySelector('app-sort-header[aria-sort="descending"]')?.textContent).toContain(
+      'Aportado',
     );
-  });
-
-  it('sortSelect_changed_movesTheSortedHeader', async () => {
-    // GIVEN
-    await createComponent();
-
-    // WHEN
-    component.onSortChange('remaining-desc');
-    await harness.fixture.whenStable();
-
-    // THEN: the arrow follows the URL, not only the header clicks
-    const headers = host().querySelectorAll('th.tpi-sortable-th');
-    expect(headers[3].getAttribute('aria-sort')).toBe('descending');
-    expect(headers[0].getAttribute('aria-sort')).toBeNull();
-  });
-
-  it('onTableSortChange_columnWithoutSortField_isIgnored', async () => {
-    await createComponent();
-    const router = TestBed.inject(Router);
-
-    component.onTableSortChange({ key: 'keys', direction: 'asc' });
-    await harness.fixture.whenStable();
-
-    expect(router.url).not.toContain('sort=');
   });
 
   it('paginates providers and resets page when search or status filter changes', async () => {
@@ -660,20 +713,5 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     expect(keysResource.reload).toHaveBeenCalled();
     expect(mockResource.reload).toHaveBeenCalled();
-  });
-});
-
-describe('formatDateTime', () => {
-  it('formatDateTime_isoMoment_keepsTheHourAndMinute', () => {
-    // GIVEN / WHEN
-    const text = formatDateTime('2026-10-01T10:05:00Z', 'es-AR');
-
-    // THEN: the funds update is a moment, so the time is there, not only the day
-    expect(text).toMatch(/\d{1,2}:\d{2}/);
-    expect(text).toContain('2026');
-  });
-
-  it('formatDateTime_notADate_returnsItAsItCame', () => {
-    expect(formatDateTime('not-a-date', 'es-AR')).toBe('not-a-date');
   });
 });

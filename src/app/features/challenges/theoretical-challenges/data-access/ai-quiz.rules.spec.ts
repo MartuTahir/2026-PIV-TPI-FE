@@ -4,101 +4,23 @@ import { describe, expect, it } from 'vitest';
 import {
   AiQuizError,
   aiQuizErrorView,
-  approvedAfter,
-  planDraftReview,
   uniqueByVersion,
+  withChallengeContext,
 } from './ai-quiz.rules';
-import { DraftQuestion, DraftView } from './question-generator.models';
+import {
+  DEFAULT_GENERATION_FORM,
+  FOCUS_TOPIC_MAX_LENGTH,
+  GenerationFormValue,
+  INSTRUCTIONS_MAX_LENGTH,
+  drawnPlan,
+  withDrawnPlans,
+} from './question-generator.rules';
 import { TheoryItem } from './theory-bank.models';
-
-const question = (
-  position: number,
-  overrides: Partial<DraftQuestion> & { suspect?: boolean } = {},
-): DraftQuestion => {
-  const { suspect, ...rest } = overrides;
-  return {
-    id: `q-${position}`,
-    position,
-    type: 'MULTIPLE_CHOICE',
-    difficulty: 'MEDIUM',
-    statement: `Pregunta número ${position}`,
-    reviewStatus: 'PENDING',
-    edited: false,
-    regenerationsUsed: 0,
-    regenerationsLeft: 3,
-    generationFailed: false,
-    failureReasons: [],
-    ...(suspect
-      ? {
-          source: {
-            documentId: 'd',
-            documentName: 'doc',
-            pageNumber: 1,
-            text: 'fragmento',
-            instructionSuspect: true,
-          },
-        }
-      : {}),
-    ...rest,
-  };
-};
-
-const draft = (questions: DraftQuestion[]): DraftView => ({
-  generationRequestId: 'req-1',
-  version: 1,
-  status: 'IN_REVIEW',
-  counts: { pending: 0, approved: 0, discarded: 0 },
-  questions,
-});
 
 const item = (itemVersionId: number): TheoryItem =>
   ({ itemId: itemVersionId, itemVersionId, statement: 'x' }) as TheoryItem;
 
 describe('AI quiz rules', () => {
-  describe('planDraftReview', () => {
-    it('approves the pending questions the generator trusts', () => {
-      const plan = planDraftReview(draft([question(1), question(2)]));
-      expect(plan.approve.map(q => q.position)).toEqual([1, 2]);
-      expect(plan.discard).toEqual([]);
-    });
-
-    it('discards what could not be generated and what the generator flagged as suspect', () => {
-      const plan = planDraftReview(
-        draft([
-          question(1),
-          question(2, { generationFailed: true }),
-          question(3, { suspect: true }),
-        ]),
-      );
-      expect(plan.approve.map(q => q.position)).toEqual([1]);
-      expect(plan.discard.map(q => q.position)).toEqual([2, 3]);
-    });
-
-    it('leaves alone the questions that were already reviewed', () => {
-      const plan = planDraftReview(
-        draft([
-          question(1, { reviewStatus: 'APPROVED' }),
-          question(2, { reviewStatus: 'DISCARDED' }),
-          question(3),
-        ]),
-      );
-      expect(plan.approve.map(q => q.position)).toEqual([3]);
-      expect(plan.discard).toEqual([]);
-    });
-  });
-
-  describe('approvedAfter', () => {
-    it('adds the ones already approved to the ones about to be', () => {
-      const current = draft([question(1, { reviewStatus: 'APPROVED' }), question(2), question(3)]);
-      expect(approvedAfter(current, planDraftReview(current))).toBe(3);
-    });
-
-    it('is zero when nothing can be approved', () => {
-      const current = draft([question(1, { generationFailed: true })]);
-      expect(approvedAfter(current, planDraftReview(current))).toBe(0);
-    });
-  });
-
   describe('uniqueByVersion', () => {
     it('keeps the first of each bank version, in order (a quiz does not take the same question twice)', () => {
       expect(
@@ -136,6 +58,63 @@ describe('AI quiz rules', () => {
       const view = aiQuizErrorView(new HttpErrorResponse({ status: 0 }));
       expect(view.message).not.toBe('');
       expect(view.reviewRequestId).toBeUndefined();
+    });
+  });
+  describe('withChallengeContext', () => {
+    const form = (): GenerationFormValue => withDrawnPlans(DEFAULT_GENERATION_FORM, () => 0.5);
+
+    it('starts the request from the challenge: its title is the focus and its description the instructions', () => {
+      const value = withChallengeContext(form(), {
+        title: '  Normalización  ',
+        description: 'Formas normales de 1FN a 3FN.',
+      });
+      expect(value.focusTopic).toBe('Normalización');
+      expect(value.instructions).toBe('Formas normales de 1FN a 3FN.');
+    });
+
+    it('never overwrites what the professor already wrote', () => {
+      const value = withChallengeContext(
+        { ...form(), focusTopic: 'Claves foráneas', instructions: 'Sin código.' },
+        { title: 'Normalización', description: 'Formas normales.' },
+      );
+      expect(value.focusTopic).toBe('Claves foráneas');
+      expect(value.instructions).toBe('Sin código.');
+    });
+
+    it('cuts the title and the description to what llm-service accepts', () => {
+      const value = withChallengeContext(form(), {
+        title: 't'.repeat(FOCUS_TOPIC_MAX_LENGTH + 20),
+        description: 'd'.repeat(INSTRUCTIONS_MAX_LENGTH + 20),
+      });
+      expect(value.focusTopic).toHaveLength(FOCUS_TOPIC_MAX_LENGTH);
+      expect(value.instructions).toHaveLength(INSTRUCTIONS_MAX_LENGTH);
+    });
+
+    it('asks a basic challenge for easy questions and an advanced one for hard ones, in every type it asks for', () => {
+      const basic = withChallengeContext(form(), { difficulty: 'BASIC' });
+      const advanced = withChallengeContext(form(), { difficulty: 'ADVANCED' });
+      expect(Object.values(basic.typePlans).map(plan => plan?.mode)).toEqual([
+        'EASY',
+        'EASY',
+        'EASY',
+        'EASY',
+      ]);
+      expect(Object.values(advanced.typePlans).every(plan => plan?.mode === 'HARD')).toBe(true);
+      // The types the request leaves out stay without a plan.
+      expect(basic.typePlans.MATCHING).toBeUndefined();
+    });
+
+    it('keeps the random mix for a medium challenge, which asks for variety', () => {
+      const start = form();
+      expect(withChallengeContext(start, { difficulty: 'MEDIUM' }).typePlans).toEqual(
+        start.typePlans,
+      );
+    });
+
+    it('changes nothing without a context, or with a blank one', () => {
+      const start = { ...form(), typePlans: { TRUE_FALSE: drawnPlan(() => 0.1) } };
+      expect(withChallengeContext(start, {})).toEqual(start);
+      expect(withChallengeContext(start, { title: '   ', description: null })).toEqual(start);
     });
   });
 });

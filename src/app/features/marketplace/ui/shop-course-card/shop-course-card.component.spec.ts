@@ -132,19 +132,19 @@ describe('ShopCourseCardComponent', () => {
   it('enters the market with a primary action when it has offers', () => {
     render({ kind: 'affordable', affordable: 1, total: 2 }, 100);
 
-    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'primary' });
+    expect(cta()).toEqual({ text: 'Entrar a la tienda de Programación IV', variant: 'primary' });
   });
 
-  it('only views the market, with a ghost action, when it has no offers', () => {
+  it('keeps the single "Entrar a la tienda" label, as a ghost action, when it has no offers (A13)', () => {
     render({ kind: 'empty' }, 100);
 
-    expect(cta()).toEqual({ text: 'Ver mercado de Programación IV', variant: 'ghost' });
+    expect(cta()).toEqual({ text: 'Entrar a la tienda de Programación IV', variant: 'ghost' });
   });
 
   it('keeps the entering action when the reach is unknown', () => {
     render({ kind: 'unavailable' }, null);
 
-    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'primary' });
+    expect(cta()).toEqual({ text: 'Entrar a la tienda de Programación IV', variant: 'primary' });
   });
 
   it('lays out as a compact row in list view', () => {

@@ -434,8 +434,23 @@ describe('error code dictionary', () => {
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
   it('uses upper snake case keys, as the backend sends the code', () => {
-    // The LLM gateway of the AI credit administration answers with lower snake case codes.
-    const gatewayCodes = ['invalid_amount', 'budget_exceeded', 'idempotency_conflict'];
+    // The LLM gateway of the AI credit administration and the Market pool catalog of llm-service
+    // (credit-economy 0.9.0) answer with lower snake case codes.
+    const gatewayCodes = [
+      'invalid_amount',
+      'budget_exceeded',
+      'idempotency_conflict',
+      'capacity_pool_not_found',
+      'capacity_pool_closed',
+      'capacity_pool_version_conflict',
+      'offer_mismatch',
+      'package_not_configured',
+      'package_mismatch',
+      'insufficient_cohort_capacity',
+      'cohort_capacity_restricted',
+      'credit_checkpoint_conflict',
+      'credit_checkpoint_organization_unverified',
+    ];
     for (const code of Object.keys(codes(es))) {
       if (gatewayCodes.includes(code)) continue;
       expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
@@ -533,6 +548,32 @@ describe('Accounting errors through resolveErrorMessage', () => {
   it('answers a service-only code with the text of its status, not a made-up message', () => {
     const i18n = spanishI18n();
     expect(resolve(i18n, 'ACCOUNTING_INSUFFICIENT_LIVES', 409)).toBe(i18n.t('errors.byStatus.409'));
+  });
+});
+
+describe('an organization without AI configured', () => {
+  // llm-service answers 503 when the organization of the call has no model for the function: an
+  // organization without keys has no AI, and never borrows another one's.
+  const notAssigned = (): ProblemDetails => {
+    const problem = toProblemDetails({
+      status: 503,
+      code: 'LLM_MODEL_NOT_ASSIGNED',
+      params: { function: 'TUTOR' },
+      detail: 'Raw backend detail',
+    });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+
+  it('tells the person that their organization has no AI configured, not that the service is down', () => {
+    const problem = notAssigned();
+
+    expect(resolveErrorMessage(spanishI18n(), problem, problemSlug(problem))).toBe(
+      'Tu organización no tiene IA configurada para esta función. Pedile a un administrador que cargue la clave de un proveedor y elija un modelo.',
+    );
+    expect(resolveErrorMessage(englishI18n(), problem, problemSlug(problem))).toBe(
+      'Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.',
+    );
   });
 });
 

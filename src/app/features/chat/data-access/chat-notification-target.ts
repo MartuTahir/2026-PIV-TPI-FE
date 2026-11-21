@@ -11,9 +11,12 @@ const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
 // Where the bell sends an invitation to a friend group (HU-06): the pending invitations.
 const INVITATIONS_URL = /^\/chat\/invitations$/i;
 
-/** Where the chat panel has to land to show a notification target. */
+/**
+ * Where the chat panel has to land to show a notification target. `courseId` is `null` for a room
+ * bound to no course (a global direct chat or a friend group): the selected course stays as it is.
+ */
 export interface ResolvedPanelTarget {
-  readonly courseId: string;
+  readonly courseId: string | null;
   readonly tab: ChatPanelTab;
   readonly target: ChatPanelTarget;
 }
@@ -51,16 +54,37 @@ export function chatTargetFromUrl(url: string | null): ChatPanelTarget | null {
 }
 
 /**
- * Course and tab where a target lives. A course room carries its course; a direct
- * conversation takes it from the loaded conversations and is `null` when it is not there yet.
+ * Course and tab where a target lives, or `null` when the conversation is not loaded (yet).
+ *
+ * A course room carries its course. Notifications link every other room as `/chat/{id}`, read as a
+ * direct conversation, so the loaded conversation decides how it opens:
+ * - a friend group (bound to no course) opens in the group tab, with the name `roomNames` gives it;
+ * - a conversation of a course opens in that course's individual tab;
+ * - one bound to no course (the global direct chat) opens in the individual tab, course unchanged.
  */
 export function resolvePendingTarget(
   target: ChatPanelTarget,
   conversations: readonly Conversation[],
+  roomNames: ReadonlyMap<string, string> = new Map(),
 ): ResolvedPanelTarget | null {
   if (target.kind === 'course') {
     return { courseId: target.courseId, tab: 'group', target };
   }
-  const courseId = conversations.find(item => item.id === target.conversationId)?.courseId;
-  return courseId ? { courseId, tab: 'individual', target } : null;
+  const conversation = conversations.find(item => item.id === target.conversationId);
+  if (!conversation) {
+    return null;
+  }
+  if (conversation.kind === 'FRIEND_GROUP') {
+    const title = target.kind === 'friend' ? target.title : (roomNames.get(conversation.id) ?? '');
+    return {
+      courseId: null,
+      tab: 'group',
+      target: { kind: 'friend', conversationId: conversation.id, title },
+    };
+  }
+  return {
+    courseId: conversation.courseId,
+    tab: 'individual',
+    target: { kind: 'direct', conversationId: conversation.id },
+  };
 }

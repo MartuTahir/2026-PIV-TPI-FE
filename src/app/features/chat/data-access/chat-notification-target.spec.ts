@@ -9,10 +9,14 @@ import { Conversation } from './chat.models';
 
 const ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
 
-function conversation(id: string, courseId: string | null): Conversation {
+function conversation(
+  id: string,
+  courseId: string | null,
+  kind: Conversation['kind'] = 'STUDENT_PAIR',
+): Conversation {
   return {
     id,
-    kind: 'STUDENT_PAIR',
+    kind,
     courseId,
     access: 'OPEN',
     canWrite: true,
@@ -102,11 +106,45 @@ describe('resolvePendingTarget', () => {
     });
   });
 
-  it('gives up on a direct conversation that is not loaded or has no course', () => {
+  it('gives up on a conversation that is not loaded', () => {
     const target = { kind: 'direct', conversationId: 'd1' } as const;
 
     expect(resolvePendingTarget(target, [])).toBeNull();
-    expect(resolvePendingTarget(target, [conversation('d1', null)])).toBeNull();
+    expect(resolvePendingTarget(target, [conversation('d0', 'c1')])).toBeNull();
+  });
+
+  it('opens a global direct chat, bound to no course, without a course to select', () => {
+    const target = { kind: 'direct', conversationId: 'd1' } as const;
+
+    expect(resolvePendingTarget(target, [conversation('d1', null, 'DIRECT')])).toEqual({
+      courseId: null,
+      tab: 'individual',
+      target,
+    });
+  });
+
+  it('opens a friend group on the group tab with its name, whatever the url said', () => {
+    const names = new Map([['g1', 'Estudio de Física']]);
+
+    expect(
+      resolvePendingTarget(
+        { kind: 'direct', conversationId: 'g1' },
+        [conversation('g1', null, 'FRIEND_GROUP')],
+        names,
+      ),
+    ).toEqual({
+      courseId: null,
+      tab: 'group',
+      target: { kind: 'friend', conversationId: 'g1', title: 'Estudio de Física' },
+    });
+  });
+
+  it('gives a friend group with no known name an empty title, as the list does', () => {
+    expect(
+      resolvePendingTarget({ kind: 'direct', conversationId: 'g1' }, [
+        conversation('g1', null, 'FRIEND_GROUP'),
+      ])?.target,
+    ).toEqual({ kind: 'friend', conversationId: 'g1', title: '' });
   });
 });
 

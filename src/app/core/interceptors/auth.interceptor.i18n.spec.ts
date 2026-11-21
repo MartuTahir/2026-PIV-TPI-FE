@@ -24,7 +24,15 @@ describe('authInterceptor global toast localization', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/p' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: (): null => null,
+            url: '/p',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n(dictionary),
       ],
@@ -70,7 +78,7 @@ describe('authInterceptor global toast localization', () => {
     configure({});
 
     httpClient.get('/api/x').subscribe({ error: () => undefined });
-    flushProblem('validation', 400, 'bad field');
+    flushProblem('duplicate-email', 409, 'duplicate key');
 
     expect(toastSpy.error).not.toHaveBeenCalled();
   });

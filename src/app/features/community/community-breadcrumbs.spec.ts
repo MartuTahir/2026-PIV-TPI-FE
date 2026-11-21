@@ -12,7 +12,6 @@ import { BreadcrumbService } from '../../core/layout/breadcrumb/breadcrumb.servi
 import { PermissionsService } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { ToastService } from '../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../shared/agent/agent-availability.service';
 import { MyAttemptsService } from '../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from './data-access/cohort-challenges.service';
 import { CommunityCohortLoader } from './data-access/community-cohort-loader';
@@ -96,10 +95,6 @@ describe('Community breadcrumb trails inside the course layout', () => {
         { provide: MyAttemptsService, useValue: { listAll: vi.fn().mockReturnValue(of({})) } },
         { provide: CohortChallengesService, useValue: { list: vi.fn().mockReturnValue(of([])) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: () => (): boolean => false },
-        },
         CommunityStore,
       ],
     });
@@ -128,7 +123,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before the question editor', async () => {
     expect(await trailAt('/courses/cohort-100/community/new')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Hacer una pregunta',
@@ -137,7 +132,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before the post edit screen', async () => {
     expect(await trailAt('/courses/cohort-100/community/posts/post-1/edit')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Editar publicación',
@@ -146,7 +141,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before access denied', async () => {
     expect(await trailAt('/courses/cohort-100/community/access-denied')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Acceso denegado',

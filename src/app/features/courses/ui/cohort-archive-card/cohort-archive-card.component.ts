@@ -13,13 +13,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericIcon,
-  GenericModal,
-  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortStatus } from '../../data-access/course-cohort.models';
@@ -37,10 +35,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericIcon,
-    GenericModal,
-    GenericSpinner,
-    OverlayFocusDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -50,6 +46,7 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 })
 export class CohortArchiveCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Current lifecycle status of the cohort. */
   readonly status = input.required<CohortStatus>();
@@ -70,8 +67,16 @@ export class CohortArchiveCardComponent {
   /** Whether the confirmation modal is open. */
   readonly confirmationOpen = model(false);
 
+  /**
+   * Whether the archive was refused for students without a final academic status, so the error
+   * offers a way to the card where it is set.
+   */
+  readonly finalStatusMissing = input(false);
+
   /** Emitted when the user confirms the archive. */
   readonly archive = output<void>();
+  /** Emitted when the user wants to set the missing final academic statuses. */
+  readonly goToFinalStatus = output<void>();
 
   readonly earlyArchiveAcknowledged = signal(false);
 
@@ -94,7 +99,7 @@ export class CohortArchiveCardComponent {
     return this.i18n.t('courses.archive.earlyWarning', { date: this.endDateLabel() });
   });
   readonly endDateLabel = computed(() => {
-    return formatIsoDay(this.endDate(), this.i18n.locale()) ?? this.endDate();
+    return this.regionalFormat.date(this.endDate(), 'UTC') || this.endDate();
   });
 
   openConfirmation(): void {

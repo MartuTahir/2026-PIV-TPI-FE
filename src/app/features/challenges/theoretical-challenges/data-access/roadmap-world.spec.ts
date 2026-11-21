@@ -4,7 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, type RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -68,7 +68,10 @@ describe('ChallengeWorldService (HU74, contract with roadmap)', () => {
 
     const course = resolve(worlds, 'ch-1');
 
-    expect(get).toHaveBeenCalledWith(challengeWorldEndpoint('ch-1'));
+    // A failure draws the meadow: the read raises no toast.
+    const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+    expect(url).toBe(challengeWorldEndpoint('ch-1'));
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(challengeWorldEndpoint('ch-1')).toBe('/roadmap/challenges/ch-1/world');
     expect(worlds.world()).toBe('SNOW');
     expect(course).toBe('co-1');

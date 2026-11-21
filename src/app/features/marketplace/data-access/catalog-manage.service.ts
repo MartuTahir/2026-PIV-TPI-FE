@@ -1,7 +1,7 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, finalize, map, shareReplay } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -30,12 +30,15 @@ import { marketProblemOf } from './market-api-error';
 interface RawManageOfferConfiguration {
   charges?: number;
   applicableChallenges?: ApplicableChallenges;
+  usableInExams?: boolean;
   multiplier?: number;
   boostMode?: BoostMode;
   durationMinutes?: number;
   attempts?: number;
   consumptionRule?: ConsumptionRule;
   livesGranted?: number;
+  creditsQuantity?: number;
+  packagesAvailable?: number;
   effectSummary?: string;
 }
 
@@ -58,6 +61,12 @@ interface RawManageOffer {
   publicationRemainingMinutes?: number | null;
   publicationExpiredAt?: string | null;
   configuration: RawManageOfferConfiguration;
+  /** AI_CREDITS: credits per package; tpi-market sends it at the root and in `configuration`. */
+  creditsQuantity?: number | null;
+  /** AI_CREDITS: packages left in the linked LLM pool; null when LLM could not be asked. */
+  packagesAvailable?: number | null;
+  /** AI_CREDITS: id of the linked LLM quota; null until the offer is activated with one. */
+  capacityPoolId?: string | null;
   /** Absent on a tpi-market older than DEC-046. */
   iconShape?: number | null;
   iconVariant?: string | null;
@@ -70,6 +79,13 @@ export type ManageCatalogSort = 'recent' | 'sold' | 'price_asc' | 'price_desc' |
 /** Publication states the manage listing filters by; `ALL` (or none) keeps every offer. */
 export type ManageCatalogStatus = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
 
+/**
+ * What the offers of a manage page are for (tpi-market#353). The server keeps only the offers
+ * that use would accept: `CHEST_PRIZE` the chest save (`ChestPrizeResolver`, with its flags),
+ * `GOAL_REWARD` the goal save (shields and `PER_EXAM` boosts, D28).
+ */
+export type CatalogPurpose = 'CHEST_PRIZE' | 'GOAL_REWARD';
+
 /** One page of the manage listing, as the server answers it. */
 export type ManageCatalogPage = SpringPagedModel<RawManageOffer>;
 
@@ -81,6 +97,8 @@ export interface ManageCatalogQuery {
   /** Free text over name, description and effect; accent- and case-insensitive on the server. */
   readonly q?: () => string;
   readonly sort?: () => ManageCatalogSort | undefined;
+  /** Only the offers a chest prize or a goal reward can be; `total_elements` counts only those. */
+  readonly purpose?: () => CatalogPurpose | undefined;
   /** Zero-based. */
   readonly page?: () => number;
   readonly size?: () => number;
@@ -97,6 +115,7 @@ export function mapConfiguration(
         itemType,
         charges: raw.charges ?? 0,
         applicableChallenges: raw.applicableChallenges ?? 'ALL',
+        usableInExams: raw.usableInExams ?? true,
       };
     case 'LIFE':
       return { itemType, livesGranted: raw.livesGranted ?? 1 };
@@ -109,7 +128,11 @@ export function mapConfiguration(
         durationMinutes: raw.durationMinutes,
         attempts: raw.attempts,
         consumptionRule: raw.consumptionRule,
+        applicableChallenges: raw.applicableChallenges ?? 'ALL',
+        usableInExams: raw.usableInExams ?? true,
       };
+    case 'AI_CREDITS':
+      return { itemType, creditsQuantity: raw.creditsQuantity ?? 0 };
   }
 }
 
@@ -132,9 +155,17 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     publicationDurationMinutes: raw.publicationDurationMinutes ?? undefined,
     publicationRemainingMinutes: raw.publicationRemainingMinutes ?? undefined,
     publicationExpiredAt: raw.publicationExpiredAt ?? undefined,
-    configuration: mapConfiguration(raw.configuration, raw.itemType),
+    configuration: mapConfiguration(
+      {
+        ...raw.configuration,
+        creditsQuantity: raw.configuration.creditsQuantity ?? raw.creditsQuantity ?? undefined,
+      },
+      raw.itemType,
+    ),
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
+    packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
+    capacityPoolId: raw.capacityPoolId,
     updatedAt: raw.updatedAt,
   };
 }
@@ -166,6 +197,12 @@ export function mapApiError(error: unknown): ApiErrorDetails {
   return { detail: problem?.detail, fieldErrors };
 }
 
+/** What the store sold in a window, as `GET .../sales/summary` answers it. */
+export interface CourseSalesSummary {
+  readonly confirmedOrders: number;
+  readonly totalCoinsSpent: number;
+}
+
 /**
  * Data access for the course catalog manage endpoints of tpi-market.
  * Requires the calling user to have the PROFESSOR, ADMIN or GESTOR role;
@@ -175,6 +212,8 @@ export function mapApiError(error: unknown): ApiErrorDetails {
 @Injectable({ providedIn: 'root' })
 export class CatalogManageService {
   private readonly httpService = inject(HttpGenericService);
+  /** Walks in progress by course: every section of a screen asks for the same list at once. */
+  private readonly catalogWalks = new Map<string, Observable<RawManageOffer[]>>();
 
   private catalogPath(courseId: string): string {
     return `/api/market/courses/${courseId}/catalog/manage`;
@@ -196,11 +235,30 @@ export class CatalogManageService {
               status: query.status?.(),
               q: query.q?.().trim(),
               sort: query.sort?.(),
+              purpose: query.purpose?.(),
               page: query.page?.() ?? 0,
               size: query.size?.(),
             }),
             context: this.quiet(),
           }
+        : undefined;
+    });
+  }
+
+  /**
+   * One manage offer of a course, the same row the listing shows for it (paused, expired and
+   * legacy deleted included). Answers 404 for an unknown id or an offer of another course.
+   * Stays idle while either id is missing; re-fetches when one changes.
+   */
+  catalogOfferResource(
+    courseId: () => string | undefined,
+    offerId: () => number | undefined,
+  ): HttpResourceRef<RawManageOffer | undefined> {
+    return this.httpService.resource<RawManageOffer>(() => {
+      const course = courseId();
+      const offer = offerId();
+      return course && offer !== undefined
+        ? { url: `${this.catalogPath(course)}/${offer}`, context: this.quiet() }
         : undefined;
     });
   }
@@ -216,21 +274,56 @@ export class CatalogManageService {
   }
 
   /**
-   * Every manage offer of a course, all pages walked. For the screens that need the whole list
-   * (find an offer by id, selectors, sales); the catalog screen pages with
-   * {@link catalogPageResource}. Re-fetches when `courseId()` changes.
+   * Orders and coins the course's store sold between two days (`yyyy-MM-dd`), for the overview
+   * strip: one small request instead of walking the sales history. Idle while the course or the
+   * window is missing; quiet because the strip shows a dash when it cannot be read.
+   */
+  salesSummaryResource(
+    query: () => { courseId: string; from: string; to: string } | undefined,
+  ): HttpResourceRef<CourseSalesSummary | undefined> {
+    return this.httpService.resource<CourseSalesSummary>(() => {
+      const window = query();
+      return window
+        ? {
+            url: withQuery(`/api/market/courses/${window.courseId}/sales/summary`, {
+              from: window.from,
+              to: window.to,
+            }),
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+
+  /**
+   * Every manage offer of a course, all pages walked. For the screens outside the market that
+   * still need the whole list (sales, selectors of Accounting and Roadmap); the market screens
+   * page with {@link catalogPageResource} or read one offer with {@link catalogOfferResource}.
+   * Re-fetches when `courseId()` changes.
    */
   catalogResource(courseId: () => string | undefined): ResourceRef<RawManageOffer[] | undefined> {
     return rxResource({
       params: courseId,
-      stream: ({ params: id }) =>
-        loadAllCatalogPages(page =>
-          this.httpService.get<ManageCatalogPage>(
-            withQuery(this.catalogPath(id), { page, size: CATALOG_MAX_PAGE_SIZE }),
-            { context: this.quiet() },
-          ),
-        ),
+      stream: ({ params: id }) => this.catalogWalk(id),
     });
+  }
+
+  /** One walk per course while it runs; a request made after it ends starts a fresh one. */
+  private catalogWalk(id: string): Observable<RawManageOffer[]> {
+    let walk = this.catalogWalks.get(id);
+    if (!walk) {
+      walk = loadAllCatalogPages(page =>
+        this.httpService.get<ManageCatalogPage>(
+          withQuery(this.catalogPath(id), { page, size: CATALOG_MAX_PAGE_SIZE }),
+          { context: this.quiet() },
+        ),
+      ).pipe(
+        finalize(() => this.catalogWalks.delete(id)),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      );
+      this.catalogWalks.set(id, walk);
+    }
+    return walk;
   }
 
   /**

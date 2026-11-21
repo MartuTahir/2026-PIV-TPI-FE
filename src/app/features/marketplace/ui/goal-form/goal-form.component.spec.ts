@@ -6,7 +6,37 @@ import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
+import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { GoalFormComponent } from './goal-form.component';
+
+/** The manage row tpi-market sends for an offer, before `mapOffer`. */
+function rawOf(offer: CourseCatalogManageOffer): Record<string, unknown> {
+  const { itemType: _type, ...configuration } = offer.configuration as unknown as Record<
+    string,
+    unknown
+  >;
+  return {
+    id: offer.id,
+    courseId: offer.courseId,
+    templateId: offer.templateId,
+    itemType: offer.itemType,
+    name: offer.customName,
+    description: offer.customDescription,
+    coinPrice: offer.coinPrice,
+    unitsSold: offer.unitsSold,
+    limitedStock: false,
+    active: offer.active,
+    publicationExpiresAt: offer.publicationExpiresAt,
+    configuration,
+    iconShape: offer.icon.shape,
+    iconVariant: offer.icon.variant,
+  };
+}
+
+/** The reward offers the server answers for the current search: `offers`, out of `total`. */
+function pickerWith(offers: CourseCatalogManageOffer[], total = offers.length): FakeOfferPicker {
+  return fakeOfferPicker(offers.map(rawOf), { total, size: 20 });
+}
 
 describe('GoalFormComponent', () => {
   let component: GoalFormComponent;
@@ -58,7 +88,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     },
     {
       id: 2,
@@ -100,24 +135,157 @@ describe('GoalFormComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'C1');
     fixture.componentRef.setInput('templates', mockTemplates);
-    fixture.componentRef.setInput('courseOffers', mockOffers);
+    // The server answers GOAL_REWARD with shields and PER_EXAM boosts only (CA2, D28).
+    fixture.componentRef.setInput('rewardPicker', pickerWith([mockOffers[0]]));
     fixture.detectChanges();
   });
 
-  it('filters reward items to only SHIELD and PER_EXAM boosts (CA2, D28)', () => {
-    expect(component.eligibleTemplates()).toHaveLength(2);
+  it('filters reward templates to SHIELD and boosts, and lists the offers the server sent', () => {
+    // A template reward is always saved as PER_EXAM, so a TTL boost template is offered too.
     expect(component.eligibleTemplates().map(t => t.templateId)).toEqual([
       'tpl-shield',
       'tpl-boost-exam',
+      'tpl-boost-ttl',
     ]);
 
-    expect(component.eligibleOffers()).toHaveLength(1);
-    expect(component.eligibleOffers()[0].id).toBe(1);
+    expect(component.offerSelectOptions().map(option => option.value)).toEqual(['1']);
+  });
+
+  it('shows every section on one screen, without stepper or Next, in the single layout', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-stepper')).not.toBeNull();
+
+    fixture.componentRef.setInput('layout', 'single');
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-stepper')).toBeNull();
+    const visible = root.querySelectorAll('.form-section:not([hidden])');
+    expect(visible.length).toBe(3);
+    expect(root.querySelector('.review-actions:not([hidden])')).not.toBeNull();
+    expect(root.querySelector('.actions')?.textContent).not.toContain('Siguiente');
+  });
+
+  it('builds a template reward in its own sub-screen and opens "Más opciones" on its errors', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('layout', 'single');
+    component.rewardItemSource.set('template');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.reward-summary')).not.toBeNull();
+    expect(root.querySelector('.builder')).toBeNull();
+
+    root.querySelector<HTMLElement>('.reward-summary generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.builder')).not.toBeNull();
+    expect(root.querySelectorAll('.form-section:not([hidden])').length).toBe(0);
+    expect(component.selectedTemplateId()).not.toBe('');
+
+    component.description.set('x'.repeat(600));
+    component.submitCreate(false);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.student-view-card')).not.toBeNull();
   });
 
   it('recognizes create mode when initialGoal is null', () => {
     expect(component.isEdit()).toBe(false);
     expect(component.hasContributions()).toBe(false);
+  });
+
+  it('starts a new goal closing 7 days ahead at 23:59, accepted by the validation (R9)', () => {
+    expect(component.closesAt()).toBe('2026-10-25T23:59');
+
+    component.submitCreate(true);
+
+    expect(component.fieldError('closesAt')).toBe('');
+  });
+
+  it('uses DD/MM/YYYY date field and time field for closing date (R9)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-date-field')).not.toBeNull();
+    expect(host.querySelector('generic-time-field')).not.toBeNull();
+    expect(host.querySelector('generic-date-time-field')).toBeNull();
+  });
+
+  it('uses singular "moneda" in review summary when amount is 1 (R2)', () => {
+    component.title.set('Meta de prueba');
+    component.targetAmountStr.set('1');
+    component.maxPerStudentStr.set('1');
+    fixture.detectChanges();
+
+    const target = component.reviewItems().find(item => item.label === 'Meta total de monedas');
+    expect(target?.value).toBe('1 moneda');
+    const maxPer = component.reviewItems().find(item => item.label === 'Aporte máximo por alumno');
+    expect(maxPer?.value).toBe('1 moneda');
+  });
+
+  it('warns and requires confirmation before publishing an unreachable goal (R8)', () => {
+    const published: GoalCreateRequest[] = [];
+    const drafts: GoalCreateRequest[] = [];
+    component.publishGoal.subscribe(req => published.push(req));
+    component.saveDraft.subscribe(req => drafts.push(req));
+
+    fixture.componentRef.setInput('enrolledStudents', 18);
+    component.title.set('Meta inalcanzable');
+    component.targetAmountStr.set('1000');
+    component.benefitType.set('EXTERNAL');
+    component.externalBenefitTitle.set('Beneficio');
+    component.contributionMode.set('FREE');
+    component.maxPerStudentStr.set('10');
+    component.onFailure.set('FORFEIT');
+    component.closesAt.set('2026-11-20T23:59');
+    fixture.detectChanges();
+
+    expect(component.reachabilityWarning()).toEqual({
+      enrolledStudents: 18,
+      maxCollectible: 180,
+      targetAmount: 1000,
+      forfeit: true,
+    });
+    expect(component.reachabilityMessage()).toContain(
+      'Con 18 alumnos se pueden juntar como máximo 180 monedas.',
+    );
+    expect(component.reachabilityMessage()).toContain('Retener monedas');
+
+    // Draft still saves without confirmation modal.
+    component.submitCreate(false);
+    expect(drafts.length).toBe(1);
+
+    // Publishing opens confirmation modal and blocks until confirmed.
+    component.submitCreate(true);
+    fixture.detectChanges();
+    expect(published.length).toBe(0);
+    expect(component.unreachableConfirmOpen()).toBe(true);
+
+    // Confirming emits publishGoal.
+    (component as unknown as { confirmUnreachablePublish(): void }).confirmUnreachablePublish();
+    expect(published.length).toBe(1);
+    expect(component.unreachableConfirmOpen()).toBe(false);
+  });
+
+  it('keeps the closing time of the loaded goal instead of the new-goal default', () => {
+    fixture.componentRef.setInput('initialGoal', {
+      goalId: 11,
+      title: 'Meta guardada',
+      status: 'DRAFT',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    } satisfies GoalProfessorView);
+    fixture.detectChanges();
+
+    expect(component.closesAt()).toBe(toLocalDateTimeInput('2026-12-01T23:59:59'));
+    expect(component.isDirty()).toBe(false);
   });
 
   it('is clean when created and dirty once a field changes', () => {
@@ -441,6 +609,137 @@ describe('GoalFormComponent', () => {
 
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
+
+    it('lets a boost reward choose where it applies and its exam use, like a shield, and sends them', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con potenciador');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('Dónde aplica');
+      expect(host.textContent).toContain('¿Se puede usar en exámenes?');
+      const toggle = host.querySelector<HTMLInputElement>('generic-switch input[type="checkbox"]');
+      expect(toggle?.checked).toBe(true);
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      toggle?.click();
+      fixture.detectChanges();
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({
+        configuration: { applicableChallenges: 'PRACTICAL_ONLY', usableInExams: false },
+      });
+    });
+
+    it('starts the exam switch from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-shield'
+            ? { ...t, defaultConfiguration: { usableInExams: false } }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardUsableInExams()).toBe(false);
+
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardUsableInExams()).toBe(true);
+    });
+
+    it('starts where the reward applies from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-boost-exam'
+            ? {
+                ...t,
+                defaultConfiguration: {
+                  ...t.defaultConfiguration,
+                  applicableChallenges: 'THEORETICAL_ONLY' as const,
+                },
+              }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardApplies()).toBe('THEORETICAL_ONLY');
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardApplies()).toBe('ALL');
+    });
+
+    it('loads the exam use of a saved template reward and counts a change as a change', () => {
+      fixture.componentRef.setInput('templates', mockTemplates);
+      fixture.componentRef.setInput('initialGoal', {
+        goalId: 11,
+        title: 'Meta con potenciador',
+        status: 'DRAFT',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl-boost-exam',
+          itemType: 'BOOST_XP',
+          customName: 'Boost Examen',
+          configuration: {
+            multiplier: 2,
+            boostMode: 'PER_EXAM',
+            attempts: 1,
+            applicableChallenges: 'ALL',
+            usableInExams: false,
+          },
+        },
+        contributionMode: 'FREE',
+        onFailure: 'REFUND',
+        targetAmount: 500,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-12-01T23:59:59',
+        remainingSeconds: 3600,
+        hasContributions: false,
+      });
+      fixture.detectChanges();
+
+      expect(component.rewardUsableInExams()).toBe(false);
+      expect(component.isDirty()).toBe(false);
+
+      component.rewardUsableInExams.set(true);
+      expect(component.isDirty()).toBe(true);
+    });
+
+    it('sends no icon for a template item until tpi-market stores it, and resets it with the template', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.iconShape.set(3);
+      component.iconVariant.set('emerald');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      component.submitCreate(false);
+
+      // tpi-market ignores the reward icon, so it is neither offered nor sent.
+      expect(emitted!.rewardItem).not.toHaveProperty('iconShape');
+      expect(emitted!.rewardItem).not.toHaveProperty('iconVariant');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-item-icon-picker'),
+      ).toBeNull();
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.iconShape()).toBe(1);
+      expect(component.iconVariant()).toBe('default');
+    });
   });
 
   it('displays server-side field errors with priority', () => {
@@ -452,6 +751,15 @@ describe('GoalFormComponent', () => {
     expect(component.fieldError('title')).toBe('El título ya está en uso');
   });
 
+  it('draws Cancelar as a ghost button, not as a quiet one', () => {
+    const cancel = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.actions button'),
+    ).find(button => button.textContent?.includes('Cancelar'));
+
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-quiet')).toBe(false);
+  });
+
   it('emits cancelled when cancel action is triggered', () => {
     let cancelled = false;
     component.cancelled.subscribe(() => (cancelled = true));
@@ -459,11 +767,17 @@ describe('GoalFormComponent', () => {
     expect(cancelled).toBe(true);
   });
 
-  it('displays FORFEIT warning callout when onFailure is FORFEIT', () => {
+  it('explains each failure policy in a small info button, the forfeit one with its warning', () => {
     component.onFailure.set('FORFEIT');
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Atención: política sin reembolso');
+    const host = fixture.nativeElement as HTMLElement;
+    const tips = Array.from(host.querySelectorAll('.policy-tip-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+    expect(tips.length).toBe(2);
+    expect(tips[1]).toContain('perderán todas las monedas');
+    expect(textOf(fixture)).not.toContain('Atención: política sin reembolso');
   });
 
   it('displays student favor help text under restricted fields when hasContributions is true', () => {
@@ -497,13 +811,26 @@ describe('GoalFormComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('names each group that has a help button by its title alone, not by the button', () => {
+      const groups = Array.from(root().querySelectorAll('fieldset')).filter(group =>
+        group.querySelector('legend app-help-hint'),
+      );
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) {
+        const id = group.getAttribute('aria-labelledby');
+        const title = id ? group.ownerDocument.getElementById(id) : null;
+        expect(title?.textContent?.trim()).toBeTruthy();
+        expect(title?.textContent).not.toContain('Ayuda');
+        expect(group.querySelector('legend')?.contains(title)).toBe(true);
+      }
+    });
+
     function inputLabelled(label: string): HTMLInputElement {
       if (label === 'Fecha y hora de cierre') {
-        const field = root().querySelector('generic-date-time-field');
-        if (!field) throw new Error('No generic-date-time-field found');
-        const input = field.querySelector('input');
-        if (!input) throw new Error('No input found in generic-date-time-field');
-        input.setAttribute('max', field.getAttribute('max') ?? '');
+        // The closing date is a date field plus a time field; the limit the picker gets is the date-time one.
+        const input = root().querySelector<HTMLInputElement>('generic-date-field input');
+        if (!input) throw new Error('No closing date field found');
+        input.setAttribute('max', component.maxClosesAtValue());
         input.setAttribute('data-date-time-field', 'true');
         return input;
       }
@@ -617,7 +944,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(closesAt)).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026, 12:00.',
+            'La fecha máxima es 18/12/2026 12:00.',
         );
       });
 
@@ -629,7 +956,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026, 12:00.',
+            'La fecha máxima es 18/12/2026 12:00.',
         );
       });
 
@@ -646,7 +973,7 @@ describe('GoalFormComponent', () => {
         const closesAt = inputLabelled('Fecha y hora de cierre');
         typeInto(closesAt, '2026-12-18T12:02');
         clickButton('Publicar meta');
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:00.');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:00.');
 
         // A minute later, editing another field re-runs the validation on the new clock.
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
@@ -655,7 +982,7 @@ describe('GoalFormComponent', () => {
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
           '2026-12-18T12:01',
         );
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:01.');
       });
     });
 
@@ -731,7 +1058,10 @@ describe('GoalFormComponent', () => {
     });
 
     it('groups the thousands of an offer price in its option label (G11)', () => {
-      fixture.componentRef.setInput('courseOffers', [{ ...mockOffers[0], coinPrice: 1500 }]);
+      fixture.componentRef.setInput(
+        'rewardPicker',
+        pickerWith([{ ...mockOffers[0], coinPrice: 1500 }]),
+      );
       expect(component.offerSelectOptions()[0].label).toBe('Escudo Oferta (1.500 monedas)');
     });
 
@@ -845,7 +1175,7 @@ describe('GoalFormComponent', () => {
     }
 
     it('focuses the reward source when no eligible offer exists and none was chosen', () => {
-      fixture.componentRef.setInput('courseOffers', []);
+      fixture.componentRef.setInput('rewardPicker', pickerWith([]));
       fixture.detectChanges();
       typeInto(inputLabelled('Título de la meta'), 'Meta con ítem');
       typeInto(inputLabelled('Meta total de monedas'), '500');
@@ -930,6 +1260,7 @@ describe('GoalFormComponent', () => {
           charges: 3,
           applicableChallenges: 'THEORETICAL_ONLY',
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          usableInExams: false,
         },
       },
       contributionMode: 'FREE',
@@ -972,6 +1303,7 @@ describe('GoalFormComponent', () => {
       expect(reward.configuration['charges']).toBe(4);
       expect(reward.configuration['applicableChallenges']).toBe('THEORETICAL_ONLY');
       expect(reward.configuration['consumptionRule']).toBe('CONSUME_ON_PASS_ONLY');
+      expect(reward.configuration['usableInExams']).toBe(false);
     });
   });
 
@@ -1098,7 +1430,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
       ...extra,
     });
 
@@ -1128,19 +1465,22 @@ describe('GoalFormComponent', () => {
       hasContributions: false,
     });
 
+    let picker: FakeOfferPicker;
+
     beforeEach(() => {
-      fixture.componentRef.setInput('courseOffers', offers);
+      picker = pickerWith(offers);
+      fixture.componentRef.setInput('rewardPicker', picker);
       fixture.detectChanges();
     });
 
-    it('labels paused and expired offers and lists active ones first', () => {
+    it('labels paused and expired offers, in the order the server sent them', () => {
       const labels = component.offerSelectOptions().map(o => o.label);
       expect(labels).toEqual([
-        'Vigente A (10 monedas)',
-        'Futura (10 monedas)',
         'Pausada (10 monedas) (pausada)',
         'Vencida (10 monedas) (vencida)',
+        'Vigente A (10 monedas)',
         'Ambas (10 monedas) (vencida)',
+        'Futura (10 monedas)',
       ]);
     });
 
@@ -1180,7 +1520,22 @@ describe('GoalFormComponent', () => {
       expect(component.offerStatusNotice()).toContain('pausada');
     });
 
+    it('labels the stored reward read by id when it is not in the answered page', () => {
+      picker.offers.set([]);
+      picker.total.set(0);
+      fixture.componentRef.setInput('storedOffer', offers[0]);
+      fixture.componentRef.setInput('initialGoal', draftGoal(10));
+      fixture.detectChanges();
+
+      expect(component.offerSelectOptions().map(o => o.label)).toEqual([
+        'Pausada (10 monedas) (pausada)',
+      ]);
+      expect(component.offerStatusNotice()).toContain('pausada');
+      expect(component.rewardPreview()?.name).toBe('Pausada');
+    });
+
     it('falls back to the stored copy name when the offer left the catalog', () => {
+      fixture.componentRef.setInput('storedOfferMissing', true);
       fixture.componentRef.setInput('initialGoal', draftGoal(99));
       fixture.detectChanges();
       expect(component.selectedOfferIdStr()).toBe('99');
@@ -1190,7 +1545,8 @@ describe('GoalFormComponent', () => {
     });
 
     it('renders the stored offer instead of the empty warning when the catalog is empty', () => {
-      fixture.componentRef.setInput('courseOffers', []);
+      fixture.componentRef.setInput('rewardPicker', pickerWith([]));
+      fixture.componentRef.setInput('storedOfferMissing', true);
       fixture.componentRef.setInput('initialGoal', draftGoal(99));
       fixture.detectChanges();
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -1199,6 +1555,7 @@ describe('GoalFormComponent', () => {
     });
 
     it('keeps the stored offer pickable after choosing another one', () => {
+      fixture.componentRef.setInput('storedOfferMissing', true);
       fixture.componentRef.setInput('initialGoal', draftGoal(99));
       fixture.detectChanges();
       component.selectedOfferIdStr.set('12');
@@ -1215,6 +1572,97 @@ describe('GoalFormComponent', () => {
       expect(component.offerSelectOptions().find(o => o.value === '14')?.label).toContain(
         '(vencida)',
       );
+    });
+  });
+
+  describe('reward offers searched on the server (tpi-market#353)', () => {
+    let picker: FakeOfferPicker;
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const shield = (id: number): CourseCatalogManageOffer => ({
+      ...mockOffers[0],
+      id,
+      customName: `Escudo ${id}`,
+    });
+
+    const show = (offers: CourseCatalogManageOffer[], total = offers.length): void => {
+      picker = pickerWith(offers, total);
+      fixture.componentRef.setInput('rewardPicker', picker);
+      fixture.detectChanges();
+    };
+
+    it('hands the search to the server', () => {
+      show([shield(1)]);
+      expect(host().querySelector('generic-search-field')).not.toBeNull();
+
+      (component as unknown as { onOfferSearch(term: string): void }).onOfferSearch('escudo');
+
+      expect(picker.term()).toBe('escudo');
+    });
+
+    it('asks to refine the search when the server found more than it lists', () => {
+      show(
+        Array.from({ length: 20 }, (_, i) => shield(i + 1)),
+        35,
+      );
+
+      expect(textOf(fixture)).toContain('Se muestran 20 de 35 ofertas. Refiná la búsqueda');
+    });
+
+    it('keeps the selected offer, its label and its preview after a search leaves it out', () => {
+      show([shield(1), shield(2)]);
+      (component as unknown as { onOfferSelected(value: string): void }).onOfferSelected('2');
+
+      picker.term.set('otro');
+      picker.offers.set([rawOf(shield(7))] as never);
+      picker.total.set(1);
+      fixture.detectChanges();
+
+      expect(component.selectedOfferIdStr()).toBe('2');
+      expect(component.offerSelectOptions().map(o => o.value)).toEqual(['2', '7']);
+      expect(component.rewardPreview()?.name).toBe('Escudo 2');
+    });
+
+    it('says when a search matches nothing, and keeps the select', () => {
+      show([shield(1)]);
+      picker.term.set('zzz');
+      picker.offers.set([]);
+      picker.total.set(0);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('Ninguna oferta coincide con la búsqueda.');
+      expect(textOf(fixture)).not.toContain('No hay ofertas de escudos');
+      expect(host().querySelector('generic-select')).not.toBeNull();
+    });
+
+    it('says the offers are loading until the first answer arrives', () => {
+      show([]);
+      picker.loading.set(true);
+      picker.total.set(undefined);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('Cargando las ofertas de la vitrina');
+      expect(textOf(fixture)).not.toContain('No hay ofertas de escudos');
+    });
+
+    it('explains a failure to read the offers and asks again on retry', () => {
+      show([]);
+      picker.error.set(new Error('boom'));
+      picker.total.set(undefined);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('No pudimos cargar las ofertas de la vitrina');
+      const retry = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        b.textContent?.includes('Reintentar'),
+      )!;
+      retry.click();
+
+      expect(picker.reloads()).toBe(1);
+    });
+
+    it('warns that the course has no reward offer only without a search', () => {
+      show([]);
+
+      expect(textOf(fixture)).toContain('No hay ofertas de escudos');
     });
   });
 
@@ -1345,6 +1793,63 @@ describe('GoalFormComponent', () => {
       editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
 
       expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
+    });
+  });
+  describe('step navigation', () => {
+    it('exposes only the current pane and focuses the first invalid field before advancing', () => {
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(0);
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLInputElement>('.form-section:not([hidden]) input');
+      expect(title?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(title);
+      expect(root.querySelectorAll('.form-section:not([hidden])')).toHaveLength(1);
+    });
+
+    it('cannot skip an invalid reward step and keeps entered data when moving back', () => {
+      component.title.set('Team reward');
+      component.targetAmountStr.set('500');
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.selectedOfferIdStr.set('1');
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(3);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.review-actions')
+          ?.hasAttribute('hidden'),
+      ).toBe(false);
+      component.goToStep(0);
+      expect(component.title()).toBe('Team reward');
+      expect(component.selectedOfferIdStr()).toBe('1');
+    });
+
+    it('locks navigation while submitting and opens the step of a rejected server field', () => {
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+      component.goToStep(1);
+      expect(component.step()).toBe(0);
+      fixture.componentRef.setInput('submitting', false);
+      fixture.componentRef.setInput('serverFieldErrors', {
+        closes_at: 'Choose a later closing time',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(2);
+    });
+    it('opens the benefit step, where the reward is named, when the server rejects its name', () => {
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'reward_item.custom_name': 'Choose a shorter name',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
     });
   });
 });

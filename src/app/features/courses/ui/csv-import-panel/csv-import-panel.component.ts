@@ -143,6 +143,7 @@ export function isInstitutionalEmail(value: string): boolean {
           <generic-button
             type="button"
             variant="ghost"
+            destructive
             size="sm"
             class="clear-button"
             [disabled]="submitting()"

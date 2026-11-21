@@ -65,8 +65,9 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     throw new Error('Criterion could not be determined for badge');
   }
 
-  // The description is built in fixed Spanish and stored as-is by the backend.
-  // Future: have the backend store an i18n key instead, or stop sending it from the front.
+  // The description is built in fixed Spanish and stored as-is by the backend. The screens show a
+  // built one in the active language (isBuiltDescription). Sending it empty instead needs the
+  // backend to confirm that BadgeRequest accepts a blank description.
   // An edit brings the description the teacher wrote (T-30.1); an empty one gets the built one.
   let description = dto.description?.trim() ?? '';
   if (description === '') description = describeBadge(dto);

@@ -4,16 +4,18 @@ import { of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, type RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
+import {
+  STUDENT_PET_ENDPOINT,
+  STUDENT_PET_IDS,
+  type StudentPetResponse,
+} from '../../../../core/roadmap/student-pet.contract';
 
 import {
   DEFAULT_PET,
   devPetFrom,
-  GLOBAL_PET_ENDPOINT,
-  PET_KINDS,
-  StudentPetResponse,
   StudentPetService,
   coursePetEndpoint,
   petFromResponse,
@@ -38,9 +40,9 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
   });
 
   it('knows the twenty pets of roadmap, and not the ones they dropped', () => {
-    expect(PET_KINDS.length).toBe(20);
+    expect(STUDENT_PET_IDS.length).toBe(20);
     for (const dropped of ['MUMMY', 'CAT', 'FLYING_DEMON', 'FLYING_ALIEN', 'CACTUS_MAN']) {
-      expect(PET_KINDS as readonly string[]).not.toContain(dropped);
+      expect(STUDENT_PET_IDS as readonly string[]).not.toContain(dropped);
     }
   });
 
@@ -50,7 +52,10 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load('co-1').subscribe();
 
-    expect(get).toHaveBeenCalledWith(coursePetEndpoint('co-1'));
+    // A failure plays the default pet: the read raises no toast.
+    const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+    expect(url).toBe(coursePetEndpoint('co-1'));
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(coursePetEndpoint('co-1')).toBe('/roadmap/courses/co-1/students/me/pet');
     expect(pets.pet()).toEqual({ kind: 'PENGUIN' });
   });
@@ -61,7 +66,9 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load(null).subscribe();
 
-    expect(get).toHaveBeenCalledWith(GLOBAL_PET_ENDPOINT);
+    const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+    expect(url).toBe(STUDENT_PET_ENDPOINT);
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(pets.pet()).toEqual({ kind: 'FOX' });
   });
 
@@ -142,33 +149,10 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
       expect(petFromResponse({ pet: 'OWL', color: 'B' })).toEqual({ kind: 'OWL' });
     });
 
-    it('knows every pet of the roadmap catalog, as roadmap sends it in capitals', () => {
-      // The ids of the pet list of the 3D world (assets/roadmap/world-3d/Assets/Cosmetics/cosmetics.js).
-      const roadmapIds = [
-        'ovni',
-        'drone',
-        'owl',
-        'bat',
-        'ghost',
-        'demon',
-        'alpaking',
-        'dragon',
-        'chicken',
-        'fox',
-        'robot',
-        'alien',
-        'cactoro',
-        'demon_walk',
-        'ninja',
-        'penguin',
-        'robot_v2',
-        'snowman',
-        'yeti',
-        'zombie',
-      ];
-
-      for (const id of roadmapIds) {
-        expect(petFromResponse({ pet: id.toUpperCase(), color: null }).kind).toBe(id.toUpperCase());
+    it('uses the shared Roadmap pet catalog', () => {
+      expect(STUDENT_PET_IDS).toHaveLength(20);
+      for (const id of STUDENT_PET_IDS) {
+        expect(petFromResponse({ pet: id, color: null }).kind).toBe(id);
       }
     });
 
@@ -177,7 +161,7 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
       expect(petFromResponse({ pet: ' Demon_Walk ', color: null })).toEqual({ kind: 'DEMON_WALK' });
       expect(petFromResponse({ pet: 'chicken', color: 'b' })).toEqual({
         kind: 'CHICKEN',
-        color: 'A',
+        color: 'B',
       });
     });
 

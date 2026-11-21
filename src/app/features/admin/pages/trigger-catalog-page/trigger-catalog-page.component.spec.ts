@@ -92,10 +92,10 @@ class NotificationTriggerServiceStub {
     }
     return of({
       triggerId,
-      triggerName: payload.triggerName ?? '',
+      triggerName: '',
       templateId: payload.templateId ?? '',
       status: payload.status ?? 'INACTIVO',
-      channel: payload.channel ?? 'IN_APP',
+      channel: 'IN_APP',
       systemRequired: false,
     });
   }
@@ -291,7 +291,7 @@ describe('TriggerCatalogPageComponent', () => {
       expect(serviceStub.updateCalledWithId).toBe('CURSO_NUEVO');
       expect(serviceStub.updatePayload).toEqual({
         status: 'INACTIVO',
-        modificationReason: 'Pausa temporal de mantenimiento',
+        reason: 'Pausa temporal de mantenimiento',
       });
       expect(component.statusDialogTrigger()).toBeNull();
       expect(serviceStub.reloadCalled).toBe(true);

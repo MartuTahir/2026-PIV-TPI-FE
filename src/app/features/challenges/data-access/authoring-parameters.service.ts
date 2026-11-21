@@ -33,6 +33,17 @@ export class AuthoringParametersService {
     this.resource.hasValue() && !this.resource.error() ? this.resource.value() : null,
   );
 
+  /**
+   * Whether the engine answered with an error. A form that needs a value from here (the base XP)
+   * says so and offers `reload`, instead of leaving its field blocked without a reason.
+   */
+  readonly failed = computed(() => !!this.resource.error());
+
+  /** Asks for the parameters again, after a failure. */
+  reload(): void {
+    this.resource.reload();
+  }
+
   /** Highest retries a challenge may allow (PAR-13), or null when it is not known. */
   readonly maxRetries = computed(() => this.parameters()?.maxRetries ?? null);
 }

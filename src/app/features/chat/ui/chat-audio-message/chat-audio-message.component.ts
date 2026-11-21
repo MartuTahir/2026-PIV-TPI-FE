@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ChatAudioAttachment } from '../../data-access/chat.models';
@@ -33,7 +33,7 @@ const PLAYER_BAR_COUNT = 28;
 @Component({
   selector: 'app-chat-audio-message',
   standalone: true,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericSpinner, TPipe],
   template: `
     <div class="voice">
       @if (source()?.status === 'ready') {
@@ -60,18 +60,7 @@ const PLAYER_BAR_COUNT = 28;
           (click)="onPlayClick()"
           [attr.aria-label]="(playing() ? 'chat.audio.pause' : 'chat.audio.play') | t"
         >
-          @if (source()?.status === 'loading') {
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 10 10"
-              fill="currentColor"
-              aria-hidden="true"
-              class="voice__loading-dot"
-            >
-              <circle cx="5" cy="5" r="4" />
-            </svg>
-          } @else if (playing()) {
+          @if (playing()) {
             <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
               <rect x="0" y="0" width="3" height="12" rx="1" />
               <rect x="7" y="0" width="3" height="12" rx="1" />
@@ -102,7 +91,7 @@ const PLAYER_BAR_COUNT = 28;
         </div>
       </div>
       @if (source()?.status === 'loading') {
-        <p class="voice__sr-only" role="status">{{ 'chat.audio.loading' | t }}</p>
+        <generic-spinner size="sm" [label]="'chat.audio.loading' | t" />
       } @else if (source()?.status === 'missing') {
         <p class="voice__status" role="alert">{{ 'chat.audio.missing' | t }}</p>
       } @else if (source()?.status === 'failed') {
@@ -213,39 +202,6 @@ const PLAYER_BAR_COUNT = 28;
       margin: 0;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
-    }
-
-    /* ── Loading indicator inside play button ── */
-    @keyframes voice-pulse {
-      0%,
-      100% {
-        opacity: 1;
-      }
-      50% {
-        opacity: 0.3;
-      }
-    }
-
-    .voice__loading-dot {
-      animation: voice-pulse 1s ease-in-out infinite;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .voice__loading-dot {
-        animation: none;
-        opacity: 0.6;
-      }
-    }
-
-    /* ── Screen-reader-only utility ── */
-    .voice__sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

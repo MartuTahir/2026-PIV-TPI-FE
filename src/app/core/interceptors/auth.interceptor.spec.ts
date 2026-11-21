@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   HttpClient,
   HttpContext,
+  HttpContextToken,
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
@@ -15,6 +16,7 @@ import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
   authInterceptor,
+  skipErrorToast,
 } from './auth.interceptor';
 import { caseConverterInterceptor } from './case-converter.interceptor';
 import { AuthService } from '../auth/auth.service';
@@ -34,6 +36,7 @@ describe('authInterceptor', () => {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
     parseUrl: ReturnType<typeof vi.fn>;
+    currentNavigation: ReturnType<typeof vi.fn>;
     createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
@@ -53,6 +56,7 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      currentNavigation: vi.fn((): null => null),
       parseUrl: vi.fn((url: string) => {
         const [urlWithoutFragment, fragment] = url.split('#');
         const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
@@ -187,6 +191,28 @@ describe('authInterceptor', () => {
       });
       expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a suspended account straight to the login, never to the account-pending screen', () => {
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'account-suspended', returnUrl: '/some-page' },
+        fragment: undefined,
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalledWith(
+        expect.stringContaining('account-pending'),
+      );
     });
 
     it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
@@ -602,9 +628,44 @@ describe('authInterceptor', () => {
     });
 
     it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('toasts %s when the screen did not say it shows it', (slug, status) => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('leaves %s to a screen that skips the toast', (slug, status) => {
+      httpClient
+        .get('/api/data', { context: skipErrorToast() })
+        .subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it.each([
       ['invalid-password', 400],
       ['invalid-code', 400],
-      ['too-many-attempts', 429],
       ['totp-already-active', 409],
       ['totp-not-active', 409],
       ['totp-setup-required', 409],
@@ -1028,6 +1089,57 @@ describe('authInterceptor', () => {
   });
 
   describe('503 service-unavailable retry', () => {
+    it.each(['sequential', 'concurrent'] as const)(
+      'retries each request with shared options independently (%s)',
+      async scheduling => {
+        const customToken = new HttpContextToken<string>(() => 'default');
+        const context = skipErrorToast().set(customToken, 'wire-options');
+        const options = { context };
+        const results: string[] = [];
+        const errors: unknown[] = [];
+        const send = (id: string): void => {
+          httpClient.get<string>(`/api/data/${id}`, options).subscribe({
+            next: result => results.push(result),
+            error: error => errors.push(error),
+          });
+        };
+        const unavailable = (id: string): void => {
+          httpTestingController
+            .expectOne(`/api/data/${id}`)
+            .flush(
+              { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+              { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+            );
+        };
+        const completeRetry = (id: string): void => {
+          const retry = httpTestingController.expectOne(`/api/data/${id}`);
+          expect(retry.request.context).not.toBe(context);
+          expect(retry.request.context.get(customToken)).toBe('wire-options');
+          expect(retry.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+          retry.flush(id);
+        };
+
+        send('first');
+        if (scheduling === 'concurrent') send('second');
+        unavailable('first');
+        if (scheduling === 'concurrent') unavailable('second');
+        await new Promise(resolve => setTimeout(resolve, 10));
+        completeRetry('first');
+        if (scheduling === 'sequential') {
+          send('second');
+          unavailable('second');
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        completeRetry('second');
+
+        expect(results).toEqual(['first', 'second']);
+        expect(errors).toEqual([]);
+        expect(context.get(customToken)).toBe('wire-options');
+        expect(context.get(SKIP_ERROR_TOAST)).toBe(true);
+        expect(toastSpy.error).not.toHaveBeenCalled();
+      },
+    );
+
     it('waits the seconds the body asks for when there is no Retry-After header', async () => {
       vi.useFakeTimers();
       try {
@@ -1326,7 +1438,15 @@ describe('authInterceptor in the language the user picked', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: (): null => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n({ 'errors.byType.edit-conflict': en.errors.byType['edit-conflict'] }),
       ],
@@ -1374,7 +1494,15 @@ describe('authInterceptor in the language the user picked', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: (): null => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n(dictionary),
       ],
@@ -1409,11 +1537,17 @@ describe('authInterceptor gate notices', () => {
   let router: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    currentNavigation: () => null;
     url: string;
   };
 
   beforeEach(() => {
-    router = { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/dashboard' };
+    router = {
+      navigate: vi.fn(),
+      navigateByUrl: vi.fn(),
+      currentNavigation: (): null => null,
+      url: '/dashboard',
+    };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
@@ -1485,7 +1619,15 @@ describe('authInterceptor with the case converter', () => {
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: (): null => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toast },
         {
           provide: TokenStoreService,

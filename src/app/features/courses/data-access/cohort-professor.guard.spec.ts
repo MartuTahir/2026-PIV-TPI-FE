@@ -34,7 +34,7 @@ class CohortMembershipServiceStub {
 }
 
 class CoursesServiceStub {
-  getCohortById(_id: string): Observable<CourseCohortDetail> {
+  getCohortByIdProgressively(_id: string): Observable<CourseCohortDetail> {
     return of({} as CourseCohortDetail);
   }
 }

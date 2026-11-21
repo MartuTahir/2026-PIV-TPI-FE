@@ -27,20 +27,28 @@ describe('walkway stations', () => {
     payload,
   });
 
-  it('turns a true or false into two doors', () => {
+  it('turns a true or false into one checkpoint with two options', () => {
     expect(stationOf(question('TRUE_FALSE', {}))?.spots).toEqual([
-      { kind: 'door', letter: 'V', label: 'Verdadero', response: { value: true } },
-      { kind: 'door', letter: 'F', label: 'Falso', response: { value: false } },
+      {
+        kind: 'door',
+        letter: '',
+        label: '',
+        response: undefined,
+        options: [
+          { letter: 'V', label: 'Verdadero', response: { value: true } },
+          { letter: 'F', label: 'Falso', response: { value: false } },
+        ],
+      },
     ]);
   });
 
-  it('turns a single answer multiple choice into one door per option, up to four', () => {
+  it('turns a single answer multiple choice into one checkpoint for every option', () => {
     expect(stationOf(question('MULTIPLE_CHOICE', { options: ['a', 'b', 'c'] }))?.mechanic).toBe(
       'DOORS',
     );
     expect(
-      stationOf(question('MULTIPLE_CHOICE', { options: ['a', 'b', 'c', 'd', 'e'] })),
-    ).toBeNull();
+      stationOf(question('MULTIPLE_CHOICE', { options: ['a', 'b', 'c', 'd', 'e'] }))?.spots.length,
+    ).toBe(1);
     expect(
       stationOf(question('MULTIPLE_CHOICE', { options: ['a', 'b'], multipleAnswers: true })),
     ).toBeNull();
@@ -187,17 +195,25 @@ describe('walkway stations', () => {
     }
   });
 
-  it('turns a calculated multiple choice into doors labelled with two decimals', () => {
+  it('turns a calculated multiple choice into one checkpoint with formatted options', () => {
     const station = stationOf(
       question('CALCULATED_MULTIPLE_CHOICE', { values: { b: 7 }, options: [12.5, 9, 14, 16] }),
     );
 
     expect(station?.mechanic).toBe('DOORS');
     expect(station?.spots).toEqual([
-      { kind: 'door', letter: 'A', label: '12,50', response: { selectedIndex: 0 } },
-      { kind: 'door', letter: 'B', label: '9,00', response: { selectedIndex: 1 } },
-      { kind: 'door', letter: 'C', label: '14,00', response: { selectedIndex: 2 } },
-      { kind: 'door', letter: 'D', label: '16,00', response: { selectedIndex: 3 } },
+      {
+        kind: 'door',
+        letter: '',
+        label: '',
+        response: undefined,
+        options: [
+          { letter: 'A', label: '12,50', response: { selectedIndex: 0 } },
+          { letter: 'B', label: '9,00', response: { selectedIndex: 1 } },
+          { letter: 'C', label: '14,00', response: { selectedIndex: 2 } },
+          { letter: 'D', label: '16,00', response: { selectedIndex: 3 } },
+        ],
+      },
     ]);
   });
 

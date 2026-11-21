@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { tooltipOf } from '../../../testing/tooltip.testing';
@@ -7,10 +7,13 @@ import { AgentCitation } from '../../agent/agent.models';
 import { AgentSourcesComponent } from './agent-sources.component';
 
 describe('AgentSourcesComponent', () => {
+  beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+  afterEach(() => vi.unstubAllGlobals());
+
   let fixture: ComponentFixture<AgentSourcesComponent>;
   let component: AgentSourcesComponent;
 
-  function render(citations: readonly AgentCitation[]): HTMLElement {
+  function render(citations: readonly AgentCitation[], collapsible = true): HTMLElement {
     TestBed.configureTestingModule({
       imports: [AgentSourcesComponent],
       providers: [provideSpanishI18n()],
@@ -18,6 +21,7 @@ describe('AgentSourcesComponent', () => {
     fixture = TestBed.createComponent(AgentSourcesComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('citations', citations);
+    fixture.componentRef.setInput('collapsibleExcerpts', collapsible);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -27,6 +31,116 @@ describe('AgentSourcesComponent', () => {
     { documentName: 'apunte.pdf', pageNumber: 5, excerpt: 'Push y pop.' },
     { documentName: 'TUP_4C_PIV_BE_TEO_U3_Docker.pdf', excerpt: 'Docker Daemon.' },
   ];
+
+  it('keeps an opened source open by what it is when the list of citations changes', () => {
+    const host = render(sampleCitations);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    const other: AgentCitation = { documentName: 'otro.pdf', pageNumber: 1, excerpt: 'Otro.' };
+    fixture.componentRef.setInput('citations', [other, sampleCitations[0]]);
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('opens only one of two excerpts of the same page that carry no chunk index', () => {
+    const host = render([
+      { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una pila es LIFO.' },
+      { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una cola es FIFO.' },
+    ]);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens only one of two identical citations', () => {
+    const same: AgentCitation = { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una pila.' };
+    const host = render([same, { ...same }]);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[1].click();
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('forgets an opened source that is no longer in the list', () => {
+    const host = render(sampleCitations);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('citations', [sampleCitations[1]]);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('citations', sampleCitations);
+    fixture.detectChanges();
+
+    // It came back: it was forgotten while away, so it starts folded.
+    expect(host.querySelectorAll('.source-toggle')[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('by default shows every excerpt at once and keeps the toggle on top, as before', () => {
+    const host = render(sampleCitations, false);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.source-toggle').length).toBe(0);
+    expect([...host.querySelectorAll('.source-excerpt')].map(e => e.textContent?.trim())).toEqual([
+      'Una pila es LIFO.',
+      'Push y pop.',
+      'Docker Daemon.',
+    ]);
+    expect(host.querySelector('.agent-sources')?.classList).not.toContain('is-collapsible');
+  });
+
+  describe('scrolling to what opened', () => {
+    const scrolled = (): Element[] => {
+      const spy = Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>;
+      return spy.mock.contexts as Element[];
+    };
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    // jsdom has no scrollIntoView: leave it as it was found.
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
+
+    it('brings the opened content into view in the default mode, as it always did', async () => {
+      const host = render(sampleCitations, false);
+
+      host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrolled().map(el => el.className)).toEqual(['agent-sources-content']);
+    });
+
+    it('brings the toggle under the last excerpt into view when the excerpts collapse', async () => {
+      const host = render(sampleCitations, true);
+
+      host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrolled().map(el => el.classList.contains('agent-sources-toggle'))).toEqual([true]);
+    });
+  });
 
   it('draws nothing when the answer has no sources', () => {
     const host = render([]);
@@ -67,9 +181,19 @@ describe('AgentSourcesComponent', () => {
     expect(sources.length).toBe(3);
     expect(sources[0].textContent).toContain('apunte.pdf');
     expect(sources[0].textContent).toContain('pág. 3');
-    expect(sources[0].textContent).toContain('Una pila es LIFO.');
     expect(sources[2].textContent).toContain('TUP_4C_PIV_BE_TEO_U3_Docker.pdf');
-    expect(sources[2].textContent).toContain('Docker Daemon.');
+    // Only the names show; each excerpt opens on its own and the others stay closed.
+    expect(host.querySelector('.source-excerpt')).toBeNull();
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    toggles[0].click();
+    fixture.detectChanges();
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(sources[0].textContent).toContain('Una pila es LIFO.');
+    expect(sources[2].textContent).not.toContain('Docker Daemon.');
+    toggles[0].click();
+    fixture.detectChanges();
+    expect(host.querySelector('.source-excerpt')).toBeNull();
 
     const chevron = host.querySelector('.agent-sources-chevron');
     expect(chevron?.classList).toContain('is-open');

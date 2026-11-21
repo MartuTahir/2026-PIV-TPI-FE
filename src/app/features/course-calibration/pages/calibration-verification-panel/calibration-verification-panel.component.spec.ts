@@ -89,6 +89,61 @@ describe('CalibrationVerificationPanelComponent', () => {
     expect(panel.tone(verification('PASSED'))).toBe('success');
   });
 
+  describe('when the detail cannot be read', () => {
+    const FAILED_KEY = 'courses.calibration.verification.errors.statusUnavailable';
+
+    function retryButton(host: HTMLElement): HTMLButtonElement | undefined {
+      return Array.from(host.querySelectorAll('button')).find(button =>
+        button.textContent?.includes('common.actions.retry'),
+      );
+    }
+
+    it.each([403, 404, 500])(
+      'warns, keeps the last known state and offers to read it again (%s)',
+      status => {
+        const host = render();
+        panel.verify('Chequeo');
+        detail.error.set(new HttpErrorResponse({ status }));
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alert"]')).not.toBeNull();
+        expect(host.textContent).toContain(FAILED_KEY);
+        expect(host.textContent).toContain('courses.calibration.verification.state.QUEUED');
+
+        retryButton(host)?.click();
+
+        expect(detail.reload).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('shows no warning while the detail reads fine', () => {
+      const host = render();
+      panel.verify('Chequeo');
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain(FAILED_KEY);
+      expect(retryButton(host)).toBeUndefined();
+    });
+
+    it('shows no warning before a verification was started', () => {
+      const host = render();
+      detail.error.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain(FAILED_KEY);
+    });
+
+    it('drops the warning once the verification is finished', () => {
+      const host = render();
+      panel.verify('Chequeo');
+      detail.value.set(verification('PASSED'));
+      detail.error.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain(FAILED_KEY);
+    });
+  });
+
   it('explains an open verification and keeps the panel open to retry', () => {
     render();
     service.trigger.mockReturnValue(

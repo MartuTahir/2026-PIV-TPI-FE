@@ -3,6 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { combineLatest, map } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+
 /**
  * HU111: the bank lives inside a course. Its pages are mounted under
  * `/courses/:cohortId/question-bank`, so the course comes from a parent route.
@@ -42,6 +48,28 @@ export const routeCohortId = (): Signal<string | undefined> => {
 export const bankUrl = (cohortId: string | undefined): string[] =>
   cohortId ? ['/courses', cohortId, COURSE_BANK_PATH] : NO_COURSE;
 
+/**
+ * The generator is reached from the bank of a course, though its URL sits under the challenges:
+ * its trail says the way the professor came. Call in an injection context.
+ * @param cohortId the course, once it is known
+ * @param courseName its name, once it is known
+ */
+export const bindCourseBankCrumbs = (
+  cohortId: () => string | undefined,
+  courseName: () => string | undefined,
+): void => {
+  const i18n = inject(I18nPort);
+  inject(BreadcrumbService).bindPageCrumbs((): PageCrumb[] => {
+    const id = cohortId();
+    const name = courseName();
+    return [
+      { label: i18n.t('navbar.items.courses'), path: '/courses' },
+      ...(id && name ? [{ label: name, path: `/courses/${id}/general` }] : []),
+      ...(id ? [{ label: i18n.t('theoryBankUi.title'), path: bankUrl(id).join('/') }] : []),
+    ];
+  }, 'section');
+};
+
 /** The query param that carries the course of the generator (HU111). */
 export const GENERATOR_COURSE_PARAM = 'course';
 
@@ -49,12 +77,19 @@ export const GENERATOR_COURSE_PARAM = 'course';
  * Where the AI generator of a course is (HU120): it has no course picker, so the course always
  * travels in the URL.
  * @param cohortId the course; without it, the generator says to open it from a course
+ * @param tab the tab to open, `history` for the professor's requests; the request form otherwise
  * @returns the URL of the generator
  */
-export const generatorUrl = (cohortId: string | null | undefined): string =>
-  cohortId
-    ? `/challenges/theoretical/generator?${GENERATOR_COURSE_PARAM}=${encodeURIComponent(cohortId)}`
+export const generatorUrl = (cohortId: string | null | undefined, tab?: 'history'): string => {
+  // Each parameter on its own, so the query is well formed with or without the course.
+  const params = [
+    ...(cohortId ? [`${GENERATOR_COURSE_PARAM}=${encodeURIComponent(cohortId)}`] : []),
+    ...(tab ? [`tab=${tab}`] : []),
+  ];
+  return params.length
+    ? `/challenges/theoretical/generator?${params.join('&')}`
     : '/challenges/theoretical/generator';
+};
 
 /**
  * Where a new question is created. Only inside a course: the backend creates no

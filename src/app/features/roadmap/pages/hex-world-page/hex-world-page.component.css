@@ -132,7 +132,7 @@
   top: var(--hex-panel-top);
   right: 0.5rem;
   width: 18rem;
-  max-height: calc(100% - var(--hex-panel-top) - 0.5rem);
+  max-height: calc(100% - var(--hex-panel-top) - var(--assistant-chat-reserve));
   padding: var(--space-4);
   overflow: hidden auto;
   overflow-wrap: anywhere;
@@ -147,8 +147,22 @@
   text-align: center;
 }
 
+.hud-reserved-lives generic-button {
+  width: 100%;
+  margin-top: 0;
+}
+
 .hud-panel-center generic-button {
   margin-inline: auto;
+}
+
+.hud-panel-center .feedback-item-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hud-panel-center .feedback-item-actions generic-button {
+  margin-inline: 0;
 }
 
 /* The title on the left and the close button on the right, on one row. */
@@ -167,6 +181,18 @@
   margin: 0 0 var(--space-2);
   padding: 0;
   list-style: none;
+}
+
+/* Keep long zone names readable inside the fixed-width contents popover. */
+.hud-zone-link {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .hud-contents-close {
@@ -311,21 +337,6 @@
   text-decoration: underline;
 }
 
-.hud-question {
-  margin-top: var(--space-2);
-  font-family: var(--font-ui);
-  font-size: var(--fs-h1);
-  font-weight: 700;
-  color: var(--accent-gold-fill);
-}
-
-.hud-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
 .hud-wrong {
   margin-top: var(--space-2);
   font-size: var(--fs-micro);
@@ -345,6 +356,17 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Reserved-lives notice: the message uses the panel width, and its action sits under it instead
+   of squeezing the text into a narrow column. */
+.hud-reserved-lives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
 .hex-overlay {
   position: absolute;
   inset: 0;
@@ -360,16 +382,6 @@
 .hex-overlay-error {
   gap: var(--space-3);
   background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
-}
-
-.hex-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(80%, 28rem);
-  margin-top: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
 }
 
 .hud-btn {

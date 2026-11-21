@@ -26,6 +26,7 @@ import {
   GenericLevelBadge,
   GenericProgress,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -34,9 +35,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -59,15 +66,18 @@ import {
   toFreshnessStats,
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
+import { createAttentionState } from '../../data-access/teacher-panel.attention-state';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
+import { MANUAL_ALERT_MAX_SELECTED_STUDENTS } from '../../../14-alerts/data-access/alerts.models';
 import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
-  STUDENT_PAGE_SIZE,
+  REMIND_ACTION,
   buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
   describePanelFailure,
+  hasGamificationData,
   isAccessDenied,
   livesSourceNoteKey,
   platformRowKey,
@@ -81,12 +91,15 @@ import {
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
+import { TeacherPanelAttentionListComponent } from '../../ui/attention-list/attention-list.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
+import { ManualNoticeDrawerComponent } from '../../ui/manual-notice-drawer/manual-notice-drawer.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
+import { TeacherPanelCourseInsightsComponent } from '../course-insights/course-insights.component';
 
 /** How often the panel is read again while a course stays on screen. */
 export const PANEL_REFRESH_MS = 60_000;
@@ -116,6 +129,10 @@ const PLATFORM_SCOPE = '*platform*';
  * no data. There is no refresh button: the panel is read again by itself every minute, in silence,
  * and a read that fails keeps the last data on screen with a note. The freshness badge follows the
  * sources every five seconds with a light read of its own.
+ *
+ * Under the table it lists the students who need attention first, with the reason in words, then
+ * the summary of the course and its insights (`TeacherPanelCourseInsightsComponent`), which read
+ * the report engine on their own: whatever happens to them, the table stays.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -133,9 +150,13 @@ const PLATFORM_SCOPE = '*platform*';
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
+    ManualNoticeDrawerComponent,
+    TeacherPanelAttentionListComponent,
     TeacherPanelCourseFormComponent,
+    TeacherPanelCourseInsightsComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelLivesHeartsComponent,
     TeacherPanelRiskSummaryComponent,
@@ -156,7 +177,20 @@ export class TeacherPanelPageComponent {
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
+
+  /**
+   * On a professor's tab of a course (`courses/:cohortId/teacher-panel`) the course is the cohort:
+   * the names are read through the cohort endpoint. Elsewhere the general profile lookup stays.
+   */
+  private readonly scopeLookupToCohort = effect(() => {
+    const cohortId = this.inCourse() ? this.courseId()?.trim() : undefined;
+    // Nullish, not logical or: an empty id would survive as '' instead of null. The lookup
+    // reads the cohort by truthiness, so both reach the general profile either way, and the
+    // linter asks for the safer operator.
+    this.userLookup.scopeToCohort(cohortId ?? null);
+  });
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -174,6 +208,19 @@ export class TeacherPanelPageComponent {
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
+
+  /**
+   * Whether the panel is a tab of the course of a professor (`courses/:cohortId/teacher-panel`):
+   * the course is the one of the tab, so there is no picker, no panel of the whole platform and
+   * the links come back to that tab. The course layout owns the h1, so the heading is an h2.
+   */
+  readonly inCourse = input(false);
+
+  /**
+   * Whether picking a course opens it in its own tab (`courses/:id/teacher-panel`): the picker of a
+   * professor, whose panel lives in the course. The Backoffice staff stays on `reports/teacher`.
+   */
+  readonly pickerOpensCourseTab = input(false);
 
   /**
    * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
@@ -210,7 +257,7 @@ export class TeacherPanelPageComponent {
    * the course picker, and a course in the URL is not read for it (#1716).
    */
   readonly aggregateOnly = computed(
-    () => this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
+    () => !this.inCourse() && this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
   );
 
   /**
@@ -229,7 +276,7 @@ export class TeacherPanelPageComponent {
    * The panel of the whole platform: `reports/teacher` without a course, for a role that may read
    * it. Any other role still has to pick a course.
    */
-  readonly isPlatform = computed(() => this.canSeePlatform() && !this.course());
+  readonly isPlatform = computed(() => !this.inCourse() && this.canSeePlatform() && !this.course());
 
   /**
    * What is on screen, the course or the whole platform: the filters, the search, the open detail
@@ -295,13 +342,13 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(listed, this.locale, this.i18n);
+      return toCourseHeading(listed, this.locale, this.i18n, this.format);
     }
     if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(cohort, this.locale, this.i18n);
+    return toCourseHeading(cohort, this.locale, this.i18n, this.format);
   });
 
   constructor() {
@@ -384,6 +431,36 @@ export class TeacherPanelPageComponent {
 
   private readonly students = computed(() => this.panel()?.students ?? []);
 
+  /**
+   * Who needs attention (rule in `teacher-panel.attention.ts`, state in
+   * `teacher-panel.attention-state.ts`). The days without activity are counted from `Date.now()`
+   * each time the panel is read and the list is worked out again; it does not follow the clock in
+   * between.
+   */
+  private readonly attention = createAttentionState({
+    students: () => this.students(),
+    identities: () => this.identities(),
+    visibleStudentIds: () => this.visibleStudentIds(),
+    namePending: studentId =>
+      this.userLookup.pending() &&
+      !this.userLookup.users().has(studentId) &&
+      !this.userLookup.unknown().has(studentId) &&
+      !this.userLookup.failed().has(studentId),
+    rowIdOf: student => this.rowIdOf(student),
+    // On the platform a student has a row per course: the block says which one, as the table does.
+    courseOf: student => (this.isPlatform() ? this.courseLabel(student.courseId) : ''),
+    i18n: this.i18n,
+  });
+
+  /** How many students need attention, listed in the block or not. */
+  readonly attentionTotal = this.attention.total;
+
+  /** Rows of the attention block, with the name of each student once users-service answered. */
+  readonly attentionRows = this.attention.rows;
+
+  /** True while the names of the students of the attention block are still being looked up. */
+  readonly attentionNamesPending = this.attention.namesPending;
+
   /** The students whose name matches the search, all of them without one. */
   private readonly searched = computed(() =>
     filterByName(this.students(), this.identities(), this.searching() ? this.search() : ''),
@@ -413,7 +490,13 @@ export class TeacherPanelPageComponent {
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities(), this.i18n, this.panel()?.livesConfig);
+    return toStudentRows(
+      visible,
+      this.identities(),
+      this.i18n,
+      this.panel()?.livesConfig,
+      this.format,
+    );
   });
 
   /**
@@ -436,8 +519,81 @@ export class TeacherPanelPageComponent {
     computation: () => null,
   });
 
-  /** Whether a notice submission is in flight. */
+  /**
+   * Students the reminder drawer is about: one from a row, the whole list from the toolbar. They
+   * belong to what is on screen (a course, or the whole platform), so asking for another empties them.
+   */
+  readonly remindStudents = linkedSignal<string | undefined, readonly StudentRowView[]>({
+    source: () => this.scope(),
+    computation: () => [],
+  });
+
+  /**
+   * Course the drawer sends to, and what was on screen when it opened: the notice only goes out
+   * while the same course (or the same panel of the platform) is still on screen.
+   */
+  private remindCourseId: string | null = null;
+  private remindScope: string | undefined = undefined;
+
+  /** What the drawer shows as the recipient: the student's name, or how many students. */
+  readonly remindRecipientLabel = computed(() => {
+    this.i18n.lang();
+    const students = this.remindStudents();
+    if (students.length === 0) return '';
+    return students.length === 1
+      ? students[0].name
+      : this.i18n.t('admin.teacherPanel.notice.manyRecipients', { count: students.length });
+  });
+
+  /** Whether the account can send notices (`backoffice.alerts.write`). */
+  readonly canSendNotices = computed(() => this.permissions.can('sendStudentNotices'));
+
+  /**
+   * Whether the toolbar offers a notice to every student of the list on screen. A notice belongs to
+   * one course, so the panel of the whole platform, which mixes courses, only offers it per row.
+   */
+  readonly canNoticeList = computed(
+    () =>
+      this.canSendNotices() &&
+      !this.isPlatform() &&
+      !!this.course() &&
+      this.rows().length > 0 &&
+      this.rows().length <= MANUAL_ALERT_MAX_SELECTED_STUDENTS,
+  );
+
+  /**
+   * Whether the list on screen has more students than one notice can name. The action is not
+   * offered then, so the page says why instead of dropping the button without a word.
+   */
+  readonly noticeListTooLong = computed(
+    () =>
+      this.canSendNotices() &&
+      !this.isPlatform() &&
+      !!this.course() &&
+      this.rows().length > MANUAL_ALERT_MAX_SELECTED_STUDENTS,
+  );
+
+  /** Most students one notice can name, exposed for the note that explains the limit. */
+  readonly noticeListMax = MANUAL_ALERT_MAX_SELECTED_STUDENTS;
+
+  /** Whether the reminder drawer is open; asking for another course (or the platform) closes it. */
+  readonly remindDrawerOpen = linkedSignal<string | undefined, boolean>({
+    source: () => this.scope(),
+    computation: () => false,
+  });
+
+  /** Whether a notice of the drawer is in flight. */
   readonly remindSending = signal(false);
+
+  /**
+   * Idempotency key generated when the drawer opens. A retry of the same notice keeps it; another
+   * reason, list or course gets a new one, or the backend would answer 409 for the changed body.
+   */
+  readonly remindIdempotencyKey = signal('');
+  private remindPayload: { courseId: string; studentIds: string; reason: string } | null = null;
+
+  /** Whether a notice of the detail form is in flight; it guards that form against a double send. */
+  readonly inlineNoticeSending = signal(false);
 
   /** Idempotency key generated for inline notices and kept across retries. */
   readonly inlineNoticeIdempotencyKey = signal('');
@@ -447,16 +603,40 @@ export class TeacherPanelPageComponent {
   /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
   readonly inlineNoticeSent = signal(0);
 
+  /**
+   * Losing `backoffice.alerts.write` with the drawer open hides it through the template, and a hidden
+   * drawer cannot emit `closed`, so the flag stayed set and the student detail could never close.
+   * Clearing it here leaves the page as if the teacher had closed the drawer, retry key included.
+   */
+  private readonly dropRemindDrawerWithoutThePermission = effect(() => {
+    if (this.canSendNotices() || !this.remindDrawerOpen()) {
+      return;
+    }
+    untracked(() => {
+      this.remindDrawerOpen.set(false);
+      this.remindStudents.set([]);
+      this.remindIdempotencyKey.set('');
+      this.remindPayload = null;
+    });
+  });
+
   /** Rows of the kit table; on the platform each one also says its course. */
   readonly tableRows = computed(() => {
     if (!this.isPlatform()) {
       return toTableRows(this.rows());
     }
     this.i18n.lang();
-    const names = this.courseNames();
-    const unnamed = this.i18n.t('admin.courseCatalog.unnamed');
-    return toTableRows(this.rows(), courseId => names.get(courseId) ?? unnamed);
+    return toTableRows(this.rows(), courseId => this.courseLabel(courseId));
   });
+
+  /**
+   * A course in words for the panel of the platform: its name in the course catalog, the only
+   * source of names the page has (the panel only carries the id), or "unnamed course" when the
+   * catalog does not list it. The id is never shown.
+   */
+  private courseLabel(courseId: string): string {
+    return this.courseNames().get(courseId) ?? this.i18n.t('admin.courseCatalog.unnamed');
+  }
 
   /** Id of a row: the student, or on the platform the course and the student. */
   private rowIdOf(row: Pick<StudentRowView, 'courseId' | 'studentId'>): string {
@@ -469,20 +649,49 @@ export class TeacherPanelPageComponent {
     return this.rows().find(r => this.rowIdOf(r) === id);
   }
 
+  /**
+   * The legajo and the email come from users-service for the students of the course the caller
+   * teaches (cohort endpoint, tpi-users#274), and for every student on the platform panel. So the
+   * two columns follow what the screen reads, not the role: a PROFESSOR in the course sees them too.
+   * Known from the start, so they do not flicker while the accounts load.
+   */
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform());
+    const onOneCourse = this.inCourse() || this.course() !== undefined;
+    return buildStudentTableColumns(
+      this.i18n,
+      this.isPlatform(),
+      this.canSeePlatform() || onOneCourse,
+      this.hasGamification(),
+    );
+  });
+
+  /**
+   * Whether any student of the panel (not only the ones a filter leaves) has gamification data.
+   * Without it the column is left out: a column of dashes tells the teacher nothing.
+   */
+  private readonly hasGamification = computed(() =>
+    hasGamificationData(this.students(), this.panel()?.livesConfig),
+  );
+
+  /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
+  private readonly dropTheSortOfAMissingColumn = effect(() => {
+    const column = this.sortedColumn();
+    if (column !== null && !this.columns().some(candidate => candidate.key === column)) {
+      untracked(() => this.sortedColumn.set(null));
+    }
   });
   readonly actions = computed(() => {
     this.i18n.lang();
-    return buildStudentTableActions(this.i18n);
+    return buildStudentTableActions(this.i18n, this.canSendNotices());
   });
-  readonly pageSize = STUDENT_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   private readonly table = viewChild(GenericTable);
 
   /**
-   * Ids of the students on the page of the table on screen (ten at most). The rows of the table are
+   * Ids of the students on the page of the table on screen (one page at most). The rows of the table are
    * rebuilt every time a name arrives, but the ids on the page are the same: comparing them by
    * content keeps whatever reads this signal from running again for each answered lookup.
    */
@@ -497,15 +706,24 @@ export class TeacherPanelPageComponent {
    * only, so a page that failed warns and can be retried even when another page resolved before.
    * It waits for every lookup to answer, so it does not flash while some are in flight, and a
    * student users-service does not know (404) only falls back to its own id, with no warning.
+   * With no page on screen (a filter or the search leaves the table empty) the names on screen are
+   * the ones of the attention block, which looks them up itself, so it looks at those instead.
    */
   readonly directoryUnavailable = computed(() => {
     if (this.userLookup.pending()) {
       return false;
     }
-    const ids = this.visibleStudentIds();
+    const visible = this.visibleStudentIds();
+    const ids = visible.length > 0 ? visible : this.attention.idsOffThePage();
     const users = this.userLookup.users();
     const failed = this.userLookup.failed();
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
+  });
+
+  /** How many students of the course have no account data (not found, or not read). */
+  private readonly studentsWithoutAccount = computed(() => {
+    const identities = this.identities();
+    return this.students().filter(student => !identities.has(student.studentId)).length;
   });
 
   /** True while a search waits for the names of the students, which it needs to match them. */
@@ -524,8 +742,7 @@ export class TeacherPanelPageComponent {
     if (this.userLookup.pending()) {
       return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
-    const identities = this.identities();
-    const missing = this.students().filter(student => !identities.has(student.studentId)).length;
+    const missing: number = this.studentsWithoutAccount();
     if (missing === 0) {
       return '';
     }
@@ -551,7 +768,80 @@ export class TeacherPanelPageComponent {
   });
 
   /**
-   * Asks users-service only for the students on the page of the table on screen (ten at most), one
+   * Column the table is sorted by, or null while it keeps the urgency order. The sort lives in the
+   * kit table, so it is forgotten with it: another course (or the platform) starts without one, and
+   * so does a table that went away and came back (see `forgetTheSortWithTheTable`).
+   */
+  private readonly sortedColumn = linkedSignal<string | undefined, string | null>({
+    source: () => this.scope(),
+    computation: () => null,
+  });
+
+  /** True once a header was clicked: the list is no longer in the urgency order of the note. */
+  readonly sortedByHeader = computed(() => this.sortedColumn() !== null);
+
+  /**
+   * The table is replaced by an empty state (a search or a filter that matches nobody) or by the
+   * loading skeleton, and its own sort is destroyed with it. When it comes back it is in the urgency
+   * order, so the page must not keep believing in a sort that no longer exists.
+   */
+  private readonly forgetTheSortWithTheTable = effect(() => {
+    if (this.table() === undefined) {
+      untracked(() => this.sortedColumn.set(null));
+    }
+  });
+
+  /**
+   * Sorting by a header orders the whole list, so the sorted page restarts at the first one instead
+   * of keeping a page number that now holds other students.
+   */
+  onSortChange(sort: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortedColumn.set(sort.key);
+    this.table()?.go(1);
+  }
+
+  /** True while the list is sorted by identity data supplied by users-service. */
+  private readonly sortedByIdentity = computed(() => {
+    const column = this.sortedColumn();
+    return column === 'student' || column === 'email' || column === 'legajo';
+  });
+
+  /**
+   * The name, the email and the legajo come from users-service, which is asked only for the page on
+   * screen. A list sorted by any of them needs them for every student, or the students without an
+   * account yet would be placed as if they had none. Same lookup as the search; ones already asked
+   * for are skipped.
+   */
+  private readonly lookUpEveryStudentWhenSortingByIdentity = effect(() => {
+    if (this.sortedByIdentity()) {
+      this.userLookup.request(this.students().map(student => student.studentId));
+    }
+  });
+
+  /**
+   * What the sort cannot do right now, in words: the accounts are still arriving, or some students
+   * have none to sort by (users-service did not know them or could not be read) and are placed as if
+   * they had no data. Empty unless the list is sorted by name, email or legajo.
+   */
+  readonly sortNote = computed(() => {
+    this.i18n.lang();
+    if (!this.sortedByIdentity()) {
+      return '';
+    }
+    if (this.userLookup.pending()) {
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
+    }
+    const missing: number = this.studentsWithoutAccount();
+    if (missing === 0) {
+      return '';
+    }
+    return missing === 1
+      ? this.i18n.t('admin.teacherPanel.page.sortMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.sortMissingMany', { count: missing });
+  });
+
+  /**
+   * Asks users-service only for the students on the page of the table on screen (one page at most), one
    * id each, instead of the whole users directory; the open detail is always one of them. The
    * lookup skips the ids it already asked for, so going back to a page, a filter or a refresh sends
    * nothing again. It depends on the ids of the page only, not on its rows, so a name that arrives
@@ -559,6 +849,18 @@ export class TeacherPanelPageComponent {
    */
   private readonly lookUpVisibleStudents = effect(() => {
     this.userLookup.request(this.visibleStudentIds());
+  });
+
+  /**
+   * The attention block names its students, and some may not be on the page of the table on
+   * screen, or there may be no page at all (a filter or the search matches nobody), so their
+   * accounts are asked for too (eight at most). Ones already asked for are skipped.
+   */
+  private readonly lookUpStudentsNeedingAttention = effect(() => {
+    const ids = this.attention.idsOffThePage();
+    if (ids.length > 0) {
+      this.userLookup.request(ids);
+    }
   });
 
   /**
@@ -631,7 +933,13 @@ export class TeacherPanelPageComponent {
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => this.rowIdOf(candidate) === id);
     return student
-      ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
+      ? toStudentRows(
+          [student],
+          this.identities(),
+          this.i18n,
+          this.panel()?.livesConfig,
+          this.format,
+        )[0]
       : null;
   });
 
@@ -657,14 +965,21 @@ export class TeacherPanelPageComponent {
       return studentProgressLink(student.courseId, student.studentId, '/admin/reports/teacher');
     }
     const course = this.courseId()?.trim();
-    return course
-      ? studentProgressLink(
-          course,
-          student.studentId,
-          `/admin/reports/teacher/${encodeURIComponent(course)}`,
-        )
-      : null;
+    return course ? studentProgressLink(course, student.studentId, this.panelPath(course)) : null;
   });
+
+  /** Where the panel of a course lives: the tab of the course, or the Backoffice report. */
+  private panelPath(course: string): string {
+    const id = encodeURIComponent(course);
+    return this.inCourse()
+      ? `${this.coursesPath()}/${id}/teacher-panel`
+      : `/admin/reports/teacher/${id}`;
+  }
+
+  /** `/courses`, inside the organization of the URL (`/o/:slug`) when there is one. */
+  private coursesPath(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+  }
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
   private readonly panelFreshness = computed(() =>
@@ -732,8 +1047,15 @@ export class TeacherPanelPageComponent {
     return note ? `${shown} ${note}` : shown;
   });
 
-  /** Opens the panel of the course picked, or of the whole platform for an empty value. */
+  /**
+   * Opens the panel of the course picked, or of the whole platform for an empty value. A professor
+   * goes to the tab of that course, where their panel lives.
+   */
   onCourseSelected(courseId: string): void {
+    if (courseId && this.pickerOpensCourseTab()) {
+      void this.router.navigate([this.coursesPath(), courseId, 'teacher-panel']);
+      return;
+    }
     void this.router.navigate(
       courseId ? ['/admin/reports/teacher', courseId] : ['/admin/reports/teacher'],
     );
@@ -742,6 +1064,13 @@ export class TeacherPanelPageComponent {
   onTableAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
     if (event.action.id === DETAIL_ACTION) {
       this.openDetail(String(event.row['id']));
+      return;
+    }
+    if (event.action.id === REMIND_ACTION) {
+      const student = this.studentRow(event.row);
+      if (student) {
+        this.openRemindDrawer([student]);
+      }
     }
   }
 
@@ -758,7 +1087,39 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
+    if (this.remindDrawerOpen()) {
+      return;
+    }
     this.selectedStudentId.set(null);
+  }
+
+  /**
+   * Opens the reminder drawer for students of one course: on the platform, the course of the row.
+   * Without permission to send notices, or with students of more than one course, it does not open.
+   */
+  openRemindDrawer(students: readonly StudentRowView[]): void {
+    if (students.length === 0 || !this.canSendNotices()) {
+      return;
+    }
+    const course = this.noticeCourseOf(students[0]);
+    if (!course || students.some(student => this.noticeCourseOf(student) !== course)) {
+      return;
+    }
+    this.remindStudents.set(students);
+    this.remindCourseId = course;
+    this.remindScope = this.scope();
+    this.remindIdempotencyKey.set(crypto.randomUUID());
+    this.remindPayload = null;
+    this.remindDrawerOpen.set(true);
+  }
+
+  closeRemindDrawer(): void {
+    if (this.remindSending()) {
+      return;
+    }
+    this.remindDrawerOpen.set(false);
+    this.remindIdempotencyKey.set('');
+    this.remindPayload = null;
   }
 
   /** Whether the cross-student comparator drawer is open (Taiga #11598). */
@@ -776,10 +1137,10 @@ export class TeacherPanelPageComponent {
 
   onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {
     const currentCourse = this.noticeCourseOf(event.student);
-    if (!currentCourse || this.remindSending()) {
+    if (!this.canSendNotices() || !currentCourse || this.inlineNoticeSending()) {
       return;
     }
-    this.remindSending.set(true);
+    this.inlineNoticeSending.set(true);
 
     const currentPayload = {
       courseId: currentCourse,
@@ -803,11 +1164,79 @@ export class TeacherPanelPageComponent {
       .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
       .subscribe({
         next: () => {
-          this.remindSending.set(false);
+          this.inlineNoticeSending.set(false);
           this.inlineNoticeIdempotencyKey.set('');
           this.inlineNoticePayload = null;
           this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: (error: unknown) => {
+          this.inlineNoticeSending.set(false);
+          this.toastService.error(
+            `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
+          );
+        },
+      });
+  }
+
+  confirmRemindNotice(reason: string): void {
+    // The permission can be taken away while the drawer is open: nothing is sent and it closes.
+    if (!this.canSendNotices()) {
+      this.closeRemindDrawer();
+      return;
+    }
+    const students = this.remindStudents();
+    const currentCourse = this.remindCourseId;
+    if (students.length === 0 || !currentCourse || this.remindSending()) {
+      return;
+    }
+    // Another course (or the platform) on screen than the one the drawer was opened on: its students
+    // are not the ones on screen now, so nothing is sent and the drawer closes.
+    if (this.remindScope !== this.scope()) {
+      this.closeRemindDrawer();
+      return;
+    }
+
+    this.remindSending.set(true);
+    const payload = {
+      courseId: currentCourse,
+      // Sorted, so the same students in another order are still the same notice.
+      studentIds: students
+        .map(student => student.studentId)
+        .sort()
+        .join(','),
+      reason,
+    };
+    const samePayload =
+      this.remindPayload !== null &&
+      this.remindPayload.courseId === payload.courseId &&
+      this.remindPayload.studentIds === payload.studentIds &&
+      this.remindPayload.reason === payload.reason;
+    let idempotencyKey = this.remindIdempotencyKey();
+    if (!idempotencyKey || (this.remindPayload !== null && !samePayload)) {
+      idempotencyKey = crypto.randomUUID();
+      this.remindIdempotencyKey.set(idempotencyKey);
+    }
+    this.remindPayload = payload;
+
+    this.teacherPanel
+      .sendManualNotices(
+        currentCourse,
+        students.map(student => student.studentId),
+        reason,
+        idempotencyKey,
+      )
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.remindDrawerOpen.set(false);
+          this.remindIdempotencyKey.set('');
+          this.remindPayload = null;
+          this.toastService.success(
+            students.length === 1
+              ? this.i18n.t('admin.teacherPanel.notice.sent')
+              : this.i18n.t('admin.teacherPanel.notice.sentMany', { count: students.length }),
+          );
         },
         error: (error: unknown) => {
           this.remindSending.set(false);

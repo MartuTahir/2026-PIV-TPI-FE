@@ -15,6 +15,7 @@ import {
   nodesThatWouldCloseCycle,
   prerequisitesOf,
   previousInUnit,
+  ruleElementNames,
   sectionLockState,
   unitLockReasonKey,
   unitLockMessage,
@@ -135,6 +136,14 @@ describe('blockReasonOf (HU-14)', () => {
     expect(blockReasonOf(roadmap(), act('x', 'theory', { available: false }), progress())).toBe(
       'node_unavailable',
     );
+  });
+
+  it('reports a node that is on but whose challenge is not published', () => {
+    const waiting = act('x', 'practical-challenge', { available: true, challengePublished: false });
+    expect(blockReasonOf(roadmap(), waiting, progress())).toBe('challenge_not_published');
+    // The teacher's switch comes first.
+    const off = act('x', 'practical-challenge', { available: false, challengePublished: false });
+    expect(blockReasonOf(roadmap(), off, progress())).toBe('node_unavailable');
   });
 
   it('reports no lives only for challenges', () => {
@@ -598,6 +607,18 @@ describe('sectionLockState (front-derived unit lock)', () => {
     );
   });
 
+  it('opens a node gated by a section leaf once that unit is complete', () => {
+    const required = unit('required', [act('a', 'theory'), act('b', 'theory')]);
+    const target = unit('target', [
+      act('c', 'theory', {
+        rule: { op: 'AND', operands: [{ elementId: 'required', elementType: 'SECTION' }] },
+      }),
+    ]);
+    const graph = roadmap([required, target]);
+    expect(sectionLockState(target, graph, progress([done('a')])).locked).toBe(true);
+    expect(sectionLockState(target, graph, progress([done('a'), done('b')])).locked).toBe(false);
+  });
+
   it('is not locked while one node can still be entered first', () => {
     const s = unit('u1', [act('c-1', 'theory'), act('q-1', 'practical-challenge')]);
     // q-1 waits for a node of another unit, but c-1 can be entered first.
@@ -823,10 +844,25 @@ describe('mixed rule candidate kinds', () => {
     ).toBe(false);
   });
 
-  it('does not list a saved node leaf as a missing section', () => {
+  it('lists a saved node leaf by name as a blocked summary candidate', () => {
     const first = section('u1', ['a']);
     const second = section('u2', []);
     second.rule = { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] };
-    expect(unitRuleCandidates([first, second], 'u2').some(item => item.id === 'a')).toBe(false);
+    expect(unitRuleCandidates([first, second], 'u2').filter(item => item.id === 'a')).toEqual([
+      { id: 'a', name: first.activities[0].name, blocked: true, misplaced: false },
+    ]);
+  });
+});
+
+describe('ruleElementNames', () => {
+  it('resolves units, zones and nodes', () => {
+    const unit = section('unit', ['node']);
+    unit.subsections = [section('zone', ['zone-node'])];
+    expect([...ruleElementNames([unit])]).toEqual([
+      ['unit', 'unit'],
+      ['node', 'node'],
+      ['zone', 'zone'],
+      ['zone-node', 'zone-node'],
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 /** Why a person's session was lost when the app started. */
-export type SessionLossReason = 'session-expired' | 'session-restore-failed';
+export type SessionLossReason = 'session-expired' | 'session-restore-failed' | 'account-suspended';
 
 /**
  * Carries the loss of a session at app boot to the screen that can explain it. `AuthService` sets

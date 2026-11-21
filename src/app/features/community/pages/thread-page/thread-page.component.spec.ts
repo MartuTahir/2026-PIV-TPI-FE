@@ -1,15 +1,19 @@
 import '@angular/compiler';
-import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import {
   ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
   Router,
   convertToParamMap,
   provideRouter,
   type ParamMap,
 } from '@angular/router';
+import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,9 +27,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import {
   AgentNote,
   FeedItem,
@@ -39,11 +41,12 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
+import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
+import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
-import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
+import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
-  const agentAvailable = signal(true);
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
@@ -327,7 +330,6 @@ describe('ThreadPageComponent', () => {
     vi.unstubAllGlobals();
   });
   beforeEach(async () => {
-    agentAvailable.set(true);
     // The text preview of an attachment reads its file with fetch.
     vi.stubGlobal(
       'fetch',
@@ -395,10 +397,6 @@ describe('ThreadPageComponent', () => {
       imports: [ThreadPageComponent],
       providers: [
         CommunityStore,
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => agentAvailable.asReadonly() },
-        },
         provideFakeI18n(fakeDictionary),
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
@@ -475,7 +473,6 @@ describe('ThreadPageComponent', () => {
     // Coordinators are scoped to each component instance
     expect(comp1.attachments).not.toBe(comp2.attachments);
     expect(comp1.reactions).not.toBe(comp2.reactions);
-    expect(comp1.agent).not.toBe(comp2.agent);
     expect(comp1.moderation).not.toBe(comp2.moderation);
 
     // Modifying state in comp1 does not affect comp2
@@ -790,6 +787,46 @@ describe('ThreadPageComponent', () => {
       });
     });
 
+    describe('content format', () => {
+      it('draws an HTML post and answer with the safe subset: a table yes, script and style no', async () => {
+        const html =
+          '<table><tr><td>1</td></tr></table><script>alert(1)</script><style>p{display:none}</style><p style="color:red">x</p>';
+        const host = await render({
+          ...mockPost,
+          contentMarkdown: html,
+          contentFormat: 'HTML',
+          answers: [{ ...mockPost.answers[0], contentMarkdown: html, contentFormat: 'HTML' }],
+        });
+
+        const bodies = host.querySelectorAll(
+          '.thread-body app-community-markdown, #answer-answer-1 app-community-markdown',
+        );
+        expect(bodies.length).toBeGreaterThanOrEqual(2);
+        for (const body of Array.from(bodies)) {
+          expect(body.querySelector('table td')?.textContent).toBe('1');
+          expect(body.querySelector('script, style, [style]')).toBeNull();
+        }
+      });
+
+      it('reads a post and an answer with no format as Markdown', async () => {
+        const host = await render({
+          ...mockPost,
+          contentMarkdown: 'Texto con **negrita** y <b>html</b>',
+          contentFormat: null,
+          answers: [
+            { ...mockPost.answers[0], contentMarkdown: 'Otro **texto**', contentFormat: undefined },
+          ],
+        });
+
+        const post = host.querySelector('.thread-body app-community-markdown')!;
+        expect(post.querySelector('strong')?.textContent).toBe('negrita');
+        expect(post.querySelector('b')).toBeNull();
+        expect(
+          host.querySelector('#answer-answer-1 app-community-markdown strong')?.textContent,
+        ).toBe('texto');
+      });
+    });
+
     it('shows an empty state while nobody answered', async () => {
       const host = await render({ ...mockPost, answers: [], totalAnswers: 0 });
       const empty = host.querySelector('.answers-section generic-empty-state');
@@ -803,7 +840,9 @@ describe('ThreadPageComponent', () => {
       const composer = host.querySelector('.your-answer-section');
 
       expect(composer?.querySelector('h2')?.textContent?.trim()).toBe('Sumate a la conversación');
-      expect(composer?.querySelector('generic-textarea')?.textContent).toContain('Tu respuesta');
+      expect(composer?.querySelector('generic-markdown-editor')?.textContent).toContain(
+        'Tu respuesta',
+      );
       expect(follows(composer, host.querySelector('.answers-list'))).toBe(true);
     });
   });
@@ -1003,6 +1042,60 @@ describe('ThreadPageComponent', () => {
     expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
   });
 
+  describe('displayed status with an accepted answer', () => {
+    const setAccepted = (accepted: boolean): void => {
+      component.answers.update(list => list.map(a => ({ ...a, isAccepted: accepted })));
+    };
+    const badgeText = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('.badges-row generic-badge')
+        ?.textContent ?? '';
+
+    it('shows SOLVED for an OPEN post with an accepted answer', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('SOLVED');
+      expect(badgeText()).toContain('Resuelta');
+    });
+
+    it('keeps OPEN when no answer is accepted', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
+
+    it.each(['CLOSED', 'LOCKED', 'DUPLICATE', 'HIDDEN'] as const)(
+      'keeps %s even with an accepted answer',
+      async status => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        component.post.update(p => (p ? { ...p, status } : p));
+        setAccepted(true);
+
+        expect(component.displayStatus()).toBe(status);
+      },
+    );
+
+    it('goes back to OPEN when the answer is unaccepted locally', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      expect(component.displayStatus()).toBe('SOLVED');
+      setAccepted(false);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
+  });
+
   it('ignores retrying non-retryable failed uploads in thread', async () => {
     communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
     fixture.detectChanges();
@@ -1118,6 +1211,7 @@ describe('ThreadPageComponent', () => {
     expect(communityService.createAnswer).toHaveBeenCalledWith(
       'post-1',
       '¡Gracias a todos por las respuestas!',
+      'MARKDOWN',
     );
     expect(component.answers().length).toBe(2);
     expect(component.answerText()).toBe('');
@@ -1712,6 +1806,205 @@ describe('ThreadPageComponent', () => {
     });
   });
 
+  describe('#2294: answer editors', () => {
+    /** The kit editor inside the element that matches `selector`. */
+    const editorIn = (selector: string): GenericMarkdownEditor =>
+      fixture.debugElement
+        .query(By.css(selector))
+        .query(By.directive(GenericMarkdownEditor))
+        .injector.get(GenericMarkdownEditor);
+
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('writes a new answer as Markdown in the kit editor and sends it', () => {
+      const composer = editorIn('.your-answer-section');
+      expect(composer.variant()).toBe('tabs');
+      expect(composer.label()).toBe('Tu respuesta');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '.your-answer-section generic-textarea',
+        ),
+      ).toBeNull();
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-new', contentMarkdown: 'Uso **signals**' }),
+      );
+
+      composer.value.set('Uso **signals** y `List<String>`');
+      fixture.detectChanges();
+      component.onSubmitAnswer();
+      fixture.detectChanges();
+
+      expect(communityService.createAnswer).toHaveBeenCalledWith(
+        'post-1',
+        'Uso **signals** y `List<String>`',
+        'MARKDOWN',
+      );
+      expect(composer.value()).toBe('');
+    });
+
+    /** The buttons of the Markdown / HTML selector inside the element that matches `selector`. */
+    const formatButtons = (selector: string): HTMLButtonElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          `${selector} app-community-content-editor generic-segmented button`,
+        ),
+      );
+
+    it('sends a new answer in the format chosen in the selector, and goes back to Markdown after', () => {
+      const composer = editorIn('.your-answer-section');
+      communityService.createAnswer.mockReturnValue(
+        of({
+          ...mockPost.answers[0],
+          id: 'answer-new',
+          contentMarkdown: '<table><tr><td>1</td></tr></table>',
+        }),
+      );
+
+      formatButtons('.your-answer-section')[1].click();
+      composer.value.set('<table><tr><td>1</td></tr></table>');
+      fixture.detectChanges();
+      expect(component.answerFormat()).toBe('HTML');
+      component.onSubmitAnswer();
+      fixture.detectChanges();
+
+      expect(communityService.createAnswer).toHaveBeenCalledWith(
+        'post-1',
+        '<table><tr><td>1</td></tr></table>',
+        'HTML',
+      );
+      // The answer is added with the format that was sent, even if the response does not echo it
+      expect(component.answers().at(-1)?.contentFormat).toBe('HTML');
+      expect(component.answerFormat()).toBe('MARKDOWN');
+    });
+
+    it('previews a new HTML answer as HTML', () => {
+      const composer = editorIn('.your-answer-section');
+      formatButtons('.your-answer-section')[1].click();
+      composer.value.set('<table><tr><td>1</td></tr></table><script>alert(1)</script>');
+      composer.mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.your-answer-section'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const element = preview.nativeElement as HTMLElement;
+      expect(preview.injector.get(CommunityMarkdownComponent).format()).toBe('html');
+      expect(element.querySelector('table td')?.textContent).toBe('1');
+      expect(element.querySelector('script')).toBeNull();
+    });
+
+    it('edits an HTML answer in HTML and sends the format with the body', () => {
+      const answer = {
+        ...mockPost.answers[0],
+        contentMarkdown: '<p>hola</p>',
+        contentFormat: 'HTML' as const,
+      };
+      communityService.updateAnswer.mockReturnValue(
+        of({ ...answer, contentMarkdown: '<p>chau</p>' }),
+      );
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      expect(component.editAnswerFormat()).toBe('HTML');
+      expect(formatButtons('.inline-edit-form')[1].getAttribute('aria-pressed')).toBe('true');
+
+      editorIn('.inline-edit-form').value.set('<p>chau</p>');
+      component.editAnswerReason.set('Corrección');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: '<p>chau</p>',
+        contentFormat: 'HTML',
+        reason: 'Corrección',
+      });
+    });
+
+    it('previews a new answer through app-community-markdown at the level of a published answer', () => {
+      const composer = editorIn('.your-answer-section');
+      composer.value.set('# Pasos\n\nUso `List<String>`');
+      composer.mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.your-answer-section'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const markdown = preview.injector.get(CommunityMarkdownComponent);
+      expect(markdown.source()).toBe('# Pasos\n\nUso `List<String>`');
+      expect(markdown.topHeadingLevel()).toBe(3);
+      expect((preview.nativeElement as HTMLElement).querySelector('h3')?.textContent).toBe('Pasos');
+    });
+
+    it('treats a draft typed in the editor as unsaved when leaving the thread', () => {
+      editorIn('.your-answer-section').value.set('Mi respuesta a medio escribir');
+
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it('loads an existing answer into the tabs editor with its limit, and keeps the reason as plain text', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      const editor = editorIn('.inline-edit-form');
+      expect(editor.variant()).toBe('tabs');
+      expect(editor.value()).toBe(answer.contentMarkdown);
+      expect(editor.maxLength()).toBe(30000);
+      expect(editor.showCount()).toBe(true);
+      expect(editor.required()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.inline-edit-form generic-textarea'),
+      ).not.toBeNull();
+    });
+
+    it('previews an answer being edited through app-community-markdown', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      editorIn('.inline-edit-form').mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.inline-edit-form'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const markdown = preview.injector.get(CommunityMarkdownComponent);
+      expect(markdown.source()).toBe(answer.contentMarkdown);
+      expect(markdown.topHeadingLevel()).toBe(3);
+    });
+
+    it('sends the Markdown the edit editor emits', () => {
+      const answer = mockPost.answers[0];
+      communityService.updateAnswer.mockReturnValue(
+        of({ ...answer, contentMarkdown: 'Respuesta **editada**' }),
+      );
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      editorIn('.inline-edit-form').value.set('Respuesta **editada**');
+      component.editAnswerReason.set('Corrección de formato');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: 'Respuesta **editada**',
+        contentFormat: 'MARKDOWN',
+        reason: 'Corrección de formato',
+      });
+    });
+
+    it('moves the focus to the edit editor when editing starts', () => {
+      const focus = vi.spyOn(GenericMarkdownEditor.prototype, 'focus');
+      component.startEditAnswer(mockPost.answers[0]);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(focus).toHaveBeenCalled();
+      focus.mockRestore();
+    });
+  });
+
   describe('HU-C2.6-T3: answer inline editing', () => {
     beforeEach(async () => {
       fixture.detectChanges();
@@ -1750,6 +2043,7 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Respuesta editada y clara',
+        contentFormat: 'MARKDOWN',
         reason: 'Corrección de estilo y claridad',
       });
       expect(component.editingAnswerId()).toBeNull();
@@ -1777,100 +2071,10 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Mi propia respuesta editada',
+        contentFormat: 'MARKDOWN',
       });
       expect(component.editingAnswerId()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
-    });
-
-    describe('waiting for the agent after an edit', () => {
-      const PENDING = 'community.agentNote.status.PENDING';
-      const agentNote = (triggerType: 'POST' | 'ANSWER', triggerId: string): AgentNote => ({
-        id: 'note-edit',
-        triggerType,
-        triggerId,
-        status: 'READY',
-        contentMarkdown: 'El caso base corta la recursión.',
-        createdAt: '2026-10-22T12:00:00Z',
-      });
-
-      function editAnswer(previous: string, next: string): void {
-        const answer = { ...mockPost.answers[0], contentMarkdown: previous };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(of({ ...answer, contentMarkdown: next }));
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set(next);
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-      }
-
-      function readsNotesAgain(): boolean {
-        communityService.getPostThread.mockClear();
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-        component.refreshAgentNotes();
-        return communityService.getPostThread.mock.calls.length > 0;
-      }
-
-      it('waits for the note of the answer when an edit adds @agente', () => {
-        editAnswer('Respuesta sin mención', 'Respuesta ahora con @agente');
-
-        expect(component.agentAnnouncement()).toBe(PENDING);
-        communityService.getPostThread.mockReturnValue(
-          of({ ...mockPost, agentNotes: [agentNote('ANSWER', 'answer-1')] }),
-        );
-        component.refreshAgentNotes();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('does not wait when the answer already had the mention', () => {
-        editAnswer('Ya con @agente', 'Sigue con @agente y más texto');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the edited answer has no mention', () => {
-        editAnswer('Respuesta sin mención', 'Otra respuesta sin mención');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the mention added is inside code', () => {
-        editAnswer('Respuesta sin mención', 'Escribí `@agente` para llamarlo');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait on a challenge resolution', () => {
-        component.post.set({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
-        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(
-          of({ ...answer, contentMarkdown: 'Ahora con @agente' }),
-        );
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set('Ahora con @agente');
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-
-        expect(communityService.updateAnswer).toHaveBeenCalled();
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the answer edit fails', () => {
-        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(throwError(() => new Error('boom')));
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set('Ahora con @agente');
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
     });
 
     it('handles server errors when editing answer', () => {
@@ -2024,319 +2228,10 @@ describe('ThreadPageComponent', () => {
       expect(host.querySelectorAll('app-agent-note.answer-agent-note').length).toBe(1);
     });
 
-    it('reads the notes again while one is pending and stops once it is ready', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+    it('offers no button to mention the agent', async () => {
+      const host = await load({ ...mockPost, agentNotes: [] });
 
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      expect(component.agentNotes()[0].status).toBe('READY');
-      expect(component.answers().length).toBe(1);
-
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not read again when nothing was asked to the agent', async () => {
-      await load(mockPost);
-      communityService.getPostThread.mockClear();
-
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).not.toHaveBeenCalled();
-    });
-
-    it('starts waiting for the agent after an answer that mentions it', async () => {
-      await load(mockPost);
-      communityService.createAnswer.mockReturnValue(
-        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
-      );
-      component.insertAgentMention();
-      expect(component.answerText()).toBe('@agente ');
-      component.answerText.set('¿y el caso base? @agente');
-      component.onSubmitAnswer();
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(
-        of({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] }),
-      );
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps reading when the note of a just-posted mention does not exist yet', async () => {
-      await load(mockPost);
-      communityService.createAnswer.mockReturnValue(
-        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
-      );
-      component.answerText.set('¿y el caso base? @agente');
-      component.onSubmitAnswer();
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-
-      communityService.getPostThread.mockReturnValue(
-        of({
-          ...mockPost,
-          agentNotes: [note({ id: 'note-9', triggerType: 'ANSWER', triggerId: 'answer-2' })],
-        }),
-      );
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
-      expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-    });
-
-    it('keeps the agent out when the teacher turned it off', async () => {
-      agentAvailable.set(false);
-      const host = await load(mockPost);
-
-      expect(component.canMentionAgent()).toBe(false);
-      expect(host.querySelector('.agent-hint')).toBeNull();
-    });
-
-    it('keeps the agent out of a challenge resolution', async () => {
-      const host = await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
-
-      expect(component.canMentionAgent()).toBe(false);
-      expect(host.querySelector('.agent-hint')).toBeNull();
-    });
-
-    it('announces in one live region that the agent is writing and then that it answered', async () => {
-      const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      const region = (): string =>
-        host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim() ?? '';
-      expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-      fixture.detectChanges();
-      expect(region()).toBe('community.agentNote.status.PENDING');
-
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-      component.refreshAgentNotes();
-      fixture.detectChanges();
-
-      expect(region()).toBe('community.agentNote.announce.ready');
-    });
-
-    it('announces why the agent did not answer, and a status it does not know as a failure', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockReturnValue(
-        of({ ...mockPost, agentNotes: [note({ status: 'GONE' as AgentNote['status'] })] }),
-      );
-
-      component.refreshAgentNotes();
-
-      expect(component.agentAnnouncement()).toBe('community.agentNote.status.FAILED');
-    });
-
-    it('stops reading after the checks run out, even if the note is still pending', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockClear();
-
-      for (let check = 0; check < AGENT_MAX_CHECKS + 3; check++) {
-        component.refreshAgentNotes();
-      }
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(AGENT_MAX_CHECKS);
-    });
-
-    describe('when the checks run out', () => {
-      const timeoutOf = (host: HTMLElement): HTMLElement | null =>
-        host.querySelector('app-agent-note .agent-note-timeout');
-
-      async function runOutOfChecks(): Promise<HTMLElement> {
-        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
-          component.refreshAgentNotes();
-        }
-        fixture.detectChanges();
-        return host;
-      }
-
-      it('says on the note and in the live region that the agent is taking longer', async () => {
-        const host = await runOutOfChecks();
-
-        expect(timeoutOf(host)?.textContent).toContain('community.agentNote.timeout.message');
-        expect(host.querySelector('app-agent-note generic-spinner')).toBeNull();
-        expect(host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim()).toBe(
-          'community.agentNote.timeout.message',
-        );
-      });
-
-      it('says so too when the last read fails with the note still pending', async () => {
-        await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        vi.spyOn(TestBed.inject(LoggerService), 'warn').mockImplementation(() => undefined);
-        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
-          component.refreshAgentNotes();
-        }
-        communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
-
-        component.refreshAgentNotes();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
-      });
-
-      it('waits again from the note without reloading the page', async () => {
-        const host = await runOutOfChecks();
-        communityService.getPostThread.mockClear();
-
-        timeoutOf(host)?.querySelector<HTMLElement>('generic-button button')?.click();
-        fixture.detectChanges();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-        expect(component.isLoading()).toBe(false);
-        expect(timeoutOf(host)).toBeNull();
-        expect(host.querySelector('app-agent-note generic-spinner')).not.toBeNull();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('does not say it is late when the note arrives on the last read', async () => {
-        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
-          component.refreshAgentNotes();
-        }
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-
-        component.refreshAgentNotes();
-        fixture.detectChanges();
-
-        expect(timeoutOf(host)).toBeNull();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-    });
-
-    describe('a comment that mentions the agent', () => {
-      const comment = (id: string, answerId: string | null = null): PostComment => ({
-        id,
-        postId: 'post-1',
-        answerId,
-        authorUserId: 'user-author',
-        author: { userId: 'user-author', displayName: 'Ada Lovelace', avatarUrl: null },
-        contentText: '@agente ¿y el caso base?',
-        isHidden: false,
-        isDeleted: false,
-        createdAt: '2026-10-22T10:00:00Z',
-      });
-
-      it('waits for the note of a comment on the question until it exists', async () => {
-        await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
-        component.submitComment('post', '@agente ¿y el caso base?');
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-        communityService.getPostThread.mockClear();
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-        component.refreshAgentNotes();
-        component.refreshAgentNotes();
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-
-        communityService.getPostThread.mockReturnValue(
-          of({
-            ...mockPost,
-            agentNotes: [note({ id: 'note-9', triggerType: 'COMMENT', triggerId: 'comment-9' })],
-          }),
-        );
-        component.refreshAgentNotes();
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('says the agent is late, and offers to keep waiting, when its note never appeared', async () => {
-        const host = await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
-        component.submitComment('post', '@agente ¿y el caso base?');
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
-          component.refreshAgentNotes();
-        }
-        fixture.detectChanges();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
-        const keepWaiting = host.querySelector<HTMLElement>(
-          'generic-callout button[genericButton]',
-        );
-        expect(keepWaiting).not.toBeNull();
-
-        communityService.getPostThread.mockClear();
-        keepWaiting?.click();
-        fixture.detectChanges();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-        expect(host.querySelector('generic-callout button[genericButton]')).toBeNull();
-        component.refreshAgentNotes();
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      });
-
-      it('waits for the note of a comment on an answer', async () => {
-        await load(mockPost);
-        communityService.commentAnswer.mockReturnValue(of(comment('comment-10', 'answer-1')));
-        component.submitComment('answer-1', 'Le pregunto al @agente');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      });
-
-      it('does not wait after a comment without the mention', async () => {
-        await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-11')));
-        component.submitComment('post', 'Gracias, ya entendí');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-      });
-
-      it('does not wait after a comment in a challenge resolution', async () => {
-        await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION', comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-12')));
-        component.submitComment('post', '@agente ¿está bien?');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-      });
-    });
-
-    it('logs a failed read and keeps trying on the next one', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      const warn = vi
-        .spyOn(TestBed.inject(LoggerService), 'warn')
-        .mockImplementation(() => undefined);
-      communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(warn).toHaveBeenCalledTimes(2);
-      expect(component.agentNotes()[0].status).toBe('PENDING');
-    });
-
-    it('adds the mention after the text with one space', async () => {
-      await load(mockPost);
-      component.answerText.set('Pregunto');
-
-      component.insertAgentMention();
-
-      expect(component.answerText()).toBe('Pregunto @agente ');
+      expect(host.textContent).not.toContain('Mencionar al agente');
     });
   });
 
@@ -3033,7 +2928,8 @@ describe('ThreadPageComponent', () => {
       component.submitComment('post', 'Nuevo');
 
       expect(communityService.commentPost).toHaveBeenCalledWith('post-1', 'Nuevo');
-      expect(component.post()?.comments.at(-1)).toEqual(created);
+      // Sent as Markdown: the comment is added as Markdown if the response does not say so
+      expect(component.post()?.comments.at(-1)).toEqual({ ...created, contentFormat: 'MARKDOWN' });
       expect(component.commentComposerTarget()).toBeNull();
       expect(component.isCommenting()).toBe(false);
       expect(toastService.success).toHaveBeenCalledWith('Comentario publicado.');
@@ -3048,7 +2944,10 @@ describe('ThreadPageComponent', () => {
       component.submitComment('answer-1', 'Gracias');
 
       expect(communityService.commentAnswer).toHaveBeenCalledWith('answer-1', 'Gracias');
-      expect(component.answers()[0].comments?.at(-1)).toEqual(created);
+      expect(component.answers()[0].comments?.at(-1)).toEqual({
+        ...created,
+        contentFormat: 'MARKDOWN',
+      });
       expect(component.answerCommentCount(component.answers()[0])).toBe(2);
     });
 
@@ -3362,12 +3261,12 @@ describe('ThreadPageComponent', () => {
       expect(reportButtons()).toHaveLength(0);
     });
 
-    it('keeps the report action next to the answer actions menu', async () => {
+    it('keeps the report action next to the answer actions menu in the answer header', async () => {
       store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
       await render();
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector(
-        '#answer-answer-1 .answer-actions-bar',
+        '#answer-answer-1 .answer-header-actions',
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
@@ -4182,6 +4081,394 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       expect(block()?.title()).toBe('Grafos: BFS');
+    });
+  });
+
+  describe('leaving after the person confirmed (the router may ask more than once)', () => {
+    const router = (): Router => TestBed.inject(Router);
+    const emit = (event: unknown): void => (router().events as Subject<unknown>).next(event);
+    const modalOpen = (): boolean =>
+      (fixture.nativeElement as HTMLElement).querySelector('[role=alertdialog]') !== null;
+    const confirmLeaving = (): void => {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('button'),
+      ).find(
+        b =>
+          b.textContent?.includes('leaveConfirm.confirm') ||
+          b.textContent?.includes('Salir sin guardar'),
+      );
+      button!.click();
+    };
+
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Mi respuesta a medio escribir');
+      fixture.detectChanges();
+    });
+
+    it('answers true again at once once the person confirmed leaving', async () => {
+      const first = component.canLeave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(first).toBeInstanceOf(Promise);
+      confirmLeaving();
+      await expect(first).resolves.toBe(true);
+
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks again after the person decided to stay', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(false);
+      await expect(first).resolves.toBe(false);
+      fixture.detectChanges();
+
+      const again = component.canLeave();
+      fixture.detectChanges();
+
+      expect(again).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+      expect(modalOpen()).toBe(true);
+    });
+
+    it('keeps the approval across a redirect but forgets it when the navigation ends', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+
+      emit(new NavigationCancel(1, '/x', '', NavigationCancellationCode.Redirect));
+      expect(component.canLeave()).toBe(true);
+
+      emit(new NavigationEnd(2, '/x', '/x'));
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it.each([
+      [
+        'a cancelled navigation',
+        (): unknown => new NavigationCancel(1, '/x', '', NavigationCancellationCode.GuardRejected),
+      ],
+      ['a failed navigation', (): unknown => new NavigationError(1, '/x', new Error('boom'))],
+    ])('forgets the approval after %s', async (_label, build) => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+      expect(component.canLeave()).toBe(true);
+
+      emit(build());
+
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+  });
+
+  describe('answer actions in the header', () => {
+    const asProfessor = (): void =>
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+
+    const create = (post: PostDetail = mockPost): void => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+    };
+
+    const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
+      create(post);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const answerOf = (host: HTMLElement): Element => host.querySelector('#answer-answer-1')!;
+
+    it('puts the answer menu in the header and not in the footer', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+
+      expect(
+        answer.querySelector('.answer-header #answer-actions-dropdown-answer-1'),
+      ).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar generic-dropdown')).toBeNull();
+    });
+
+    it('puts the report button next to the menu in the header group', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+      const group = answer.querySelector('.answer-header .answer-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar app-community-report-button')).toBeNull();
+    });
+
+    it('leaves only the comment button and the accept action in the footer of an accepted answer', async () => {
+      const accepted: PostDetail = {
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isAccepted: true }],
+      };
+      const answer = answerOf(await render(accepted));
+      const footer = answer.querySelector('.answer-actions-bar')!;
+
+      expect(footer.querySelector('app-comment-button')).not.toBeNull();
+      expect(footer.querySelectorAll('.actions-right button')).toHaveLength(1);
+      expect(footer.querySelector('generic-dropdown')).toBeNull();
+      expect(footer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no menu when the answer has no menu items', async () => {
+      asProfessor();
+      create();
+      vi.spyOn(component, 'getAnswerMenuItems').mockReturnValue([]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const answer = answerOf(fixture.nativeElement as HTMLElement);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('.answer-header app-community-report-button')).not.toBeNull();
+    });
+
+    it('moves nothing to the header of an answer hidden from the viewer', async () => {
+      asProfessor();
+      const answer = answerOf(
+        await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown: null }],
+        }),
+      );
+
+      expect(answer.querySelector('.answer-header')).toBeNull();
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no header actions for a deleted answer', async () => {
+      asProfessor();
+      const host = await render({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isDeleted: true }],
+      });
+
+      expect(host.querySelector('#answer-answer-1')).toBeNull();
+      expect(host.querySelector('#answer-actions-dropdown-answer-1')).toBeNull();
+      expect(host.querySelector('.answer-header-actions')).toBeNull();
+    });
+
+    it('hides the menu and the report button while the answer is being edited', async () => {
+      asProfessor();
+      const host = await render();
+      expect(answerOf(host).querySelector('.answer-header generic-dropdown')).not.toBeNull();
+
+      component.startEditAnswer(mockPost.answers[0]);
+      fixture.detectChanges();
+
+      const answer = answerOf(host);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('keeps the group of the question header', async () => {
+      asProfessor();
+      const host = await render();
+      const group = host.querySelector('.thread-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('#post-actions-dropdown')).not.toBeNull();
+    });
+  });
+
+  describe('retry of a thread that failed to load', () => {
+    const failWith = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community/posts/post-1',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    const openFailing = async (error: unknown): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(throwError(() => error));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-error-container button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      );
+
+    it('offers no retry when the thread does not exist (404)', async () => {
+      const root = await openFailing(failWith(404));
+
+      expect(root.querySelector('.thread-error-container')?.textContent).toContain(
+        'No encontramos este hilo',
+      );
+      expect(retryButton(root)).toBeUndefined();
+    });
+
+    it.each([500, 503, 403])('keeps the retry for a %i and reloads the thread', async status => {
+      const root = await openFailing(failWith(status));
+      const loads = communityService.getPostThread.mock.calls.length;
+
+      expect(retryButton(root)).toBeDefined();
+      retryButton(root)!.click();
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('keeps the retry on a network error', async () => {
+      const root = await openFailing(new Error('Network error'));
+
+      expect(retryButton(root)).toBeDefined();
+    });
+  });
+
+  describe('actions menu of the comments', () => {
+    const comment = (id: string, authorUserId: string, answerId: string | null): PostComment => ({
+      id,
+      postId: 'post-1',
+      answerId,
+      authorUserId,
+      author: { userId: authorUserId, displayName: authorUserId, avatarUrl: null },
+      contentText: `Texto de ${id}`,
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-22T10:00:00Z',
+    });
+    const thread: PostDetail = {
+      ...mockPost,
+      comments: [
+        comment('post-mine', 'user-author', null),
+        comment('post-theirs', 'user-other', null),
+      ],
+      answers: [
+        {
+          ...mockPost.answers[0],
+          comments: [comment('answer-theirs', 'user-other', 'answer-1')],
+        },
+      ],
+    };
+
+    const load = async (): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(thread));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const threads = (): CommentThreadComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(CommentThreadComponent))
+        .map(el => el.componentInstance as CommentThreadComponent);
+    const menuOf = (host: HTMLElement, commentId: string): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>(`#comment-${commentId} generic-dropdown button`);
+
+    it('gives the comments of the question and of an answer their menu', async () => {
+      const host = await load();
+
+      expect(menuOf(host, 'post-mine')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')).not.toBeNull();
+      expect(menuOf(host, 'answer-theirs')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')?.getAttribute('aria-label')).toBe(
+        'community.thread.comments.actionsLabel',
+      );
+      expect(host.querySelector('.comment-delete')).toBeNull();
+    });
+
+    it('tells both comment blocks which cohort they report in', async () => {
+      await load();
+
+      expect(threads().map(block => block.cohortId())).toEqual(['c-100', 'c-100']);
+    });
+
+    it('keeps the report buttons of the question and the answers as they were', async () => {
+      await load();
+
+      const visible = fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent)
+        .filter(button => !button.hideTrigger());
+
+      expect(visible.map(button => [button.targetType(), button.targetId()])).toEqual([
+        ['ANSWER', 'answer-1'],
+      ]);
+    });
+
+    it('still opens the delete confirmation from the menu of an own comment', async () => {
+      const host = await load();
+      menuOf(host, 'post-mine')?.click();
+      fixture.detectChanges();
+
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      fixture.detectChanges();
+
+      expect(component.confirmingCommentId()).toBe('post-mine');
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolution badge in the header', () => {
+    const load = async (post: PostDetail): Promise<void> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const badgeTexts = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.badges-row generic-badge'),
+      ).map(badge => badge.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    const resolution = (overrides: Partial<PostDetail> = {}): PostDetail => ({
+      ...mockPost,
+      postType: 'CHALLENGE_RESOLUTION',
+      isFeatured: false,
+      ...overrides,
+    });
+
+    it.each(['OPEN', 'ANSWERED', 'SOLVED'] as const)(
+      'shows «Resolución» and no status badge for a %s resolution',
+      async status => {
+        await load(resolution({ status }));
+
+        expect(badgeTexts()).toEqual(['community.feed.card.resolution']);
+      },
+    );
+
+    it.each([
+      ['CLOSED', 'community.thread.status.CLOSED'],
+      ['LOCKED', 'Cerrada'],
+      ['DUPLICATE', 'Duplicada'],
+      ['HIDDEN', 'community.thread.status.HIDDEN'],
+    ] as const)('keeps the moderation status %s next to «Resolución»', async (status, label) => {
+      await load(resolution({ status }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', label]);
+    });
+
+    it('keeps the validated badge of a validated resolution', async () => {
+      await load(resolution({ isTeacherValidated: true }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', 'Validada por el docente']);
+    });
+
+    it('leaves the header of a question as it was', async () => {
+      await load({ ...mockPost, isFeatured: true, isTeacherValidated: true, status: 'OPEN' });
+
+      expect(badgeTexts()).toEqual(['Abierta', 'Destacada', 'Validada por el docente']);
     });
   });
 });

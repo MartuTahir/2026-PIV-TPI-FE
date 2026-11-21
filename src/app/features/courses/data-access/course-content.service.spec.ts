@@ -1,9 +1,10 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError, toArray } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseContent, CourseContentCreated } from './course-content.models';
@@ -49,6 +50,8 @@ class HttpGenericServiceStub {
   });
   confirmResponse: Observable<CourseContent> = of(content({ status: 'READY' }));
   deleteResponse: Observable<void> = of(undefined);
+  /** Answer of a GET by endpoint; without one, the read link of a file. */
+  getResponse: ((endpoint: string) => Observable<unknown> | undefined) | undefined;
 
   resource<T>(
     urlFn: () => string | HttpResourceRequest | undefined,
@@ -60,6 +63,8 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.gets.push(endpoint);
     this.getOptions.push(options);
+    const answer = this.getResponse?.(endpoint);
+    if (answer) return answer as Observable<T>;
     return of({ url: 'https://s3.example.com/read', expiresAt: '2026-01-01T00:30:00Z' } as T);
   }
 
@@ -89,6 +94,18 @@ async function failureOf(source: Observable<unknown>): Promise<unknown> {
     return error;
   }
   return undefined;
+}
+
+function apiError(status: number): ApiError {
+  const problem = {
+    type: 'about:blank',
+    title: '',
+    status,
+    detail: '',
+    instance: '',
+    requestId: '',
+  };
+  return new ApiError(problem, null);
 }
 
 function urlOf(request: string | HttpResourceRequest | undefined): string | undefined {
@@ -189,6 +206,77 @@ describe('CourseContentService', () => {
       );
 
       expect(http.resourceRequest).toBeUndefined();
+    });
+  });
+
+  describe('readContentsBySection', () => {
+    const cohortUrl = '/course/course-cohorts/c1/contents';
+    const inSection = (id: string, courseSectionId: string | null): CourseContent =>
+      content({ id, courseSectionId, status: 'READY' });
+
+    it('reads one section per request for a student', async () => {
+      http.getResponse = (endpoint): Observable<unknown> =>
+        of(endpoint.endsWith('=s1') ? [inSection('a', 's1')] : [inSection('b', 's2')]);
+
+      const result = await firstValueFrom(service.readContentsBySection('c1', ['s1', 's2']));
+
+      expect(http.gets).toEqual([
+        `${cohortUrl}?course_section_id=s1`,
+        `${cohortUrl}?course_section_id=s2`,
+      ]);
+      expect(result).toEqual({ s1: [inSection('a', 's1')], s2: [inSection('b', 's2')] });
+    });
+
+    it('reads every section in a single request for the teaching staff', async () => {
+      http.getResponse = (): Observable<unknown> =>
+        of([
+          inSection('own', null),
+          inSection('a', 's1'),
+          inSection('b', 's2'),
+          inSection('c', 's1'),
+          inSection('other', 'not-asked'),
+        ]);
+
+      const result = await firstValueFrom(
+        service.readContentsBySection('c1', ['s1', 's2', 's3'], true),
+      );
+
+      expect(http.gets).toEqual([`${cohortUrl}?all_sections=true`]);
+      expect(http.getOptions[0]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(result).toEqual({
+        s1: [inSection('a', 's1'), inSection('c', 's1')],
+        s2: [inSection('b', 's2')],
+        s3: [],
+      });
+    });
+
+    it('falls back to one request per section when the single one is refused', async () => {
+      const refused = apiError(403);
+      http.getResponse = (endpoint): Observable<unknown> =>
+        endpoint.endsWith('all_sections=true')
+          ? throwError(() => refused)
+          : of([inSection('a', 's1')]);
+
+      const result = await firstValueFrom(service.readContentsBySection('c1', ['s1'], true));
+
+      expect(http.gets).toEqual([
+        `${cohortUrl}?all_sections=true`,
+        `${cohortUrl}?course_section_id=s1`,
+      ]);
+      expect(result).toEqual({ s1: [inSection('a', 's1')] });
+    });
+
+    it('fails without retrying section by section when Courses is down', async () => {
+      const down = apiError(503);
+      http.getResponse = (): Observable<unknown> => throwError(() => down);
+
+      expect(await failureOf(service.readContentsBySection('c1', ['s1', 's2'], true))).toBe(down);
+      expect(http.gets).toEqual([`${cohortUrl}?all_sections=true`]);
+    });
+
+    it('asks for nothing without sections', async () => {
+      expect(await firstValueFrom(service.readContentsBySection('c1', [], true))).toEqual({});
+      expect(http.gets).toEqual([]);
     });
   });
 
@@ -346,6 +434,76 @@ describe('CourseContentService', () => {
 
       expect(error).toBeInstanceOf(Error);
       expect(fetchCalls.length).toBe(0);
+    });
+  });
+
+  describe('replacing a content with a new version (same id)', () => {
+    it('replaces a file in three steps and reports each one', async () => {
+      const file = new File(['v2'], 'apunte-v2.pdf');
+      http.confirmResponse = of(content({ status: 'READY', fileName: 'apunte-v2.pdf' }));
+
+      const events = await firstValueFrom(
+        service.replaceFileWithProgress('k1', file, 'Apunte').pipe(toArray()),
+      );
+
+      expect(events.map(event => event.stage)).toEqual([
+        'preparing',
+        'uploading',
+        'confirming',
+        'done',
+      ]);
+      expect(http.posts[0].endpoint).toBe('/course/course-contents/k1/replace');
+      expect(http.posts[0].body).toEqual({
+        fileName: 'apunte-v2.pdf',
+        contentType: 'application/pdf',
+        size: file.size,
+        title: 'Apunte',
+      });
+      expect(http.posts[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(fetchCalls[0].init.method).toBe('PUT');
+      expect(fetchCalls[0].init.body).toBe(file);
+      expect(http.posts[1].endpoint).toBe('/course/course-contents/k1/confirm');
+      const last = events[events.length - 1];
+      expect(last.stage === 'done' && last.content.fileName).toBe('apunte-v2.pdf');
+    });
+
+    it('emits only the confirmed content through replaceFile, keeping the title when omitted', async () => {
+      const result = await firstValueFrom(service.replaceFile('k1', new File(['x'], 'a.pdf')));
+
+      expect('title' in (http.posts[0].body as object)).toBe(false);
+      expect(result.status).toBe('READY');
+    });
+
+    it('neither confirms nor deletes anything when the upload fails: the old version stays', async () => {
+      fetchResponse = { ok: false, status: 403 };
+
+      const error = await failureOf(service.replaceFile('k1', new File(['x'], 'a.pdf')));
+
+      expect((error as Error).message).toContain('403');
+      expect(http.posts.some(post => post.endpoint.endsWith('/confirm'))).toBe(false);
+      expect(http.deletes).toEqual([]);
+    });
+
+    it('does not call the backend for a replacement file whose type is not accepted', async () => {
+      const error = await failureOf(service.replaceFile('k1', new File(['x'], 'virus.exe')));
+
+      expect(error).toBeInstanceOf(Error);
+      expect(http.posts.length).toBe(0);
+    });
+
+    it('replaces a link or a video at once, without the storage or a confirmation', async () => {
+      http.createResponse = of({
+        content: content({ type: 'LINK', externalUrl: 'https://example.com/v2', status: 'READY' }),
+        upload: null,
+      });
+
+      const result = await firstValueFrom(service.replaceExternal('k1', 'https://example.com/v2'));
+
+      expect(http.posts.length).toBe(1);
+      expect(http.posts[0].endpoint).toBe('/course/course-contents/k1/replace');
+      expect(http.posts[0].body).toEqual({ externalUrl: 'https://example.com/v2' });
+      expect(fetchCalls.length).toBe(0);
+      expect(result.externalUrl).toBe('https://example.com/v2');
     });
   });
 

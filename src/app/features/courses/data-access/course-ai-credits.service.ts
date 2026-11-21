@@ -1,29 +1,49 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject, resource, untracked, type ResourceRef } from '@angular/core';
 
-import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
+import { firstValueFrom, fromEvent, map, takeUntil } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type {
+  StudentCreditHistory,
+  StudentCreditMovement,
+  StudentCreditSummary,
+} from '../../../shared/ai-credits/data-access/ai-credit.models';
 import type {
   CoursePool,
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
   CourseCreditHistoryQuery,
+  MyCreditHistoryQuery,
   ProfessorCreditSummary,
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
   ProfessorCreditHistory,
+  ProfessorCreditMovement,
 } from './course-ai-credit.models';
 
-/** Four read-only cohort endpoints. Never calls ADMIN or budget mutation APIs. */
+import {
+  CREDIT_HISTORY_PAGE_LIMIT,
+  createCreditHistory,
+  type CreditHistoryRead,
+  type CreditHistoryRequest,
+} from './course-credit-history';
+
 /**
  * Students per credit page: the contract maximum, so a course of about 150 students loads in two
  * reads and the pages can search, sort and paginate every student on the client.
  */
 const STUDENTS_PAGE_LIMIT = '100';
 
+/** The query of the full history of the signed-in student: the course and an optional range. */
+export type MyCreditFullHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
+
+/**
+ * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
+ * student's own balance and history. Never calls ADMIN or budget mutation APIs.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseAiCreditsService {
   private readonly http = inject(HttpGenericService);
@@ -41,6 +61,86 @@ export class CourseAiCreditsService {
         : undefined;
     });
   }
+  /**
+   * The signed-in student's own credits in a course (`GET /me/ai-consumption`). The identity comes
+   * from the session, so no student id is sent, and the answer has no USD.
+   */
+  myCreditsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<StudentCreditSummary | undefined> {
+    return this.http.resource<StudentCreditSummary>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: '/llm/me/ai-consumption',
+            params: { course_cohort_id: id },
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /**
+   * One page of the signed-in student's own history (`GET /me/ai-consumption/history`): postings or
+   * reservation states, by opaque cursor. Like the summary, it carries no student id and no USD.
+   */
+  myHistoryResource(
+    query: () => MyCreditHistoryQuery | undefined,
+  ): HttpResourceRef<StudentCreditHistory | undefined> {
+    return this.http.resource<StudentCreditHistory>(() => {
+      const q = query();
+      return q
+        ? {
+            url: '/llm/me/ai-consumption/history',
+            params: {
+              course_cohort_id: q.cohortId,
+              view: q.view,
+              limit: '20',
+              ...(q.from ? { from: q.from } : {}),
+              ...(q.to ? { to: q.to } : {}),
+              ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+            },
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /** The signed-in student's movement history, by opaque cursor. */
+  myFullHistoryResource(
+    query: () => MyCreditFullHistoryQuery | undefined,
+  ): CreditHistoryRead<StudentCreditMovement> {
+    return this.movementHistory<StudentCreditMovement, StudentCreditHistory>(() => {
+      const q = query();
+      return (
+        q && {
+          cohortId: q.cohortId,
+          url: '/llm/me/ai-consumption/history',
+          params: {
+            course_cohort_id: q.cohortId,
+            view: 'MOVEMENTS',
+            ...(q.from ? { from: q.from } : {}),
+            ...(q.to ? { to: q.to } : {}),
+          },
+        }
+      );
+    });
+  }
+
+  /** The movement history of one student, as seen by the teaching team. */
+  studentFullHistoryResource(
+    query: () => CourseCreditStudentQuery | undefined,
+  ): CreditHistoryRead<ProfessorCreditMovement> {
+    return this.movementHistory<ProfessorCreditMovement, ProfessorCreditHistory>(() => {
+      const q = query();
+      return (
+        q && {
+          cohortId: q.cohortId,
+          url: this.base(q.cohortId) + '/history',
+          params: { ...this.dates(q), view: 'MOVEMENTS', student_id: q.studentId },
+        }
+      );
+    });
+  }
+
   summaryResource(
     query: () => CourseCreditQuery | undefined,
   ): HttpResourceRef<ProfessorCreditSummary | undefined> {
@@ -152,6 +252,30 @@ export class CourseAiCreditsService {
       validate ? { parse: value => validate(value as T) } : undefined,
     );
   }
+  private movementHistory<
+    T extends { id: string },
+    H extends { courseCohortId: string; items: readonly T[]; nextCursor: string | null },
+  >(request: () => CreditHistoryRequest | undefined): CreditHistoryRead<T> {
+    return createCreditHistory(request, (query, cursor) =>
+      this.http
+        .get<H>(query.url, {
+          params: {
+            ...query.params,
+            limit: String(CREDIT_HISTORY_PAGE_LIMIT),
+            ...(cursor === undefined ? {} : { cursor }),
+          },
+          context: this.quiet(),
+        })
+        .pipe(
+          map(page => {
+            if (page.courseCohortId !== query.cohortId)
+              throw new Error('Unexpected cohort in credit history');
+            return page;
+          }),
+        ),
+    );
+  }
+
   private dates(q: CourseCreditScope): Record<string, string> {
     return { ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
   }

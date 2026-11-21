@@ -1,19 +1,19 @@
-import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 
 /**
- * Checkbox menu of the cohort groups a student belongs to, opened from the participants table.
- * The table owns the open state and the fixed position; this only draws the options.
+ * Groups of a student in an edited row of the participants table: a `GenericPopover` whose trigger
+ * sums up the current groups and whose panel lists every cohort group as a `GenericCheckbox`.
+ * Each box applies at once; the page saves the change and the boxes follow its result.
  */
 @Component({
   selector: 'app-participant-groups-menu',
   standalone: true,
-  imports: [NgStyle, GenericButtonStyle, TPipe],
+  imports: [GenericCheckbox, GenericIcon, GenericPopover, TPipe],
   templateUrl: './participant-groups-menu.component.html',
   styleUrl: './participant-groups-menu.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,11 +23,14 @@ export class ParticipantGroupsMenuComponent {
   readonly groups = input.required<readonly CohortGroup[]>();
   /** Groups the student is in now. */
   readonly memberOf = input.required<readonly CohortGroup[]>();
-  /** Fixed position computed by the table from the trigger. */
-  readonly menuStyle = input<Record<string, string>>({});
+  /** Display name of the student, for the accessible name of the trigger. */
+  readonly participantName = input<string>('');
 
   /** A group was checked or unchecked. */
   readonly groupToggle = output<CohortGroup>();
+
+  /** Whether the panel is open. */
+  readonly open = signal(false);
 
   /** Legacy rows only carry the group name, so it matches by id or by name. */
   protected isMember(group: CohortGroup): boolean {

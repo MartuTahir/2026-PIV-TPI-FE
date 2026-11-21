@@ -17,7 +17,7 @@ function unit(
 }
 
 describe('unitRouteStopsOf', () => {
-  it('keeps the order the course list edits and marks the ends', () => {
+  it('keeps the order the course list edits, only to sort, and marks the ends', () => {
     const stops = unitRouteStopsOf([
       unit({ id: 'a', position: 1 }),
       unit({ id: 'b', position: 2, state: 'locked' }),
@@ -30,6 +30,30 @@ describe('unitRouteStopsOf', () => {
     expect(stops[2].isStart).toBe(false);
     expect(stops[2].isGoal).toBe(true);
     expect(stops[1].state).toBe('locked');
+  });
+
+  it('numbers the stops by their place, so a gap in the stored order leaves no gap on the route', () => {
+    const stops = unitRouteStopsOf([
+      unit({ id: 'a', position: 2 }),
+      unit({ id: 'b', position: 3 }),
+      unit({ id: 'c', position: 4 }),
+    ]);
+
+    expect(stops.map(stop => stop.order)).toEqual([1, 2, 3]);
+  });
+
+  it('renumbers the stops when a unit goes away', () => {
+    const all = [
+      unit({ id: 'a', position: 1 }),
+      unit({ id: 'b', position: 2 }),
+      unit({ id: 'c', position: 3 }),
+    ];
+    const without = unitRouteStopsOf(all.filter(candidate => candidate.id !== 'a'));
+
+    expect(without.map(stop => [stop.id, stop.order])).toEqual([
+      ['b', 1],
+      ['c', 2],
+    ]);
   });
 
   it('returns no stops for a course without units', () => {

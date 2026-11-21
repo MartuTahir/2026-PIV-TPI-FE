@@ -1,4 +1,4 @@
-import { GradeChange } from './code-review.models';
+import { GradeAdjustment, GradeAdjustments, GradeChange } from './code-review.models';
 
 /** The back accepts up to 2000 Unicode characters in the reason. */
 export const REASON_MAX_LENGTH = 2000;
@@ -15,7 +15,7 @@ export function parseQuality(text: string): number | null {
 }
 
 export type QualityProblem = 'required' | 'invalid';
-export type ReasonProblem = 'required' | 'tooLong';
+export type ReasonProblem = 'tooLong';
 
 /** What the grade section says about what was typed in it. */
 export interface GradeDraft {
@@ -28,8 +28,9 @@ export interface GradeDraft {
 
 /**
  * Reads the optional grade section. Both fields empty is "no adjustment"; once one has text, the
- * grade must be valid and the reason is required, because every confirmed grade is audited. The
- * waiver of the minimums travels with the grade only when the teacher checked it.
+ * grade must be valid. The reason is optional, also with the waiver: an empty one travels as `''`
+ * and the back stores its standard text instead. The waiver of the minimums travels with the grade
+ * only when the teacher checked it.
  */
 export function readGradeDraft(
   qualityText: string,
@@ -45,10 +46,22 @@ export function readGradeDraft(
   const qualityProblem: QualityProblem | null =
     quality === '' ? 'required' : parsed === null ? 'invalid' : null;
   const reasonProblem: ReasonProblem | null =
-    reason === '' ? 'required' : [...reason].length > REASON_MAX_LENGTH ? 'tooLong' : null;
+    [...reason].length > REASON_MAX_LENGTH ? 'tooLong' : null;
   const change: GradeChange | null =
     parsed !== null && reasonProblem === null
       ? { quality: parsed, reason, ...(minimumsWaived ? { minimumsWaived: true as const } : {}) }
       : null;
   return { touched: true, change, qualityProblem, reasonProblem };
+}
+
+/**
+ * The automatic 0 of the integrity sanction when it is the grade in force: the newest revision was
+ * appended by the platform (origin INTEGRITY) because the capture of the attempt was proven disabled.
+ * Null otherwise, including after a professor corrected it.
+ */
+export function integritySanction(
+  info: GradeAdjustments | null | undefined,
+): GradeAdjustment | null {
+  const latest = info?.adjustments[0];
+  return latest?.origin === 'INTEGRITY' ? latest : null;
 }

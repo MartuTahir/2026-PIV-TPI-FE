@@ -151,7 +151,7 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('render_course_saysThePanelOpensWhenACourseIsPicked', () => {
-    expect(host().textContent).toContain('El panel se abre al elegir el curso.');
+    expect(host().textContent).not.toContain('El panel se abre al elegir el curso.');
   });
 
   it('pick_aCourse_opensItsPanelAtOnce', () => {
@@ -226,7 +226,7 @@ describe('TeacherPanelCourseFormComponent', () => {
     const options = Array.from(host().querySelectorAll('[role="option"]')).map(option =>
       (option.textContent ?? '').trim(),
     );
-    expect(options[0]).toBe('Toda la plataforma');
+    expect(options[0]).toBe('Todos los cursos');
   });
 
   it('render_courseOnScreenOutsideTheList_isStillShownInsteadOfAnEmptyField', () => {

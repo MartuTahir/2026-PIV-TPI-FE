@@ -74,7 +74,13 @@ describe('ParticipantRowActionsComponent', () => {
 
     expect(component.items()).toEqual([]);
     expect(element.querySelector('generic-dropdown')).toBeNull();
-    expect(element.querySelector('.no-actions-indicator')?.textContent?.trim()).toBe('—');
+    const indicator = element.querySelector('.no-actions-indicator');
+    expect(indicator?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('—');
+    // The reason is read, not hidden in a native title.
+    expect(indicator?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe(
+      'Participante dado de baja',
+    );
+    expect(indicator?.hasAttribute('title')).toBe(false);
   });
 
   it('emits the output that matches the picked item', () => {

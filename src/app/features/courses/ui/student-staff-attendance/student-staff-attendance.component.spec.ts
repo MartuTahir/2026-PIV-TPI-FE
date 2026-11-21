@@ -99,9 +99,9 @@ describe('StudentStaffAttendanceComponent', () => {
     const root = render('ready', [mark({ tags: [late] })]);
 
     expect(marks(root)[0].getAttribute('role')).toBe('img');
-    // The day is written the way the active locale writes it (8/10 or 08/10).
+    // The day is written with the date pattern of the system settings (dd/MM/yyyy).
     expect(marks(root)[0].getAttribute('aria-label')).toMatch(
-      /^Estado del alumno en la clase del 0?8\/10: Presente, Tarde$/,
+      /^Estado del alumno en la clase del 08\/10\/2026: Presente, Tarde$/,
     );
   });
 
@@ -112,10 +112,10 @@ describe('StudentStaffAttendanceComponent', () => {
     ]);
     const text = root.textContent ?? '';
 
-    expect(text).toMatch(/0?1\/10 · Teoría/);
+    expect(text).toMatch(/01\/10\/2026 · Teoría/);
     // A QR class labelled just "QR" says it once, in the type column.
-    expect(text).toMatch(/0?8\/10/);
-    expect(text).not.toMatch(/0?8\/10 · QR/);
+    expect(text).toMatch(/08\/10\/2026/);
+    expect(text).not.toMatch(/08\/10\/2026 · QR/);
     expect(text).toContain('Manual');
   });
 
@@ -125,28 +125,28 @@ describe('StudentStaffAttendanceComponent', () => {
     expect(root.textContent).toContain('Llegó 20 minutos tarde');
   });
 
-  it('pages a long course ten classes at a time', () => {
-    const many = Array.from({ length: 12 }, (_, index) =>
+  it('pages a long course twenty classes at a time', () => {
+    const many = Array.from({ length: 24 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
     );
     const root = render('ready', many);
 
-    expect(marks(root).length).toBe(10);
+    expect(marks(root).length).toBe(20);
     expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('goes back to the first page when the classes change', () => {
-    const many = Array.from({ length: 12 }, (_, index) =>
+    const many = Array.from({ length: 24 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
     );
     render('ready', many);
     fixture.componentInstance.page.set(1);
     fixture.detectChanges();
-    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(2);
+    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(4);
 
-    const root = render('ready', [...many.slice(0, 11)]);
+    const root = render('ready', [...many.slice(0, 21)]);
 
-    expect(marks(root).length).toBe(10);
+    expect(marks(root).length).toBe(20);
   });
 
   it('says the course has no classes yet when the list is empty', () => {

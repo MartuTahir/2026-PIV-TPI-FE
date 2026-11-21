@@ -18,13 +18,20 @@ const EVENT_TYPES: ReadonlySet<string> = new Set([
   'AUDIO_MESSAGE',
   'READ_STATE_UPDATED',
   'TYPING',
+  'SOUND_EFFECT',
 ]);
 
 /** A frame of the events topic this client understands. Unknown types are ignored. */
 export function isChannelEvent(value: unknown): value is ChannelEvent {
   if (!value || typeof value !== 'object') return false;
-  const type = (value as { eventType?: unknown }).eventType;
-  return typeof type === 'string' && EVENT_TYPES.has(type);
+  const candidate = value as { eventType?: unknown; soundId?: unknown; userId?: unknown };
+  if (typeof candidate.eventType !== 'string' || !EVENT_TYPES.has(candidate.eventType)) {
+    return false;
+  }
+  if (candidate.eventType === 'SOUND_EFFECT') {
+    return typeof candidate.soundId === 'string' && typeof candidate.userId === 'string';
+  }
+  return true;
 }
 
 /**

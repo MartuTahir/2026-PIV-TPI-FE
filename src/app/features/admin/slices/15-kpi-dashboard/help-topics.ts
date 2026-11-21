@@ -10,7 +10,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  */
 export const KPI_DASHBOARD_HELP_TOPICS: Readonly<
-  Record<'satisfactionKpis' | 'starDistribution', HelpTopic>
+  Record<'satisfactionKpis' | 'starDistribution' | 'npsDistribution', HelpTopic>
 > = {
   satisfactionKpis: {
     id: 'satisfactionKpis',
@@ -20,6 +20,7 @@ export const KPI_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.kpiDashboard.help.satisfactionKpis.step2',
       'admin.kpiDashboard.help.satisfactionKpis.step3',
     ],
+    staffKey: 'admin.kpiDashboard.help.satisfactionKpis.staff',
   },
   starDistribution: {
     id: 'starDistribution',
@@ -28,5 +29,15 @@ export const KPI_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.kpiDashboard.help.starDistribution.step1',
       'admin.kpiDashboard.help.starDistribution.step2',
     ],
+    staffKey: 'admin.kpiDashboard.help.starDistribution.staff',
+  },
+  npsDistribution: {
+    id: 'npsDistribution',
+    titleKey: 'admin.kpiDashboard.help.npsDistribution.title',
+    stepKeys: [
+      'admin.kpiDashboard.help.npsDistribution.step1',
+      'admin.kpiDashboard.help.npsDistribution.step2',
+    ],
+    staffKey: 'admin.kpiDashboard.help.npsDistribution.staff',
   },
 };

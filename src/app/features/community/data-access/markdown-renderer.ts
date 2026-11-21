@@ -1,6 +1,5 @@
-// marked and dompurify are not declared in package.json: they are the copies monaco-editor already
-// installs (marked@14.0.0, dompurify@3.4.8), so the feature adds no dependency. The team has agreed
-// to retain Monaco and reuse these transitives; changing this strategy requires team agreement.
+// marked and dompurify are direct dependencies in package.json (marked 18.x, dompurify 3.x).
+// This renderer is deprecated: see the note on `renderMarkdown`.
 import { Lexer, Marked, type Token, type Tokens } from 'marked';
 import DOMPurify, { type Config } from 'dompurify';
 
@@ -49,6 +48,13 @@ export interface MarkdownRenderOptions {
 export interface MarkdownLinkContext {
   readonly baseUrl: string;
   readonly newTabLabel: string;
+  /**
+   * Address a relative link is resolved against, when the text is not about this app: the README of
+   * a repository points at its own files, not at routes of the app. The link then gets the resolved
+   * address as its `href` and follows the external policy. Without it a relative link stays as
+   * written and belongs to the app.
+   */
+  readonly relativeBase?: string;
 }
 
 const DEFAULT_TOP_HEADING_LEVEL: MarkdownHeadingLevel = 2;
@@ -142,6 +148,22 @@ const SANITIZE_CONFIG: Config = {
   ALLOW_ARIA_ATTR: false,
 };
 
+/** UI kit class for visually hidden text; the kit ships it globally, so no local style is needed. */
+const NEW_TAB_NOTICE_CLASS = 'tpi-sr-only';
+
+/**
+ * Second-pass config: the only place `span` and `class` are allowed, because author markup was
+ * already sanitized with `SANITIZE_CONFIG` before the notice is added.
+ *
+ * INVARIANT: this config must only ever run in `applyLinkPolicy`, after the first pass. Never
+ * sanitize author HTML with it, or `class` (and so any kit class) becomes author-controlled.
+ */
+const LINK_POLICY_SANITIZE_CONFIG: Config = {
+  ...SANITIZE_CONFIG,
+  ALLOWED_TAGS: [...(SANITIZE_CONFIG.ALLOWED_TAGS ?? []), 'span'],
+  ALLOWED_ATTR: [...(SANITIZE_CONFIG.ALLOWED_ATTR ?? []), 'class'],
+};
+
 /** Own instance, so hooks or settings another library adds to the shared one never apply here. */
 const purifier = DOMPurify();
 
@@ -151,14 +173,19 @@ const isLink = (token: Token): token is Tokens.Link => token.type === 'link';
 
 /**
  * Turns a Markdown post into segments ready to show: sanitized HTML, and code blocks apart so the
- * view renders them with the UI kit. This is the only Markdown renderer of the feature (question
- * preview, thread and answers).
+ * view renders them with the UI kit.
  *
  * Only top-level code blocks become code segments. A code block inside a list item or a quote
  * stays in the HTML as `<pre><code>`, since a component cannot be placed inside HTML text.
  *
  * Bind the HTML with `[innerHTML]` as it comes. Angular sanitizes it again, which is the third
  * layer; never mark it as trusted with `bypassSecurityTrustHtml`.
+ *
+ * @deprecated Use `generic-markup-view` from `@2026-p4-fe/ui`, the single Markdown renderer of the
+ * platform (the community feature already does, through `CommunityMarkdownComponent`). It is kept
+ * only for its remaining importers in the courses feature, `content-preview.component.ts` and
+ * `section-markdown.component.ts`, which render course content that the kit's `html` format does
+ * not cover yet (styles and images of rich HTML). Do not import it from new code.
  * @param source the Markdown the backend stores, possibly empty
  * @param options how headings and link navigation fit the page
  * @returns the segments in reading order; none when there is nothing to show
@@ -310,7 +337,7 @@ function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
     if (!href) continue;
     let destination: URL;
     try {
-      destination = new URL(href, context.baseUrl);
+      destination = new URL(href, context.relativeBase ?? context.baseUrl);
     } catch {
       // Leave malformed destinations unchanged; never give them a new browsing context.
       continue;
@@ -318,11 +345,16 @@ function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
     if (!['http:', 'https:'].includes(destination.protocol) || destination.origin === origin) {
       continue;
     }
+    if (context.relativeBase && !URL.canParse(href)) link.setAttribute('href', destination.href);
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer');
-    link.append(doc.createTextNode(` ${context.newTabLabel}`));
+    // Announced to assistive tech only: sighted users see just the link text.
+    const notice = doc.createElement('span');
+    notice.className = NEW_TAB_NOTICE_CLASS;
+    notice.textContent = ` ${context.newTabLabel}`;
+    link.append(notice);
   }
-  return purifier.sanitize(doc.body.innerHTML, SANITIZE_CONFIG);
+  return purifier.sanitize(doc.body.innerHTML, LINK_POLICY_SANITIZE_CONFIG);
 }
 
 function escapeHtml(value: string): string {

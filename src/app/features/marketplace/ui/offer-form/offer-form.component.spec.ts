@@ -7,6 +7,16 @@ import { OfferFormComponent } from './offer-form.component';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 
 /**
+ * Picks a template as the professor does: the form no longer fills the price in, so the professor
+ * types the template's suggested price right after (the flows below need a price to go on).
+ */
+function pickTemplate(form: OfferFormComponent, templateId: string): void {
+  form.onTemplateChange(templateId);
+  const template = form.templates().find(t => t.templateId === templateId);
+  if (template) form.coinPrice.set(String(template.defaultCoinPrice));
+}
+
+/**
  * Templates as `GET /api/market/templates` actually returns them: the default
  * configuration carries no `itemType` discriminator and every field that does
  * not apply to the item type comes back as `null`.
@@ -133,7 +143,7 @@ describe('OfferFormComponent', () => {
     }
 
     it('seeds a SHIELD template from its own fields, not from the boost ones', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
 
       expect(component.itemType()).toBe('SHIELD');
       expect(component.coinPrice()).toBe('350');
@@ -144,7 +154,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a LIFE template with its granted lives', () => {
-      component.onTemplateChange('tpl-life-potion');
+      pickTemplate(component, 'tpl-life-potion');
 
       expect(component.itemType()).toBe('LIFE');
       expect(component.livesGranted()).toBe('1');
@@ -152,7 +162,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a TTL boost with its duration and leaves the per-exam fields empty', () => {
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
 
       expect(component.itemType()).toBe('BOOST_XP');
       expect(component.multiplier()).toBe('1.5');
@@ -163,7 +173,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a per-exam boost with its attempts and consumption rule', () => {
-      component.onTemplateChange('tpl-boost-coins');
+      pickTemplate(component, 'tpl-boost-coins');
 
       expect(component.itemType()).toBe('BOOST_COINS');
       // The template sends 2; it is shown with one decimal.
@@ -173,16 +183,44 @@ describe('OfferFormComponent', () => {
       expect(component.durationMinutes()).toBe('');
     });
 
+    it('seeds a boost without template scope with tpi-market defaults: all challenges, usable in exams', () => {
+      component.usableInExams.set(false);
+
+      pickTemplate(component, 'tpl-boost-xp');
+
+      expect(component.applicableChallenges()).toBe('ALL');
+      expect(component.usableInExams()).toBe(true);
+    });
+
+    it('seeds a boost with the scope and exam flag of its template', () => {
+      fixture.componentRef.setInput('templates', [
+        {
+          ...BOOST_COINS_TEMPLATE,
+          defaultConfiguration: {
+            ...BOOST_COINS_TEMPLATE.defaultConfiguration,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        },
+      ]);
+      fixture.detectChanges();
+
+      pickTemplate(component, 'tpl-boost-coins');
+
+      expect(component.applicableChallenges()).toBe('PRACTICAL_ONLY');
+      expect(component.usableInExams()).toBe(false);
+    });
+
     it('never leaves the literal "null" in a field, whichever template is picked', () => {
       for (const template of ALL_TEMPLATES) {
-        component.onTemplateChange(template.templateId);
+        pickTemplate(component, template.templateId);
 
         expect(mechanicsFields()).not.toContain('null');
       }
     });
 
     it('builds a publish payload with the real template id after seeding', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo Rúnico de Laboratorio');
       component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
 
@@ -217,6 +255,7 @@ describe('OfferFormComponent', () => {
     it('requires multiplier, boostMode, and mode-specific fields for BOOST_XP', () => {
       fillCommonFields();
       component.itemType.set('BOOST_XP');
+      component.applicableChallenges.set('ALL');
       component.multiplier.set('1.5');
       component.boostMode.set('TTL');
 
@@ -227,9 +266,25 @@ describe('OfferFormComponent', () => {
       expect(component.isValid()).toBe(true);
     });
 
+    it('requires where a boost applies, like a shield', () => {
+      fillCommonFields();
+      component.itemType.set('BOOST_XP');
+      component.multiplier.set('1.5');
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('120');
+
+      expect(component.applicableChallengesRawError()).not.toBe('');
+      expect(component.isValid()).toBe(false);
+
+      component.applicableChallenges.set('THEORETICAL_ONLY');
+
+      expect(component.isValid()).toBe(true);
+    });
+
     it('requires attempts and consumptionRule for a PER_EXAM boost', () => {
       fillCommonFields();
       component.itemType.set('BOOST_COINS');
+      component.applicableChallenges.set('ALL');
       component.multiplier.set('2');
       component.boostMode.set('PER_EXAM');
 
@@ -306,7 +361,7 @@ describe('OfferFormComponent', () => {
     beforeEach(() => {
       fixture.componentRef.setInput('templates', [MIN_BOOST_TEMPLATE]);
       fixture.detectChanges();
-      component.onTemplateChange('tpl-boost-xp-min');
+      pickTemplate(component, 'tpl-boost-xp-min');
     });
 
     it('accepts the minimum itself, since it is inclusive', () => {
@@ -325,7 +380,7 @@ describe('OfferFormComponent', () => {
 
     it('still rejects 0 when the template declares no minimum', () => {
       fixture.componentRef.setInput('templates', [BOOST_XP_TEMPLATE]);
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
       component.multiplier.set('0');
 
       expect(component.multiplierRawError()).toContain('mayor que 0');
@@ -339,7 +394,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('does not carry an item validity key in the publish request', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
 
@@ -363,6 +418,82 @@ describe('OfferFormComponent', () => {
       expect(component.publicationDurationRawError()).not.toBe('');
       component.publicationDays.set('99999999');
       expect(component.publicationDurationRawError()).not.toBe('');
+    });
+
+    describe('picker', () => {
+      const two = (n: number): string => String(n).padStart(2, '0');
+      const local = (d: Date): string =>
+        `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+
+      it('fills the days, hours and minutes from a picked expiry and shows the same minute back', () => {
+        const picked = local(new Date(Date.now() + (2 * 1440 + 3 * 60 + 7) * 60000));
+
+        component.onUntilChange(picked);
+
+        expect(component.publicationDays()).toBe('2');
+        expect(component.publicationHours()).toBe('3');
+        expect(Number(component.publicationMinutes())).toBeGreaterThanOrEqual(6);
+        expect(component.publicationUntil()).toBe(picked);
+      });
+
+      it('starts the own expiry a week out (or at the cohort limit) and drops it with the checkbox', () => {
+        component.toggleExpiry(true);
+
+        expect(component.publicationDuration()).toBe(
+          Math.min(7 * 1440, component.remainingMinutes()),
+        );
+
+        component.toggleExpiry(false);
+
+        expect(component.publicationDuration()).toBe(0);
+      });
+
+      it('goes back to no own expiry when the expiry is removed', () => {
+        component.publicationDays.set('3');
+
+        component.clearUntil();
+
+        expect(component.publicationDuration()).toBe(0);
+        expect(component.publicationUntil()).toBe('');
+      });
+
+      it('leaves the fields alone while only the date or the time is set, or the date is past', () => {
+        component.publicationDays.set('4');
+
+        component.onUntilChange('');
+        component.onUntilChange(local(new Date(Date.now() - 86400000)));
+
+        expect(component.publicationDays()).toBe('4');
+      });
+
+      it('drops the expiry when its date or time is cleared, keeping the fields open and empty', () => {
+        component.toggleExpiry(true);
+        const [date] = component.publicationUntil().split('T');
+
+        component.onUntilPartsChange(date, '');
+
+        expect(component.publicationUntil()).toBe('');
+        expect(component.expiryOn()).toBe(true);
+        expect(component.untilTime()).toBe('');
+        expect(component.untilDate()).toBe(date);
+      });
+
+      it('rejects a time already past today and blocks moving on until it is fixed', () => {
+        component.toggleExpiry(true);
+        const [date, time] = local(new Date(Date.now() - 5 * 60000)).split('T');
+
+        component.onUntilPartsChange(date, time);
+
+        expect(component.publicationUntil()).toBe('');
+        expect(component.untilCleared()).toBe(true);
+        component.onNext(new Event('submit'));
+        expect(component.durationSubmitError()).toBe(true);
+
+        const [later, laterTime] = local(new Date(Date.now() + 3 * 3600000)).split('T');
+        component.onUntilPartsChange(later, laterTime);
+        expect(component.untilCleared()).toBe(false);
+        expect(component.publicationUntil()).toBe(`${later}T${laterTime}`);
+      });
     });
   });
 
@@ -395,7 +526,7 @@ describe('OfferFormComponent', () => {
 
     it('formats the leaving of the real input field', () => {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
       component.activeStepId.set('mechanics');
       component.multiplier.set('4');
       fixture.detectChanges();
@@ -425,6 +556,49 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('preview effect line: singular and plural', () => {
+    const lifeCases: readonly (readonly [string, string])[] = [
+      ['1', 'Restaura +1 vida para desafíos'],
+      ['3', 'Restaura +3 vidas para desafíos'],
+    ];
+    for (const [lives, text] of lifeCases) {
+      it(`writes a life offer of ${lives} as "${text}"`, () => {
+        component.itemType.set('LIFE');
+        component.livesGranted.set(lives);
+
+        expect(component.previewEffectSummary()).toBe(text);
+      });
+    }
+
+    const shieldCases: readonly (readonly [string, string])[] = [
+      ['1', 'Absorbe hasta 1 fallo de pruebas'],
+      ['2', 'Absorbe hasta 2 fallos de pruebas'],
+    ];
+    for (const [charges, text] of shieldCases) {
+      it(`writes a shield of ${charges} charge(s) as "${text}"`, () => {
+        component.itemType.set('SHIELD');
+        component.charges.set(charges);
+
+        expect(component.previewEffectSummary()).toBe(text);
+      });
+    }
+
+    const attemptCases: readonly (readonly [string, string])[] = [
+      ['1', '(1 intento)'],
+      ['3', '(3 intentos)'],
+    ];
+    for (const [attempts, text] of attemptCases) {
+      it(`writes a per-exam boost of ${attempts} attempt(s) as "${text}"`, () => {
+        component.itemType.set('BOOST_XP');
+        component.multiplier.set('2');
+        component.boostMode.set('PER_EXAM');
+        component.attempts.set(attempts);
+
+        expect(component.previewEffectSummary()).toContain(text);
+      });
+    }
+  });
+
   describe('unsaved changes tracking (US-11556)', () => {
     const loaded: CourseCatalogManageOffer = {
       id: 7,
@@ -439,7 +613,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 8,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     it('is clean when created and dirty once a field changes', () => {
@@ -479,12 +658,43 @@ describe('OfferFormComponent', () => {
       component.itemType.set('SHIELD');
       component.charges.set('2');
       component.applicableChallenges.set('ALL');
+      component.usableInExams.set(false);
 
       expect(component.buildConfiguration()).toEqual({
         itemType: 'SHIELD',
         charges: 2,
         applicableChallenges: 'ALL',
+        usableInExams: false,
       });
+    });
+
+    it('loads and shows the exam setting of an existing shield offer', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', {
+        id: 7,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        unitsSold: 0,
+        icon: { shape: 1, variant: 'default' },
+        active: true,
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: false,
+        },
+      } satisfies CourseCatalogManageOffer);
+      fixture.detectChanges();
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(component.usableInExams()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('dl.summary')?.textContent,
+      ).toContain('No se permite en exámenes');
     });
 
     it('builds a PER_EXAM boost configuration using the real consumptionRule, never FIRST_ATTEMPT', () => {
@@ -493,6 +703,8 @@ describe('OfferFormComponent', () => {
       component.boostMode.set('PER_EXAM');
       component.attempts.set('3');
       component.consumptionRule.set('CONSUME_ON_PASS_ONLY');
+      component.applicableChallenges.set('PRACTICAL_ONLY');
+      component.usableInExams.set(false);
 
       const config = component.buildConfiguration();
 
@@ -503,7 +715,41 @@ describe('OfferFormComponent', () => {
         durationMinutes: undefined,
         attempts: 3,
         consumptionRule: 'CONSUME_ON_PASS_ONLY',
+        applicableChallenges: 'PRACTICAL_ONLY',
+        usableInExams: false,
       });
+    });
+
+    it('loads and shows the scope and exam setting of an existing boost offer', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', {
+        id: 8,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-boost-xp',
+        itemType: 'BOOST_XP',
+        customName: 'Elixir',
+        coinPrice: 400,
+        unitsSold: 0,
+        icon: { shape: 1, variant: 'default' },
+        active: true,
+        configuration: {
+          itemType: 'BOOST_XP',
+          multiplier: 1.5,
+          boostMode: 'TTL',
+          durationMinutes: 120,
+          applicableChallenges: 'PRACTICAL_ONLY',
+          usableInExams: false,
+        },
+      } satisfies CourseCatalogManageOffer);
+      fixture.detectChanges();
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      const summary =
+        (fixture.nativeElement as HTMLElement).querySelector('dl.summary')?.textContent ?? '';
+      expect(component.applicableChallenges()).toBe('PRACTICAL_ONLY');
+      expect(summary).toContain('Solo prácticos');
+      expect(summary).toContain('No se permite en exámenes');
     });
 
     it('builds a LIFE configuration', () => {
@@ -534,7 +780,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('starts a new offer on shape 1 and the classic colour, and publishes them', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       fillCommonFields();
 
       const request = component.buildPublishRequest();
@@ -543,7 +789,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('publishes the picked shape and colour', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       fillCommonFields();
       component.iconShape.set(4);
       component.iconVariant.set('amber');
@@ -553,11 +799,11 @@ describe('OfferFormComponent', () => {
     });
 
     it('goes back to shape 1 and the classic colour when the item type changes', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.iconShape.set(4);
       component.iconVariant.set('emerald');
 
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
 
       expect(component.iconShape()).toBe(1);
       expect(component.iconVariant()).toBe('default');
@@ -631,7 +877,12 @@ describe('OfferFormComponent', () => {
       // tpi-market keeps the stored flag on after the deadline.
       active: true,
       publicationExpiresAt: '2020-01-01T00:00:00',
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function editExpired(offer: CourseCatalogManageOffer = expiredOffer): void {
@@ -694,7 +945,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 6,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     it('rejects a totalStock below the units already sold', () => {
@@ -783,6 +1039,10 @@ describe('OfferFormComponent', () => {
       );
       if (!radio) throw new Error(`No type card ${templateId}`);
       radio.click();
+      const template = component.templates().find(t => t.templateId === templateId);
+      if (template && !component.coinPrice()) {
+        component.coinPrice.set(String(template.defaultCoinPrice));
+      }
       fixture.detectChanges();
     }
 
@@ -800,7 +1060,7 @@ describe('OfferFormComponent', () => {
       ]);
       expect(stepButtons().map(b => b.disabled)).toEqual([false, true, true, true]);
       expect(text()).toContain('Elegí qué vas a vender');
-      expect(text()).toContain('Cada tipo trae su mecánica.');
+      expect(host().querySelector('app-help-hint')).not.toBeNull();
     });
 
     it('renders one radio card per template, named after the template', () => {
@@ -824,7 +1084,7 @@ describe('OfferFormComponent', () => {
 
       click('Siguiente');
       expect(footerLabels()).toEqual(['Volver a precio y stock', 'Publicar oferta']);
-      expect(host().querySelector('.offer-actions .tpi-btn-success')).not.toBeNull();
+      expect(host().querySelector('.offer-actions .tpi-btn-primary')).not.toBeNull();
     });
 
     it('does not advance without a type and says why in the footer alert', () => {
@@ -870,6 +1130,7 @@ describe('OfferFormComponent', () => {
     it('still flags a description over 500 characters on create', () => {
       pickType('tpl-shield-base');
       component.customName.set('Escudo');
+      component.customName.set('Escudo rúnico');
       component.customDescription.set('x'.repeat(501));
 
       expect(component.customDescriptionRawError()).toBe(
@@ -909,14 +1170,14 @@ describe('OfferFormComponent', () => {
       expect(footerLabels()[0]).toBe('Cancelar');
     });
 
-    it('pre-fills the price from the picked template', () => {
-      pickType('tpl-boost-xp');
-      click('Siguiente');
-      type('Nombre de la oferta', 'Elixir');
-      type('Descripción', 'Más XP');
-      click('Siguiente');
+    it('leaves the price for the professor and shows the template price as the example', () => {
+      component.onTemplateChange('tpl-boost-xp');
+      fixture.detectChanges();
 
-      expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
+      expect(component.coinPrice()).toBe('');
+      expect(component.pricePlaceholder()).toBe('Ej. 400');
+      expect(component.previewView()?.price).toBeNull();
+      expect(component.previewView()?.name).toBe('');
     });
 
     it('emits a LIFE template publish payload without an item validity key', () => {
@@ -950,18 +1211,29 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Dónde aplica');
     });
 
+    it('shows the shield scope selector and exam switch for a boost too', () => {
+      pickType('tpl-boost-coins');
+      component.customName.set('Imán');
+      component.customDescription.set('Duplica monedas');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(text()).toContain('Dónde aplica');
+      expect(text()).toContain('¿Se puede usar en exámenes?');
+    });
+
     it('shows the empty preview until a type is chosen, then the storefront card', () => {
       expect(text()).toContain('Vista previa local del ítem');
       expect(text()).toContain('Se actualiza mientras completás el formulario.');
       expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
-      expect(host().querySelector('generic-offer-card')).toBeNull();
+      expect(host().querySelector('app-market-item-card')).toBeNull();
 
       pickType('tpl-shield-base');
       component.customName.set('Escudo Rúnico');
       component.customDescription.set('Te cubre un fallo.');
       fixture.detectChanges();
 
-      const card = host().querySelector('.offer-preview generic-offer-card');
+      const card = host().querySelector('.offer-preview app-market-item-card');
       expect(card?.textContent).toContain('Escudo Rúnico');
       expect(card?.textContent).not.toContain('vendidas');
       expect(card?.textContent).not.toContain('Activa');
@@ -1037,7 +1309,7 @@ describe('OfferFormComponent', () => {
     it('uses the primary button for the disabled Comprar action', () => {
       pickType('tpl-shield-base');
 
-      const buy = host().querySelector('.offer-preview generic-offer-card .tpi-btn');
+      const buy = host().querySelector('.offer-preview app-market-item-card .tpi-btn');
       expect(buy?.classList).toContain('tpi-btn-primary');
     });
 
@@ -1046,12 +1318,12 @@ describe('OfferFormComponent', () => {
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
       fixture.detectChanges();
-      expect(host().querySelector('.offer-preview .tpi-is-paused')).toBeNull();
+      expect(host().querySelector('.offer-preview .is-paused')).toBeNull();
 
       component.active.set(false);
       fixture.detectChanges();
 
-      expect(host().querySelector('.offer-preview .tpi-is-paused')).not.toBeNull();
+      expect(host().querySelector('.offer-preview .is-paused')).not.toBeNull();
     });
 
     it('emits the publish payload from the last step', () => {
@@ -1077,7 +1349,12 @@ describe('OfferFormComponent', () => {
           totalStock: 10,
           active: true,
           publicationDurationMinutes: 0,
-          configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
+          configuration: {
+            itemType: 'SHIELD',
+            charges: 2,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: true,
+          },
           iconShape: 1,
           iconVariant: 'default',
         },
@@ -1118,6 +1395,105 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Nombre repetido.');
     });
 
+    describe('progressive preview (create flow)', () => {
+      const card = (): HTMLElement => {
+        const el = host().querySelector<HTMLElement>('app-offer-preview app-market-item-card');
+        if (!el) throw new Error('No preview card');
+        return el;
+      };
+      const cardText = (): string => (card().textContent ?? '').replace(/\s+/g, ' ');
+      const factCount = (): number => card().querySelectorAll('.facts dd').length;
+
+      it('shows only the chip and the icon once the type is chosen', () => {
+        pickType('tpl-shield-base');
+
+        expect(card().querySelector('.item-badges generic-badge')?.textContent?.trim()).toBe(
+          'Escudo',
+        );
+        expect(
+          card().querySelector('.item-icon generic-item-icon, .item-icon app-item-icon-3d'),
+        ).not.toBeNull();
+        expect(cardText()).toContain('Nombre pendiente');
+        expect(cardText()).not.toContain('Oferta sin nombre');
+        expect(cardText()).toContain('Precio pendiente');
+        expect(cardText()).not.toContain('350');
+        expect(factCount()).toBe(1);
+        expect(card().querySelector('.item-effect')).toBeNull();
+      });
+
+      it('shows the name once it has text, and keeps the placeholder while it is blank', () => {
+        pickType('tpl-shield-base');
+        component.customName.set('   ');
+        fixture.detectChanges();
+        expect(cardText()).toContain('Nombre pendiente');
+
+        component.customName.set('Escudo Rúnico');
+        fixture.detectChanges();
+
+        expect(card().querySelector('.item-name')?.textContent?.trim()).toBe('Escudo Rúnico');
+        expect(cardText()).not.toContain('Nombre pendiente');
+      });
+
+      it('reveals the seeded price and the stock only once pricing is reached', () => {
+        pickType('tpl-shield-base');
+        component.customName.set('Escudo');
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+        expect(cardText()).not.toContain('350');
+
+        component.activeStepId.set('pricing');
+        fixture.detectChanges();
+
+        expect(cardText()).toContain('350');
+        expect(cardText()).not.toContain('Precio pendiente');
+        expect(factCount()).toBe(2);
+
+        // Going back keeps what was reached.
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+        expect(cardText()).toContain('350');
+      });
+
+      it('reveals the price and the stock as soon as their fields are touched', () => {
+        pickType('tpl-shield-base');
+        expect(cardText()).not.toContain('350');
+
+        component.onStockChange('10');
+        fixture.detectChanges();
+        expect(factCount()).toBe(2);
+        expect(cardText()).toContain('10 de 10');
+
+        component.onFieldChange('coinPrice', component.coinPrice, '420');
+        fixture.detectChanges();
+        expect(cardText()).toContain('420');
+      });
+
+      it('reveals the effect line once the mechanics step is reached, without invented values', () => {
+        pickType('tpl-shield-base');
+        component.activeStepId.set('pricing');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')).toBeNull();
+
+        component.activeStepId.set('mechanics');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')?.textContent).toContain('Absorbe hasta 2 ');
+
+        component.charges.set('');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')).toBeNull();
+      });
+
+      it('reveals the effect line when a mechanics field is touched', () => {
+        pickType('tpl-shield-base');
+        expect(card().querySelector('.item-effect')).toBeNull();
+
+        component.onFieldChange('charges', component.charges, '3');
+        fixture.detectChanges();
+
+        expect(card().querySelector('.item-effect')?.textContent).toContain('Absorbe hasta 3 ');
+      });
+    });
+
     describe('edit mode', () => {
       const offer: CourseCatalogManageOffer = {
         id: 7,
@@ -1132,13 +1508,38 @@ describe('OfferFormComponent', () => {
         icon: { shape: 1, variant: 'default' },
         availableStock: 8,
         active: true,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       };
 
       beforeEach(() => {
         fixture.componentRef.setInput('mode', 'edit');
         fixture.componentRef.setInput('initialValue', offer);
         fixture.detectChanges();
+      });
+
+      it('previews every part at once, as it is all defined', () => {
+        const card = host().querySelector('app-offer-preview app-market-item-card');
+
+        expect(card?.textContent).toContain('Escudo Rúnico');
+        expect(card?.textContent).toContain('350');
+        expect(card?.textContent).not.toContain('Nombre pendiente');
+        expect(card?.textContent).not.toContain('Precio pendiente');
+        expect(card?.querySelectorAll('.facts dd').length).toBe(2);
+        expect(card?.querySelector('.item-effect')).not.toBeNull();
+      });
+
+      it('shows the pending name when the edited offer loses its name', () => {
+        component.customName.set('   ');
+        fixture.detectChanges();
+
+        const card = host().querySelector('app-offer-preview app-market-item-card');
+        expect(card?.textContent).toContain('Nombre pendiente');
+        expect(card?.textContent).not.toContain('Escudo Rúnico');
       });
 
       it('starts at information, with the type step done and its card locked', () => {
@@ -1173,7 +1574,7 @@ describe('OfferFormComponent', () => {
         fixture.detectChanges();
 
         expect(footerLabels()).toEqual(['Volver a precio y stock', 'Guardar cambios']);
-        expect(host().querySelector('.offer-preview generic-offer-card')?.textContent).toContain(
+        expect(host().querySelector('.offer-preview app-market-item-card')?.textContent).toContain(
           '8 de 10 disponibles',
         );
       });
@@ -1257,12 +1658,17 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 598,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function seedCreate(): void {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo Rúnico');
       component.customDescription.set('Protege');
       fixture.detectChanges();
@@ -1464,22 +1870,23 @@ describe('OfferFormComponent', () => {
       expect(component.totalStock()).toBe('300');
     });
 
-    it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
+    it('flags only the stock of the preview as invalid and keeps the rest of the view', () => {
       seedCreate();
       component.onStockChange('5');
-      const validFacts = component.previewView()?.facts ?? [];
+      const validView = component.previewView();
       component.onStockChange('501');
       component.activeStepId.set('pricing');
       fixture.detectChanges();
 
-      const facts = component.previewView()?.facts ?? [];
-      const factText = (fact: (typeof facts)[number]): string =>
-        typeof fact === 'string' ? fact : fact.text;
-      expect(facts.length).toBe(validFacts.length);
-      expect(facts.map(factText).filter(text => text === 'Stock inválido').length).toBe(1);
-      expect(facts.map(factText).filter(text => text !== 'Stock inválido')).toEqual(
-        validFacts.map(factText).filter(text => text !== '5 de 5 disponibles'),
-      );
+      const view = component.previewView();
+      expect(validView?.stock.text).toBe('5 de 5 disponibles');
+      expect(view?.stock).toEqual({ text: 'Stock inválido', urgent: true });
+      // Reaching the pricing step also reveals the price; everything else is as it was.
+      if (!view || !validView) throw new Error('No preview view');
+      expect({ ...view, price: null, stock: validView.stock }).toEqual({
+        ...validView,
+        price: null,
+      });
       expect(host().textContent).toContain('Stock inválido');
     });
 
@@ -1591,12 +1998,17 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 10,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function seedCreate(name: string): void {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set(name);
       component.customDescription.set('Protege');
       fixture.detectChanges();
@@ -1660,12 +2072,15 @@ describe('OfferFormComponent', () => {
       expect(submit()).toEqual([]);
     });
 
-    it('caps typing and paste at 50 through the native maxlength', () => {
+    it('caps typing and paste at 50 through the native maxlength and onNameChange (P5)', () => {
       seedCreate('Escudo');
 
       const input = nameInput();
       expect(input.getAttribute('maxlength')).toBe('50');
       expect(input.maxLength).toBe(50);
+
+      component.onNameChange('X'.repeat(65));
+      expect(component.customName()).toBe('X'.repeat(50));
     });
 
     describe('edit mode', () => {
@@ -1875,6 +2290,135 @@ describe('OfferFormComponent', () => {
         expect(liveRegion()).toBe(region);
         expect(region.textContent?.trim()).toBe(NOTICE);
       });
+    });
+  });
+  it('names each group that has a help button by its title alone, not by the button', () => {
+    const groups = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('fieldset'),
+    ).filter(group => group.querySelector('legend app-help-hint'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const id = group.getAttribute('aria-labelledby');
+      const title = id ? group.ownerDocument.getElementById(id) : null;
+      expect(title?.textContent?.trim()).toBeTruthy();
+      expect(title?.textContent).not.toContain('Ayuda');
+      expect(group.querySelector('legend')?.contains(title)).toBe(true);
+    }
+  });
+
+  describe('single layout (side panel)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('layout', 'single');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+    });
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const legends = (): string[] =>
+      Array.from(host().querySelectorAll('.offer-pane legend')).map(
+        legend => legend.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it('draws no stepper and opens with the first type chosen and the form still clean', () => {
+      expect(host().querySelector('generic-stepper')).toBeNull();
+      expect(component.templateId()).toBe('tpl-shield-base');
+      expect(component.itemType()).toBe('SHIELD');
+      expect(component.charges()).toBe('2');
+      expect(host().querySelectorAll('.offer-pane').length).toBe(4);
+      expect(component.isDirty()).toBe(false);
+    });
+
+    it('skips a type that is not on offer when it picks the first one', () => {
+      const fresh = TestBed.createComponent(OfferFormComponent);
+      fresh.componentRef.setInput('layout', 'single');
+      fresh.componentRef.setInput('templates', [LIFE_TEMPLATE, SHIELD_TEMPLATE]);
+      fresh.detectChanges();
+
+      expect(fresh.componentInstance.templateId()).toBe('tpl-life-potion');
+    });
+
+    it('leaves the choice to the professor in the steps layout', () => {
+      const steps = TestBed.createComponent(OfferFormComponent);
+      steps.componentRef.setInput('templates', ALL_TEMPLATES);
+      steps.detectChanges();
+
+      expect(steps.componentInstance.templateId()).toBe('');
+    });
+
+    it('shows information, price and mechanics below the type once it is chosen', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.offer-pane').length).toBe(4);
+      expect(legends().join(' | ')).toContain('Mecánica del escudo');
+      expect(host().querySelector('generic-stepper')).toBeNull();
+    });
+
+    it('has one publish action, and cancel leaves the form instead of going back a step', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+      let cancelled = 0;
+      component.cancelled.subscribe(() => cancelled++);
+
+      const buttons = Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.offer-actions button'),
+      );
+
+      expect(buttons.map(button => button.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Cancelar',
+        'Publicar oferta',
+      ]);
+      buttons[0].click();
+      expect(cancelled).toBe(1);
+    });
+
+    it('submits from the one screen once the whole form is valid', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      component.customName.set('Escudo Rúnico');
+      const submitted: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => submitted.push(p as unknown as Record<string, unknown>));
+
+      component.onNext(new Event('submit'));
+
+      expect(submitted.length).toBe(1);
+      expect(submitted[0]['templateId']).toBe('tpl-shield-base');
+      expect(submitted[0]['customName']).toBe('Escudo Rúnico');
+      expect(submitted[0]['coinPrice']).toBe(350);
+    });
+
+    it('does not submit while a field on the screen is invalid, and says which', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      component.customName.set('');
+      const submitted: unknown[] = [];
+      component.formSubmit.subscribe(p => submitted.push(p));
+
+      component.onNext(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(submitted.length).toBe(0);
+      expect(host().querySelector('.offer-pane [aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('focuses the invalid description of «Más opciones», not the first type radio', async () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+      component.customName.set('Escudo rúnico');
+      component.customDescription.set('x'.repeat(501));
+
+      component.onNext(new Event('submit'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // The description is the only invalid field, and it lives in the folded «Más opciones».
+      expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    });
+
+    it('shows the preview complete from the start: nothing waits for a later step', () => {
+      pickTemplate(component, 'tpl-shield-base');
+
+      expect(component.previewShowsPrice()).toBe(true);
+      expect(component.previewShowsStock()).toBe(true);
+      expect(component.previewShowsEffect()).toBe(true);
     });
   });
 });

@@ -1,8 +1,10 @@
+import { AttemptLifeOutcomeService } from '../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -80,6 +82,22 @@ describe('MyAttemptsPageComponent', () => {
     reload.mockClear();
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         provideRouter([]),
         provideFakeI18n({
           'common.actions.backTo': 'Volver a {{ name }}',
@@ -93,7 +111,8 @@ describe('MyAttemptsPageComponent', () => {
           provide: CoursesService,
           useValue: {
             getMyCohortsResource: (): typeof cohorts => cohorts,
-            getCohortById: () => of({ courseBaseName: 'Programación IV' }),
+            getCohortById: (): Observable<{ courseBaseName: string }> =>
+              of({ courseBaseName: 'Programación IV' }),
           },
         },
         {
@@ -122,11 +141,28 @@ describe('MyAttemptsPageComponent', () => {
     expect(back?.getAttribute('href')).toBe(world);
     expect(back?.textContent?.trim()).toBe('Roadmap');
     expect(back?.getAttribute('aria-label')).toBe('Volver a Roadmap');
-    const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
+    const review = root().querySelector<HTMLAnchorElement>(
+      'a[href*="/challenges/theoretical/attempts/a1"]',
+    );
     expect(review).not.toBeNull();
     const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
     expect(action.queryParams['returnUrl']).toBe(world);
     expect(action.queryParams['returnViaAttempts']).toBe('true');
+  });
+
+  it('resumes a theoretical attempt with its course, so it can go back to the roadmap', () => {
+    const [attempt] = data.data;
+    value.set({
+      ...data,
+      data: [{ ...attempt, detail: { ...attempt.detail, status: 'STARTED' } }],
+    });
+    fixture.detectChanges();
+
+    const resume = root().querySelector<HTMLAnchorElement>('a[href*="/attempts/a1"]');
+
+    expect(resume).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(resume!.getAttribute('href')!);
+    expect(action.queryParams['courseId']).toBe('course1');
   });
 
   it('offers no way back to the roadmap when the list was not opened from it', () => {

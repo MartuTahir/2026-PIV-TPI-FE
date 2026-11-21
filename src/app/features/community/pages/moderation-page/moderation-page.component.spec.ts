@@ -1,13 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { By, Title } from '@angular/platform-browser';
+import { provideRouter, Router, TitleStrategy } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LocalizedTitleStrategy } from '../../../../core/i18n/localized-title.strategy';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -25,6 +29,7 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
+import { ModerationAuditTableComponent } from '../../ui/moderation-audit-table/moderation-audit-table.component';
 import { ModerationPageComponent } from './moderation-page.component';
 import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
 
@@ -145,12 +150,24 @@ describe('ModerationPageComponent', () => {
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
+  let originalVisibilityState: PropertyDescriptor | undefined;
 
   // Only the search debounce runs on a timer; the rest of the page stays on real time.
-  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    originalVisibilityState = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    if (originalVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', originalVisibilityState);
+    } else {
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+  });
 
   beforeEach(async () => {
+    localStorage.clear();
     pageResource = fakeResource<ReportPage>();
     pageQuery = (): ReportPageQuery | undefined => undefined;
     auditQuery = (): ModerationAuditQuery | undefined => undefined;
@@ -238,6 +255,11 @@ describe('ModerationPageComponent', () => {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
   }
 
+  function setVisibility(state: 'hidden' | 'visible'): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
   it('ends the breadcrumb with Comunidad then Moderación, and goes back to the community', () => {
     const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
     TestBed.createComponent(ModerationPageComponent);
@@ -274,13 +296,13 @@ describe('ModerationPageComponent', () => {
 
   it('keeps the status, page and search of the reports in the link to the thread', () => {
     grant();
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     pickStatus('RESOLVED');
     search('spam');
     // The pager moves to the third page (zero-based 2), as the moderator would.
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
       .find(button => button.textContent?.trim() === '3')
@@ -316,7 +338,7 @@ describe('ModerationPageComponent', () => {
   it('tells a reader without the permission why, without firing the report list', () => {
     grant({ permissions: { ...PERMISSIONS, canManageReports: false } });
 
-    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar esta cohorte');
+    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar este curso');
     expect(host.querySelector('app-community-moderation-table')).toBeNull();
     expect(pageQuery()).toBeUndefined();
   });
@@ -327,13 +349,37 @@ describe('ModerationPageComponent', () => {
     fixture.detectChanges();
 
     const text = callout('danger')?.textContent ?? '';
-    expect(text).toContain('No pudimos cargar tus permisos en esta cohorte');
-    expect(text).not.toContain('No tenés permisos para moderar esta cohorte');
+    expect(text).toContain('No pudimos cargar tus permisos en este curso');
+    expect(text).not.toContain('No tenés permisos para moderar este curso');
     expect(
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button')).some(
         button => button.textContent?.trim() === 'Reintentar',
       ),
     ).toBe(true);
+    expect(pageQuery()).toBeUndefined();
+  });
+
+  it('reloads the report queue once on return to the visible tab, never while hidden', () => {
+    grant();
+
+    setVisibility('hidden');
+    expect(pageResource.reload).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    expect(pageResource.reload).toHaveBeenCalledTimes(1);
+
+    // A duplicate visible event does not cause another request.
+    setVisibility('visible');
+    expect(pageResource.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload the report queue when the moderator cannot manage reports', () => {
+    grant({ permissions: { ...PERMISSIONS, canManageReports: false } });
+
+    setVisibility('hidden');
+    setVisibility('visible');
+
+    expect(pageResource.reload).not.toHaveBeenCalled();
     expect(pageQuery()).toBeUndefined();
   });
 
@@ -603,6 +649,38 @@ describe('ModerationPageComponent', () => {
     expect(host.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('asks for the first page with the size the moderator picks in the pager', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 20, total: 45 });
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(button => button.getAttribute('aria-label') === 'Página siguiente')
+      ?.click();
+    fixture.detectChanges();
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    const store = fixture.debugElement.injector.get(ModerationQueueStore);
+    const selectPage = vi.spyOn(store, 'selectPage');
+    const setPageSize = vi.spyOn(store, 'setPageSize');
+
+    // The page-size picker is a generic-select since kit 0.19: the picked option goes through
+    // the pager's own pickPageSize, which resets the page and then applies the size.
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['20', '50', '100', 'custom']);
+    expect(pager.pageSize()).toBe(20);
+    pager.pickPageSize('50');
+    fixture.detectChanges();
+
+    expect(selectPage).toHaveBeenCalledTimes(1);
+    expect(selectPage).toHaveBeenCalledWith(0);
+    expect(setPageSize).toHaveBeenCalledTimes(1);
+    expect(setPageSize).toHaveBeenCalledWith(50);
+    expect(selectPage.mock.invocationCallOrder[0]).toBeLessThan(
+      setPageSize.mock.invocationCallOrder[0],
+    );
+    expect(pageQuery()?.page).toBe(0);
+    expect(pageQuery()?.size).toBe(50);
+  });
+
   it('warns that an archived community takes no decisions, and drops the actions', () => {
     grant({ isReadOnly: true });
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
@@ -861,7 +939,7 @@ describe('ModerationPageComponent', () => {
       cohortId: 'cohort-1',
       status: 'DISMISSED',
       page: 0,
-      size: 10,
+      size: 20,
     });
   });
 
@@ -1118,5 +1196,85 @@ describe('ModerationPageComponent', () => {
       expect(auditQuery()?.search).toBeUndefined();
       expect(pageQuery()?.search).toBe('spam');
     });
+  });
+
+  describe('audit pager', () => {
+    function auditTable(): ModerationAuditTableComponent {
+      grant();
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ModerationAuditTableComponent))
+        .componentInstance as ModerationAuditTableComponent;
+    }
+
+    it('asks for the first page of the audit with the size the moderator picks', () => {
+      const table = auditTable();
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      table.pageSizeChange.emit(50);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(0);
+      expect(auditQuery()?.size).toBe(50);
+    });
+
+    it('still asks for the audit page the moderator moves to', () => {
+      const table = auditTable();
+
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(2);
+      expect(auditQuery()?.size).toBe(20);
+    });
+  });
+});
+
+describe('ModerationPageComponent tab title', () => {
+  const TITLE = 'Moderación · Comunidad';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
+        // Like the real tree: the parent route has a title and the moderation route has none.
+        provideRouter([
+          {
+            path: 'courses',
+            title: 'Mis cursos',
+            children: [{ path: 'moderation', component: ModerationPageComponent }],
+          },
+        ]),
+        {
+          provide: CommunityService,
+          useValue: {
+            reportPage: (): PageResource => fakeResource<ReportPage>(),
+            moderationAuditPage: (): FakeResource<ReportPage> => fakeResource<ReportPage>(),
+          },
+        },
+        { provide: CommunityCohortLoader, useValue: { retry: vi.fn() } },
+        { provide: MiniProfileService, useValue: { get: (): Observable<never> => NEVER } },
+      ],
+    })
+      .overrideComponent(ModerationPageComponent, {
+        remove: { imports: [ModeratorsPanelComponent] },
+        add: { imports: [ModeratorsPanelStubComponent] },
+      })
+      .compileComponents();
+    TestBed.inject(CommunityStore).setCohortId('cohort-1');
+  });
+
+  it('keeps the page title when a query param changes without leaving the page', async () => {
+    const harness = await RouterTestingHarness.create('/courses/moderation');
+    const title = TestBed.inject(Title);
+    expect(title.getTitle()).toBe(TITLE);
+
+    await TestBed.inject(Router).navigate([], { queryParams: { status: 'DISMISSED' } });
+    harness.detectChanges();
+
+    expect(title.getTitle()).toBe(TITLE);
   });
 });

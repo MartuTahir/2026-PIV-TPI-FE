@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestStudentView } from '../../data-access/chest.models';
 import { ChestCardComponent } from './chest-card.component';
@@ -48,6 +49,8 @@ describe('ChestCardComponent', () => {
           'marketplace.chests.student.unlimited': 'Sin límite de compras',
           'marketplace.chests.student.pick': 'Elegir',
           'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
+          'marketplace.shop.insufficientBalance': 'Saldo insuficiente',
+          'marketplace.shop.blockedAria': '{{ name }}: {{ reason }}',
         }),
       ],
     }).compileComponents();
@@ -96,6 +99,39 @@ describe('ChestCardComponent', () => {
     expect<ChestStudentView | null>(emitted).toEqual(mockChest);
   });
 
+  it('emits selected once when the card body is clicked', () => {
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chest-name')!.click();
+
+    expect(picked).toHaveBeenCalledTimes(1);
+    expect(picked).toHaveBeenCalledWith(mockChest);
+  });
+
+  it('emits selected only once when the button is clicked (the click also reaches the card)', () => {
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+
+    expect(picked).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a click on the card body when the limit is exhausted', () => {
+    fixture.componentRef.setInput('chest', {
+      ...mockChest,
+      purchaseLimit: { ...mockChest.purchaseLimit!, remainingInPeriod: 0 },
+    });
+    fixture.detectChanges();
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chest-name')!.click();
+
+    expect(picked).not.toHaveBeenCalled();
+  });
+
   it('disables pick button when limit is exhausted', () => {
     fixture.componentRef.setInput('chest', {
       ...mockChest,
@@ -106,5 +142,27 @@ describe('ChestCardComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const button = root.querySelector<HTMLButtonElement>('button');
     expect(button?.disabled).toBe(true);
+  });
+
+  it('shows disabled "Saldo insuficiente" when student balance is below the chest price (A24)', () => {
+    fixture.componentRef.setInput('balance', 0);
+    fixture.detectChanges();
+
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const button = root.querySelector<HTMLButtonElement>('button')!;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent?.trim()).toBe('Saldo insuficiente');
+    expect(button.getAttribute('aria-label')).toBe('Cofre Legendario: Saldo insuficiente');
+
+    root.querySelector<HTMLElement>('.chest-name')!.click();
+    expect(picked).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('balance', 350);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.textContent?.trim()).toBe('Elegir');
   });
 });

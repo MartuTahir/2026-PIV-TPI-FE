@@ -1,5 +1,27 @@
-/** Page size of the users and access history: 10 rows, the default of every Backoffice table. */
-export const USERS_AUDIT_PAGE_SIZE = 10;
+import { PAGE_SIZE } from '../../../../../core/pagination';
+
+/** Page size of the users and access history: the dense-table default. */
+export const USERS_AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
+
+/** Table column keys mapped to the users-service whole-history sort fields. */
+export const USERS_AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  changedAt: 'changed_at',
+  actor: 'actor',
+  action: 'action',
+  kind: 'entity',
+  subject: 'subject',
+};
+
+/** Server action codes mapped to the existing translated action keys. */
+export const USER_AUDIT_ACTIONS = {
+  CREATED: 'created',
+  REMOVED: 'removed',
+  RESTORED: 'restored',
+  ROLE_CHANGED: 'roleChanged',
+  STATUS_CHANGED: 'statusChanged',
+  UNCHANGED: 'unchanged',
+  UPDATED: 'updated',
+} as const satisfies Readonly<Record<string, UserAuditAction>>;
 
 /**
  * Kinds of record an organization ADMIN can filter by, in the order the filter offers them. Each
@@ -38,6 +60,8 @@ export const USER_AUDIT_KINDS = [...ORGANIZATION_AUDIT_KINDS, ...PLATFORM_AUDIT_
 export interface UserAuditEntry {
   /** Stable id of the row on screen: kind, record and version (`current` for the newest state). */
   rowId: string;
+  /** Server-computed action; older responses omit it. */
+  action?: keyof typeof USER_AUDIT_ACTIONS;
   /** One of {@link USER_AUDIT_KINDS}, or a kind this screen does not know yet. */
   entityType: string;
   /** Id of the audited record: for `USER`, the affected account. */
@@ -65,6 +89,29 @@ export interface UserAuditPage {
 }
 
 /**
+ * What the Backoffice prints as the PDF of the users and access history
+ * (`POST /backoffice/audit/users/export`): the rows of the table, already worded, with the period
+ * and the filters they were chosen with.
+ */
+export interface UsersAuditPdfRequest {
+  /** Language of the texts around the table: es, en or pt. */
+  language: string;
+  /** Period of the rows, as the period select words it. */
+  period: string;
+  /** Filters of the rows, in words; empty without filters. */
+  filters: string;
+  /** The rows, in the order of the screen. */
+  rows: {
+    changedAt: string;
+    actor: string;
+    action: string;
+    kind: string;
+    subject: string;
+    changes: string;
+  }[];
+}
+
+/**
  * Everything that defines one request. Dates keep the `datetime-local` format (local time); an
  * empty string means "no bound". `page` is zero-based, as users-service pages.
  */
@@ -79,6 +126,8 @@ export interface UserAuditQuery {
   account?: string;
   /** Rows per page; {@link USERS_AUDIT_PAGE_SIZE} when missing. */
   pageSize?: number;
+  /** Server field and direction; omitted for changed_at,desc. */
+  sort?: string;
 }
 
 /** An active account found by the people search, to filter the history by it. */
@@ -99,6 +148,7 @@ export const PEOPLE_PRELOAD_SIZE = 20;
 export interface UsersAuditParams {
   page: number;
   size: number;
+  sort?: string;
   entity?: string;
   entity_id?: string;
   actor?: string;

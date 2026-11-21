@@ -27,11 +27,11 @@ import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { compileGradingYaml } from './compile/compile-grading-yaml';
 import { GradingYamlParseError, readGradingExecution } from './grading-yaml.util';
-import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
+import { computeTotals, totalsLimitErrors, weightsSumError } from './totals/grading-totals';
 import { withGradingValidation } from './validation/grading-validation.store-slice';
 
 /** Why the grading configuration cannot be saved. */
-type SaveBlocker = 'yamlInvalid' | 'needsProfile' | 'cardErrors' | 'points' | 'sandboxInvalid';
+type SaveBlocker = 'yamlInvalid' | 'needsProfile' | 'cardErrors' | 'sandboxInvalid';
 
 /**
  * Endpoint for fetching auto-grading execution profiles.
@@ -51,8 +51,8 @@ export type AutoGradingProfilesStatus = 'idle' | 'loading' | 'loaded' | 'error';
  * @param max maximum allowable value
  * @returns filtered options that do not exceed max
  */
-export function validOptions(options: readonly number[], max: number): number[] {
-  return options.filter(option => option <= max);
+export function validOptions(options: readonly number[], max: number, min = 1): number[] {
+  return options.filter(option => option >= min && option <= max);
 }
 
 /**
@@ -63,8 +63,8 @@ export function validOptions(options: readonly number[], max: number): number[] 
  * @param max maximum allowed by the selected profile
  * @returns true when the value can be used as a limit
  */
-export function isLimitWithinMax(value: number | null, max: number): value is number {
-  return value !== null && Number.isInteger(value) && value >= 1 && value <= max;
+export function isLimitWithinMax(value: number | null, max: number, min = 1): value is number {
+  return value !== null && Number.isInteger(value) && value >= Math.max(1, min) && value <= max;
 }
 
 /**
@@ -89,6 +89,8 @@ interface AutoGradingSelectionState {
   readonly selectedProfileId: string | null;
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
+  /** True when a saved limit was below the profile minimum and was replaced by the default. */
+  readonly limitsRaised: boolean;
   readonly yamlInvalid: boolean;
   /** Line of the first `grading.yml` syntax error, or `null` when it has no position. */
   readonly yamlErrorLine: number | null;
@@ -99,6 +101,7 @@ const initialSelectionState: AutoGradingSelectionState = {
   selectedProfileId: null,
   timeoutSec: null,
   memoryMb: null,
+  limitsRaised: false,
   yamlInvalid: false,
   yamlErrorLine: null,
 };
@@ -149,21 +152,28 @@ export function resolveProfileLimits(
   currentTimeout: number | null,
   currentMemory: number | null,
 ): { timeoutSec: number | null; memoryMb: number | null } {
+  const { maxTimeoutSec, minTimeoutSec, maxMemoryMb, minMemoryMb } = profile.limits;
   const validTimeouts = validOptions(
     profile.limits.timeoutOptionsSec,
-    profile.limits.maxTimeoutSec,
+    maxTimeoutSec,
+    minTimeoutSec,
   );
-  const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+  const validMemories = validOptions(profile.limits.memoryOptionsMb, maxMemoryMb, minMemoryMb);
 
-  const timeoutSec = isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
+  const timeoutSec = isLimitWithinMax(currentTimeout, maxTimeoutSec, minTimeoutSec)
     ? currentTimeout
     : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
-  const memoryMb = isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
+  const memoryMb = isLimitWithinMax(currentMemory, maxMemoryMb, minMemoryMb)
     ? currentMemory
     : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
   return { timeoutSec, memoryMb };
+}
+
+/** True when a saved limit exists and is under the profile minimum (no minimum never raises). */
+function isBelowMinimum(saved: number | null, min: number | undefined): boolean {
+  return saved !== null && min !== undefined && saved < min;
 }
 
 function resolveSelectionOnLoad(
@@ -197,6 +207,9 @@ function resolveSelectionOnLoad(
             selectedProfileId: targetProfile.id,
             timeoutSec,
             memoryMb,
+            limitsRaised:
+              isBelowMinimum(config.timeoutSec, targetProfile.limits.minTimeoutSec) ||
+              isBelowMinimum(config.memoryMb, targetProfile.limits.minMemoryMb),
             ...VALID_YAML,
           };
         }
@@ -224,6 +237,7 @@ function resolveSelectionOnLoad(
         selectedProfileId: existingSelectedProfile.id,
         timeoutSec,
         memoryMb,
+        limitsRaised: false,
         ...VALID_YAML,
       };
     }
@@ -237,6 +251,7 @@ function resolveSelectionOnLoad(
     selectedProfileId: firstProfile.id,
     timeoutSec,
     memoryMb,
+    limitsRaised: false,
     ...yamlValidity,
   };
 }
@@ -320,6 +335,7 @@ export const AutoGradingStore = signalStore(
     const selectedProfileId = computed((): string | null => store._selection().selectedProfileId);
     const timeoutSec = computed((): number | null => store._selection().timeoutSec);
     const memoryMb = computed((): number | null => store._selection().memoryMb);
+    const limitsRaised = computed((): boolean => store._selection().limitsRaised);
     const yamlInvalid = computed((): boolean => store._selection().yamlInvalid);
     const yamlErrorLine = computed((): number | null => store._selection().yamlErrorLine);
 
@@ -333,7 +349,11 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return validOptions(profile.limits.timeoutOptionsSec, profile.limits.maxTimeoutSec);
+      return validOptions(
+        profile.limits.timeoutOptionsSec,
+        profile.limits.maxTimeoutSec,
+        profile.limits.minTimeoutSec,
+      );
     });
 
     const memoryOptions = computed((): number[] => {
@@ -341,7 +361,11 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+      return validOptions(
+        profile.limits.memoryOptionsMb,
+        profile.limits.maxMemoryMb,
+        profile.limits.minMemoryMb,
+      );
     });
 
     return {
@@ -350,6 +374,7 @@ export const AutoGradingStore = signalStore(
       selectedProfileId,
       timeoutSec,
       memoryMb,
+      limitsRaised,
       yamlInvalid,
       yamlErrorLine,
       selectedProfile,
@@ -368,7 +393,8 @@ export const AutoGradingStore = signalStore(
         () =>
           store.yamlInvalid() ||
           Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
-          totalsLimitErrors(computeTotals(store.cards())).length > 0,
+          totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+          weightsSumError(store.cards()) !== null,
       ),
     }),
   ),
@@ -385,6 +411,7 @@ export const AutoGradingStore = signalStore(
           return countCardErrors(profilesKnown() && typeId ? errors : rest) > 0;
         }) ||
         totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        weightsSumError(store.cards()) !== null ||
         store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0)),
     );
 
@@ -400,9 +427,6 @@ export const AutoGradingStore = signalStore(
         }
         if (hasLocalErrors()) {
           return 'cardErrors';
-        }
-        if (computeTotals(store.cards()).points !== 100) {
-          return 'points';
         }
       }
       return store.validation().status === 'invalid' ? 'sandboxInvalid' : null;
@@ -432,17 +456,6 @@ export const AutoGradingStore = signalStore(
             i18n?.t('autoGrading.saveDisabled.sandboxInvalid') ??
             'La configuración contiene errores según la validación del Sandbox.'
           );
-        case 'points': {
-          const points = computeTotals(store.cards()).points;
-          const diff = Math.abs(100 - points);
-          const missing = points < 100;
-          const key = `autoGrading.totals.${missing ? 'missing' : 'over'}${diff === 1 ? 'One' : ''}`;
-          const verb = missing ? 'Sumá' : 'Reducí';
-          return (
-            i18n?.t(key, { p: points, n: diff, total: points, diff }) ??
-            `Las pruebas suman ${points} puntos. ${verb} ${diff} punto${diff === 1 ? '' : 's'} para poder guardar.`
-          );
-        }
       }
     });
 
@@ -522,18 +535,23 @@ export const AutoGradingStore = signalStore(
           selectedProfileId: id,
           timeoutSec,
           memoryMb,
+          limitsRaised: false,
         },
       });
     },
 
     setTimeoutSec(n: number): void {
       const profile = store.selectedProfile();
-      if (profile && isLimitWithinMax(n, profile.limits.maxTimeoutSec)) {
+      if (
+        profile &&
+        isLimitWithinMax(n, profile.limits.maxTimeoutSec, profile.limits.minTimeoutSec)
+      ) {
         const current = store._selection();
         patchState(store, {
           _selection: {
             ...current,
             timeoutSec: n,
+            limitsRaised: false,
           },
         });
       }
@@ -541,12 +559,13 @@ export const AutoGradingStore = signalStore(
 
     setMemoryMb(n: number): void {
       const profile = store.selectedProfile();
-      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb)) {
+      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb, profile.limits.minMemoryMb)) {
         const current = store._selection();
         patchState(store, {
           _selection: {
             ...current,
             memoryMb: n,
+            limitsRaised: false,
           },
         });
       }

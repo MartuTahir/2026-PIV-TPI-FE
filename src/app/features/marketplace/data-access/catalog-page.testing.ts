@@ -69,7 +69,7 @@ export function serveStorefront(
       offer =>
         (!type || offer.itemType === type) &&
         (!term ||
-          [offer.name, offer.description, offer.configuration?.effectSummary].some(field =>
+          [offer.name, offer.description].some(field =>
             normalizeCatalogSearch(field ?? '').includes(term),
           )) &&
         (ceiling === undefined ||
@@ -123,7 +123,6 @@ export function fakeStorefront(
     courseId: () => string | undefined,
     itemType?: MarketplaceItemType,
   ) => FakeResource<StorefrontPage>;
-  readonly allOffers: () => FakeResource<readonly MarketplaceOffer[]>;
 } {
   const error = state.error ?? signal<unknown>(undefined);
   const resourceOf = <T>(read: () => T | undefined): FakeResource<T> => {
@@ -139,7 +138,7 @@ export function fakeStorefront(
   const queries: StorefrontQuery[] = [];
   return {
     queries,
-    catalog: query => {
+    catalog: (query): FakeResource<StorefrontPage> => {
       queries.push(query);
       return resourceOf(() => {
         const all = offers();
@@ -151,6 +150,5 @@ export function fakeStorefront(
         const all = offers();
         return all && serveStorefront(all, { courseId, itemType: () => itemType, size: () => 1 });
       }),
-    allOffers: () => resourceOf(() => offers()),
   };
 }

@@ -1,11 +1,15 @@
 import { ApplicationRef } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API } from '../config/api.config';
+import {
+  sessionNamespaceInterceptor,
+  SESSION_NAMESPACE_HEADER,
+} from '../interceptors/session-namespace.interceptor';
 import { PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
 import {
@@ -82,7 +86,11 @@ describe('UserCapabilitiesService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([sessionNamespaceInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     tokenStore = TestBed.inject(TokenStoreService);
     capabilities = TestBed.inject(UserCapabilitiesService);
@@ -98,6 +106,7 @@ describe('UserCapabilitiesService', () => {
   afterEach(() => {
     http.verify();
     TestBed.resetTestingModule();
+    history.replaceState({}, '', '/');
     vi.restoreAllMocks();
   });
 
@@ -117,6 +126,22 @@ describe('UserCapabilitiesService', () => {
     await settled();
     TestBed.tick();
   });
+
+  it.each([
+    { previousUrl: '/platform/login', organizationId: 'org-1', expectedHeader: null },
+    { previousUrl: '/o/academy/dashboard', organizationId: null, expectedHeader: 'platform' },
+  ])(
+    'loads the restored identity namespace while the router still shows $previousUrl',
+    async ({ previousUrl, organizationId, expectedHeader }) => {
+      history.replaceState({}, '', previousUrl);
+      establishSession('restored-user', organizationId);
+      const request = http.expectOne(API.meCapabilities);
+      expect(request.request.headers.get(SESSION_NAMESPACE_HEADER)).toBe(expectedHeader);
+      request.flush({ userId: 'restored-user', organizationId, version: 1, permissions: [] });
+      await settled();
+      expect(capabilities.state()).toBe('ready');
+    },
+  );
 
   it('loads once for concurrent guards and stores the permission snapshot in memory', async () => {
     establishSession('user-1', 'org-1');
@@ -270,6 +295,38 @@ describe('UserCapabilitiesService', () => {
     http.expectNone(API.meCapabilities);
   });
 
+  it('preserves capabilities while a refresh is in flight (reloading state)', async () => {
+    establishSession('user-1', 'org-1');
+    http.expectOne(API.meCapabilities).flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 1,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    capabilities.refresh(true).subscribe();
+    TestBed.tick();
+
+    // While the refresh request is in flight, capabilities must NOT drop
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    const refresh = http.expectOne(API.meCapabilities);
+    refresh.flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 2,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(true);
+  });
+
   it('clears the permission snapshot as soon as the session ends', async () => {
     establishSession('user-1', 'org-1');
     http.expectOne(API.meCapabilities).flush({
@@ -287,5 +344,28 @@ describe('UserCapabilitiesService', () => {
     expect(capabilities.state()).toBe('error');
     expect(capabilities.has('users.users.read')).toBe(false);
     http.expectNone(API.meCapabilities);
+  });
+
+  it('drops the capabilities when a refresh fails', async () => {
+    establishSession('user-1', 'org-1');
+    http.expectOne(API.meCapabilities).flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 1,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    capabilities.refresh(true).subscribe({ error: () => undefined });
+    TestBed.tick();
+    http
+      .expectOne(API.meCapabilities)
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(false);
   });
 });

@@ -1,15 +1,14 @@
-import type { ItemIconVariant } from '@2026-p4-fe/ui';
-
-import type { ItemIcon } from './item-icon';
+import type { ItemIcon, ItemIconColor } from './item-icon';
 
 /**
  * Closed set of catalog item types a course offer can represent.
- * No additional values are planned by the backend contract.
+ * `AI_CREDITS` sells a fixed package of AI credits that LLM delivers (tpi-market B8);
+ * Mercado only lists its template while `market.ai-credits.enabled` is on.
  */
-export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
-/** Exam scope a Shield offer's charges apply to. */
-export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+/** Challenge scope a Shield or Boost offer applies to. */
+export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
@@ -23,6 +22,8 @@ export interface ShieldConfiguration {
   /** Number of protections granted by one unit of this offer. */
   charges: number;
   applicableChallenges: ApplicableChallenges;
+  /** Required by tpi-market for shields: a missing flag is read there as not usable. */
+  usableInExams: boolean;
 }
 
 /** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */
@@ -36,6 +37,10 @@ export interface BoostConfiguration {
   /** Only meaningful when boostMode is 'PER_EXAM'. */
   attempts?: number;
   consumptionRule?: ConsumptionRule;
+  /** Challenges the boost applies to. Optional on publish: tpi-market stores `ALL` when absent. */
+  applicableChallenges?: ApplicableChallenges;
+  /** Whether the boost also works in exams. Optional on publish: tpi-market stores `true`. */
+  usableInExams?: boolean;
 }
 
 /** Configuration shape for a LIFE offer. */
@@ -45,9 +50,16 @@ export interface LifeConfiguration {
   livesGranted: number;
 }
 
+/** Configuration shape for an AI_CREDITS offer. */
+export interface AiCreditsConfiguration {
+  itemType: 'AI_CREDITS';
+  /** AI credits in one package: a positive multiple of 10. */
+  creditsQuantity: number;
+}
+
 /** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
 export type CatalogOfferConfiguration =
-  ShieldConfiguration | BoostConfiguration | LifeConfiguration;
+  ShieldConfiguration | BoostConfiguration | LifeConfiguration | AiCreditsConfiguration;
 
 /** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
 export interface CatalogOfferPublishRequest {
@@ -60,8 +72,11 @@ export interface CatalogOfferPublishRequest {
   customDescription?: string;
   /** Positive integer price in coins. */
   coinPrice: number;
-  /** Positive integer. Omitted means unlimited stock. */
-  totalStock?: number;
+  /**
+   * Positive integer. Omitted or `null` means unlimited stock. An AI credits offer always sends
+   * `null`: its real limit is the LLM quota, reserved apart.
+   */
+  totalStock?: number | null;
   /** Whether the offer starts active; omitted means active. */
   active?: boolean;
   /** Own duration in whole minutes; zero means until the cohort ends. */
@@ -69,8 +84,17 @@ export interface CatalogOfferPublishRequest {
   configuration: CatalogOfferConfiguration;
   /** Icon shape the professor picked (the kit `tier`); omitted means 1. */
   iconShape?: number;
-  /** Icon colour the professor picked; omitted means `default`. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour the professor picked: a kit palette or a free `#rrggbb`; omitted means `default`. */
+  iconVariant?: ItemIconColor;
+}
+
+/**
+ * What the form hands over to publish an AI credits package: the offer as for any other type, plus
+ * the packages LLM reserves for it. The packages are never part of the offer sent to Mercado.
+ */
+export interface AiCreditsPublishSubmit {
+  readonly request: CatalogOfferPublishRequest;
+  readonly packages: number;
 }
 
 /**
@@ -91,8 +115,8 @@ export interface CatalogOfferUpdateRequest {
   restartPublication?: boolean;
   /** Icon shape; omitted keeps the stored one. Editable even after sales. */
   iconShape?: number;
-  /** Icon colour; omitted keeps the stored one. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour (kit palette or free `#rrggbb`); omitted keeps the stored one. */
+  iconVariant?: ItemIconColor;
 }
 
 /**
@@ -127,6 +151,16 @@ export interface CourseCatalogManageOffer {
   icon: ItemIcon;
   /** Backend-computed, human-readable summary of the mechanical effect. */
   effectSummary?: string;
+  /**
+   * AI_CREDITS only: packages LLM can still sell from the pool linked to this offer.
+   * Absent when LLM could not be asked, so it never reads as zero.
+   */
+  packagesAvailable?: number;
+  /**
+   * AI_CREDITS only: the LLM quota linked to the offer. `null` means none is linked yet (a paused
+   * offer that still has to reserve it); `undefined` means the backend did not say.
+   */
+  capacityPoolId?: string | null;
   /** Last modification (`yyyy-MM-ddTHH:mm:ss`). */
   updatedAt?: string;
 }
@@ -140,12 +174,15 @@ export interface CourseCatalogManageOffer {
 export interface BaseTemplateDefaultConfiguration {
   charges?: number | null;
   applicableChallenges?: ApplicableChallenges | null;
+  usableInExams?: boolean | null;
   multiplier?: number | null;
   boostMode?: BoostMode | null;
   durationMinutes?: number | null;
   attempts?: number | null;
   consumptionRule?: ConsumptionRule | null;
   livesGranted?: number | null;
+  /** AI credits in one package (AI_CREDITS). */
+  creditsQuantity?: number | null;
   /** Backend-computed summary; not filled for templates. */
   effectSummary?: string | null;
 }

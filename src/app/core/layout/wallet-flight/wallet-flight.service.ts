@@ -1,8 +1,11 @@
 import { createComponent, EnvironmentInjector, inject, Injectable } from '@angular/core';
 import { GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
 
-/** Wallet links of the shell: the desktop rail, then the mobile bottom bar. */
-const WALLET_LINKS = 'app-sidebar a[href$="/accounting"], app-bottom-nav a[href$="/accounting"]';
+/**
+ * Where the wallet is on screen, in order of preference: the inventory tab of the course, or
+ * else the account chip of the topbar, whose menu holds the student's inventory.
+ */
+const WALLET_TARGETS = ['.cohort-nav a[href$="/inventory"]', '[data-wallet-target]'];
 const ICON_SIZE = 56;
 
 /** Icon of the credited item, as `GenericItemIcon` draws it. */
@@ -21,12 +24,13 @@ export interface FlyingItem {
 export class WalletFlightService {
   private readonly environmentInjector = inject(EnvironmentInjector);
 
-  fly(item: FlyingItem): void {
+  /** `from` is where the item takes off, such as the card it was bought on; the screen centre if unseen. */
+  fly(item: FlyingItem, from?: Element | null): void {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
-    const wallet = Array.from(document.querySelectorAll<HTMLElement>(WALLET_LINKS)).find(
-      link => link.getBoundingClientRect().width > 0,
-    );
+    const wallet = WALLET_TARGETS.flatMap(selector =>
+      Array.from(document.querySelectorAll<HTMLElement>(selector)),
+    ).find(link => link.getBoundingClientRect().width > 0);
     if (!wallet || typeof wallet.animate !== 'function') return;
 
     const icon = createComponent(GenericItemIcon, {
@@ -48,8 +52,16 @@ export class WalletFlightService {
     document.body.append(token);
 
     const rect = wallet.getBoundingClientRect();
-    const startX = innerWidth / 2 - ICON_SIZE / 2;
-    const startY = innerHeight / 2 - ICON_SIZE / 2;
+    const origin = from?.getBoundingClientRect();
+    const seen =
+      origin &&
+      origin.width > 0 &&
+      origin.bottom > 0 &&
+      origin.top < innerHeight &&
+      origin.right > 0 &&
+      origin.left < innerWidth;
+    const startX = (seen ? origin.left + origin.width / 2 : innerWidth / 2) - ICON_SIZE / 2;
+    const startY = (seen ? origin.top + origin.height / 2 : innerHeight / 2) - ICON_SIZE / 2;
     const endX = rect.left + rect.width / 2 - ICON_SIZE / 2;
     const endY = rect.top + rect.height / 2 - ICON_SIZE / 2;
 

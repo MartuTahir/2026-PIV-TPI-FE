@@ -18,7 +18,7 @@ import { StackCatalogState } from '../../data-access/technology-selection.store'
   template: `
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner [label]="'webStackSelector.loading' | t" />
+        <generic-spinner size="sm" [label]="'webStackSelector.loading' | t" />
       }
       @case ('error') {
         <generic-callout tone="danger" [title]="'webStackSelector.failed' | t">

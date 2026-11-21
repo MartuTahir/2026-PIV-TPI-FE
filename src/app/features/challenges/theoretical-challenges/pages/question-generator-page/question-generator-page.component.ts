@@ -24,14 +24,17 @@ import {
   GenericIconButton,
   GenericProgress,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../../core/mascot/mascot.models';
+import { PlatformMascotComponent } from '../../../../../core/ui/mascot/platform-mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -44,12 +47,14 @@ import {
   AdjustmentReason,
   AdjustmentRemovals,
   DEFAULT_GENERATION_FORM,
+  withDrawnPlans,
   GenerationFormErrors,
   GenerationFormValue,
   GeneratorErrorView,
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  formatIsoDate,
   httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
@@ -62,12 +67,20 @@ import {
   QuestionGeneratorService,
   generatorCohortsOf,
 } from '../../data-access/question-generator.service';
+import { bindCourseBankCrumbs } from '../../data-access/course-bank';
+import { saveViewMode, savedViewMode } from '../../data-access/saved-view';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import {
   GENERATION_STATUS_LABELS,
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
+import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 import { bankUrl } from '../../data-access/course-bank';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+
+/** UI preference: the view of the requests the professor chose last (`list-views` skill). */
+export const REQUESTS_VIEW_KEY = 'tpi.view.challenges.generatorRequests';
 
 /** The tabs of the page: the form of a new request, and the professor's requests. */
 export type GeneratorTab = 'new' | 'history';
@@ -134,6 +147,7 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
+    GeneratorStepsComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -142,10 +156,10 @@ export const followedStatusMessage = (
     GenericIconButton,
     GenericProgress,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTabs,
+    GenericViewToggle,
     GenericTitle,
-    MascotComponent,
+    PlatformMascotComponent,
     RouterLink,
   ],
   template: `
@@ -155,8 +169,8 @@ export const followedStatusMessage = (
         <generic-title [level]="1">
           {{ cohort()?.label ?? ('theoretical.generator.title' | t) }}
         </generic-title>
-        <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
+      <app-generator-steps [current]="0" />
 
       <!-- Always in the DOM: a live region created together with its text may not be announced. -->
       <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>
@@ -174,7 +188,15 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
-          <app-mascot inline icon class="state-mascot" mood="oops" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="oops"
+            />
+          }
           <generic-button action variant="secondary" (click)="cohorts.reload()">
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
@@ -193,7 +215,15 @@ export const followedStatusMessage = (
             ) | t
           "
         >
-          <app-mascot inline icon class="state-mascot" mood="idle" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="idle"
+            />
+          }
           <a action genericButton variant="secondary" [routerLink]="coursesLink">
             {{ 'theoretical.generator.goToCourses' | t }}
           </a>
@@ -251,8 +281,8 @@ export const followedStatusMessage = (
                   </div>
                 </generic-callout>
               </div>
-              @if (followedStepIndex() >= 0) {
-                <!-- Read-only run (queued, generating, ready); #followed-status announces the changes. -->
+              @if (followedStepIndex() >= 0 && request.status !== 'READY') {
+                <!-- Read-only run (queued, generating); #followed-status announces the changes. -->
                 <generic-progress
                   [value]="followedStepIndex() + 1"
                   [max]="followedStepCount"
@@ -289,6 +319,7 @@ export const followedStatusMessage = (
 
         <generic-tabs
           [idPrefix]="tabsId"
+          align="start"
           [tabs]="tabs()"
           [activeId]="activeTab()"
           (activeIdChange)="selectTab($event)"
@@ -324,7 +355,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialError' | t"
                 [description]="materialErrorMessage()"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="material.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -334,7 +373,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialEmpty' | t"
                 [description]="'theoretical.generator.materialHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
               @if (adjustmentNotice(); as notice) {
@@ -402,7 +449,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyError' | t"
                 [description]="'theoretical.generator.historyRetry' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="requests.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -412,11 +467,32 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyEmpty' | t"
                 [description]="'theoretical.generator.historyHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
+              <div class="view-bar">
+                <generic-view-toggle
+                  [mode]="viewMode()"
+                  [groupLabel]="'theoretical.generator.view.label' | t"
+                  [cardsLabel]="'theoretical.generator.view.cards' | t"
+                  [cardsTitle]="'theoretical.generator.view.cardsTitle' | t"
+                  [listLabel]="'theoretical.generator.view.list' | t"
+                  [listTitle]="'theoretical.generator.view.listTitle' | t"
+                  (modeChange)="setViewMode($event)"
+                />
+              </div>
               <app-generation-request-list
                 [requests]="requestList()"
+                [documents]="documents()"
+                [view]="viewMode()"
                 [followedId]="followedId()"
                 (followed)="follow($event)"
                 (reviewed)="review($event)"
@@ -432,12 +508,14 @@ export const followedStatusMessage = (
 })
 export class QuestionGeneratorPageComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
   private readonly t: TheoryTranslate = (key, params) => {
     this.i18n.lang();
     return this.i18n.t(key, params);
   };
 
   private readonly generator = inject(QuestionGeneratorService);
+  private readonly courseContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 
@@ -458,15 +536,21 @@ export class QuestionGeneratorPageComponent {
     const found = generatorCohortsOf(
       this.cohorts.hasValue() ? this.cohorts.value() : undefined,
     ).find(candidate => candidate.id === this.course());
-    return found
-      ? {
-          id: found.id,
-          label: this.t('theoretical.generator.cohortOption', {
-            name: found.courseBaseName,
-            date: found.startDate,
-          }),
-        }
-      : undefined;
+    if (!found) {
+      return undefined;
+    }
+    // The name the rest of the app shows, when the course context of this cohort is loaded.
+    const named = this.courseContext.cohort();
+    return {
+      id: found.id,
+      label:
+        named?.id === found.id
+          ? cohortDisplayName(named)
+          : this.t('theoretical.generator.cohortOption', {
+              name: found.courseBaseName,
+              date: formatIsoDate(found.startDate),
+            }),
+    };
   });
 
   protected readonly cohortId = computed(() => this.cohort()?.id);
@@ -483,7 +567,11 @@ export class QuestionGeneratorPageComponent {
   );
   protected readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'new', label: this.t('theoretical.generator.newRequest') },
-    { id: 'history', label: this.t('theoretical.generator.history') },
+    {
+      id: 'history',
+      label: this.t('theoretical.generator.history'),
+      count: this.requestList().length || undefined,
+    },
   ]);
 
   /** Documents the generator can read for the selected cohort (E10). */
@@ -504,7 +592,7 @@ export class QuestionGeneratorPageComponent {
   protected readonly form = linkedSignal<string | undefined, GenerationFormValue>({
     source: this.cohortId,
     computation: (_cohort, previous) => ({
-      ...(previous?.value ?? DEFAULT_GENERATION_FORM),
+      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
       documents: [],
     }),
   });
@@ -583,6 +671,14 @@ export class QuestionGeneratorPageComponent {
   });
 
   /** How many steps a request that goes well has, the end of the progress bar. */
+  /** List or grid of the requests; the list is the default. */
+  protected readonly viewMode = signal<ViewMode>(savedViewMode(REQUESTS_VIEW_KEY));
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    saveViewMode(REQUESTS_VIEW_KEY, mode);
+  }
+
   protected readonly followedStepCount = FOLLOWED_STEPS.length;
 
   /** Where the followed request stands in the steps; -1 once it failed, when there is no bar. */
@@ -701,6 +797,10 @@ export class QuestionGeneratorPageComponent {
   private lastStatus: GenerationRequestStatus | undefined;
 
   constructor() {
+    bindCourseBankCrumbs(
+      () => this.cohort()?.id,
+      () => this.cohort()?.label,
+    );
     // Check the followed request again until it is ready or failed: every 3 s
     // for a minute, then every 10 s. Leaving the page clears the timer. While a
     // check fails the polling stops: retrying a 404 or a dead connection by itself

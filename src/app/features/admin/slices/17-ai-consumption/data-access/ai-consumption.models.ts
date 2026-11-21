@@ -31,12 +31,29 @@ export const AI_DOMAINS = [
   'authoring',
   'open_answer_grader',
   'practical_grader',
+  'assistant',
   'platform',
   'unattributed',
 ] as const;
 
 /** One of the domains the service measures. */
 export type AiDomain = (typeof AI_DOMAINS)[number];
+
+/**
+ * Domains shown only when they have calls: `unattributed` is the bucket of calls that came without
+ * a functionality, `personalized_challenge` has no caller in llm-service yet, and `moderation` (the
+ * chat moderation) does not reach the AI Gateway while the chat uses its local classifier.
+ */
+const ON_USE_DOMAINS: ReadonlySet<AiDomain> = new Set<AiDomain>([
+  'unattributed',
+  'personalized_challenge',
+  'moderation',
+]);
+
+/** The domains a screen lists even without usage. */
+export const LISTED_DOMAINS: readonly AiDomain[] = AI_DOMAINS.filter(
+  domain => !ON_USE_DOMAINS.has(domain),
+);
 
 /**
  * Whether a value is one of the domains the service measures.
@@ -204,6 +221,16 @@ export interface CredentialsConsumption {
   /** Period the spending was asked for [4.17.0]. */
   period?: ConsumptionPeriod;
   items: CredentialFunds[];
+  /** Present when the admin query requested server-side paging. */
+  page?: { number: number; size: number; totalItems: number; totalPages: number };
+}
+
+/** Server-side filter, ordering and page for admin credential balances. */
+export interface CredentialsQuery extends ConsumptionFilters {
+  page: number;
+  size: number;
+  q: string;
+  sort: string;
 }
 
 /** `GET /api/llm/admin/consumption/providers` [3.6.0]. Providers without usage are left out. */
@@ -243,15 +270,16 @@ export interface DomainsConsumption {
 }
 
 /**
- * The ranking with every domain of the closed list: the service only sends the domains with calls,
- * so the missing ones are added in zero, after the ones that came and in the order of the list.
+ * The ranking with every functionality of the closed list: the service only sends the domains with
+ * calls, so the missing ones are added in zero, after the ones that came and in the order of the
+ * list. The domains outside `LISTED_DOMAINS` show only when they have calls.
  *
  * @param items domains as the service sent them, sorted by cost.
  * @returns the same items followed by the domains without usage.
  */
 export function withAllDomains(items: readonly DomainConsumption[]): DomainConsumption[] {
   const present = new Set(items.map(item => item.domain));
-  const missing = AI_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
+  const missing = LISTED_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
     domain,
     calls: 0,
     tokensIn: 0,
@@ -379,7 +407,7 @@ export interface UsersConsumption {
   page: UsersPage;
 }
 
-/** Body of `PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget` [3.7.0, not merged yet]. */
+/** Body of `PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget` (3.7.0). */
 export interface CourseBudgetRequest {
   totalUsd: DecimalUsd;
   /** Mandatory. */

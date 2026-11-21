@@ -12,7 +12,7 @@ import { TokenStoreService } from '../../core/services/token-store.service';
 import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
-import { AdminAuditPageComponent } from '../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
+import { LegalTermsPageComponent } from '../admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component';
 import { PlatformBasePacksPageComponent } from './pages/platform-base-packs-page/platform-base-packs-page.component';
 import { PLATFORM_ROUTES } from './platform.routes';
 
@@ -30,18 +30,37 @@ describe('platform feature routes', () => {
     expect(rootChildren.some(route => route.path === '' && route.loadChildren)).toBe(true);
   });
 
+  it('answers an unknown path of a platform session with a 404 inside the layout, after sign-in', () => {
+    // Review #2444: a hidden route (/platform/profile/ai-keys) must land on a 404 with the topbar
+    // and sidebar, not on the bare app wildcard. The sign-in routes keep matching first.
+    const signIn = rootChildren.findIndex(route => route.path === '' && route.loadChildren);
+    const notFoundIndex = rootChildren.findIndex(
+      (route, index) => index > signIn && route.component === MainLayoutComponent,
+    );
+    const notFound = rootChildren[notFoundIndex];
+
+    expect(signIn).toBeGreaterThan(-1);
+    expect(notFoundIndex).toBeGreaterThan(signIn);
+    expect(notFound?.canMatch).toBeDefined();
+    expect(notFound?.canActivate).toBeDefined();
+    expect(notFound?.children?.map(route => route.path)).toEqual(['**']);
+    expect(rootChildren.at(-1)).toEqual({ path: '**', redirectTo: 'login' });
+  });
+
   it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
     expect(shell?.canActivate).toBeDefined();
     expect(shell?.canMatch).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
       'profile',
+      'terms',
       'organizations/new',
       'organizations/:organizationId',
       'accounts/:accountId/access',
       'accounts',
       'permissions',
       'base-packs',
-      'audit',
+      'legal/terms',
+      'help-manuals',
       '',
     ]);
     expect(pages.find(route => route.path === 'accounts/:accountId/access')?.data?.['scope']).toBe(
@@ -57,11 +76,15 @@ describe('platform feature routes', () => {
     expect(await route?.loadComponent?.()).toBe(PlatformBasePacksPageComponent);
   });
 
-  it('exposes the reused global audit page to platform access readers', async () => {
-    const route = pages.find(candidate => candidate.path === 'audit');
+  it('mounts the platform-wide legal terms screen behind its own capability', async () => {
+    const route = pages.find(candidate => candidate.path === 'legal/terms');
 
     expect(route?.canMatch).toBeDefined();
-    expect(await route?.loadComponent?.()).toBe(AdminAuditPageComponent);
+    expect(await route?.loadComponent?.()).toBe(LegalTermsPageComponent);
+  });
+
+  it('mounts no platform audit screen', () => {
+    expect(pages.some(route => route.path === 'audit')).toBe(false);
   });
 });
 

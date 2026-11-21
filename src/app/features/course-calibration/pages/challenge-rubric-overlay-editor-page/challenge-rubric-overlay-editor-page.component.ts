@@ -26,12 +26,12 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { PackDimension } from '../../data-access/catalogs.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 import {

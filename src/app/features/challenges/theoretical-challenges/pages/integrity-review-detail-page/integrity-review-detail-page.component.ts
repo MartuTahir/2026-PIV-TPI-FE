@@ -17,8 +17,9 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -51,9 +52,13 @@ import { IntegrityReviewService } from '../../data-access/integrity-review.servi
 import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
+import { collapseTimeline, orderTimeline } from './integrity-timeline';
 
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
 const RESOLVED_CODE = 'THEORY_INTEGRITY_FLAG_RESOLVED';
+
+/** 409 the back answers when the attempt is annulled while one of its open answers is not corrected yet (H-56). */
+const ANNUL_NEEDS_CORRECTION_CODE = 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION';
 
 /** What the contact form of one alert shows: the request in flight, its failure and its last acknowledgement. */
 interface FlagContactState {
@@ -90,10 +95,15 @@ interface FlagView {
 
 /** One line of the timeline, with the alerts it is evidence of. */
 interface EventView {
-  readonly event: IntegrityReviewEvent;
+  /** Time of the first event of the line (the datetime of the time element). */
+  readonly clientTs: string;
+  /** The time, or the range of a collapsed run ("03:39:25 – 03:41:02"). */
   readonly time: string;
+  /** The description; a collapsed run ends with its count ("· x230"). */
   readonly description: string;
-  /** Labels of the alerts that cite this event; empty when it backs none. */
+  /** The server sequence of the line, as a reference: "seq 54", or "seq 12–241" for a run. */
+  readonly seqLabel: string;
+  /** Labels of the alerts that cite any event of the line; empty when it backs none. */
   readonly evidenceOf: readonly string[];
 }
 
@@ -110,6 +120,48 @@ interface QuestionView {
   readonly openCount: number;
 }
 
+/**
+ * Seconds the student was out of the tab: from the leave to the return that follows it in the question's
+ * events. 0 when the return is not recorded.
+ * @param event the leave event (`VISIBILITY_HIDDEN` or `WINDOW_BLUR`)
+ * @param question the question the event belongs to
+ * @returns the seconds out, rounded
+ */
+const secondsOutOfTab = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): number => {
+  const resume = question.events.find(
+    next =>
+      next.seq > event.seq && (next.type === 'VISIBILITY_VISIBLE' || next.type === 'WINDOW_FOCUS'),
+  );
+  return resume
+    ? Math.max(0, Math.round((Date.parse(resume.clientTs) - Date.parse(event.clientTs)) / 1000))
+    : 0;
+};
+
+/**
+ * Whether an event says nothing to the professor (H-37): an input that changed no text, or a tab switch of
+ * no time. They stay in the evidence of the alerts that cite them.
+ * @param event the timeline event
+ * @param question the question the event belongs to
+ * @returns true when the line would read "0 caracteres" or "0 s"
+ */
+const isEmptyActivity = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): boolean => {
+  if (event.type === 'INPUT_DELTA') {
+    return ['inserted', 'deleted', 'keystrokes'].every(
+      field => Number(event.data[field] ?? 0) === 0,
+    );
+  }
+  if (event.type === 'VISIBILITY_HIDDEN' || event.type === 'WINDOW_BLUR') {
+    return secondsOutOfTab(event, question) === 0;
+  }
+  return false;
+};
+
 /** Whether a question has nothing for the professor to look at: no alert, no activity, no snapshots. */
 const isQuiet = (view: QuestionView): boolean =>
   view.flags.length === 0 && view.events.length === 0 && view.question.snapshots.length === 0;
@@ -123,7 +175,7 @@ const isQuiet = (view: QuestionView): boolean =>
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
@@ -179,14 +231,18 @@ const isQuiet = (view: QuestionView): boolean =>
         }
       </div>
       <div class="detail-page" [attr.aria-busy]="detail.isLoading()">
-        @if (detail.isLoading() && !detail.value()) {
-          <generic-spinner [label]="'integrity.loading' | t" />
-        } @else if (detail.error()) {
+        <generic-page-loading
+          [title]="'integrity.loading' | t"
+          [level]="2"
+          [loading]="detail.isLoading() && !detail.value()"
+        />
+        <!-- A retry keeps the old error until it settles: it waits under the page loading. -->
+        @if (detail.error() && !detail.isLoading()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.detailErrorDescription' | t"
           >
-            <generic-button variant="ghost" (click)="detail.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="detail.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>
@@ -305,10 +361,11 @@ const isQuiet = (view: QuestionView): boolean =>
                       <section class="block" [attr.aria-labelledby]="'events-' + view.scope">
                         <h3 [id]="'events-' + view.scope">{{ 'integrity.timeline' | t }}</h3>
                         <ol class="events">
-                          @for (line of view.events; track line.event.seq) {
+                          @for (line of view.events; track $index) {
                             <li [class.is-evidence]="line.evidenceOf.length > 0">
-                              <time [attr.datetime]="line.event.clientTs">{{ line.time }}</time>
+                              <time [attr.datetime]="line.clientTs">{{ line.time }}</time>
                               <span>{{ line.description }}</span>
+                              <span class="seq">{{ line.seqLabel }}</span>
                               @if (line.evidenceOf.length) {
                                 <generic-badge tone="gold" appearance="outline" size="sm">
                                   {{
@@ -355,6 +412,11 @@ const isQuiet = (view: QuestionView): boolean =>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        /* A long timeline and text: the title scrolls away instead of floating over them. */
+        --page-head-position: static;
+      }
       .detail-page {
         display: grid;
         gap: var(--space-4);
@@ -479,6 +541,11 @@ const isQuiet = (view: QuestionView): boolean =>
         color: var(--tpi-text-secondary);
         font-variant-numeric: tabular-nums;
       }
+      .events .seq {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+        font-variant-numeric: tabular-nums;
+      }
       .contact-form {
         display: block;
         width: 100%;
@@ -493,6 +560,7 @@ export class IntegrityReviewDetailPageComponent {
   private readonly historyRequests = new Map<string, Subscription>();
   private readonly historyRequestIds = new Map<string, number>();
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly evaluationId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
@@ -593,16 +661,32 @@ export class IntegrityReviewDetailPageComponent {
         flags,
         target: question.flags.find(flag => isResolvable(flag.status)) ?? null,
         openCount: question.flags.filter(flag => isResolvable(flag.status)).length,
-        events: question.events
-          .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
-          .map<EventView>(event => ({
-            event,
-            time: this.formatTime(event.clientTs),
-            description: this.eventDescription(event, question),
+        // Time order (the server's seq can differ after a resent batch); bursts of focus changes
+        // are one line with their count, and every event still backs its alerts' evidence.
+        events: collapseTimeline(
+          orderTimeline(
+            question.events
+              .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
+              .filter(event => !isEmptyActivity(event, question)),
+          ),
+        ).map<EventView>(row => {
+          const { first, last, count } = row;
+          const seqs = row.events.map(event => event.seq);
+          const description = this.eventDescription(first, question);
+          return {
+            clientTs: first.clientTs,
+            time:
+              count > 1
+                ? `${this.formatTime(first.clientTs)} – ${this.formatTime(last.clientTs)}`
+                : this.formatTime(first.clientTs),
+            description: count > 1 ? `${description} · x${count}` : description,
+            seqLabel:
+              count > 1 ? `seq ${Math.min(...seqs)}–${Math.max(...seqs)}` : `seq ${first.seq}`,
             evidenceOf: question.flags
-              .filter(flag => flag.evidenceSeqs.includes(event.seq))
+              .filter(flag => flag.evidenceSeqs.some(seq => seqs.includes(seq)))
               .map(flag => labels.get(flag.flagId) ?? ''),
-          })),
+          };
+        }),
       };
     });
   });
@@ -666,6 +750,9 @@ export class IntegrityReviewDetailPageComponent {
         next: () => {
           if (evaluationId !== this.evaluationId() || epoch !== this.contextEpoch) return;
           this.setState(scope, IDLE);
+          // The alert changed state: a contact acknowledged before it (`Contacto registrado`) no longer
+          // describes it, so the contact forms start again from the back's state.
+          this.contactStates.set({});
           this.detail.reload();
           // The queue is shared with the list page: refresh it so the way back shows what is left.
           this.review.list.reload();
@@ -841,7 +928,7 @@ export class IntegrityReviewDetailPageComponent {
     this.contactStates.update(states => ({ ...states, [flagId]: state }));
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
   /** The student's name, or `null` when the back could not resolve it. */
   protected studentName(value: string | null): string | null {
@@ -849,11 +936,7 @@ export class IntegrityReviewDetailPageComponent {
     return name && name.length > 0 ? name : null;
   }
   protected formatTime(value: string): string {
-    return new Date(value).toLocaleTimeString(this.i18n.locale(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return this.regionalFormat.timeWithSeconds(value);
   }
   protected challengeTitle(challengeId: string | null): string {
     return this.review.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
@@ -870,15 +953,9 @@ export class IntegrityReviewDetailPageComponent {
   ): string {
     const length = Number(event.data['length'] ?? 0);
     if (event.type === 'VISIBILITY_HIDDEN' || event.type === 'WINDOW_BLUR') {
-      const resume = question.events.find(
-        next =>
-          next.seq > event.seq &&
-          (next.type === 'VISIBILITY_VISIBLE' || next.type === 'WINDOW_FOCUS'),
-      );
-      const seconds = resume
-        ? Math.max(0, Math.round((Date.parse(resume.clientTs) - Date.parse(event.clientTs)) / 1000))
-        : 0;
-      return this.i18n.t('integrity.events.leftTab', { seconds });
+      return this.i18n.t('integrity.events.leftTab', {
+        seconds: secondsOutOfTab(event, question),
+      });
     }
     if (event.type === 'PASTE')
       return this.i18n.t(
@@ -931,6 +1008,8 @@ const RESOLUTION_ERRORS: Readonly<Record<number, string>> = {
 export function resolutionErrorKey(error: unknown): string {
   if (errorCode(error) === RESOLVED_CODE) return 'errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED';
   if (httpStatusOf(error) === 0) return 'integrityResolution.errors.generic';
+  if (errorCode(error) === ANNUL_NEEDS_CORRECTION_CODE)
+    return 'integrityResolution.annulNeedsCorrection';
   if (errorStatus(error) === 400 && !hasIntegrityField(error, 'reason')) {
     return 'integrityResolution.errors.operationFailed';
   }

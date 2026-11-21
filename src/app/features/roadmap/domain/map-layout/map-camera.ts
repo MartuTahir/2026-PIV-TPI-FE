@@ -33,24 +33,8 @@ export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 1.6;
 /** «Ajustar» never enlarges past this, so a small map is not blown up. */
 export const FIT_MAX_ZOOM = 1;
-/** Base of how much content stays on screen when panning past the edges, in screen pixels. */
-export const KEEP_VISIBLE = 160;
-
-/**
- * Content kept on screen along one axis: grows with the viewport, never above the content.
- *
- * It is 20% of the viewport side, clamped between 120 and 320 px (0.75× and 2×
- * {@link KEEP_VISIBLE}), and never more than the content's own size on screen.
- *
- * @param viewportSide Viewport width or height, in screen px.
- * @param contentSide Content width or height on screen, zoom applied.
- */
-function keepVisible(viewportSide: number, contentSide: number): number {
-  return Math.min(
-    contentSide,
-    Math.max(KEEP_VISIBLE * 0.75, Math.min(viewportSide * 0.2, KEEP_VISIBLE * 2)),
-  );
-}
+/** Maximum camera translation in world pixels, to keep transforms numerically safe. */
+export const MAX_PAN = 200_000;
 
 /** Clamps a zoom factor between {@link MIN_ZOOM} and {@link MAX_ZOOM}. */
 export function clampZoom(zoom: number): number {
@@ -121,36 +105,13 @@ export function centreOn(
   };
 }
 
-/**
- * Lets the camera go past the content, but never so far that the map disappears: a share of the
- * viewport (around {@link KEEP_VISIBLE} pixels, more on large screens; all of it when the content
- * is smaller) stays inside the viewport.
- *
- * @returns The camera with `x` and `y` clamped and the zoom untouched. While the viewport has no
- *   width or the content is empty, the camera comes back unchanged.
- */
-export function clampCamera(
-  camera: MapCamera,
-  content: MapRect,
-  viewport: ViewportSize,
-): MapCamera {
-  if (viewport.width === 0 || content.width <= 0) return camera;
-  // Content box on screen, relative to the world origin.
-  const left = content.x * camera.zoom;
-  const top = content.y * camera.zoom;
-  const width = content.width * camera.zoom;
-  const height = content.height * camera.zoom;
-  const keepX = keepVisible(viewport.width, width);
-  const keepY = keepVisible(viewport.height, height);
-  // The origin may move until only keepX / keepY of the content remain on either side.
-  const minX = keepX - left - width;
-  const maxX = viewport.width - keepX - left;
-  const minY = keepY - top - height;
-  const maxY = viewport.height - keepY - top;
+/** Limits only extreme translations, independently of content and viewport size. */
+export function clampCamera(camera: MapCamera): MapCamera {
+  const limit = MAX_PAN * camera.zoom;
   return {
-    zoom: camera.zoom,
-    x: Math.min(maxX, Math.max(minX, camera.x)),
-    y: Math.min(maxY, Math.max(minY, camera.y)),
+    ...camera,
+    x: Math.min(limit, Math.max(-limit, camera.x)),
+    y: Math.min(limit, Math.max(-limit, camera.y)),
   };
 }
 

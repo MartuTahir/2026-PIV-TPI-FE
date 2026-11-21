@@ -124,10 +124,10 @@ describe('ChallengeLibraryPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('loads published challenges with real server pagination and size eight', async () => {
+  it('loads published challenges with real server pagination and size ten', async () => {
     const req = request();
     expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('size')).toBe('8');
+    expect(req.request.params.get('size')).toBe('10');
     req.flush({ content: [challenge], page: 0, size: 8, total_elements: 17, total_pages: 3 });
     await fixture.whenStable();
     expect(component.snapshot()?.totalElements).toBe(17);
@@ -374,6 +374,26 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(component.rows()).toHaveLength(1);
   });
 
+  it('shows a failed load as an announced error state with the retry inside it', async () => {
+    request().flush({}, { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const state = root.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(state?.textContent).toContain('No pudimos cargar la biblioteca');
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    expect(root.querySelector('generic-callout')).toBeNull();
+
+    retry!.click();
+    fixture.detectChanges();
+    await respond();
+    expect(component.rows()).toHaveLength(1);
+  });
+
   it('explains forbidden responses', async () => {
     request().flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
@@ -410,7 +430,7 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(text).not.toContain('teacher-id');
   });
 
-  it('explains unavailable cloning only in the preview without repeated disabled actions', async () => {
+  it('does not announce a cloning that does not exist, neither in the list nor in the preview', async () => {
     await respond();
     component.setViewMode('list');
     fixture.detectChanges();
@@ -418,7 +438,10 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.textContent).not.toContain('Clonación próximamente');
     component.openPreview(challenge);
     fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Clonación próximamente');
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(root.querySelector('[role="dialog"]')?.textContent).not.toContain(
+      'Clonación próximamente',
+    );
     http.expectNone(() => true);
   });
 

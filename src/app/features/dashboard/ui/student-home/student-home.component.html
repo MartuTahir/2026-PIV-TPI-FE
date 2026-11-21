@@ -1,0 +1,250 @@
+<app-pending-survey-notice [survey]="surveyNotice()" />
+
+<section class="block" aria-labelledby="student-courses-title">
+  <header class="head">
+    <generic-title id="student-courses-title" [level]="1">
+      {{ 'homeSummary.student.coursesTitle' | t }}
+    </generic-title>
+  </header>
+
+  @if (courses().length === 0) {
+    <generic-empty-state
+      [title]="'homeSummary.student.courses.emptyTitle' | t"
+      [description]="'homeSummary.student.courses.emptyDescription' | t"
+    />
+  } @else {
+    <div class="courses">
+      @if (!(atStart() && atEnd())) {
+        <button
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          class="arrow previous"
+          [attr.aria-disabled]="atStart()"
+          [attr.aria-label]="'homeSummary.student.courses.previous' | t"
+          (click)="scrollCourses(-1)"
+        >
+          <generic-icon name="chevron" [size]="16" />
+        </button>
+      }
+
+      <ul
+        #track
+        class="track"
+        [attr.aria-label]="'homeSummary.student.courses.region' | t"
+        (scroll)="updateEdges()"
+      >
+        @for (course of courses(); track course.id) {
+          <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos").
+               A pending enrollment is not a link and shows no level, progress or lives (#2708):
+               the course reads would answer 403. Its state is the text under the title. -->
+          <li
+            [style.--accent-primary-fill]="
+              (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
+            "
+          >
+            @if (statsLoading() && !course.stats) {
+              <generic-skeleton variant="card" />
+            } @else {
+              <generic-course-card
+                [title]="course.name"
+                [dates]="datesOf(course)"
+                [level]="isPending(course) ? null : (course.stats?.level ?? 0)"
+                [progress]="isPending(course) ? null : progressOf(course)"
+                [progressLabel]="progressLabelOf(course)"
+                [lives]="isPending(course) ? null : (course.stats?.lives ?? null)"
+                [maxLives]="course.stats?.maxLives ?? null"
+                [href]="isPending(course) ? null : courseHref(course)"
+                [levelLabel]="'homeSummary.student.courses.level' | t"
+                [progressAriaLabel]="
+                  'homeSummary.student.courses.progressAria' | t: { course: course.name }
+                "
+                [livesLabel]="'homeSummary.student.courses.lives' | t"
+                (opened)="openCourse($event, course)"
+              />
+            }
+          </li>
+        }
+      </ul>
+
+      @if (!(atStart() && atEnd())) {
+        <button
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          class="arrow next"
+          [attr.aria-disabled]="atEnd()"
+          [attr.aria-label]="'homeSummary.student.courses.next' | t"
+          (click)="scrollCourses(1)"
+        >
+          <generic-icon name="chevron" [size]="16" />
+        </button>
+      }
+    </div>
+  }
+</section>
+
+<section class="block" aria-labelledby="student-summary-title">
+  <header class="head">
+    <generic-title id="student-summary-title" [level]="2">
+      {{ 'homeSummary.student.summaryTitle' | t }}
+    </generic-title>
+    @if (layout().length > 0 && pickerOptions().length > 0) {
+      <button genericButton type="button" variant="ghost" size="sm" (click)="pickerOpen.set(true)">
+        {{ 'homeSummary.student.widgets.add' | t }}
+      </button>
+    }
+  </header>
+
+  @if (layout().length === 0) {
+    <generic-widget-grid
+      empty
+      [labels]="{
+        grid: 'homeSummary.student.widgets.grid' | t,
+        empty: 'homeSummary.student.widgets.empty' | t,
+      }"
+      (addRequested)="pickerOpen.set(true)"
+    />
+  } @else {
+    <!-- The drop list sorts the slots inside the grid's own container (.grid). -->
+    <generic-widget-grid
+      cdkDropList
+      cdkDropListOrientation="mixed"
+      cdkDropListElementContainer=".grid"
+      [labels]="{ grid: 'homeSummary.student.widgets.grid' | t }"
+      (cdkDropListDropped)="dropWidget($event)"
+    >
+      @for (widget of layout(); track widget.id; let index = $index) {
+        <!-- The whole widget drags. On touch it waits a moment so its list can still scroll. -->
+        <div
+          class="slot"
+          cdkDrag
+          [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+          [attr.data-size]="widget.size"
+          [attr.data-widget]="widget.id"
+        >
+          <!-- Keyboard alternative to dragging: only shows while it has keyboard focus. -->
+          <button
+            genericButton
+            type="button"
+            variant="quiet"
+            size="sm"
+            iconOnly
+            class="grip"
+            [attr.aria-label]="moveLabelOf(widget.id, index)"
+            (keydown)="onGripKey($event, widget.id)"
+          >
+            <generic-icon name="grip-vertical" [size]="16" />
+          </button>
+          @switch (widget.id) {
+            @case ('grades') {
+              <generic-graded-work-widget
+                [size]="widget.size"
+                [title]="titleOf('grades')"
+                [actionLabel]="actionLabelOf('grades')"
+                [items]="grades()"
+                [loading]="gradesLoading()"
+                [labels]="gradesLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('grades')"
+                (resizeRequested)="resizeWidget('grades')"
+                (removed)="removeWidget('grades')"
+              />
+            }
+            @case ('attendance') {
+              <generic-attendance-widget
+                [size]="widget.size"
+                [title]="titleOf('attendance')"
+                [items]="attendance()"
+                [loading]="attendanceLoading()"
+                [labels]="attendanceLabels()"
+                [widgetLabels]="widgetLabels()"
+                (resizeRequested)="resizeWidget('attendance')"
+                (removed)="removeWidget('attendance')"
+              />
+            }
+            @case ('surveys') {
+              <generic-pending-surveys-widget
+                [size]="widget.size"
+                [title]="titleOf('surveys')"
+                [actionLabel]="actionLabelOf('surveys')"
+                [items]="surveys()"
+                [loading]="surveysLoading()"
+                [labels]="surveysLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('surveys')"
+                (resizeRequested)="resizeWidget('surveys')"
+                (removed)="removeWidget('surveys')"
+              />
+            }
+            @case ('backpack') {
+              <generic-backpack-widget
+                [size]="widget.size"
+                [title]="titleOf('backpack')"
+                [actionLabel]="actionLabelOf('backpack')"
+                [groups]="backpack()"
+                [loading]="backpackLoading()"
+                [labels]="backpackLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('backpack')"
+                (resizeRequested)="resizeWidget('backpack')"
+                (removed)="removeWidget('backpack')"
+              />
+            }
+          }
+        </div>
+      }
+    </generic-widget-grid>
+  }
+</section>
+
+<generic-drawer [(open)]="pickerOpen" [title]="'homeSummary.student.widgets.add' | t">
+  <generic-widget-picker
+    [options]="pickerOptions()"
+    [labels]="pickerLabels()"
+    [preview]="preview"
+    (add)="addWidget($event)"
+  />
+</generic-drawer>
+
+<!-- The picker shows each widget at the chosen size with example data. -->
+<ng-template #preview let-option let-size="size">
+  @switch (option.id) {
+    @case ('grades') {
+      <generic-graded-work-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().grades"
+        [labels]="gradesLabels()"
+      />
+    }
+    @case ('attendance') {
+      <generic-attendance-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().attendance"
+        [labels]="attendanceLabels()"
+      />
+    }
+    @case ('surveys') {
+      <generic-pending-surveys-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().surveys"
+        [labels]="surveysLabels()"
+      />
+    }
+    @case ('backpack') {
+      <generic-backpack-widget
+        [size]="size"
+        [title]="option.title"
+        [groups]="samples().backpack"
+        [labels]="backpackLabels()"
+      />
+    }
+  }
+</ng-template>

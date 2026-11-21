@@ -1,17 +1,21 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { CatalogManageService, ManageCatalogQuery } from '../../data-access/catalog-manage.service';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { ChestManageService } from '../../data-access/chest-manage.service';
-import { CHEST_STEP_EDITOR_ENABLED } from '../../data-access/chest-step-editor.flag';
+import { ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
+import { ChestEditorComponent } from '../../ui/chest-editor/chest-editor.component';
 import { ChestPublishManagePageComponent } from './chest-publish-manage-page.component';
 
 const MOCK_CREATED: ChestResponse = {
@@ -31,27 +35,33 @@ const MOCK_CREATED: ChestResponse = {
 
 describe('ChestPublishManagePageComponent', () => {
   let fixture: ComponentFixture<ChestPublishManagePageComponent>;
-  let chestService: { create: ReturnType<typeof vi.fn> };
+  let chestService: { create: ReturnType<typeof vi.fn>; publish: ReturnType<typeof vi.fn> };
+  let toast: { show: ReturnType<typeof vi.fn> };
   let router: Router;
   let offersError: ReturnType<typeof signal<unknown>>;
   let reloadOffers: ReturnType<typeof vi.fn>;
   let offersLoading: ReturnType<typeof signal<boolean>>;
+  let catalogManage: { catalogPageResource: ReturnType<typeof vi.fn> };
 
-  /** Builds the page; `stepEditorEnabled` stands for `environment.chestStepEditorEnabled`. */
-  async function setup(stepEditorEnabled = true): Promise<void> {
+  async function setup(): Promise<void> {
     chestService = {
       create: vi.fn(() => of(MOCK_CREATED)),
+      publish: vi.fn(() => of({ ...MOCK_CREATED, status: 'PUBLISHED' })),
     };
 
-    offersError = signal<unknown>(null);
+    offersError = signal<unknown>(undefined);
     reloadOffers = vi.fn();
     offersLoading = signal(false);
-    const catalogManage = {
-      catalogResource: vi.fn(() => ({
-        value: signal([
-          { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD' },
-          { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE' },
-        ]),
+    const page = signal(
+      catalogPage([
+        { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD', active: true },
+        { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE', active: true },
+      ]),
+    );
+    catalogManage = {
+      catalogPageResource: vi.fn(() => ({
+        value: page,
+        hasValue: (): boolean => !offersError() && !offersLoading(),
         isLoading: offersLoading,
         error: offersError,
         reload: reloadOffers,
@@ -62,7 +72,7 @@ describe('ChestPublishManagePageComponent', () => {
       can: vi.fn(() => true),
     };
 
-    const toast = {
+    toast = {
       show: vi.fn(),
     };
 
@@ -78,7 +88,6 @@ describe('ChestPublishManagePageComponent', () => {
         }),
         { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
-        { provide: CHEST_STEP_EDITOR_ENABLED, useValue: stepEditorEnabled },
       ],
     }).compileComponents();
 
@@ -95,76 +104,115 @@ describe('ChestPublishManagePageComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const editorOf = (): ChestEditorComponent =>
+    fixture.debugElement.query(By.directive(ChestEditorComponent))
+      .componentInstance as ChestEditorComponent;
 
-  it('renders the page title and the chest form', () => {
+  it('renders the page title and the step editor', () => {
     expect(host().textContent).toContain('Crear cofre');
-    expect(host().querySelector('app-chest-form')).not.toBeNull();
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
   });
 
-  it('calls create on the chest service when the form submits', () => {
-    const payload = {
-      name: 'Nuevo Cofre',
-      coinPrice: 150,
-      showProbabilities: true,
-      rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
-      purchaseLimit: null,
-      prizes: [],
-    };
-
-    fixture.componentInstance.onSubmit(payload);
-
-    expect(chestService.create).toHaveBeenCalledWith('C1', payload);
+  it('asks the server only for one page of the offers that can be a prize', () => {
+    expect(catalogManage.catalogPageResource).toHaveBeenCalledTimes(1);
+    const [query] = catalogManage.catalogPageResource.mock.calls[0] as [ManageCatalogQuery];
+    expect(query.courseId()).toBe('C1');
+    expect(query.purpose?.()).toBe('CHEST_PRIZE');
+    expect(query.size?.()).toBe(6);
+    expect(query.page?.()).toBe(0);
   });
 
-  it('shows a load error with a retry instead of an empty prize picker when the offers fail', () => {
-    offersError.set(new Error('502'));
-    fixture.detectChanges();
-
-    expect(host().querySelector('app-chest-form')).toBeNull();
-    const errorState = host().querySelector('app-error-state')!;
-    expect(errorState.textContent).toContain('No se pudieron cargar las ofertas del curso');
-
-    const retry = Array.from(errorState.querySelectorAll('button')).find(b =>
-      b.textContent?.includes('Reintentar'),
-    )!;
-    retry.click();
-    expect(reloadOffers).toHaveBeenCalled();
-  });
-
-  it('waits with a skeleton while the offers load, without an empty prize picker', () => {
+  it('opens the editor while the offers load: the prizes step waits, not the page', () => {
     offersLoading.set(true);
     fixture.detectChanges();
 
-    expect(host().querySelector('generic-skeleton')).not.toBeNull();
-    expect(host().querySelector('app-chest-form')).toBeNull();
-    expect(host().textContent).not.toContain('No hay ofertas');
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    expect(editorOf().prizePicker()?.loading()).toBe(true);
   });
 
-  it('renders app-chest-editor when the query param is wizard=true', () => {
-    fixture.componentRef.setInput('wizard', 'true');
+  it('hands a failure of the offers to the editor, which offers the retry', () => {
+    offersError.set(new Error('502'));
     fixture.detectChanges();
 
     expect(host().querySelector('app-chest-editor')).not.toBeNull();
-    expect(host().querySelector('app-chest-form')).toBeNull();
+    editorOf().prizePicker()?.reload();
+    expect(reloadOffers).toHaveBeenCalled();
   });
 
-  it('keeps the chest form for wizard=false or a bare wizard param', () => {
-    for (const value of ['false', '']) {
-      fixture.componentRef.setInput('wizard', value);
-      fixture.detectChanges();
-
-      expect(host().querySelector('app-chest-form')).not.toBeNull();
-      expect(host().querySelector('app-chest-editor')).toBeNull();
-    }
-  });
-
-  it('keeps the chest form when the environment turns the step editor off', async () => {
-    TestBed.resetTestingModule();
-    await setup(false);
-    fixture.componentRef.setInput('wizard', 'true');
+  it('shows the forbidden state when the offers answer 403', () => {
+    offersError.set(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
 
-    expect(host().querySelector('app-chest-form')).not.toBeNull();
-    expect(host().querySelector('app-chest-editor')).toBeNull();
+    expect(host().querySelector('app-manage-forbidden-state')).not.toBeNull();
+  });
+
+  describe('with the step editor (#14156)', () => {
+    const editor = (): ChestEditorComponent =>
+      fixture.debugElement.query(By.directive(ChestEditorComponent))
+        .componentInstance as ChestEditorComponent;
+    const event = (action: ChestEditorSubmit['action'], dirty = true): ChestEditorSubmit => ({
+      action,
+      request: { name: 'Nuevo Cofre', coinPrice: 150, prizes: [] },
+      dirty,
+      prizeNames: [],
+    });
+
+    it('saves a draft, toasts and goes back to the list', () => {
+      editor().submitted.emit(event('saveDraft'));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).not.toHaveBeenCalled();
+      expect(toast.show).toHaveBeenCalledWith('success', 'Guardaste «Nuevo Cofre» como borrador.');
+      const target = vi.mocked(router.navigate).mock.calls.at(-1)?.[0] as unknown[];
+      expect(target.at(-1)).toBe('chests');
+    });
+
+    it('publishes a new chest in two calls', () => {
+      editor().submitted.emit(event('publish'));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).toHaveBeenCalledWith('C1', 99);
+      expect(toast.show).toHaveBeenCalledWith('success', 'Publicaste «Nuevo Cofre».');
+    });
+
+    it('keeps the saved draft when publishing fails, and the retry does not create another', () => {
+      chestService.publish.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 0 })),
+      );
+      editor().submitted.emit(event('publish'));
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('No pudimos publicar el cofre');
+      expect(host().textContent).toContain('Los cambios sí quedaron guardados.');
+      expect(editor().initialChest()?.chestId).toBe(99);
+      expect(editor().isDirty()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      editor().submitted.emit(event('publish', editor().isDirty()));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).toHaveBeenCalledTimes(2);
+      expect(router.navigate).toHaveBeenCalled();
+    });
+  });
+
+  describe('unsaved changes (R10)', () => {
+    it('leaves without asking while untouched and asks when dirty', () => {
+      const page = fixture.componentInstance;
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(true);
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+
+      editorOf().patch({ name: 'Cofre a medias' });
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(false);
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
+      expect(host().textContent).toContain('Tenés cambios sin guardar');
+
+      page.leave.stay();
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+    });
   });
 });

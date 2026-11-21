@@ -6,8 +6,10 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
@@ -218,6 +220,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
         (confirmed)="confirmDeleteContent()"
         (cancelled)="contentToDelete.set(null)"
       />
+
+      <!-- Leaving with changes not saved drops them: asked before any navigation (guard). -->
+      <generic-confirm-modal
+        destructive
+        [(open)]="confirmingLeave"
+        [title]="'courses.sectionSettings.leave.title' | t"
+        [message]="'courses.sectionSettings.leave.message' | t"
+        [confirmLabel]="'courses.sectionSettings.leave.confirm' | t"
+        [cancelLabel]="'courses.sectionSettings.leave.stay' | t"
+        (confirmed)="answerLeave(true)"
+        (cancelled)="answerLeave(false)"
+      />
     </section>
   `,
   styles: `
@@ -365,6 +379,12 @@ export class SectionSettingsPageComponent {
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
   constructor() {
+    // A leave that was allowed but ended with the page still open must ask again next time.
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationEnd || event instanceof NavigationError) {
+        this.leaveAllowed = false;
+      }
+    });
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
       const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
@@ -456,6 +476,37 @@ export class SectionSettingsPageComponent {
       : settingsErrorMessage(error, this.i18n);
   });
 
+  /** The form, to know whether it holds changes not saved yet. */
+  private readonly editor = viewChild(SectionSettingsEditorComponent);
+  /** Whether the leave confirmation is open, holding a navigation back until it is answered. */
+  readonly confirmingLeave = signal(false);
+  private resolveLeave: ((leave: boolean) => void) | null = null;
+  /** Saved, or the professor confirmed leaving: the navigation out asks nothing (again). */
+  private leaveAllowed = false;
+
+  /**
+   * Route guard (`unsavedChangesGuard`): leaving with changes not saved asks first, whatever starts
+   * the navigation (the sidebar, a breadcrumb, Back). The router waits for the answer.
+   *
+   * Once the professor confirms, the leave goes on without asking again: a link to `/courses/…`
+   * is redirected to its organization URL, which is a second navigation through this guard.
+   * A navigation that ends with the page still open (cancelled elsewhere) asks again next time.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.leaveAllowed || !this.editor()?.hasChanges()) return true;
+    this.resolveLeave?.(false);
+    this.confirmingLeave.set(true);
+    return new Promise(resolve => (this.resolveLeave = resolve));
+  }
+
+  /** Answers the leave confirmation: `true` goes on with the navigation, `false` stays. */
+  answerLeave(leave: boolean): void {
+    this.confirmingLeave.set(false);
+    this.leaveAllowed = leave;
+    this.resolveLeave?.(leave);
+    this.resolveLeave = null;
+  }
+
   save(value: SectionEditorValue): void {
     const section = this.section();
     if (!section || !this.canWrite() || this.isSaving()) return;
@@ -488,6 +539,8 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.sectionsService.invalidateListingCache();
+          // Saved: the changes are kept, so going back asks nothing.
+          this.leaveAllowed = true;
           this.goBack();
         },
         error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),
@@ -498,6 +551,13 @@ export class SectionSettingsPageComponent {
     const section = this.section();
     const cohortId = this.facade.cohort()?.id ?? section?.courseCohortId;
     if (!cohortId) return;
+    if (item.id === 'add-resource' && section) {
+      void this.router.navigate(
+        ['/courses', cohortId, 'general', 'sections', section.id, 'content', 'new'],
+        { queryParams: { returnUrl: `/courses/${cohortId}/general` } },
+      );
+      return;
+    }
     void this.router.navigate(['/courses', cohortId, 'general'], {
       queryParams: { sectionId: section?.id, action: item.id },
     });
@@ -578,8 +638,9 @@ export class SectionSettingsPageComponent {
     if (!this.canWrite() || this.isPublishingContent()) return;
     this.isPublishingContent.set(true);
     this.contentRequestError.set('');
+    // The resources tab says a failed delete itself (contentRequestError).
     this.contentService
-      .deleteContent(contentId)
+      .deleteContent(contentId, { quiet: true })
       .pipe(finalize(() => this.isPublishingContent.set(false)))
       .subscribe({
         next: () => {

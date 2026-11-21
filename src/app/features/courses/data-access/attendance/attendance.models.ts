@@ -8,8 +8,19 @@ export type AttendanceEntryMode = 'KEYS' | 'CHECKS';
 /** How the absence alert threshold is read. */
 export type AbsenceThresholdType = 'COUNT' | 'PERCENT';
 
-/** How a class takes attendance. */
-export type AttendanceMethod = 'MANUAL' | 'QR';
+/**
+ * How a class takes attendance. In a `QR_EXIT` class each logged-in student shows a personal exit
+ * pass and the professor, or a phone the professor enabled, scans it to set them present.
+ */
+export type AttendanceMethod = 'MANUAL' | 'QR' | 'QR_EXIT';
+
+/**
+ * Whether a class of this method gathers its marks while it is open (QR and exit QR): until it
+ * closes nobody is absent from it, so it does not count yet. Same rule as Courses.
+ */
+export function collectsMarksWhileOpen(method: AttendanceMethod): boolean {
+  return method === 'QR' || method === 'QR_EXIT';
+}
 
 /** Whether a class is open. */
 export type AttendanceClassStatus = 'OPEN' | 'CLOSED';
@@ -184,6 +195,17 @@ export interface AttendanceClass {
   label?: string | null;
   method: AttendanceMethod;
   status: AttendanceClassStatus;
+}
+
+/** Paginated classes of a cohort. */
+export interface AttendanceClassPageResponse {
+  content: AttendanceClass[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
 }
 
 /** Body used to create a class. */

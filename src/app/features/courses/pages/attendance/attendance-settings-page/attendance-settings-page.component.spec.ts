@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, tap, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ToastService } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
@@ -64,7 +64,7 @@ class StoreStub {
   readonly activeStatuses = signal(statuses);
   saveSettings = vi.fn<
     (request: UpdateAttendanceSettingsRequest) => Observable<AttendanceSettings>
-  >(request => of({ ...request, statuses }));
+  >(request => of({ ...request, statuses }).pipe(tap(saved => this.settings.set(saved))));
   reload = vi.fn();
   createStatus = vi.fn();
   updateStatus = vi.fn();
@@ -111,6 +111,14 @@ describe('AttendanceSettingsPageComponent', () => {
       imports: [AttendanceSettingsPageComponent],
       providers: [provideSpanishI18n(), { provide: AttendanceSettingsStore, useValue: store }],
     }).compileComponents();
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',
@@ -120,6 +128,70 @@ describe('AttendanceSettingsPageComponent', () => {
     fixture = TestBed.createComponent(AttendanceSettingsPageComponent);
     fixture.detectChanges();
   }
+
+  it('serializes rapid edits and keeps queued changes when an earlier response arrives', async () => {
+    await create();
+    const responses = [
+      new Subject<AttendanceSettings>(),
+      new Subject<AttendanceSettings>(),
+      new Subject<AttendanceSettings>(),
+    ];
+    store.saveSettings
+      .mockImplementationOnce(() => responses[0].pipe(tap(saved => store.settings.set(saved))))
+      .mockImplementationOnce(() => responses[1].pipe(tap(saved => store.settings.set(saved))))
+      .mockImplementationOnce(() => responses[2].pipe(tap(saved => store.settings.set(saved))));
+    const select = ruleRow('Red externa').querySelector<HTMLSelectElement>('select')!;
+    const setLevel = (level: string): void => {
+      select.value = level;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    setLevel('HIGH');
+    setLevel('MEDIUM');
+    expect(store.saveSettings).toHaveBeenCalledTimes(1);
+    responses[0].next({ ...store.saveSettings.mock.calls[0][0], statuses });
+    fixture.detectChanges();
+    expect(select.value).toBe('MEDIUM');
+    // A third edit must build on the queued level, not the response for the first edit.
+    const switches = switchFor('Red externa');
+    switches.click();
+    fixture.detectChanges();
+
+    responses[0].complete();
+    expect(store.saveSettings).toHaveBeenCalledTimes(2);
+    responses[1].next({ ...store.saveSettings.mock.calls[1][0], statuses });
+    responses[1].complete();
+    expect(store.saveSettings).toHaveBeenCalledTimes(3);
+    const last = store.saveSettings.mock.calls[2][0];
+    const queuedRule = last.alertRules.find(rule => rule.type === 'EXTERNAL_NETWORK');
+    expect(queuedRule?.level).toBe('MEDIUM');
+    expect(queuedRule?.visible).toBe(false);
+    responses[2].next({ ...last, statuses });
+    responses[2].complete();
+    fixture.detectChanges();
+    const savedRule = store.settings()?.alertRules.find(rule => rule.type === 'EXTERNAL_NETWORK');
+    expect(savedRule?.level).toBe('MEDIUM');
+    expect(savedRule?.visible).toBe(false);
+  });
+
+  it('continues saving newer edits after a failed request', async () => {
+    await create();
+    const first = new Subject<AttendanceSettings>();
+    store.saveSettings.mockReturnValueOnce(first);
+    const select = ruleRow('Red externa').querySelector<HTMLSelectElement>('select')!;
+    for (const level of ['HIGH', 'MEDIUM']) {
+      select.value = level;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+    }
+    first.error(new Error('network down'));
+    fixture.detectChanges();
+
+    expect(store.saveSettings).toHaveBeenCalledTimes(2);
+    expect(select.value).toBe('MEDIUM');
+    expect(store.reload).not.toHaveBeenCalled();
+  });
 
   it('explains the statuses, the QR and the suspicion alerts beside their headings', async () => {
     await create();

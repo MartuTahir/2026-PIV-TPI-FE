@@ -32,7 +32,8 @@ describe('BreadcrumbService', () => {
             ],
           },
           { path: 'other', component: PageStub },
-          { path: 'dashboard', component: PageStub },
+          // Titled like the home crumb, as the real route is.
+          { path: 'dashboard', component: PageStub, title: 'Inicio' },
         ]),
         provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
       ],
@@ -54,7 +55,7 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Mis cursos']);
   });
 
-  it('leaves out the section that is the role home', async () => {
+  it('is empty on the role home, which the home crumb already names', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/dashboard');
 
@@ -95,7 +96,8 @@ describe('BreadcrumbService', () => {
   it('gives the crumb before the current page as the parent, and none on a section home', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');
-    expect(service.parent()).toEqual({ label: 'Cursos', path: '/courses' });
+    // The student's Mis cursos is its home: the crumb leads there.
+    expect(service.parent()).toEqual({ label: 'Cursos', path: '/dashboard' });
 
     await router.navigateByUrl('/dashboard');
     expect(service.parent()).toBeNull();
@@ -440,6 +442,71 @@ describe('BreadcrumbService', () => {
     });
   });
 
+  it('leaves out the routes above one that starts the trail, which belong to its URL only', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            title: 'Area',
+            children: [
+              {
+                path: 'sub',
+                title: 'Sub',
+                children: [
+                  {
+                    path: '',
+                    title: 'Grupo',
+                    data: { breadcrumbRoot: true },
+                    children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/sub/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+  });
+
+  it('starts the trail at its route also when a group above it stays out of the trail', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            title: 'Area',
+            data: { breadcrumbHidden: true },
+            children: [
+              {
+                path: 'sub',
+                title: 'Sub',
+                children: [
+                  {
+                    path: '',
+                    title: 'Grupo',
+                    data: { breadcrumbRoot: true },
+                    children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/sub/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+  });
+
   it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -531,15 +598,16 @@ describe('BreadcrumbService', () => {
   });
 
   it.each<[Role, string[]]>([
-    ['ADMIN', ['Monitoreo', 'Alertas de IA']],
-    ['PROFESSOR', ['Alertas de IA']],
+    ['ADMIN', ['Monitoreo', 'Monitor de datos']],
+    ['PROFESSOR', ['Monitor de datos']],
   ])('takes the section from the menu of the %s session', async (role, expected) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
           {
-            path: 'admin/ia-governance',
-            children: [{ path: 'alerts', component: PageStub, title: 'Alertas de IA' }],
+            path: 'admin/ingestion',
+            component: PageStub,
+            title: 'Monitor de datos',
           },
         ]),
         provideFakeI18n({ 'admin.backoffice.groups.monitoring': 'Monitoreo' }),
@@ -555,7 +623,7 @@ describe('BreadcrumbService', () => {
       ],
     });
     const service = TestBed.inject(BreadcrumbService);
-    await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
+    await TestBed.inject(Router).navigateByUrl('/admin/ingestion');
 
     expect(service.items().map(item => item.label)).toEqual(expected);
   });

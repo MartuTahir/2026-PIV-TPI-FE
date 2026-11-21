@@ -168,9 +168,23 @@ describe('WellbeingPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar tu estado de salud');
-    const button = host().querySelector<HTMLButtonElement>('generic-callout generic-button button');
+    const state = host().querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    const button = state?.querySelector<HTMLButtonElement>('button');
+    expect(button?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(host().querySelector('generic-callout')).toBeNull();
     button?.click();
     expect(service.resource.reload).toHaveBeenCalled();
+  });
+
+  it('draws the way out of the forbidden state at the standard size, not as a large button', () => {
+    service.resource.valueState.set(undefined);
+    service.resource.errorState.set(wellbeingForbiddenError());
+    service.resource.loadingState.set(false);
+    fixture.detectChanges();
+
+    const back = host().querySelector('a[href="/courses"]');
+    expect(back?.classList.contains('tpi-btn-lg')).toBe(false);
   });
 
   it('keeps the archived course read-only', () => {

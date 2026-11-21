@@ -3,10 +3,13 @@
     <div>
       <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
       <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <!-- In the tab of a course the course layout owns the h1. -->
+        <generic-title [level]="inCourse() ? 2 : 1">
+          {{ 'admin.teacherPanel.page.title' | t }}
+        </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
+      <generic-subtitle>{{ 'admin.teacherPanel.page.context' | t }}</generic-subtitle>
     </div>
     <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
     @if (panel() && hasFreshness()) {
@@ -16,32 +19,37 @@
     }
   </header>
 
-  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
-  <div class="course-selection-bar">
-    <!-- An account that only reads the whole platform has no course to pick. -->
-    @if (!aggregateOnly()) {
-      <app-teacher-panel-course-form
-        class="course-picker-control"
-        [courseId]="course()"
-        [allowPlatform]="canSeePlatform()"
-        [extraCourseIds]="knownCourseIds()"
-        (courseSelected)="onCourseSelected($event)"
-      />
-    }
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109). The tab of a
+       course has neither: the course is the one of the tab and its layout already names it. -->
+  @if (!inCourse()) {
+    <div class="course-selection-bar">
+      <!-- An account that only reads the whole platform has no course to pick. -->
+      @if (!aggregateOnly()) {
+        <app-teacher-panel-course-form
+          class="course-picker-control"
+          [courseId]="course()"
+          [allowPlatform]="canSeePlatform()"
+          [extraCourseIds]="knownCourseIds()"
+          (courseSelected)="onCourseSelected($event)"
+        />
+      }
 
-    @if (courseHeading(); as heading) {
-      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-      <div class="course-heading">
-        <generic-title [level]="2">{{ heading.name }}</generic-title>
-        <p class="course-detail">{{ heading.detail }}</p>
-      </div>
-    } @else if (isPlatform()) {
-      <div class="course-heading">
-        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
-        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
-      </div>
-    }
-  </div>
+      @if (courseHeading(); as heading) {
+        <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+        <div class="course-heading">
+          <generic-title [level]="2">{{ heading.name }}</generic-title>
+          <p class="course-detail">{{ heading.detail }}</p>
+        </div>
+      } @else if (isPlatform()) {
+        <div class="course-heading">
+          <generic-title [level]="2">
+            {{ 'admin.teacherPanel.page.platformTitle' | t }}
+          </generic-title>
+          <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+        </div>
+      }
+    </div>
+  }
 
   @if (!course() && !isPlatform()) {
     <generic-empty-state
@@ -56,7 +64,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" [title]="''">
+    <generic-callout tone="danger" [title]="''" [live]="false">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -85,14 +93,6 @@
       </generic-callout>
     }
 
-    <app-teacher-panel-risk-summary
-      [distribution]="data.riskDistribution"
-      [total]="data.students.length"
-      [approvalRate]="data.courseApprovalRate"
-      [worsened]="trendCounts().WORSENED"
-      [improved]="trendCounts().IMPROVED"
-    />
-
     @if (directoryUnavailable()) {
       <generic-callout
         class="names-warning"
@@ -113,7 +113,9 @@
       />
     } @else {
       <div class="toolbar">
-        <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        @if (!sortedByHeader()) {
+          <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        }
         <div class="filters">
           <generic-input
             class="search"
@@ -143,10 +145,34 @@
               {{ 'admin.teacherPanel.page.compare' | t }}
             </generic-button>
           }
+          <!-- A notice belongs to one course: the platform mixes courses, so it is offered per row. -->
+          @if (canNoticeList()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="openRemindDrawer(rows())"
+            >
+              <generic-icon name="edit" tone="primary" />
+              {{ 'admin.teacherPanel.page.noticeList' | t: { count: rows().length } }}
+            </generic-button>
+          }
         </div>
       </div>
 
+      @if (isPlatform() && canSendNotices() && rows().length > 0) {
+        <p class="search-note">{{ 'admin.teacherPanel.page.noticeListPlatform' | t }}</p>
+      }
+
+      @if (noticeListTooLong()) {
+        <p class="search-note">
+          {{ 'admin.teacherPanel.page.noticeListTooLong' | t: { max: noticeListMax } }}
+        </p>
+      }
+
       @if (searchNote(); as note) {
+        <p class="search-note">{{ note }}</p>
+      } @else if (sortNote(); as note) {
         <p class="search-note">{{ note }}</p>
       } @else if (searchTooShort()) {
         <!-- Only on the page: the polite region does not speak at every key. -->
@@ -180,12 +206,35 @@
           [columns]="columns()"
           [rows]="tableRows()"
           [actions]="actions()"
-          [pageSize]="pageSize"
+          actionsMode="menu"
+          actionsLabelKey="studentText"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
+          (sortChange)="onSortChange($event)"
         >
-          <ng-template genericTableCell="challenges" let-row>
+          <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
+          <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
+
+          <ng-template genericTableCell="student" let-row>
+            @if (studentRow(row); as student) {
+              <span class="student-identity">
+                <span>{{ row['studentText'] }}</span>
+                @if (row['email']) {
+                  <span class="student-email" [title]="row['email']">{{ row['email'] }}</span>
+                }
+              </span>
+            } @else {
+              {{ row['studentText'] }}
+            }
+          </ng-template>
+
+          <!-- The attempts are three columns: all of them (a plain number), the passed ones as a
+               share of all, and the failed ones (a plain number). -->
+          <ng-template genericTableCell="passed" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">
                 <generic-progress
@@ -194,14 +243,16 @@
                   [max]="student.progressMax"
                   [tone]="student.progressTone"
                   [label]="
-                    'admin.teacherPanel.attemptsPassedRatio'
-                      | t: { passed: student.passed, total: student.attempts }
+                    (student.attempts === 1
+                      ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                      : 'admin.teacherPanel.attemptsPassedRatio'
+                    ) | t: { passed: student.passed, total: student.attempts }
                   "
                   [showPercent]="true"
                 />
               </div>
             } @else {
-              {{ row['challenges'] }}
+              {{ row['challengesText'] }}
             }
           </ng-template>
 
@@ -211,7 +262,7 @@
                 {{ student.riskWords }}
               </generic-badge>
             } @else {
-              {{ row['status'] }}
+              {{ row['statusText'] }}
             }
           </ng-template>
 
@@ -240,22 +291,59 @@
                 }
               </div>
             } @else {
-              {{ row['gamification'] }}
+              {{ row['gamificationText'] }}
             }
           </ng-template>
         </generic-table>
       }
+
+      <!-- Who to look at first and why, under the whole list. A row opens the same detail. -->
+      <app-teacher-panel-attention-list
+        [rows]="attentionRows()"
+        [total]="attentionTotal()"
+        [loading]="attentionNamesPending()"
+        (opened)="openDetail($event)"
+      />
+    }
+
+    <!-- Course aggregates under the list of students: first who to look at, then the whole picture. -->
+    <app-teacher-panel-risk-summary
+      [distribution]="data.riskDistribution"
+      [total]="data.students.length"
+      [approvalRate]="data.courseApprovalRate"
+      [worsened]="trendCounts().WORSENED"
+      [improved]="trendCounts().IMPROVED"
+    />
+
+    <!-- The blocks of the report engine read on their own: a failure there never reaches the
+         table. They are about one course, so the panel of the whole platform has none. -->
+    @if (course(); as courseOnScreen) {
+      <app-teacher-panel-course-insights
+        [courseId]="courseOnScreen"
+        [totalStudents]="data.students.length"
+      />
     }
   }
 
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
     [canOpenProgress]="selectedProgressLink() !== null"
-    [sendingNotice]="remindSending()"
+    [sendingNotice]="inlineNoticeSending()"
     [noticeSent]="inlineNoticeSent()"
+    [canNotify]="canSendNotices()"
     (closed)="closeDetail()"
     (openProgress)="openSelectedProgress()"
     (sendNotice)="onInlineSendNotice($event)"
+  />
+
+  <!-- Hidden as soon as the permission to send notices goes away, even with the drawer open. -->
+  <app-manual-notice-drawer
+    [open]="remindDrawerOpen() && canSendNotices()"
+    [studentName]="remindRecipientLabel()"
+    [suggestedReason]="'admin.teacherPanel.notice.suggested' | t"
+    [sending]="remindSending()"
+    (closed)="closeRemindDrawer()"
+    (confirmed)="confirmRemindNotice($event)"
   />
 
   <app-teacher-panel-student-comparator

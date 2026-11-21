@@ -84,4 +84,37 @@ describe('EvaluationResultPanelComponent', () => {
 
     expect(nativeText().trim()).toBe('');
   });
+
+  describe('a failed mandatory condition', () => {
+    const lines = [
+      'Todavía no arreglaste el bug: de los 3 tests que fallaban con el código original, pasan 2.',
+      '1 test(s) que pasaban con el código original ahora fallan; revisá que el arreglo no rompa lo que ya funcionaba.',
+    ];
+
+    it('reads as a zero grade that is not passed, with the reasons next to it', () => {
+      fixture.componentRef.setInput('state', 'evaluated');
+      fixture.componentRef.setInput('status', EvaluationStatus.Completed);
+      fixture.componentRef.setInput('verdict', null);
+      fixture.componentRef.setInput('quality', 0);
+      fixture.componentRef.setInput('feedback', lines);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Nota: 0.00 / 100');
+      expect(nativeText()).toContain('no pasó las pruebas automáticas');
+      for (const line of lines) {
+        expect(nativeText()).toContain(line);
+      }
+    });
+
+    it('is worded differently from a platform failure, which is not the fault of the student', () => {
+      fixture.componentRef.setInput('state', 'evaluated');
+      fixture.componentRef.setInput('status', EvaluationStatus.Error);
+      fixture.componentRef.setInput('quality', null);
+      fixture.componentRef.setInput('feedback', null);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No pudimos completar la evaluación');
+      expect(nativeText()).not.toContain('no pasó las pruebas automáticas');
+    });
+  });
 });

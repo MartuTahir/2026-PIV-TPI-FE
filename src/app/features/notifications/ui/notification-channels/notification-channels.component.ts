@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -29,6 +29,7 @@ import {
   type NotificationCategory,
   type UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import { telegramAppHref } from '../../data-access/telegram-app-link';
 import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
@@ -55,7 +56,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,
@@ -85,7 +86,10 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
 
-  /** The six personal categories, always in the same order. */
+  /**
+   * The seven personal categories, always in the same order. On the web, Mensajes goes to the chat
+   * button instead of the bell, so its row has no bell mute switch.
+   */
   readonly categories = computed<readonly NotificationCategory[]>(
     () => ALL_NOTIFICATION_CATEGORIES,
   );
@@ -102,6 +106,8 @@ export class NotificationChannelsComponent {
   readonly guideOpen = signal(false);
   readonly unlinkTarget = signal<Channel | null>(null);
   readonly unlinkConfirmOpen = signal(false);
+  /** Dropping the unsaved changes cannot be undone, so it waits for a confirmation. */
+  readonly discardConfirmOpen = signal(false);
 
   /** Something differs from what is saved, so the floating bar offers to save it. */
   readonly isDirty = computed(() => {
@@ -118,10 +124,11 @@ export class NotificationChannelsComponent {
     this.i18n.t('notifications.personalPreferences.telegram.unlinkConfirmMessage'),
   );
 
+  /** The sound preferences could not be read: the switch would show defaults as if they were saved. */
+  readonly webPreferencesFailed = signal(false);
+
   constructor() {
-    this.webPreferencesService.loadPreferences().subscribe({
-      error: () => undefined,
-    });
+    this.loadWebPreferences();
     effect(() => {
       const data = this.preferences();
       if (!data) return;
@@ -140,12 +147,24 @@ export class NotificationChannelsComponent {
     });
   }
 
+  /** Reads the sound preferences; a failure is told on the card instead of showing the defaults. */
+  loadWebPreferences(): void {
+    this.webPreferencesFailed.set(false);
+    this.webPreferencesService.loadPreferences().subscribe({
+      error: () => this.webPreferencesFailed.set(true),
+    });
+  }
+
   categoryLabel(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryLabels.${category}`);
   }
 
   categoryHint(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
+  }
+
+  categoryAccent(category: NotificationCategory): string {
+    return categoryAccent(category);
   }
 
   isSoundEnabled(): boolean {

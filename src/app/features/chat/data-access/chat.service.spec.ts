@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import {
+  HttpContext,
   HttpResourceRef,
   HttpResourceRequest,
   provideHttpClient,
@@ -22,14 +23,23 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  CHAT_CONVERSATIONS_PAGE_SIZE,
+  CHAT_ROOMS_PAGE_SIZE,
   ChannelMuteState,
   ChatMessageDto,
+  chatRoomsOf,
+  conversationsOf,
+  Conversation,
   ChatUnreadBreakdown,
   CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
 } from './chat.models';
-import { ChatService } from './chat.service';
+import {
+  BROADCAST_HISTORY_PAGE_SIZE,
+  BROADCAST_MESSAGES_PAGE_SIZE,
+  ChatService,
+} from './chat.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -109,13 +119,85 @@ describe('ChatService', () => {
     expect(request.headers).toBeUndefined();
   });
 
+  it('asks GET /chat/channels for its largest page, since the endpoint is paged', () => {
+    const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.params).toEqual({ size: CHAT_ROOMS_PAGE_SIZE });
+  });
+
+  describe('chatRoomsOf', () => {
+    const rooms = [
+      { id: 'room-1', name: 'Grupo 1' },
+      { id: 'room-2', name: 'Amigos' },
+    ];
+
+    it('reads the rooms of a page answer', () => {
+      expect(chatRoomsOf({ content: rooms, page: 0, size: 100, totalElements: 2 })).toEqual(rooms);
+    });
+
+    it('still reads the bare list older backends answer', () => {
+      expect(chatRoomsOf(rooms)).toEqual(rooms);
+    });
+
+    it('names no room for an answer with neither shape', () => {
+      expect(chatRoomsOf(null)).toEqual([]);
+      expect(chatRoomsOf({ total: 2 })).toEqual([]);
+    });
+  });
+
   it('lists 1:1 conversations quietly, without a user header', () => {
     const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/conversations');
-    expect(request.params).toBeUndefined();
     expect(request.headers).toBeUndefined();
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('asks GET /chat/conversations for its largest page, since the endpoint is paged', () => {
+    const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
+
+    expect(request.params).toEqual({ size: CHAT_CONVERSATIONS_PAGE_SIZE });
+  });
+
+  describe('conversationsOf', () => {
+    const sampleConversations: Conversation[] = [
+      {
+        id: 'conv-1',
+        kind: 'STUDENT_PAIR',
+        courseId: 'c-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['u-1', 'u-2'],
+        muted: false,
+      },
+    ];
+
+    it('reads the conversations of a page answer', () => {
+      expect(
+        conversationsOf({
+          content: sampleConversations,
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1,
+        }),
+      ).toEqual(sampleConversations);
+    });
+
+    it('still reads the bare list older backends answer', () => {
+      expect(conversationsOf(sampleConversations)).toEqual(sampleConversations);
+    });
+
+    it('names no conversation for an answer with neither shape', () => {
+      expect(conversationsOf(null)).toEqual([]);
+      expect(conversationsOf(undefined)).toEqual([]);
+      expect(conversationsOf({ total: 2 })).toEqual([]);
+    });
   });
 
   it('queries history for the open channel', () => {
@@ -358,6 +440,87 @@ describe('ChatService', () => {
     service.appendBroadcastMessage('b-1', 'Otro', 'append-key').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
     expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'append-key' });
+  });
+
+  describe('diffusion campaigns', () => {
+    const quiet = (options: { context?: HttpContext } | undefined): boolean | undefined =>
+      options?.context?.get(SKIP_ERROR_TOAST);
+
+    it('sends a create without a key as a bare quiet request, with the body as given', () => {
+      const request = {
+        name: 'Aviso',
+        body: 'Hola',
+        recipients: [{ userId: 'u-1', courseId: 'c-1' }],
+      };
+
+      service.createBroadcast(request).subscribe();
+
+      expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts');
+      expect(httpStub.postBody).toEqual(request);
+      expect(httpStub.postOptions?.headers).toBeUndefined();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('sends an append with only the text, quietly, and no key when none is given', () => {
+      service.appendBroadcastMessage('b-1', 'Otro').subscribe();
+
+      expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
+      expect(httpStub.postBody).toEqual({ body: 'Otro' });
+      expect(httpStub.postOptions?.headers).toBeUndefined();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('keeps the key of a mutation quiet too, so the screen words the failure itself', () => {
+      service.createBroadcast({ name: 'A', body: 'B', recipients: [] }, 'k').subscribe();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+
+      service.appendBroadcastMessage('b-1', 'B', 'k').subscribe();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('reads the first page of twenty campaigns by default', () => {
+      service.broadcasts().subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts');
+      expect(httpStub.getOptions?.params).toEqual({ page: 0, size: BROADCAST_HISTORY_PAGE_SIZE });
+      expect(BROADCAST_HISTORY_PAGE_SIZE).toBe(20);
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('passes the page and the size of the history through', () => {
+      service.broadcasts(3, 7).subscribe();
+
+      expect(httpStub.getOptions?.params).toEqual({ page: 3, size: 7 });
+    });
+
+    it('reads one campaign by its id, quietly', () => {
+      service.broadcastDetail('b-9').subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts/b-9');
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('reads the first page of five messages of a campaign by default', () => {
+      service.broadcastMessages('b-9').subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts/b-9/messages');
+      expect(httpStub.getOptions?.params).toEqual({ page: 0, size: BROADCAST_MESSAGES_PAGE_SIZE });
+      expect(BROADCAST_MESSAGES_PAGE_SIZE).toBe(5);
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('passes the page and the size of the messages through', () => {
+      service.broadcastMessages('b-9', 2, 10).subscribe();
+
+      expect(httpStub.getOptions?.params).toEqual({ page: 2, size: 10 });
+    });
+
+    it('deletes a campaign by its id, quietly', () => {
+      service.deleteBroadcast('b-9').subscribe();
+
+      expect(httpStub.deleteEndpoint).toBe('/notifications/chat/broadcasts/b-9');
+      expect(quiet(httpStub.deleteOptions)).toBe(true);
+    });
   });
 
   it('sends POST /chat/messages as camelCase and returns the backend payload', () => {

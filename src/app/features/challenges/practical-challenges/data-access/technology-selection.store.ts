@@ -2,7 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -13,6 +13,20 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ProgrammingLanguage } from './practical-challenges.models';
+import {
+  CompatibilityInput,
+  STANDALONE_LANGUAGE,
+  StackBlockCode,
+  TechnologyBlockCode,
+  blockedFunctions,
+  stackBlockCode,
+  stackCarriedDatabase,
+  stackImpliedIds,
+  stackPersistenceId,
+  stackUnsupportedForType,
+  technologyBlockCode,
+} from './selection-compatibility';
 import {
   EXECUTION_FUNCTION_QUESTION,
   ExecutionFunction,
@@ -21,7 +35,7 @@ import {
   SelectionResolution,
   TechnologyOption,
   WebStackOption,
-  compatibleTypeOf,
+  disabledReasonOf,
   isStandaloneLanguage,
   parseSelectionResolution,
   unavailableReasonOf,
@@ -51,12 +65,78 @@ export class TechnologySelectionStore {
 
   private readonly picked = signal<ReadonlySet<string>>(new Set());
   private readonly answer = signal<ExecutionFunction | null>(null);
+  readonly h2RemovedWithJava = signal(false);
+
+  /**
+   * Set when ticking a technology moved the challenge type because the old one does not accept it;
+   * the screen says so instead of changing the modality silently. Cleared by the next toggle.
+   */
+  readonly typeMoved = signal<{ readonly from: string; readonly to: string } | null>(null);
 
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
   readonly challengeType = signal<string | undefined>(undefined);
 
   /** Technologies the catalog lists, in backend order. */
   readonly options = this.catalog.options;
+
+  /**
+   * The technologies the chosen modality offers, which is what a screen draws: the modality comes first and the
+   * technologies follow from it. The catalog decides per modality (the pairs each entry publishes), so nothing here
+   * is a matrix of languages. What stays in the list:
+   * - what is ticked, so it can always be unticked;
+   * - an entry the platform cannot offer at all, drawn disabled with its reason;
+   * - the SQL entry when the modality publishes it (the query and the inline modalities), or, for a project
+   *   modality, while nothing is ticked (SQL alone is a choice the author can make from any modality), once Java
+   *   is ticked, where that entry stands for its H2 database, or while the chosen stack carries a database of its
+   *   own (SQLite), where that entry stands for it;
+   * - the H2 entry only while Java is ticked;
+   * - a frontend framework (it publishes no pairs of its own) only when some language publishes a pair of this
+   *   modality with that frontend, so Angular never shows under a modality no backend serves it for.
+   * Without a chosen modality every entry is offered.
+   */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => {
+    const type = this.challengeType();
+    const options = this.options();
+    if (!type) return options;
+    const ticked = this.picked();
+    const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
+    const hasH2 = options.some(option => option.kind === 'persistence');
+    const pairs = options.flatMap(option => option.combinations);
+    // A standalone language that publishes no pair at all, in a catalog that publishes pairs for others,
+    // has no combination the backend can create for any type, so it is not offered as a dead end.
+    const catalogPublishesPairs = pairs.length > 0;
+    const takesType = (option: TechnologyOption): boolean =>
+      disabledReasonOf(option, type) === null &&
+      !(
+        catalogPublishesPairs &&
+        option.combinations.length === 0 &&
+        isStandaloneLanguage(option) &&
+        (option.kind === 'dual' || option.kind === 'backend')
+      );
+    // A framework has no pairs of its own: the languages say with which modalities they can host it. An old
+    // catalogue that publishes no pair for that frontend at all cannot say, so it is not hidden.
+    const hostedFor = (option: TechnologyOption): boolean => {
+      if (option.kind !== 'frontend' || option.combinations.length > 0) return true;
+      const forFrontend = pairs.filter(pair => pair.frontendKind === option.id.toLowerCase());
+      return (
+        forFrontend.length === 0 ||
+        forFrontend.some(pair => pair.challengeType === type && pair.available)
+      );
+    };
+    return options.filter(option => {
+      if (ticked.has(option.id)) return true;
+      if (option.kind === 'persistence') return javaTicked;
+      if (option.kind === 'neutral') {
+        return (
+          takesType(option) ||
+          (ticked.size === 0 && this.disabledReason(option) === null) ||
+          (javaTicked && hasH2) ||
+          stackCarriedDatabase(this.chosenStack()) !== null
+        );
+      }
+      return !option.available || (takesType(option) && hostedFor(option));
+    });
+  });
 
   /** The pick in catalog order, whatever order it was made in. */
   readonly selection = computed<readonly string[]>(() => {
@@ -69,8 +149,15 @@ export class TechnologySelectionStore {
     ];
   });
 
-  /** The execution function the author chose for a standalone JavaScript pick. */
-  readonly chosenFunction = this.answer.asReadonly();
+  /**
+   * The execution function the author chose for a standalone JavaScript pick. A function kept from
+   * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
+   * to the current one, so it reads as none and is never sent.
+   */
+  readonly chosenFunction = computed<ExecutionFunction | null>(() => {
+    const answer = this.asksExecutionFunction() ? this.answer() : null;
+    return answer && this.functionBlocks().includes(answer) ? null : answer;
+  });
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -110,8 +197,93 @@ export class TechnologySelectionStore {
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
-    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    if (
+      !stack ||
+      stackUnsupportedForType(stack, this.challengeType()) ||
+      !this.selection().includes(stack.technologyId)
+    ) {
+      return null;
+    }
     return chosen;
+  });
+
+  /** The stack the selection carries, or null when none was chosen or it no longer applies. */
+  private readonly chosenStack = computed<WebStackOption | null>(() => {
+    const id = this.chosenStackId();
+    return id == null ? null : (this.stackOptions().find(option => option.id === id) ?? null);
+  });
+
+  /**
+   * Frontend kinds this deployment publishes for the language that stands alone. C# is a standalone
+   * language, but a deployment that pins its frontends offers them like it does for Java; the
+   * catalog says which, and the pick only takes those.
+   */
+  private readonly standaloneFrontends = computed<ReadonlySet<string>>(() => {
+    const standalone = this.catalog
+      .languages()
+      .find(language => language.code === STANDALONE_LANGUAGE);
+    return new Set(
+      (standalone?.availableFrontendKinds ?? [])
+        .filter(kind => kind !== 'none')
+        .map(kind => kind.toUpperCase()),
+    );
+  });
+
+  /** What the compatibility rules read: the catalog, the pick and the stack it carries. */
+  private readonly compatibility = computed<CompatibilityInput>(() => ({
+    options: this.options(),
+    selection: this.selection(),
+    chosenStack: this.chosenStack(),
+    standaloneFrontends: this.standaloneFrontends(),
+    challengeType: this.challengeType() ?? null,
+  }));
+
+  /**
+   * Why each web stack cannot be picked with the current selection, or null when it can. The pick
+   * made first wins: the cards that contradict it stay visible, disabled, with their reason.
+   */
+  readonly stackBlocks = computed<Readonly<Record<string, StackBlockCode | null>>>(() => {
+    const input = this.compatibility();
+    return Object.fromEntries(
+      this.stackOptions().map(stack => [stack.id, stackBlockCode(stack, input)]),
+    );
+  });
+
+  /**
+   * The web stacks a screen draws: those of a technology the chosen modality offers, minus the ones whose
+   * technology is not ticked once something is (an ASP.NET stack next to Java). The stack already chosen stays so
+   * it can be changed. A stack the platform marks unavailable stays too, with its reason, as long as its technology
+   * is offered. Reading what the platform published at all, with or without a pick, is {@link stackOptions}.
+   */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => {
+    const offered = new Set(this.offeredOptions().map(option => option.id));
+    const blocks = this.stackBlocks();
+    const chosen = this.chosenStackId();
+    const ticked = this.selection();
+    const type = this.challengeType();
+    return this.stackOptions().filter(stack => {
+      if (stackUnsupportedForType(stack, type)) return false;
+      if (stack.id === chosen) return true;
+      // Once something is ticked, a stack of another technology is not drawn, whatever blocks it.
+      if (ticked.length > 0 && !ticked.includes(stack.technologyId)) return false;
+      return offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED';
+    });
+  });
+
+  /**
+   * Why each technology cannot be added to the current selection, or null when it can. The pick
+   * made first wins: a row that contradicts it stays, disabled, with its reason.
+   *
+   * A type that takes a single language never blocks one language with another: ticking one
+   * replaces the pick, so two technologies never meet and the rules that keep them apart (C#
+   * standing alone, SQL chosen alone) have nothing to protect.
+   */
+  readonly technologyBlocks = computed<Readonly<Record<string, TechnologyBlockCode | null>>>(() => {
+    const single = this.singleTechnology();
+    const input = this.compatibility();
+    return Object.fromEntries(
+      this.options().map(option => [option.id, single ? null : technologyBlockCode(option, input)]),
+    );
   });
 
   /**
@@ -119,6 +291,33 @@ export class TechnologySelectionStore {
    * completion challenge shows the student one file, so it has no frontend and no persistence.
    */
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  /**
+   * The functions the picked standalone language cannot take, because the half of the composition
+   * it would fill is already taken by another technology. The control disables them, and
+   * {@link chooseFunction} refuses them, so no path can set a function the composition cannot hold.
+   */
+  readonly functionBlocks = computed<readonly ExecutionFunction[]>(() => {
+    if (this.singleTechnology()) return [];
+    const dual = this.options().find(
+      option => option.kind === 'dual' && this.picked().has(option.id),
+    );
+    if (!dual) return [];
+    return blockedFunctions(this.selection(), this.options(), dual.id);
+  });
+
+  /**
+   * Whether the execution function answers the current pick. The resolver only accepts it for a
+   * challenge written in JavaScript alone: next to another technology, or for any other language
+   * (TypeScript is also published as `dual`), it is refused, not ignored, so it is never sent.
+   */
+  private readonly asksExecutionFunction = computed(() => {
+    if (this.singleTechnology()) return false;
+    const selection = this.selection();
+    if (selection.length !== 1) return false;
+    const only = this.options().find(option => option.id === selection[0]);
+    return only?.kind === 'dual' && only.language === ProgrammingLanguage.JavaScript;
+  });
 
   private readonly droppedIds = signal<readonly string[]>([]);
   /** Technologies taken out of the pick when the type became one that takes a single language. */
@@ -160,24 +359,39 @@ export class TechnologySelectionStore {
       });
     });
 
-    // A stack survives only while the technology it backs stays picked. Changing the pick to
-    // another language forgets it instead of hiding it, so bringing the technology back later
-    // never sends a stack the author did not pick again.
+    // A stack survives only while the pick carries what it names: its technology and, when it
+    // carries the in-process database, that database. Removing either forgets it instead of hiding
+    // it, so bringing the same pick back later never sends a stack the author did not pick again.
     effect(() => {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      if (!stack || this.selection().includes(stack.technologyId)) return;
+      if (!stack || stackUnsupportedForType(stack, this.challengeType())) {
+        untracked(() => this.stackChoice.set(null));
+        return;
+      }
+      const implied = stackImpliedIds(stack, this.options());
+      const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
+      if (survives) return;
       untracked(() => this.stackChoice.set(null));
     });
   }
 
+  /**
+   * What the resolver is asked about: the pick without the database a chosen stack carries. The
+   * stack names that database, so the resolver judges the stack's technologies and the screen
+   * still shows the database as part of the pick. A database picked with no such stack stays.
+   */
+  private readonly requested = computed<readonly string[]>(() => {
+    const carried = stackPersistenceId(this.chosenStack(), this.options());
+    return this.selection().filter(id => id !== carried);
+  });
+
   private readonly request = computed<SelectionRequest | undefined>(
     () => {
-      const technologies = this.selection();
+      const technologies = this.requested();
       if (technologies.length === 0) return undefined;
-      // A single-language (inline) challenge never runs, so it never sends how JavaScript executes.
-      const answer = this.singleTechnology() ? null : this.answer();
+      const answer = this.chosenFunction();
       const challengeType = this.challengeType();
       return {
         technologies,
@@ -197,6 +411,36 @@ export class TechnologySelectionStore {
         })
         .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
   });
+
+  /**
+   * Asks the resolver once more for the pick on screen, now with the chosen stack, so creation
+   * does not start for a combination the backend would refuse. A failed request is a refusal:
+   * nothing is created on an answer that was not obtained.
+   * @returns whether the backend resolved exactly the pick, with no question left
+   */
+  revalidate(): Observable<boolean> {
+    const request = this.request();
+    if (!request) return of(false);
+    const stackId = this.chosenStackId();
+    const requested = this.requested();
+    return this.http
+      .post<unknown>(
+        COMPOSITION_ENDPOINT,
+        { ...request, ...(stackId ? { stackId } : {}) },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(value => {
+          const answer = parseSelectionResolution(value);
+          return (
+            answer.status === 'RESOLVED' &&
+            answer.questions.length === 0 &&
+            answer.selection.join() === requested.join()
+          );
+        }),
+        catchError(() => of(false)),
+      );
+  }
 
   /** The backend's answer for the current request; undefined while it is asked or has failed. */
   readonly result = computed<SelectionResolution | undefined>(() => {
@@ -222,12 +466,12 @@ export class TechnologySelectionStore {
       result.compositionVersion != null &&
       result.questions.length === 0 &&
       this.catalog.ready() &&
-      this.selection().length > 0 &&
-      this.selection().every(id => {
+      this.requested().length > 0 &&
+      this.requested().every(id => {
         const option = this.options().find(entry => entry.id === id);
         return option != null && this.disabledReason(option) === null;
       }) &&
-      result.selection.join() === this.selection().join()
+      result.selection.join() === this.requested().join()
     );
   });
 
@@ -237,16 +481,21 @@ export class TechnologySelectionStore {
    */
   readonly questions = computed<readonly SelectionQuestion[]>(() => this.result()?.questions ?? []);
 
-  /** The function picker stays while the backend asked for it or resolved with one. */
+  /**
+   * The function picker stays while the backend asked for it or resolved with one. A type that
+   * takes a single language is never run, so how its language would execute does not apply.
+   */
   readonly asksFunction = computed(
     () =>
-      this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
-      (this.state() === 'answered' && this.result()?.executionFunction != null),
+      !this.singleTechnology() &&
+      (this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
+        (this.state() === 'answered' && this.result()?.executionFunction != null)),
   );
 
   /**
    * Why a technology cannot be ticked, or null when it can. The current challenge type never
-   * disables it: ticking a technology that needs another type moves the type (see `toggle`).
+   * disables it and ticking never moves the type: whether the pair is possible is the resolver's
+   * answer, and the author decides which of the two to change.
    */
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);
@@ -259,27 +508,41 @@ export class TechnologySelectionStore {
 
   /**
    * Ticks or unticks one technology; the answer to a function question never outlives its pick.
-   * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
-   * one it does, so the pick and the type are chosen together instead of blocking each other. Under
-   * a type that takes a single language, ticking one replaces the pick, and a standalone language
-   * never moves the type: SQL there is the language of the file, not a SQL query challenge.
+   * It never writes the challenge type: ticking a technology the current type does not accept (SQL
+   * under algorithms) leaves the type as the author chose it, and the resolver says the pair does
+   * not work. Under a type that takes a single language, ticking one replaces the pick; SQL there is
+   * the language of the file, not a SQL query challenge.
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
+    const option = this.options().find(entry => entry.id === id);
+    const sql = this.options().find(entry => entry.kind === 'neutral');
+    const h2 = this.options().find(entry => entry.kind === 'persistence');
+    const hasJava = this.options().some(entry => entry.language === 'JAVA' && next.has(entry.id));
+    // A SQL-alone exercise takes no other technology, except under a type that takes a single
+    // language: there SQL is just the language of the file, and the next tick replaces it.
+    if (checked && sql && next.has(sql.id) && id !== sql.id && !this.singleTechnology()) return;
+    if (checked && option?.kind === 'neutral' && !this.singleTechnology() && next.size > 0) {
+      if (!hasJava || !h2 || this.disabledReason(h2) !== null) return;
+      id = h2.id;
+    }
+    if (checked && option?.kind === 'persistence' && !hasJava) return;
+    this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     if (checked) {
       next.add(id);
-      const option = this.options().find(entry => entry.id === id);
-      const current = this.challengeType();
-      const keepsInlineType =
-        option != null && this.singleTechnology() && isStandaloneLanguage(option);
-      const compatible = option && !keepsInlineType ? compatibleTypeOf(option, current) : null;
-      if (compatible && compatible !== current) this.challengeType.set(compatible);
       if (this.singleTechnology()) {
         next.clear();
         next.add(id);
       }
     } else {
       next.delete(id);
+      // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both.
+      // The modality is never touched: it belongs to the author, whatever is ticked or unticked.
+      if (sql?.id === id && h2) next.delete(h2.id);
+      if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
+        this.h2RemovedWithJava.set(true);
+      }
     }
     this.droppedIds.set([]);
     this.picked.set(next);
@@ -296,12 +559,18 @@ export class TechnologySelectionStore {
 
   /** Answers the function question of a standalone JavaScript pick. */
   chooseFunction(value: ExecutionFunction): void {
+    // A single-language type is never run, so it takes no function. Otherwise, the half it would
+    // fill is already taken: the control is disabled, and the store refuses it too so no other path
+    // can set a function the composition cannot hold.
+    if (this.singleTechnology() || this.functionBlocks().includes(value)) return;
     this.answer.set(value);
   }
 
   /** Replaces the pick, for a challenge that was already saved with technologies. */
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
+    this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     this.droppedIds.set([]);
     this.answer.set(null);
   }
@@ -332,10 +601,22 @@ export class TechnologySelectionStore {
   }
 
   /**
-   * Remembers the web stack chosen for the backend, or forgets it with null.
-   * @param id stack id as the platform publishes it
+   * Remembers the web stack chosen for the backend, or forgets it with null. A stack names the
+   * technology and the persistence it runs, so choosing one is a single decision: its technology is
+   * ticked and, when it carries the in-process database, so is the persistence.
+   * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    if (id != null) {
+      const offered = this.stackOptions().find(option => option.id === id);
+      if (offered && stackUnsupportedForType(offered, this.challengeType())) return;
+    }
     this.stackChoice.set(id);
+    if (id == null) return;
+    const stack = this.stackOptions().find(option => option.id === id);
+    if (!stack) return;
+    for (const impliedId of stackImpliedIds(stack, this.options())) {
+      if (!this.selection().includes(impliedId)) this.toggle(impliedId, true);
+    }
   }
 }

@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PAGE_SIZE, persistedPageSize, readPersistedPageSize } from '../../../core/pagination';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   CloneCourseCohortRequest,
@@ -27,11 +28,20 @@ export class CohortFacade {
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
 
+  /** Free-text search resolved by the server before pagination. */
+  readonly search = signal('');
+
+  /** Short queries leave the listing unfiltered and do not trigger a search request. */
+  private readonly appliedSearch = computed(() => {
+    const query = this.search().trim();
+    return query.length >= 3 ? query : '';
+  });
+
   /** Zero-based pagination page index. */
   readonly page = signal<number>(0);
 
   /** Maximum number of cohort items per page. */
-  readonly pageSize = signal<number>(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
 
   /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
@@ -41,6 +51,7 @@ export class CohortFacade {
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
+    () => this.appliedSearch(),
     { quiet: true },
   );
 
@@ -170,7 +181,7 @@ export class CohortFacade {
   reset(tab: CohortStatus | 'ALL' = 'ACTIVE', pageSize = 10): void {
     this.selectedTab.set(tab);
     this.page.set(0);
-    this.pageSize.set(pageSize);
+    this.pageSize.set(readPersistedPageSize(pageSize));
     this.reload();
   }
 

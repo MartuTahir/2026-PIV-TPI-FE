@@ -38,6 +38,19 @@ describe('ChallengeMarketplaceCardComponent', () => {
     root = fixture.nativeElement as HTMLElement;
   });
 
+  it('does not ask for a copy while another challenge is being copied, and says it is disabled', () => {
+    const requested: unknown[] = [];
+    outputToObservable(component.copyRequested).subscribe(() => requested.push(true));
+    fixture.componentRef.setInput('copyLocked', true);
+    fixture.detectChanges();
+    const copy = root.querySelector<HTMLElement>('button[genericbutton]')!;
+
+    copy.click();
+
+    expect(copy.getAttribute('aria-disabled')).toBe('true');
+    expect(requested).toEqual([]);
+  });
+
   it('shows the title, the theoretical type and the difficulty label', () => {
     expect(root.textContent).toContain('Recursión básica');
     const badges = Array.from(root.querySelectorAll('generic-badge')).map(badge =>

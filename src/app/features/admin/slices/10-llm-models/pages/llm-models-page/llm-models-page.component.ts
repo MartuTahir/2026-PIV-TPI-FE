@@ -23,6 +23,6 @@ export class LlmModelsPageComponent {
 
   /** The evaluator candidate is calibrated in the existing calibration screen. */
   goToCalibration(): void {
-    void this.router.navigate(['../golden-set/runs'], { relativeTo: this.route });
+    void this.router.navigate(['../golden-set/launch'], { relativeTo: this.route });
   }
 }

@@ -35,12 +35,17 @@ describe('THEORY_HELP_TOPICS', () => {
       'draftImport',
       'draftVersion',
       'integrityQueue',
+      'quizBankPicker',
+      'quizComposer',
+      'quizNavigationMode',
+      'quizRandomOrder',
+      'quizSplitPoints',
     ]);
   });
 
   for (const topic of topics) {
     it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
-      const keys = [topic.titleKey, ...topic.stepKeys];
+      const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
       expect(keys.filter(key => textOf(es, key) === '')).toEqual([]);
       expect(keys.filter(key => textOf(en, key) === '')).toEqual([]);
     });
@@ -58,7 +63,11 @@ describe('THEORY_HELP_TOPICS', () => {
   });
 
   it('does not repeat the id or the keys of another topic', () => {
-    const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    const keys = topics.flatMap(topic => [
+      topic.titleKey,
+      ...topic.stepKeys,
+      ...(topic.staffKey ? [topic.staffKey] : []),
+    ]);
     expect(new Set(topics.map(topic => topic.id)).size).toBe(topics.length);
     expect(new Set(keys).size).toBe(keys.length);
   });

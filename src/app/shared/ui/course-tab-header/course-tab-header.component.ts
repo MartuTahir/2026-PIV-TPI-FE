@@ -24,6 +24,8 @@ import { GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
 export class CourseTabHeaderComponent {
   /** Name of the tab, as the tab bar calls it. */
   readonly heading = input.required<string>();
+  /** The tab bar already names it: the title stays for screen readers only. */
+  readonly hideHeading = input(false);
   /** One line saying what the tab is for, or a short summary of its content. */
   readonly description = input('');
   /** Number shown next to the title (e.g. participants); hidden when null. */

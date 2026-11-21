@@ -49,6 +49,8 @@ export interface CourseCohortItem {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is enabled for this cohort. */
+  casinoEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
   shortDescription?: string;
   longDescription?: string;
@@ -85,6 +87,7 @@ export interface CreateCourseCohortRequest {
   endDate: string;
   professorId?: string;
   professorIds?: string[];
+  professors?: { professorId: string; role?: CohortProfessorRole }[];
   organization?: string;
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
@@ -114,6 +117,8 @@ export interface CloneCourseCohortRequest {
   inheritVisibility?: boolean;
   inheritProfessors?: boolean;
   inheritSections?: boolean;
+  inheritMaterials?: boolean;
+  /** @deprecated The clone endpoint now calls this option `inheritMaterials`. */
   inheritActivities?: boolean;
   inheritRestrictions?: boolean;
   professors?: { professorId: string; role?: CohortProfessorRole }[];
@@ -135,10 +140,28 @@ export interface CourseCohortResponse {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   authoringEnabled?: boolean;
+  /** Whether the game room (casino) is enabled for this cohort. */
+  casinoEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
   /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
   aiRequestedAt?: string | null;
 }
+
+/** Maps an origin section or material identifier to the identifier created by a clone. */
+export type CloneIdMap = Readonly<Record<string, string>>;
+
+/** Body returned with HTTP 201 by the Course Cohort clone endpoint. */
+export interface CloneCourseCohortResponse {
+  cohort: CourseCohortResponse;
+  sectionIdMap: CloneIdMap;
+  materialIdMap: CloneIdMap;
+}
+
+/**
+ * Clone result exposed to feature callers. The destination cohort stays available both under
+ * `cohort` (the endpoint contract) and through its direct fields while existing callers migrate.
+ */
+export type CloneCourseCohortResult = CourseCohortResponse & CloneCourseCohortResponse;
 
 /** The two cohort flags the authoring policy reads; either may be missing on older responses. */
 export interface CohortAuthoringFlags {

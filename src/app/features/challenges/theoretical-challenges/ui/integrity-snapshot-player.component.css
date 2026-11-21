@@ -1,0 +1,55 @@
+:host {
+  display: block;
+}
+
+.snapshot-player {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.answer {
+  min-height: 5rem;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progress {
+  position: relative;
+  flex: 1;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--tpi-border);
+  cursor: pointer;
+}
+
+.progress-value {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tpi-primary);
+}
+
+.progress:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/*
+ * What came from outside, marked as the evidence of the timeline is: a faint warning tint and a
+ * warning underline. A full warning fill under the text color left it unreadable in dark mode.
+ */
+mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
+  text-decoration: underline 2px var(--tpi-warning);
+  text-underline-offset: 3px;
+}

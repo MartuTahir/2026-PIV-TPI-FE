@@ -36,8 +36,8 @@ const platformPack: PermissionPack = {
 };
 
 interface Internals {
-  packKey: { set: (value: string) => void };
   packNameInput: { set: (value: string) => void };
+  nameError: () => string;
   packDescriptionInput: { set: (value: string) => void };
   selectedCodes: { set: (value: ReadonlySet<string>) => void };
   startEdit: (pack: PermissionPack) => void;
@@ -71,6 +71,7 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
 
   beforeEach(() => {
     toast.success.mockClear();
+    toast.error.mockClear();
     createPack = vi.fn(() => of(platformPack));
     updatePlatformPack = vi.fn(() => of(platformPack));
     updatePackPermissions = vi.fn(() => of(undefined));
@@ -133,14 +134,12 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
   });
 
   it('creates a platform pack', () => {
-    internals().packKey.set('platform-observer-new');
     internals().packNameInput.set('Nuevo observador');
     internals().packDescriptionInput.set('Solo consulta');
     internals().selectedCodes.set(new Set(['platform.account.read']));
     internals().savePack();
 
     expect(createPack).toHaveBeenCalledWith('platform', {
-      key: 'platform-observer-new',
       name: 'Nuevo observador',
       description: 'Solo consulta',
       permissions: ['platform.account.read'],
@@ -154,7 +153,6 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
     internals().savePack();
 
     expect(updatePlatformPack).toHaveBeenCalledWith('platform-pack', {
-      key: 'platform-observer',
       name: 'Observador actualizado',
       description: 'Solo lectura',
       permissions: ['platform.account.read'],
@@ -164,8 +162,24 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
     ]);
   });
 
+  it('lets a platform pack keep its own name', () => {
+    internals().startEdit(platformPack);
+    internals().savePack();
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(updatePlatformPack).toHaveBeenCalledOnce();
+  });
+
+  it('does not create a platform pack with the name of another one', () => {
+    internals().packNameInput.set('observador de plataforma');
+    internals().selectedCodes.set(new Set(['platform.account.read']));
+    internals().savePack();
+
+    expect(createPack).not.toHaveBeenCalled();
+    expect(internals().nameError()).toBe('Ya existe un pack con ese nombre.');
+  });
+
   it('does not create a pack without permissions', () => {
-    internals().packKey.set('empty');
     internals().packNameInput.set('Vacío');
     internals().savePack();
 

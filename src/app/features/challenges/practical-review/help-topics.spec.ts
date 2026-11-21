@@ -31,7 +31,7 @@ describe('Approved attempt review and evidence help', () => {
     })),
   ];
 
-  it('includes the six approved concepts and their sources', () => {
+  it('includes the five approved concepts and their sources', () => {
     const reviewKeys = ['aiEvaluation', 'grade', 'review', 'technicalRubric'];
     expect(Object.keys(PRACTICAL_REVIEW_HELP_TOPICS).sort()).toEqual(reviewKeys);
     expect(Object.keys(EVIDENCE_HELP_TOPICS)).toEqual(['capture', 'reviewMarks']);
@@ -41,7 +41,11 @@ describe('Approved attempt review and evidence help', () => {
 
   for (const { topic, sources } of topics) {
     it(`provides both languages and human approval for ${topic.id}`, () => {
-      for (const key of [topic.titleKey, ...topic.stepKeys]) {
+      for (const key of [
+        topic.titleKey,
+        ...topic.stepKeys,
+        ...(topic.staffKey ? [topic.staffKey] : []),
+      ]) {
         expect(textOf(es, key)).not.toBe('');
         expect(textOf(en, key)).not.toBe('');
       }
@@ -65,7 +69,11 @@ describe('Approved attempt review and evidence help', () => {
   }
 
   it('does not repeat topic IDs or translation keys', () => {
-    const keys = topics.flatMap(({ topic }) => [topic.titleKey, ...topic.stepKeys]);
+    const keys = topics.flatMap(({ topic }) => [
+      topic.titleKey,
+      ...topic.stepKeys,
+      ...(topic.staffKey ? [topic.staffKey] : []),
+    ]);
     expect(new Set(keys).size).toBe(keys.length);
     expect(new Set(topics.map(({ topic }) => topic.id)).size).toBe(topics.length);
   });

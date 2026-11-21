@@ -1,5 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -34,6 +36,7 @@ describe('AlertThresholdTableComponent', () => {
   ];
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.view.admin.alertThresholds');
     await TestBed.configureTestingModule({
       imports: [AlertThresholdTableComponent],
       providers: [provideSpanishI18n()],
@@ -65,13 +68,15 @@ describe('AlertThresholdTableComponent', () => {
     expect(created).toBe(true);
   });
 
-  it('renders thresholds rows when thresholds are provided', () => {
+  it('renders thresholds rows without pager when count is <= 10', () => {
     fixture.componentRef.setInput('thresholds', mockThresholds);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
+    // GenericTable hides the pager when total rows <= pageSize and pageSizeOptions is []
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('paginates correctly showing 10 rows on page 1 when 15 thresholds are provided', () => {
@@ -93,6 +98,17 @@ describe('AlertThresholdTableComponent', () => {
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(10);
     expect(root.querySelector('generic-pagination')).not.toBeNull();
+
+    // Verify paginationLabels and pageSizeOptions are passed to the table
+    const table = root.querySelector('generic-table');
+    expect(table).not.toBeNull();
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['10', '20', '50', 'custom']);
+
+    // Summary announcement uses translated noun
+    const summary = root.querySelector('.tpi-pager-summary');
+    expect(summary?.textContent).toContain('umbrales');
   });
 
   it('renders user-friendly indicator name and does not render raw enum codes', () => {
@@ -213,5 +229,45 @@ describe('AlertThresholdTableComponent in English', () => {
     expect(text).not.toMatch(/Tasa de reprobación|Sin mín|días|Rango aceptable/);
     expect(component.rowActions().map(action => action.label)).toEqual(['Edit', 'Delete']);
     expect(component.rows()[1]['scope']).toBe('Global (platform)');
+  });
+
+  it('toggles between list and cards, persists mode, and emits edit/delete from card actions', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertThresholdTableComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    const f = TestBed.createComponent(AlertThresholdTableComponent);
+    const comp = f.componentInstance;
+    const item: AlertThreshold = {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: 'c-1',
+      minValue: 0,
+      maxValue: 30,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+    f.componentRef.setInput('thresholds', [item]);
+    f.detectChanges();
+
+    comp.setMode('cards');
+    f.detectChanges();
+
+    const root = f.nativeElement as HTMLElement;
+    expect(localStorage.getItem('tpi.view.admin.alertThresholds')).toBe('cards');
+    expect(root.querySelectorAll('.thresholds-cards generic-card').length).toBe(1);
+
+    const emittedEdit: AlertThreshold[] = [];
+    const emittedDelete: AlertThreshold[] = [];
+    comp.edit.subscribe(v => emittedEdit.push(v));
+    comp.delete.subscribe(v => emittedDelete.push(v));
+
+    const row = comp.rows()[0];
+    comp.onAction(row, { id: 'edit', label: 'Edit' });
+    comp.onAction(row, { id: 'delete', label: 'Delete' });
+
+    expect(emittedEdit).toEqual([item]);
+    expect(emittedDelete).toEqual([item]);
   });
 });

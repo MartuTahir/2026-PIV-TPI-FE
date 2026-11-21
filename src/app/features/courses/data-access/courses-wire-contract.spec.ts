@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { isCohortAuthoringAvailable } from './course-cohort.models';
+import { isCohortAuthoringAvailable, type CloneCourseCohortResult } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 import { DEFAULT_SECTION_SETTINGS } from './section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
@@ -61,24 +61,61 @@ describe('courses wire contract (snake_case)', () => {
     req.flush({});
   });
 
-  it('sends the cohort clone body as snake_case', () => {
+  it('serializes clone inheritance flags and reads the created cohort with exact ID maps', () => {
+    let result: CloneCourseCohortResult | undefined;
+
     TestBed.inject(CoursesService)
       .cloneCourseCohort('origin-1', {
         startDate: '2026-08-01',
         endDate: '2026-12-01',
         name: 'Comisión Clonada',
         inheritSections: true,
+        inheritMaterials: true,
+        inheritRestrictions: true,
       })
-      .subscribe();
+      .subscribe(value => (result = value));
 
     const req = controller.expectOne('/api/course/course-cohorts/origin-1/clone');
+    expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       start_date: '2026-08-01',
       end_date: '2026-12-01',
       name: 'Comisión Clonada',
       inherit_sections: true,
+      inherit_materials: true,
+      inherit_restrictions: true,
     });
-    req.flush({});
+    req.flush(
+      {
+        cohort: {
+          id: 'destination-1',
+          course_base_id: 'base-1',
+          status: 'DRAFT',
+          start_date: '2026-08-01',
+          end_date: '2026-12-01',
+        },
+        section_id_map: { 'section-origin-1': 'section-destination-1' },
+        material_id_map: { 'material-origin-1': 'material-destination-1' },
+      },
+      { status: 201, statusText: 'Created' },
+    );
+
+    expect(result).toEqual({
+      id: 'destination-1',
+      courseBaseId: 'base-1',
+      status: 'DRAFT',
+      startDate: '2026-08-01',
+      endDate: '2026-12-01',
+      cohort: {
+        id: 'destination-1',
+        courseBaseId: 'base-1',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+      },
+      sectionIdMap: { 'section-origin-1': 'section-destination-1' },
+      materialIdMap: { 'material-origin-1': 'material-destination-1' },
+    });
   });
 
   it('sends the professor invitation body as snake_case', () => {

@@ -103,10 +103,31 @@ export class HttpGenericService {
   }
 
   /**
+   * Like {@link resource} for a plain-text answer (public script and command endpoints): the body
+   * is kept as the raw string instead of being parsed as JSON.
+   */
+  textResource(
+    requestFn: () => HttpResourceRequest | undefined,
+  ): HttpResourceRef<string | undefined> {
+    return httpResource.text((): HttpResourceRequest | undefined => {
+      const result = requestFn();
+      return result ? { ...result, url: this.resolveUrl(result.url) } : undefined;
+    });
+  }
+
+  /**
    * Standard GET request returning an Observable.
    */
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.get<T>(this.resolveUrl(endpoint), options);
+  }
+
+  /** GET returning a plain-text response, for public script and command endpoints. */
+  getText(endpoint: string, options?: RequestOptions): Observable<string> {
+    return this.http.get(this.resolveUrl(endpoint), {
+      ...(options ?? {}),
+      responseType: 'text',
+    });
   }
 
   /**
@@ -122,6 +143,17 @@ export class HttpGenericService {
    */
   getBlob(endpoint: string, options?: RequestOptions): Observable<Blob> {
     return this.http.get(this.resolveUrl(endpoint), {
+      ...(options ?? {}),
+      responseType: 'blob' as const,
+    });
+  }
+
+  /**
+   * POST returning the raw response body as a Blob: a file the backend builds from the body, such
+   * as a PDF of what the screen shows.
+   */
+  postBlob<B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<Blob> {
+    return this.http.post(this.resolveUrl(endpoint), body, {
       ...(options ?? {}),
       responseType: 'blob' as const,
     });

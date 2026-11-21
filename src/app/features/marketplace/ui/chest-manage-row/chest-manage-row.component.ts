@@ -21,8 +21,13 @@ import {
   chestActionItems,
 } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
-import { chestWarningCountText } from '../../data-access/chest-warning.text';
+import {
+  chestWarningCount,
+  chestWarningCountText,
+  chestWarningTexts,
+} from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   DRAFT: 'neutral',
@@ -53,11 +58,12 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
     GenericIcon,
     GenericItemIcon,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <article class="chest-row" [attr.data-status]="chest().status">
       <div class="art">
-        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="36" />
+        <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="36" />
       </div>
 
       <div class="main">
@@ -66,7 +72,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             {{ 'marketplace.chests.manage.status.' + chest().status | t }}
           </generic-badge>
           @if (chest().warnings.length > 0) {
-            <generic-badge size="sm" tone="gold">
+            <generic-badge size="sm" tone="gold" [explanation]="warningsExplanation()">
               {{ warningCountLabel() }}
             </generic-badge>
           }
@@ -93,14 +99,16 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
         <div class="prizes-fact">
           <!-- The sprites repeat what the count says, with the icon the professor chose. -->
           <span class="prize-icons" aria-hidden="true">
-            @for (prize of prizeIcons().icons; track prize.key) {
-              <generic-item-icon
-                [kind]="prize.kind"
-                [tier]="prize.icon.shape"
-                [variant]="prize.icon.variant"
-                [size]="20"
-              />
-            }
+            <span class="prize-sprites">
+              @for (prize of prizeIcons().icons; track prize.key) {
+                <app-item-art
+                  [kind]="prize.kind"
+                  [tier]="prize.icon.shape"
+                  [color]="prize.icon.variant"
+                  [size]="20"
+                />
+              }
+            </span>
             @if (prizeIcons().hidden > 0) {
               <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
             }
@@ -195,7 +203,7 @@ export class ChestManageRowComponent {
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
 
-  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes, this.i18n));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),
@@ -213,7 +221,20 @@ export class ChestManageRowComponent {
     });
   });
 
-  protected readonly warningCountLabel = computed(() =>
-    chestWarningCountText(this.chest().warnings.length, this.i18n),
-  );
+  protected readonly warningCountLabel = computed(() => {
+    this.i18n.lang();
+    return chestWarningCountText(chestWarningCount(this.chest().warnings), this.i18n);
+  });
+
+  protected readonly warningsExplanation = computed(() => {
+    this.i18n.lang();
+    const chest = this.chest();
+    if (chest.warnings.length === 0) return '';
+    const prizes = chest.prizes.map(prize => ({
+      position: prize.position,
+      name: prize.name ?? '',
+      rarity: prize.rarity,
+    }));
+    return chestWarningTexts(chest.warnings, prizes, this.i18n).join(' · ');
+  });
 }

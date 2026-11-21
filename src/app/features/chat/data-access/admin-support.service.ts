@@ -3,7 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
   Conversation,
   DirectoryPerson,
@@ -89,6 +89,9 @@ export class AdminSupportService {
     const actor: DirectoryPerson = { id: adminId, role: 'ADMIN' };
     const peer: DirectoryPerson = { id: recipient.id, role: peerRole };
     const request: OpenConversationRequest = { actor, peer, course: null, reason };
-    return this.http.post<Conversation, OpenConversationRequest>(CONVERSATIONS_ENDPOINT, request);
+    // The support page says a failed opening next to the form (openError).
+    return this.http.post<Conversation, OpenConversationRequest>(CONVERSATIONS_ENDPOINT, request, {
+      context: skipErrorToast(),
+    });
   }
 }

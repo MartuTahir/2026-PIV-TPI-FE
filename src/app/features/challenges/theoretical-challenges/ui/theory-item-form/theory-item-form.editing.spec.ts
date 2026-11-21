@@ -8,7 +8,19 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
 import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
-import { TheoryItemFormComponent } from './theory-item-form.component';
+import {
+  MissingWordGapDraft,
+  TheoryItemFormComponent,
+  newMissingWordGap,
+} from './theory-item-form.component';
+
+/** A gap draft with the given options, as the form would hold it. */
+const gapDraft = (options: string[], correctIndex: number): MissingWordGapDraft => ({
+  ...newMissingWordGap(),
+  options,
+  correctIndex,
+  optionIds: options.map((_, i) => `test-${i}`),
+});
 
 describe('TheoryItemFormComponent authoring operations', () => {
   beforeEach(() => {
@@ -270,13 +282,13 @@ describe('TheoryItemFormComponent authoring operations', () => {
     form.mwGaps.set([]);
     form.insertMwMarker();
     expect(form.mwText()).toBe('Java uses ___ ');
-    expect(form.mwGaps()).toEqual([{ options: ['', ''], correctIndex: 0 }]);
+    expect(form.mwGaps()).toMatchObject([{ options: ['', ''], correctIndex: 0 }]);
   });
 
   it('does not duplicate a configured gap when inserting its first marker', () => {
     const form = render('MISSING_WORD');
     form.mwText.set('');
-    form.mwGaps.set([{ options: ['JVM', 'CLR'], correctIndex: 0 }]);
+    form.mwGaps.set([gapDraft(['JVM', 'CLR'], 0)]);
     form.insertMwMarker();
     expect(form.mwText()).toBe('___ ');
     expect(form.mwGaps()).toHaveLength(1);
@@ -285,14 +297,11 @@ describe('TheoryItemFormComponent authoring operations', () => {
 
   it('edits one missing-word option without changing other gaps', () => {
     const form = render('MISSING_WORD');
-    form.mwGaps.set([
-      { options: ['A', 'B'], correctIndex: 0 },
-      { options: ['C', 'D'], correctIndex: 1 },
-    ]);
+    form.mwGaps.set([gapDraft(['A', 'B'], 0), gapDraft(['C', 'D'], 1)]);
     form.addMwGapOption(0);
     form.updateMwGapOption(0, 2, 'E');
     form.setMwGapCorrectIndex(0, 2);
-    expect(form.mwGaps()).toEqual([
+    expect(form.mwGaps()).toMatchObject([
       { options: ['A', 'B', 'E'], correctIndex: 2 },
       { options: ['C', 'D'], correctIndex: 1 },
     ]);
@@ -300,13 +309,10 @@ describe('TheoryItemFormComponent authoring operations', () => {
 
   it('keeps the missing-word correction index in range when its last option is removed', () => {
     const form = render('MISSING_WORD');
-    form.mwGaps.set([
-      { options: ['A', 'B', 'C'], correctIndex: 2 },
-      { options: ['D', 'E'], correctIndex: 0 },
-    ]);
+    form.mwGaps.set([gapDraft(['A', 'B', 'C'], 2), gapDraft(['D', 'E'], 0)]);
     form.removeMwGapOption(0, 2);
-    expect(form.mwGaps()[0]).toEqual({ options: ['A', 'B'], correctIndex: 1 });
-    expect(form.mwGaps()[1]).toEqual({ options: ['D', 'E'], correctIndex: 0 });
+    expect(form.mwGaps()[0]).toMatchObject({ options: ['A', 'B'], correctIndex: 1 });
+    expect(form.mwGaps()[1]).toMatchObject({ options: ['D', 'E'], correctIndex: 0 });
   });
 
   it('HU122: keeps one gap per marker of the text, like the cloze', () => {
@@ -336,9 +342,40 @@ describe('TheoryItemFormComponent authoring operations', () => {
     const form = render('CLOZE');
     form.setClozeText('___ then ___ then ___');
     form.splitClozePointsEvenly();
-    expect(form.clozeBlanks().map(blank => blank.points)).toEqual(['34', '33', '33']);
+    expect(form.clozeBlanks().map(blank => blank.points)).toEqual([
+      '33.33333',
+      '33.33333',
+      '33.33334',
+    ]);
     expect(form.clozePointsSum()).toBe(100);
     expect(form.clozeBlanks()).toHaveLength(3);
+    expect(form.clozeProblems().some(problem => problem.includes('suman'))).toBe(false);
+  });
+
+  it('accepts CLOZE points 33,33 three times (99,99) as 100, within the 0,05 tolerance', () => {
+    const form = render('CLOZE');
+    form.setClozeText('___ then ___ then ___');
+    form.splitClozePointsEvenly();
+    form.updateClozeBlank(0, { points: '33.33' });
+    form.updateClozeBlank(1, { points: '33.33' });
+    form.updateClozeBlank(2, { points: '33.33' });
+
+    expect(form.clozePointsSum()).toBe(99.99);
+    expect(form.clozeProblems().some(problem => problem.includes('suman'))).toBe(false);
+  });
+
+  it('rejects CLOZE points 33,3 three times (99,9) as 100', () => {
+    const form = render('CLOZE');
+    form.setClozeText('___ then ___ then ___');
+    form.splitClozePointsEvenly();
+    form.updateClozeBlank(0, { points: '33.3' });
+    form.updateClozeBlank(1, { points: '33.3' });
+    form.updateClozeBlank(2, { points: '33.3' });
+
+    expect(form.clozePointsSum()).toBe(99.9);
+    expect(form.clozeProblems()).toContain(
+      'Los espacios suman 99,9 puntos y tienen que sumar 100.',
+    );
   });
 
   it('leaves a CLOZE without blanks unchanged when splitting points', () => {
@@ -421,8 +458,8 @@ describe('TheoryItemFormComponent authoring operations', () => {
   it('retains at least one calculated variable when removing rows', () => {
     const form = render('CALCULATED');
     form.calcVariables.set([
-      { name: 'x', min: '1', max: '4', type: 'INTEGER' },
-      { name: 'y', min: '2', max: '8', type: 'INTEGER' },
+      { name: 'x', min: '1', max: '4', type: 'INTEGER', id: 'test-x' },
+      { name: 'y', min: '2', max: '8', type: 'INTEGER', id: 'test-y' },
     ]);
     form.removeCalcVariable(0);
     expect(form.calcVariables().map(row => row.name)).toEqual(['y']);
@@ -546,6 +583,21 @@ describe('TheoryItemFormComponent authoring operations', () => {
       expect(form.buildRequest().criterion).toEqual({ rubric: 'Old rubric' });
     });
 
+    // The service answers rubric_ref_requires_grading_instructions to a reference without text (D24).
+    it.each([
+      ['with the old rubric', { rubric: 'Old rubric' }, { rubric: 'Old rubric' }],
+      ['with nothing else', {}, undefined],
+    ])(
+      'does not send again the reference of an old question without instructions (%s)',
+      (_label, saved, sent) => {
+        const form = open({ ...saved, rubricRef: { id: 'comparison', version: 1 } });
+
+        expect(form.openRubricRef()).toBeNull();
+        expect(form.dirty()).toBe(false);
+        expect(form.buildRequest().criterion).toEqual(sent);
+      },
+    );
+
     it('sends no criterion when both texts are cleared, and no reference without text', () => {
       const form = open({
         rubric: 'Look at the example',
@@ -590,15 +642,23 @@ describe('TheoryItemFormComponent authoring operations', () => {
       });
       const fixture = TestBed.createComponent(TheoryItemFormComponent);
       fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      // The criterion, and so its default rubric, is there only when the AI corrects the question.
+      fixture.componentRef.setInput('courseHasAi', true);
       fixture.detectChanges();
       const form = fixture.componentInstance;
+      // The AI correction starts off: turning it on is an edit by itself, so it is turned on to
+      // load the rubric and back off to check that the rubric alone is not counted.
+      form.aiCorrection.set(true);
+      fixture.detectChanges();
 
       expect(form.openGradingInstructions()).toBe('Explains the concept');
-      expect(form.dirty()).toBe(false);
       expect(form.buildRequest().criterion).toEqual({
         gradingInstructions: 'Explains the concept',
         rubricRef: { id: 'general', version: 2 },
       });
+
+      form.aiCorrection.set(false);
+      expect(form.dirty()).toBe(false);
 
       form.openGradingInstructions.set('Explains the concept with an example');
       expect(form.dirty()).toBe(true);
@@ -660,10 +720,10 @@ describe('AI correction switch of an open answer', () => {
     expect(switchOf(open({ type: 'TRUE_FALSE', courseHasAi: true }))).toBeNull();
   });
 
-  it('starts on for a new question and that alone is not an edit', () => {
+  it('starts off for a new question and that alone is not an edit', () => {
     const form = open({ courseHasAi: true }).componentInstance;
 
-    expect(form.aiCorrection()).toBe(true);
+    expect(form.aiCorrection()).toBe(false);
     expect(form.dirty()).toBe(false);
   });
 
@@ -698,11 +758,11 @@ describe('AI correction switch of an open answer', () => {
     form.statement.set('Explain');
     form.openInstructions.set('Use an example');
 
-    expect(form.buildRequest().aiCorrection).toBe(true);
-
-    form.aiCorrection.set(false);
-
     expect(form.buildRequest().aiCorrection).toBe(false);
+
+    form.aiCorrection.set(true);
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
   });
 
   it('omits the field without AI, so an edit keeps the saved value', () => {

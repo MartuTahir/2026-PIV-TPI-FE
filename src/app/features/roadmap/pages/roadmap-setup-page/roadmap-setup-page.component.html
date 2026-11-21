@@ -1,4 +1,5 @@
-<main class="setup" aria-labelledby="setup-title">
+<!-- The shell already has the main landmark: the page is a section of it. -->
+<section class="setup" aria-labelledby="setup-title">
   <header class="setup-head">
     <div class="setup-heading">
       <h1 id="setup-title">{{ 'roadmapSetup.title' | t }}</h1>
@@ -20,8 +21,20 @@
       [retryLabel]="'common.actions.retry' | t"
       (retry)="retryLoad()"
     />
-  } @else if (!list.hasValue() || !groups.hasValue()) {
+  } @else if (!ready()) {
     <div aria-busy="true"><generic-spinner size="sm" [label]="'common.states.loading' | t" /></div>
+  } @else if (creationBlocked()) {
+    <generic-callout tone="warning" [title]="'roadmapSetup.multipleBlockedTitle' | t">
+      <p>{{ 'courseRoadmaps.errors.multipleNotAllowed' | t }}</p>
+      <a
+        action
+        genericButton
+        variant="secondary"
+        [routerLink]="['/roadmap/teacher/course', id(), 'roadmaps']"
+      >
+        {{ 'roadmapSetup.settingsLink' | t }}
+      </a>
+    </generic-callout>
   } @else {
     @if (groupList().length === 0) {
       <generic-empty-state
@@ -57,21 +70,38 @@
         <generic-input
           class="draft-name"
           [label]="'roadmapSetup.name' | t"
+          [required]="true"
+          [maxlength]="nameMax"
+          [error]="nameErrors()[i] ?? ''"
           [value]="draft.name"
           (valueChange)="update(i, $event)"
         />
-        @if (i === drafts().length - 1) {
+        @if (canRemove(draft) || i === drafts().length - 1) {
           <div class="actions">
-            <generic-button variant="secondary" (click)="add()">
-              {{ 'roadmapSetup.add' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="saving() || uncovered().length > 0"
-              (click)="askConfirm()"
-            >
-              {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
-            </generic-button>
+            @if (canRemove(draft)) {
+              <generic-button
+                variant="ghost"
+                [disabled]="saving()"
+                [ariaLabel]="'roadmapSetup.removeAria' | t: { n: i + 1 }"
+                (click)="remove(i)"
+              >
+                {{ 'roadmapSetup.remove' | t }}
+              </generic-button>
+            }
+            @if (i === drafts().length - 1) {
+              @if (canAdd()) {
+                <generic-button variant="secondary" [disabled]="saving()" (click)="add()">
+                  {{ 'roadmapSetup.add' | t }}
+                </generic-button>
+              }
+              <generic-button
+                variant="primary"
+                [disabled]="saving() || uncovered().length > 0"
+                (click)="askConfirm()"
+              >
+                {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
+              </generic-button>
+            }
           </div>
         }
         @if (groupList().length) {
@@ -126,7 +156,7 @@
       </generic-callout>
     }
   }
-</main>
+</section>
 <generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'roadmapSetup.confirmTitle' | t"

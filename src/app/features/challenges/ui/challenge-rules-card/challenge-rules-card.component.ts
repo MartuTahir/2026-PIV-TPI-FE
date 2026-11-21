@@ -1,10 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
-  signal,
   input,
   model,
   output,
@@ -13,9 +13,12 @@ import {
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
@@ -23,31 +26,28 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
-import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  AI_TUTOR_MODES,
+  AiTutorMode,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
-  EMPTY_SETTINGS_CONTEXT,
-  SettingsContext,
-  XpRange,
-  parseXpInput,
-  trackLoadedXpRange,
-  xpValidationBounds,
-  withXp,
+  DEFAULT_TUTOR_MODE,
+  INHERIT_TUTOR,
+  hidesResultsUntilClose,
+  isAiTutorMode,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
-type IntegerField = 'timeLimitMinutes' | 'coins';
+type IntegerField = 'timeLimitMinutes';
 
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
-  coins: { min: 0, max: 100000 },
 };
 const isOneOf = <Value extends string>(value: string, options: readonly Value[]): value is Value =>
   options.some(option => option === value);
@@ -61,10 +61,13 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
   standalone: true,
   imports: [
     GenericButtonStyle,
+    GenericCallout,
     GenericFilterChips,
     GenericInput,
+    GenericSegmented,
     GenericSelect,
     GenericSwitch,
+    NgTemplateOutlet,
     NumberStepperComponent,
     TPipe,
     FieldHelpComponent,
@@ -76,15 +79,15 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
-  private readonly xpEdited = signal(false);
-  private readonly loadedXpRange = signal<XpRange | null>(null);
-  private readonly xpDraft = signal<string | null>(null);
-
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  /** Whether the loaded version still hides results until the due date; the next save changes that. */
+  readonly resultsVisibilityRetired = computed(() => hidesResultsUntilClose(this.settings()));
   readonly approvalThreshold = model('60');
-  /** `retries` is stored by the page as a string; the stepper displays attempts. */
+  /**
+   * `retries` is stored by the page as a string: the number of attempts that do not consume a
+   * life. The stepper and the select both show that number, never the paid attempts.
+   */
   readonly retries = model('0');
-  readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   readonly type = input<ChallengeType>('PRACTICAL');
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
@@ -103,40 +106,49 @@ export class ChallengeRulesCardComponent {
   readonly retryChoices = input<readonly number[] | null>(null);
   /**
    * Most minutes per attempt. A page that sets it shows the time as a switch (off: no limit) and,
-   * on, hours and minutes to combine up to this; without it the minutes stepper stays.
+   * on, hours and minutes typed up to this; without it the minutes stepper stays.
    */
   readonly timeLimitMax = input<number | null>(null);
   /** Minutes the switch gives back when it is turned on again. */
   private lastTimeLimit = 30;
   readonly timeHours = computed(() => Math.floor((this.timeLimit() ?? 0) / 60));
   readonly timeMinutes = computed(() => (this.timeLimit() ?? 0) % 60);
-  readonly timeHourOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const hours = Math.floor((this.timeLimitMax() ?? 0) / 60);
-    return Array.from({ length: hours + 1 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeHoursOption', { count }),
-    }));
-  });
-  readonly timeMinuteOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return Array.from({ length: 60 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeMinutesOption', { count }),
-    }));
-  });
-  /** The cap in hours and minutes, for the note under the time. */
-  readonly timeMaxParams = computed(() => {
-    const max = this.timeLimitMax() ?? 0;
-    return { hours: Math.floor(max / 60), minutes: max % 60 };
-  });
+  /** Most hours the hours box takes: the whole hours of the maximum. */
+  readonly timeHoursMax = computed(() => Math.floor((this.timeLimitMax() ?? 0) / 60));
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
+  /**
+   * Which fields the card draws: all of them in its own card, or only the AI field, bare, for a
+   * page that lays out the other rules itself. The validation and the settings effects run either way.
+   */
+  readonly fieldsShown = input<'all' | 'ai'>('all');
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /**
+   * Adds «inherit from the challenge» to the tutor type, for a page that edits a node: the node
+   * either takes the tutor type of its challenge or sets its own.
+   */
+  readonly tutorInheritable = input(false);
+  /** Whether the node takes the tutor type of its challenge; only read when it is inheritable. */
+  readonly tutorInherited = model(false);
+  /**
+   * The tutor type of the challenge, so «inherit» can say which one the node takes. Null while the
+   * page does not know it (or the challenge has no tutor): «inherit» then stays unnamed.
+   */
+  readonly challengeTutorMode = input<AiTutorMode | null>(null);
+  /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
+  readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
+  readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
+    this.disabled() || (this.editableFields() !== null && !this.editableFields()!.has(field));
+  readonly generalFieldDisabled = () => this.disabled() || this.editableFields() !== null;
 
   constructor() {
-    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
+    // A theoretical challenge has no tutor: whatever the settings carried (a copy, a default)
+    // must not leave the tutor on, or the AI would be enabled for a tutor that does not exist.
+    effect(() => {
+      if (this.tutorAvailable() || this.disabled() || !this.settings().llmAllowed) return;
+      untracked(() => this.settings.update(current => ({ ...current, llmAllowed: false })));
+    });
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -157,35 +169,30 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
-  readonly xpLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
-        ? 'challengeCreate.rules.xpLabel'
-        : 'challengeCreate.rules.xpFlatLabel',
-    );
-  });
-  readonly attempts = computed(() => {
+  readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
-    return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
+    return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly xpHint = computed(() => {
+  /**
+   * How the threshold approves, worded like the grades breakdown (sheet row71). Empty while the
+   * typed value is not a whole number inside the score scale: the field error says what is wrong
+   * and the hint must not echo a value that would be refused ("Aprueba con más de -5").
+   */
+  readonly thresholdHint = computed(() => {
     this.i18n.lang();
-    const baseXp = this.context().baseXp;
-    if (baseXp === null) return '';
-    const settings = this.settings();
-    const xp = settings.xp;
-    const { min, max } = this.xpRange();
-    if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
-      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
-    return this.i18n.t(
-      xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
-      { baseXp, min, max },
-    );
+    const value = this.approvalThreshold();
+    const raw = value.trim();
+    const number = Number(raw);
+    if (raw === '' || !Number.isInteger(number) || number < 0 || number > this.approvalMax()) {
+      return '';
+    }
+    return this.settings().thresholdInclusive
+      ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
+      : this.i18n.t('challengeCreate.rules.thresholdOver', { value });
   });
+  /** Id of the hint, unique per instance so two cards on one screen never collide. */
+  readonly thresholdHintId = `threshold-hint-${crypto.randomUUID()}`;
   readonly options = computed(() => {
     this.i18n.lang();
     return {
@@ -203,22 +210,6 @@ export class ChallengeRulesCardComponent {
       ),
     };
   });
-  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
-  readonly xpPoints = computed(() => {
-    const draft = this.xpDraft();
-    if (draft !== null) return draft;
-    const xp = this.settings().xp;
-    return xp === null ? '' : String(xp);
-  });
-  /** The base of the difficulty, shown while the field is empty because that is what it gives. */
-  readonly xpPlaceholder = computed(() => {
-    const baseXp = this.context().baseXp;
-    return baseXp === null ? '' : String(baseXp);
-  });
-  readonly coinsValue = computed(() => {
-    const coins = this.settings().coins;
-    return coins === null ? '' : String(coins);
-  });
   /** Mirrors the engine settings validation formerly owned by ChallengeSettingsFormComponent. */
   readonly errors = computed<Record<string, string>>(() => {
     this.i18n.lang();
@@ -235,23 +226,6 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    const draft = this.xpDraft();
-    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
-    const xpBounds = invalidDraft
-      ? this.xpRange()
-      : xpValidationBounds(
-          settings.xp,
-          this.context().xpRange,
-          this.loadedXpRange(),
-          this.xpEdited(),
-          xpRangeOrProductDefault(null),
-        );
-    if (invalidDraft || xpBounds !== null)
-      errors['xp'] = t('challengeSettings.validation.xpPoints', {
-        min: xpBounds?.min ?? this.xpRange().min,
-        maximum: xpBounds?.max ?? this.xpRange().max,
-      });
-
     // The engine refuses items without any allowed effect.
     if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
@@ -261,6 +235,68 @@ export class ChallengeRulesCardComponent {
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
+
+  /** Whether the tutor type has a place in the AI row: there is a Tutor and the course allows AI. */
+  readonly levelOffered = computed(() => !this.aiHidden() && this.tutorAvailable());
+
+  /**
+   * Whether the tutor type is shown. With the Tutor off it keeps its room in the row, hidden, so
+   * the Evaluator never moves when the Tutor is switched.
+   */
+  readonly levelShown = computed(() => this.levelOffered() && this.settings().llmAllowed);
+
+  /** Whether the node takes the tutor type of its challenge, which the pill then shows as chosen. */
+  readonly levelInherited = computed(() => this.tutorInheritable() && this.tutorInherited());
+
+  /** The tutor type shown as chosen: the docent's, or the one the engine applies when none is sent. */
+  readonly tutorValue = computed(() => {
+    if (this.levelInherited()) return INHERIT_TUTOR;
+    const chosen = this.settings().tutorMode;
+    return isAiTutorMode(chosen) ? chosen : DEFAULT_TUTOR_MODE;
+  });
+
+  /**
+   * The three tutor types, preceded by «inherit» on a node, which names the challenge's tutor when
+   * it is known. No AI at all is the Tutor switched off, not a type.
+   */
+  readonly tutorOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const locked = this.aiDisabled() || this.fieldDisabled('ai');
+    const modes = AI_TUTOR_MODES.map(mode => ({
+      value: mode,
+      label: this.i18n.t(`challengeCreate.rules.tutorMode.${mode}`),
+      disabled: locked,
+    }));
+    if (!this.tutorInheritable()) return modes;
+    const inherited = this.challengeTutorMode();
+    return [
+      {
+        value: INHERIT_TUTOR,
+        label: inherited
+          ? this.i18n.t('challengeCreate.rules.tutorInheritNamed', {
+              tutor: this.i18n.t(`challengeCreate.rules.tutorMode.${inherited}`),
+            })
+          : this.i18n.t('challengeCreate.rules.tutorInherit'),
+        disabled: locked,
+      },
+      ...modes,
+    ];
+  });
+
+  /** Sets the tutor type; anything that is not «inherit» or one of the three types is ignored. */
+  setTutorMode(value: string | undefined): void {
+    if (!this.levelShown()) return;
+    if (value === INHERIT_TUTOR) {
+      if (this.tutorInheritable()) this.tutorInherited.set(true);
+      return;
+    }
+    const tutorMode = AI_TUTOR_MODES.find(candidate => candidate === value);
+    if (tutorMode === undefined) return;
+    // Own type first, so a page that listens to both sees the node leave «inherit» before it
+    // reads the type.
+    if (this.tutorInheritable()) this.tutorInherited.set(false);
+    this.updateSettings({ tutorMode });
+  }
 
   updateGradingMode(value: string): void {
     if (this.gradingLocked() || !isOneOf(value, GRADING_MODES)) return;
@@ -276,29 +312,9 @@ export class ChallengeRulesCardComponent {
     this.approvalThreshold.set(value);
   }
 
-  updateCoins(value: string): void {
-    const parsed = value.trim() === '' ? null : Number(value);
-    if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
-  }
-
-  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
-  updateXp(value: unknown): void {
-    const text =
-      value === null
-        ? ''
-        : typeof value === 'string' || typeof value === 'number'
-          ? String(value)
-          : null;
-    if (text === null) return;
-    this.xpDraft.set(text);
-    const xp = parseXpInput(value);
-    this.xpEdited.set(true);
-    if (xp === undefined) return;
-    this.settings.update(current => withXp(current, xp));
-  }
-
-  updateAttempts(value: number | null): void {
-    if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  updateRetries(value: number | null): void {
+    if (value === null) return;
+    this.retries.set(String(Math.max(0, Math.trunc(value))));
   }
 
   /** The retry choices, plus the value already held when it is not one of them (an edit). */
@@ -326,17 +342,22 @@ export class ChallengeRulesCardComponent {
     this.updateTimeLimit(Math.min(this.lastTimeLimit, this.timeLimitMax() ?? Infinity));
   }
 
+  /** Typed hours: an empty box is zero, and more than the maximum is the maximum. */
   setTimeHours(value: string): void {
-    this.setTimeParts(Number(value), this.timeMinutes());
+    const hours = Number(value);
+    if (!Number.isInteger(hours)) return;
+    this.setTimeParts(Math.min(Math.max(hours, 0), this.timeHoursMax()), this.timeMinutes());
   }
 
+  /** Typed minutes: an empty box is zero, and an hour or more is 59. */
   setTimeMinutes(value: string): void {
-    this.setTimeParts(this.timeHours(), Number(value));
+    const minutes = Number(value);
+    if (!Number.isInteger(minutes)) return;
+    this.setTimeParts(this.timeHours(), Math.min(Math.max(minutes, 0), 59));
   }
 
   /** Hours and minutes back into minutes, within the maximum. Zero stays, flagged as an error. */
   private setTimeParts(hours: number, minutes: number): void {
-    if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return;
     this.updateTimeLimit(Math.min(hours * 60 + minutes, this.timeLimitMax() ?? Infinity));
   }
 
@@ -380,6 +401,12 @@ export class ChallengeRulesCardComponent {
     );
   }
 
+  /**
+   * Whether the challenge has a tutor to turn on. A theoretical challenge has none: the AI only
+   * suggests the correction of its open answers, so only the evaluator is offered.
+   */
+  readonly tutorAvailable = computed(() => this.type() !== 'THEORETICAL');
+
   readonly aiDisabled = computed(
     () => this.disabled() || this.aiLocked() || this.aiPermission() !== 'allowed',
   );
@@ -422,17 +449,21 @@ export class ChallengeRulesCardComponent {
 
   /** Where the AI is used: the Tutor follows `llm_allowed`, the Evaluator travels on its own. */
   readonly aiUses = computed(() => [
-    ...(this.settings().llmAllowed ? ['tutor'] : []),
+    ...(this.tutorAvailable() && this.settings().llmAllowed ? ['tutor'] : []),
     ...(this.aiEvaluator() ? ['evaluator'] : []),
   ]);
   readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return [
-      {
-        value: 'tutor',
-        label: this.i18n.t('challengeCreate.rules.aiTutor'),
-        disabled: this.aiDisabled(),
-      },
+      ...(this.tutorAvailable()
+        ? [
+            {
+              value: 'tutor',
+              label: this.i18n.t('challengeCreate.rules.aiTutor'),
+              disabled: this.aiDisabled(),
+            },
+          ]
+        : []),
       {
         value: 'evaluator',
         label: this.i18n.t('challengeCreate.rules.aiEvaluator'),
@@ -442,10 +473,15 @@ export class ChallengeRulesCardComponent {
   });
 
   setAiUses(uses: string[]): void {
-    const tutor = uses.includes('tutor');
+    const tutor = this.tutorAvailable() && uses.includes('tutor');
     const evaluator = uses.includes('evaluator');
     if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
-      this.settings.update(current => ({ ...current, llmAllowed: tutor }));
+      this.updateSettings({
+        llmAllowed: tutor,
+        // The tutor type travels with the Tutor: on starts at the engine's own default, off has none.
+        // A node keeps its choice apart: the Tutor switch only says whether it is on.
+        ...(!this.tutorInheritable() ? { tutorMode: tutor ? DEFAULT_TUTOR_MODE : null } : {}),
+      });
     }
     if (!this.evaluatorDisabled() && evaluator !== this.aiEvaluator()) {
       this.aiEvaluator.set(evaluator);

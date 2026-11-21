@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GenericTableRow } from '@2026-p4-fe/ui';
+import { By } from '@angular/platform-browser';
+import { GenericPagination, GenericTable, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
@@ -70,6 +71,17 @@ describe('IngestionHistoryPanelComponent', () => {
 
   function query(): PagedQuery<IngestionHistoryFilters> {
     return fakes.historyQuery[0]() as PagedQuery<IngestionHistoryFilters>;
+  }
+
+  /** The label and value pairs of the drawer of the open event, wherever the drawer renders. */
+  function drawerFields(): { label: string; value: string }[] {
+    const host = fixture.nativeElement as HTMLElement;
+    const list = host.querySelector('dl.fields') ?? document.querySelector('dl.fields');
+    const labels = Array.from(list?.querySelectorAll('dt') ?? []);
+    return labels.map(dt => ({
+      label: dt.textContent?.trim() ?? '',
+      value: dt.nextElementSibling?.textContent?.trim() ?? '',
+    }));
   }
 
   /** A refresh of the page; the real resource reads its request on every change. */
@@ -160,8 +172,9 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // THEN
     expect(query().size).toBe(10);
-    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
-    expect(pager?.textContent).toContain('Filas por página');
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.pageSizeLabel()).toBe('Filas por página');
   });
 
   it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
@@ -208,6 +221,21 @@ describe('IngestionHistoryPanelComponent', () => {
     // THEN
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect(fixture.componentInstance.hasPage()).toBe(false);
+  });
+
+  it('sourceWithoutEvents_saysNoneArrivedFromItByItsName', async () => {
+    // GIVEN: opened from the menu of a source
+    await createFixture();
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+
+    // WHEN
+    fakes.history.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No llegaron eventos de Cursos con estos filtros en el período.',
+    );
   });
 
   it('reloadOfTheSameQueryFails_keepsTheRows', async () => {
@@ -264,6 +292,41 @@ describe('IngestionHistoryPanelComponent', () => {
     expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
   });
 
+  it('rowMenu_offersViewDetailAndOpensTheSameDetailAsTheRow', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+
+    // THEN: the ⋮ menu of every row, named after its event, offers the detail
+    expect(table.actionsMode()).toBe('menu');
+    expect(table.actionsHeader()).toBe('Acciones');
+    expect(table.actionsLabelKey()).toBe('actionsLabel');
+    expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+    // Named after the event and its moment, so the menus of rows of one event stay apart
+    const label = String(fixture.componentInstance.rows()[0]['actionsLabel']);
+    expect(label).toContain(' · ');
+    expect(label.startsWith(String(fixture.componentInstance.rows()[0]['eventLabel']))).toBe(true);
+
+    // WHEN another action of the menu is picked, nothing opens
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: { id: 'other', label: 'Otra' },
+    });
+    expect(fakes.detailId[0]()).toBe('');
+
+    // WHEN
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: table.actions()[0],
+    });
+
+    // THEN
+    expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
+  });
+
   it('rowOfAnOlderBackendWithoutId_doesNotOpenADetail', async () => {
     // GIVEN
     await createFixture();
@@ -298,6 +361,39 @@ describe('IngestionHistoryPanelComponent', () => {
     expect(detail?.failures[0].reason).toBe('Falló: Datos con formato incorrecto');
   });
 
+  it('detail_withChallenge_showsItsIdentifier', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('5b0e7c1a-uuid');
+
+    // WHEN
+    fakes.detail.set({
+      value: { event: acceptedEvent({ challengeId: ' ch-9 ' }), failures: [] },
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.detail()?.challengeId).toBe('ch-9');
+    const challenge = drawerFields().find(field => field.label === 'Desafío');
+    expect(challenge?.value).toBe('ch-9');
+  });
+
+  it('detail_withoutChallenge_hidesTheField', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('5b0e7c1a-uuid');
+
+    // WHEN: a newer backend sends null; an older one does not send it at all
+    fakes.detail.set({ value: { event: acceptedEvent({ challengeId: null }), failures: [] } });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.detail()?.challengeId).toBe('');
+    const labels = drawerFields().map(field => field.label);
+    expect(labels).toContain('Evento');
+    expect(labels).not.toContain('Desafío');
+  });
+
   it('detailOfAnotherEvent_isNotShownForTheSelectedOne', async () => {
     // GIVEN
     await createFixture();
@@ -308,5 +404,82 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.detail()).toBeNull();
+  });
+
+  it('dateRangeFilters_resolveCivilDayBoundariesInPlatformTimezone', async () => {
+    // GIVEN: default platform zone is America/Argentina/Cordoba (UTC-3)
+    await createFixture();
+
+    // WHEN: the admin filters from 2026-10-15 to 2026-10-16
+    fixture.componentInstance.dateFrom.set('2026-10-15');
+    fixture.componentInstance.dateTo.set('2026-10-16');
+    fixture.detectChanges();
+
+    // THEN: 15/10 00:00 in Córdoba is 15/10 03:00 UTC, and exclusive end is 17/10 03:00 UTC
+    expect(windowOf(query())).toEqual({
+      from: '2026-10-15T03:00:00.000Z',
+      to: '2026-10-17T03:00:00.000Z',
+      page: 0,
+    });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Mostrando el rango de fechas elegido en lugar del período general.',
+    );
+  });
+
+  it('dateChangeOnLaterPage_resetsPageToZero', async () => {
+    // GIVEN
+    await createFixture();
+    goToPage(2);
+
+    // WHEN
+    fixture.componentInstance.dateFrom.set('2026-10-20');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(query().page).toBe(0);
+  });
+
+  it('clearFilters_clearsBothCustomDatesAndRestoresPeriodWindow', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.dateFrom.set('2026-10-15');
+    fixture.componentInstance.dateTo.set('2026-10-16');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+
+    // WHEN
+    (fixture.componentInstance as unknown as { clearFilters: () => void }).clearFilters();
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.dateFrom()).toBe('');
+    expect(fixture.componentInstance.dateTo()).toBe('');
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
+  });
+
+  it('invalidDateRange_whenInvertedOrExceeding31Days_showsFieldErrorAndKeepsLastValidQuery', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN: inverted range (from > to)
+    fixture.componentInstance.dateFrom.set('2026-10-20');
+    fixture.componentInstance.dateTo.set('2026-10-15');
+    fixture.detectChanges();
+
+    // THEN: error exposed on the `to` field and request window unchanged
+    expect(fixture.componentInstance.dateToError()).toBe(
+      'La fecha de inicio tiene que ser anterior o igual a la de fin.',
+    );
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
+
+    // WHEN: range exceeds 31 days (e.g. Oct 1 to Nov 5 = 36 days)
+    fixture.componentInstance.dateFrom.set('2026-10-01');
+    fixture.componentInstance.dateTo.set('2026-11-05');
+    fixture.detectChanges();
+
+    // THEN: error exposed and request window still unchanged
+    expect(fixture.componentInstance.dateToError()).toBe('El período puede abarcar hasta 31 días.');
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
   });
 });

@@ -19,6 +19,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericProgress,
   GenericSelect,
@@ -78,6 +79,7 @@ const EXPLAINED_CODES: Partial<Record<CalibrationErrorCode, string>> = {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericProgress,
     GenericSelect,
@@ -453,6 +455,8 @@ export class ChallengeCalibrationPanelComponent {
 
   private fail(failure: unknown): void {
     this.busy.set(false);
+    // A confirmation left open would hide the error that explains the failure.
+    this.confirmingInherit.set(false);
     const code = calibrationErrorCode(failure);
     if (code === 'CALIBRATION_PRECONDITION_REQUIRED') {
       this.courseWithoutCalibration.set(true);

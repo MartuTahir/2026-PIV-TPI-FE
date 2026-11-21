@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { ShopReach } from '../../data-access/shop-reach';
@@ -133,12 +134,7 @@ import { ShopReach } from '../../data-access/shop-reach';
           [variant]="hasOffers() ? 'primary' : 'ghost'"
           [routerLink]="['/courses', cohort().id, 'market']"
         >
-          {{
-            (hasOffers()
-              ? 'marketplace.misc.vitrina.shop.enter'
-              : 'marketplace.misc.vitrina.shop.see'
-            ) | t
-          }}
+          {{ 'marketplace.misc.vitrina.shop.enter' | t }}
           <span class="visually-hidden">
             {{ 'marketplace.misc.vitrina.shop.ofCourse' | t: { name: displayName() } }}
           </span>
@@ -156,6 +152,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 })
 export class ShopCourseCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly cohort = input.required<CourseCohortItem>();
 
@@ -185,7 +182,7 @@ export class ShopCourseCardComponent {
     const coins = this.balance();
     return typeof coins === 'number'
       ? {
-          amount: coins.toLocaleString(this.i18n.locale()),
+          amount: this.format.number(coins),
           unit: this.i18n.t(
             `marketplace.misc.vitrina.shop.${coins === 1 ? 'coinOne' : 'coinMany'}`,
           ),
@@ -199,7 +196,7 @@ export class ShopCourseCardComponent {
     const coins = this.reserved();
     return typeof coins === 'number' && coins > 0
       ? {
-          amount: coins.toLocaleString(this.i18n.locale()),
+          amount: this.format.number(coins),
           unit: this.i18n.t('marketplace.misc.vitrina.shop.reserved'),
         }
       : null;

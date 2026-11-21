@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { InvitationEnrollmentStatusComponent } from './invitation-enrollment-status.component';
 
-type EnrollmentPhase = 'waiting' | 'done' | 'timeout';
+type EnrollmentPhase = 'waiting' | 'done' | 'timeout' | 'unreachable';
 
 describe('InvitationEnrollmentStatusComponent', () => {
   function setup(
@@ -73,6 +73,32 @@ describe('InvitationEnrollmentStatusComponent', () => {
     expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
   });
 
+  it('renders an unreachable alert that says the enrollment could not be read, not that it is late', () => {
+    const { host } = setup('unreachable');
+
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.querySelector('[aria-live="polite"]')).toBeNull();
+    expect(host.textContent).toContain('No pudimos consultar tu matrícula');
+    expect(host.textContent).toContain('no tenés que volver a cargar el código');
+    expect(host.textContent).not.toContain('todavía no se refleja');
+    expect(buttonByText(host, 'Reintentar')).toBeDefined();
+    expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+  });
+
+  it('emits retry and goHome from the unreachable alert', () => {
+    const { fixture, host } = setup('unreachable');
+    const retry = vi.fn();
+    const goHome = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.componentInstance.goHome.subscribe(goHome);
+
+    buttonByText(host, 'Reintentar')?.click();
+    buttonByText(host, 'Ir al inicio')?.click();
+
+    expect(retry).toHaveBeenCalledOnce();
+    expect(goHome).toHaveBeenCalledOnce();
+  });
+
   it('keeps timeout actions in their own row after the callout text', () => {
     const { host } = setup('timeout');
     const callout = host.querySelector('generic-callout');
@@ -87,18 +113,21 @@ describe('InvitationEnrollmentStatusComponent', () => {
     expect(callout?.nextElementSibling).toBe(actions);
   });
 
-  it('keeps timeout text before retry and home actions in the DOM', () => {
-    const { host } = setup('timeout');
-    const timeoutText = host.querySelector('.timeout-callout generic-text:last-of-type');
-    const retry = buttonByText(host, 'Reintentar');
-    const goHome = buttonByText(host, 'Ir al inicio');
+  it.each(['timeout', 'unreachable'] as const)(
+    'puts the secondary "go home" on the left and the primary retry on the right, after the text (%s)',
+    phase => {
+      const { host } = setup(phase);
+      const text = host.querySelector('.timeout-callout generic-text:last-of-type');
+      const retry = buttonByText(host, 'Reintentar');
+      const goHome = buttonByText(host, 'Ir al inicio');
 
-    expect(timeoutText).not.toBeNull();
-    expect(retry).toBeDefined();
-    expect(goHome).toBeDefined();
-    expect(timeoutText?.compareDocumentPosition(retry!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(retry?.compareDocumentPosition(goHome!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
+      expect(text).not.toBeNull();
+      expect(retry).toBeDefined();
+      expect(goHome).toBeDefined();
+      expect(text?.compareDocumentPosition(goHome!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(goHome?.compareDocumentPosition(retry!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
 
   it('emits retry when the retry action is selected', () => {
     const { fixture, host } = setup('timeout');

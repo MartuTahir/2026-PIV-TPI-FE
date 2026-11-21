@@ -96,8 +96,10 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   (`{{ days() === 1 ? 'día' : 'días' }}`), sin input para localizarlo; el `activeLabel` solo arregla el nombre
   accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#191)` en `streak.component.ts`
   (issue del kit: <https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/191>).
-- **Flag del back**: `app.features.streak.enabled=${STREAK_ENABLED:false}` (DEC-004). Con el flag apagado la racha
-  que llega es 0 y la HUD se ve inactiva.
+- **Sin flag de racha**: el backend eliminó los feature flags en `414e148d`; `current_streak` y `max_streak` se
+  exponen siempre. La HUD del mundo muestra la racha de `daily_activity`; no existe `STREAK_ENABLED` ni una variante
+  apagada de la racha. El bloque de racha del Motor (`/engine-challenge/courses/{id}/streaks/me`) es otro sistema y
+  depende de los ajustes de racha del curso.
 - **Tests**: `ui/streak/streak.component.spec.ts` (flame, contador, i18n es/en, `role="status"` sin duplicar el nombre
   y reactividad a los inputs), `pages/hex-world-page/hex-world-page.component.spec.ts` (racha real en el HUD del
   mundo, llama apagada sin racha y oculto para el staff),
@@ -191,6 +193,29 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
   por `contentId`, un link por su URL); uno sin nodo se crea al editarlo o darle reglas. Arriba, «Bioma de la
   unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
   propio al final del `body`, fuera del contexto de apilado de la tarjeta.
+
+### Reemplazar un material (tpi-course #300)
+
+«Editar» de cada fila con un archivo, un link, un video o un texto abre el asistente de recursos en modo
+edición (`ResourceWizardHostComponent` con `edit`, `ui/resource-wizard`): el mismo stepper que el alta, con un
+solo recurso y «Guardar cambios». Guarda solo lo que cambió: título y descripción con `PATCH
+/course-contents/{id}` (`If-Match` con la revisión leída; un 409 avisa que alguien guardó antes), el contenido
+con el reemplazo de abajo, y el nodo (nombre, disponibilidad y requisito). «Eliminar recurso» pide la
+confirmación de la lista. Los repositorios de GitHub se actualizan con su refresh y no tienen asistente.
+
+- **Mismo id**: el reemplazo lo hace el asistente (`CourseContentService.replaceFile` y `replaceExternal`) y llama a
+  `POST /api/course/course-contents/{id}/replace`. El material conserva su `course_content_id`, así que los
+  nodos que lo leen y su lugar en el roadmap no cambian, y el back suma una versión (`material_version`).
+- **Archivo**: tres pasos con barra de avance y anuncio `role="status"`: pedir la URL firmada, `PUT` directo al
+  storage y `POST .../confirm` (`CourseContentService.replaceFileWithProgress`). Hasta el confirm los alumnos
+  siguen viendo la versión anterior, y si la subida falla no se borra nada. Mismo tope (20 MB) y tipos que al
+  publicar (`validateContentFile`).
+- **Link o video**: un solo `POST .../replace` con `external_url`; la dirección cambia al instante.
+- **Editor del nodo**: el lápiz del recurso usa el mismo endpoint cuando el tipo no cambia (archivo por
+  archivo, link por link, video por video, Markdown). Si cambia (un link que pasa a ser archivo), publica uno
+  nuevo y re-enlaza los nodos (`CourseContentService.republishAs`), porque `/replace` no cambia el tipo.
+- **Errores**: los muestra el propio diálogo (`GenericCallout`), no el toast global. El éxito es un toast y la
+  página vuelve a leer los materiales (`resourceUploaded`).
 
 ### Reglas de unidad (HU-58, T-58.3)
 
@@ -324,3 +349,8 @@ El requerimiento de integración prevalece sobre las suposiciones históricas de
 ## Menú y experiencia del mapa
 
 La documentación funcional y técnica está en [Menú del mapa](../../../../docs/roadmap/world-menu.md), [Música y efectos](../../../../docs/roadmap/stage-audio.md), [Índice flotante de nodos](../../../../docs/roadmap/floating-node-menu.md) y [Validación](../../../../docs/roadmap/world-menu-validation.md).
+
+## Japan environment
+
+The procedural coastal scene, water-only boat navigation, animation ownership and reproducible
+unit/browser checks are documented in [Japan environment](../../../../docs/roadmap/japan-environment.md).

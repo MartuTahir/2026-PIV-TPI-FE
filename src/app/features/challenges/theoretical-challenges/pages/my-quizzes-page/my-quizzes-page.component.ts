@@ -15,6 +15,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { inlineErrors } from '../../../data-access/challenge-error-message';
 import { challengeLoadErrorKey } from '../../../data-access/challenge-page-errors';
@@ -23,10 +24,8 @@ import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
 import { quizEditAvailability } from '../../../utils/quiz-edit-availability.util';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
-
-/** Page size of the professor's theoretical challenges. */
-const PAGE_SIZE = 20;
 
 /**
  * Professor-facing listing of the professor's own theoretical challenges,
@@ -125,14 +124,16 @@ const PAGE_SIZE = 20;
               </ng-template>
             </generic-table>
           </generic-card>
-          @if (totalElements() > pageSize) {
+          @if (totalElements() > pageSizeOptions[0]) {
             <generic-pagination
               appAnnouncePagination
               class="pager"
               [page]="page()"
               (pageChange)="page.set($event)"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
+              (pageSizeChange)="onPageSizeChange($event)"
               [total]="totalElements()"
               [noun]="'teacherCatalog.noun' | t"
               [navLabel]="'teacherCatalog.pagination' | t"
@@ -148,57 +149,27 @@ const PAGE_SIZE = 20;
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .quizzes-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
-        min-width: 0;
-      }
-
-      .quizzes-table-container {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
-        align-content: start;
-        min-width: 0;
-      }
-
-      .quizzes-header {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-4);
-        align-items: center;
-        justify-content: space-between;
-        min-width: 0;
-      }
-
-      generic-card,
-      generic-table,
-      .pager {
-        display: block;
-        min-width: 0;
-        max-width: 100%;
-      }
-    `,
-  ],
+  styleUrls: ['./my-quizzes-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyQuizzesPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
-  readonly pageSize = PAGE_SIZE;
+  /** Rows per page of the professor's theoretical challenges; the pager changes it. */
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** A new page size always restarts from the first page. */
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
 
   /** One placeholder row per quiz of a page while the first page loads. */
-  readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, index) => index);
 
   /** Zero-based page of the listing. */
   readonly page = signal(0);
@@ -207,7 +178,7 @@ export class MyQuizzesPageComponent {
   readonly resource = this.service.getChallengesResource(
     () => ({
       page: this.page(),
-      size: PAGE_SIZE,
+      size: this.pageSize(),
       type: 'THEORETICAL',
     }),
     // The callout below reports the failure, so the interceptor does not toast it as well.
@@ -266,7 +237,7 @@ export class MyQuizzesPageComponent {
       return this.i18n.t('teacherCatalog.noDueDate');
     }
     const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
-    return formatChallengeDate(item.dueDate, unavailable, unavailable, this.i18n.lang());
+    return formatChallengeDate(item.dueDate, unavailable, unavailable, this.regionalFormat);
   }
 
   /**

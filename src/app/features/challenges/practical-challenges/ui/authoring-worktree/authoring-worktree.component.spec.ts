@@ -93,7 +93,7 @@ describe('AuthoringWorktreeComponent', () => {
 
     const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
     const file = rows[2];
-    expect(file.classList.contains('worktree-file--modified')).toBe(true);
+    expect(file.classList.contains('worktree-file-modified')).toBe(true);
     expect(file.getAttribute('aria-label')).toBe('src/main/Java/Main.java, Modificado');
     expect(file.querySelector('.worktree-status')?.textContent).toBe('Modificado');
   });
@@ -112,8 +112,8 @@ describe('AuthoringWorktreeComponent', () => {
     (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
 
     const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
-    expect(rows[0].classList.contains('worktree-file--new')).toBe(true);
-    expect(rows[1].classList.contains('worktree-file--deleted')).toBe(true);
+    expect(rows[0].classList.contains('worktree-file-new')).toBe(true);
+    expect(rows[1].classList.contains('worktree-file-deleted')).toBe(true);
     expect(rows[0].querySelector('.worktree-status')?.textContent).toBe('Propuesto');
     expect(rows[1].querySelector('.worktree-status')?.textContent).toBe('Propuesto');
     expect(rows[0].getAttribute('aria-label')).toBe('New.java, Nuevo, Propuesto');

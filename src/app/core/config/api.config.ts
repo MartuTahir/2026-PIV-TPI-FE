@@ -38,6 +38,9 @@ export const API = {
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
   trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  // Professor's personal access tokens for AI agents (MCP): create, list, revoke.
+  agentTokens: `${API_BASE}/api/users/auth/agent-tokens`,
+  agentToken: (id: string) => `${API_BASE}/api/users/auth/agent-tokens/${id}`,
   trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
@@ -90,6 +93,9 @@ export const API = {
   // `git_link_required` of the signed-in organization (Users). The organization comes from the
   // session; there is no platform-wide switch any more.
   myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  // Mascot of the signed-in organization (Users): which one and where it shows.
+  myOrganizationMascotSettings: `${API_BASE}/api/users/me/organization/settings/mascot`,
+  myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -110,6 +116,12 @@ export const API = {
   bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
   banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  /**
+   * Profile of a student of a cohort the caller teaches: name, e-mail and legajo. users-service
+   * asks Courses for the teaching assignment and the enrollment on every read; any other pair is 403.
+   */
+  profileInCohort: (id: string, cohortId: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/cohorts/${encodeURIComponent(cohortId)}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
   /** Extended profile of another account (read only, scoped by the caller's role). */
   otherProfileDetails: (id: string) =>
@@ -125,8 +137,13 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}`,
   platformOrganizationEmailDomains: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
+  platformOrganizationGitLinkSettings: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/settings/git-link`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,
+  platformOrganizationLogo: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/logo`,
   suspendPlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
   reactivatePlatformOrganization: (id: string) =>
@@ -212,9 +229,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions`,
   marketAuctionDrafts: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/drafts`,
-  // TODO(backend): GET /auctions/history (ended and cancelled auctions) is not in tpi-market yet.
-  marketAuctionHistory: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/history`,
+  // Every auction of the course for staff, filtered, ordered and paged by the server.
+  marketAuctionManage: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/manage`,
   marketAuction: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}`,
   marketAuctionDetail: (courseId: string, auctionId: string) =>
@@ -230,6 +247,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
   marketAuctionBids: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
+  // Bid ranking of one auction as a student may see it (own row only when blind).
+  marketAuctionRanking: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/ranking`,
   marketAuctionOwnBid: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
   // Market chests (tpi-market, US-12002 / US-12003 / US-12004). Professor management on `/chests`,
@@ -248,9 +268,31 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
+  // Casino of one course (tpi-market): student routes under it, staff routes under `/manage`.
+  marketCasino: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/casino`,
   // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  accountingCourseEconomySummary: (courseId: string) =>
+    `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
+  marketCourseSalesSummary: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help center: the manual of the person's audience, read-only (`llm-service /api/llm/v1/help/features`).
+  helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
+  helpFeature: (number: string) =>
+    `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
+  helpStepImage: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/step-images/${encodeURIComponent(id)}/content`,
+  // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
+  helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
+  helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
+  helpManualFile: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
+  // Help chat: one turn per POST; `DELETE` closes the session and erases its history.
+  helpChat: `${API_BASE}/api/llm/v1/help/chat`,
+  helpChatSession: (sessionId: string) =>
+    `${API_BASE}/api/llm/v1/help/chat/${encodeURIComponent(sessionId)}`,
 } as const;

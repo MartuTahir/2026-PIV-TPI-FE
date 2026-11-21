@@ -1,7 +1,7 @@
 import { PlatformOrganization, organizationLogoSrc } from './platform-organizations.models';
 
 /** Reasons an organization appears in the platform home review list, in display order. */
-export type AttentionKind = 'incompleteBranding' | 'noDomains' | 'suspended';
+export type AttentionKind = 'incompleteBranding' | 'suspended';
 
 /** Organizations that share one review reason. */
 export interface AttentionGroup {
@@ -25,7 +25,6 @@ function kindsOf(organization: PlatformOrganization): AttentionKind[] {
   if (!organizationLogoSrc(organization) || !organization.displayName?.trim()) {
     kinds.push('incompleteBranding');
   }
-  if (organization.allowedEmailDomains.length === 0) kinds.push('noDomains');
   return kinds;
 }
 
@@ -33,7 +32,6 @@ function kindsOf(organization: PlatformOrganization): AttentionKind[] {
 export function attentionGroups(organizations: readonly PlatformOrganization[]): Attention {
   const buckets: Record<AttentionKind, PlatformOrganization[]> = {
     incompleteBranding: [],
-    noDomains: [],
     suspended: [],
   };
   let pending = 0;

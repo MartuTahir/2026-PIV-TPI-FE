@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 
-import { GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -21,6 +21,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 
 import { AttendanceService } from '../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
@@ -74,6 +75,7 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
 @Component({
   selector: 'app-staff-student-progress-page',
   imports: [
+    GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSelect,
@@ -121,7 +123,10 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Course name shown above the sections. */
-  readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
+  readonly courseName = computed<string>(() => {
+    const cohort = this.facade.cohort();
+    return cohort ? cohortDisplayName(cohort).trim() : '';
+  });
 
   /** User id of the student, from the route. It is the `studentId` the other services use. */
   readonly studentId = toSignal<string | undefined>(

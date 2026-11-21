@@ -13,8 +13,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
     | 'advancedSettings'
     | 'myAttempts'
     | 'marketplace'
-    | 'marketplacePreviewQuestions'
-    | 'studentAttempts',
+    | 'marketplacePreviewQuestions',
     HelpTopic
   >
 > = {
@@ -26,6 +25,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.catalog.step2',
       'challenges.help.catalog.step3',
     ],
+    staffKey: 'challenges.help.catalog.staff',
   },
   challengeForm: {
     id: 'challengeForm',
@@ -35,6 +35,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.challengeForm.step2',
       'challenges.help.challengeForm.step3',
     ],
+    staffKey: 'challenges.help.challengeForm.staff',
   },
   challengeTitle: {
     id: 'challengeTitle',
@@ -44,6 +45,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.challengeTitle.step2',
       'challenges.help.challengeTitle.step3',
     ],
+    staffKey: 'challenges.help.challengeTitle.staff',
   },
   advancedSettings: {
     id: 'advancedSettings',
@@ -53,6 +55,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.advancedSettings.step2',
       'challenges.help.advancedSettings.step3',
     ],
+    staffKey: 'challenges.help.advancedSettings.staff',
   },
   myAttempts: {
     id: 'myAttempts',
@@ -71,6 +74,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.marketplace.step2',
       'challenges.help.marketplace.step3',
     ],
+    staffKey: 'challenges.help.marketplace.staff',
   },
   marketplacePreviewQuestions: {
     id: 'marketplacePreviewQuestions',
@@ -80,14 +84,6 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.marketplacePreviewQuestions.step2',
       'challenges.help.marketplacePreviewQuestions.step3',
     ],
-  },
-  studentAttempts: {
-    id: 'studentAttempts',
-    titleKey: 'challenges.help.studentAttempts.title',
-    stepKeys: [
-      'challenges.help.studentAttempts.step1',
-      'challenges.help.studentAttempts.step2',
-      'challenges.help.studentAttempts.step3',
-    ],
+    staffKey: 'challenges.help.marketplacePreviewQuestions.staff',
   },
 };

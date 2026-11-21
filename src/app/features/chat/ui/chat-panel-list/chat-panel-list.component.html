@@ -17,6 +17,14 @@
       </button>
     </generic-callout>
   } @else {
+    @if (partial()) {
+      <generic-callout class="list-partial" tone="warning" density="compact">
+        <p>{{ 'chat.panel.partial.message' | t }}</p>
+        <button action genericButton type="button" variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'common.actions.retry' | t }}
+        </button>
+      </generic-callout>
+    }
     <div class="list-heading">
       <span class="list-heading-label">{{ 'chat.panel.activeContacts' | t }}</span>
       <span class="list-heading-online">

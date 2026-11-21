@@ -5,6 +5,7 @@ import { debounceTime, map } from 'rxjs';
 
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { errorCodeMessage } from '../../../core/http/user-error-message';
 import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 import { VoteValue } from './community.models';
@@ -16,6 +17,8 @@ import {
   FeedCard,
   FeedQuery,
   FeedView,
+  MAX_FEED_TAGS,
+  normalizeTagList,
   parseFeedQuery,
   tabOfView,
   toFeedCard,
@@ -70,14 +73,14 @@ export class CommunityFeedStore {
     const forumId = this.community.selectedForumKey();
     if (!cohortId || this.isDiscovery()) return undefined;
     const query = this.query();
-    const params: Record<string, string | number> = {
+    const params: Record<string, string | number | string[]> = {
       tab: query.tab,
       page: query.page,
       size: query.size,
     };
     if (forumId) params['forum_id'] = forumId;
     if (query.q) params['q'] = query.q;
-    if (query.tag) params['tag'] = query.tag;
+    if (query.tags.length) params['tag'] = query.tags;
     return { url: `/community/cohorts/${cohortId}/posts`, params, context: skipErrorToast() };
   });
 
@@ -137,18 +140,36 @@ export class CommunityFeedStore {
     this.update({ size, page: 0 });
   }
 
-  setTag(tag: string): void {
-    this.update({ tag, page: 0 });
+  /** Whether the filter already holds the most tags the feed combines. */
+  readonly isTagLimitReached = computed(() => this.query().tags.length >= MAX_FEED_TAGS);
+
+  /** Narrows the feed by one more tag; a tag already on, or one past the limit, changes nothing. */
+  addTag(tag: string): void {
+    const tags = normalizeTagList([...this.query().tags, tag]);
+    if (tags.length === this.query().tags.length) return;
+    this.update({ tags, page: 0 });
   }
 
-  clearTag(): void {
-    this.update({ tag: '', page: 0 });
+  /** The hero chips: a tag that is on comes off, one that is not goes on. */
+  toggleTag(tag: string): void {
+    const key = tag.trim().toLowerCase();
+    if (this.query().tags.some(on => on.toLowerCase() === key)) this.removeTag(tag);
+    else this.addTag(tag);
+  }
+
+  removeTag(tag: string): void {
+    const key = tag.trim().toLowerCase();
+    this.update({ tags: this.query().tags.filter(on => on.toLowerCase() !== key), page: 0 });
+  }
+
+  clearTags(): void {
+    this.update({ tags: [], page: 0 });
   }
 
   /** Drops the search and the tag; the tab stays, since it is a view, not a filter the person typed. */
   clearFilters(): void {
     this.searchText.set('');
-    this.update({ q: '', tag: '', page: 0 });
+    this.update({ q: '', tags: [], page: 0 });
   }
 
   /** Searches at once, without waiting for the typing pause (a suggestion or a recent search). */
@@ -167,7 +188,7 @@ export class CommunityFeedStore {
   /** Back to the discovery state: no search, tag or status, and no explicit full list. */
   resetAll(): void {
     this.searchText.set('');
-    this.update({ q: '', tag: '', tab: DEFAULT_FEED_TAB, page: 0 }, false, false);
+    this.update({ q: '', tags: [], tab: DEFAULT_FEED_TAB, page: 0 }, false, false);
   }
 
   /** «Ver todo» of a discovery section: the full list of that tab, with no filter. */
@@ -216,7 +237,7 @@ export class CommunityFeedStore {
         error: err => {
           patch(postId, previous);
           this.endVote(postId);
-          this.toast.error(this.i18n.t(voteErrorKey(err)));
+          this.toast.error(errorCodeMessage(err, this.i18n) ?? this.i18n.t(voteErrorKey(err)));
         },
       });
   }

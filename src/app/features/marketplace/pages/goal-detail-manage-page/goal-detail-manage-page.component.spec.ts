@@ -6,6 +6,9 @@ import { Router, provideRouter } from '@angular/router';
 
 import { it, vi } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -26,12 +29,16 @@ describe('GoalDetailManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   beforeEach(() => {
     courseClosed.set(false);
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
   });
 
   async function renderAs(role: Role): Promise<void> {
@@ -40,12 +47,15 @@ describe('GoalDetailManagePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -119,6 +129,23 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('Meta no encontrada');
     expect(textOf(fixture)).toContain('La meta solicitada no existe');
     expect(textOf(fixture)).not.toContain('#10');
+  });
+
+  it('says why the goal actions are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar el curso');
+    expect(textOf(fixture)).toContain('Sin eso no sabemos si podés editar metas acá.');
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.course-failed button'),
+    ).find(button => button.textContent?.includes('Reintentar')) as HTMLButtonElement | undefined;
+    retry?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
   it('renders forbidden state for a STUDENT and makes no request', async () => {
@@ -222,13 +249,7 @@ describe('GoalDetailManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.formattedDeadline()).toBe(
-      new Date(Date.UTC(2026, 10, 20, 12, 0, 0)).toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      TestBed.inject(RegionalFormatService).dateTime('2026-11-20T12:00:00Z'),
     );
   });
 
@@ -438,7 +459,10 @@ describe('GoalDetailManagePageComponent', () => {
       vi.setSystemTime(FIVE_DAYS_BEFORE);
     });
 
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
 
     function remainingText(): string | undefined {
       const root = fixture.nativeElement as HTMLElement;
@@ -489,12 +513,32 @@ describe('GoalDetailManagePageComponent', () => {
     });
 
     it('stops its clock when the page is destroyed', async () => {
+      // Other widgets on the page (the 3D item preview) keep jsdom's frame loop, itself a
+      // setInterval, so the global timer count says nothing about this page's own clock.
+      const clockHandles: unknown[] = [];
+      const cleared: unknown[] = [];
+      const realSet = globalThis.setInterval;
+      const realClear = globalThis.clearInterval;
+      vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+        handler: TimerHandler,
+        delay?: number,
+      ) => {
+        const handle = realSet(handler, delay);
+        if (delay === 30_000) clockHandles.push(handle);
+        return handle;
+      }) as typeof setInterval);
+      vi.spyOn(globalThis, 'clearInterval').mockImplementation((handle?: number) => {
+        cleared.push(handle);
+        return realClear(handle);
+      });
+
       await showGoal();
-      expect(vi.getTimerCount()).toBe(1);
+      expect(clockHandles.length).toBe(1);
+      expect(cleared).not.toContain(clockHandles[0]);
 
       fixture.destroy();
 
-      expect(vi.getTimerCount()).toBe(0);
+      expect(cleared).toContain(clockHandles[0]);
     });
   });
 
@@ -813,11 +857,21 @@ describe('GoalDetailManagePageComponent', () => {
       },
     );
 
-    it('says the goal closed on its date once that date has passed', async () => {
+    it('says a funded goal closed on its date once that date has passed', async () => {
+      vi.setSystemTime(AFTER_CLOSING);
+      await showGoal({ status: 'FUNDED', remainingSeconds: 0 });
+
+      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+    });
+
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', async () => {
       vi.setSystemTime(AFTER_CLOSING);
       await showGoal({ status: 'CANCELLED', remainingSeconds: 0 });
 
-      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+      const closes = root().querySelector('.closes-at')?.textContent;
+      expect(closes).toContain('Se canceló');
+      expect(closes).not.toContain('Cerró el');
+      expect(closes).not.toContain('antes del cierre');
     });
   });
 });

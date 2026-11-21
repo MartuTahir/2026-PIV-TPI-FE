@@ -4,7 +4,11 @@ import type { UnitOverview } from '../unit-overview';
 export interface UnitRouteStop {
   readonly id: string;
   readonly name: string;
-  /** `Section.order` as the course list edits it: the number the student reads on the path. */
+  /**
+   * Place of the unit on the route, counted from 1: the number the student reads on the path.
+   * It is the place in the list, not the stored `Section.order`, so a unit that is deleted or
+   * added never leaves a gap ("unit 4 of 3").
+   */
   readonly order: number;
   readonly state: UnitOverview['state'];
   /** First unit of the course: where the route starts. */
@@ -14,7 +18,7 @@ export interface UnitRouteStop {
 }
 
 /**
- * Stops of the unit route, in the order the course list edits, marking the first one as the start
+ * Stops of the unit route, in the order the course list edits (which only sorts them), marking the first one as the start
  * and the last one as the goal. The archipelago draws them joined by one path instead of listing
  * them, so the student reads which unit comes before which on the map.
  */
@@ -22,7 +26,7 @@ export function unitRouteStopsOf(units: readonly UnitOverview[]): UnitRouteStop[
   return units.map((unit, index) => ({
     id: unit.id,
     name: unit.name,
-    order: unit.position,
+    order: index + 1,
     state: unit.state,
     isStart: index === 0,
     isGoal: index === units.length - 1,

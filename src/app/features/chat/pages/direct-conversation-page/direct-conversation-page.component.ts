@@ -30,6 +30,8 @@ import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { isReportableRoomKind } from '../../data-access/chat-reports.models';
+import { reviewOf } from '../../data-access/chat-review.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
@@ -99,6 +101,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [requestStatus]="requestStatus()"
       [blockBusy]="blockBusy()"
       [friendGroup]="isFriendGroup()"
+      [reportable]="reportable()"
       [replyingTo]="replyingTo()"
       [readState]="readState()"
       [typingUserIds]="typingUserIds()"
@@ -107,6 +110,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [audioError]="audioError()"
       (sendAudio)="sendAudio($event)"
       (loadAudio)="audioPlayback.load($event)"
+      (soundEffect)="sendSoundEffect($event)"
       (send)="send($event)"
       (reply)="startReply($event)"
       (replyCancel)="cancelReply()"
@@ -232,6 +236,17 @@ export class DirectConversationPageComponent {
     () =>
       this.groupTitle() !== null ||
       (!this.accessResource.error() && this.accessResource.value()?.kind === 'FRIEND_GROUP'),
+  );
+
+  /**
+   * Whether this room's messages can be reported: only the student-teacher room, which belongs to a
+   * course. The backend refuses a report in the other direct rooms, social groups included.
+   */
+  readonly reportable = computed(
+    () =>
+      this.groupTitle() === null &&
+      !this.accessResource.error() &&
+      isReportableRoomKind(this.accessResource.value()?.kind),
   );
 
   /** True while the "invite people" picker is open. */
@@ -434,11 +449,7 @@ export class DirectConversationPageComponent {
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
       reported: reportedIds.has(message.id || message.clientMessageId),
       conductBlock: message.conductBlock === true,
-      review: reportedIds.has(message.id || message.clientMessageId)
-        ? clearedIds.has(message.id || message.clientMessageId)
-          ? 'cleared'
-          : 'pending'
-        : undefined,
+      review: reviewOf(message, reportedIds, clearedIds),
       ...(message.kind === 'AUDIO' && message.audio
         ? {
             kind: 'AUDIO' as const,
@@ -571,6 +582,10 @@ export class DirectConversationPageComponent {
     }
     this.sendError.set(null);
     this.channelState.sendMessage(actorId, text);
+  }
+
+  sendSoundEffect(soundId: string): void {
+    this.channelState.sendSoundEffect(soundId);
   }
 
   /**

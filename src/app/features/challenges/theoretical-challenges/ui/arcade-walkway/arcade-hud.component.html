@@ -15,10 +15,82 @@
     <span class="hud-count">
       {{ 'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questionCount() } }}
     </span>
+    @if ((autopilot() || submitted()) && chips().length > 1) {
+      <ol class="chips" [attr.aria-label]="'arcadeWalkway.chipsLabel' | t">
+        @if (lastChipPage() > 0 && chipPage() > 0) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              variant="secondary"
+              class="chip-page chips-previous"
+              [attr.aria-label]="'common.pagination.previous' | t"
+              (click)="pageChips(-1)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              ‹
+            </button>
+          </li>
+        }
+        @for (chip of visibleChips(); track chip.number) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [variant]="chip.answered ? 'primary' : 'secondary'"
+              class="chip"
+              [class.answered]="chip.answered"
+              [class.current]="chip.current"
+              [class.outcome-correct]="chip.outcome === 'correct'"
+              [class.outcome-partial]="chip.outcome === 'partial'"
+              [class.outcome-incorrect]="
+                chip.outcome === 'incorrect' || chip.outcome === 'penalized'
+              "
+              [class.outcome-pending]="chip.outcome === 'pending'"
+              [disabled]="!canJump() || submitted()"
+              [attr.aria-current]="chip.current ? 'step' : null"
+              [attr.aria-label]="
+                (chip.outcome
+                  ? 'arcadeWalkway.chipOutcome.' + chip.outcome
+                  : chip.answered
+                    ? 'arcadeWalkway.chipAnswered'
+                    : 'arcadeWalkway.chipPending'
+                ) | t: { number: chip.number }
+              "
+              (click)="jump.emit(chip.number - 1)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              {{ chip.number }}
+            </button>
+          </li>
+        }
+        @if (chipPage() < lastChipPage()) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              variant="secondary"
+              class="chip-page chips-next"
+              [attr.aria-label]="'common.pagination.next' | t"
+              (click)="pageChips(1)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              ›
+            </button>
+          </li>
+        }
+      </ol>
+    }
   </div>
   <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
   <!-- Gone while a pad or a dialog is open: it would lie over the "Entregar" of the machine. -->
-  @if (!submitted() && !busy()) {
+  @if (!submitted() && !busy() && !autopilot()) {
     <button type="button" class="pixel-button" (click)="goToNext.emit()">
       {{ nextLabel() }}
     </button>

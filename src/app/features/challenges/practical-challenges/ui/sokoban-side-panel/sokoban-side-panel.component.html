@@ -15,6 +15,21 @@
     </generic-button>
   </header>
 
+  <!-- Touch screens have no arrow keys: a cross of direction buttons, shown there by the CSS. -->
+  <div class="pad" role="group" [attr.aria-label]="'sokoban.panel.pad' | t">
+    @for (button of padButtons; track button.direction) {
+      <generic-button
+        [attr.data-direction]="button.direction"
+        variant="secondary"
+        iconOnly
+        [icon]="button.icon"
+        [ariaLabel]="'sokoban.panel.move.' + button.direction | t"
+        [disabled]="busy()"
+        (click)="moveRequested.emit(button.direction)"
+      />
+    }
+  </div>
+
   <section class="blocks" aria-labelledby="sokoban-blocks-title">
     <div class="blocks-head">
       <h2 id="sokoban-blocks-title" class="blocks-title">{{ 'sokoban.panel.blocksTitle' | t }}</h2>

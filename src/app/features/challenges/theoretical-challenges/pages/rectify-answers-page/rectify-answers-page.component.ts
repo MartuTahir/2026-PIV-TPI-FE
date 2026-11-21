@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -9,12 +10,13 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, fromEvent, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -31,21 +33,23 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
+  GenericPagination,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSkeleton,
   GenericSpinner,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
-import { ChallengesService } from '../../../data-access/challenges.service';
-import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
+import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { correctionFailure, reasonError } from '../../data-access/correction-grading';
 import { isCorrectionExpired } from '../../data-access/correction-deadline';
 import { gradeError, typedCents } from '../../data-access/grade-input';
@@ -91,8 +95,10 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
+    GenericPagination,
     GenericRadioGroup,
     GenericSelect,
+    GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,
@@ -115,8 +121,8 @@ export class RectifyAnswersPageComponent {
     return this.cohortContext.cohort()?.id === this.cohortId && this.cohortContext.canWrite();
   });
   private readonly router = inject(Router);
-  private readonly challenges = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
@@ -163,19 +169,35 @@ export class RectifyAnswersPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? undefined);
-  private readonly contentResources = injectTheoreticalContentResources(
-    this.challenges,
-    this.challengeId,
+  /** The versions of the quiz with attempts in this course, from the quiz service: the engine does not know them. */
+  readonly versions = this.service.versions(this.challengeId, () => this.cohortId);
+  /** The version in the link if it is one of them, else the newest. */
+  readonly selectedVersion = computed(() => {
+    const versions = this.versions.value() ?? [];
+    const wanted = this.query().get('version');
+    return versions.find(version => version.contentId === wanted) ?? versions[0];
+  });
+  readonly contentId = computed(() => this.selectedVersion()?.contentId);
+  readonly versionOptions = computed<GenericSelectOption[]>(() =>
+    (this.versions.value() ?? []).map(version => ({
+      value: version.contentId,
+      label: this.i18n.t('rectifyAnswers.filters.versionOption', {
+        number: version.versionNumber,
+        attempts: version.attempts,
+      }),
+    })),
   );
-  readonly challenge = this.contentResources.challenge;
-  readonly versions = this.contentResources.versions;
-  readonly contentId = this.contentResources.contentId;
   readonly backTree = computed(() =>
     this.router.createUrlTree(['/challenges', this.challengeId(), 'tracking'], {
       queryParams: { cohortId: this.query().get('cohortId') },
     }),
   );
   readonly resource = this.service.resource(this.contentId, () => this.cohortId);
+  /** The server refused the read: a missing permission, not a failure to retry. */
+  readonly forbidden = computed(
+    () =>
+      httpStatusOf(this.versions.error()) === 403 || httpStatusOf(this.resource.error()) === 403,
+  );
   readonly items = computed(() => this.resource.value() ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
@@ -188,14 +210,44 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
+  /** The answers go by pages: a version with many attempts would otherwise be one endless column. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  protected readonly pageSize = signal(PAGE_SIZE_OPTIONS.list[0]);
+  private readonly page = signal(0);
+  /** The page shown, kept inside the list when a settle or a filter leaves it shorter. */
+  protected readonly currentPage = computed(() =>
+    Math.min(
+      this.page(),
+      Math.max(0, Math.ceil(this.filteredItems().length / this.pageSize()) - 1),
+    ),
+  );
+  protected readonly pagedItems = computed(() => {
+    const start = this.currentPage() * this.pageSize();
+    return this.filteredItems().slice(start, start + this.pageSize());
+  });
+  /** What the professor filters by: a new version or filter starts again from the first page. */
+  private readonly filterKey = computed(() =>
+    ['version', 'question', 'result', 'graded_by'].map(key => this.query().get(key)).join('|'),
+  );
+  private readonly restartPage = effect(() => {
+    this.filterKey();
+    untracked(() => this.page.set(0));
+  });
+
+  protected setPage(page: number): void {
+    this.page.set(page);
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
   /** `appealed` swaps the settled answers for the appeals still waiting in any version of this challenge (HU122). */
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
   );
   /** Something the answers depend on is still being read: the filters wait, but stay in place. */
-  readonly answersLoading = computed(
-    () => this.challenge.isLoading() || this.versions.isLoading() || this.resource.isLoading(),
-  );
+  readonly answersLoading = computed(() => this.versions.isLoading() || this.resource.isLoading());
   /**
    * The answer filters belong to the settled answers of the current quiz. They are on screen while
    * those load too (disabled, see `answersLoading`), so the row does not change shape when they land;
@@ -205,9 +257,8 @@ export class RectifyAnswersPageComponent {
     () =>
       this.status() !== 'appealed' &&
       !this.resource.error() &&
-      !this.challenge.error() &&
       !this.versions.error() &&
-      (!!this.contentId() || this.challenge.isLoading() || this.versions.isLoading()),
+      (!!this.contentId() || this.versions.isLoading()),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
@@ -367,11 +418,31 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
+    // No timer: the answers reload when the professor comes back to the tab (the refresh button covers the rest).
+    fromEvent(this.document, 'visibilitychange')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshWhenIdle());
+  }
+
+  /** Quiet reload on returning to the tab: skipped while hidden, loading, or the professor is typing a rectification. */
+  private refreshWhenIdle(): void {
+    if (this.document.hidden || !this.contentId() || this.status() === 'appealed') return;
+    if (this.answersLoading() || this.selected() !== null) return;
+    if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
+    this.resource.reload();
   }
 
   reloadContent(): void {
-    this.challenge.reload();
     this.versions.reload();
+  }
+
+  /** Each version has its own questions, so the answer filters go with the switch. */
+  setVersion(contentId: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { version: contentId || null, question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   setFilter(key: keyof SettledCorrectionFilters, value: string): void {

@@ -14,9 +14,11 @@ const classifier = (
   ref,
   credentialId: ref.split('|')[0],
   providerName: 'Groq',
+  providerKey: 'openai-compatible',
   modelId,
   kind: 'moderation',
   deploymentId,
+  deploymentIds: deploymentId ? [deploymentId] : [],
   origin: 'platform',
   recommendedFor: recommended ? ['SOCIAL_MODERATION'] : [],
 });
@@ -100,6 +102,16 @@ describe('ChatModerationCardComponent', () => {
       'Cargando el moderador del chat',
     );
     expect(host.querySelectorAll('generic-select').length).toBe(0);
+  });
+
+  it('cannot save while the assignment is loading', () => {
+    render({ choices: CHOICES, loading: true });
+    const saved: unknown[] = [];
+    card.saveRequested.subscribe(value => saved.push(value));
+    card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
+    expect(card.canSave()).toBe(false);
+    card.save();
+    expect(saved).toEqual([]);
   });
 
   describe('assigning the classifiers', () => {
@@ -273,6 +285,16 @@ describe('ChatModerationCardComponent', () => {
 
       expect(selects(host).length).toBe(0);
       expect(text(host)).toContain('Sin clasificadores para elegir');
+    });
+  });
+
+  describe('modelsOfTheKeys', () => {
+    it('givenTheEditor_whenItOpens_thenThereIsNoStepToAskAKeyForItsModels', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).not.toContain('Buscar más modelos en una credencial');
     });
   });
 });

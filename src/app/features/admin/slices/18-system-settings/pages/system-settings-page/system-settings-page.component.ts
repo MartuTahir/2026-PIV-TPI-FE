@@ -22,28 +22,36 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  DefaultChartType,
+  SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
   SystemSettingsService,
   TypedSystemSetting,
+  isDefaultChartType,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import type { MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { organizationBrandName } from '../../../../../../core/organization/organization.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
+import { parameterDisplayName } from '../../../01-parameters-catalog/data-access/global-parameter.model';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { OrganizationPeriodReportSectionComponent } from '../../../../../organization/pages/organization-period-report-section/organization-period-report-section.component';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import {
@@ -53,11 +61,13 @@ import {
 } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
+import { MascotSettingsService } from '../../data-access/mascot-settings.service';
 import {
   OrganizationGitField,
   OrganizationGitIntegrationService,
 } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
@@ -70,6 +80,7 @@ import {
   TIME_ZONE_NAME_KEYS,
   changedSettings,
   dirtyFields,
+  extractTimeCycle,
   formatDatePreview,
   formatNumberPreview,
   parseTrustedDevices,
@@ -83,10 +94,16 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
-import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
+import { ViewModeSettingsService } from '../../data-access/view-mode-settings.service';
+import { PageSizeSettingsService } from '../../data-access/page-size-settings.service';
+import { ViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import { DEFAULT_PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,
+  MascotField,
+  PAGE_SIZE_CUSTOM_OPTION,
+  PageSizeField,
   ReportLimitChange,
   SettingFieldChange,
   SettingsPreview,
@@ -103,7 +120,7 @@ type OrganizationGitView = OrganizationGitField & { detail: string };
  */
 interface SaveResult {
   change: SettingChange | null;
-  target: 'setting' | 'gitLink' | 'trustedDevices';
+  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices' | 'viewMode' | 'pageSize';
   error: unknown;
 }
 
@@ -120,6 +137,9 @@ const PENDING_INSTALLATION_DETAIL = 'there is already a pending installation for
 
 /** Name of the repository linking switch, as the pending-changes summary lists it. */
 const GIT_LINK_LABEL_KEY = 'admin.settings.groups.gitLink';
+
+/** Name of the mascot, as the pending-changes summary lists it. */
+const MASCOT_LABEL_KEY = 'admin.settings.groups.mascot';
 
 /** Name of the trusted devices maximum, as the pending-changes summary lists it. */
 const TRUSTED_DEVICES_LABEL_KEY = 'admin.settings.groups.trustedDevices';
@@ -145,10 +165,17 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   reportLimits: 'admin.settings.groups.reports',
   institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
+  viewMode: 'admin.settings.fields.viewMode.label',
+  pageSize: 'admin.settings.fields.pageSize.label',
+  defaultChartType: 'admin.settings.fields.defaultChartType.label',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
-const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
+const previewLocale = (language: string): string => {
+  if (language === 'en') return 'en-US';
+  if (language === 'pt') return 'pt-BR';
+  return 'es-AR';
+};
 
 /**
  * Translation key of the message shown next to a setting the backend did not save. The error
@@ -187,12 +214,14 @@ function isPendingInstallationConflict(error: unknown): boolean {
   selector: 'app-system-settings-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    OrganizationPeriodReportSectionComponent,
     ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
@@ -205,11 +234,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly injector = inject(Injector);
   private readonly gitLinkService = inject(GitLinkSettingsService);
+  private readonly mascotService = inject(MascotSettingsService);
   private readonly organizationGitService = inject(OrganizationGitIntegrationService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly organizationScope = inject(OrganizationScopedStorageService).scope;
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
+  private readonly viewModeService = inject(ViewModeSettingsService);
+  private readonly pageSizeService = inject(PageSizeSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
   private languageChange: Promise<void> = Promise.resolve();
@@ -225,13 +257,33 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * The Users git-link switch belongs to the organization: only a session of that organization
    * whose validated snapshot holds `users.organization.write` may read or write it.
    */
+  /** The period report of the organization: `backoffice.org-reports.read` of the own organization. */
+  protected readonly canExportOrganizationSummary = computed(() =>
+    this.permissions.can('exportOrganizationSummary'),
+  );
   protected readonly canManageOrganizationGitLink = computed(() =>
     this.permissions.can('manageOrganizationGitLinkSettings'),
+  );
+
+  /** The mascot is an organization setting too: it needs `users.organization.write`. */
+  protected readonly canManageOrganizationMascot = computed(() =>
+    this.permissions.can('manageOrganizationMascotSettings'),
   );
 
   /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
   protected readonly canManageSystemSettings = computed(() =>
     this.permissions.can('manageSystemSettings'),
+  );
+
+  /**
+   * The maximum of trusted devices is an organization setting of Users. It also needs the SYS
+   * write: the field lives in that section, and turning it off asks through the save
+   * confirmation, which only that section renders. Without both, the field is not shown and
+   * nothing is requested, instead of a field that could not be saved.
+   */
+  protected readonly canManageTrustedDevices = computed(
+    () =>
+      this.permissions.can('manageOrganizationTrustedDevices') && this.canManageSystemSettings(),
   );
   protected readonly canManageOrganizationGit = computed(() =>
     this.permissions.can('manageOrganizationGit'),
@@ -361,7 +413,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              key: payload.param_key,
+              name: parameterDisplayName({ key: payload.param_key, name: payload.name }),
             }),
           );
           // This screen lists nothing the new parameter could join, but a created setting can
@@ -384,10 +436,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly skeletonGroups = computed(() => [
     'organization',
     ...(this.canManageOrganizationGitLink() ? ['gitLink'] : []),
-    'trustedDevices',
+    ...(this.canManageOrganizationMascot() ? ['mascot'] : []),
+    ...(this.canManageTrustedDevices() ? ['trustedDevices'] : []),
     'region',
     'formats',
     'reports',
+    'viewMode',
+    'visualization',
   ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
@@ -410,7 +465,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     computation: (source, previous) =>
       previous?.source.scope === source.scope
         ? rebaseDraft(previous.value, previous.source.settings, source.settings)
-        : toDraft(source.settings),
+        : toDraft(
+            source.settings,
+            this.viewModeService.currentDefaultMode(),
+            this.pageSizeService.currentDefaultSize(),
+          ),
   });
 
   /**
@@ -450,6 +509,45 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       };
     }
     return this.gitLinkSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
+  });
+
+  /**
+   * The mascot lives in users-service like the repository linking, and is drafted and saved with
+   * the rest. The resource only exists with the organization capability. value() throws once its
+   * load failed, so every read goes through hasValue().
+   */
+  private readonly mascotSettings = this.mascotService.settingsResource(
+    this.canManageOrganizationMascot,
+  );
+
+  /** What the fields show; null until the stored value arrives. A reload resets it. */
+  private readonly mascotDraft = linkedSignal<MascotSettings | null>(() =>
+    this.mascotSettings.hasValue() ? this.mascotSettings.value() : null,
+  );
+
+  private readonly mascotDirty = computed(() => {
+    const draft = this.mascotDraft();
+    if (!this.canManageOrganizationMascot() || !this.mascotSettings.hasValue() || draft === null) {
+      return false;
+    }
+    const saved = this.mascotSettings.value();
+    return (
+      draft.mascot !== saved.mascot ||
+      draft.onSignIn !== saved.onSignIn ||
+      draft.forStudents !== saved.forStudents ||
+      draft.forStaff !== saved.forStaff
+    );
+  });
+
+  /** Translation key of the last failed save of the mascot. */
+  private readonly mascotError = signal<string | null>(null);
+
+  protected readonly mascot = computed<MascotField>(() => {
+    const draft = this.mascotDraft();
+    if (this.mascotSettings.hasValue() && draft !== null) {
+      return { status: 'ready', value: draft, error: this.mascotError() };
+    }
+    return this.mascotSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
   });
 
   /**
@@ -497,12 +595,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * The maximum of trusted devices lives in the parameters registry (PAR-27), apart from the
-   * system settings, but is drafted and saved with them. value() throws once its load failed, so
-   * every read goes through hasValue().
+   * The maximum of trusted devices is an organization setting of users-service, apart from the
+   * system settings, but is drafted and saved with them. The resource only exists with the
+   * organization capability, and value() throws once its load failed, so every read goes through
+   * hasValue().
    */
   private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource(
-    this.canManageSystemSettings,
+    this.canManageTrustedDevices,
   );
 
   /** What the field shows, as text; null until the stored value arrives. A reload resets it. */
@@ -518,12 +617,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** Translation key of the last failed save of the maximum. */
   private readonly trustedDevicesSaveError = signal<string | null>(null);
 
-  /** Whether the typed maximum is not the stored one; a value that is not a number counts. */
+  /**
+   * Whether the typed maximum is not the stored one; a value that is not a number counts. A
+   * session that lost the capability has nothing pending, so a leftover draft never sends a PUT.
+   */
   private readonly trustedDevicesDirty = computed(() => {
     const draft = this.trustedDevicesDraft();
     return (
+      this.canManageTrustedDevices() &&
       this.trustedDevicesSetting.hasValue() &&
-      this.trustedDevicesSetting.value().scope === 'ORGANIZATION' &&
       draft !== null &&
       !sameTrustedDevices(draft, this.trustedDevicesSetting.value().devices)
     );
@@ -536,13 +638,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly trustedDevices = computed<TrustedDevicesField>(() => {
     if (this.trustedDevicesSetting.hasValue()) {
-      const setting = this.trustedDevicesSetting.value();
       const problem = this.trustedDevicesTouched() ? this.trustedDevicesProblem() : null;
       return {
         status: 'ready',
         value: this.trustedDevicesDraft() ?? '',
         error: problem ?? this.trustedDevicesSaveError(),
-        editable: setting.scope === 'ORGANIZATION',
       };
     }
     return this.trustedDevicesSetting.isLoading() ? { status: 'loading' } : { status: 'failed' };
@@ -613,15 +713,57 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly pendingFields = computed(() => dirtyFields(this.draft(), this.settingsValues()));
 
+  private readonly viewModeDirty = computed(
+    () => this.draft().viewMode !== this.viewModeService.currentDefaultMode(),
+  );
+
+  private readonly pageSizeDirty = computed(
+    () => this.draft().pageSize !== this.pageSizeService.currentDefaultSize(),
+  );
+
+  /**
+   * Text typed in "Other..." while the admin uses it; null when a listed size is picked. Another
+   * organization starts a new draft, so it closes too.
+   */
+  private readonly pageSizeCustom = linkedSignal<string, string | null>({
+    source: this.organizationScope,
+    computation: () => null,
+  });
+
+  /** A typed amount outside `1..MAX_PAGE_SIZE` blocks the save, so it never falls back silently. */
+  private readonly pageSizeProblem = computed(() => {
+    const custom = this.pageSizeCustom();
+    return custom !== null && parsePageSize(custom, 0) === 0
+      ? 'admin.settings.errors.customPageSize'
+      : null;
+  });
+
+  protected readonly pageSizeField = computed<PageSizeField>(() => ({
+    custom: this.pageSizeCustom(),
+    error: this.pageSizeProblem(),
+  }));
+
   protected readonly dirty = computed(
-    () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
+    () =>
+      this.pendingFields().length > 0 ||
+      this.gitLinkDirty() ||
+      this.mascotDirty() ||
+      this.trustedDevicesDirty() ||
+      this.viewModeDirty() ||
+      this.pageSizeDirty() ||
+      this.pageSizeProblem() !== null,
   );
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
     if (this.gitLinkDirty()) names.push(this.i18n.t(GIT_LINK_LABEL_KEY));
+    if (this.mascotDirty()) names.push(this.i18n.t(MASCOT_LABEL_KEY));
     if (this.trustedDevicesDirty()) names.push(this.i18n.t(TRUSTED_DEVICES_LABEL_KEY));
+    if (this.viewModeDirty()) names.push(this.i18n.t(FIELD_LABEL_KEYS.viewMode));
+    if (this.pageSizeDirty() || this.pageSizeProblem() !== null) {
+      names.push(this.i18n.t(FIELD_LABEL_KEYS.pageSize));
+    }
     if (names.length === 0) return '';
     const list =
       names.length === 1
@@ -637,18 +779,23 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly savedNote = computed(() => {
     const savedAt = this.lastSavedAt();
     if (!savedAt) return '';
-    const { language, timeZone } = this.settingsValues();
+    const { language, timeZone, dateTimeFormat } = this.settingsValues();
+    // The clock of SYS-03, 24-hour unless it was set to 12: the language alone would show AM/PM in
+    // English.
+    const hourCycle = extractTimeCycle(dateTimeFormat) === '12h' ? 'h12' : 'h23';
     let time: string;
     try {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
         timeZone,
       }).format(savedAt);
     } catch {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
       }).format(savedAt);
     }
     return this.i18n.t('admin.settings.actions.savedAt', { time });
@@ -671,13 +818,40 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
       gitLinkRequired: this.canManageOrganizationGitLink() ? this.gitLinkDraft() : null,
+      mascot: this.canManageOrganizationMascot() ? this.mascotDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
+      viewMode: this.i18n.t('admin.settings.viewMode.' + draft.viewMode),
+      pageSize: this.i18n.t('admin.settings.preview.pageSizeValue', { size: draft.pageSize }),
+      defaultChartType: this.chartTypeLabel(draft.defaultChartType),
     };
   });
 
+  protected readonly viewModeOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'cards', label: this.i18n.t('admin.settings.viewMode.cards') },
+    { value: 'list', label: this.i18n.t('admin.settings.viewMode.list') },
+  ]);
+
+  protected readonly pageSizeOptions = computed<GenericSelectOption[]>(() => {
+    const baseOptions = DEFAULT_PAGE_SIZE_OPTIONS;
+    const current = this.draft().pageSize;
+    const options: GenericSelectOption[] = baseOptions.map(size => ({
+      value: String(size),
+      label: String(size),
+    }));
+    if (!baseOptions.includes(current)) {
+      options.push({ value: String(current), label: String(current) });
+      options.sort((a, b) => Number(a.value) - Number(b.value));
+    }
+    options.push({
+      value: PAGE_SIZE_CUSTOM_OPTION,
+      label: this.i18n.t('admin.settings.fields.pageSize.other'),
+    });
+    return options;
+  });
+
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
-    withCurrent(['es', 'en'], this.draft().language).map(language => ({
+    withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
       value: language,
       label: this.labelOr(`admin.settings.languages.${language}`, language),
     })),
@@ -715,15 +889,35 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }),
   );
 
-  /** Language and time zone changes, as the confirmation lists them. */
+  /**
+   * Language and time zone changes, as the confirmation lists them, and turning trusted devices
+   * off: it removes the devices of every user of the organization, who cannot get them back.
+   */
   protected readonly sensitiveChanges = computed<SensitiveChange[]>(() => {
     const saved = toDraft(this.settingsValues());
     const draft = this.draft();
-    return SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
+    const changes = SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
       label: this.i18n.t(FIELD_LABEL_KEYS[field]),
       from: this.optionLabel(field, saved[field] as string),
       to: this.optionLabel(field, draft[field] as string),
     }));
+    // Dirty already implies a loaded value; reading it through hasValue() keeps the text honest
+    // even if that ever changes.
+    const stored = this.trustedDevicesSetting.hasValue()
+      ? this.trustedDevicesSetting.value().devices
+      : null;
+    if (
+      stored !== null &&
+      this.trustedDevicesDirty() &&
+      parseTrustedDevices(this.trustedDevicesDraft() ?? '') === 0
+    ) {
+      changes.push({
+        label: this.i18n.t(TRUSTED_DEVICES_LABEL_KEY),
+        from: String(stored),
+        to: this.i18n.t('admin.settings.preview.trustedDevicesOff'),
+      });
+    }
+    return changes;
   });
 
   constructor() {
@@ -796,6 +990,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected retryGitLink(): void {
     this.gitLinkSettings.reload();
+  }
+
+  protected retryMascot(): void {
+    this.mascotSettings.reload();
   }
 
   protected retryOrganizationGit(): void {
@@ -884,19 +1082,29 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.gitLinkError.set(null);
   }
 
+  protected onMascotChange(settings: MascotSettings): void {
+    if (!this.canManageOrganizationMascot()) return;
+    this.mascotDraft.set(settings);
+    this.mascotError.set(null);
+  }
+
   protected retryTrustedDevices(): void {
     this.trustedDevicesSetting.reload();
   }
 
   protected onTrustedDevicesChange(text: string): void {
-    if (
-      !this.trustedDevicesSetting.hasValue() ||
-      this.trustedDevicesSetting.value().scope !== 'ORGANIZATION'
-    ) {
-      return;
-    }
+    if (!this.canManageTrustedDevices() || !this.trustedDevicesSetting.hasValue()) return;
     this.trustedDevicesDraft.set(text);
     this.trustedDevicesSaveError.set(null);
+  }
+
+  /** A valid typed amount becomes the drafted size; an invalid one stays with its error. */
+  protected onPageSizeCustomChange(text: string): void {
+    this.pageSizeCustom.set(text);
+    const size = parsePageSize(text, 0);
+    if (size > 0) {
+      this.draft.update(draft => ({ ...draft, pageSize: size }));
+    }
   }
 
   /** The maximum lost focus: from now on its problem shows, and clears as soon as it is fixed. */
@@ -905,7 +1113,21 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onFieldChange({ field, value }: SettingFieldChange): void {
-    this.draft.update(draft => ({ ...draft, [field]: value }));
+    if (field === 'viewMode') {
+      this.draft.update(draft => ({ ...draft, viewMode: value as ViewMode }));
+    } else if (field === 'defaultChartType') {
+      if (isDefaultChartType(value)) {
+        this.draft.update(draft => ({ ...draft, defaultChartType: value }));
+      }
+    } else if (field === 'pageSize') {
+      const size = parsePageSize(value, 0);
+      if (size > 0) {
+        this.pageSizeCustom.set(null);
+        this.draft.update(draft => ({ ...draft, pageSize: size }));
+      }
+    } else {
+      this.draft.update(draft => ({ ...draft, [field]: value }));
+    }
     if (field === 'language' && isSupportedLang(value)) {
       this.languageChange = this.languageChange
         .then(() => this.i18n.setLang(value))
@@ -968,9 +1190,18 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected discard(): void {
-    this.draft.set(toDraft(this.settingsValues()));
+    this.draft.set(
+      toDraft(
+        this.settingsValues(),
+        this.viewModeService.currentDefaultMode(),
+        this.pageSizeService.currentDefaultSize(),
+      ),
+    );
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
+    }
+    if (this.mascotSettings.hasValue()) {
+      this.mascotDraft.set(this.mascotSettings.value());
     }
     if (this.trustedDevicesSetting.hasValue()) {
       this.trustedDevicesDraft.set(String(this.trustedDevicesSetting.value().devices));
@@ -986,7 +1217,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     const domainError = this.domainError();
     const trustedDevicesInvalid =
       this.trustedDevicesDirty() && this.trustedDevicesProblem() !== null;
-    if (hasLimitErrors || domainError || trustedDevicesInvalid) {
+    const pageSizeInvalid = this.pageSizeProblem() !== null;
+    if (hasLimitErrors || domainError || trustedDevicesInvalid || pageSizeInvalid) {
       if (hasLimitErrors) {
         this.showAllLimitErrors.set(true);
       }
@@ -1002,7 +1234,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (
       changedSettings(this.draft(), this.settingsValues()).length === 0 &&
       !this.gitLinkDirty() &&
-      !this.trustedDevicesDirty()
+      !this.mascotDirty() &&
+      !this.trustedDevicesDirty() &&
+      !this.viewModeDirty() &&
+      !this.pageSizeDirty()
     ) {
       return;
     }
@@ -1085,22 +1320,55 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         ),
       );
     }
-    const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
-    const trustedDevicesSetting = this.trustedDevicesSetting.hasValue()
-      ? this.trustedDevicesSetting.value()
-      : undefined;
-    if (
-      this.trustedDevicesDirty() &&
-      trustedDevices !== null &&
-      trustedDevicesSetting?.scope === 'ORGANIZATION'
-    ) {
+    const mascot = this.mascotDraft();
+    if (this.canManageOrganizationMascot() && this.mascotDirty() && mascot !== null) {
       requests.push(
-        this.trustedDevicesService.update(trustedDevices, trustedDevicesSetting.scope).pipe(
-          // The saved value is the one sent, so it replaces the stored value as is.
+        this.mascotService.update(mascot).pipe(
+          // The answer carries the value stored, so it replaces the stored value as is.
+          tap(saved => {
+            this.mascotSettings.set(saved);
+            // The admin saving it is never a student: the "other roles" place is theirs. Without
+            // this they would see the old mascot everywhere until they reload.
+            this.tokenStore.patchClaims({ mascot: saved.forStaff ? saved.mascot : 'NONE' });
+            // The sign-in screen reads the cached public context of the organization.
+            this.organizationContext.refresh();
+          }),
+          map((): SaveResult => ({ change: null, target: 'mascot', error: null })),
+          catchError((error: unknown) => of<SaveResult>({ change: null, target: 'mascot', error })),
+        ),
+      );
+    }
+    const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
+    if (this.trustedDevicesDirty() && trustedDevices !== null) {
+      requests.push(
+        this.trustedDevicesService.update(trustedDevices).pipe(
+          // The answer carries the value in force, so it replaces the stored value as is.
           tap(saved => this.trustedDevicesSetting.set(saved)),
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
           catchError((error: unknown) =>
             of<SaveResult>({ change: null, target: 'trustedDevices', error }),
+          ),
+        ),
+      );
+    }
+    if (this.viewModeDirty()) {
+      const mode = this.draft().viewMode;
+      requests.push(
+        this.viewModeService.update(mode).pipe(
+          map((): SaveResult => ({ change: null, target: 'viewMode', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'viewMode', error }),
+          ),
+        ),
+      );
+    }
+    if (this.pageSizeDirty()) {
+      const size = this.draft().pageSize;
+      requests.push(
+        this.pageSizeService.update(size).pipe(
+          map((): SaveResult => ({ change: null, target: 'pageSize', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'pageSize', error }),
           ),
         ),
       );
@@ -1111,6 +1379,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.saving.set(true);
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.mascotError.set(null);
     this.trustedDevicesSaveError.set(null);
     // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
     // only a finished one lets the service record the new value for the rest of the front.
@@ -1147,6 +1416,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       if (key === 'admin.settings.gitLink.conflict') this.gitLinkSettings.reload();
     }
 
+    // A rejected mascot keeps its value too, with its error next to the fields.
+    if (failed.some(result => result.target === 'mascot')) {
+      this.mascotError.set('admin.settings.mascot.saveError');
+    }
+
     // A rejected maximum keeps the typed value, with its error next to the field.
     const trustedDevicesFailure = failed.find(result => result.target === 'trustedDevices');
     if (trustedDevicesFailure) {
@@ -1154,6 +1428,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
 
     if (failed.length === 0) {
+      // The saved size is now one of the select options: the custom field closes.
+      this.pageSizeCustom.set(null);
       this.touchedLimits.set(new Set());
       this.showAllLimitErrors.set(false);
       this.domainTouched.set(false);
@@ -1185,11 +1461,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private resetFeedback(): void {
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.mascotError.set(null);
     this.trustedDevicesSaveError.set(null);
     this.trustedDevicesTouched.set(false);
     this.touchedLimits.set(new Set());
     this.showAllLimitErrors.set(false);
     this.domainTouched.set(false);
+    this.pageSizeCustom.set(null);
   }
 
   private clearSaveError(field: keyof SystemSettingsDraft): void {
@@ -1218,6 +1496,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private numberLocaleName(locale: string): string {
     const key = NUMBER_LOCALE_NAME_KEYS[locale];
     return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
+  }
+
+  private chartTypeLabel(value: DefaultChartType): string {
+    const key = CHART_TYPE_OPTION_KEYS[value];
+    return this.labelOr(key, value);
   }
 
   private labelOr(key: string, fallback: string): string {

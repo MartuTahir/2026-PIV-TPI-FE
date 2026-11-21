@@ -11,21 +11,25 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
+  ChallengeLookup,
   ChallengeQueryFilters,
   ChallengeResponse,
+  ChallengeType,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
   StartAttemptResponse,
   UpdateChallengeRequest,
 } from '../types/challenge-response';
-import { ChallengesService } from './challenges.service';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
+import { ChallengesService, publicationNeedsFreeze } from './challenges.service';
 
 describe('ChallengesService · wire format through caseConverterInterceptor', () => {
   let service: ChallengesService;
@@ -54,9 +58,159 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     service
       .updateChallengeStatus('c1', 'PUBLISHED', undefined, { context })
       .subscribe({ error: () => undefined });
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/c1/publication/freeze')
+      .flush({ status: 'CONFIRMED' });
     const request = httpTesting.expectOne('/api/engine-challenge/challenges/c1/estado');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 403, statusText: 'Forbidden' });
+  });
+
+  describe('publishing freezes the publication first', () => {
+    const FREEZE = '/api/engine-challenge/challenges/c1/publication/freeze';
+    const STATUS = '/api/engine-challenge/challenges/c1/estado';
+
+    it('publishes after a confirmed freeze and sends the operation id in snake_case', () => {
+      let published = false;
+      service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+      const freeze = httpTesting.expectOne(FREEZE);
+      expect(freeze.request.method).toBe('POST');
+      expect((freeze.request.body as { operation_id: string }).operation_id).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(freeze.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      httpTesting.expectNone(STATUS);
+      freeze.flush({ status: 'CONFIRMED', publication_id: 'p1' });
+
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+      expect(published).toBe(true);
+    });
+
+    for (const code of [
+      'ENGINE_PUBLICATION_FREEZE_DISABLED',
+      'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
+    ]) {
+      it(`publishes as before when the engine says there is nothing to freeze (${code})`, () => {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        httpTesting
+          .expectOne(FREEZE)
+          .flush({ code, status: 409 }, { status: 409, statusText: 'Conflict' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      });
+    }
+
+    it('does not publish when the engine refuses the freeze for another reason', () => {
+      let failure: unknown;
+      service
+        .updateChallengeStatus('c1', 'PUBLISHED')
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      httpTesting
+        .expectOne(FREEZE)
+        .flush(
+          { code: 'ENGINE_PUBLICATION_FREEZE_IDENTITY_CONFLICT', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      httpTesting.expectNone(STATUS);
+      expect(failure).toBeDefined();
+    });
+
+    it('asks again with the same operation id while the freeze is pending', () => {
+      vi.useFakeTimers();
+      try {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        const first = httpTesting.expectOne(FREEZE);
+        const operationId = (first.request.body as { operation_id: string }).operation_id;
+        first.flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+        httpTesting.expectNone(STATUS);
+
+        vi.advanceTimersByTime(1500);
+        const retry = httpTesting.expectOne(FREEZE);
+        expect((retry.request.body as { operation_id: string }).operation_id).toBe(operationId);
+        retry.flush({ status: 'CONFIRMED' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up after the pending freeze is asked a bounded number of times', () => {
+      vi.useFakeTimers();
+      try {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED')
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        for (let ask = 0; ask < 6; ask++) {
+          httpTesting
+            .expectOne(FREEZE)
+            .flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+          vi.advanceTimersByTime(1500);
+        }
+
+        httpTesting.expectNone(FREEZE);
+        httpTesting.expectNone(STATUS);
+        expect(failure).toBeInstanceOf(Error);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not freeze anything when the status is not PUBLISHED', () => {
+      service.updateChallengeStatus('c1', 'ARCHIVED').subscribe();
+
+      httpTesting.expectNone(FREEZE);
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'ARCHIVED' });
+    });
+
+    // #2431: the engine freezes only practical challenges and answers NOT_PRACTICAL for the rest.
+    describe('by the type of the challenge (#2431)', () => {
+      it('publishes a theoretical challenge without asking for a freeze', () => {
+        let published = false;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, 'THEORETICAL')
+          .subscribe(() => (published = true));
+
+        httpTesting.expectNone(FREEZE);
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      });
+
+      it('still freezes a practical challenge before publishing it', () => {
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, 'PRACTICAL')
+          .subscribe();
+
+        httpTesting.expectNone(STATUS);
+        httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED', publication_id: 'p1' });
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+      });
+
+      it('skips the freeze only for a theoretical challenge', () => {
+        expect(publicationNeedsFreeze('PRACTICAL')).toBe(true);
+        expect(publicationNeedsFreeze(undefined)).toBe(true);
+        expect(publicationNeedsFreeze('THEORETICAL')).toBe(false);
+      });
+
+      it('still asks for the freeze when the back sends a type it does not know', () => {
+        // The type is not checked on the way in: a practical one under another spelling, or a new
+        // type, must not publish without its freeze.
+        for (const unexpected of ['practical', 'PRACTICAL_V2', '']) {
+          expect(publicationNeedsFreeze(unexpected as ChallengeType)).toBe(true);
+        }
+      });
+    });
   });
 
   it('passes the page error context to a library query', () => {
@@ -112,7 +266,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      dueDate: '2099-12-31T23:59',
     };
 
     service.createChallenge(payload).subscribe(res => (result = res));
@@ -126,7 +279,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       difficulty: 'MEDIUM',
       retries: 2,
       approval_threshold: 70,
-      due_date: '2099-12-31T23:59',
     });
 
     req.flush({
@@ -255,6 +407,30 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
     expect(created.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(updated.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    created.flush({});
+    updated.flush({});
+  });
+
+  it('writes a stored AFTER_CLOSE as on_correction, which is all the engine accepts', () => {
+    const settings = { ...CHALLENGE_SETTINGS_DEFAULTS, resultsVisibility: 'AFTER_CLOSE' as const };
+    const definition = {
+      title: 'T',
+      description: '',
+      difficulty: 'MEDIUM' as const,
+      retries: 1,
+      approvalThreshold: 60,
+      settings,
+    };
+    service.createChallenge({ ...definition, type: 'PRACTICAL' }).subscribe();
+    service.updateChallenge('chal-001', { ...definition, baseVersion: 1 }).subscribe();
+
+    const created = httpTesting.expectOne('/api/engine-challenge/challenges');
+    const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    const visibility = (req: TestRequest): unknown =>
+      (req.request.body as { settings: { results_visibility: string } }).settings
+        .results_visibility;
+    expect(visibility(created)).toBe('ON_CORRECTION');
+    expect(visibility(updated)).toBe('ON_CORRECTION');
     created.flush({});
     updated.flush({});
   });
@@ -650,7 +826,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         difficulty: 'BASIC',
         retries: 1,
         approvalThreshold: 50,
-        dueDate: '2099-12-31T23:59',
       })
       .subscribe({
         error: (err: HttpErrorResponse) => (failure = err),
@@ -690,5 +865,92 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         },
       ],
     });
+  });
+});
+
+describe('ChallengesService · findChallenge', () => {
+  let service: ChallengesService;
+  let httpTesting: HttpTestingController;
+  const LIST = '/api/engine-challenge/challenges';
+
+  const summary = (id: string): TestRequest => httpTesting.expectOne(`${LIST}/${id}/summary`);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        ChallengesService,
+      ],
+    });
+    service = TestBed.inject(ChallengesService);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('reads the challenge from its summary in one quiet request', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('c1').subscribe(result => (found = result));
+
+    const request = summary('c1');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      challenge_id: 'c1',
+      title: 'Current name',
+      type: 'THEORETICAL',
+      status: 'PUBLISHED',
+      difficulty: 'MEDIUM',
+      current_version: 2,
+    });
+
+    expect(found).toEqual({
+      id: 'c1',
+      type: 'THEORETICAL',
+      status: 'PUBLISHED',
+      title: 'Current name',
+      difficulty: 'MEDIUM',
+    });
+  });
+
+  it('keeps the archived state, so the caller can tell it is gone', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('gone').subscribe(result => (found = result));
+
+    summary('gone').flush({
+      challenge_id: 'gone',
+      title: 'Old',
+      type: 'PRACTICAL',
+      status: 'ARCHIVED',
+      difficulty: 'ADVANCED',
+    });
+
+    expect(found?.status).toBe('ARCHIVED');
+  });
+
+  it('lets a server failure through: it is not "the challenge does not exist"', () => {
+    let found: ChallengeLookup | undefined | 'pending' = 'pending';
+    let failure: unknown;
+    service.findChallenge('old').subscribe({
+      next: result => (found = result),
+      error: (error: unknown) => (failure = error),
+    });
+
+    summary('old').flush({}, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(found).toBe('pending');
+    expect((failure as { status?: number }).status).toBe(503);
+  });
+
+  it('answers undefined when the challenge does not exist', () => {
+    let found: ChallengeLookup | undefined | 'pending' = 'pending';
+    service.findChallenge('nope').subscribe(result => (found = result));
+
+    summary('nope').flush({}, { status: 404, statusText: 'Not Found' });
+
+    expect(found).toBeUndefined();
   });
 });

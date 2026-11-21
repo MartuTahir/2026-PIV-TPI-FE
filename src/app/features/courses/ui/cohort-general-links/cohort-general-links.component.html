@@ -30,6 +30,10 @@
           [label]="'courses.links.name' | t"
           [placeholder]="'courses.links.namePlaceholder' | t"
           [disabled]="disabled()"
+          [maxlength]="maxNameLength"
+          [hint]="
+            'courses.links.characterCount' | t: { used: formName().length, max: maxNameLength }
+          "
           [value]="formName()"
           [error]="nameError()"
           (valueChange)="formName.set($event); nameError.set('')"
@@ -40,7 +44,10 @@
           [placeholder]="'courses.links.descriptionPlaceholder' | t"
           [disabled]="disabled()"
           [maxlength]="maxDescriptionLength"
-          [hint]="formDescription().length + ' / ' + maxDescriptionLength"
+          [hint]="
+            'courses.links.characterCount'
+              | t: { used: formDescription().length, max: maxDescriptionLength }
+          "
           [value]="formDescription()"
           [error]="descriptionError()"
           (valueChange)="formDescription.set($event); descriptionError.set('')"
@@ -110,10 +117,11 @@
               </generic-button>
               <generic-button
                 variant="ghost"
+                destructive
                 size="sm"
                 class="btn-delete-link"
                 [attr.aria-label]="'courses.links.deleteAria' | t: { name: link.name }"
-                (click)="deleteLink(i)"
+                (click)="askDeleteLink(i)"
               >
                 {{ 'courses.links.delete' | t }}
               </generic-button>
@@ -124,3 +132,14 @@
     </div>
   }
 </div>
+
+<generic-confirm-modal
+  [(open)]="deleteConfirmOpen"
+  [title]="'courses.links.deleteConfirmTitle' | t"
+  [message]="'courses.links.deleteConfirmBody' | t: { name: deletingName() }"
+  [confirmLabel]="'courses.links.deleteConfirmAction' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDeleteLink()"
+  (cancelled)="deletingLink.set(null)"
+/>

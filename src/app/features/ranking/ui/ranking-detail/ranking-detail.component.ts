@@ -1,23 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ElementRef,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
-  AccentService,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
   GenericButton,
+  GenericCard,
+  GenericCoinCounter,
+  GenericDataList,
+  GenericDataValue,
   GenericEmptyState,
   GenericProgress,
-  GenericStat,
   GenericTitle,
-  ThemeService as UiThemeService,
+  type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
-import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -27,14 +37,15 @@ import {
   type CheckState,
   inRiskRegularity,
   isCandidatePromotion,
+  meetsPromotionRequirements,
   type PositionGap,
   promotionChecklist,
 } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
-import { ThemeService as RoadmapThemeService } from '../../../roadmap/data-access/theme/theme.service';
 import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../../roadmap/ui/badge-icons/insignia-theme-key';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -69,9 +80,12 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadge,
     GenericBadgeShowcase,
     GenericButton,
+    GenericCard,
+    GenericCoinCounter,
+    GenericDataList,
+    GenericDataValue,
     GenericEmptyState,
     GenericProgress,
-    GenericStat,
     GenericAvatar,
     GenericTitle,
     StreakComponent,
@@ -79,12 +93,35 @@ function isIdentified(f: DetailRow): f is RankingRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ranking-detail.component.html',
-  styleUrl: './ranking-detail.component.css',
+  styleUrls: ['../scene-palette.css', './ranking-detail.component.css'],
 })
 export class RankingDetailComponent {
   readonly row = input.required<DetailRow>();
+  readonly hiddenFields = input<
+    readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[]
+  >([]);
+  protected hidden(field: 'NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE'): boolean {
+    return !this.isMe() && this.hiddenFields().includes(field);
+  }
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterNextRender(() => {
+      if (this.cinematic())
+        host.nativeElement
+          .closest('.character-inspection')
+          ?.querySelector<HTMLElement>('button')
+          ?.focus({ preventScroll: true });
+    });
+  }
 
   readonly total = input<number>(0);
+  /** The course opened by the ranking page, including routes nested below a course. */
+  readonly courseId = input<string | null>(null);
+  readonly cinematic = input(false);
+  protected readonly selectedBadgeId = signal<string | null>(null);
+  protected readonly selectedBadge = computed(
+    () => this.earnedShowcase().find(b => b.id === this.selectedBadgeId()) ?? null,
+  );
 
   /** Ranking order mode: 'XP' or 'SCORE' (T-45.11). */
   readonly order = input<RankingOrder>('XP');
@@ -114,21 +151,11 @@ export class RankingDetailComponent {
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly regional = inject(RegionalFormatService);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
-
-  private insigniaThemeKey(): string {
-    return [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
-  }
 
   protected readonly identified = computed(() => {
     const f = this.row();
@@ -150,12 +177,18 @@ export class RankingDetailComponent {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot?.queryParamMap })
     : signal(this.route?.snapshot?.queryParamMap ?? null);
 
-  // The course comes only from the URL (/ranking/:courseId). There is no silent fallback to the
-  // seed course: the real backend would reject it. Without a course, no badges are requested.
+  // The page passes its course when the route is nested under /courses/:courseId. Direct ranking
+  // routes can still supply the id themselves. Without a course, no badges are requested.
   protected readonly courseCohortId = computed(() => {
     const params = this.paramMap();
     const query = this.queryParamMap();
-    return params?.get('courseId') ?? params?.get('id') ?? query?.get('courseId') ?? null;
+    return (
+      this.courseId() ??
+      params?.get('courseId') ??
+      params?.get('id') ??
+      query?.get('courseId') ??
+      null
+    );
   });
   protected readonly noCourse = computed(() => !this.courseCohortId());
 
@@ -177,11 +210,6 @@ export class RankingDetailComponent {
   /** Badges show on the own row, and on any row the staff opens. */
   protected readonly canSeeBadges = computed(
     () => !!this.identified() && (this.isMe() || this.isStaff()),
-  );
-
-  /** The list of earned badges, with its total, is on screen: the plain count is not needed. */
-  protected readonly showsBadgeList = computed(
-    () => this.canSeeBadges() && !this.noCourse() && !this.hasBadgesError(),
   );
 
   private readonly badgesQuery = computed(() => {
@@ -280,6 +308,24 @@ export class RankingDetailComponent {
   /** Share of the current level already earned (0..100), for the XP stat bar. */
   protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
 
+  protected readonly resourceItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const row = this.row();
+    const lives = this.livesKnown();
+    return [
+      {
+        label: this.i18n.t('ranking.detail.badges'),
+        value: this.hidden('BADGES') ? '—' : row.badges,
+      },
+      { label: this.i18n.t('ranking.detail.coins'), value: this.coins() ?? '—', key: 'coins' },
+      {
+        label: this.i18n.t('ranking.detail.lives'),
+        value: lives ? `${lives.lives}/${lives.max}` : (row.lives ?? '—'),
+        key: 'lives',
+      },
+    ];
+  });
+
   /** Formatted average score or "Sin nota" placeholder when null/unavailable (T-45.11). */
   protected readonly scoreValue = computed<string | number>(() => {
     this.i18n.lang();
@@ -329,6 +375,17 @@ export class RankingDetailComponent {
   protected readonly checklist = computed(() => {
     const f = this.identified();
     return f ? promotionChecklist(f, this.total()) : null;
+  });
+
+  /** Explain why the general position does or does not grant a P90 place. */
+  protected readonly promotionReasonKey = computed(() => {
+    const f = this.identified();
+    if (!f || !this.zonesActive()) return 'ranking.detail.promotionReason.inactive';
+    if (f.lostLives === null) return 'ranking.detail.promotionReason.unknown';
+    if (!meetsPromotionRequirements(f)) return 'ranking.detail.promotionReason.requirements';
+    return f.zone === 'p90'
+      ? 'ranking.detail.promotionReason.inside'
+      : 'ranking.detail.promotionReason.outside';
   });
 
   protected toneOf(state: CheckState): 'success' | 'gold' | 'danger' | 'neutral' {

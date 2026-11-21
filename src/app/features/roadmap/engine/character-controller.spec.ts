@@ -18,6 +18,110 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it.each(['blur', 'hidden', 'outside', 'dispose'])(
+    'stops a click route on %s and does not resume it on return',
+    reason => {
+      const c = ctrl();
+      c.char = new THREE.Group();
+      const canvas = document.createElement('canvas');
+      document.body.append(canvas);
+      c.bindInput(canvas);
+      c.setRoute([
+        { x: 10, z: 0 },
+        { x: 20, z: 0 },
+      ]);
+      try {
+        step(c, 2);
+        if (reason === 'blur') window.dispatchEvent(new Event('blur'));
+        if (reason === 'hidden') {
+          vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+        if (reason === 'outside')
+          document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        if (reason === 'dispose') c.dispose();
+        const position = c.char.position.clone();
+        expect(c.hasTarget()).toBe(false);
+        window.dispatchEvent(new Event('focus'));
+        step(c, 10);
+        expect(c.char.position.x).toBe(position.x);
+        expect(c.char.position.z).toBe(position.z);
+      } finally {
+        c.dispose();
+        canvas.remove();
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
+  it('releases movement keys when focus is lost without a keyup', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.bindInput();
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+      step(c, 2);
+      window.dispatchEvent(new Event('blur'));
+      const position = c.char.position.clone();
+      step(c, 10);
+      expect(c.char.position.x).toBe(position.x);
+      expect(c.char.position.z).toBe(position.z);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+      step(c, 2);
+      expect(c.char.position).not.toEqual(position);
+    } finally {
+      c.dispose();
+    }
+  });
+
+  it('preserves the route on a map click and removes outside-click listeners on dispose', () => {
+    const c = ctrl();
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    c.bindInput(canvas);
+    try {
+      c.setTarget(10, 0);
+      canvas.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(c.hasTarget()).toBe(true);
+      c.dispose();
+      c.setTarget(10, 0);
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      window.dispatchEvent(new Event('blur'));
+      expect(c.hasTarget()).toBe(true);
+    } finally {
+      c.dispose();
+      canvas.remove();
+    }
+  });
+
+  it('cancels an active route when pressing a HUD button over the map, while allowing its click handler to assign a new route', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    const canvas = document.createElement('canvas');
+    const hudButton = document.createElement('button');
+    document.body.append(canvas, hudButton);
+    c.bindInput(canvas);
+    try {
+      c.setRoute([
+        { x: 10, z: 0 },
+        { x: 20, z: 0 },
+      ]);
+      hudButton.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(c.hasTarget()).toBe(false);
+
+      hudButton.addEventListener('click', () => c.setRoute([{ x: 6, z: 0 }]), { once: true });
+      hudButton.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      hudButton.click();
+      expect(c.hasTarget()).toBe(true);
+      step(c, 5);
+      expect(c.char.position.x).toBeGreaterThan(0);
+    } finally {
+      c.dispose();
+      canvas.remove();
+      hudButton.remove();
+    }
+  });
+
   it('preserves Space activation when a HUD button keeps focus', () => {
     const c = ctrl();
     c.char = new THREE.Group();
@@ -310,5 +414,64 @@ describe('character-controller click-to-move', () => {
     } finally {
       c.dispose();
     }
+  });
+});
+
+describe('character-controller emotes', () => {
+  const emoteClip = (): THREE.AnimationClip => new THREE.AnimationClip('emote', 1, []);
+  const withMixer = (): CharacterController => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.mixer = new THREE.AnimationMixer(c.char);
+    return c;
+  };
+
+  it('plays an emote while standing and returns to idle when it ends', () => {
+    const c = withMixer();
+    expect(c.playEmote(emoteClip())).toBe(true);
+    expect(c.isEmoting()).toBe(true);
+    step(c, 10);
+    expect(c.isEmoting()).toBe(true);
+    step(c, 12);
+    expect(c.isEmoting()).toBe(false);
+    c.dispose();
+  });
+
+  it('does not slide the character while the emote runs', () => {
+    const c = withMixer();
+    c.playEmote(emoteClip());
+    step(c, 5);
+    expect(c.char?.position.length()).toBe(0);
+    c.dispose();
+  });
+
+  it('cuts the emote short when the student moves', () => {
+    const c = withMixer();
+    c.bindInput();
+    c.playEmote(emoteClip());
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+    step(c, 2);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' }));
+    expect(c.isEmoting()).toBe(false);
+    expect(c.char?.position.length()).toBeGreaterThan(0);
+    c.dispose();
+  });
+
+  it('refuses an emote while walking to a destination or without a rig', () => {
+    const c = withMixer();
+    c.setTarget(5, 5);
+    expect(c.playEmote(emoteClip())).toBe(false);
+    expect(ctrl().playEmote(emoteClip())).toBe(false);
+    c.dispose();
+  });
+
+  it('stops the emote when an overlay locks the controls', () => {
+    const c = withMixer();
+    c.playEmote(emoteClip());
+    c.setInputBlocked(true);
+    step(c, 1);
+    expect(c.isEmoting()).toBe(false);
+    expect(c.playEmote(emoteClip())).toBe(false);
+    c.dispose();
   });
 });

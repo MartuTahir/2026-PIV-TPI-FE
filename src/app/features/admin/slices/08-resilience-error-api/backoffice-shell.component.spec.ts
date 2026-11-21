@@ -13,6 +13,11 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
+import { IngestionSourceOverview } from '../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import {
+  overview,
+  sourceOverview,
+} from '../06-ingestion-monitor/testing/ingestion-monitor.testing';
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
@@ -55,11 +60,25 @@ const allowing = (allowed: readonly Capability[] | 'all'): unknown => ({
 async function answerHealth(
   shell: ComponentFixture<BackofficeShellComponent>,
   alerts: unknown[] = [],
-  sources: unknown[] = [],
+  sources: IngestionSourceOverview[] = [],
+  pendingRequests = 0,
 ): Promise<void> {
   const http = TestBed.inject(HttpTestingController);
-  http.match(req => req.url.includes('alerts')).forEach(req => req.flush(alerts));
-  http.match(req => req.url.includes('freshness')).forEach(req => req.flush(sources));
+  // The open alerts come from the paged route, one page of up to 100.
+  http
+    .match(req => req.url.includes('alerts'))
+    .forEach(req =>
+      req.flush({ content: alerts, page: 0, size: 100, totalElements: alerts.length }),
+    );
+  // The badge reads the same overview as the data monitor, so both count the same sources.
+  http
+    .match(req => req.url.includes('ingestion/overview'))
+    .forEach(req => req.flush(overview(sources)));
+  http
+    .match(req => req.url.includes('whitelist/requests'))
+    .forEach(req =>
+      req.flush({ content: [], page: 0, size: 1, totalElements: pendingRequests, totalPages: 1 }),
+    );
   await shell.whenStable();
   shell.detectChanges();
 }
@@ -68,13 +87,17 @@ async function answerHealth(
 async function renderAt(
   url: string,
   providers: unknown[],
-  health: { alerts?: unknown[]; sources?: unknown[] } = {},
+  health: {
+    alerts?: unknown[];
+    sources?: IngestionSourceOverview[];
+    pendingRequests?: number;
+  } = {},
 ): Promise<{ shell: ComponentFixture<BackofficeShellComponent>; host: HTMLElement }> {
   configure(providers);
   await TestBed.inject(Router).navigateByUrl(url);
   const shell = TestBed.createComponent(BackofficeShellComponent);
   shell.detectChanges();
-  await answerHealth(shell, health.alerts, health.sources);
+  await answerHealth(shell, health.alerts, health.sources, health.pendingRequests);
   return { shell, host: shell.nativeElement as HTMLElement };
 }
 
@@ -146,7 +169,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('keeps the group of a screen that hangs from one of its sections, without the tabs', async () => {
-      const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
+      const { host } = await renderAt('/admin/llm/golden-set/launch', [allowing('all')]);
 
       expect(trail(host)).toContain('IA');
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -167,14 +190,14 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
-    it('keeps the AI group tabs as they were, without AI usage', async () => {
+    it('keeps one Calibración tab in the AI group, like the teacher, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores',
         'Funciones',
-        'Golden set institucional',
         'Calibración',
+        'Keys de alumnos',
       ]);
     });
 
@@ -250,8 +273,10 @@ describe('BackofficeShellComponent', () => {
       shell.detectChanges();
 
       const http = TestBed.inject(HttpTestingController);
-      http.expectOne(request => request.url.includes('freshness')).flush([]);
-      http.expectOne(request => request.url.includes('alerts')).flush([]);
+      http.expectOne(request => request.url.includes('ingestion/overview')).flush(overview([]));
+      http
+        .expectOne(request => request.url.includes('alerts'))
+        .flush({ content: [], page: 0, size: 100, totalElements: 0 });
     });
 
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
@@ -267,14 +292,15 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [
-        allowing(['openBackoffice', 'manageTerms']),
+      // The parameters need readParameters, so only the system settings are left. The survivor is
+      // not the first section of its group, so the breadcrumb must pick it rather than the first.
+      const { host } = await renderAt('/admin/settings', [
+        allowing(['openBackoffice', 'openSystemSettings']),
       ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(trail(host)).toBe('Configuración / Términos y Condiciones');
+      expect(trail(host)).toBe('Configuración / Configuración del sistema');
     });
 
     it('keeps the tab bar for a group with several sections', async () => {
@@ -336,12 +362,12 @@ describe('BackofficeShellComponent', () => {
         ?.querySelector('.tpi-count')
         ?.textContent?.trim();
 
-    it('shows how many alerts are open and how many sources are stale', async () => {
+    it('shows how many alerts are open and how many sources need attention', async () => {
       const { host } = await renderAt('/admin/alerts', [allowing('all')], {
         alerts: [{ id: 'a' }, { id: 'b' }],
         sources: [
-          { sourceTeam: 'T03', stale: true },
-          { sourceTeam: 'T02', stale: false },
+          sourceOverview({ sourceTeam: 'T03', status: 'FAILING' }),
+          sourceOverview({ sourceTeam: 'T02', status: 'ACTIVE' }),
         ],
       });
 
@@ -349,9 +375,30 @@ describe('BackofficeShellComponent', () => {
       expect(counterOf(host, 'Monitor de datos')).toBe('1');
     });
 
+    it('shows how many access requests wait for review on their tab', async () => {
+      const { host } = await renderAt('/admin/users', [allowing('all')], { pendingRequests: 3 });
+
+      expect(counterOf(host, 'Solicitudes de acceso')).toBe('3');
+    });
+
+    it('does not ask for the access requests of a user who cannot manage them', async () => {
+      configure([allowing(['readUsers'])]);
+      await TestBed.inject(Router).navigateByUrl('/admin/users');
+      const shell = TestBed.createComponent(BackofficeShellComponent);
+      shell.detectChanges();
+      await shell.whenStable();
+
+      const http = TestBed.inject(HttpTestingController);
+      expect(http.match(req => req.url.includes('whitelist/requests')).length).toBe(0);
+    });
+
     it('shows no counter when nothing needs attention', async () => {
       const { host } = await renderAt('/admin/alerts', [allowing('all')], {
-        sources: [{ sourceTeam: 'T02', stale: false }],
+        // A quiet or switched-off source is not a problem: the monitor shows it as such, too.
+        sources: [
+          sourceOverview({ sourceTeam: 'T02', status: 'IDLE' }),
+          sourceOverview({ sourceTeam: 'T05', status: 'DISABLED' }),
+        ],
       });
 
       expect(host.querySelector('.tpi-count')).toBeNull();
@@ -387,19 +434,20 @@ describe('BackofficeShellComponent', () => {
     it('names the group and the active tab on a section', async () => {
       const { shell } = await openAt('/admin/users');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios');
+      // The group is named like its only tab, so the trail names it once.
+      expect(trail(shell)).toBe('Usuarios');
     });
 
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe('Configuración / Parámetros de cursos / Historial de PAR-01');
+      expect(trail(shell)).toBe('Configuración / Parámetros / Historial de PAR-01');
     });
 
     it('keeps the user screens under the Users section', async () => {
       const { shell } = await openAt('/admin/users/new');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios / Nuevo administrador');
+      expect(trail(shell)).toBe('Usuarios / Nuevo administrador');
     });
 
     describe('the course of the teacher panel', () => {
@@ -457,15 +505,21 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
     });
 
-    it('names the GoldenSet section once on its list page', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/cases');
-      expect(trail(shell)).toBe('IA / Golden set institucional');
+    it('keeps the calibration section as the parent of its new test cases', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/new-cases');
+      expect(trail(shell)).toBe('IA / Calibración / Casos de prueba nuevos');
     });
 
-    it('keeps the calibration section as the parent of its runs', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/runs');
+    it('names an old test cases link by its calibration section, the screen was removed', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/cases');
 
-      expect(trail(shell)).toBe('IA / Calibración / Corridas de calibración');
+      expect(trail(shell)).toBe('IA / Calibración');
+    });
+
+    it('keeps the calibration section as the parent of its launch screen', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/launch');
+
+      expect(trail(shell)).toBe('IA / Calibración / Lanzar calibración');
     });
 
     it('names the AI usage group and the screen on its summary', async () => {
@@ -497,7 +551,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('goes to the first section of the group when the group crumb is clicked', async () => {
-      const { router, settle } = await openAt('/admin/llm/golden-set/runs');
+      const { router, settle } = await openAt('/admin/llm/golden-set/launch');
       const service = TestBed.inject(BreadcrumbService);
 
       service.go(service.items()[0]);

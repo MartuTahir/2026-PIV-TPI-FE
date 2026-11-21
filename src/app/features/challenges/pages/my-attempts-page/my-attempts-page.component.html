@@ -108,6 +108,9 @@
           [columns]="columns()"
           [rows]="rows()"
           [pageSize]="query().size"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          (pageSizeChange)="setPageSize($event)"
           [searchable]="false"
         >
           <ng-template genericTableCell="status" let-row>
@@ -127,7 +130,7 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
-                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId)"
+                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId, row.actionCourseId)"
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -180,7 +183,10 @@
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
                     [queryParams]="
-                      roadmapReturn.actionQuery(row['actionChallengeId']?.toString() ?? null)
+                      roadmapReturn.actionQuery(
+                        row['actionChallengeId']?.toString() ?? null,
+                        row['actionCourseId']?.toString() ?? null
+                      )
                     "
                     variant="secondary"
                     size="sm"
@@ -205,7 +211,8 @@
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
-        [pageSizeOptions]="[10, 12, 20]"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

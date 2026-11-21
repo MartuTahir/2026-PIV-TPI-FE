@@ -40,13 +40,6 @@
           </p>
         </generic-callout>
       }
-      @case ('warning-points') {
-        <generic-callout tone="warning">
-          <p class="grading-yaml-panel-state-text">
-            {{ 'autoGrading.yamlPanel.pointsSum' | t: { total: pointsTotal() } }}
-          </p>
-        </generic-callout>
-      }
       @case ('info') {
         <generic-callout tone="info">
           <p class="grading-yaml-panel-state-text">

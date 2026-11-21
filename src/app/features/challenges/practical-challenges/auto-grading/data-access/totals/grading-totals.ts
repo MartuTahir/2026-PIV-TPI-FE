@@ -1,64 +1,118 @@
 import { METHODS_CARD_TYPE_ID, TestCard } from '../cards/test-card.model';
 
-/** Points every grading configuration must add up to (HU-8.3-T1). */
-export const TARGET_POINTS = 100;
-
 /** Sandbox cap on methods across all suites (`GradingYamlParser`). */
 export const MAX_TOTAL_METHODS = 500;
 
 /** Sandbox cap on classes across all suites (`GradingYamlParser`). */
 export const MAX_TOTAL_CLASSES = 500;
 
-/** Most cards the points can be split across: each one is worth at least 1 point. */
-export const MAX_SPLIT_CARDS = 100;
+/**
+ * Most tests a configuration can have: the single source for the add buttons, the bulk adds, the
+ * split and the `tooManyTests` limit error.
+ */
+export const MAX_TESTS = 100;
+
+/** What the weights of all the tests must add up to, as percentages of the grade. */
+export const WEIGHT_TOTAL = 100;
+
+/** Largest weight one test can have: all of the grade. */
+export const MAX_WEIGHT = WEIGHT_TOTAL;
+
+/** Rounding gap tolerated around {@link WEIGHT_TOTAL}, so 33.33 x 3 = 99.99 is valid. */
+const WEIGHT_TOLERANCE = 0.01;
 
 /** Counters shown in the header of the tests section. */
 export interface GradingTotals {
   readonly tests: number;
   readonly methods: number;
   readonly classes: number;
+  /** Sum of the weights of the cards, which must be {@link WEIGHT_TOTAL}. */
   readonly points: number;
 }
 
-/** How the points total compares with {@link TARGET_POINTS}. */
-export interface TotalsStatus {
-  readonly kind: 'complete' | 'missing' | 'over';
-  readonly amount: number;
-}
-
-/** Total caps of the Sandbox that the cards exceed. */
-export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses';
+/** Total caps that the cards exceed. */
+export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses' | 'tooManyTests';
 
 /**
- * Splits {@link TARGET_POINTS} across `n` cards; the first cards get the remainder, one point each.
+ * Gives every card the same weight so they add up to exactly 100 with 2 decimals: the cents that do
+ * not divide evenly go one by one to the first cards (3 cards: 33.34, 33.33, 33.33). The smallest
+ * weight is 1, at {@link MAX_TESTS} cards.
  * @param n number of cards
- * @returns the points of each card in order, or `null` when `n` is 0 or above {@link MAX_SPLIT_CARDS}
+ * @returns the weight of each card in order, or `null` when `n` is 0 or above {@link MAX_TESTS}
  */
 export function splitEvenly(n: number): number[] | null {
-  if (!Number.isInteger(n) || n < 1 || n > MAX_SPLIT_CARDS) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_TESTS) {
     return null;
   }
 
-  const base = Math.floor(TARGET_POINTS / n);
-  const remainder = TARGET_POINTS - base * n;
-
-  return Array.from({ length: n }, (_, index) => (index < remainder ? base + 1 : base));
+  const totalCents = WEIGHT_TOTAL * 100;
+  const base = Math.floor(totalCents / n);
+  const extra = totalCents - base * n;
+  return Array.from({ length: n }, (_, index) => (base + (index < extra ? 1 : 0)) / 100);
 }
 
 /**
- * Compares the points total with {@link TARGET_POINTS}.
- * @param points sum of the card points
- * @returns whether it is complete, missing points or over, and by how much
+ * Scales every weight by `100 / sum` so they keep their proportions and add up to exactly 100 with
+ * 2 decimals. Works in hundredths like {@link splitEvenly}: each weight is rounded down and the
+ * cents left over go one by one to the weights that lost the largest fraction (ties to the first
+ * card). A weight that ends below 1 is kept as computed; the per-card minimum error reports it.
+ * @param weights current weight of each card, in order
+ * @returns the rescaled weights, or `null` when there are none or any is not a number above 0
  */
-export function totalsStatus(points: number): TotalsStatus {
-  const safePoints = Number.isFinite(points) ? points : 0;
-  if (safePoints === TARGET_POINTS) {
-    return { kind: 'complete', amount: 0 };
+export function rescaleToTotal(weights: readonly number[]): number[] | null {
+  if (weights.length === 0 || weights.some(weight => !Number.isFinite(weight) || weight <= 0)) {
+    return null;
   }
 
-  return safePoints < TARGET_POINTS
-    ? { kind: 'missing', amount: TARGET_POINTS - safePoints }
-    : { kind: 'over', amount: safePoints - TARGET_POINTS };
+  const totalCents = WEIGHT_TOTAL * 100;
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  const exact = weights.map(weight => (weight * totalCents) / sum);
+  const cents = exact.map(value => Math.floor(value + 1e-9));
+  let remainder = totalCents - cents.reduce((acc, value) => acc + value, 0);
+
+  // Largest dropped fraction first; the stable sort keeps the first card first on ties.
+  const order = exact
+    .map((value, index) => ({ index, dropped: Math.round((value - cents[index]) * 1e6) }))
+    .sort((a, b) => b.dropped - a.dropped);
+  for (const { index } of order) {
+    if (remainder <= 0) {
+      break;
+    }
+    cents[index] += 1;
+    remainder -= 1;
+  }
+
+  return cents.map(value => value / 100);
+}
+
+/** The weights do not add up to {@link WEIGHT_TOTAL}: by how much, and in which direction. */
+export interface WeightsSumError {
+  /** `over` when they add up to more than 100, `missing` when to less. */
+  readonly kind: 'over' | 'missing';
+  /** Sum of the weights, rounded to 2 decimals. */
+  readonly total: number;
+  /** Distance from 100, rounded to 2 decimals. */
+  readonly amount: number;
+}
+
+/**
+ * Checks that the weights of the cards add up to 100 (a card without a weight counts 0). A sum within
+ * {@link WEIGHT_TOLERANCE} of 100 is valid, so rounded splits like 33.33 x 3 pass.
+ * @param cards test cards
+ * @returns how far the sum is from 100, or `null` when it is valid or there are no cards
+ */
+export function weightsSumError(cards: readonly TestCard[]): WeightsSumError | null {
+  if (cards.length === 0) {
+    return null;
+  }
+
+  const { points: total } = computeTotals(cards);
+  const gap = Math.round((total - WEIGHT_TOTAL) * 100) / 100;
+  if (Math.abs(gap) <= WEIGHT_TOLERANCE) {
+    return null;
+  }
+
+  return { kind: gap > 0 ? 'over' : 'missing', total, amount: Math.abs(gap) };
 }
 
 /**
@@ -73,19 +127,22 @@ export function methodsCount(cards: readonly TestCard[]): number {
 }
 
 /**
- * Counters of the tests section: cards, methods, classes and points (a null point counts 0).
+ * Counters of the tests section: cards, methods, classes and the sum of weights (a null weight counts 0).
  * @param cards test cards
  * @returns the totals
  */
 export function computeTotals(cards: readonly TestCard[]): GradingTotals {
+  const rawPoints = cards.reduce((sum, card) => {
+    const p = card.points;
+    return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
+  }, 0);
   return {
     tests: cards.length,
     methods: methodsCount(cards),
     classes: cards.filter(card => card.className !== '').length,
-    points: cards.reduce((sum, card) => {
-      const p = card.points;
-      return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
-    }, 0),
+    // Rounded once here so every consumer (header, percentages) gets a clean number instead of an
+    // accumulated float artifact (e.g. 0.1 + 0.2 lands on 0.30000000000000004).
+    points: Math.round(rawPoints * 100) / 100,
   };
 }
 
@@ -102,6 +159,9 @@ export function totalsLimitErrors(totals: GradingTotals): TotalsLimitError[] {
   }
   if (totals.classes > MAX_TOTAL_CLASSES) {
     errors.push('tooManyClasses');
+  }
+  if (totals.tests > MAX_TESTS) {
+    errors.push('tooManyTests');
   }
 
   return errors;

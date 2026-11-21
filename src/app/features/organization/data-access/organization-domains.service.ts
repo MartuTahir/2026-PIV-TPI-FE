@@ -8,6 +8,7 @@ import {
   parseInstitutionalDomains,
 } from '../../../core/config/system-settings/system-settings.models';
 import { SystemSettingsService } from '../../../core/config/system-settings/system-settings.service';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
@@ -32,6 +33,10 @@ export interface OrganizationDomainsPolicy {
  * screen uses, so both editors share one store and cannot diverge; that store is read again when
  * the organization or account changes. The impact preview still asks Users, which owns the
  * accounts it counts.
+ *
+ * Its only screen shows every failure itself (load state, impact notice, field and save errors),
+ * so no request toasts: the settings requests skip the toast in `SystemSettingsService`, and the
+ * impact preview skips it here.
  */
 @Injectable({ providedIn: 'root' })
 export class OrganizationDomainsService {
@@ -76,6 +81,7 @@ export class OrganizationDomainsService {
     return this.http.post<OrganizationEmailDomainsImpact, UpdateMyOrganizationEmailDomainsRequest>(
       API.myOrganizationEmailDomainsImpact,
       { domains },
+      { context: skipErrorToast() },
     );
   }
 

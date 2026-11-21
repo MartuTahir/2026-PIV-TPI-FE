@@ -1,14 +1,34 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  expand,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  reduce,
+  startWith,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
-import { HttpGenericService, errorStatus } from '../../../core/http';
+import {
+  HttpGenericService,
+  MAX_DIRECTORY_PAGE_SIZE,
+  SafeResource,
+  errorStatus,
+  fetchAllPages,
+  safeResource,
+} from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  CourseBasePageResponse,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
@@ -24,7 +44,7 @@ import {
   cohortTeachingTeam,
   participantToTutorEntry,
 } from './cohort-tutors.util';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortParametersConfiguration,
@@ -32,15 +52,24 @@ import {
 } from './cohort-parameters.models';
 import {
   CloneCourseCohortRequest,
+  CloneCourseCohortResponse,
+  CloneCourseCohortResult,
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
-  MembershipRole,
   MyCohortSummary,
   SetInvitationCodeRequest,
 } from './course-cohort.models';
-import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
+import {
+  EnrollmentPageResponse,
+  EnrollmentResponse,
+  EnrollmentStatus,
+  FinalAcademicStatusBatchRequest,
+  FinalAcademicStatusBatchResponse,
+  FinalAcademicStatusItem,
+} from './enrollment.models';
 import {
   CourseCohortProfessorItem,
   CourseCohortProfessorPageResponse,
@@ -67,6 +96,9 @@ function inlineErrorOptions(): { context: HttpContext } {
   return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
 
+/** Page size used to read every enrollment of a cohort (the size other screens already use). */
+const ENROLLMENT_PAGE_SIZE = 100;
+
 /**
  * Options for a call shared with other features: only the screens that show the failure
  * themselves pass `quiet`, the rest keep the global toast.
@@ -82,6 +114,16 @@ function quietOptions(quiet: boolean | undefined): { context?: HttpContext } {
  * placeholder endpoint and add real typed models once the actual API
  * contract for this feature is defined.
  */
+interface ProfessorDirectoryRow {
+  id: string;
+  firstNames?: string;
+  lastNames?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  accountStatus?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
@@ -98,14 +140,39 @@ export class CoursesService {
     });
   }
 
-  /** Retrieves the list of active Course Bases for a given institution. */
+  /**
+   * Retrieves the list of active Course Bases for a given institution.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 course bases).
+   */
   getCourseBasesByInstitution(
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
-    return this.httpService.get<CourseBaseResponse[]>(
-      `/course/course-base/institution/${institutionId}`,
-      options.quiet ? inlineErrorOptions() : undefined,
+    const pageSizeAll = 100;
+    const maxPages = 50;
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.httpService.get<CourseBasePageResponse>(
+        `/course/course-base/institution/${encodeURIComponent(institutionId)}`,
+        {
+          params: { page, size: pageSizeAll },
+          ...(options.quiet ? inlineErrorOptions() : {}),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = first.totalPages ?? first.total_pages ?? 1;
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, maxPages);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
     );
   }
 
@@ -128,6 +195,9 @@ export class CoursesService {
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
         : {}),
+      ...(payload.professors && payload.professors.length > 0
+        ? { professors: payload.professors }
+        : {}),
       ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
       ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),
@@ -143,12 +213,19 @@ export class CoursesService {
   cloneCourseCohort(
     originCohortId: string,
     payload: CloneCourseCohortRequest,
-  ): Observable<CourseCohortResponse> {
-    return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
-      `/course/course-cohorts/${originCohortId}/clone`,
-      payload,
-      inlineErrorOptions(),
-    );
+  ): Observable<CloneCourseCohortResult> {
+    return this.httpService
+      .post<CloneCourseCohortResponse, CloneCourseCohortRequest>(
+        `/course/course-cohorts/${originCohortId}/clone`,
+        payload,
+        inlineErrorOptions(),
+      )
+      .pipe(
+        map(response => ({
+          ...response.cohort,
+          ...response,
+        })),
+      );
   }
 
   /** Regenerates the invitation code for an active or draft Course Cohort. */
@@ -255,35 +332,32 @@ export class CoursesService {
   getProfessors(
     options: { quiet?: boolean } = {},
   ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return this.httpService
-      .get<
-        {
-          id: string;
-          firstNames?: string;
-          lastNames?: string;
-          name?: string;
-          email?: string;
-          role?: string;
-          accountStatus?: string;
-        }[]
-      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
-      .pipe(
-        map(users =>
-          users
-            .filter(u => u.accountStatus !== 'DEACTIVATED')
-            .map(u => {
-              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
-              const displayName =
-                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
-              return {
-                id: u.id,
-                name: displayName,
-                email: u.email,
-                role: u.role,
-              };
-            }),
-        ),
-      );
+    // The directory answers `{ items, totalPages }` (max 100 per page): the modal slices and
+    // searches the list in memory, so every page is read.
+    const context = options.quiet !== false ? inlineErrorOptions() : undefined;
+    return fetchAllPages<ProfessorDirectoryRow>(page =>
+      this.httpService.get<{ items: ProfessorDirectoryRow[]; totalPages: number }>('/users', {
+        ...context,
+        params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
+      }),
+    ).pipe(
+      map(users =>
+        users
+          // users-service already lists ACTIVE accounts only; kept as a guard.
+          .filter(u => u.accountStatus !== 'DEACTIVATED')
+          .map(u => {
+            const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+            const displayName =
+              u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+            return {
+              id: u.id,
+              name: displayName,
+              email: u.email,
+              role: u.role,
+            };
+          }),
+      ),
+    );
   }
 
   /**
@@ -325,18 +399,47 @@ export class CoursesService {
       .pipe(map(page => page.content ?? []));
   }
 
+  /** Retrieves every page of the authenticated user's cohorts, without filtering by lifecycle. */
+  getAllMyCohorts(options: { quiet?: boolean } = {}, size = 100): Observable<CourseCohortItem[]> {
+    return this.getMyCohortPage(0, size, options.quiet).pipe(
+      expand(page =>
+        page.page + 1 < page.totalPages
+          ? this.getMyCohortPage(page.page + 1, size, options.quiet)
+          : EMPTY,
+      ),
+      reduce((cohorts, page) => [...cohorts, ...(page.content ?? [])], [] as CourseCohortItem[]),
+    );
+  }
+
+  private getMyCohortPage(
+    page: number,
+    size: number,
+    quiet?: boolean,
+  ): Observable<CourseCohortPageResponse> {
+    const params = new URLSearchParams({ page: page.toString(), size: size.toString() });
+    return this.httpService.get<CourseCohortPageResponse>(
+      `/course/course-cohorts/me?${params.toString()}`,
+      quietOptions(quiet),
+    );
+  }
+
   /**
    * Declarative query resource to fetch the cohorts of the authenticated user
    * (any role, see {@link getMyCohorts}).
-   * Dynamically tracks signal reads for status, page, and size.
+   * Dynamically tracks signal reads for status, page, size, and server-side search.
    * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getMyCohortsResource(
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
+    searchOrOptions?: (() => string) | { quiet?: boolean },
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    const searchSignal = typeof searchOrOptions === 'function' ? searchOrOptions : undefined;
+    const effectiveOptions =
+      typeof searchOrOptions === 'object' && searchOrOptions !== null ? searchOrOptions : options;
+
     return this.httpService.resource<CourseCohortPageResponse>(() => {
       const status = statusSignal?.();
       const page = pageSignal?.() ?? 0;
@@ -347,11 +450,31 @@ export class CoursesService {
       if (status && status !== 'ALL') {
         params.set('status', status);
       }
+      const search = searchSignal?.().trim();
+      if (search && search.length >= 3) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
-        ...quietOptions(options.quiet),
+        ...quietOptions(effectiveOptions.quiet),
       };
     });
+  }
+
+  /**
+   * Active cohorts of the authenticated user for the shell's course switcher. It loads only
+   * while `enabled` answers true, and a failure stays silent: `value()` stays undefined instead of
+   * throwing, so the rest of the shell keeps working without the courses.
+   */
+  getMyActiveCohortsResource(enabled: () => boolean): SafeResource<CourseCohortPageResponse> {
+    return safeResource(
+      this.httpService.resource<CourseCohortPageResponse>(() =>
+        enabled()
+          ? {
+              url: '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
+          : undefined,
+      ),
+    );
   }
 
   /**
@@ -412,6 +535,22 @@ export class CoursesService {
    * fallback does not find the cohort either, the original error (403, 404...) reaches the caller.
    */
   getCohortById(id: string, options: { quiet?: boolean } = {}): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, false);
+  }
+
+  /** Emits the base cohort immediately, followed by its enriched detail when available. */
+  getCohortByIdProgressively(
+    id: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, true);
+  }
+
+  private fetchCohortById(
+    id: string,
+    options: { quiet?: boolean },
+    progressive: boolean,
+  ): Observable<CourseCohortDetail> {
     return this.httpService
       .get<CourseCohortDetail>(`/course/course-cohorts/${id}`, quietOptions(options.quiet))
       .pipe(
@@ -432,7 +571,10 @@ export class CoursesService {
 
           // The settings only hold the professors chosen when the cohort was created:
           // the participants endpoint also lists the ones assigned afterwards.
-          return forkJoin({ name: nameObs$, staff: this.getCohortTeachingStaff(id) }).pipe(
+          const enriched$ = forkJoin({
+            name: nameObs$,
+            staff: this.getCohortTeachingStaff(id),
+          }).pipe(
             map(({ name, staff }) => {
               const profs = cohortTeachingTeam(cohort.settings, staff);
               const staffChanged = staff.active.length > 0 || staff.withdrawn.length > 0;
@@ -452,6 +594,12 @@ export class CoursesService {
               };
             }),
           );
+          return progressive
+            ? enriched$.pipe(
+                catchError(() => EMPTY),
+                startWith(cohort),
+              )
+            : enriched$;
         }),
         catchError((originalError: unknown) => {
           // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
@@ -543,40 +691,6 @@ export class CoursesService {
   }
 
   /**
-   * Resolves the authenticated user's role and membership permissions for a cohort.
-   * Includes fallback deriving permissions from the cohort data when running against
-   * tpi-course which does not expose a dedicated /membership endpoint.
-   */
-  getMembership(id: string): Observable<CohortMembershipResponse> {
-    return this.httpService
-      .get<CohortMembershipResponse>(
-        `/course/course-cohorts/${id}/membership`,
-        inlineErrorOptions(),
-      )
-      .pipe(
-        catchError(() => {
-          return this.getCohortById(id).pipe(
-            map(cohort => {
-              const role = cohort.professorRole ?? MembershipRole.Professor;
-              const isReadOnly = role === MembershipRole.ReadOnlyProfessor;
-              const isManager = role === MembershipRole.Manager;
-              return {
-                courseCohortId: id,
-                role: isManager
-                  ? MembershipRole.Manager
-                  : isReadOnly
-                    ? MembershipRole.ReadOnlyProfessor
-                    : MembershipRole.Professor,
-                canRead: true,
-                canWrite: !isReadOnly,
-              } satisfies CohortMembershipResponse;
-            }),
-          );
-        }),
-      );
-  }
-
-  /**
    * Declarative query resource listing the professors already assigned to a
    * course cohort. The cohort id signal drives automatic re-fetches on navigation.
    * The layout shows the failure in the assignment modal, so no global toast.
@@ -645,6 +759,44 @@ export class CoursesService {
         ...inlineErrorOptions(),
       };
     });
+  }
+
+  /**
+   * Every active VALIDATED enrollment of a cohort, all pages read: the archive needs a final
+   * academic status on each one, so the screen must see them all. The screen shows the failure
+   * itself, so no global toast.
+   * @param cohortId cohort whose enrollments are read
+   */
+  getValidatedEnrollments(cohortId: string): Observable<EnrollmentResponse[]> {
+    const url = `/course/course-cohorts/${encodeURIComponent(cohortId)}/enrollments`;
+    return fetchAllPages<EnrollmentResponse>(page =>
+      this.httpService
+        .get<EnrollmentPageResponse>(url, {
+          ...inlineErrorOptions(),
+          params: { status: 'VALIDATED', page, size: ENROLLMENT_PAGE_SIZE },
+        })
+        .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
+    ).pipe(map(rows => rows.filter(row => row.active && row.status === 'VALIDATED')));
+  }
+
+  /**
+   * Sets the final academic status of validated enrollments of an ACTIVE cohort, so it can be
+   * archived (`PUT /course-cohorts/{id}/final-academic-statuses`). The batch is atomic and can be
+   * sent again to correct a value. The screen shows the failure next to the list.
+   * @param cohortId cohort the enrollments belong to
+   * @param items one status per enrollment
+   */
+  setFinalAcademicStatuses(
+    cohortId: string,
+    items: FinalAcademicStatusItem[],
+  ): Observable<EnrollmentResponse[]> {
+    return this.httpService
+      .put<FinalAcademicStatusBatchResponse, FinalAcademicStatusBatchRequest>(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/final-academic-statuses`,
+        { items },
+        inlineErrorOptions(),
+      )
+      .pipe(map(result => result.items));
   }
 
   /** Approves a pending enrollment by professor exception, with a mandatory reason. */

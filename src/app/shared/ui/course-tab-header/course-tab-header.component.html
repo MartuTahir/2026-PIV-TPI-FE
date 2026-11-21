@@ -2,7 +2,9 @@
   <div class="tab-header-top">
     <div class="tab-header-copy">
       <div class="tab-header-title-row">
-        <generic-title [level]="2" [attr.id]="headingId()">{{ heading() }}</generic-title>
+        <generic-title [level]="2" [attr.id]="headingId()" [class.tpi-sr-only]="hideHeading()">
+          {{ heading() }}
+        </generic-title>
         @if (count() !== null) {
           <generic-badge tone="neutral" appearance="outline" size="sm">{{ count() }}</generic-badge>
         }

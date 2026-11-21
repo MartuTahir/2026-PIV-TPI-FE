@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { skipErrorToast } from '../../../core/http';
+import { errorStatus, skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -16,6 +16,7 @@ import type { MyCohortSummary } from '../../courses/data-access/course-cohort.mo
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type {
   GroupRowsArgs,
@@ -25,6 +26,7 @@ import type {
   PendingRecipient,
 } from './chat-panel.logic';
 import {
+  byRecentMessage,
   courseTag,
   courseUnread,
   friendGroupRows,
@@ -111,8 +113,10 @@ export class ChatPanelDataService {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly recency = inject(ChatRecencyService);
 
   private readonly statusState = signal<ChatPanelDataStatus>('idle');
+  private readonly failedCoursesState = signal<ReadonlySet<string>>(new Set());
   private readonly coursesBase = signal<readonly CourseIdentity[]>([]);
   private readonly groupChannelsState = signal<ReadonlyMap<string, CourseChannel>>(new Map());
   private readonly unreadState = signal<ReadonlyMap<string, number>>(new Map());
@@ -156,6 +160,9 @@ export class ChatPanelDataService {
 
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
+  /** Courses whose people or group room could not be read, so the lists may lack them. */
+  readonly failedCourses = this.failedCoursesState.asReadonly();
+  readonly coursesIncomplete = computed(() => this.failedCoursesState().size > 0);
   /** Every conversation the caller belongs to. */
   readonly conversations = computed<readonly Conversation[]>(() =>
     this.chat.conversations.hasValue() ? (this.chat.conversations.value() ?? []) : [],
@@ -175,6 +182,14 @@ export class ChatPanelDataService {
   readonly roomNames = computed<ReadonlyMap<string, string>>(() => {
     const rooms = this.chat.rooms.error() ? [] : (this.chat.rooms.value() ?? []);
     return new Map(rooms.map(room => [room.id, room.name]));
+  });
+  /** Time of the newest message of each room, as the conversations answer said, by channel id. */
+  private readonly storedLastMessages = computed<ReadonlyMap<string, string>>(() => {
+    const times = new Map<string, string>();
+    for (const conversation of this.conversations()) {
+      if (conversation.lastMessageAt) times.set(conversation.id, conversation.lastMessageAt);
+    }
+    return times;
   });
   /** Courses of the caller, with their unread count. */
   readonly courses = computed<readonly PanelCourse[]>(() => {
@@ -279,6 +294,7 @@ export class ChatPanelDataService {
     this.unreadState.set(new Map());
     this.coursePhasesState.set(new Map());
     this.courseRostersState.set(new Map());
+    this.failedCoursesState.set(new Set());
     this.offersState.set(new Map());
     this.offersPendingState.set(new Set());
     this.staffState.set([]);
@@ -294,7 +310,7 @@ export class ChatPanelDataService {
         unread: this.unreadState(),
         muted: this.mute.muted(),
       };
-      return [
+      return this.newestFirst([
         ...groupRows(args),
         ...friendGroupRows({
           conversations: this.conversations(),
@@ -302,7 +318,7 @@ export class ChatPanelDataService {
           unread: this.unreadState(),
           muted: this.mute.muted(),
         }),
-      ];
+      ]);
     }
     const args: IndividualRowsArgs = {
       courseId,
@@ -314,7 +330,7 @@ export class ChatPanelDataService {
       roleOf: userId => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
     };
-    return individualRows(args);
+    return this.newestFirst(individualRows(args));
   }
 
   /**
@@ -451,7 +467,7 @@ export class ChatPanelDataService {
       })),
     );
     const unbound = individualRows({ ...shared, courseId: null });
-    return [...courseRows, ...unbound];
+    return this.newestFirst([...courseRows, ...unbound]);
   }
 
   /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
@@ -494,7 +510,7 @@ export class ChatPanelDataService {
         muted,
       }).map(row => ({ ...row, title: course.name, courseTag: courseTag(course.name) })),
     );
-    return [
+    return this.newestFirst([
       ...courseRows,
       ...friendGroupRows({
         conversations: this.conversations(),
@@ -502,7 +518,24 @@ export class ChatPanelDataService {
         unread,
         muted,
       }),
-    ];
+    ]);
+  }
+
+  /**
+   * The room with the most recent message first. Rooms with no message keep their usual order
+   * (unread first, then by name) after the rest.
+   */
+  private newestFirst(rows: readonly PanelRow[]): PanelRow[] {
+    const stored = this.storedLastMessages();
+    const live = this.recency.latest();
+    return byRecentMessage(rows, row => {
+      const channelId =
+        row.target.kind === 'course'
+          ? this.groupChannelsState().get(row.target.courseId)?.id
+          : row.target.conversationId;
+      if (!channelId) return null;
+      return newerTime(stored.get(channelId), live.get(channelId));
+    });
   }
 
   /** Role of the signed-in person, as the chat directory understands it. */
@@ -578,7 +611,8 @@ export class ChatPanelDataService {
    * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
    * to 50 per request, cached server-side with Redis).
    *
-   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * Only PROFESSOR loads this on init, to name and offer other professors. Admins have no chat,
+   * so they are left out of the staff a professor may contact.
    * ADMINs do not use this method — their directory search is driven by
    * AdminSupportService reactively when they type a query.
    * A forbidden or failed call stays empty silently, without the global toast.
@@ -597,7 +631,7 @@ export class ChatPanelDataService {
       .subscribe(page => {
         const people = (page.content ?? []).flatMap(person => {
           const staffRole = chatRole(person.role);
-          if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
+          if (staffRole !== 'PROFESSOR') return [];
           const name =
             person.fullName?.trim() ??
             `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();
@@ -664,7 +698,10 @@ export class ChatPanelDataService {
         { context: skipErrorToast() },
       )
       .pipe(
-        catchError(() => of<CohortParticipantPageResponse>({ content: [] })),
+        catchError((error: unknown) => {
+          this.noteFailure(cohortId, error);
+          return of<CohortParticipantPageResponse>({ content: [] });
+        }),
         tap(page => this.rememberRoster(cohortId, page.content ?? [])),
       );
   }
@@ -696,10 +733,22 @@ export class ChatPanelDataService {
     });
   }
 
+  /**
+   * Remembers a course whose read failed for a reason that may pass. A refusal or a missing room is
+   * expected (a role may not list a roster, a course may have no room), so it is not a failure.
+   */
+  private noteFailure(cohortId: string, error: unknown): void {
+    if ([401, 403, 404].includes(errorStatus(error))) return;
+    this.failedCoursesState.update(current => new Set(current).add(cohortId));
+  }
+
   /** The group channel of one course, tolerating a failing request. */
   private channel$(cohortId: string): Observable<CourseChannel | null> {
     return this.chat.fetchCourseChannel(cohortId).pipe(
-      catchError(() => of<CourseChannel | null>(null)),
+      catchError((error: unknown) => {
+        this.noteFailure(cohortId, error);
+        return of<CourseChannel | null>(null);
+      }),
       tap(channel => {
         if (channel?.id) {
           this.groupChannelsState.update(current => new Map(current).set(cohortId, channel));
@@ -749,4 +798,10 @@ function withCourses<T extends PanelDirectoryPerson>(
     }
   }
   return rows;
+}
+
+/** The later of two instants, either of which may be missing. */
+function newerTime(a: string | undefined, b: string | undefined): string | null {
+  if (!a || !b) return a ?? b ?? null;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }

@@ -76,6 +76,23 @@ describe('ChatMessageRequestsService', () => {
     expect(service.spam().total).toBe(1);
   });
 
+  it('says a folder could not be read, keeps what it had, and clears it on the next good read', () => {
+    service.load();
+    expect(service.failed()).toBe(false);
+    chat.pages.SPAM = throwError(() => new Error('nope'));
+
+    service.load();
+
+    expect(service.failed()).toBe(true);
+    expect(service.inbox().total).toBe(2);
+    expect(service.spam().total).toBe(1);
+
+    chat.pages.SPAM = of({ content: [], totalElements: 0 });
+    service.load();
+
+    expect(service.failed()).toBe(false);
+  });
+
   it('reads the requests the caller sent, to name the rooms still waiting for an answer', () => {
     service.load();
 

@@ -5,13 +5,19 @@ import {
   Component,
   OnDestroy,
   effect,
+  inject,
   input,
   signal,
   viewChild,
 } from '@angular/core';
 
 import { TPipe } from '../../../../../core/i18n';
-import monaco from './monaco-setup';
+import type * as Monaco from 'monaco-editor/editor/editor.api';
+import { MONACO_LOADER } from './monaco-loader';
+import type { MonacoCore } from './monaco-setup';
+
+/** Monaco once loaded (#2723): it is only read after the editor's `loadMonaco` resolved. */
+let monaco: MonacoCore;
 
 /**
  * Resolves the Monaco theme from the platform's `data-theme` attribute, the
@@ -43,36 +49,17 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   imports: [TPipe],
   template: `
     @if (editorUnavailable()) {
-      <p class="monaco-diff__fallback">{{ 'monaco.diffUnavailable' | t }}</p>
+      <p class="monaco-diff-fallback">{{ 'monaco.diffUnavailable' | t }}</p>
     } @else {
       <div class="monaco-diff-host" #diffHost></div>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-
-      .monaco-diff-host {
-        width: 100%;
-        height: 100%;
-      }
-
-      .monaco-diff__fallback {
-        margin: 0;
-        padding: 2rem 1rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-        text-align: center;
-      }
-    `,
-  ],
+  styleUrls: ['./monaco-diff-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
+  private readonly loadMonaco = inject(MONACO_LOADER);
+
   /**
    * Content of the saved version, shown on the original side.
    */
@@ -106,11 +93,13 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
   private readonly domTheme = signal(readDomTheme());
 
   private readonly diffHost = viewChild<ElementRef<HTMLDivElement>>('diffHost');
-  private editor?: monaco.editor.IStandaloneDiffEditor;
-  private originalModel?: monaco.editor.ITextModel;
-  private modifiedModel?: monaco.editor.ITextModel;
+  private editor?: Monaco.editor.IStandaloneDiffEditor;
+  private originalModel?: Monaco.editor.ITextModel;
+  private modifiedModel?: Monaco.editor.ITextModel;
   private observer: MutationObserver | null = null;
   private lastTheme: string | undefined;
+  /** Destroyed before Monaco loaded: the comparison is never created. */
+  private destroyed = false;
 
   private readonly contentSync = effect(() => {
     const original = this.original();
@@ -146,6 +135,18 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
       this.editorUnavailable.set(true);
       return;
     }
+    // Monaco is downloaded the first time an editor opens (#2723).
+    void this.loadMonaco().then(
+      core => {
+        if (this.destroyed) return;
+        monaco = core;
+        this.initDiff(host);
+      },
+      () => this.editorUnavailable.set(true),
+    );
+  }
+
+  private initDiff(host: HTMLElement): void {
     try {
       this.originalModel = monaco.editor.createModel(this.original(), this.language());
       this.modifiedModel = monaco.editor.createModel(this.modified(), this.language());
@@ -211,6 +212,7 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.observer?.disconnect();
     this.observer = null;
     this.editor?.dispose();

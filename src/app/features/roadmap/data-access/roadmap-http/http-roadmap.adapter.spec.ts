@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, defer, map, of, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
@@ -22,6 +22,7 @@ import {
   BackendSectionResponse,
   BackendStudentLevel,
   BackendStudentProgress,
+  BackendSyncJobResponse,
 } from './backend-roadmap.dto';
 import type { BackendTypedRelationResponse } from './backend-graph-view.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
@@ -64,6 +65,16 @@ const ROADMAP: BackendRoadmapResponse = {
 function envelope(): ApiResponse<BackendRoadmapResponse> {
   return { data: ROADMAP, success: true, timestamp: '2026-09-24T00:00:00Z' };
 }
+
+/** Job of the asynchronous sync, already finished. */
+const DONE_SYNC_JOB: BackendSyncJobResponse = {
+  id: 'job-1',
+  courseCohortId: 'c-1',
+  status: 'DONE',
+  requestedAt: '2026-09-24T00:00:00Z',
+  attempts: 1,
+  summary: { created: 1, renamed: 0, reordered: 0, removed: 0, remote: 1 },
+};
 
 /** Wraps a single entity the way the backend's ApiEnvelopeAdvice does for every controller. */
 function wrap<T>(data: T): ApiResponse<T> {
@@ -222,8 +233,9 @@ class HttpGenericServiceStub {
     return of(wrap({ mode: 'OR', prerequisiteNodeIds: ['n-1'] }) as T);
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
+    this.lastOptions = options;
     return of(undefined as T);
   }
 }
@@ -353,6 +365,53 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ name: 'Unit', sortOrder: 2, biome: 'SPACE' });
   });
 
+  it.each(['up', 'down'] as const)(
+    'moves a deep zone %s among siblings while preserving its metadata',
+    direction => {
+      const nested: BackendRoadmapResponse = {
+        ...ROADMAP,
+        sections: [
+          {
+            ...ROADMAP.sections[0],
+            subsections: [
+              {
+                id: 'outer',
+                name: 'Outer',
+                sortOrder: 1,
+                parentSectionId: 's-1',
+                nodes: [],
+                subsections: [
+                  { id: 'z-1', name: 'First', sortOrder: 1, parentSectionId: 'outer', nodes: [] },
+                  {
+                    id: 'z-2',
+                    name: 'Middle',
+                    sortOrder: 2,
+                    parentSectionId: 'outer',
+                    nodes: [],
+                    biome: 'SPACE',
+                    availableFrom: '2026-01-10T10:00:00Z',
+                  },
+                  { id: 'z-3', name: 'Last', sortOrder: 3, parentSectionId: 'outer', nodes: [] },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      httpService.get = <T>(): Observable<T> => of(wrap(nested) as T);
+
+      adapter.moveSection('c-1', 'z-2', direction).subscribe();
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/sections/z-2');
+      expect(httpService.lastBody).toEqual({
+        name: 'Middle',
+        sortOrder: direction === 'up' ? 1 : 3,
+        biome: 'SPACE',
+        availableFrom: '2026-01-10T10:00:00Z',
+      });
+    },
+  );
+
   it('keeps the availability window when moving a section, so the move does not reset it', () => {
     const twoSections: BackendRoadmapResponse = {
       ...ROADMAP,
@@ -456,14 +515,126 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
-  it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
-    httpService.postResult = ROADMAP;
+  it('queues the sync, polls the job and reads the reconciled roadmap (T-37.2)', () => {
+    httpService.postResult = DONE_SYNC_JOB;
     let names: string[] = [];
     adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
 
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/sync');
     expect(httpService.lastBody).toEqual({});
+    expect(httpService.getEndpoints).toContain('/roadmap/courses/c-1');
     expect(names).toEqual(['Unit']);
+  });
+
+  it('polls a running job until it finishes', async () => {
+    vi.useFakeTimers();
+    const running: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'RUNNING' };
+    httpService.postResult = running;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (endpoint.includes('/sections/sync/job-1')) {
+        polls += 1;
+        return of(wrap(polls < 2 ? running : DONE_SYNC_JOB));
+      }
+      return of(envelope());
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.useRealTimers();
+
+    expect(polls).toBe(2);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('does not cancel a slow poll with the next tick', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (!endpoint.includes('/sections/sync/job-1')) return of(envelope());
+      polls += 1;
+      // The first poll takes 1.5 s: the tick at 2 s must not cancel it.
+      return polls === 1
+        ? timer(1500).pipe(map(() => wrap(DONE_SYNC_JOB)))
+        : of(wrap(DONE_SYNC_JOB));
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2600);
+    vi.useRealTimers();
+
+    expect(polls).toBe(1);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('retries a failed poll instead of aborting a job that is still running', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (!endpoint.includes('/sections/sync/job-1')) return of(envelope());
+      // defer so a retry subscribes again, like HttpClient re-issuing the request.
+      return defer(() => {
+        polls += 1;
+        // A 503 of one poll is transient: the job keeps running on the server.
+        return polls === 1
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : of(wrap(DONE_SYNC_JOB));
+      });
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2600);
+    vi.useRealTimers();
+
+    expect(polls).toBe(2);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('reports a failed job with its status and code, so the editor can explain it', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    httpService.getHandler = endpoint =>
+      endpoint.includes('/sections/sync/job-1')
+        ? of(
+            wrap({
+              ...DONE_SYNC_JOB,
+              status: 'FAILED',
+              lastErrorStatus: 400,
+              lastErrorCode: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+            }),
+          )
+        : of(envelope());
+    let failure: RoadmapApiError | undefined;
+
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+  });
+
+  it('ends the sync with a timeout when the poll never answers', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    httpService.getHandler = endpoint =>
+      endpoint.includes('/sections/sync/job-1') ? NEVER : of(envelope());
+    let failure: RoadmapApiError | undefined;
+
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+    await vi.advanceTimersByTimeAsync(31_000);
+    vi.useRealTimers();
+
+    expect(failure?.status).toBe(504);
+    expect(failure?.code).toBe('SYNC_TIMEOUT');
   });
 
   it('keeps the status of a failed sync, so the editor knows whether to offer a retry', () => {
@@ -517,13 +688,37 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
-  it('saves rules through PATCH /rules with mode and ids', () => {
+  it('carries the named params of a rejected sync, so the screen can explain it', () => {
+    const params = { name: 'Unidad II', position: 1 };
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              title: 'Bad Request',
+              detail:
+                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+              params,
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+    expect(failure?.params).toEqual(params);
+  });
+
+  it('saves rules through PATCH /rules as a one-level tree', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [{ elementId: 'n-1' }] } });
   });
 
   it('saves a rule with groups through PATCH /rules with { rule } and reads the tree back', () => {
@@ -707,8 +902,47 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/ai');
-    expect(httpService.lastBody).toEqual({ usesAi: true });
+    expect(httpService.lastBody).toEqual({ usesAi: true, aiMode: null, agentLevel: null });
     expect(usesAi).toBe(true);
+  });
+
+  it('sends the contract 02 bodies of PATCH /nodes/{id}/ai', () => {
+    const bodies: unknown[] = [];
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      void endpoint;
+      bodies.push(body);
+      const parsed = body as Record<string, unknown>;
+      return of(
+        wrap({
+          id: 'n-2',
+          type: 'CONTENT',
+          name: 'Lectura',
+          sortOrder: 1,
+          mandatory: true,
+          usesAi: parsed['usesAi'],
+          aiMode: parsed['aiMode'],
+          agentLevel: parsed['agentLevel'],
+        }) as never,
+      ) as unknown as Observable<never>;
+    };
+
+    adapter.updateAiUsage('c-1', 'n-2', true, { aiMode: 'TUTOR', agentLevel: null }).subscribe();
+    adapter
+      .updateAiUsage('c-1', 'n-2', true, { aiMode: 'AGENT', agentLevel: 'ASSISTED' })
+      .subscribe();
+    adapter
+      .updateAiUsage('c-1', 'n-2', false, { aiMode: 'AGENT', agentLevel: 'AGENTIC' })
+      .subscribe();
+    let inherited: unknown;
+    adapter.updateAiUsage('c-1', 'n-2', null).subscribe(activity => (inherited = activity.usesAi));
+
+    expect(bodies).toEqual([
+      { usesAi: true, aiMode: 'TUTOR', agentLevel: null },
+      { usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+      { usesAi: false, aiMode: null, agentLevel: null },
+      { usesAi: null, aiMode: null, agentLevel: null },
+    ]);
+    expect(inherited).toBeUndefined();
   });
 
   it('lists files and links as materials for each roadmap unit, including roadmap-owned units', () => {
@@ -1245,7 +1479,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: [] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [] } });
     expect(completed).toBe(true);
   });
 
@@ -1320,6 +1554,8 @@ describe('HttpRoadmapAdapter', () => {
     adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/nodes/n-1');
+    // The reading panel says a 403 is not the student's content: no global toast on top.
+    expect(httpService.getOptions.at(-1)?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(detail).toEqual({
       id: 'n-1',
       status: 'unlocked',
@@ -1401,6 +1637,62 @@ describe('HttpRoadmapAdapter', () => {
     adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
 
     expect(detail).toEqual({ id: 'n-1', status: 'locked' });
+  });
+
+  it('treats a date-restricted node detail as locked instead of failing the 3D content list', () => {
+    httpService.getHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'Forbidden',
+            error: {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              code: 'ROADMAP_DATE_RESTRICTED',
+              params: { nodeId: 'n-1' },
+            },
+          }),
+      );
+
+    let detail: NodeDetail | undefined;
+    let failure: unknown;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe({
+      next: value => (detail = value),
+      error: (error: unknown) => (failure = error),
+    });
+
+    expect(failure).toBeUndefined();
+    expect(detail).toEqual({ id: 'n-1', status: 'locked' });
+  });
+
+  it('keeps a real out-of-course 403 as an error', () => {
+    httpService.getHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'Forbidden',
+            error: {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              code: 'ROADMAP_NODE_OUT_OF_COURSE',
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toMatchObject({
+      status: 403,
+      code: 'ROADMAP_NODE_OUT_OF_COURSE',
+      backendCode: 'ROADMAP_NODE_OUT_OF_COURSE',
+    });
   });
 
   it('marks a node as read, then refetches progress (the endpoint only confirms the reading)', () => {
@@ -1576,6 +1868,8 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
       expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      // The store tells the failure in its own toast.
+      expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(done).toBe(true);
     });
 
@@ -1655,6 +1949,36 @@ describe('HttpRoadmapAdapter', () => {
       expect(error).toMatchObject({ status: 409, code: 'relation.duplicate' });
     });
   });
+
+  describe('one message per failure (audit 2026-10-27, theme 01)', () => {
+    const quiet = (options: RequestOptions | undefined): boolean | undefined =>
+      options?.context?.get(SKIP_ERROR_TOAST);
+
+    it('sends every write without the global toast: the store says what failed', () => {
+      adapter.removeActivity('c-1', 's-1', 'n-1').subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+      adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+      adapter.updateSection('c-1', 's-1', { name: 'Unit', xpThreshold: 0 }).subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+    });
+
+    it('reads the roadmap a write needs without the toast too: its failure is the write failing', () => {
+      adapter.addSection('c-1', { name: 'Unit 2', xpThreshold: 0 }).subscribe();
+
+      expect(httpService.getOptions.map(quiet)).toEqual([true]);
+      expect(quiet(httpService.lastOptions)).toBe(true);
+    });
+
+    it('syncs the units and lists the materials quietly: the editor shows those failures', () => {
+      httpService.postResult = DONE_SYNC_JOB;
+      adapter.syncSections('c-1').subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+
+      adapter.listSectionMaterials('c-1', []).subscribe();
+      expect(quiet(httpService.getOptions.at(-1))).toBe(true);
+    });
+  });
 });
 
 describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () => {
@@ -1708,5 +2032,22 @@ describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () 
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.status).toBe(403);
     expect(failure?.code).toBe('student.not-enrolled');
+  });
+
+  it('does not toast a failed write: the store reports it once, in its own words', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .removeActivity('c-1', 's-1', 'n-1')
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    http
+      .expectOne('/api/roadmap/nodes/n-1')
+      .flush(
+        { type: 'about:blank', title: 'Server error', status: 500, code: 'INTERNAL_ERROR' },
+        { status: 500, statusText: 'Server Error' },
+      );
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(failure?.status).toBe(500);
   });
 });

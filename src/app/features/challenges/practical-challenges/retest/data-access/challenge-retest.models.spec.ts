@@ -7,6 +7,7 @@ import {
   canConfirm,
   isInProgress,
   isOutdated,
+  outcomesOf,
 } from './challenge-retest.models';
 
 const candidate = (overrides: Partial<RetestCandidate> = {}): RetestCandidate => ({
@@ -57,6 +58,7 @@ const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
   adjustmentId: null,
   aiState: null,
   aiCalls: null,
+  failureDetail: null,
   ...overrides,
 });
 
@@ -99,6 +101,12 @@ describe('challenge retest models', () => {
       expect(canConfirm(batch())).toBe(true);
     });
 
+    it('allows a finished batch whose absent confirmed_at arrived as undefined', () => {
+      const wireOpen = { ...batch(), confirmedAt: undefined } as unknown as RetestBatch;
+
+      expect(canConfirm(wireOpen)).toBe(true);
+    });
+
     it('refuses a batch that is still running, confirmed, or waits for the AI authorization', () => {
       expect(canConfirm(batch({ summary: summary({ finished: false, running: 1 }) }))).toBe(false);
       expect(canConfirm(batch({ confirmedAt: '2026-10-30T13:00:00Z' }))).toBe(false);
@@ -126,6 +134,15 @@ describe('challenge retest models', () => {
       expect(isInProgress(batch({ items: [item({ aiState: 'RUNNING' })] }))).toBe(true);
     });
 
+    it('keeps reading an open batch whose absent confirmed_at arrived as undefined', () => {
+      const wireOpen = {
+        ...batch({ summary: summary({ running: 1, finished: false }) }),
+        confirmedAt: undefined,
+      } as unknown as RetestBatch;
+
+      expect(isInProgress(wireOpen)).toBe(true);
+    });
+
     it('stops when nothing can change by itself, including a batch that waits for the professor', () => {
       expect(isInProgress(batch())).toBe(false);
       expect(isInProgress(batch({ summary: summary({ awaitingAi: 1, finished: false }) }))).toBe(
@@ -134,6 +151,52 @@ describe('challenge retest models', () => {
       expect(isInProgress(batch({ confirmedAt: '2026-10-30T13:00:00Z', summary: null }))).toBe(
         false,
       );
+    });
+  });
+
+  describe('outcomesOf', () => {
+    it('counts the item outcomes of a confirmed batch', () => {
+      const confirmed = batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        items: [
+          item({ attemptId: 'a1', status: 'UNCHANGED' }),
+          item({ attemptId: 'a2', status: 'UNCHANGED' }),
+          item({ attemptId: 'a3', status: 'APPLIED' }),
+          item({ attemptId: 'a4', status: 'EXCLUDED' }),
+          item({ attemptId: 'a5', status: 'SUPERSEDED' }),
+          item({ attemptId: 'a6', status: 'CONFLICT' }),
+        ],
+      });
+
+      expect(outcomesOf(confirmed)).toEqual({
+        applied: 1,
+        unchanged: 2,
+        excluded: 1,
+        superseded: 1,
+        conflict: 1,
+      });
+    });
+
+    it('uses the confirmed counters of the summary when the backend sends them', () => {
+      const confirmed = batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        summary: summary({
+          applied: 2,
+          unchangedConfirmed: 3,
+          excluded: 1,
+          superseded: 0,
+          conflict: 0,
+        }),
+        items: null,
+      });
+
+      expect(outcomesOf(confirmed)).toEqual({
+        applied: 2,
+        unchanged: 3,
+        excluded: 1,
+        superseded: 0,
+        conflict: 0,
+      });
     });
   });
 });

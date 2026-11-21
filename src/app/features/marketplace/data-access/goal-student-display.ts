@@ -1,4 +1,5 @@
 import { GoalMyContribution, GoalStatus, GoalStudentView } from './course-goals-student.models';
+import type { RegionalFormatService } from '../../../core/format';
 import { parseMarketDateTime } from './offer-publication';
 
 /** Tabs of the student goals list (US-9481). */
@@ -25,9 +26,12 @@ export function studentGoalTab(status: GoalStatus): StudentGoalTab {
  * @param locale the active locale
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export function formatGoalDate(value: string, locale: string): string {
+export function formatGoalDate(
+  value: string,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = parseMarketDateTime(value);
-  return date ? date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : value;
+  return date ? format.dateTime(date) : value;
 }
 
 /**
@@ -107,6 +111,42 @@ export function goalOutcomeText(goal: GoalStudentView): GoalOutcomeText | null {
     default:
       return null;
   }
+}
+
+/** Minimum visible bar fill (0–100) when a goal has at least one confirmed coin. */
+export const GOAL_MIN_VISIBLE_PROGRESS = 2;
+
+/**
+ * Formats a goal's progress percentage for display.
+ * Shows `'<1'` whenever at least one coin has been confirmed (`confirmedAmount > 0`)
+ * and the rounded percentage would otherwise display as `0`.
+ */
+export function goalProgressPercentLabel(
+  confirmedAmount: number,
+  targetAmount: number,
+  progressPercent: number,
+): string {
+  const rounded = Math.round(progressPercent);
+  if (confirmedAmount > 0 && targetAmount > 0 && rounded < 1) {
+    return '<1';
+  }
+  return String(Math.min(100, Math.max(0, rounded)));
+}
+
+/**
+ * Numeric value (0–100) passed to `generic-progress` so any goal with confirmed coins
+ * renders a visible minimum fill instead of an empty bar.
+ */
+export function goalProgressBarValue(
+  confirmedAmount: number,
+  targetAmount: number,
+  progressPercent: number,
+): number {
+  const clamped = Math.min(100, Math.max(0, progressPercent));
+  if (confirmedAmount > 0 && targetAmount > 0 && clamped < GOAL_MIN_VISIBLE_PROGRESS) {
+    return GOAL_MIN_VISIBLE_PROGRESS;
+  }
+  return clamped;
 }
 
 /** Why an OPEN goal leaves the student nothing left to contribute. */

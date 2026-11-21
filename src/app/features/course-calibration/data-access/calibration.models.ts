@@ -95,6 +95,9 @@ export interface GoldenSetVersion {
   based_on_version_id?: string | null;
   cases?: GoldenSetCaseSummary[] | null;
   created_at?: string | null;
+  /** The rubric pack version these cases were prepared for (and its keys), when there is one. */
+  prepared_for_rubric_version_id?: string | null;
+  prepared_dimension_keys?: string[] | null;
 }
 
 /** `GET /golden-sets/base-versions` items: a published platform version a course can copy. */
@@ -253,7 +256,8 @@ export function runFailureKey(run: Pick<CalibrationRun, 'failure_code'>): string
 /** A teacher's change to one human reference score, with the reason it is kept with. */
 export interface ScoreCorrection {
   case_id: string;
-  dimension: Dimension;
+  /** A dimension, or the key of the criterion of a rubric pack. */
+  dimension: string;
   from: number;
   to: number;
   reason: string;
@@ -583,4 +587,14 @@ export function scoresComplete(
       Number.isInteger(value) && value! >= MIN_REFERENCE_SCORE && value! <= MAX_REFERENCE_SCORE
     );
   });
+}
+
+/**
+ * "Calibrar con mi key": the run is paid with a model of one of the teacher's own keys. The terms
+ * version in force goes with it, accepted by the teacher when they launch.
+ */
+export interface PersonalKeyFunding {
+  /** Model of one of the teacher's keys (`PERSONAL_KEY` of the calibration models). */
+  readonly personalDeploymentId: string;
+  readonly acceptTermsVersion: string;
 }

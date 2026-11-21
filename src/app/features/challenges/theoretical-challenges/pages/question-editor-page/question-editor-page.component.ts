@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -21,12 +22,14 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericPageLoading,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { errorCodeMessage } from '../../../../../core/http';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 
@@ -41,13 +44,18 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
-import { ItemCategory } from '../../data-access/item-category.models';
+import {
+  CATEGORY_READ_ONLY_KEY,
+  ItemCategory,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
+  FormSteps,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
@@ -55,7 +63,37 @@ import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
+
+/** UI preference: the type of the last question the professor created, which a new one starts as. */
+export const LAST_TYPE_KEY = 'tpi.pref.challenges.questionEditor.lastType';
+
+/** The type a new question starts as until the professor has created one. */
+export const DEFAULT_NEW_TYPE: TheoryItemType = 'MULTIPLE_CHOICE';
+
+/**
+ * The type a new question starts as: the last one created, or the default.
+ * @returns a type the editor can write
+ */
+const startingType = (): TheoryItemType => {
+  try {
+    const saved = localStorage.getItem(LAST_TYPE_KEY);
+    return EDITABLE_THEORY_ITEM_TYPES.find(type => type === saved) ?? DEFAULT_NEW_TYPE;
+  } catch {
+    return DEFAULT_NEW_TYPE;
+  }
+};
+
+/**
+ * Remembers the type of a question just created for the next new one.
+ * @param type the type created
+ */
+const rememberType = (type: TheoryItemType): void => {
+  try {
+    localStorage.setItem(LAST_TYPE_KEY, type);
+  } catch {
+    // The preference is a convenience: without storage the default type is used.
+  }
+};
 
 /**
  * Whether two category choices hold the same categories, in any order.
@@ -89,6 +127,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     GenericConfirmModal,
     GenericCallout,
     GenericPageLoading,
+    GenericTooltip,
     QuestionWorkspaceComponent,
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
@@ -99,6 +138,8 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Ctrl/Cmd + Enter saves from any field of the form, which is inside the panel.
+  host: { '(document:keydown)': 'onShortcut($event)' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -124,6 +165,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly cohortId = routeCohortId();
 
   private readonly course = inject(CohortContextFacade);
+
+  /** HU110: the categories are those of the course of the route (the editor lives under it). */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.cohortId()),
+  );
 
   /**
    * HU123: whether this course has AI, which an open answer needs to ask the AI correction. The
@@ -157,10 +203,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   // Existing item details in edit mode (HU59 #3023)
   readonly activeItem = signal<TheoryItem | null>(null);
 
-  /** Version an edit creates when saved, named on the save button instead of explained. */
-  readonly nextVersion = computed(() => (this.activeItem()?.versionNumber ?? 0) + 1);
-
-  /** The type being written, which a new question picks in the panel; none until then. */
+  /** The type being written: a new question starts as the last type created and can change it in the panel. */
   readonly selectedType = signal<TheoryItemType | null>(null);
 
   /**
@@ -172,10 +215,69 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** One form per type visited; the fields of each type live in the shared form. */
   private readonly forms = viewChildren(TheoryItemFormComponent);
 
+  /** The wrappers of those forms, where the one in sight is the one that is not hidden. */
+  private readonly slots = viewChildren<ElementRef<HTMLElement>>('slot');
+
+  /**
+   * Counts, per type, the questions saved with "save and create another": a new count makes the
+   * page build the form of that type again, blank, since a form only starts from its seed once
+   * (its fields are linked to a seed that never changes for a new question). The forms of the
+   * other types are not rebuilt, so what was written in them survives.
+   */
+  readonly formsGeneration = signal<Partial<Record<TheoryItemType, number>>>({});
+
+  /** The forms to render, each with an identity that changes with the generation of its type. */
+  readonly formSlots = computed(() =>
+    this.visitedTypes().map(type => ({
+      type,
+      id: type + ':' + (this.formsGeneration()[type] ?? 0),
+    })),
+  );
+
+  /** The keys that save, as the button says them. */
+  readonly shortcutKeys =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+      ? '⌘ Enter'
+      : 'Ctrl Enter';
+
   /** The statement and type-specific fields (HU59 #3021, HU70 #3472) of the type being written. */
   private readonly form = computed(() =>
     this.forms().find(candidate => candidate.type() === this.selectedType()),
   );
+
+  /** The banner shows a problem the form found before sending (not one the backend sent). */
+  private readonly localProblemShown = signal(false);
+
+  /** H-02: the banner of a problem found before sending goes as soon as the question is valid again. */
+  private readonly clearLocalProblem = effect(() => {
+    const form = this.form();
+    if (!this.localProblemShown() || !form) return;
+    if (form.isComplete() && form.validationError() === null) {
+      this.localProblemShown.set(false);
+      this.generalError.set(null);
+    }
+  });
+
+  /** Where the steps of each type's form stand, as each form tells it. */
+  private readonly stepsByType = signal<Partial<Record<TheoryItemType, FormSteps>>>({});
+
+  /** The steps of the form in sight; null until it tells them. */
+  protected readonly formSteps = computed(() => {
+    const type = this.selectedType();
+    return type ? (this.stepsByType()[type] ?? null) : null;
+  });
+
+  protected recordSteps(type: TheoryItemType, steps: FormSteps): void {
+    this.stepsByType.update(all => ({ ...all, [type]: steps }));
+  }
+
+  protected nextStep(): void {
+    this.form()?.nextStep();
+  }
+
+  protected previousStep(): void {
+    this.form()?.previousStep();
+  }
 
   /** Where a problem with the question is shown; it takes the focus so it is never missed. */
   private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
@@ -261,13 +363,24 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     () => !this.isLoading() && !this.loadFailed() && !this.dialogOpen(),
   );
 
+  /** At least one question was created since the editor was opened: its exit says "Listo". */
+  readonly savedInSession = signal(false);
+
+  /** The question created last in this session, which the bank marks when the professor leaves. */
+  readonly lastCreatedId = signal<number | null>(null);
+
   ngOnInit(): void {
+    this.savedInSession.set(false);
+    this.lastCreatedId.set(null);
     const id = this.itemId();
     const from = Number(this.from());
     if (id) {
       this.loadItem(Number(id));
     } else if (from) {
       this.loadSource(from);
+    } else {
+      // A new question starts as the last type created, so the form is there from the start.
+      this.openType(startingType());
     }
   }
 
@@ -288,6 +401,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       error: () => {
         // The panel opens blank, so the way out is said in a toast, not in a callout it would hide.
         this.toast.error(this.i18n.t('theoryBankUi.editor.copyFailed'));
+        this.openType(startingType());
         this.isLoading.set(false);
       },
     });
@@ -320,15 +434,24 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   // --- Save / Submit ---
 
-  /** Saves the question of the type being written and goes back to the bank. */
+  /**
+   * Saves the question of the type being written. An edit goes back to the bank; a new one
+   * stays on the page with a blank form to write the next, until the professor says "Listo".
+   */
   saveQuestion(): void {
+    // The button is disabled while saving; the shortcut is not, so it asks here.
+    if (this.isSaving()) return;
     this.fieldErrors.set({});
     this.generalError.set(null);
+    this.localProblemShown.set(false);
 
     const form = this.form();
     if (!form || this.isDeleting() || this.courseLoading()) return;
+    // A question in steps is saved from its last step only, as its buttons are.
+    if (!form.onLastStep()) return;
     const validationError = form.validationError();
     if (validationError) {
+      this.localProblemShown.set(true);
       this.showError(validationError);
       return;
     }
@@ -389,18 +512,71 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       this.bankService.createItem(request, cohortId).subscribe({
         next: response => {
           this.isSaving.set(false);
+          rememberType(dto.type);
           this.categoryService.reload();
           this.toast.success(this.i18n.t('theoryBankUi.created'));
-          // Saved: the professor leaves with nothing to lose, so the guard does not ask.
-          void this.leave.runUnguarded(() =>
-            this.router.navigate(this.bankLink(), {
-              queryParams: { created: response.itemId },
-            }),
-          );
+          this.savedInSession.set(true);
+          this.lastCreatedId.set(response.itemId);
+          this.startNext();
         },
         error: err => this.showSaveError(err),
       });
     }
+  }
+
+  /** "Listo": back to the bank, marking the last question created (the guard asks about unsaved edits). */
+  done(): void {
+    // A late answer of the running save would find the page gone: wait for it.
+    if (this.isSaving()) return;
+    void this.router.navigate(this.bankLink(), {
+      queryParams: { created: this.lastCreatedId() },
+    });
+  }
+
+  /**
+   * Ctrl/Cmd + Enter saves, as the button of the footer does, while the panel is in sight.
+   * @param event the key pressed anywhere on the page
+   */
+  onShortcut(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat) return;
+    if (event.defaultPrevented || event.isComposing || !this.workspaceOpen()) return;
+    // Enter inside an open menu, listbox or dialog belongs to it, not to the editor.
+    const popup = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
+    if (event.target instanceof Element && event.target.closest(popup)) return;
+    event.preventDefault();
+    // Before the last step of a question in steps, the shortcut goes on as "Next" does.
+    const form = this.form();
+    if (form && !form.onLastStep()) {
+      form.nextStep();
+      return;
+    }
+    this.saveQuestion();
+  }
+
+  /**
+   * After a new question was saved to write another: a blank form of the same type, the same
+   * categories, no leftover error, and the focus on the first field. The forms of the other types
+   * keep their drafts. The saved form is the new starting point, so the guard has nothing to ask
+   * about it.
+   */
+  private startNext(): void {
+    this.sourceItem.set(null);
+    this.fieldErrors.set({});
+    this.generalError.set(null);
+    this.resetCategories(this.selectedCategoryIds());
+    const type = this.selectedType();
+    if (type) {
+      this.formsGeneration.update(all => ({ ...all, [type]: (all[type] ?? 0) + 1 }));
+    }
+    afterNextRender(
+      () =>
+        this.slots()
+          .map(slot => slot.nativeElement)
+          .find(slot => !slot.hidden)
+          ?.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -493,6 +669,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         const parsed = parseBackendError(this.i18n, err);
         // ERR-060: the drawer's own copy explains what to check, never the server wording.
         const reason =
+          (isCategoryReadOnly(err) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
           parsed.fieldErrors['category_ids'] ??
           parsed.generalError ??
           this.i18n.t('theoryBankUi.categories.assignFailedDetail');
@@ -552,6 +729,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** The panel's close button, Esc, its backdrop or "Cancelar": back to the bank (the guard asks first). */
   close(): void {
+    if (this.isSaving()) return;
+    // After "Guardar y crear otra", leaving by any way still marks the last question created.
+    if (this.savedInSession()) {
+      this.done();
+      return;
+    }
     void this.router.navigate(this.bankLink());
   }
 

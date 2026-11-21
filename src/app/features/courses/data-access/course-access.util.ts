@@ -36,3 +36,10 @@ export function recordCourseAccess(cohortId: string): void {
     // Ignore storage quota or access errors gracefully.
   }
 }
+
+/** Id of the cohort accessed last, or `undefined` when none was. */
+export function lastAccessedCourseId(
+  timestamps: Record<string, number> = getCourseAccessTimestamps(),
+): string | undefined {
+  return Object.keys(timestamps).sort((a, b) => timestamps[b] - timestamps[a])[0];
+}

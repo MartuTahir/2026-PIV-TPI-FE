@@ -39,6 +39,12 @@
   font-weight: 600;
 }
 
+.variant-reason {
+  margin: var(--space-1, 0.25rem) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .variant-actions {
   display: flex;
   flex-wrap: wrap;

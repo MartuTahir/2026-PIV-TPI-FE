@@ -111,6 +111,18 @@ describe('WhitelistRequestDrawerComponent', () => {
     expect(submitted).toEqual([]);
   });
 
+  it('makes the send button the primary action, with the ghost cancel on its left', async () => {
+    await setup();
+
+    const cancel = host.querySelector<HTMLButtonElement>('.request-actions button[type="button"]');
+    const send = host.querySelector<HTMLButtonElement>('.request-actions button[type="submit"]');
+
+    expect(send?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(send?.classList.contains('tpi-btn-secondary')).toBe(false);
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.compareDocumentPosition(send!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('shows the failure the host reports and disables the send button while saving', async () => {
     await setup();
     fixture.componentRef.setInput('errorMessage', 'Ese correo ya está registrado.');

@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   DraftApproval,
@@ -193,7 +192,7 @@ export class QuestionGeneratorService {
       payload,
       {
         headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       },
     );
   }
@@ -207,7 +206,7 @@ export class QuestionGeneratorService {
    */
   fetchRequest(cohortId: string, requestId: string): Observable<GenerationRequest> {
     return this.httpService.get<GenerationRequest>(generationRequestPath(cohortId, requestId), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -219,7 +218,7 @@ export class QuestionGeneratorService {
    */
   fetchDraft(cohortId: string, requestId: string): Observable<DraftView> {
     return this.httpService.get<DraftView>(draftPath(cohortId, requestId), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -242,9 +241,14 @@ export class QuestionGeneratorService {
         return undefined;
       }
       const wanted = version();
+      // The draft review shows a failed read in its own error state.
       return wanted === undefined
-        ? draftPath(cohort, request)
-        : { url: draftPath(cohort, request), params: { version: wanted } };
+        ? { url: draftPath(cohort, request), context: skipErrorToast() }
+        : {
+            url: draftPath(cohort, request),
+            params: { version: wanted },
+            context: skipErrorToast(),
+          };
     });
   }
 
@@ -263,9 +267,11 @@ export class QuestionGeneratorService {
     questionId: string,
     edit: DraftQuestionEdit,
   ): Observable<DraftQuestion> {
+    // The draft review says a failed action itself (actionError).
     return this.httpService.patch<DraftQuestion, DraftQuestionEdit>(
       draftQuestionPath(cohortId, requestId, questionId),
       edit,
+      { context: skipErrorToast() },
     );
   }
 
@@ -307,6 +313,7 @@ export class QuestionGeneratorService {
     return this.httpService.post<DraftQuestion, Record<string, never>>(
       `${draftQuestionPath(cohortId, requestId, questionId)}/regeneration`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -340,6 +347,7 @@ export class QuestionGeneratorService {
     return this.httpService.post<DraftView, Record<string, never>>(
       `${draftPath(cohortId, requestId)}/versions`,
       {},
+      { context: skipErrorToast() },
     );
   }
 }

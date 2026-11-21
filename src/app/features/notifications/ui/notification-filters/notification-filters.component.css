@@ -113,6 +113,41 @@
   min-width: 0;
 }
 
+/*
+ * Narrow screens: six tabs do not fit next to the search. The search, the tabs, the dates and
+ * "No leídas" get a row each, and the tabs keep one line and scroll sideways like in the bell.
+ */
+@media (width <= 64rem) {
+  .filters:not(.filters-compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters:not(.filters-compact) .filters-search,
+  .filters:not(.filters-compact) .filters-tabs,
+  .filters:not(.filters-compact) .filters-dates,
+  .filters:not(.filters-compact) .filters-unread {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .filters:not(.filters-compact) .filters-tabs {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .filters:not(.filters-compact) .filters-tab {
+    flex: 1 0 auto;
+    width: auto;
+    padding-inline: 0.6rem;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .filters:not(.filters-compact) .filters-unread {
+    justify-self: start;
+  }
+}
+
 .filters-error {
   grid-column: 1 / -1;
   margin: 0;

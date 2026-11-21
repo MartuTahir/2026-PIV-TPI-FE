@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -14,6 +14,7 @@ import { courseMarketContextDouble } from '../../../../testing/course-market-con
 import { ChestManageService, ChestPageQuery } from '../../data-access/chest-manage.service';
 import { ChestPageResponse } from '../../data-access/chest.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestsManagePageComponent } from './chests-manage-page.component';
 
 const MOCK_PAGE: ChestPageResponse = {
@@ -117,6 +118,17 @@ describe('ChestsManagePageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  it('handles card menu navigation in the page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const card = fixture.debugElement.query(By.directive(ChestManageCardComponent))
+      .componentInstance as ChestManageCardComponent;
+    card.pick({ id: 'viewDetail', label: 'View' });
+    card.pick({ id: 'edit', label: 'Edit' });
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenNthCalledWith(1, ['/courses', 'C1', 'market', 'chests', 1]);
+    expect(navigate).toHaveBeenNthCalledWith(2, ['/courses', 'C1', 'market', 'chests', 1, 'edit']);
+  });
+
   it('renders the chests cards by default', () => {
     expect(host().textContent).toContain('Cofre Novato');
     expect(host().textContent).toContain('Cofre Maestro');
@@ -126,15 +138,39 @@ describe('ChestsManagePageComponent', () => {
   it('keeps every server result and pagination available next to the server search', () => {
     mockChestsResource.value.set({
       ...MOCK_PAGE,
-      page: { size: 6, totalElements: 8, totalPages: 2, number: 0 },
+      page: { size: 12, totalElements: 13, totalPages: 2, number: 0 },
     });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Cofre Novato');
     expect(host().textContent).toContain('Cofre Maestro');
-    expect(host().textContent).toContain('8 cofres');
+    expect(host().textContent).toContain('13 cofres');
     expect(host().querySelector('generic-search-field')).toBeTruthy();
     expect(host().querySelector('generic-pagination')).toBeTruthy();
+  });
+
+  it('asks for the size picked in each view, from the first page', () => {
+    interface Paging {
+      pageSizeOptions(): number[];
+      pageSize(): number;
+      setPageSize(size: number): void;
+      onViewModeChange(mode: 'cards' | 'list'): void;
+    }
+    const page = fixture.componentInstance;
+    const paging = page as unknown as Paging;
+    expect(paging.pageSizeOptions()).toEqual([12, 24, 48]);
+    expect(paging.pageSize()).toBe(12);
+    page.page.set(2);
+
+    paging.setPageSize(24);
+    expect(paging.pageSize()).toBe(24);
+    expect(page.page()).toBe(0);
+
+    paging.onViewModeChange('list');
+    expect(paging.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(paging.pageSize()).toBe(10);
+    paging.setPageSize(20);
+    expect(paging.pageSize()).toBe(20);
   });
 
   it('shows empty state when no chests match filter', () => {
@@ -246,8 +282,11 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     Array.from(cardOf(name).querySelectorAll<HTMLButtonElement>('button')).find(
       b => b.textContent?.trim() === label,
     );
+  /** The command buttons of the cards; the icon-only "more" trigger (seeing, editing) is left out. */
   const commandButtons = (): HTMLButtonElement[] =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('.chests-grid button'));
+    Array.from(host().querySelectorAll<HTMLButtonElement>('.chests-grid button')).filter(
+      b => !!b.textContent?.trim(),
+    );
   const conflict = (status: number, slug: string, code: string): HttpErrorResponse =>
     new HttpErrorResponse({
       status,
@@ -262,12 +301,15 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
 
     page().confirmPublish();
     fixture.detectChanges();
+    expect(page().celebration.active().has(2)).toBe(false);
     expect(calls).toEqual(['publish C1 2']);
     expect(page().publishModalOpen()).toBe(false);
 
     reply.next({});
     reply.complete();
     fixture.detectChanges();
+    expect(page().celebration.active().has(2)).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-celebrate]')).not.toBeNull();
     expect(toast.success).toHaveBeenCalledWith('Publicaste «Cofre Maestro».');
     expect(resource.reload).toHaveBeenCalled();
   });
@@ -282,7 +324,11 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
   });
 
   it('asks before discarding a draft and calls DELETE', () => {
-    button('Cofre Maestro', 'Descartar borrador')?.click();
+    const cards = fixture.debugElement.queryAll(By.directive(ChestManageCardComponent));
+    const draftCard = cards
+      .map(d => d.componentInstance as ChestManageCardComponent)
+      .find(c => c.chest().name === 'Cofre Maestro')!;
+    draftCard.pick({ id: 'discardDraft', label: 'Descartar borrador', danger: true });
     fixture.detectChanges();
     expect(page().discardModalOpen()).toBe(true);
 
@@ -293,9 +339,18 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     expect(toast.success).toHaveBeenCalledWith('Descartaste el borrador «Cofre Maestro».');
   });
 
-  it('deactivates and reactivates without a dialog (CA2), reactivating through publish', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
-    expect(page().publishModalOpen() || page().discardModalOpen()).toBe(false);
+  it('asks for destructive confirmation before deactivating, and reactivates through publish (P7)', () => {
+    const cards = fixture.debugElement.queryAll(By.directive(ChestManageCardComponent));
+    const publishedCard = cards
+      .map(d => d.componentInstance as ChestManageCardComponent)
+      .find(c => c.chest().name === 'Cofre Novato')!;
+    publishedCard.pick({ id: 'deactivate', label: 'Desactivar', danger: true });
+    fixture.detectChanges();
+    expect(page().deactivateModalOpen()).toBe(true);
+    expect(calls).toEqual([]);
+
+    page().confirmDeactivate();
+    expect(page().deactivateModalOpen()).toBe(false);
     expect(calls).toEqual(['deactivate C1 1']);
     reply.next({});
     reply.complete();
@@ -307,24 +362,27 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     fixture.detectChanges();
     button('Cofre Dormido', 'Reactivar')?.click();
     expect(calls).toEqual(['deactivate C1 1', 'publish C1 3']);
+    expect(page().celebration.active().has(3)).toBe(false);
+    reply.next({});
+    reply.complete();
+    expect(page().celebration.active().has(3)).toBe(true);
   });
 
   it('disables every command of the list while one runs and shows its busy text', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
+    button('Cofre Dormido', 'Reactivar')?.click();
     fixture.detectChanges();
 
-    expect(button('Cofre Novato', 'Desactivando…')).toBeTruthy();
+    expect(button('Cofre Dormido', 'Reactivando…')).toBeTruthy();
     expect(commandButtons().every(b => b.disabled)).toBe(true);
     expect(button('Cofre Maestro', 'Publicar')).toBeTruthy();
 
-    button('Cofre Dormido', 'Reactivar')?.click();
     page().reactivate(DEACTIVATED_CHEST);
-    expect(calls).toEqual(['deactivate C1 1']);
+    expect(calls).toEqual(['publish C1 3']);
 
     reply.error(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
     expect(commandButtons().every(b => !b.disabled)).toBe(true);
-    expect(button('Cofre Novato', 'Desactivar')).toBeTruthy();
+    expect(button('Cofre Dormido', 'Reactivar')).toBeTruthy();
   });
 
   it('sends one request when Publicar is confirmed twice', () => {
@@ -359,7 +417,8 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
   });
 
   it('keeps the list as it is on a server failure', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
+    page().openDeactivateModal(MOCK_PAGE.content[0]);
+    page().confirmDeactivate();
     reply.error(new HttpErrorResponse({ status: 503 }));
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo desactivar el cofre. Probá de nuevo en unos segundos.',
@@ -392,6 +451,13 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     });
     fixture.detectChanges();
     expect(page().page()).toBe(0);
+  });
+
+  it('points createLink to /chests/new (#14152)', () => {
+    expect(page().createLink()).toEqual(['/courses', 'C1', 'market', 'chests', 'new']);
+    const createBtn = host().querySelector('a[genericButton][variant="primary"]');
+    expect(createBtn).not.toBeNull();
+    expect(createBtn?.textContent).toContain('Nuevo cofre');
   });
 });
 

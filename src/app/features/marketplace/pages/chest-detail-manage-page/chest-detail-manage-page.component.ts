@@ -24,6 +24,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableSeparator,
+  ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -39,17 +40,22 @@ import {
   ChestRarity,
   ChestStatus,
   formatProbability,
+  isCoinsPrize,
+  isXpPrize,
 } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { chestWarningText } from '../../data-access/chest-warning.text';
+import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 
 /** Below this width the prizes table hides its secondary columns (type and store price). */
 const NARROW_QUERY = '(width <= 640px)';
@@ -88,6 +94,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     TPipe,
+    ItemArtComponent,
   ],
   templateUrl: './chest-detail-manage-page.component.html',
   styleUrl: './chest-detail-manage-page.component.css',
@@ -110,6 +117,7 @@ export class ChestDetailManagePageComponent {
   readonly deactivateModalOpen = signal(false);
   readonly deleteModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  readonly actionKind = signal<'publish' | 'deactivate' | 'discard' | null>(null);
 
   // Context & permissions
   readonly closed = this.contextService.courseClosed(() => this.courseId());
@@ -145,7 +153,9 @@ export class ChestDetailManagePageComponent {
   /** Warnings in the professor's own words, naming the prize that causes each one. */
   protected readonly warningTexts = computed(() => {
     const chest = this.chest();
-    return chest ? chest.warnings.map(w => chestWarningText(w, chest.prizes, this.i18n)) : [];
+    if (!chest) return [];
+    const prizes = chest.prizes.map(prize => ({ ...prize, name: this.prizeLabel(prize) }));
+    return chestWarningTexts(chest.warnings, prizes, this.i18n);
   });
 
   protected readonly pageTitle = computed(
@@ -244,9 +254,13 @@ export class ChestDetailManagePageComponent {
       ...group.prizes.map(prize => ({
         id: `prize-${prize.prizeId}`,
         prizeId: prize.prizeId,
-        name: prize.name,
-        type: this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
-        value: formatCoinAmount(this.i18n, prize.itemValue),
+        name: this.prizeLabel(prize),
+        type: this.prizeTypeText(prize),
+        value:
+          prize.itemValue == null
+            ? this.i18n.t('marketplace.chests.manage.noCoinValue')
+            : formatCoinAmount(this.i18n, prize.itemValue),
+        hasCoinValue: prize.itemValue != null,
         probability: this.probabilityText(prize.probability),
       })),
     ]),
@@ -276,6 +290,10 @@ export class ChestDetailManagePageComponent {
 
   protected readonly isSeparatorRow = (row: GenericTableRow): boolean => row['group'] != null;
 
+  protected isRunning(action: 'publish' | 'deactivate' | 'discard'): boolean {
+    return this.actionInFlight() && this.actionKind() === action;
+  }
+
   /** Phones hide the secondary columns instead of scrolling the table sideways. */
   protected readonly narrow = signal(false);
 
@@ -297,6 +315,28 @@ export class ChestDetailManagePageComponent {
     return this.prizesById().get(row['prizeId'] as number);
   }
 
+  /** Sprite of a prize: a coin for a coins prize, its item type's otherwise. */
+  protected prizeKind(prize: ChestPrizeResponse): ItemKind {
+    return chestPrizeKind(prize);
+  }
+
+  /** Shape and colour the prize's offer stored, or the derived shape while the backend omits it. */
+  protected prizeIcon(prize: ChestPrizeResponse): ItemIcon {
+    return itemIconOf(prize.itemType, prize, prize);
+  }
+
+  /** Name of a prize in the active language; a coins or XP prize is named by its amount. */
+  protected prizeLabel(prize: ChestPrizeResponse): string {
+    return chestPrizeLabel(prize, prize.name, this.i18n);
+  }
+
+  /** Type column: "Monedas", "XP" or the item type. */
+  private prizeTypeText(prize: ChestPrizeResponse): string {
+    if (isCoinsPrize(prize)) return this.i18n.t('marketplace.chests.coinsPrize.type');
+    if (isXpPrize(prize)) return this.i18n.t('marketplace.chests.xpPrize.type');
+    return this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`);
+  }
+
   /** "Peso 25 · 25 % del sorteo", or that a rarity with weight 0 never comes out. */
   protected groupShareText(group: ChestPrizeGroup<ChestPrizeResponse>): string {
     return group.drawable
@@ -311,6 +351,8 @@ export class ChestDetailManagePageComponent {
     return chestRarityTone(rarity);
   }
 
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
+
   protected probabilityText(probability: number): string {
     return formatProbability(probability, this.i18n.locale());
   }
@@ -321,9 +363,11 @@ export class ChestDetailManagePageComponent {
 
   onPublish(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.chestService.publish(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.publishModalOpen.set(false);
         this.toast.show(
           'success',
@@ -333,6 +377,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -340,9 +385,11 @@ export class ChestDetailManagePageComponent {
 
   onDeactivate(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('deactivate');
     this.chestService.deactivate(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deactivateModalOpen.set(false);
         this.toast.show(
           'success',
@@ -352,6 +399,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -359,15 +407,18 @@ export class ChestDetailManagePageComponent {
 
   onDelete(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.chestService.delete(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deleteModalOpen.set(false);
         this.toast.show('success', this.i18n.t('marketplace.chests.manage.detail.deletedSuccess'));
         void this.router.navigate(this.link(this.courseId(), 'chests'));
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });

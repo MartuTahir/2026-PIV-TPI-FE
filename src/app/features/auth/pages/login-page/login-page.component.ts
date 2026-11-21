@@ -38,6 +38,7 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 const REASON_KEYS: Record<string, string> = {
   'session-superseded': 'auth.login.reasons.sessionSuperseded',
   'session-closed': 'auth.login.reasons.sessionClosed',
+  'account-suspended': 'auth.login.reasons.accountSuspended',
   'not-authenticated': 'auth.login.reasons.notAuthenticated',
   'password-changed': 'auth.login.reasons.passwordChanged',
   onboarded: 'auth.login.reasons.onboarded',
@@ -186,6 +187,9 @@ export class LoginPageComponent {
           switch (error.slug) {
             case 'invalid-credentials':
               this.errorKey.set('auth.login.errors.invalidCredentials');
+              break;
+            case 'account-suspended':
+              this.errorKey.set('auth.login.errors.accountSuspended');
               break;
             case 'too-many-attempts':
               this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);

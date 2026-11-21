@@ -1,16 +1,15 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, ResourceRef, inject } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, inject } from '@angular/core';
 
-import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { SpringPagedModel } from '../../../core/pagination/pagination';
 
-import { CATALOG_MAX_PAGE_SIZE, loadAllCatalogPages, withQuery } from './catalog-paging';
+import { withQuery } from './catalog-paging';
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
-/** Orders the storefront listing accepts; without one the server keeps its own order. */
-export type StorefrontSort = 'price_asc' | 'price_desc' | 'name';
+/** Orders the storefront listing accepts; `featured` (most purchased first) is also the server default. */
+export type StorefrontSort = 'featured' | 'recent' | 'price_asc' | 'price_desc' | 'name';
 
 /** One page of the storefront, as the server answers it. */
 export type StorefrontPage = SpringPagedModel<MarketplaceOffer>;
@@ -79,24 +78,6 @@ export class MarketplaceService {
             context: new HttpContext().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;
-    });
-  }
-
-  /**
-   * Every published offer of a course, all pages walked. For the screens that need the whole
-   * list (look an offer up by id, count what a balance reaches), not the storefront. Quiet on
-   * failure: its readers absorb it (a dash on each course card, the neutral icon in the purchases).
-   */
-  allOffers(courseId: () => string | undefined): ResourceRef<MarketplaceOffer[] | undefined> {
-    return rxResource({
-      params: courseId,
-      stream: ({ params: id }) =>
-        loadAllCatalogPages(page =>
-          this.httpService.get<StorefrontPage>(
-            this.catalogUrl(id, { page, size: CATALOG_MAX_PAGE_SIZE }),
-            { context: skipErrorToast() },
-          ),
-        ),
     });
   }
 }

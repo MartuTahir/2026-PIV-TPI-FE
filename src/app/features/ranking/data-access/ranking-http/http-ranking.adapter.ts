@@ -136,17 +136,23 @@ export class HttpRankingAdapter extends RankingDataPort {
           const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
           return forkJoin([
             this.students(courseCohortId),
-            this.profiles(ids),
+            this.profiles(ids, courseCohortId),
             this.fileNumbers(courseCohortId),
           ]).pipe(
-            map(([students, profiles, fileNumbers]): StaffRankingView => ({
-              ...(toRankingView(
-                view,
-                this.self(),
-                merge(students.people, profiles, fileNumbers),
-              ) as StaffRankingView),
-              groupMembers: students.groups,
-            })),
+            map(([students, profiles, fileNumbers]): StaffRankingView => {
+              const identities = merge(students.people, profiles, fileNumbers.byId);
+              return {
+                ...(toRankingView(view, this.self(), identities) as StaffRankingView),
+                groupMembers: students.groups,
+                // A failed read only matters when some row ended up without its name or file number.
+                identityIncomplete:
+                  (students.failed || fileNumbers.failed) &&
+                  ids.some(id => {
+                    const identity = identities.get(id);
+                    return !identity?.name || !identity.fileNumber;
+                  }),
+              };
+            }),
           );
         }),
         catchError((error: unknown) =>
@@ -181,6 +187,7 @@ export class HttpRankingAdapter extends RankingDataPort {
   private students(courseCohortId: string): Observable<{
     people: ReadonlyMap<string, StudentIdentity>;
     groups: RankingGroupMembers[];
+    failed: boolean;
   }> {
     return this.studentsPage(courseCohortId, 0).pipe(
       // Every page of the cohort, so no row of a big course is left without its name.
@@ -203,10 +210,14 @@ export class HttpRankingAdapter extends RankingDataPort {
             groups.set(g.id, group);
           }
         }
-        return { people, groups: [...groups.values()] };
+        return { people, groups: [...groups.values()], failed: false };
       }),
       catchError(() =>
-        of({ people: new Map<string, StudentIdentity>(), groups: [] as RankingGroupMembers[] }),
+        of({
+          people: new Map<string, StudentIdentity>(),
+          groups: [] as RankingGroupMembers[],
+          failed: true,
+        }),
       ),
     );
   }
@@ -214,9 +225,11 @@ export class HttpRankingAdapter extends RankingDataPort {
   /**
    * File number of each enrolled student, by student id, from the cohort enrolments of Courses
    * (`GET /course/course-cohorts/{id}/enrollments`): the legajo declared when enrolling, keyed by
-   * the same `studentId` the ranking sends. Every page is read; on failure the map is empty.
+   * the same `studentId` the ranking sends. Every page is read; on failure the map is empty and `failed` says so.
    */
-  private fileNumbers(courseCohortId: string): Observable<ReadonlyMap<string, string>> {
+  private fileNumbers(
+    courseCohortId: string,
+  ): Observable<{ byId: ReadonlyMap<string, string>; failed: boolean }> {
     const page = (n: number): Observable<EnrollmentPageResponse> =>
       this.http.get<EnrollmentPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/enrollments?page=${n}&size=${PARTICIPANTS_PAGE_SIZE}`,
@@ -234,9 +247,9 @@ export class HttpRankingAdapter extends RankingDataPort {
         for (const e of pages.flatMap(p => p?.content ?? [])) {
           if (e.studentId && e.studentNumber?.trim()) byId.set(e.studentId, e.studentNumber.trim());
         }
-        return byId;
+        return { byId, failed: false };
       }),
-      catchError(() => of(new Map<string, string>())),
+      catchError(() => of({ byId: new Map<string, string>(), failed: true })),
     );
   }
 
@@ -263,11 +276,16 @@ export class HttpRankingAdapter extends RankingDataPort {
    * reads): photo, and the file number and names when Courses did not bring them. A profile that
    * fails is skipped, so one missing user never hides the table.
    */
-  private profiles(ids: string[]): Observable<ReadonlyMap<string, PublicProfile>> {
+  private profiles(
+    ids: string[],
+    cohortId: string,
+  ): Observable<ReadonlyMap<string, PublicProfile>> {
     if (ids.length === 0) return of(new Map<string, PublicProfile>());
     return forkJoin(
       ids.map(id =>
-        this.http.get<PublicProfile>(API.profile(id), quiet()).pipe(catchError(() => of(null))),
+        this.http
+          .get<PublicProfile>(this.profileUrl(id, cohortId), quiet())
+          .pipe(catchError(() => of(null))),
       ),
     ).pipe(
       map(list => {
@@ -317,6 +335,20 @@ export class HttpRankingAdapter extends RankingDataPort {
         ),
         catchError(() => of(null)),
       );
+  }
+
+  /**
+   * A professor may not read the general profile (403): the cohort endpoint answers for the
+   * students of a cohort they teach. Every other staff role keeps the general profile.
+   */
+  private profileUrl(id: string, cohortId: string): string {
+    return this.isProfessor() ? API.profileInCohort(id, cohortId) : API.profile(id);
+  }
+
+  /** The session stores a professor with the legacy role `teacher`. */
+  private isProfessor(): boolean {
+    const role = this.auth.currentUser()?.role?.toLowerCase();
+    return role === 'teacher' || role === 'professor';
   }
 
   /** The own row shows the session's name and the "My character" avatar. */

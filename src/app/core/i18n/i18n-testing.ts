@@ -17,8 +17,10 @@ registerLocaleData(localePt, 'pt-BR');
 /** In-memory `I18nPort` for specs: returns dictionary values or the key. */
 export class FakeI18nPort extends I18nPort {
   private readonly current = signal<LangCode>('es');
+  private readonly currentDefault = signal<LangCode>('es');
 
   readonly lang = this.current.asReadonly();
+  readonly defaultLang = this.currentDefault.asReadonly();
   readonly availableLangs: readonly LangCode[] = SUPPORTED_LANGS;
 
   private readonly dictionary: Record<string, string>;
@@ -30,6 +32,11 @@ export class FakeI18nPort extends I18nPort {
 
   setLang(lang: LangCode): Promise<void> {
     this.current.set(lang);
+    return Promise.resolve();
+  }
+
+  setDefaultLang(lang: LangCode): Promise<void> {
+    this.currentDefault.set(lang);
     return Promise.resolve();
   }
 
@@ -112,6 +119,20 @@ export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
 export function provideSpanishI18n(extra: Record<string, string> = {}): Provider {
   return { provide: I18nPort, useValue: spanishI18n(extra) };
+}
+
+/**
+ * `FakeI18nPort` that serves the real Spanish or English dictionary by its live `lang()`, so a spec
+ * can switch the language on a mounted page. Starts in Spanish.
+ */
+export function switchableI18n(): FakeI18nPort {
+  const spanish = spanishI18n();
+  const english = englishI18n();
+  return new (class extends FakeI18nPort {
+    override t(key: string, params?: I18nParams): string {
+      return (this.lang() === 'en' ? english : spanish).t(key, params);
+    }
+  })();
 }
 
 /** The English dictionary flattened once, like the Spanish one. */

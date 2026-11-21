@@ -388,6 +388,21 @@ describe('SokobanGameStore', () => {
       expect(store.busy()).toBe(false);
     });
 
+    it('leaves a visible notice that the game was synced, and clears it on the next move', () => {
+      openGate();
+      api.attemptGate.mockReturnValue(throwError(() => problem('gate-position-mismatch', 409)));
+      api.start.mockReturnValue(of(attempt({ player: { row: 1, col: 1 } })));
+
+      store.submitGate('code');
+
+      expect(store.syncNoticeKey()).toBe('sokoban.log.mismatch');
+
+      api.move.mockReturnValue(of(attempt({ player: { row: 1, col: 2 } })));
+      store.move('right');
+
+      expect(store.syncNoticeKey()).toBeNull();
+    });
+
     it('explains a snippet the server refused and keeps the popup open', () => {
       openGate();
       api.attemptGate.mockReturnValue(throwError(() => problem('invalid-gate-attempt', 400)));

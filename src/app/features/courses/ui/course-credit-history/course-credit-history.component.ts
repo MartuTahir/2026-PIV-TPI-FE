@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import {
@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { creditLabelKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -22,15 +23,20 @@ import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-a
 import {
   canRetryCourseCredits,
   courseCreditDomain,
-  courseCreditUsd,
 } from '../../data-access/course-ai-credit-context';
 import type { ProfessorCreditMovement } from '../../data-access/course-ai-credit.models';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.courses.creditHistory';
 
 @Component({
   selector: 'app-course-credit-history',
   imports: [
-    DatePipe,
     NgTemplateOutlet,
+    LocalDateTimePipe,
     TPipe,
     GenericBadge,
     GenericButton,
@@ -56,16 +62,19 @@ export class CourseCreditHistoryComponent {
   readonly view = input<CreditHistoryView>('MOVEMENTS');
   readonly more = output<void>();
   readonly retry = output<void>();
-  readonly mode = signal<ViewMode>('list');
+  readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly i18n = inject(I18nPort);
   readonly labelKey = creditLabelKey;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   readonly reservationKeys = ['original', 'currentHeld', 'releasedAmount'] as const;
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode(VIEW_KEY, mode);
+  }
+
   domain(value: string | null): string {
     return courseCreditDomain(value, this.i18n);
-  }
-  usd(value: string | null | undefined): string {
-    return courseCreditUsd(value ?? null, this.i18n);
   }
 }

@@ -51,6 +51,9 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
       }
       @if (s.phase !== 'sending' && s.phase !== 'tracking') {
         <div class="actions">
+          <generic-button variant="ghost" size="sm" (click)="dismiss.emit()">
+            {{ 'marketplace.goals.student.contribute.status.dismiss' | t }}
+          </generic-button>
           @if (s.phase === 'failed' && s.retryable) {
             <generic-button variant="secondary" size="sm" (click)="retry.emit()">
               {{ 'marketplace.goals.student.contribute.status.retry' | t }}
@@ -61,9 +64,6 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
               {{ 'marketplace.goals.student.contribute.status.refresh' | t }}
             </generic-button>
           }
-          <generic-button variant="ghost" size="sm" (click)="dismiss.emit()">
-            {{ 'marketplace.goals.student.contribute.status.dismiss' | t }}
-          </generic-button>
         </div>
       }
     </generic-callout>

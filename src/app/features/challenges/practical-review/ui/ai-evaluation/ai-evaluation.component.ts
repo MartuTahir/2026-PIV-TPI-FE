@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { AiEvaluation, AiEvaluationDimension } from '../../data-access/ai-evaluation.models';
@@ -17,6 +16,15 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
   'progression',
 ]);
 
+/** Reasons the dictionary names; any other is said without one. */
+const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set([
+  'NO_CHAT',
+  'NO_USABLE_TUTOR_RESPONSE',
+  'AI_NOT_ALLOWED',
+  'EVALUATION_FAILED',
+  'EVALUATION_TIMED_OUT',
+]);
+
 /** Displays published criterion explanations without reconstructing the evaluator's reasoning. */
 @Component({
   selector: 'app-ai-evaluation',
@@ -26,12 +34,29 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiEvaluationComponent {
-  private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly evaluation = input.required<AiEvaluation>();
-  readonly evaluatedAt = computed(() => {
-    const date = new Date(this.evaluation().evaluatedAt);
-    return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
+
+  /**
+   * What the evaluation holds: `done` when it has a score, `notEvaluated` when the attempt was left out
+   * (with the reason it gives), `pending` while it is still being evaluated. A backend that does not send
+   * the status has only evaluations that exist.
+   */
+  readonly state = computed<'done' | 'notEvaluated' | 'pending'>(() => {
+    const status = this.evaluation().status;
+    if (status === undefined || status === null || status === 'DONE') return 'done';
+    return status === 'NOT_EVALUATED' ? 'notEvaluated' : 'pending';
+  });
+
+  /** The sentence that says why there is no evaluation, in the language of the screen. */
+  readonly notEvaluatedText = computed(() => {
+    this.i18n.lang();
+    const reason = this.evaluation().notEvaluatedReason;
+    return reason && NOT_EVALUATED_REASONS.has(reason)
+      ? this.i18n.t('practicalReview.aiEvaluation.notEvaluated.withReason', {
+          reason: this.i18n.t(`practicalReview.aiEvaluation.notEvaluated.reasons.${reason}`),
+        })
+      : this.i18n.t('practicalReview.aiEvaluation.notEvaluated.generic');
   });
 
   /**
@@ -46,7 +71,7 @@ export class AiEvaluationComponent {
     return {
       kind: 'criteria',
       rows: evaluation.dimensions.map(dimension => this.rowOf(dimension)),
-      total: evaluation.score,
+      total: evaluation.score ?? 0,
       passingThreshold: null,
       thresholdInclusive: false,
       minimumsMet: null,
@@ -74,11 +99,14 @@ export class AiEvaluationComponent {
       testsTotal: null,
       failedCases: [],
       suites: [],
+      components: [],
       avgExecutionTimeMs: null,
       avgRamKb: null,
       timedOutCount: null,
       summaries: [],
       feedback: dimension.justification?.trim() ? dimension.justification : null,
+      scoringGuidance: null,
+      feedbackLanguage: null,
       findings: [],
       styleChecks: null,
     };
@@ -86,7 +114,13 @@ export class AiEvaluationComponent {
 
   private nameOf(dimension: AiEvaluationDimension): string {
     if (dimension.label.trim() !== '' && dimension.label !== dimension.key) return dimension.label;
-    return KNOWN_DIMENSIONS.has(dimension.key)
+    // Institutional labels are an opt-in: only an absent kind (old backends do not send the field)
+    // or exactly DEFAULT_INSTITUTIONAL may use them. Any other value (MODULAR_CUSTOM, a future
+    // kind, other casing, empty) has free keys, and one colliding with an institutional name
+    // must not borrow the institutional translation.
+    const kind = this.evaluation().rubricKind;
+    const institutional = kind == null || kind === 'DEFAULT_INSTITUTIONAL';
+    return institutional && KNOWN_DIMENSIONS.has(dimension.key)
       ? this.i18n.t(`practicalReview.aiEvaluation.dimensions.${dimension.key}`)
       : humanizeCriterionId(dimension.key);
   }

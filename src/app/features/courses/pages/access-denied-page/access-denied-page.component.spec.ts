@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccessDeniedPageComponent } from './access-denied-page.component';
@@ -34,13 +33,17 @@ describe('AccessDeniedPageComponent', () => {
     expect(root.textContent).toContain('No tenés permisos para acceder a este curso');
   });
 
-  it('navigates to the courses list when the action button is clicked', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
+  it('offers the way out as a real link to the courses list, not a navigation on click', () => {
+    const link = root.querySelector<HTMLAnchorElement>('.actions a');
 
-    const button = root.querySelector('generic-button');
-    button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(link?.getAttribute('href')).toBe('/courses');
+    expect(link?.textContent).toContain('Volver a mis cursos');
+  });
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/courses']);
+  it('draws the way out as the primary action, not the legacy cyan variant', () => {
+    const link = root.querySelector('.actions a');
+
+    expect(link?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(root.querySelector('.tpi-btn-cyan')).toBeNull();
   });
 });

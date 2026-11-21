@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -15,25 +16,29 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
+  GenericIcon,
   GenericMenuItem,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
+import { TOAST_DURATION_MS } from '../../../../../../core/services/toast.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
-import { MAX_TEST_CARDS, TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
   AvailableClassInfo,
   calculateEvenClassPoints,
   findAvailableClassesWithFreeMethods,
   nameFromClass,
 } from '../../data-access/cards/class-distribution';
+import { countCardErrors } from '../../data-access/cards/card-validation';
 import { filterCards } from '../../data-access/cards/filter-cards';
 import {
   TestCard,
@@ -42,8 +47,13 @@ import {
   TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
 import { ImportRow } from '../../data-access/import/parse-import';
+import {
+  SelectorKind,
+  selectorKindForLanguage,
+} from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { MAX_TESTS } from '../../data-access/totals/grading-totals';
 import {
   UndoEntry,
   captureSnapshot,
@@ -67,6 +77,12 @@ import { ValidationErrorsComponent } from '../../ui/validation-errors/validation
 
 let nextSectionId = 0;
 
+/** The undo notice closes by itself like the platform toasts, after the same time. */
+export const UNDO_NOTICE_DURATION_MS = TOAST_DURATION_MS;
+
+/** What can hold the countdown of the undo notice. */
+type UndoCountdownHolder = 'pointer' | 'focus';
+
 /** Card field whose Sandbox errors an edit of each patch key clears. */
 const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> = {
   name: 'name',
@@ -79,6 +95,9 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
 
 /** Card type the by-class and import flows create: a test of chosen methods of one class. */
 const METHODS_CARD_TYPE = 'methods';
+
+/** Card type ids the front names itself through i18n (`autoGrading.cardTypes.<id>`). */
+const KNOWN_CARD_TYPE_IDS: ReadonlySet<string> = new Set(['class', 'methods']);
 
 /**
  * Container of the "Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
@@ -97,8 +116,10 @@ const METHODS_CARD_TYPE = 'methods';
     ByClassDialogComponent,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericEmptyState,
+    GenericIcon,
     GenericText,
     GenericTitle,
     HelpHintComponent,
@@ -125,8 +146,43 @@ export class TestCardsSectionComponent {
 
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Language of the challenge, which decides how a card names its class and methods. */
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
+
+  /**
+   * Dialect of a card that selects outside a composition: the rule of the challenge language.
+   * A card that selects inside a component uses the dialect of that component's own test file.
+   */
+  readonly selectorKind = computed<SelectorKind>(() => {
+    const language = this.language();
+    return language === null ? 'java' : selectorKindForLanguage(language);
+  });
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
+
+  /** Dialect of each component test class, by class selector. */
+  private readonly selectorKindByClass = computed<ReadonlyMap<string, SelectorKind>>(() => {
+    const kinds = new Map<string, SelectorKind>();
+    for (const testClass of this.treeClasses()) {
+      if (testClass.selectorKind !== undefined) {
+        kinds.set(testClass.name, testClass.selectorKind);
+      }
+    }
+    return kinds;
+  });
+
+  /**
+   * Dialect the card validates with: the one of the component its class belongs to, so a mixed
+   * composition never parses a Vitest title as a Java name (nor the other way round).
+   * @param card card of the list
+   * @returns its selector dialect
+   */
+  selectorKindFor(card: TestCard): SelectorKind {
+    return this.selectorKindByClass().get(card.className) ?? this.selectorKind();
+  }
 
   readonly treeStatus = computed<TestTreeStatus>(() =>
     this.treeClasses().length > 0 ? 'tree' : 'manual',
@@ -139,18 +195,35 @@ export class TestCardsSectionComponent {
 
   readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
-  readonly typeLabels = computed(
-    () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
-  );
+  /**
+   * Name of each card type: the front names the known ids in the active language, with class or
+   * file wording like the rest of the section; an unknown id keeps the label of the backend.
+   */
+  readonly typeLabels = computed(() => {
+    this.i18n.lang();
+    // The language decides it, not the test tree: a Java class typed by hand is still a class.
+    const wording = this.selectorKind() === 'vitest' ? 'files' : 'classes';
+    return new Map(
+      this.cardTypes().map(cardType => [
+        cardType.id,
+        KNOWN_CARD_TYPE_IDS.has(cardType.id)
+          ? this.i18n.t(`autoGrading.cardTypes.${cardType.id}.${wording}`)
+          : cardType.label,
+      ]),
+    );
+  });
 
   readonly addItems = computed<GenericMenuItem[]>(() =>
-    this.cardTypes().map(cardType => ({ id: cardType.id, label: cardType.label })),
+    this.cardTypes().map(cardType => ({
+      id: cardType.id,
+      label: this.typeLabels().get(cardType.id) ?? cardType.label,
+    })),
   );
 
   /** Why a card cannot be added, or an empty string when it can. */
   readonly addDisabledReason = computed(() => {
     this.i18n.lang();
-    if (this.store.cards().length >= MAX_TEST_CARDS) {
+    if (this.store.cards().length >= MAX_TESTS) {
       return this.i18n.t('autoGrading.cards.addMaxReached');
     }
     return this.cardTypes().length === 0 ? this.i18n.t('autoGrading.cards.addNeedsProfile') : '';
@@ -207,6 +280,12 @@ export class TestCardsSectionComponent {
   /** How many tests the Sandbox flagged with at least one error. */
   readonly errorCardCount = computed(() => this.cardServerErrors().size);
 
+  /** How many tests fail the local validation of the form. */
+  readonly localErrorCount = computed(
+    () =>
+      Object.values(this.store.cardErrors()).filter(errors => countCardErrors(errors) > 0).length,
+  );
+
   /** Errors the Sandbox counted but did not send (it sends at most 50). */
   readonly hiddenErrorCount = computed(() =>
     Math.max(0, this.store.validation().errorCount - this.serverErrors().length),
@@ -255,12 +334,21 @@ export class TestCardsSectionComponent {
     return this.i18n.t(`autoGrading.listTools.nouns.${name}`);
   }
 
-  /** What the profile calls a test class and what it holds: classes and methods, or files and tests. */
-  private readonly isTree = computed(() => this.treeStatus() === 'tree');
-  readonly classNoun = computed(() => this.noun(this.isTree() ? 'classOne' : 'fileOne'));
-  readonly classNounPlural = computed(() => this.noun(this.isTree() ? 'classMany' : 'fileMany'));
-  readonly methodNoun = computed(() => this.noun(this.isTree() ? 'methodOne' : 'testOne'));
-  readonly methodNounPlural = computed(() => this.noun(this.isTree() ? 'methodMany' : 'testMany'));
+  /**
+   * What the profile calls a test class and what it holds: classes and methods for a tree of Java
+   * style selectors, files and tests otherwise. Vitest selects files and tests even with a tree.
+   */
+  private readonly namesClasses = computed(
+    () => this.treeStatus() === 'tree' && this.selectorKind() === 'java',
+  );
+  readonly classNoun = computed(() => this.noun(this.namesClasses() ? 'classOne' : 'fileOne'));
+  readonly classNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'classMany' : 'fileMany'),
+  );
+  readonly methodNoun = computed(() => this.noun(this.namesClasses() ? 'methodOne' : 'testOne'));
+  readonly methodNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'methodMany' : 'testMany'),
+  );
 
   /** Name of the class selector of a test, as the cards say it ("Clase de test"). */
   readonly classLabel = computed(() => {
@@ -274,7 +362,7 @@ export class TestCardsSectionComponent {
   /** "Más formas de agregar": one test per class and import, each with its reason when blocked. */
   readonly moreItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    const full = this.store.cards().length >= MAX_TEST_CARDS;
+    const full = this.store.cards().length >= MAX_TESTS;
     const prefix = 'autoGrading.listTools.addMenu.';
     return [
       {
@@ -318,6 +406,34 @@ export class TestCardsSectionComponent {
 
   /** The action that Deshacer would undo now, or null when there is none. */
   readonly pendingUndo = computed<UndoEntry | null>(() => this.undoStack().at(-1) ?? null);
+
+  /** Pending close of the undo notice, or null while it waits or there is nothing to undo. */
+  private undoTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the running countdown started, to know what is left when it waits. */
+  private undoTimerStartedAt = 0;
+  /** Time the countdown has left when it starts or resumes. */
+  private undoRemainingMs = UNDO_NOTICE_DURATION_MS;
+  /** What is on the notice now, the pointer and/or the focus (WCAG 2.2.1: the countdown waits). */
+  private readonly undoCountdownHolders = new Set<UndoCountdownHolder>();
+
+  /**
+   * Like the platform toasts, the notice closes by itself: every new action to undo starts the
+   * countdown again, and closing it leaves nothing to undo.
+   */
+  private readonly undoCountdown = effect(() => {
+    const entry = this.pendingUndo();
+    untracked(() => {
+      this.clearUndoTimer();
+      this.undoRemainingMs = UNDO_NOTICE_DURATION_MS;
+      if (entry !== null && this.undoCountdownHolders.size === 0) {
+        this.startUndoTimer();
+      }
+    });
+  });
+
+  private readonly stopUndoCountdownOnDestroy = inject(DestroyRef).onDestroy(() =>
+    this.clearUndoTimer(),
+  );
 
   readonly undoText = computed(() => {
     this.i18n.lang();
@@ -382,18 +498,13 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Opens or closes a card. Opening one closes the others, so a single test is open at a time.
+   * Opens or closes a card. The other cards keep their state, so several tests can be open at once.
    * @param uid card whose header was pressed
    */
   onToggleCollapsed(uid: string): void {
-    const card = this.store.cards().find(item => item.uid === uid);
-    if (card === undefined) {
-      return;
+    if (this.store.cards().some(item => item.uid === uid)) {
+      this.store.toggleCollapsed(uid);
     }
-    if (card.collapsed) {
-      this.collapseAllExcept(uid);
-    }
-    this.store.toggleCollapsed(uid);
   }
 
   /** Appends a card of the only card type of the profile. */
@@ -432,6 +543,39 @@ export class TestCardsSectionComponent {
     this.store.duplicateCard(uid, this.i18n.t('autoGrading.cards.copySuffix'));
   }
 
+  /** Card the teacher is about to remove, waiting for the yes; null when none. */
+  readonly removalUid = signal<string | null>(null);
+
+  /** Name of that card, for the question. */
+  protected readonly removalName = computed(() => {
+    const card = this.store.cards().find(item => item.uid === this.removalUid());
+    return card ? card.name.trim() || this.i18n.t('autoGrading.cards.unnamed') : '';
+  });
+
+  /**
+   * Asks before removing a test: the undo notice goes away with any later edit, so the question
+   * comes first.
+   * @param uid card the teacher wants to remove
+   */
+  askRemove(uid: string): void {
+    if (!this.store.cards().some(item => item.uid === uid)) {
+      return;
+    }
+    this.removalUid.set(uid);
+  }
+
+  confirmRemove(): void {
+    const uid = this.removalUid();
+    this.removalUid.set(null);
+    if (uid !== null) {
+      this.onRemove(uid);
+    }
+  }
+
+  cancelRemove(): void {
+    this.removalUid.set(null);
+  }
+
   /**
    * Removes the card, offers to undo it and moves the focus to the section heading so it is not lost.
    * @param uid card to remove
@@ -451,11 +595,21 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Overwrites the points of every card with the even split.
-   * @param points points of each card in order
+   * Overwrites the weight of every card with the even split.
+   * @param points weight of each card in order
    */
   onSplit(points: readonly number[]): void {
     this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.split'));
+    this.store.setPoints(points);
+    this.markUndoBaseline();
+  }
+
+  /**
+   * Rescales the weights to add up to 100 keeping their proportions, as one undoable step.
+   * @param points weight of each card in order
+   */
+  onAdjust(points: readonly number[]): void {
+    this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.adjust'));
     this.store.setPoints(points);
     this.markUndoBaseline();
   }
@@ -603,6 +757,49 @@ export class TestCardsSectionComponent {
   /** Closes the notice: what it could undo is no longer offered. */
   dismissUndo(): void {
     this.undoStack.set([]);
+  }
+
+  /**
+   * Holds the countdown while the pointer or the focus is on the notice.
+   * @param holder what came onto the notice
+   */
+  holdUndoCountdown(holder: UndoCountdownHolder): void {
+    this.undoCountdownHolders.add(holder);
+    if (this.undoTimer !== null) {
+      this.undoRemainingMs = Math.max(
+        0,
+        this.undoRemainingMs - (Date.now() - this.undoTimerStartedAt),
+      );
+      this.clearUndoTimer();
+    }
+  }
+
+  /**
+   * Restarts the countdown with the time it had left once the pointer and the focus have left.
+   * @param holder what left the notice
+   */
+  releaseUndoCountdown(holder: UndoCountdownHolder): void {
+    if (!this.undoCountdownHolders.delete(holder) || this.undoCountdownHolders.size > 0) {
+      return;
+    }
+    if (this.pendingUndo() !== null) {
+      this.startUndoTimer();
+    }
+  }
+
+  private startUndoTimer(): void {
+    this.undoTimerStartedAt = Date.now();
+    this.undoTimer = setTimeout(() => {
+      this.undoTimer = null;
+      this.dismissUndo();
+    }, this.undoRemainingMs);
+  }
+
+  private clearUndoTimer(): void {
+    if (this.undoTimer !== null) {
+      clearTimeout(this.undoTimer);
+      this.undoTimer = null;
+    }
   }
 
   private markUndoBaseline(): void {

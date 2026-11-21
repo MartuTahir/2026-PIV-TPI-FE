@@ -77,10 +77,39 @@ describe('EvidenceWorkProfileComponent', () => {
     expect(page.points().length).toBe(1);
     expect(page.absences().length).toBe(1);
     expect(page.insertions().length).toBe(1);
-    expect(text()).toContain('1 min 0 s fuera de la app');
-    expect(text()).toContain('pegado en Main.java');
+    expect(text()).toContain('1 min 0 s');
+    expect(text()).toContain('Fuera de la app');
+    expect(text()).toContain('Pegado');
+    expect(text()).toContain('Main.java');
     expect(text()).toContain('Fuera de la app en total: 1 min 0 s en 1 salidas');
-    expect(text()).toContain('no prueba que algo esté mal');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-evidence-info-hint button'),
+    ).not.toBeNull();
+  });
+
+  it('goes to the event of a point of the line and of a paste, and ignores a point without one', async () => {
+    await start();
+    const chosen: string[] = [];
+    fixture.componentInstance.eventSelected.subscribe(id => chosen.push(id));
+    http
+      .expectOne(request => request.url === url)
+      .flush({
+        items: [
+          { ...item('FILE_CHANGED', 5, { addedLines: 3 }), eventId: 'file-1' },
+          { ...item('EDITOR_PASTE', 9, { subject: 'Main.java' }), eventId: 'paste-1' },
+        ],
+        nextCursor: null,
+      });
+    await settle();
+    const page = fixture.componentInstance;
+
+    page.onPoint({ seriesId: 'work-profile-code', dataIndex: 0, data: { eventId: 'file-1' } });
+    page.onPoint({ seriesId: 'work-profile-code', dataIndex: 1, data: { eventId: null } });
+    page.onPoint({ seriesId: 'work-profile-code', dataIndex: 2, data: null });
+    const tables = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-table');
+    tables[tables.length - 1].querySelector<HTMLElement>('tbody tr')?.click();
+
+    expect(chosen).toEqual(['file-1', 'paste-1']);
   });
 
   it('says there is nothing to show when the attempt recorded none of those events', async () => {
@@ -88,6 +117,33 @@ describe('EvidenceWorkProfileComponent', () => {
     http.expectOne(request => request.url === url).flush({ items: [], nextCursor: null });
     await settle();
     expect(text()).toContain('No hay cambios de código ni salidas de la app');
+  });
+
+  it('draws the chart when lines were added', async () => {
+    await start();
+    http
+      .expectOne(request => request.url === url)
+      .flush({
+        items: [item('FILE_CHANGED', 1, { addedLines: 4, subject: 'a.java' })],
+        nextCursor: null,
+      });
+    await settle();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-time-chart')).not.toBeNull();
+  });
+
+  it('does not draw empty axes when no line was added', async () => {
+    await start();
+    http
+      .expectOne(request => request.url === url)
+      .flush({
+        items: [item('FILE_CHANGED', 1, { addedLines: 0, subject: 'a.java' })],
+        nextCursor: null,
+      });
+    await settle();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-time-chart')).toBeNull();
+    expect(text()).toContain('Sin actividad registrada');
   });
 
   it('marks an absence that was still open and offers a retry on a failed read', async () => {

@@ -31,6 +31,7 @@ import {
 
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -48,6 +49,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../../ui/market-benefit/market-benefit.component';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** How often the time left is refreshed, the same as the goals list. */
@@ -75,6 +78,7 @@ const CLOCK_TICK_MS = 30_000;
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
+    MarketBenefitComponent,
     RouterLink,
     TPipe,
   ],
@@ -149,6 +153,18 @@ const CLOCK_TICK_MS = 30_000;
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.manage.cohortFailedEdit' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (goalResource.isLoading() && !goalResource.hasValue()) {
@@ -176,150 +192,130 @@ const CLOCK_TICK_MS = 30_000;
           />
         } @else if (goal(); as g) {
           <generic-card class="summary-card">
-            <div class="badges-row">
-              <generic-badge [tone]="statusTone(g.status)">
-                {{ 'marketplace.goals.manage.status.' + g.status | t }}
-              </generic-badge>
-              <generic-badge appearance="outline" tone="neutral">
-                {{ 'marketplace.goals.manage.benefitType.' + g.benefitType | t }}
-              </generic-badge>
-              <generic-badge appearance="outline" tone="neutral">
-                {{
-                  'marketplace.goals.manage.goalDetails.mode' +
-                    (g.contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
-                }}
-              </generic-badge>
-              <generic-badge appearance="outline" tone="neutral">
-                {{ 'marketplace.goals.manage.goalDetails.onFailure.' + g.onFailure | t }}
-              </generic-badge>
-            </div>
+            <div class="summary-content">
+              <div class="badges-row">
+                <generic-badge [tone]="statusTone(g.status)">
+                  {{ 'marketplace.goals.manage.status.' + g.status | t }}
+                </generic-badge>
+                <generic-badge appearance="outline" tone="neutral">
+                  {{ 'marketplace.goals.manage.benefitType.' + g.benefitType | t }}
+                </generic-badge>
+                <generic-badge appearance="outline" tone="neutral">
+                  {{
+                    'marketplace.goals.manage.goalDetails.mode' +
+                      (g.contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
+                  }}
+                </generic-badge>
+                <generic-badge appearance="outline" tone="neutral">
+                  {{ 'marketplace.goals.manage.goalDetails.onFailure.' + g.onFailure | t }}
+                </generic-badge>
+              </div>
 
-            @if (g.description) {
-              <p class="description">{{ g.description }}</p>
-            }
+              @if (g.description) {
+                <p class="description">{{ g.description }}</p>
+              }
 
-            <div class="benefit-box">
-              <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
-              @if (g.benefitType === 'ITEM' && g.rewardItem) {
-                <div class="reward-item-row">
-                  <generic-item-icon
-                    [kind]="rewardItemKind(g.rewardItem.itemType)"
-                    [tier]="rewardItemIcon().shape"
-                    [variant]="rewardItemIcon().variant"
-                    [size]="28"
-                  />
-                  <div class="reward-info">
-                    <span class="reward-name">{{ g.rewardItem.customName }}</span>
-                    @if (g.rewardItem.configuration?.charges) {
-                      <span class="reward-meta">
-                        {{
-                          (g.rewardItem.configuration.charges === 1
-                            ? 'marketplace.goals.manage.units.chargesCountOne'
-                            : 'marketplace.goals.manage.units.chargesCount'
-                          ) | t: { count: g.rewardItem.configuration.charges }
-                        }}
-                      </span>
-                    } @else if (g.rewardItem.configuration?.multiplier) {
-                      <span class="reward-meta">
-                        {{
-                          'marketplace.goals.manage.units.multiplier'
-                            | t: { multiplier: g.rewardItem.configuration.multiplier }
-                        }}
+              <div class="benefit-box">
+                <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
+                @if (benefit(); as b) {
+                  <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+                  @if (g.rewardItem?.configuration?.charges; as charges) {
+                    <span class="reward-meta tpi-sr-only">
+                      {{
+                        (charges === 1
+                          ? 'marketplace.goals.manage.units.chargesCountOne'
+                          : 'marketplace.goals.manage.units.chargesCount'
+                        ) | t: { count: charges }
+                      }}
+                    </span>
+                  }
+                }
+              </div>
+
+              @if (g.status === 'FUNDED' && g.benefitType === 'EXTERNAL' && g.externalBenefit) {
+                <generic-callout
+                  tone="info"
+                  [title]="'marketplace.goals.manage.detail.fundedExternalTitle' | t"
+                >
+                  <p>
+                    {{
+                      'marketplace.goals.manage.detail.fundedExternalDesc'
+                        | t: { title: g.externalBenefit.title }
+                    }}
+                  </p>
+                </generic-callout>
+              }
+
+              <div class="financials-box">
+                <div class="progress-header">
+                  <div class="amounts">
+                    <span class="confirmed">
+                      <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                      <strong>{{ coins(g.confirmedAmount) }}</strong>
+                      <span class="target">/ {{ coins(g.targetAmount) }}</span>
+                    </span>
+                    @if (g.committedAmount > 0) {
+                      <span class="committed">
+                        ({{ coins(g.committedAmount) }}
+                        {{ 'marketplace.goals.manage.goalDetails.committed' | t }})
                       </span>
                     }
                   </div>
+                  <span class="percent">{{ progressPercent() }}%</span>
                 </div>
-              } @else if (g.externalBenefit) {
-                <p class="external-benefit-text">{{ g.externalBenefit.title }}</p>
-                @if (g.externalBenefit.description) {
-                  <p class="external-benefit-desc">{{ g.externalBenefit.description }}</p>
-                }
-              }
-            </div>
 
-            @if (g.status === 'FUNDED' && g.benefitType === 'EXTERNAL' && g.externalBenefit) {
-              <generic-callout
-                tone="info"
-                [title]="'marketplace.goals.manage.detail.fundedExternalTitle' | t"
-              >
-                <p>
-                  {{
-                    'marketplace.goals.manage.detail.fundedExternalDesc'
-                      | t: { title: g.externalBenefit.title }
-                  }}
-                </p>
-              </generic-callout>
-            }
+                <generic-progress
+                  [value]="progressPercent()"
+                  [max]="100"
+                  [label]="'marketplace.goals.progress.label' | t"
+                  [valueText]="progressPercent() + '%'"
+                />
 
-            <div class="financials-box">
-              <div class="progress-header">
-                <div class="amounts">
-                  <span class="confirmed">
-                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                    <strong>{{ coins(g.confirmedAmount) }}</strong>
-                    <span class="target">/ {{ coins(g.targetAmount) }}</span>
-                  </span>
-                  @if (g.committedAmount > 0) {
-                    <span class="committed">
-                      ({{ coins(g.committedAmount) }}
-                      {{ 'marketplace.goals.manage.goalDetails.committed' | t }})
-                    </span>
-                  }
-                </div>
-                <span class="percent">{{ progressPercent() }}%</span>
-              </div>
-
-              <generic-progress
-                [value]="progressPercent()"
-                [max]="100"
-                [label]="'marketplace.goals.progress.label' | t"
-                [valueText]="progressPercent() + '%'"
-              />
-
-              <div class="financial-meta">
-                <span>
-                  {{
-                    (g.contributorsCount === 1
-                      ? 'marketplace.goals.manage.contributorsCountOne'
-                      : 'marketplace.goals.manage.contributorsCount'
-                    ) | t: { count: g.contributorsCount }
-                  }}
-                </span>
-                @if (g.contributionMode === 'FREE') {
-                  @if (g.minContribution) {
-                    <span>
-                      {{
-                        'marketplace.goals.manage.goalDetails.minContribution'
-                          | t: { amount: coins(g.minContribution) }
-                      }}
-                    </span>
-                  }
-                  @if (g.maxPerStudent) {
-                    <span>
-                      {{
-                        'marketplace.goals.manage.goalDetails.maxPerStudent'
-                          | t: { amount: coins(g.maxPerStudent) }
-                      }}
-                    </span>
-                  }
-                } @else if (g.fixedAmount) {
+                <div class="financial-meta">
                   <span>
                     {{
-                      'marketplace.goals.manage.goalDetails.fixedAmount'
-                        | t: { amount: coins(g.fixedAmount) }
+                      (g.contributorsCount === 1
+                        ? 'marketplace.goals.manage.contributorsCountOne'
+                        : 'marketplace.goals.manage.contributorsCount'
+                      ) | t: { count: g.contributorsCount }
                     }}
                   </span>
+                  @if (g.contributionMode === 'FREE') {
+                    @if (g.minContribution) {
+                      <span>
+                        {{
+                          'marketplace.goals.manage.goalDetails.minContribution'
+                            | t: { amount: coins(g.minContribution) }
+                        }}
+                      </span>
+                    }
+                    @if (g.maxPerStudent) {
+                      <span>
+                        {{
+                          'marketplace.goals.manage.goalDetails.maxPerStudent'
+                            | t: { amount: coins(g.maxPerStudent) }
+                        }}
+                      </span>
+                    }
+                  } @else if (g.fixedAmount) {
+                    <span>
+                      {{
+                        'marketplace.goals.manage.goalDetails.fixedAmount'
+                          | t: { amount: coins(g.fixedAmount) }
+                      }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="deadline-row">
+                <span class="closes-at">
+                  {{ closingLabel() }}
+                </span>
+                @if (remainingLabel(); as remaining) {
+                  <span class="remaining-time">{{ remaining }}</span>
                 }
               </div>
-            </div>
-
-            <div class="deadline-row">
-              <span class="closes-at">
-                {{ closingLabel() }}
-              </span>
-              @if (remainingLabel(); as remaining) {
-                <span class="remaining-time">{{ remaining }}</span>
-              }
             </div>
           </generic-card>
 
@@ -405,6 +401,7 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
     read: ElementRef,
   });
@@ -428,6 +425,12 @@ export class GoalDetailManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+  /** The lookup of the course failed: Publish, Edit, Cancel and Discard are missing for that reason. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
@@ -508,15 +511,7 @@ export class GoalDetailManagePageComponent {
     if (!closesAt) return '';
     // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
     const date = parseMarketDateTime(closesAt);
-    return date
-      ? date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : closesAt;
+    return date ? this.format.dateTime(date) : closesAt;
   });
 
   /**
@@ -527,7 +522,8 @@ export class GoalDetailManagePageComponent {
 
   /**
    * "Closes on" while the goal is not over. Once it is, the date only reads "Closed on" if it
-   * already passed: a goal cancelled or funded before it never closed on that day.
+   * already passed: a goal funded before it never closed on that day, and a cancelled goal never
+   * reads "Closed on" at all (the API sends no cancellation date).
    */
   readonly closingLabel = computed(() => {
     this.i18n.lang();
@@ -538,12 +534,14 @@ export class GoalDetailManagePageComponent {
       return this.i18n.t('marketplace.goals.manage.closesAt', { date });
     }
     const left = goalRemainingMs(g, this.now());
-    if (left !== undefined && left > 0) {
+    const early = left !== undefined && left > 0;
+    if (g.status === 'CANCELLED') {
       return this.i18n.t(
-        g.status === 'CANCELLED'
-          ? 'marketplace.goals.manage.cancelledEarly'
-          : 'marketplace.goals.manage.endedEarly',
+        early ? 'marketplace.goals.manage.cancelledEarly' : 'marketplace.goals.manage.cancelled',
       );
+    }
+    if (early) {
+      return this.i18n.t('marketplace.goals.manage.endedEarly');
     }
     return this.i18n.t('marketplace.goals.manage.closedAt', { date });
   });
@@ -582,6 +580,11 @@ export class GoalDetailManagePageComponent {
   statusTone(status: string): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
     return GOAL_STATUS_TONE[status as keyof typeof GOAL_STATUS_TONE] ?? 'neutral';
   }
+
+  protected readonly benefit = computed(() => {
+    const g = this.goal();
+    return g ? resolveGoalBenefit(this.i18n, g) : null;
+  });
 
   rewardItemKind(itemType?: string): ItemKind {
     if (itemType === 'SHIELD') return 'shield';

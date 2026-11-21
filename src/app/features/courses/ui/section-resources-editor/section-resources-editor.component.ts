@@ -15,7 +15,6 @@ import {
   GenericIcon,
   GenericImportButton,
   GenericInput,
-  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -24,12 +23,21 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
+  CONTENT_TITLE_MAX_LENGTH,
+  type CourseContentType,
   CourseContent,
   MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
   validateContentFile,
 } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
+import {
+  syncYouTubeLink,
+  youTubeNoticeBodyKey,
+  youTubeNoticeTitleKey,
+  resolveExternalContent,
+  type YouTubeLinkNotice,
+} from '../../data-access/youtube-url';
 
 export interface ExternalContentFormValue {
   type: 'LINK' | 'VIDEO_EXTERNAL';
@@ -42,10 +50,11 @@ export interface ExternalContentFormValue {
  * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
  * page written apart.
  */
-type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+type ResourceKind = CourseContentType | 'HTML_PAGE';
 
 const RESOURCE_KINDS: readonly ResourceKind[] = [
   'FILE',
+  'HTML_INTERACTIVE',
   'LINK',
   'VIDEO_EXTERNAL',
   'GITHUB_REPO',
@@ -62,7 +71,6 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
     GenericIcon,
     GenericImportButton,
     GenericInput,
-    GenericProgress,
     GenericSelect,
     GenericSpinner,
     TPipe,
@@ -82,12 +90,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
 
       @if (uploading()) {
         <section class="upload-state" aria-live="polite" aria-busy="true">
-          <generic-progress
-            [value]="1"
-            [max]="3"
-            [label]="'courses.resourcesEditor.publishing' | t"
-            [showValue]="true"
-          />
+          <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
           <p>{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
         </section>
       } @else {
@@ -99,7 +102,10 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
             [value]="selectedType()"
             (valueChange)="setSelectedType($event)"
           />
-          @if (selectedType() === 'FILE') {
+          @if (selectedType() === 'VIDEO_EXTERNAL') {
+            <p class="hint">{{ 'courses.resourcesEditor.videoTypeHint' | t }}</p>
+          }
+          @if (selectedType() === 'FILE' || selectedType() === 'HTML_INTERACTIVE') {
             <div
               class="dropzone"
               [class.is-dragging]="isDragging()"
@@ -114,12 +120,19 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
                 </p>
                 <generic-import-button
                   [label]="'courses.resourcesEditor.selectFile' | t"
-                  [accept]="fileAccept"
+                  [accept]="selectedType() === 'HTML_INTERACTIVE' ? '.html,.htm' : fileAccept"
                   [multiple]="false"
                   (filesSelected)="selectFiles($event)"
                 />
               </div>
-              <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
+              <p class="hint">
+                {{
+                  (selectedType() === 'HTML_INTERACTIVE'
+                    ? 'courses.resourcesEditor.interactiveHtmlHint'
+                    : 'courses.resourcesEditor.fileHint'
+                  ) | t
+                }}
+              </p>
               @if (selectedFiles()[0]; as selectedFile) {
                 <p class="selected-file" role="status">
                   {{ 'courses.resourcesEditor.selectedFile' | t }}
@@ -151,15 +164,27 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
-              (valueChange)="title.set($event)"
+              [maxlength]="titleMaxLength"
+              [hint]="titleHint()"
+              [error]="titleError()"
+              (valueChange)="updateTitle($event)"
             />
             <generic-input
               label="URL"
               type="url"
               placeholder="https://..."
               [value]="externalUrl()"
-              (valueChange)="externalUrl.set($event)"
+              (valueChange)="onExternalUrlChange($event)"
+              (focusout)="onExternalUrlFocusout()"
             />
+            @if (youtubeNotice(); as notice) {
+              <generic-callout
+                [tone]="notice.kind === 'switched' ? 'info' : 'warning'"
+                [title]="youtubeNoticeTitle(notice) | t"
+              >
+                <p>{{ youtubeNoticeBody(notice) | t }}</p>
+              </generic-callout>
+            }
             <generic-button variant="primary" (click)="submitExternal()">
               {{ 'courses.resourcesEditor.publishResource' | t }}
             </generic-button>
@@ -358,7 +383,15 @@ export class SectionResourcesEditorComponent {
   readonly creationOnly = input(false);
   /** HTML pages require a Courses section and are unavailable for cohort-level materials. */
   readonly allowHtmlPage = input(true);
+  /** Interactive HTML executes inline scripts and is offered only with its dedicated permission. */
+  readonly allowInteractiveHtml = input(false);
+  /**
+   * Offers «Repositorio de GitHub» as a type. Off where nobody can open the repository board: those
+   * screens reach it from their own «Añadir contenido → Repositorio de GitHub» entry.
+   */
+  readonly allowRepository = input(true);
   readonly fileSelected = output<File>();
+  readonly interactiveHtmlSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
   /** «Código HTML»: the page that writes an HTML page for the section takes over. */
@@ -373,13 +406,36 @@ export class SectionResourcesEditorComponent {
   readonly selectedFiles = signal<File[]>([]);
   readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
+  readonly titleError = signal('');
   readonly externalUrl = signal('');
+  readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
+  readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
+  readonly youtubeNoticeBody = youTubeNoticeBodyKey;
+  private autoSwitched = false;
+
+  updateTitle(value: string): void {
+    this.title.set(value);
+    this.titleError.set(
+      value.length > this.titleMaxLength
+        ? this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength })
+        : '',
+    );
+  }
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const kinds: CourseContentType[] = ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
+    if (this.allowRepository()) kinds.push('GITHUB_REPO');
+    if (this.allowInteractiveHtml()) kinds.push('HTML_INTERACTIVE');
     return [
-      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
+      ...kinds.map(value => ({
         value,
-        label: this.i18n.t(contentTypeLabel(value)),
+        label: this.i18n.t(
+          value === 'VIDEO_EXTERNAL'
+            ? 'courses.resourcesEditor.videoTypeOption'
+            : contentTypeLabel(value),
+        ),
       })),
       ...(this.allowHtmlPage()
         ? [{ value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') }]
@@ -392,7 +448,20 @@ export class SectionResourcesEditorComponent {
     if (kind) {
       this.selectedType.set(kind);
       this.validationError.set('');
+      this.autoSwitched = false;
+      this.syncYouTubeNotice('pick');
     }
+  }
+
+  /** Reads a pasted address: a YouTube video switches the type. */
+  onExternalUrlChange(value: string): void {
+    this.externalUrl.set(value);
+    this.validationError.set('');
+    this.syncYouTubeNotice('change');
+  }
+
+  onExternalUrlFocusout(): void {
+    this.syncYouTubeNotice('focusout');
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -405,7 +474,7 @@ export class SectionResourcesEditorComponent {
   selectFiles(files: File[]): void {
     const [file] = files;
     if (file) {
-      const fileErrorKey = validateContentFile(file);
+      const fileErrorKey = this.fileErrorKey(file);
       if (fileErrorKey) {
         this.validationError.set(
           this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
@@ -452,7 +521,7 @@ export class SectionResourcesEditorComponent {
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
-    const fileErrorKey = validateContentFile(file);
+    const fileErrorKey = this.fileErrorKey(file);
     if (fileErrorKey) {
       this.validationError.set(
         this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
@@ -460,18 +529,66 @@ export class SectionResourcesEditorComponent {
       return;
     }
     this.validationError.set('');
-    this.fileSelected.emit(file);
+    if (this.selectedType() === 'HTML_INTERACTIVE') {
+      this.interactiveHtmlSelected.emit(file);
+    } else {
+      this.fileSelected.emit(file);
+    }
     this.selectedFiles.set([]);
+  }
+
+  private fileErrorKey(file: File): string {
+    if (this.selectedType() !== 'HTML_INTERACTIVE') return validateContentFile(file);
+    if (!/\.html?$/i.test(file.name)) return 'courses.resourcesEditor.interactiveHtmlFileType';
+    if (file.size < 1) return 'courses.content.errors.emptyFile';
+    if (file.size > MAX_CONTENT_FILE_BYTES) return 'courses.content.errors.fileTooLarge';
+    return '';
   }
 
   submitExternal(): void {
     const type = this.selectedType();
-    if (type === 'FILE' || type === 'HTML_PAGE' || type === 'GITHUB_REPO') return;
+    if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
+    const title = this.title().trim();
+    if (!title) {
+      this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength }),
+      );
+      return;
+    }
+    this.titleError.set('');
+    const resolution = resolveExternalContent(type, this.externalUrl());
+    if (resolution.kind === 'blocked') {
+      this.youtubeNotice.set({ kind: 'not-a-video' });
+      return;
+    }
+    this.selectedType.set(resolution.type);
+    this.externalUrl.set(resolution.url);
     this.externalSubmitted.emit({
-      type,
-      title: this.title().trim(),
-      externalUrl: this.externalUrl().trim(),
+      type: resolution.type,
+      title,
+      externalUrl: resolution.url,
     });
+  }
+
+  private syncYouTubeNotice(trigger: 'change' | 'focusout' | 'pick'): void {
+    const type = this.selectedType();
+    if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') {
+      this.youtubeNotice.set(null);
+      return;
+    }
+    const result = syncYouTubeLink({
+      type,
+      url: this.externalUrl(),
+      autoSwitched: this.autoSwitched,
+      trigger,
+    });
+    this.selectedType.set(result.type);
+    this.autoSwitched = result.autoSwitched;
+    this.youtubeNotice.set(result.notice);
   }
 
   /** i18n key of the label of a content type. */

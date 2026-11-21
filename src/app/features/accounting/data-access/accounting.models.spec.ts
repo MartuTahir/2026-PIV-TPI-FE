@@ -1,41 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import { ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
+import { goesIntoExams, ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
 import type { ItemScope } from './accounting.models';
 
 describe('ITEM_SCOPE_SECTIONS', () => {
   const sections = [...ITEM_SCOPE_SECTIONS];
 
-  it('has one section for each of the four scopes Accounting stores', () => {
-    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
+  it('has one section for each of the three scopes Accounting stores', () => {
+    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY'];
 
     expect(sections.map(section => section.scope).sort()).toEqual([...scopes].sort());
     expect(scopes.map(scope => sectionOfScope(scope).scope)).toEqual(scopes);
   });
 
-  it('paints only Prácticos red, as the kit marks practical items on their tiles', () => {
-    const red = sections.filter(section => section.tone === 'danger').map(s => s.scope);
+  it('never paints a scope with a state tone (danger reads as an error, success as passed)', () => {
+    const stateToned = sections.filter(
+      section => section.tone === 'danger' || section.tone === 'success',
+    );
 
-    expect(red).toEqual(['PRACTICAL_ONLY']);
+    expect(stateToned).toEqual([]);
   });
 
-  it('paints Teóricos green, a fill that does not change hue with the palette', () => {
-    const theory = sections.find(section => section.scope === 'THEORETICAL_ONLY');
-
-    expect(theory?.tone).toBe('success');
-    expect(theory?.appearance).toBe('solid');
+  it('paints Teóricos primary, the colour of the kit tile marker for theory items', () => {
+    expect(sectionOfScope('THEORETICAL_ONLY').tone).toBe('primary');
+    expect(sectionOfScope('PRACTICAL_ONLY').tone).toBe('secondary');
   });
 
-  it('gives every category a distinct tone + appearance, except exercises-only, which shares the general gold', () => {
-    const look = (scope: string): string => {
-      const section = sections.find(candidate => candidate.scope === scope);
-      return `${section?.tone}/${section?.appearance}`;
-    };
-    const looks = sections
-      .filter(section => section.scope !== 'NO_EXAMS')
-      .map(section => `${section.tone}/${section.appearance}`);
+  it('gives every category a distinct tone + appearance', () => {
+    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
-    expect(look('NO_EXAMS')).toBe(look('ALL'));
+  });
+});
+
+describe('goesIntoExams', () => {
+  it('defaults a missing usableInExams value to true', () => {
+    expect(goesIntoExams({})).toBe(true);
+    expect(goesIntoExams({ usableInExams: true })).toBe(true);
+    expect(goesIntoExams({ usableInExams: false })).toBe(false);
   });
 });

@@ -3,10 +3,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
+import { errorCodeMessage, errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 import {
   FeedItem,
   ModerationSubmission,
+  PostContentFormat,
   PostDetail,
   PostModerationPanelAction,
   ThreadAnswer,
@@ -14,6 +16,7 @@ import {
   UpdatePostRequest,
 } from './community.models';
 import { CommunityService } from './community.service';
+import { draftPostFormat } from './content-format';
 import { moderationErrorKey } from './post-moderation';
 
 /** Parses a comma-separated string into cleaned tag names. */
@@ -24,22 +27,36 @@ export function parseTags(tagsStr: string): string[] {
     .filter(t => t.length > 0);
 }
 
-/** Resolves a user-facing error message for failed inline edit operations. */
-export function resolveEditError(error: unknown, i18n: I18nPort): string {
+/**
+ * Resolves a user-facing error message for failed inline edit operations.
+ *
+ * @param error What the edit request threw.
+ * @param i18n Translator.
+ * @param contentHidden Whether the client knows the edited content is hidden by moderation. The
+ *   backend answers the same generic 409 for locked and hidden content, so this tells them apart.
+ */
+export function resolveEditError(error: unknown, i18n: I18nPort, contentHidden = false): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = error.slug ?? type.split('/').pop() ?? '';
-    if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
+    if (slug === 'validation' || slug === 'validation-failed' || errorStatus(error) === 422) {
       return i18n.t('community.thread.edit.errors.validationFailed');
     }
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
-    if (slug === 'conflict' || error.problem.status === 409) {
-      return i18n.t('community.thread.errors.locked');
+    if (slug === 'conflict' || errorStatus(error) === 409) {
+      return i18n.t(
+        contentHidden ? 'community.thread.errors.hidden' : 'community.thread.errors.locked',
+      );
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.accessDenied');
+    }
+    if (errorStatus(error) === 404) {
+      return i18n.t('community.thread.errors.unavailable');
     }
   }
   return i18n.t('community.thread.edit.error');
@@ -47,16 +64,18 @@ export function resolveEditError(error: unknown, i18n: I18nPort): string {
 
 /** Resolves a user-facing error message for failed delete operations. */
 export function resolveDeleteError(error: unknown, i18n: I18nPort): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = type.split('/').pop() ?? '';
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return i18n.t('community.thread.errors.locked');
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.accessDenied');
     }
   }
@@ -74,6 +93,7 @@ export class ThreadModerationCoordinator {
   readonly editPostTitle = signal('');
   readonly editPostTags = signal('');
   readonly editPostContent = signal('');
+  readonly editPostFormat = signal<PostContentFormat>('MARKDOWN');
   readonly editPostReason = signal('');
   readonly editPostSubmitted = signal(false);
   readonly isUpdatingPost = signal(false);
@@ -81,6 +101,7 @@ export class ThreadModerationCoordinator {
   // Answer Edit state
   readonly editingAnswerId = signal<string | null>(null);
   readonly editAnswerContent = signal('');
+  readonly editAnswerFormat = signal<PostContentFormat>('MARKDOWN');
   readonly editAnswerReason = signal('');
   readonly editAnswerSubmitted = signal(false);
   readonly isUpdatingAnswer = signal(false);
@@ -138,6 +159,7 @@ export class ThreadModerationCoordinator {
       this.editPostTitle() !== post.title ||
       this.editPostTags() !== originalTags ||
       this.editPostContent() !== originalContent ||
+      this.editPostFormat() !== draftPostFormat(post.contentFormat) ||
       this.editPostReason().trim() !== ''
     );
   }
@@ -146,7 +168,11 @@ export class ThreadModerationCoordinator {
     const answerId = this.editingAnswerId();
     if (!answerId || answer?.id !== answerId) return false;
     const originalContent = answer.contentMarkdown ?? '';
-    return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
+    return (
+      this.editAnswerContent() !== originalContent ||
+      this.editAnswerFormat() !== draftPostFormat(answer.contentFormat) ||
+      this.editAnswerReason().trim() !== ''
+    );
   }
 
   startEditPost(post: PostDetail, isAnswerDirty = false, onUnsavedWarning?: () => void): boolean {
@@ -160,6 +186,7 @@ export class ThreadModerationCoordinator {
     this.editPostTitle.set(post.title);
     this.editPostTags.set(post.tags?.map(t => t.name).join(', ') ?? '');
     this.editPostContent.set(post.contentMarkdown ?? '');
+    this.editPostFormat.set(draftPostFormat(post.contentFormat));
     this.editPostReason.set('');
     this.editPostSubmitted.set(false);
     this.isEditingPost.set(true);
@@ -187,6 +214,7 @@ export class ThreadModerationCoordinator {
 
     if (canEditBody) {
       request.contentMarkdown = this.editPostContent().trim();
+      request.contentFormat = this.editPostFormat();
     }
     if (isReasonRequired) {
       request.reason = this.editPostReason().trim();
@@ -224,6 +252,7 @@ export class ThreadModerationCoordinator {
     this.cancelEditPost();
     this.editingAnswerId.set(answer.id);
     this.editAnswerContent.set(answer.contentMarkdown ?? '');
+    this.editAnswerFormat.set(draftPostFormat(answer.contentFormat));
     this.editAnswerReason.set('');
     this.editAnswerSubmitted.set(false);
     return true;
@@ -238,11 +267,13 @@ export class ThreadModerationCoordinator {
     isReasonRequired: boolean,
     onSuccess: (updated: Partial<ThreadAnswer>) => void,
     onError: (msg: string) => void,
+    isHidden = false,
   ): void {
     this.isUpdatingAnswer.set(true);
 
     const request: UpdateAnswerRequest = {
       contentMarkdown: this.editAnswerContent().trim(),
+      contentFormat: this.editAnswerFormat(),
     };
     if (isReasonRequired) {
       request.reason = this.editAnswerReason().trim();
@@ -255,11 +286,12 @@ export class ThreadModerationCoordinator {
         next: updated => {
           this.editingAnswerId.set(null);
           this.isUpdatingAnswer.set(false);
-          onSuccess(updated);
+          // If the response does not echo the format, the one that was sent still describes the body.
+          onSuccess({ contentFormat: request.contentFormat, ...updated });
         },
         error: err => {
           this.isUpdatingAnswer.set(false);
-          onError(resolveEditError(err, this.i18n));
+          onError(resolveEditError(err, this.i18n, isHidden));
         },
       });
   }

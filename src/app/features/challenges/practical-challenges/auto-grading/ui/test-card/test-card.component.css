@@ -1,13 +1,13 @@
 .test-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-4, 1rem);
 }
 
 .test-card-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2, 0.5rem);
 
   /* The whole header opens and closes the card, not only its chevron. */
@@ -44,20 +44,24 @@
   overflow-wrap: anywhere;
 }
 
-/* The number is a square of the same size as the toggle (32px), so the two read as a pair. */
-.card-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
-  margin-right: var(--space-3, 0.75rem);
-  padding: 0;
-  border: var(--border-width) solid var(--border-subtle);
-  background: var(--bg-surface-alt);
+.test-card-component {
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small, 0.8rem);
+  overflow-wrap: anywhere;
+}
+
+/* Figma 7.1: the number is plain 13px semibold secondary text, not a boxed badge. */
+.card-num {
+  margin-right: var(--space-2, 0.5rem);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The test name is 14px semibold. */
+.card-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
 }
 
 .test-card-meta {
@@ -91,36 +95,67 @@
 .test-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-4, 1rem);
 }
 
-.test-card-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-3, 0.75rem);
-}
-
-.test-group {
+/*
+ * One flat, wrapping row of fields with a 24px gap and Figma 7.1's proportions (420 / 560 / 140 /
+ * 300 at full width): the grow factors carry the proportions, the minimum widths make the row wrap
+ * by itself, and on a phone every field takes the whole line.
+ */
+.test-card-fields {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 0.75rem);
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-3, 0.75rem);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4, 1rem) var(--space-5, 1.5rem);
 }
 
-.test-group > legend {
-  padding: 0 var(--space-1, 0.25rem);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  color: var(--tpi-text);
+.field-name {
+  flex: 420 1 0;
+  min-width: 11rem;
+}
+
+.field-class {
+  flex: 560 1 0;
+  min-width: 14rem;
+}
+
+/* The weight field and its error stack like the other fields. */
+.field-weight {
+  display: flex;
+  flex: 140 1 0;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  min-width: 7rem;
+}
+
+.field-weight-input {
+  min-width: 0;
+}
+
+.field-scoring {
+  flex: 300 1 0;
+  min-width: 11rem;
+}
+
+@media (width <= 40rem) {
+  .field-name,
+  .field-class {
+    flex-basis: 100%;
+  }
+
+  /* Weight and scoring mode still share a line on a phone. */
+  .field-weight {
+    flex-basis: 45%;
+  }
+
+  .field-scoring {
+    flex: 1 1 45%;
+  }
 }
 
 .methods-block {
-  margin-top: var(--space-3, 0.75rem);
+  margin-top: 0;
 }
 
 .methods-block > generic-callout {
@@ -148,4 +183,45 @@
   position: absolute;
   top: calc(var(--space-1) / -2);
   right: 0;
+}
+
+/*
+ * "Qué ve el alumno" on one line: its label, then the options side by side, then the help. The
+ * shared selector keeps its own look everywhere else; only inside the card it is laid out in a row.
+ */
+.field-visibility {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) calc(var(--space-4, 1rem) + var(--space-1, 0.25rem));
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-visibility > legend {
+  float: left;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.field-visibility app-visibility-selector {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* ui-review: UI-004; the kit radio group is a column unless it is told to be horizontal. */
+.field-visibility ::ng-deep .tpi-radio-group {
+  flex-flow: row wrap;
+  column-gap: calc(var(--space-4, 1rem) + var(--space-1, 0.25rem));
+}
+
+/* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
+.field-visibility ::ng-deep .field-with-help {
+  padding-inline-end: var(--space-6, 1.5rem);
 }

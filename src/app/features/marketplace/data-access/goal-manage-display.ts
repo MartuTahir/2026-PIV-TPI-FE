@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../core/i18n';
+import type { RegionalFormatService } from '../../../core/format';
 import { GoalStatus } from './course-goals-manage.models';
 import { parseMarketDateTime } from './offer-publication';
 
@@ -42,15 +43,11 @@ export function goalActionsFor(status: GoalStatus, readOnly: boolean): readonly 
  * @param closesAt the zoneless closing date tpi-market sends
  * @returns the formatted date, or the raw value when it cannot be read
  */
-export function goalClosingDate(i18n: I18nPort, closesAt: string): string {
+export function goalClosingDate(
+  i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+  closesAt: string,
+): string {
   const date = parseMarketDateTime(closesAt);
-  return date
-    ? date.toLocaleDateString(i18n.locale(), {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : closesAt;
+  return date ? format.dateTime(date) : closesAt;
 }

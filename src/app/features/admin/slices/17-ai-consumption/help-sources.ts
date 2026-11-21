@@ -166,7 +166,14 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
     CREDITS_OPENAPI,
     CREDITS_OWNER,
   ],
-  creditsCourse: [`${CREDITS_CONTRACT} (API y roles)`, CREDITS_OPENAPI, CREDITS_OWNER],
+  creditsCourse: [
+    'GUIA_PRODUCTO_CREDITOS_AULAQUEST_V2.md (sections 1.1, 1.2 and 1.7), approved by the product owner, 2026-10-28',
+    'tpi-llm@5ddead32e:docs/contracts/llm-service.openapi.yaml (OpenAPI 4.31.1)',
+  ],
+  creditsCommitments: [
+    'GUIA_PRODUCTO_CREDITOS_AULAQUEST_V2.md (sections 1.3 and 1.7), approved by the product owner, 2026-10-28',
+    'tpi-llm@5ddead32e:docs/contracts/llm-service.openapi.yaml (CreditCoursePoolResult)',
+  ],
   creditsUsage: [
     `${CREDITS_CONTRACT} (Tokens físicos, costo y calidad)`,
     CREDITS_OPENAPI,

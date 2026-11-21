@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { BASE_PACK_HISTORY_LIMIT, BasePacksService } from './base-packs.service';
 
@@ -33,6 +34,7 @@ describe('BasePacksService', () => {
       `${API.platformBasePackHistory}?limit=${BASE_PACK_HISTORY_LIMIT}`,
     );
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush([
       {
         id: 'entry-1',
@@ -55,6 +57,7 @@ describe('BasePacksService', () => {
     service.addPermission('ADMIN', 'course.stats.read').subscribe();
     const add = http.expectOne(API.platformBasePackPermission('ADMIN', 'course.stats.read'));
     expect(add.request.method).toBe('PUT');
+    expect(add.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     add.flush(null, { status: 204, statusText: 'No Content' });
 
     service.removePermission('STUDENT', 'course.surveys.respond').subscribe();
@@ -62,6 +65,7 @@ describe('BasePacksService', () => {
       API.platformBasePackPermission('STUDENT', 'course.surveys.respond'),
     );
     expect(remove.request.method).toBe('DELETE');
+    expect(remove.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     remove.flush(null, { status: 204, statusText: 'No Content' });
   });
 });

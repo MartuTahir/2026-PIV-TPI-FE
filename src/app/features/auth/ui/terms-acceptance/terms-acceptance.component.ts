@@ -24,6 +24,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
+import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
 import { TermsService } from '../../data-access/terms.service';
 
 /**
@@ -49,6 +50,7 @@ import { TermsService } from '../../data-access/terms.service';
     GenericCheckbox,
     GenericDrawer,
     GenericSpinner,
+    LegalTextComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

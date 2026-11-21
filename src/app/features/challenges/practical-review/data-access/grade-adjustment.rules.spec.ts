@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { REASON_MAX_LENGTH, parseQuality, readGradeDraft } from './grade-adjustment.rules';
+import {
+  REASON_MAX_LENGTH,
+  parseQuality,
+  readGradeDraft,
+  integritySanction,
+} from './grade-adjustment.rules';
 
 describe('parseQuality', () => {
   it('reads a grade from 0 to 100 with up to two decimals', () => {
@@ -46,12 +51,14 @@ describe('readGradeDraft', () => {
     });
   });
 
-  it('demands the reason as soon as a grade is typed', () => {
-    const draft = readGradeDraft('80', '');
-
-    expect(draft.change).toBeNull();
-    expect(draft.reasonProblem).toBe('required');
-    expect(draft.qualityProblem).toBeNull();
+  it('accepts a grade without reason, sending it empty for the back to fill in', () => {
+    expect(readGradeDraft('80', '')).toEqual({
+      touched: true,
+      change: { quality: 80, reason: '' },
+      qualityProblem: null,
+      reasonProblem: null,
+    });
+    expect(readGradeDraft('80', '  \n ').change).toEqual({ quality: 80, reason: '' });
   });
 
   it('demands the grade when only the reason is typed', () => {
@@ -81,6 +88,49 @@ describe('readGradeDraft', () => {
       minimumsWaived: true,
     });
     expect(readGradeDraft('80', 'Motivo', false).change).toEqual({ quality: 80, reason: 'Motivo' });
-    expect(readGradeDraft('80', '', true).change).toBeNull();
+  });
+
+  it('waives the minimums without reason too', () => {
+    expect(readGradeDraft('80', '', true).change).toEqual({
+      quality: 80,
+      reason: '',
+      minimumsWaived: true,
+    });
+  });
+});
+
+describe('integritySanction', () => {
+  const revision = (origin: string | null) => ({
+    adjustmentId: 'a',
+    attemptId: 'x',
+    gradeRevision: 2,
+    previousQuality: 80,
+    quality: '0.00',
+    reason: 'Capture extension disabled',
+    performedByUserId: 'system:integrity-sanction',
+    confirmedAt: '2026-11-14T00:00:00Z',
+    correctionId: null,
+    codeReviewId: null,
+    minimumsWaived: false,
+    origin,
+  });
+  const info = (...adjustments: ReturnType<typeof revision>[]) => ({
+    attemptId: 'x',
+    currentRevision: 2,
+    currentQuality: '0.00',
+    requiredMinimumsMet: null,
+    adjustments,
+  });
+
+  it('returns the automatic 0 while it is the grade in force', () => {
+    expect(integritySanction(info(revision('INTEGRITY')))?.origin).toBe('INTEGRITY');
+  });
+
+  it('returns null once a professor corrected it, and for any other origin', () => {
+    expect(integritySanction(info(revision('MANUAL'), revision('INTEGRITY')))).toBeNull();
+    expect(integritySanction(info(revision('RETEST')))).toBeNull();
+    expect(integritySanction(info(revision(null)))).toBeNull();
+    expect(integritySanction(info())).toBeNull();
+    expect(integritySanction(null)).toBeNull();
   });
 });

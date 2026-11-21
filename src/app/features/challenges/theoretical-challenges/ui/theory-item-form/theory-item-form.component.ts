@@ -1,14 +1,42 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
-import { RubricRef } from '../../data-access/open-answer-rubric.models';
+import { draftIdsFor, newDraftId } from './draft-ids';
+import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
+import {
+  addsUpToFull,
+  formatWeight,
+  penaltiesFit,
+  weightFitsHundredths,
+  weightIsValid,
+  weightsSumHundredths,
+} from '../../data-access/open-answer-criteria.rules';
+import {
+  formatWeight as formatChoiceWeight,
+  fromUnits,
+  isNearTotal,
+  isValidWeight,
+  splitEvenly,
+  splitExactly,
+  splitPool,
+  sumUnits,
+  sumsToHundred,
+  weightFitsPrecision,
+} from '../../data-access/weight-choices';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
+import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
 import { QuestionHeaderComponent } from '../question-header/question-header.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
@@ -33,8 +61,12 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericStep,
+  GenericStepper,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -67,6 +99,8 @@ import {
   MultipleChoiceScoringMode,
   normalizeTypedBlanks,
   OpenAnswerCriterion,
+  OpenAnswerGradingCriterion,
+  OpenAnswerPenalty,
   OpenAnswerPayload,
   PENALTY_FLOOR,
   QuestionScoring,
@@ -74,6 +108,14 @@ import {
   TheoryItemRequest,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
+
+/** Where a form in steps stands, for its host to show "Next" or the buttons that save. */
+export interface FormSteps {
+  /** The step in sight, 0-based. */
+  index: number;
+  /** How many steps the form has; 1 when it is not in steps. */
+  count: number;
+}
 
 /** Question types this form knows how to author. */
 export const EDITABLE_THEORY_ITEM_TYPES: readonly TheoryItemType[] = [
@@ -119,6 +161,8 @@ export interface CalculatedVariableDraft {
   /** Highest value the variable takes, as typed. */
   max: string;
   type: CalculatedVariableType;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
 }
 
 /**
@@ -130,6 +174,7 @@ export const newCalculatedVariable = (): CalculatedVariableDraft => ({
   min: '1',
   max: '10',
   type: 'INTEGER',
+  id: newDraftId(),
 });
 
 /**
@@ -144,6 +189,7 @@ const calculatedVariableDraftFrom = (
   min: String(variable.min ?? 0),
   max: String(variable.max ?? 0),
   type: variable.type ?? 'DECIMAL',
+  id: newDraftId(),
 });
 
 /**
@@ -215,6 +261,12 @@ export interface ClozeBlankDraft {
   expectedValue: string;
   /** Numeric: how far from the expected value still counts, as typed. */
   tolerance: string;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
+  /** Client-only ids of `answers`, same order and length. */
+  answerIds: string[];
 }
 
 /**
@@ -230,7 +282,17 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
   answers: [''],
   expectedValue: '0',
   tolerance: '0',
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+  answerIds: [newDraftId()],
 });
+
+/** A copy of the list with two positions swapped. */
+const swapped = <T>(items: readonly T[], a: number, b: number): T[] => {
+  const copy = [...items];
+  [copy[a], copy[b]] = [copy[b], copy[a]];
+  return copy;
+};
 
 /** A copy of the list with one item replaced. */
 const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
@@ -241,8 +303,10 @@ const replaceAt = (items: readonly string[], index: number, value: string): stri
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
-const parseNumber = (text: string): number | null =>
-  text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
+const parseNumber = (text: string): number | null => {
+  const value = Number(text.trim().replace(',', '.'));
+  return text.trim() === '' || !Number.isFinite(value) ? null : value;
+};
 
 /**
  * The draft of one blank from what the item stores: its payload (the options
@@ -259,6 +323,7 @@ const clozeDraftFrom = (
   const options = payloadBlank?.payload?.options;
   if (Array.isArray(options) && options.length > 0) {
     draft.options = [...options];
+    draft.optionIds = draftIdsFor(draft.options);
   }
   if (!keyBlank) {
     return draft;
@@ -275,6 +340,7 @@ const clozeDraftFrom = (
     case 'SHORT_ANSWER':
       if (keyBlank.criterion?.answers?.length) {
         draft.answers = [...keyBlank.criterion.answers];
+        draft.answerIds = draftIdsFor(draft.answers);
       }
       break;
     case 'NUMERIC':
@@ -341,7 +407,7 @@ const blankMessages = (i18n: I18nPort, values: string[], entity: BlankEntity): s
 const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): string[] => {
   const found: string[] = [];
   const points = parseNumber(blank.points);
-  if (points === null || !Number.isInteger(points) || points <= 0) {
+  if (points === null || !weightFitsPrecision(points) || points <= 0) {
     found.push(i18n.t('theoryForm.problem.blankPoints', { n }));
   }
   switch (blank.type) {
@@ -377,27 +443,19 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
 };
 
 /**
- * Whether a weight is one the service accepts: a whole number from -100 to 100.
- * @param weight the weight typed, in percent
- * @returns true when it can be sent
- */
-const isValidWeight = (weight: number): boolean =>
-  Number.isInteger(weight) && weight >= -100 && weight <= 100;
-
-/**
- * Splits a pool (100 by default) evenly among some positions of a list, the first ones taking
- * what is left over: three get 34, 33 and 33.
+ * Splits a pool among some positions of a list. A pool of 100 is split exactly (three get
+ * 33.33333, 33.33333 and 33.33334, which add up to 100); another pool is split down to five
+ * decimals, so its shares can miss it by a few units of the fifth decimal.
  * @param weights   the current weights, one per option
  * @param positions the zero-based positions that share the pool
  * @param pool      what is shared, in percent
  * @returns the weights with those positions replaced
  */
-const splitHundred = (weights: number[], positions: number[], pool = 100): number[] => {
+const splitAmong = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const base = Math.floor(pool / positions.length);
-  const remainder = pool - base * positions.length;
+  const shares = pool === 100 ? splitExactly(positions.length) : splitPool(pool, positions.length);
   positions.forEach((index, position) => {
-    next[index] = base + (position < remainder ? 1 : 0);
+    next[index] = shares[position];
   });
   return next;
 };
@@ -419,7 +477,7 @@ export const rebalanceWeights = (weights: number[], locked: readonly number[]): 
     .reduce((sum, index) => sum + weights[index], 0);
   const pool = 100 - fixed;
   if (pool < automatic.length) return [...weights];
-  return splitHundred(weights, automatic, pool);
+  return splitAmong(weights, automatic, pool);
 };
 
 /**
@@ -431,7 +489,7 @@ export const rebalanceWeights = (weights: number[], locked: readonly number[]): 
 const lockedFromSaved = (weights: readonly number[]): number[] => {
   const correct = weights.flatMap((weight, index) => (weight > 0 ? [index] : []));
   if (correct.length === 0) return [];
-  const even = splitHundred([...weights], correct);
+  const even = splitAmong([...weights], correct);
   return correct.every(index => even[index] === weights[index]) ? [] : correct;
 };
 
@@ -471,6 +529,10 @@ interface FormSeed {
   openRubric: string;
   openGradingInstructions: string;
   openRubricRef: RubricRef | null;
+  openCriteria: OpenAnswerGradingCriterion[];
+  openSavedRubricRef: RubricRef | null;
+  openPenalties: OpenAnswerPenalty[];
+  openSavedPenaltySetRef: RubricRef | null;
   aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
@@ -485,7 +547,22 @@ interface FormSeed {
 export interface MissingWordGapDraft {
   options: string[];
   correctIndex: number;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
 }
+
+/**
+ * A gap with no values yet: two empty options, the first one correct.
+ * @returns a new draft
+ */
+export const newMissingWordGap = (): MissingWordGapDraft => ({
+  options: ['', ''],
+  correctIndex: 0,
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+});
 
 const BLANK_SEED: FormSeed = {
   statement: '',
@@ -507,7 +584,11 @@ const BLANK_SEED: FormSeed = {
   openRubric: '',
   openGradingInstructions: '',
   openRubricRef: null,
-  aiCorrection: true,
+  openCriteria: [],
+  openSavedRubricRef: null,
+  openPenalties: [],
+  openSavedPenaltySetRef: null,
+  aiCorrection: false,
   clozeText: '',
   clozeBlanks: [],
   calcVariables: [newCalculatedVariable()],
@@ -622,6 +703,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
         seed.mwGaps = payload.gaps.map((gap, i) => ({
           options: [...gap.options],
           correctIndex: criterion?.gaps?.[i]?.correct_index ?? 0,
+          id: newDraftId(),
+          optionIds: draftIdsFor(gap.options),
         }));
       }
       break;
@@ -633,6 +716,14 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       seed.openRubric = criterion?.rubric ?? '';
       seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
       seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
+      seed.openCriteria = (criterion?.criteria ?? []).map(each => ({ ...each }));
+      seed.openSavedRubricRef = criterion?.criteria?.length
+        ? (criterion.savedRubricRef ?? null)
+        : null;
+      seed.openPenalties = (criterion?.penalties ?? []).map(each => ({ ...each }));
+      seed.openSavedPenaltySetRef = criterion?.penalties?.length
+        ? (criterion.savedPenaltySetRef ?? null)
+        : null;
       seed.aiCorrection = item.aiCorrection === true;
       break;
     }
@@ -679,6 +770,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   selector: 'app-theory-item-form',
   imports: [
     OpenAnswerCriterionComponent,
+    OpenAnswerCriteriaLibraryComponent,
     TheoryClozeEditorComponent,
     TheoryChoiceEditorComponent,
     TheoryMatchingEditorComponent,
@@ -691,7 +783,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
+    GenericStepper,
     GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
@@ -701,7 +795,11 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   templateUrl: './theory-item-form.component.html',
   styleUrls: ['./editor-shared.css', './theory-item-form.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.columns]': 'columns()' },
+  host: {
+    // The steps take one column: the statement is only on the first one.
+    '[class.columns]': 'columns() && !hasSteps()',
+    '[attr.data-step]': 'hasSteps() ? stepIndex() + 1 : null',
+  },
 })
 export class TheoryItemFormComponent {
   private readonly i18n = inject(I18nPort);
@@ -751,6 +849,8 @@ export class TheoryItemFormComponent {
 
   // 1. MULTIPLE_CHOICE (HU59 #3021, HU70 #3472, #3473)
   readonly mcOptions = linkedSignal(() => this.seed().mcOptions);
+  /** Client-only row ids of `mcOptions`, same order; they track the rows and are never sent. */
+  readonly mcOptionIds = linkedSignal(() => draftIdsFor(this.seed().mcOptions));
   readonly mcMode = linkedSignal(() => this.seed().mcMode);
   /** The correct option of "Una correcta". */
   readonly mcCorrectIndex = linkedSignal(() => this.seed().mcCorrectIndex);
@@ -764,10 +864,16 @@ export class TheoryItemFormComponent {
    */
   readonly mcWeightLocks = linkedSignal<number[]>(() => lockedFromSaved(this.seed().mcWeights));
 
-  /** Options of the select: one correct, several correct, or weights per option. */
+  /**
+   * Whether the question was saved with the old «several correct» modes (all or nothing, partial
+   * score). Only then does the select keep that option; it goes once another one is picked.
+   */
+  private readonly mcLegacy = linkedSignal(() => mcKindOf(this.seed().mcMode) === 'MULTIPLE');
+
+  /** Options of the select: one correct, or several correct with a score per option. */
   readonly mcModeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return MC_KINDS.map(kind => ({
+    return MC_KINDS.filter(kind => kind !== 'MULTIPLE' || this.mcLegacy()).map(kind => ({
       value: kind,
       label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
@@ -787,51 +893,50 @@ export class TheoryItemFormComponent {
   /** Rows of the statement: a few lines, the answer is what takes the space. */
   readonly statementRows = 3;
 
-  /** Short label of the penalty checkbox for the chosen mode. */
-  readonly mcPenaltyLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penaltyShort`);
-  });
-
-  /** What the penalty does in the chosen mode, with an example, for the help beside it. */
-  readonly mcPenaltyHelp = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
-  });
-
   /** Whether the options carry their own weights. */
   readonly mcUsesWeights = computed(() => this.mcMode() === 'WEIGHTED');
 
   /** Whether the student marks several options instead of choosing one. */
   readonly mcMultipleAnswers = computed(() => this.mcMode() !== 'SINGLE');
 
-  /** Sum of the weights of the correct options, which has to be 100. */
+  /** Sum of the weights of the correct options, which has to be 100 (within 0.05). */
   readonly mcPositiveWeightsSum = computed(() =>
-    this.mcWeights()
-      .filter(w => w > 0)
-      .reduce((acc, w) => acc + w, 0),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w > 0))),
   );
 
   /** Sum of the weights of the wrong options: what marking all of them takes away. */
   readonly mcNegativeWeightsSum = computed(() =>
-    this.mcWeights()
-      .filter(w => w < 0)
-      .reduce((acc, w) => acc + w, 0),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w < 0))),
   );
 
-  /** Whether a weight is not what the service stores: a whole number from -100 to 100. */
+  /** Whether a weight is not what the service stores: a number from -100 to 100, two decimals at most. */
   readonly mcHasInvalidWeightRange = computed(() => this.mcWeights().some(w => !isValidWeight(w)));
 
   readonly mcWeightsValid = computed(
-    () => !this.mcHasInvalidWeightRange() && this.mcPositiveWeightsSum() === 100,
+    () => !this.mcHasInvalidWeightRange() && sumsToHundred(this.mcWeights().filter(w => w > 0)),
   );
 
   // 2. TRUE_FALSE
   readonly tfCorrectValue = linkedSignal(() => this.seed().tfCorrectValue);
 
+  /** The two answers as equal, neutral radios: the kit group gives the arrow keys and the dot. */
+  readonly tfOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    return [
+      { value: 'true', label: this.i18n.t('theoryForm.true') },
+      { value: 'false', label: this.i18n.t('theoryForm.false') },
+    ];
+  });
+
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
+  /** Client-only row ids of the pairs (`matchingLeft`); they track the rows and are never sent. */
+  readonly matchingPairIds = linkedSignal(() => draftIdsFor(this.seed().matchingLeft));
+  /** Client-only row ids of the distractors, the answers after the pairs. */
+  readonly matchingDistractorIds = linkedSignal(() =>
+    draftIdsFor(this.seed().matchingRight.slice(this.seed().matchingLeft.length)),
+  );
   /** HU122: each concept is paired with the answer in its own row; the rest are distractors. */
   readonly matchingPairs = computed((): MatchingPair[] =>
     this.matchingLeft().map((left, i) => ({ left, right: this.matchingRight()[i] ?? '' })),
@@ -839,6 +944,8 @@ export class TheoryItemFormComponent {
 
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
+  /** Client-only row ids of `orderingItems`; they track the rows and are never sent. */
+  readonly orderingIds = linkedSignal(() => draftIdsFor(this.seed().orderingItems));
 
   // 5. OPEN_ANSWER (HU13): graded by a professor, so there is no key to compare against
   /** What the student has to do, shown under the statement. Required. */
@@ -849,21 +956,239 @@ export class TheoryItemFormComponent {
   readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
   /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** The weighted criteria of the rubric (D24); empty when it has none. The student never sees them. */
+  readonly openCriteria = linkedSignal(() => this.seed().openCriteria);
+  /** The saved rubric of the course library the criteria were copied from (T-R4), if any. */
+  readonly openSavedRubricRef = linkedSignal(() => this.seed().openSavedRubricRef);
+  /**
+   * The penalties of the question: rules whose breach the AI takes off the rubric's points, up to
+   * their weight of the question and never below 0. Empty when it has none; only sent while the
+   * AI corrects the question. The student never sees them.
+   */
+  readonly openPenalties = linkedSignal(() => this.seed().openPenalties);
+  /** The saved penalty set of the course library the penalties were copied from, if any. */
+  readonly openSavedPenaltySetRef = linkedSignal(() => this.seed().openSavedPenaltySetRef);
   /**
    * Whether the question already carries what the student reads or the corrector's texts, as one
    * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
-   * a question made by hand does not, its statement is the whole prompt.
+   * a question made by hand does not, its statement is the whole prompt. The model answer is not
+   * one of them: it has its own field, always visible.
    */
   readonly hasCorrectorData = computed(() => {
     const seed = this.seed();
     return (
       seed.openInstructions.trim() !== '' ||
-      seed.openRubric.trim() !== '' ||
-      seed.openGradingInstructions.trim() !== ''
+      seed.openGradingInstructions.trim() !== '' ||
+      seed.openCriteria.length > 0 ||
+      seed.openPenalties.length > 0
     );
   });
-  /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
+  /** Whether the AI suggests a score and feedback for each answer; a new question starts off. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
+  /**
+   * The AI corrects this question: the course has AI and the switch is on. Only then are its
+   * criterion and steps shown.
+   */
+  protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
+
+  // --- Steps of an open question corrected by AI ---
+
+  /**
+   * An open question the AI corrects is written in four steps: the question, what the AI looks at,
+   * the weighted criteria and the penalties. Any other question is a single step, with no stepper.
+   */
+  readonly stepCount = computed(() => (this.type() === 'OPEN_ANSWER' && this.aiCorrects() ? 4 : 1));
+  /** Whether the form is shown in steps; the host then shows "Next" until the last one. */
+  readonly hasSteps = computed(() => this.stepCount() > 1);
+  /** The step asked for; turning the AI off leaves only the first. */
+  private readonly requestedStep = signal(0);
+  /** The step in sight, 0-based. */
+  readonly stepIndex = computed(() => Math.min(this.requestedStep(), this.stepCount() - 1));
+  /** On the last step the question can be added; before it the host offers "Next". */
+  readonly onLastStep = computed(() => this.stepIndex() === this.stepCount() - 1);
+
+  /**
+   * Tells the host where the steps stand, once the inputs are in: the host shows its buttons from
+   * this, since it cannot read a form that may have just been created in the same pass.
+   */
+  readonly stepsChange = output<FormSteps>();
+  private readonly announceSteps = effect(() => {
+    const steps: FormSteps = { index: this.stepIndex(), count: this.stepCount() };
+    untracked(() => this.stepsChange.emit(steps));
+  });
+
+  protected readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return (['question', 'criterion', 'criteria', 'penalties'] as const).map(id => ({
+      id,
+      label: this.i18n.t('theoryForm.steps.' + id),
+    }));
+  });
+
+  /** The professor tried to leave the first step without a statement. */
+  private readonly leftWithoutStatement = signal(false);
+  /** The message under the statement while it is still missing after "Next". */
+  protected readonly statementStepError = computed(() =>
+    this.leftWithoutStatement() && this.statement().trim() === ''
+      ? this.i18n.t('theoryForm.problem.missingStatement')
+      : '',
+  );
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Goes to the next step; the question needs its statement first. */
+  nextStep(): void {
+    this.goToStep(this.stepIndex() + 1);
+  }
+
+  /** Goes back one step. */
+  previousStep(): void {
+    this.goToStep(this.stepIndex() - 1);
+  }
+
+  /**
+   * Goes to a step. Going back is always allowed; leaving the first step needs the statement, and
+   * the criteria step starts with one criterion to fill in.
+   * @param index the step, 0-based
+   */
+  goToStep(index: number): void {
+    const target = Math.max(0, Math.min(index, this.stepCount() - 1));
+    if (target > 0 && this.statement().trim() === '') {
+      this.leftWithoutStatement.set(true);
+      this.requestedStep.set(0);
+      this.focusAfterRender('.statement-input textarea');
+      return;
+    }
+    if (target === 2 && this.openCriteria().length === 0) {
+      this.openCriteria.set([this.startingCriterion()]);
+    }
+    if (target === this.stepIndex()) {
+      return;
+    }
+    this.requestedStep.set(target);
+    // The step that is now in sight takes the focus: "Next" may have just disappeared.
+    this.focusAfterRender('generic-stepper [aria-current="step"] button');
+  }
+
+  /**
+   * The one criterion the criteria step starts with, worth 100. A question that came with a rubric
+   * text (the AI's) gives it as the description, cut to what the field takes; without one the row is blank.
+   * @returns the criterion to fill in
+   */
+  private startingCriterion(): OpenAnswerGradingCriterion {
+    const description = [...this.openRubric().trim()].slice(0, MAX_CRITERION_DESCRIPTION).join('');
+    return { key: '', name: '', description, weight: 100 };
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /**
+   * The criteria that count: a row with neither a name nor what is expected is dropped, as the one
+   * the criteria step starts with when the professor does not use it.
+   */
+  protected readonly effectiveCriteria = computed(() =>
+    this.openCriteria().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),
+  );
+
+  /** The penalties that count: a row with neither a name nor a rule is dropped, as with criteria. */
+  protected readonly effectivePenalties = computed(() =>
+    this.openPenalties().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),
+  );
+
+  /**
+   * What the penalties still need before the question is added: each one its name and rule, a
+   * valid weight, and all the weights adding up to at most 100. Only while the AI corrects the
+   * question: otherwise they are not sent, so they block nothing.
+   */
+  readonly penaltiesProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
+    const rows = this.openPenalties();
+    const penalties = this.effectivePenalties();
+    if (this.type() !== 'OPEN_ANSWER' || !this.aiCorrects() || penalties.length === 0) {
+      return [];
+    }
+    const found: string[] = [];
+    for (const each of penalties) {
+      const n = rows.indexOf(each) + 1;
+      if (each.name.trim() === '' || each.description.trim() === '') {
+        found.push(i18n.t('theoryForm.problem.penaltiesIncomplete', { n }));
+      }
+      if (!weightIsValid(each.weight) || !weightFitsHundredths(each.weight)) {
+        found.push(i18n.t('theoryForm.problem.penaltiesWeight', { n }));
+      }
+    }
+    if (!penaltiesFit(penalties)) {
+      const sum = weightsSumHundredths(penalties);
+      found.push(
+        i18n.t('theoryForm.problem.penaltiesSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
+      );
+    }
+    return found;
+  });
+
+  /**
+   * What the weighted criteria still need before the question is added: each one its name and what
+   * is expected, a valid weight, and all the weights adding up to 100. Hidden criteria (AI off) are
+   * still sent and the backend checks them all the same, so they block too, with one message that
+   * says where to fix them instead of naming fields the professor cannot see. A course without AI
+   * has no switch to turn on: there the criteria show to be fixed (see {@link criteriaNeedRepair}),
+   * so their problems are told field by field.
+   */
+  readonly criteriaProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
+    const found = this.criteriaProblemsOf(this.openCriteria());
+    return found.length > 0 && !this.aiCorrects() && this.courseHasAi()
+      ? [i18n.t('theoryForm.problem.criteriaHidden')]
+      : found;
+  });
+
+  /**
+   * A course without AI shows no AI rubric, unless the question came with criteria the backend
+   * would refuse (saved before they were checked): then they show, so the professor can fix or clear
+   * them. It looks at the saved criteria, not the edited ones, so the block does not vanish while
+   * they are being fixed.
+   */
+  protected readonly criteriaNeedRepair = computed(
+    () => !this.courseHasAi() && this.criteriaProblemsOf(this.seed().openCriteria).length > 0,
+  );
+
+  /**
+   * The problems of some weighted criteria, field by field, as the criteria step shows them.
+   * @param rows the criteria rows, the blank ones included
+   * @returns the problems, empty when they are valid or there are none
+   */
+  private criteriaProblemsOf(rows: readonly OpenAnswerGradingCriterion[]): string[] {
+    const i18n = this.i18n;
+    i18n.lang();
+    const criteria = rows.filter(each => each.name.trim() !== '' || each.description.trim() !== '');
+    if (this.type() !== 'OPEN_ANSWER' || criteria.length === 0) {
+      return [];
+    }
+    const found: string[] = [];
+    for (const each of criteria) {
+      const n = rows.indexOf(each) + 1;
+      if (each.name.trim() === '' || each.description.trim() === '') {
+        found.push(i18n.t('theoryForm.problem.criteriaIncomplete', { n }));
+      }
+      if (!weightIsValid(each.weight) || !weightFitsHundredths(each.weight)) {
+        found.push(i18n.t('theoryForm.problem.criteriaWeight', { n }));
+      }
+    }
+    const sum = weightsSumHundredths(criteria);
+    if (!addsUpToFull(sum)) {
+      found.push(
+        i18n.t('theoryForm.problem.criteriaSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
+      );
+    }
+    return found;
+  }
 
   /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when
@@ -881,8 +1206,19 @@ export class TheoryItemFormComponent {
   /** The default rubric the criterion filled in by itself on a new question, or null. */
   private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
 
+  /**
+   * Whether the default rubric was already offered for this question. The criterion block is
+   * created again each time AI correction is turned on, so without this it would fill the
+   * instruction again after the professor emptied it.
+   */
+  protected readonly defaultCriterionOffered = linkedSignal(() => {
+    this.seed();
+    return false;
+  });
+
   /** The criterion applied the default rubric: that alone does not count as an edit. */
   protected onDefaultCriterion(): void {
+    this.defaultCriterionOffered.set(true);
     this.autoCriterion.set({ text: this.openGradingInstructions(), ref: this.openRubricRef() });
   }
 
@@ -902,8 +1238,9 @@ export class TheoryItemFormComponent {
   /** The points the blanks have to add up to. */
   readonly clozeTotalPoints = CLOZE_TOTAL_POINTS;
   /** The points of all the blanks; one with no valid number adds nothing. */
+  /** Points of the blanks added in hundredths, so 33.33 + 33.33 + 33.34 is exactly 100. */
   readonly clozePointsSum = computed(() =>
-    this.clozeBlanks().reduce((acc, blank) => acc + (parseNumber(blank.points) ?? 0), 0),
+    fromUnits(sumUnits(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
   );
   readonly clozeBlankErrors = computed(() =>
     this.clozeBlanks().map((_, index) => this.getClozeBlankError(index)),
@@ -1013,6 +1350,8 @@ export class TheoryItemFormComponent {
 
   // 6. SHORT_ANSWER
   readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
+  /** Client-only row ids of `saAnswers`, same order; they track the rows and are never sent. */
+  readonly saAnswerIds = linkedSignal(() => draftIdsFor(this.seed().saAnswers));
 
   // 7. NUMERIC
   readonly numExpectedValue = linkedSignal(() => this.seed().numExpectedValue);
@@ -1044,6 +1383,11 @@ export class TheoryItemFormComponent {
       openRubric: this.openRubric(),
       openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
+      // The blank row of the criteria step is not a change until the professor writes in it.
+      openCriteria: this.effectiveCriteria(),
+      openSavedRubricRef: this.openSavedRubricRef(),
+      openPenalties: this.effectivePenalties(),
+      openSavedPenaltySetRef: this.openSavedPenaltySetRef(),
       aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
@@ -1119,7 +1463,7 @@ export class TheoryItemFormComponent {
       case 'NUMERIC': {
         const rawExpected = this.numExpectedValue().trim();
         const rawTolerance = this.numTolerance().trim();
-        if (rawExpected === '' || isNaN(Number(rawExpected))) {
+        if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
           found.push(i18n.t('theoryForm.problem.numExpected'));
         }
         if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
@@ -1161,6 +1505,9 @@ export class TheoryItemFormComponent {
       case 'CLOZE':
         found.push(...this.clozeProblems());
         break;
+      case 'OPEN_ANSWER':
+        found.push(...this.criteriaProblems(), ...this.penaltiesProblems());
+        break;
       case 'CALCULATED':
       case 'CALCULATED_SIMPLE':
       case 'CALCULATED_MULTIPLE_CHOICE':
@@ -1196,8 +1543,13 @@ export class TheoryItemFormComponent {
     }
     rows.forEach((blank, i) => found.push(...clozeBlankProblems(i18n, blank, i + 1)));
     const sum = this.clozePointsSum();
-    if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
-      found.push(i18n.t('theoryForm.problem.clozeSum', { sum, total: CLOZE_TOTAL_POINTS }));
+    if (rows.length > 0 && !isNearTotal(sum, CLOZE_TOTAL_POINTS)) {
+      found.push(
+        i18n.t('theoryForm.problem.clozeSum', {
+          sum: formatChoiceWeight(sum),
+          total: CLOZE_TOTAL_POINTS,
+        }),
+      );
     }
     return found;
   });
@@ -1208,11 +1560,13 @@ export class TheoryItemFormComponent {
   // --- Handlers for MULTIPLE_CHOICE ---
   addMcOption(): void {
     this.mcOptions.update(opts => [...opts, '']);
+    this.mcOptionIds.update(ids => [...ids, newDraftId()]);
     this.mcWeights.update(weights => [...weights, 0]);
   }
 
   removeMcOption(index: number): void {
     this.mcOptions.update(opts => opts.filter((_, i) => i !== index));
+    this.mcOptionIds.update(ids => ids.filter((_, i) => i !== index));
     this.mcWeightLocks.update(locks =>
       locks.filter(i => i !== index).map(i => (i > index ? i - 1 : i)),
     );
@@ -1274,7 +1628,7 @@ export class TheoryItemFormComponent {
       // The 100 % goes to the options that are correct now; penalties typed before stay.
       this.mcWeightLocks.set([]);
       this.mcWeights.set(
-        splitHundred(
+        splitAmong(
           this.mcWeights().map(w => Math.min(w, 0)),
           kept,
         ),
@@ -1289,6 +1643,7 @@ export class TheoryItemFormComponent {
    */
   setMcKind(kind: McKind): void {
     if (kind === this.mcKind()) return;
+    if (kind !== 'MULTIPLE') this.mcLegacy.set(false);
     this.setMcMode(kind === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : kind);
   }
 
@@ -1359,12 +1714,14 @@ export class TheoryItemFormComponent {
     this.mcWeightLocks.set([]);
     const weights = this.mcWeights();
     const correct = weights.flatMap((w, i) => (w > 0 ? [i] : []));
-    this.mcWeights.set(
-      splitHundred(
-        weights,
-        correct.length > 0 ? correct : [Math.min(this.mcCorrectIndex(), weights.length - 1)],
-      ),
-    );
+    const positions =
+      correct.length > 0 ? correct : [Math.min(this.mcCorrectIndex(), weights.length - 1)];
+    const shares = splitEvenly(positions.length);
+    const next = [...weights];
+    positions.forEach((index, position) => {
+      next[index] = shares[position];
+    });
+    this.mcWeights.set(next);
   }
 
   // --- Handlers for MATCHING (HU122: answers[i] is the answer of left[i], then the distractors) ---
@@ -1372,11 +1729,13 @@ export class TheoryItemFormComponent {
     const rows = this.matchingLeft().length;
     this.matchingLeft.update(items => [...items, '']);
     this.matchingRight.update(items => [...items.slice(0, rows), '', ...items.slice(rows)]);
+    this.matchingPairIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingPair(index: number): void {
     this.matchingLeft.update(items => items.filter((_, i) => i !== index));
     this.matchingRight.update(items => items.filter((_, i) => i !== index));
+    this.matchingPairIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingLeft(index: number, value: string): void {
@@ -1389,11 +1748,13 @@ export class TheoryItemFormComponent {
 
   addMatchingDistractor(): void {
     this.matchingRight.update(items => [...items, '']);
+    this.matchingDistractorIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingDistractor(index: number): void {
     const at = this.matchingLeft().length + index;
     this.matchingRight.update(items => items.filter((_, i) => i !== at));
+    this.matchingDistractorIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingDistractor(index: number, value: string): void {
@@ -1430,10 +1791,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for ORDERING ---
   addOrderingItem(): void {
     this.orderingItems.update(items => [...items, '']);
+    this.orderingIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeOrderingItem(index: number): void {
     this.orderingItems.update(items => items.filter((_, i) => i !== index));
+    this.orderingIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateOrderingItem(index: number, value: string): void {
@@ -1446,6 +1809,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemUp(index: number): void {
     if (index === 0) return;
+    this.orderingIds.update(ids => swapped(ids, index - 1, index));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index - 1];
@@ -1457,6 +1821,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemDown(index: number): void {
     if (index >= this.orderingItems().length - 1) return;
+    this.orderingIds.update(ids => swapped(ids, index, index + 1));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index + 1];
@@ -1487,16 +1852,13 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({ ...row, ...patch }));
   }
 
-  /** Splits the points among the blanks, the first ones taking what is left over. */
+  /** Splits the points among the blanks in hundredths, so they add up to exactly the total; the last blanks take the leftover hundredths. */
   splitClozePointsEvenly(): void {
     const count = this.clozeBlanks().length;
     if (count === 0) {
       return;
     }
-    const shares = splitHundred(
-      Array.from({ length: count }, () => 0),
-      Array.from({ length: count }, (_, i) => i),
-    );
+    const shares = splitExactly(count);
     this.clozeBlanks.update(rows => rows.map((row, i) => ({ ...row, points: String(shares[i]) })));
   }
 
@@ -1505,7 +1867,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeOption(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, options: [...row.options, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      options: [...row.options, ''],
+      optionIds: [...row.optionIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1517,6 +1883,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       options: row.options.filter((_, i) => i !== option),
+      optionIds: row.optionIds.filter((_, i) => i !== option),
       correctIndex:
         row.correctIndex > option
           ? row.correctIndex - 1
@@ -1551,7 +1918,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeAnswer(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, answers: [...row.answers, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      answers: [...row.answers, ''],
+      answerIds: [...row.answerIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1563,6 +1934,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       answers: row.answers.filter((_, i) => i !== answer),
+      answerIds: row.answerIds.filter((_, i) => i !== answer),
     }));
   }
 
@@ -1635,10 +2007,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for SHORT_ANSWER ---
   addSaAnswer(): void {
     this.saAnswers.update(answers => [...answers, '']);
+    this.saAnswerIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeSaAnswer(index: number): void {
     this.saAnswers.update(answers => answers.filter((_, i) => i !== index));
+    this.saAnswerIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateSaAnswer(index: number, value: string): void {
@@ -1655,9 +2029,7 @@ export class TheoryItemFormComponent {
   setMwText(text: string): void {
     const before = this.mwText();
     this.mwText.set(text);
-    this.mwGaps.update(gaps =>
-      alignRowsToTypedBlanks(before, text, gaps, () => ({ options: ['', ''], correctIndex: 0 })),
-    );
+    this.mwGaps.update(gaps => alignRowsToTypedBlanks(before, text, gaps, newMissingWordGap));
   }
 
   insertMwMarker(): void {
@@ -1668,7 +2040,11 @@ export class TheoryItemFormComponent {
 
   addMwGapOption(gapIdx: number): void {
     this.mwGaps.update(gaps =>
-      gaps.map((g, i) => (i === gapIdx ? { ...g, options: [...g.options, ''] } : g)),
+      gaps.map((g, i) =>
+        i === gapIdx
+          ? { ...g, options: [...g.options, ''], optionIds: [...g.optionIds, newDraftId()] }
+          : g,
+      ),
     );
   }
 
@@ -1679,7 +2055,12 @@ export class TheoryItemFormComponent {
         const newOptions = g.options.filter((_, oi) => oi !== optIdx);
         const newCorrect =
           g.correctIndex >= newOptions.length ? Math.max(0, newOptions.length - 1) : g.correctIndex;
-        return { options: newOptions, correctIndex: newCorrect };
+        return {
+          ...g,
+          options: newOptions,
+          optionIds: g.optionIds.filter((_, oi) => oi !== optIdx),
+          correctIndex: newCorrect,
+        };
       }),
     );
   }
@@ -1713,16 +2094,48 @@ export class TheoryItemFormComponent {
   validationError(): string | null {
     switch (this.type()) {
       case 'MULTIPLE_CHOICE':
+        // An empty option is named as empty, never as repeated (the backend would say "repeated").
+        if (this.mcOptions().some(option => option.trim() === '')) {
+          return this.i18n.t('theoryForm.problem.optionsEmpty');
+        }
         return this.scoringProblems().join(' ') || null;
+      case 'MISSING_WORD':
+        return this.mwGaps().some(gap => gap.options.some(option => option.trim() === ''))
+          ? this.i18n.t('theoryForm.problem.mwOptionsEmpty')
+          : null;
       case 'CLOZE':
         return this.clozeProblems().join(' ') || null;
       case 'CALCULATED':
       case 'CALCULATED_SIMPLE':
       case 'CALCULATED_MULTIPLE_CHOICE':
         return this.calculatedProblems().join(' ') || null;
+      case 'NUMERIC':
+        return this.numericProblems().join(' ') || null;
+      case 'OPEN_ANSWER':
+        return [...this.criteriaProblems(), ...this.penaltiesProblems()].join(' ') || null;
       default:
         return null;
     }
+  }
+
+  /**
+   * What a numeric question needs before it is sent: without it `buildRequest` would send an empty
+   * expected value as 0. An empty tolerance is allowed and goes as 0.
+   * @returns the messages to show, empty when the question can be sent
+   */
+  private numericProblems(): string[] {
+    const found: string[] = [];
+    const rawExpected = this.numExpectedValue().trim();
+    const rawTolerance = this.numTolerance().trim();
+    if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
+      found.push(this.i18n.t('theoryForm.problem.numExpected'));
+    }
+    if (rawTolerance !== '' && !Number.isFinite(Number(rawTolerance))) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceInvalid'));
+    } else if (Number(rawTolerance) < 0) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceNegative'));
+    }
+    return found;
   }
 
   /**
@@ -1808,15 +2221,41 @@ export class TheoryItemFormComponent {
         const rubric = this.openRubric().trim();
         const gradingInstructions = this.openGradingInstructions().trim();
         const rubricRef = this.openRubricRef();
+        // Sent trimmed, as the back counts them; without criteria the key is left out (never []).
+        // The library references (T-R4) are provenance: they only travel with criteria.
+        const criteria = this.effectiveCriteria().map(each => ({
+          key: each.key,
+          name: each.name.trim(),
+          description: each.description.trim(),
+          weight: each.weight,
+          ...(each.savedCriterionRef ? { savedCriterionRef: each.savedCriterionRef } : {}),
+        }));
+        const savedRubricRef = this.openSavedRubricRef();
+        // The penalties only travel while the AI corrects the question: without AI nothing applies
+        // them. Like the criteria they are trimmed and left out when there are none (never []).
+        const penalties = this.aiCorrects()
+          ? this.effectivePenalties().map(each => ({
+              key: each.key,
+              name: each.name.trim(),
+              description: each.description.trim(),
+              weight: each.weight,
+              ...(each.savedPenaltyRef ? { savedPenaltyRef: each.savedPenaltyRef } : {}),
+            }))
+          : [];
+        const savedPenaltySetRef = this.openSavedPenaltySetRef();
         // The instructions are optional: without them the student reads the statement. Left out, not empty.
         const instructions = this.openInstructions().trim();
         payload = (instructions ? { instructions } : {}) satisfies OpenAnswerPayload;
         criterion =
-          rubric || gradingInstructions
+          rubric || gradingInstructions || criteria.length || penalties.length
             ? ({
                 ...(rubric ? { rubric } : {}),
                 ...(gradingInstructions ? { gradingInstructions } : {}),
                 ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
+                ...(criteria.length ? { criteria } : {}),
+                ...(criteria.length && savedRubricRef ? { savedRubricRef } : {}),
+                ...(penalties.length ? { penalties } : {}),
+                ...(penalties.length && savedPenaltySetRef ? { savedPenaltySetRef } : {}),
               } satisfies OpenAnswerCriterion)
             : undefined;
         break;
@@ -1979,8 +2418,12 @@ export class TheoryItemFormComponent {
         }),
       ];
     }
-    if (this.mcPositiveWeightsSum() !== 100) {
-      return [this.i18n.t('theoryForm.problem.weightSum', { sum: this.mcPositiveWeightsSum() })];
+    if (!sumsToHundred(this.mcWeights().filter(w => w > 0))) {
+      return [
+        this.i18n.t('theoryForm.problem.weightSum', {
+          sum: formatChoiceWeight(this.mcPositiveWeightsSum()),
+        }),
+      ];
     }
     return [];
   }

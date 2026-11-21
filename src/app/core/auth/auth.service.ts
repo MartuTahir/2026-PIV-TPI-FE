@@ -16,13 +16,18 @@ import {
   shareReplay,
   switchMap,
   tap,
+  throwError,
 } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { API } from '../config/api.config';
 import { HttpGenericService, skipErrorToast } from '../http';
-import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
+import {
+  REQUEST_SESSION_NAMESPACE,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth-context.tokens';
 import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import { resetSessionState } from './session-reset';
@@ -51,12 +56,17 @@ import {
 import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { organizationLoginTree } from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
-import { isPlatformNamespace } from './auth-navigation.util';
+import {
+  isPlatformNamespace,
+  sessionNamespaceFromLocation,
+  type SessionNamespace,
+} from './auth-navigation.util';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 
@@ -74,6 +84,9 @@ interface CurrentUser {
 /** localStorage key used by the UI kit's AppearanceService. */
 const APPEARANCE_STORAGE_KEY = 'generic-ui-appearance';
 const NO_REFRESH_RESPONSE = Symbol('no-refresh-response');
+
+/** The login, 2FA and Google screens tell a failed sign-in, the read of the claims included. */
+const QUIET = { quiet: true };
 
 /** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
@@ -126,7 +139,7 @@ export class AuthService {
       )
       .pipe(
         switchMap(response =>
-          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response, QUIET),
         ),
       );
   }
@@ -142,33 +155,56 @@ export class AuthService {
         isPlatformNamespace(this.router) ? body : this.withOrganizationSlug(body),
         { context: skipErrorToast() },
       )
-      .pipe(switchMap(session => this.adoptSession(session)));
+      .pipe(switchMap(session => this.adoptSession(session, QUIET)));
   }
 
   /**
    * Loads the claims of a session the server just issued in the HttpOnly cookies.
    * Used when a flow other than the login code opens that same session.
+   *
+   * @param options `quiet` when the caller tells a failed read of the claims itself; otherwise the
+   *   global toast tells it
    */
-  adoptSession(session: SessionResponse): Observable<SessionResponse> {
+  adoptSession(
+    session: SessionResponse,
+    options: { quiet?: boolean } = {},
+  ): Observable<SessionResponse> {
     this.scheduleSilentRefresh(session.expiresIn);
-    return this.populateClaims(session);
+    return this.populateClaims(session, options);
   }
 
   /**
-   * Signs in with a Google account that is already linked. No code is sent: the
-   * session is the same one a correct second-factor code opens. The button explains its failure.
+   * Signs in with a Google account that is already linked. Google replaces the password, not the
+   * second factor: like the password step, it answers with a challenge, or with a session when a
+   * trusted-device cookie skipped it (the claims are loaded then). The button explains its failure.
    */
-  loginWithGoogle(credential: string): Observable<SessionResponse> {
+  loginWithGoogle(credential: string): Observable<LoginResponse> {
     const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
-    return this.http.post<SessionResponse>(url, { credential }, { context: skipErrorToast() }).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<LoginResponse>(url, { credential }, { context: skipErrorToast() })
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response, QUIET),
+        ),
+      );
   }
 
-  /** Shares one refresh request between concurrent callers in this tab. */
+  /**
+   * Shares one refresh request between concurrent callers in this tab. `quiet` only skips the
+   * error toast, for a screen that shows the failure or goes on without it; `silent` also keeps a
+   * 401 from ending the session.
+   *
+   * Note: concurrent callers share the in-flight request and therefore receive the HttpContext
+   * (e.g. quiet/silent flags) configured by the first caller that initiated the request.
+   */
   refresh(
-    options: { silent?: boolean; boot?: boolean; namespace?: 'platform' } = {},
+    options: {
+      silent?: boolean;
+      boot?: boolean;
+      quiet?: boolean;
+      namespace?: SessionNamespace;
+      organizationSlug?: string;
+    } = {},
   ): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
@@ -178,14 +214,22 @@ export class AuthService {
     // session warning toast. The interceptor must not add its error toast on top.
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, options.silent ?? false)
-      .set(SKIP_ERROR_TOAST, options.silent ?? false)
-      .set(BOOT_SESSION_CHECK, options.boot ?? false);
+      .set(SKIP_ERROR_TOAST, (options.silent ?? false) || (options.quiet ?? false))
+      .set(BOOT_SESSION_CHECK, options.boot ?? false)
+      .set(REQUEST_SESSION_NAMESPACE, options.namespace ?? null);
     this.refreshInFlight$ = this.postRefresh(
       context,
       options.namespace ?? this.sessionNamespace(),
+      options.organizationSlug,
     ).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
+      // The claims read that ends the refresh is as quiet as the refresh itself.
+      switchMap(session =>
+        this.populateClaims(session, {
+          quiet: (options.silent ?? false) || (options.quiet ?? false),
+          namespace: options.namespace,
+        }),
+      ),
       finalize(() => {
         this.refreshInFlight$ = null;
       }),
@@ -198,9 +242,14 @@ export class AuthService {
    * Serializes refresh-token rotation across browser tabs to avoid presenting
    * the same rotating cookie twice.
    */
-  private postRefresh(context: HttpContext, namespace?: 'platform'): Observable<SessionResponse> {
-    const url = namespace ? API.platformRefresh : API.refresh;
-    const body = namespace ? {} : this.refreshBody();
+  private postRefresh(
+    context: HttpContext,
+    namespace?: SessionNamespace,
+    organizationSlug?: string,
+  ): Observable<SessionResponse> {
+    const platform = namespace === 'platform';
+    const url = platform ? API.platformRefresh : API.refresh;
+    const body = platform ? {} : organizationSlug ? { organizationSlug } : this.refreshBody();
     const request = (): Observable<SessionResponse> =>
       this.http.post<SessionResponse>(url, body, { context });
     if (typeof navigator === 'undefined' || !navigator.locks) {
@@ -216,13 +265,42 @@ export class AuthService {
     );
   }
 
-  /** Loads account claims after a session is established. */
-  private populateClaims(session: SessionResponse): Observable<SessionResponse> {
-    this.tokenStore.markSessionEstablished();
+  /**
+   * Loads account claims after a session is established.
+   *
+   * @param options `quiet` when the request that opened the session was quiet: its caller tells a
+   *   failed sign-in, the read of the claims that ends it included
+   */
+  private populateClaims(
+    session: SessionResponse,
+    options: { quiet?: boolean; namespace?: SessionNamespace } = {},
+  ): Observable<SessionResponse> {
+    this.tokenStore.markSessionEstablished(options.namespace);
     this.sessionNotice.lossReason.set(null);
-    return this.me().pipe(
-      tap(me => this.storeCurrentUser(me)),
-      map(() => session),
+    return this.me({ silent: options.quiet ?? false, namespace: options.namespace }).pipe(
+      switchMap(me => {
+        // The backend refuses tokens to a suspended account, but `GET /me` skips the account gate:
+        // a suspension landing right after the token is never stored as a session.
+        if (me.accountStatus === 'SUSPENDED') {
+          this.clearLocalSession({ namespace: options.namespace });
+          return throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://tpi.utn.frc/errors/account-suspended',
+                  title: 'Account suspended',
+                  status: 403,
+                  detail: '',
+                  instance: '',
+                  requestId: '',
+                },
+                'account-suspended',
+              ),
+          );
+        }
+        this.storeCurrentUser(me);
+        return of(session);
+      }),
     );
   }
 
@@ -232,17 +310,49 @@ export class AuthService {
     }
     const fireInMilliseconds = Math.max((expiresInSeconds - 60) * 1000, 5000);
     this.silentRefreshTimer = setTimeout(() => {
-      this.refresh({ silent: true }).subscribe({
+      // Public platform recovery pages can be visited while the organization session stays open.
+      const namespace = this.tokenStore.userId()
+        ? this.tokenStore.organizationId() === null
+          ? 'platform'
+          : 'organization'
+        : undefined;
+      this.refresh({
+        silent: true,
+        namespace,
+        organizationSlug: this.tokenStore.organizationSlug() ?? undefined,
+      }).subscribe({
         // The timer fires about a minute before the session ends, so a failure here is the last
         // chance to tell the person before they are signed out. A 401 means the server rejected
         // the session (expired, or replaced from another device), which is not a connection problem.
         error: (error: unknown) => {
           const status = httpStatusOf(error);
           this.logger.warn('Scheduled session refresh failed', { status });
-          this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.renewFailed');
+          if (status === 401) {
+            this.endRejectedSession();
+            return;
+          }
+          this.warnUser('auth.session.renewFailed');
         },
       });
     }, fireInMilliseconds);
+  }
+
+  /**
+   * The server rejected the refresh token (expired, rotated or replaced): the session is gone, so
+   * the person goes to the login of the organization they were in, with the page they were on as
+   * `returnUrl` and the expiry banner, instead of staying on screens whose calls all fail.
+   */
+  private endRejectedSession(): void {
+    const router = this.router;
+    const slug =
+      this.organizationSlugFromPath() ??
+      this.tokenStore.organizationSlug() ??
+      this.tokenStore.rememberedOrganizationSlug();
+    const url = this.currentUrl();
+    this.clearLocalSession();
+    if (!router || url.split(/[?#]/, 1)[0]?.split('/').includes('login')) return;
+    const tree = organizationLoginTree(router, url, slug, 'session-expired');
+    void router.navigateByUrl(tree);
   }
 
   /**
@@ -256,7 +366,7 @@ export class AuthService {
 
   logout(): Observable<void> {
     // The warning below replaces the generic error toast, so the interceptor stays quiet.
-    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const context = skipErrorToast();
     return this.http.post<void>(API.logout, {}, { context }).pipe(
       catchError((error: unknown) => {
         // A 401 means the session was already gone: there is nothing left to revoke.
@@ -267,7 +377,9 @@ export class AuthService {
     );
   }
 
-  clearLocalSession(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
+  clearLocalSession(
+    options: { broadcast?: boolean; keepHint?: boolean; namespace?: SessionNamespace } = {},
+  ): void {
     if (this.silentRefreshTimer) {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
@@ -282,18 +394,21 @@ export class AuthService {
   }
 
   /**
-   * App boot: restores the session unless the server already answered "no session" for this
-   * browser, which would only produce two 401s (`/me`, refresh) in every cold load. A browser with
-   * no recorded answer (first visit, or a session that predates the hint) asks once and records the
-   * result. Flows that receive cookies the server just set (magic links, invitations) call
-   * restoreSession() directly instead. Any future flow that returns to the app by redirect with
-   * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
+   * App boot: restores the session unless the server already answered "no session" for the
+   * namespace this URL belongs to, which would only produce two 401s (`/me`, refresh) in every
+   * cold load. The namespace comes from the real browser URL: the router has not resolved its own
+   * `url` yet. A browser with no recorded answer for that namespace (first visit, a session that
+   * predates the hint, or a hint written before the namespaces were separated) asks once and
+   * records the result. Flows that receive cookies the server just set (magic links, invitations)
+   * call restoreSession() directly instead. Any future flow that returns to the app by redirect
+   * with freshly set cookies (redirect SSO, a magic link landing on a page that does not call
    * restoreSession()) must do the same, or mark the session established, before the next boot.
    */
   restoreSessionOnBoot(): Observable<void> {
-    return this.tokenStore.sessionHint() === 'signed-out'
+    const namespace = sessionNamespaceFromLocation();
+    return this.tokenStore.sessionHint(namespace) === 'signed-out'
       ? of(undefined)
-      : this.restoreSession({ reportLoss: true });
+      : this.restoreSession({ reportLoss: true, namespace });
   }
 
   /**
@@ -301,17 +416,32 @@ export class AuthService {
    * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
    * tries again once the backend is back.
    */
-  restoreSession(options: { reportLoss?: boolean } = {}): Observable<void> {
+  restoreSession(
+    options: { reportLoss?: boolean; namespace?: SessionNamespace; organizationSlug?: string } = {},
+  ): Observable<void> {
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, true)
       .set(SKIP_ERROR_TOAST, true)
-      .set(BOOT_SESSION_CHECK, true);
+      .set(BOOT_SESSION_CHECK, true)
+      .set(REQUEST_SESSION_NAMESPACE, options.namespace ?? null);
     // Only a person who had a session earns an explanation; a first visit is not an expiry. Only the
     // app boot reports it: other callers (invitations) handle their own failure.
-    const hadSession = this.tokenStore.sessionHint() === 'signed-in';
+    const hadSession =
+      this.tokenStore.sessionHint(options.namespace ?? sessionNamespaceFromLocation()) ===
+      'signed-in';
+    // A suspended account is not a gate to wait on: its session ends and the login explains why.
+    // `GET /me` skips the account gate, so it can still answer during the gateway's session cache.
+    const endSuspendedSession = (): Observable<void> => {
+      this.clearLocalSession({ broadcast: false, namespace: options.namespace });
+      if (hadSession && options.reportLoss) this.sessionNotice.lossReason.set('account-suspended');
+      return of(undefined);
+    };
     return this.http.get<MeResponse>(API.me, { context }).pipe(
-      tap(me => this.storeCurrentUser(me)),
-      switchMap(() => this.silentRefresh()),
+      switchMap(me => {
+        if (me.accountStatus === 'SUSPENDED') return endSuspendedSession();
+        this.storeCurrentUser(me);
+        return this.silentRefresh(options);
+      }),
       catchError((error: unknown) => {
         const isGate =
           error instanceof ApiError &&
@@ -319,15 +449,22 @@ export class AuthService {
             error.slug ?? '',
           );
         if (isGate) {
-          this.tokenStore.markSessionEstablished();
-          return this.silentRefresh();
+          this.tokenStore.markSessionEstablished(options.namespace);
+          return this.silentRefresh(options);
         }
 
-        return this.refresh({ silent: true, boot: true }).pipe(
+        return this.refresh({ ...options, silent: true, boot: true }).pipe(
           map(() => undefined),
           catchError((refreshError: unknown) => {
+            if (refreshError instanceof ApiError && refreshError.slug === 'account-suspended') {
+              return endSuspendedSession();
+            }
             const status = httpStatusOf(refreshError);
-            this.clearLocalSession({ broadcast: false, keepHint: status !== 401 });
+            this.clearLocalSession({
+              broadcast: false,
+              keepHint: status !== 401,
+              namespace: options.namespace,
+            });
             if (hadSession && options.reportLoss) {
               this.sessionNotice.lossReason.set(
                 status === 401 ? 'session-expired' : 'session-restore-failed',
@@ -342,8 +479,10 @@ export class AuthService {
   }
 
   /** Re-establishes the in-memory refresh timer after a page reload. */
-  private silentRefresh(): Observable<void> {
-    return this.refresh({ silent: true }).pipe(
+  private silentRefresh(
+    options: { namespace?: SessionNamespace; organizationSlug?: string } = {},
+  ): Observable<void> {
+    return this.refresh({ ...options, silent: true }).pipe(
       map(() => undefined),
       catchError((error: unknown) => {
         this.logger.warn('Session refresh after reload failed', { status: httpStatusOf(error) });
@@ -438,15 +577,15 @@ export class AuthService {
     return undefined;
   }
 
-  private organizationSlugFromPath(): string | null {
+  private currentUrl(): string {
     const routerUrl = this.router?.url ?? '';
-    const url =
-      routerUrl && routerUrl !== '/'
-        ? routerUrl
-        : typeof location === 'undefined'
-          ? ''
-          : `${location.pathname}${location.search}${location.hash}`;
-    return organizationSlugFromUrl(url);
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    return organizationSlugFromUrl(this.currentUrl());
   }
 
   private refreshBody(): { organizationSlug?: string } {
@@ -462,8 +601,11 @@ export class AuthService {
       : body;
   }
 
+  /** The onboarding page explains a failed step itself. */
   patchOnboarding(body: OnboardingRequest): Observable<void> {
-    return this.http.patch<void>(API.onboarding, body);
+    return this.http.patch<void>(API.onboarding, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Updates onboarding claims locally after the server closes the gate. */
@@ -474,10 +616,12 @@ export class AuthService {
   /**
    * The signed-in account. A `silent` read is a background one that fails without an error toast.
    */
-  me(options: { silent?: boolean } = {}): Observable<MeResponse> {
-    if (!options.silent) return this.http.get<MeResponse>(API.me);
+  me(options: { silent?: boolean; namespace?: SessionNamespace } = {}): Observable<MeResponse> {
+    if (!options.silent && !options.namespace) return this.http.get<MeResponse>(API.me);
+    const context = new HttpContext().set(REQUEST_SESSION_NAMESPACE, options.namespace ?? null);
+    if (options.silent) context.set(SKIP_ERROR_TOAST, true);
     return this.http.get<MeResponse>(API.me, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context,
     });
   }
 
@@ -487,7 +631,7 @@ export class AuthService {
       enabled()
         ? {
             url: API.me,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           }
         : undefined,
     );

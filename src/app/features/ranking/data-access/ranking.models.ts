@@ -8,6 +8,7 @@
 // component would trim.
 
 import { AvatarConfig } from '../../roadmap/data-access/avatar/avatar.models';
+import type { AvatarDanceId } from '../../harbor/data-access/avatar-dances';
 
 export type Zone = 'none' | 'p90' | 'p10';
 
@@ -18,12 +19,19 @@ export type RankingOrder = 'XP' | 'SCORE';
 export type TiebreakCriterion =
   'badges' | 'lostLives' | 'completedExercises' | 'reachedFirst' | 'shared';
 
+/** Look of a podium character as the backend publishes it: catalog ids, colors and switches. */
+export type CelebrationLook = Readonly<Record<string, string | boolean>>;
+
 /**
  * Identified row. Only received by: PROFESOR (all of them, RF-RNK-10) or the ALUMNO
  * themselves regarding THEIR row (RF-RNK-03/07). `coins` and the profile (name/file number/avatar)
  * are fields that in production the BFF consolidates from other services — here they are stubs.
  */
 export interface RankingRow {
+  /** Public cosmetic choice; contains no student identity. Absent on older backends. */
+  celebrationDance?: AvatarDanceId;
+  /** Look of the student's character, only on the podium; null when they saved none. */
+  celebrationAvatar?: CelebrationLook | null;
   studentId: string;
   position: number;
   name: string;
@@ -77,6 +85,14 @@ export type RankingAnonRow = Omit<RankingRow, 'studentId' | 'name' | 'lastName' 
   pseudonym: string;
 };
 
+/** Position and threshold of a zone, independent of the student at that position. */
+export interface RankingCutoff {
+  position: number;
+  zone: Zone;
+  xpTotal: number | null;
+  avgScore?: number | null;
+}
+
 /**
  * How complete the ranking is (T-45.7): `DEGRADED` when a source was missing (lives, level or
  * profiles), `STALE` when the backend served its fallback cache.
@@ -108,15 +124,17 @@ interface RankingDataState {
   roadmapId?: string;
 }
 
-/** STUDENT view (RF-RNK-03): strict anonymity except the own row. */
+/** STUDENT view: the teacher's settings decide which peer fields are disclosed. */
 export interface StudentRankingView extends RankingDataState {
+  visibility?: 'COMPACT' | 'FULL';
+  hiddenFields?: readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[];
   role: 'STUDENT';
   /** Own row with full identity; null if the student is not in the cohort. */
   me: RankingRow | null;
   top3: RankingAnonRow[];
   bottom3: RankingAnonRow[];
-  /** Cutoff rows, anonymous. null if the cohort has < 10 enrolled (RF-RNK-09). */
-  cutoffs: { p90: RankingAnonRow; p10: RankingAnonRow } | null;
+  /** Zone thresholds, null if the cohort has < 10 enrolled (RF-RNK-09). */
+  cutoffs: { p90: RankingCutoff | null; p10: RankingCutoff } | null;
   /**
    * Full cohort, scrollable: each entry anonymized except the own row, which
    * comes identified and is highlighted inside the same list (RF-RNK-03).
@@ -134,6 +152,11 @@ export interface StaffRankingView extends RankingDataState {
   totalEnrolled: number;
   /** Groups of the course and who is in each, for the ranking of groups; absent when unknown. */
   groupMembers?: readonly RankingGroupMembers[];
+  /**
+   * The participants or the enrolments of Courses could not be read, so some rows lack a name or
+   * a file number and the groups are missing. The ranking itself is complete.
+   */
+  identityIncomplete?: boolean;
 }
 
 export type RankingView = StudentRankingView | StaffRankingView;

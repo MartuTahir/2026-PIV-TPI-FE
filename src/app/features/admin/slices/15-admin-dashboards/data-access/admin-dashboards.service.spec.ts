@@ -19,10 +19,14 @@ import {
   CourseCatalogEntry,
 } from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import {
   ADMIN_ACCOUNTING_SOURCE,
+  AccountingMetricsData,
   AdminAccountingSource,
   CourseCohortsSummaryDto,
+  MarketCourseSalesSummaryDto,
+  MarketMetricsData,
   MarketSalesSummaryDto,
   UserAdminStatsDto,
   UserMetricsData,
@@ -37,6 +41,7 @@ describe('AdminDashboardsService', () => {
   let mockAccountingSource: AdminAccountingSource;
   let mockHttp: { get: ReturnType<typeof vi.fn> };
   let catalogEntriesSignal: ReturnType<typeof signal<CourseCatalogEntry[]>>;
+  let currentScopeSignal: ReturnType<typeof signal<string>>;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -45,6 +50,8 @@ describe('AdminDashboardsService', () => {
       { id: 'c1', name: 'Angular 1', status: 'ACTIVE', startDate: '', endDate: '' },
       { id: 'c2', name: 'Angular 2', status: 'DRAFT', startDate: '', endDate: '' },
     ]);
+
+    currentScopeSignal = signal<string>('org-test|account-1');
 
     mockCourseCatalog = {
       ensureLoaded: vi.fn(),
@@ -121,14 +128,27 @@ describe('AdminDashboardsService', () => {
             twoFactorEnabledPct: 50,
           });
         }
+        // PlatformSalesSummaryDto of tpi-market, as the case-converter interceptor hands it over.
         if (url === API.marketSalesSummary) {
           return of<MarketSalesSummaryDto>({
-            coursesWithSales: 3,
-            totalSales: 15,
+            from: '2026-10-18',
+            to: '2026-10-25',
+            generatedAt: '2026-10-25T12:00:00Z',
+            status: 'OK',
+            totalCoinsSpent: 4500,
             confirmedOrders: 14,
             failedOrders: 1,
-            grossRevenue: 4500,
-            activeOffers: 8,
+            coursesWithSales: 3,
+          });
+        }
+        if (url === API.marketCourseSalesSummary('c1')) {
+          return of<MarketCourseSalesSummaryDto>({
+            courseId: 'c1',
+            from: '2026-10-18',
+            to: '2026-10-25',
+            totalCoinsSpent: 1200,
+            confirmedOrders: 6,
+            failedOrders: 2,
           });
         }
         return of({});
@@ -142,6 +162,10 @@ describe('AdminDashboardsService', () => {
         { provide: AdminUsersService, useValue: mockUsersService },
         { provide: ADMIN_ACCOUNTING_SOURCE, useValue: mockAccountingSource },
         { provide: HttpGenericService, useValue: mockHttp },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: currentScopeSignal },
+        },
       ],
     });
 
@@ -368,18 +392,56 @@ describe('AdminDashboardsService', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('should fetch market metrics from M1 market sales summary', () => {
-    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
-      expect(metrics.coursesWithSales).toBe(3);
-      expect(metrics.totalSales).toBe(15);
-      expect(metrics.confirmedOrders).toBe(14);
-      expect(metrics.failedOrders).toBe(1);
-      expect(metrics.grossRevenue).toBe(4500);
-      expect(metrics.activeOffers).toBe(8);
-      expect(metrics.orderStatusDistribution).toEqual([
-        { label: 'CONFIRMED', value: 14 },
-        { label: 'FAILED', value: 1 },
-      ]);
+  it('maps the platform sales summary of Market, its coins spent included', () => {
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted).toEqual([
+      {
+        status: 'OK',
+        coursesWithSales: 3,
+        coinsSpent: 4500,
+        confirmedOrders: 14,
+        failedOrders: 1,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 14 },
+          { label: 'FAILED', value: 1 },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the NO_DATA status of a period without closed purchases', () => {
+    mockHttp.get.mockReturnValueOnce(
+      of<MarketSalesSummaryDto>({
+        from: '2026-10-18',
+        to: '2026-10-25',
+        generatedAt: '2026-10-25T12:00:00Z',
+        status: 'NO_DATA',
+        totalCoinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+        coursesWithSales: 0,
+      }),
+    );
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]?.status).toBe('NO_DATA');
+  });
+
+  it('reports a figure Market did not send as not available, never as 0', () => {
+    // A body without the counters: they must not turn into measured zeros.
+    mockHttp.get.mockReturnValueOnce(of({ status: 'OK', confirmedOrders: 4 }));
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]).toMatchObject({
+      coinsSpent: null,
+      coursesWithSales: null,
+      confirmedOrders: 4,
+      failedOrders: null,
+      orderStatusDistribution: [{ label: 'CONFIRMED', value: 4 }],
     });
   });
 
@@ -549,6 +611,29 @@ describe('AdminDashboardsService', () => {
     });
   });
 
+  it.each([
+    ['platform', undefined],
+    ['course', 'c1'],
+  ])(
+    'getAccountingMetrics_%sSourceAnswersOk_doesNotCallTheFallback',
+    (_scope: string, courseId: string | undefined) => {
+      // GIVEN the accounting source answers on its first call (default mock)
+      let received: AccountingMetricsData | undefined;
+
+      // WHEN
+      service.getAccountingMetrics('2026-10-18', '2026-10-25', courseId).subscribe(metrics => {
+        received = metrics;
+      });
+
+      // THEN its figures are used and no course economy summary is requested
+      expect(received?.totalCoins).toBe(150);
+      const economyCalls = mockHttp.get.mock.calls.filter(call =>
+        String(call[0]).includes('/economy/summary'),
+      );
+      expect(economyCalls).toEqual([]);
+    },
+  );
+
   it('should pass courseId parameter to accounting source when courseId is provided', () => {
     service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
     expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith(
@@ -558,11 +643,264 @@ describe('AdminDashboardsService', () => {
     );
   });
 
-  it('should pass courseId parameter to market sales summary when courseId is provided', () => {
-    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
-    expect(mockHttp.get).toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
+  it('getAccountingMetrics_whenGlobalEndpointReturns404_fallsBackToCourseEconomySummariesWithOffsetDateTime', () => {
+    // GIVEN global endpoint fails with 404 and catalog has 2 courses
+    mockAccountingSource.getAccountingData = vi
+      .fn()
+      .mockReturnValue(throwError(() => ({ status: 404 })));
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url === '/api/accounting/courses/c1/economy/summary') {
+        return of({
+          coins: {
+            inCirculation: 200,
+            earned: 250,
+            spent: 50,
+            reserved: 10,
+            averagePerStudent: 20,
+          },
+          lives: { lostTotal: 4, studentsWithoutLives: 1, averagePerStudent: 2 },
+        });
+      }
+      if (url === '/api/accounting/courses/c2/economy/summary') {
+        return of({
+          coins: {
+            inCirculation: 100,
+            earned: 150,
+            spent: 50,
+            reserved: 5,
+            averagePerStudent: 10,
+          },
+          lives: { lostTotal: 2, studentsWithoutLives: 0, averagePerStudent: 3 },
+        });
+      }
+      return of({});
+    });
+
+    let received: unknown;
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
+      received = metrics;
+    });
+
+    // THEN
+    expect(received).toEqual({
+      totalCoins: 300,
+      totalLives: 6,
+      courseBalances: [
+        { courseId: 'c1', courseName: 'Angular 1', coins: 200, lives: 4 },
+        { courseId: 'c2', courseName: 'Angular 2', coins: 100, lives: 2 },
+      ],
+      coinsEarned: 400,
+      coinsSpent: 100,
+      coinsInCirculation: 300,
+      coinsReserved: 15,
+      avgCoinsPerStudent: 15,
+      livesLost: 6,
+      studentsWithoutLives: 1,
+      cohortsWithAccounts: 2,
+    });
+
+    const firstCourseCall = mockHttp.get.mock.calls.find(
+      call => call[0] === '/api/accounting/courses/c1/economy/summary',
+    );
+    const options = firstCourseCall?.[1] as { params?: { get(key: string): string | null } };
+    expect(options?.params?.get('from')).toBe('2026-10-18T00:00:00-03:00');
+    expect(options?.params?.get('to')).toBe('2026-10-26T00:00:00-03:00');
+  });
+
+  it('getAccountingMetrics_whenGlobalEndpointReturns400WithCourseId_fallsBackToSelectedCourseSummary', () => {
+    // GIVEN global endpoint fails with 400 (type mismatch on LocalDate vs OffsetDateTime)
+    mockAccountingSource.getAccountingData = vi
+      .fn()
+      .mockReturnValue(throwError(() => ({ status: 400 })));
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url === '/api/accounting/courses/c1/economy/summary') {
+        return of({
+          coins: {
+            inCirculation: 120,
+            earned: 150,
+            spent: 30,
+            reserved: 0,
+            averagePerStudent: 12,
+          },
+          lives: { lostTotal: 3, studentsWithoutLives: 1, averagePerStudent: 2 },
+        });
+      }
+      return throwError(() => ({ status: 404 }));
+    });
+
+    let received: unknown;
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+      received = metrics;
+    });
+
+    // THEN
+    expect(received).toMatchObject({
+      totalCoins: 120,
+      coinsEarned: 150,
+      coinsSpent: 30,
+      cohortsWithAccounts: 1,
+      courseBalances: [{ courseId: 'c1', courseName: 'Angular 1', coins: 120, lives: 3 }],
+    });
+  });
+
+  it('getAccountingMetrics_whenCalledMultipleTimesWithinFreshness_reusesCachedObservable', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN
+    expect(callsCount).toBe(1);
+  });
+
+  it('getAccountingMetrics_whenScopeChanges_fetchesFreshDataUnderDifferentKey', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN first scope
+    currentScopeSignal.set('org-a|account-1');
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN second scope triggers a new request
+    currentScopeSignal.set('org-b|account-2');
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    expect(callsCount).toBe(2);
+  });
+
+  it('getAccountingMetrics_whenFallbackSucceeds_cachesFallbackResultForFreshnessWindow', () => {
+    // GIVEN accounting source fails with 404
+    let sourceCallsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      sourceCallsCount++;
+      return throwError(() => ({ status: 404 }));
+    });
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url.includes('/economy/summary')) {
+        return of({
+          coins: { inCirculation: 50, earned: 60, spent: 10, reserved: 0, averagePerStudent: 5 },
+          lives: { lostTotal: 1, studentsWithoutLives: 0, averagePerStudent: 3 },
+        });
+      }
+      return of({});
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+
+    // THEN source was only invoked once because the fallback was successfully cached
+    expect(sourceCallsCount).toBe(1);
+  });
+
+  it('getAccountingMetrics_whenInvalidateCalled_clearsCacheAndRefetches', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+    service.invalidateAccountingMetrics();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN
+    expect(callsCount).toBe(2);
+  });
+
+  it('reads a selected course from its own sales summary, since the platform one ignores it', () => {
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(m => emitted.push(m));
+
+    expect(mockHttp.get).not.toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
     const lastCall = mockHttp.get.mock.calls.at(-1);
+    expect(lastCall?.[0]).toBe(API.marketCourseSalesSummary('c1'));
     const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
-    expect(options?.params?.get('courseId')).toBe('c1');
+    expect(options?.params?.get('from')).toBe('2026-10-18');
+    expect(options?.params?.get('to')).toBe('2026-10-25');
+    expect(options?.params?.get('courseId')).toBeNull();
+
+    expect(emitted).toEqual([
+      {
+        status: 'OK',
+        coursesWithSales: 1,
+        coinsSpent: 1200,
+        confirmedOrders: 6,
+        failedOrders: 2,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 6 },
+          { label: 'FAILED', value: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it('derives NO_DATA for a course without closed purchases, whose summary has no status', () => {
+    mockHttp.get.mockReturnValueOnce(
+      of<MarketCourseSalesSummaryDto>({
+        courseId: 'c2',
+        from: '2026-10-18',
+        to: '2026-10-25',
+        totalCoinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+      }),
+    );
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c2').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]).toMatchObject({ status: 'NO_DATA', coursesWithSales: 0 });
   });
 });

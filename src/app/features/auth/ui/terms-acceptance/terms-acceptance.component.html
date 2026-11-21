@@ -58,7 +58,7 @@
       [closeLabel]="'termsAcceptance.close' | t"
       (closed)="closeTerms()"
     >
-      <div class="terms-text">{{ sectionText() }}</div>
+      <div class="terms-text"><app-legal-text [source]="sectionText()" /></div>
       <div footer class="actions">
         @if (showCheckbox()) {
           <generic-button type="button" variant="ghost" size="sm" (click)="closeTerms()">

@@ -1,4 +1,5 @@
 import {
+  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -11,7 +12,11 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { Observable, catchError, switchMap, tap, throwError, timer } from 'rxjs';
 
-import { isPlatformNamespace, gateReturnUrl } from '../auth/auth-navigation.util';
+import {
+  attemptedNavigationUrl,
+  isPlatformNamespace,
+  gateReturnUrl,
+} from '../auth/auth-navigation.util';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
@@ -36,9 +41,13 @@ import { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
 export { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
-/** Types the component itself is expected to show inline (form errors, countdowns). */
+/**
+ * Types only the screen that asked can explain (a specific flow's codes). The generic ones that any
+ * request can get (`validation`, `access-denied`, `too-many-attempts`) are not here: they are
+ * toasted unless the request carries `skipErrorToast()`, so a screen that shows them itself says so
+ * and one that does not still tells the person something.
+ */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
-  'validation',
   'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
@@ -48,13 +57,11 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'already-registered-other-role',
   'last-admin',
   'invalid-transition',
-  'too-many-attempts',
   'duplicate-legajo',
   'duplicate-roster-entry',
   'invalid-invitation',
   'invitation-locked',
   'course-unavailable',
-  'access-denied',
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
@@ -70,6 +77,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',
@@ -237,7 +245,7 @@ function readProblemBody(body: unknown): unknown {
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
 /** Longest wait the automatic 503 retry will honour, in seconds. */
-const MAX_RETRY_AFTER_SECONDS = 30;
+export const MAX_RETRY_AFTER_SECONDS = 30;
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -305,6 +313,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   };
 
   const currentUrl = (): string => {
+    // While a navigation is in progress `router.url` is still the previous page (or '/' at boot).
+    // A failure that ends the session must send the person back to where they were GOING: the
+    // login keeps the attempted URL as its returnUrl, exactly like authGuard does with state.url.
+    const attempted = attemptedNavigationUrl(router);
+    if (attempted) return attempted.toString();
     const routerUrl = router.url;
     if (routerUrl && routerUrl !== '/') return routerUrl;
     if (typeof location === 'undefined') return routerUrl || '/';
@@ -359,7 +372,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     switch (slug) {
       case 'session-closed':
       case 'session-superseded':
-      case 'not-authenticated': {
+      case 'not-authenticated':
+      case 'account-suspended': {
+        // A suspension ends the session like a closed one: straight to the login with its own
+        // notice, never through the account-pending screen. On the login page itself the screen
+        // shows the refusal inline.
         const url = currentUrl();
         const organizationSlug = activeOrganizationSlug();
         const loginTree = organizationLoginTree(router, url, organizationSlug, slug);
@@ -475,7 +492,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             ? Math.max(0, headerRetry)
             : 1;
         const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
-        const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
+        // Options may share a context across calls. Keep the retry marker on this retry only.
+        const retryContext = new HttpContext();
+        for (const token of currentReq.context.keys()) {
+          retryContext.set(token, currentReq.context.get(token));
+        }
+        retryContext.set(RETRIED_503, true);
+        const retryReq = currentReq.clone({ context: retryContext });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>
             next(retryReq).pipe(

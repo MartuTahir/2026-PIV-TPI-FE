@@ -44,6 +44,7 @@
           <generic-card>
             <div class="fields">
               <generic-input
+                class="wide"
                 name="permissionPackName"
                 [label]="'organization.permissions.nameLabel' | t"
                 [value]="packNameInput()"
@@ -54,18 +55,8 @@
                 [required]="true"
               />
               <generic-input
-                name="permissionPackKey"
-                [label]="'organization.permissions.keyLabel' | t"
-                [value]="packKey()"
-                (valueChange)="packKey.set($event)"
-                [error]="shows('permissionPackKey') ? keyError() : ''"
-                (focusout)="touch('permissionPackKey')"
-                [disabled]="savingPack() || !!editingPackId()"
-                [required]="true"
-              />
-              <generic-input
-                [class.desc]="!editingPackId()"
-                [class.desc-edit]="!!editingPackId()"
+                [class.desc]="!editingPackId() || !!editingFactoryPack()"
+                [class.desc-edit]="!!editingPackId() && !editingFactoryPack()"
                 name="permissionPackDescription"
                 [label]="'organization.permissions.descriptionLabel' | t"
                 [value]="packDescriptionInput()"
@@ -111,9 +102,6 @@
           </generic-card>
 
           <h2 class="section-title">{{ 'organization.permissions.view.permissionsTitle' | t }}</h2>
-          @if (hasLockedPermissions()) {
-            <p class="note">{{ 'organization.permissions.view.lockedNote' | t }}</p>
-          }
 
           <app-permission-browser
             [items]="editorItems()"
@@ -143,7 +131,7 @@
               <generic-button
                 variant="secondary"
                 [disabled]="savingPack()"
-                (click)="resetFactoryPack()"
+                (click)="requestResetFactoryPack()"
               >
                 {{ 'organization.permissions.resetPackAction' | t }}
               </generic-button>
@@ -237,16 +225,15 @@
         [columns]="packColumns()"
         [rows]="packRows()"
         [searchable]="false"
-        [pageSize]="8"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [rowKey]="'packId'"
         [emptyMessage]="'organization.permissions.view.emptyTable' | t"
         [caption]="'organization.permissions.packTableCaption' | t"
       >
         <ng-template genericTableCell="name" let-row>
-          <span class="pack-name">
-            <strong>{{ row['name'] }}</strong>
-            <code class="pack-key">{{ row['key'] }}</code>
-          </span>
+          <strong>{{ row['name'] }}</strong>
         </ng-template>
         <ng-template genericTableCell="description" let-row>
           <span class="pack-desc">{{ row['description'] || '—' }}</span>
@@ -294,7 +281,6 @@
       [open]="true"
       (openChange)="$event || closeDetail()"
       [title]="packName(pack)"
-      [subtitle]="pack.key"
       [closeLabel]="'organization.permissions.view.detailClose' | t"
     >
       <div class="detail">
@@ -340,6 +326,24 @@
     </generic-drawer>
   }
 
+  @if (resetConfirmationOpen()) {
+    <generic-confirm-modal
+      [(open)]="resetConfirmationOpen"
+      [title]="resetTitle()"
+      [message]="'organization.permissions.resetPackDescription' | t"
+      [confirmLabel]="
+        (savingPack()
+          ? 'organization.permissions.resettingPack'
+          : 'organization.permissions.resetPackAction'
+        ) | t
+      "
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      [closeOnConfirm]="false"
+      (confirmed)="resetFactoryPack()"
+    />
+  }
+
   @if (deleteConfirmationOpen()) {
     <generic-confirm-modal
       [(open)]="deleteConfirmationOpen"
@@ -372,7 +376,6 @@
           [label]="roleLabel(defaultTargetRole())"
           [menuLabel]="'organization.permissions.defaultRoleLabel' | t"
           [items]="roleMenuItems()"
-          [matchTriggerWidth]="true"
           (itemSelect)="chooseDefaultRole($event.id)"
         />
       </div>

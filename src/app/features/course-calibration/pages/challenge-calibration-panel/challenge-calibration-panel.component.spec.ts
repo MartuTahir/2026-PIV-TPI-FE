@@ -455,6 +455,86 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(panel.problem()).toBe('CALIBRATION_CHALLENGE_LOCKED');
   });
 
+  describe('inheritingTheCoursesCalibrationAgain', () => {
+    const KEY = 'courses.calibration.challenge.inheritConfirm';
+
+    const dialog = (host: HTMLElement): Element | null =>
+      host.querySelector('[role="alertdialog"]');
+
+    const dialogButton = (host: HTMLElement, key: string): HTMLButtonElement | undefined =>
+      Array.from(dialog(host)?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(item =>
+        item.textContent?.includes(key),
+      );
+
+    function openDialog(host: HTMLElement): void {
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.inherit button'))
+        .find(item => item.textContent?.trim() === 'courses.calibration.challenge.inherit')
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    it('asksInAModalAndNotInAnInlineCallout', () => {
+      const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+      expect(dialog(host)).toBeNull();
+
+      openDialog(host);
+
+      expect(dialog(host)).not.toBeNull();
+      expect(text(dialog(host) as HTMLElement)).toContain(`${KEY}.title`);
+      expect(text(dialog(host) as HTMLElement)).toContain(`${KEY}.body`);
+      expect(host.querySelector('.inherit generic-callout')).toBeNull();
+      expect(dialogButton(host, `${KEY}.confirm`)?.classList.contains('tpi-btn-danger')).toBe(
+        false,
+      );
+      expect(api['inherit']).not.toHaveBeenCalled();
+    });
+
+    it('cancellingClosesItWithoutInheriting', () => {
+      const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+      openDialog(host);
+
+      dialogButton(host, `${KEY}.cancel`)?.click();
+      fixture.detectChanges();
+
+      expect(dialog(host)).toBeNull();
+      expect(api['inherit']).not.toHaveBeenCalled();
+    });
+
+    it('staysOpenWhileInheritingShowingTheBusyTextAndLockedThenClosesOnSuccess', () => {
+      const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+      const answer = new Subject<{ source: 'COURSE'; calibration_run_id: string }>();
+      api['inherit'].mockReturnValue(answer);
+      openDialog(host);
+
+      dialogButton(host, `${KEY}.confirm`)?.click();
+      fixture.detectChanges();
+
+      expect(api['inherit']).toHaveBeenCalledTimes(1);
+      expect(dialog(host)).not.toBeNull();
+      expect(text(dialog(host) as HTMLElement)).toContain(`${KEY}.inheriting`);
+      expect(dialogButton(host, `${KEY}.inheriting`)?.disabled).toBe(true);
+      expect(dialogButton(host, `${KEY}.cancel`)?.disabled).toBe(true);
+
+      answer.next({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+      answer.complete();
+      fixture.detectChanges();
+
+      expect(dialog(host)).toBeNull();
+    });
+
+    it('aFailureClosesItSoTheErrorOfThePanelIsSeen', () => {
+      const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+      api['inherit'].mockReturnValue(throwError(() => conflict('CALIBRATION_CHALLENGE_LOCKED')));
+      openDialog(host);
+
+      dialogButton(host, `${KEY}.confirm`)?.click();
+      fixture.detectChanges();
+
+      expect(dialog(host)).toBeNull();
+      expect(text(host)).toContain('courses.calibration.challenge.errors.challengeLocked');
+    });
+  });
+
   it('aLockedChallengeExplainsItKeepsItsCalibration', () => {
     const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
     api['inherit'].mockReturnValue(throwError(() => conflict('CALIBRATION_CHALLENGE_LOCKED')));

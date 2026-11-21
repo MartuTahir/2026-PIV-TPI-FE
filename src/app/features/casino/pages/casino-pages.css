@@ -1,0 +1,80 @@
+/* Shared by the casino pages: one column of sections and the same card grid. */
+:host {
+  display: block;
+}
+
+/* As wide as the market pages, so the page header lines up with every other section. */
+.casino-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid {
+  display: grid;
+
+  /* The same columns as the course cards on /courses. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+
+  /* Every row as tall as the tallest card, whatever the length of a name. */
+  grid-auto-rows: 1fr;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The cell hands its whole height to the card inside it. */
+.grid > li {
+  display: grid;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  height: 100%;
+}
+
+.course {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.course-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.course-room-count {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+/* The link stays at the bottom, so the buttons of a row line up. */
+.course a {
+  margin-top: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* generic-pagination is size-contained: it needs the full row to lay its pager out. */
+.pagination {
+  width: 100%;
+}

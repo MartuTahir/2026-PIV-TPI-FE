@@ -125,6 +125,33 @@ describe('RankingDetailComponent', () => {
     fixture.detectChanges();
   });
 
+  it('shows a cinematic character sheet without initials or unknown resource boxes', () => {
+    fixture.componentRef.setInput('cinematic', true);
+    fixture.componentRef.setInput('row', { ...MOCK_ROW, lives: null });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.champion-sheet')).not.toBeNull();
+    expect(el.querySelector('generic-avatar')).toBeNull();
+    expect(el.querySelector('.rk-detail-metrics')).toBeNull();
+    expect(el.querySelector('.champion-resources')).toBeNull();
+    expect(el.textContent).toContain('Ana García');
+    expect(el.querySelector('generic-badge-showcase')).not.toBeNull();
+  });
+
+  it('never fetches another student badge collection in the cinematic sheet', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+    const { studentId, name, lastName, fileNumber, ...stats } = MOCK_ROW;
+    void [studentId, name, lastName, fileNumber];
+    fixture.componentRef.setInput('row', { ...stats, pseudonym: 'Alias público', lives: null });
+    fixture.componentRef.setInput('cinematic', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Alias público');
+    expect(el.querySelector('.champion-private')).not.toBeNull();
+    expect(el.querySelector('generic-badge-showcase')).toBeNull();
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+  });
+
   it('renders student detail HUD and fetches badges for the logged-in student using courseCohortId and real studentId', () => {
     expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-1');
 
@@ -134,6 +161,41 @@ describe('RankingDetailComponent', () => {
     const comp = component as unknown as RankingDetailInternals;
     expect(comp.earnedBadges().length).toBe(1);
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
+  });
+
+  it('describes incomplete mandatory challenges as progress, not as failed coursework or final status', () => {
+    fixture.componentRef.setInput('total', 12);
+    fixture.componentRef.setInput('row', {
+      ...MOCK_ROW,
+      zone: 'none',
+      lostLives: 10,
+      mandatoryPassed: 8,
+      mandatoryTotal: 114,
+      mandatoryPassedPct: 7,
+    });
+    fixture.detectChanges();
+
+    const closing = (fixture.nativeElement as HTMLElement).querySelector('.rk-detail-closing');
+    expect(closing?.textContent).toContain('Promoción al cierre');
+    expect(closing?.textContent).toContain('No es candidato');
+    expect(closing?.textContent).toContain('El puesto general no habilita P90');
+    expect(closing?.textContent).not.toContain('Estar en el 10 % superior');
+    const conditionCount: number = closing?.querySelectorAll('.rk-detail-checklist li').length ?? 0;
+    expect(conditionCount).toBe(2);
+    expect(closing?.textContent).toContain('8 de 114 desafíos obligatorios superados');
+    expect(closing?.textContent).toContain('pueden estar sin intentar');
+    expect(closing?.textContent).toContain('Por completar');
+  });
+
+  it('distinguishes meeting the requirements from occupying a P90 place', () => {
+    const closing = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.rk-detail-closing');
+    expect(closing()?.textContent).toContain('fuera del cupo P90');
+
+    fixture.componentRef.setInput('row', { ...MOCK_ROW, zone: 'p90' });
+    fixture.detectChanges();
+    expect(closing()?.textContent).toContain('ocupa un puesto P90');
+    expect(closing()?.textContent).toContain('Candidato a promoción');
   });
 
   it('renders the streak HUD with the current and best streak handed down by the page, on the own row', () => {
@@ -509,6 +571,18 @@ describe('RankingDetailComponent', () => {
     expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith('cohort-next-456', 'student-1');
   });
 
+  it('loads badges for the course passed by a ranking nested under the course route', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+    paramMap$.next(convertToParamMap({}));
+    fixture.componentRef.setInput('courseId', 'parent-course-123');
+    fixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith('parent-course-123', 'student-1');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Abrí el ranking desde uno de tus cursos',
+    );
+  });
+
   it('does not request badges nor claim "no badges" when the route has no course', () => {
     badgesDataMock.getStudentBadges.mockClear();
 
@@ -536,7 +610,7 @@ describe('RankingDetailComponent', () => {
   });
 
   describe('in SCORE mode (T-45.11)', () => {
-    it('shows average score stat card when score is available', () => {
+    it('shows the average score when it is available', () => {
       fixture.componentRef.setInput('order', 'SCORE');
       fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: 92.5 });
       fixture.detectChanges();

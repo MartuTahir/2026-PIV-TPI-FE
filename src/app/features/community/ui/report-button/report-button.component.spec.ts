@@ -188,4 +188,43 @@ describe('ReportButtonComponent', () => {
     expect(document.activeElement).toBe(trigger);
     host.remove();
   });
+
+  describe('opened from the host (hidden trigger)', () => {
+    let dialogClosed: number;
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('hideTrigger', true);
+      fixture.detectChanges();
+      dialogClosed = 0;
+      fixture.componentInstance.dialogClosed.subscribe(() => dialogClosed++);
+    });
+
+    it('renders no icon button of its own', () => {
+      expect(host.querySelector('button[aria-label="Reportar"]')).toBeNull();
+    });
+
+    it('opens the dialog for the target when the host asks for it', () => {
+      fixture.componentInstance.openDialog();
+      fixture.detectChanges();
+
+      expect(modal()?.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(modal()?.textContent).toContain('Comentario de Ana');
+    });
+
+    it('says when the dialog closes, by cancelling or by filing the report', () => {
+      fixture.componentInstance.openDialog();
+      fixture.detectChanges();
+      Array.from(host.querySelectorAll<HTMLButtonElement>('app-community-report-modal button'))
+        .find(candidate => candidate.textContent?.trim() === 'Cancelar')
+        ?.click();
+      fixture.detectChanges();
+      expect(dialogClosed).toBe(1);
+
+      fixture.componentInstance.openDialog();
+      fixture.detectChanges();
+      pickReason('SPAM');
+      submit();
+      expect(dialogClosed).toBe(2);
+    });
+  });
 });

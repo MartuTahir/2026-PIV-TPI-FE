@@ -5,6 +5,7 @@ import {
   badgeDescription,
   badgeName,
   nodeOfBadge,
+  ruleKey,
   type BadgeNodeRef,
   type BadgeTextSource,
 } from './badge-text';
@@ -31,6 +32,24 @@ describe('badge text', () => {
     it('is translated by its icon code, when it has the name it was seeded with', () => {
       expect(badgeName(i18n, SYSTEM)).toBe('T(badges.system.badge_first_steps.name)');
       expect(badgeDescription(i18n, SYSTEM)).toBe('T(badges.system.badge_first_steps.description)');
+    });
+
+    it('translates the welcome badge of the IDE tutorial by its icon code, as the backend seeds it', () => {
+      const tutorial: BadgeTextSource = {
+        code: 'badge_ide_tutorial',
+        name: 'Bienvenido al IDE',
+        description: 'Completaste el tutorial del IDE.',
+        type: 'CROSS_CUTTING',
+        criterion: 'IDE_TUTORIAL_COMPLETED',
+      };
+
+      expect(badgeName(i18n, tutorial)).toBe('T(badges.system.badge_ide_tutorial.name)');
+      expect(badgeDescription(i18n, tutorial)).toBe(
+        'T(badges.system.badge_ide_tutorial.description)',
+      );
+      expect(ruleKey('IDE_TUTORIAL_COMPLETED', undefined)).toBe(
+        'badges.rule.IDE_TUTORIAL_COMPLETED',
+      );
     });
 
     it('is not taken for a badge of the teacher who picked the same icon with another name', () => {
@@ -69,6 +88,17 @@ describe('badge text', () => {
       expect(badgeDescription(i18n, built)).toBe(
         'T(badges.rule.MAX_STREAK|{"value":30,"node":""})',
       );
+    });
+
+    it('says a streak of one day in singular, never «1 días seguidos»', () => {
+      const oneDay = { ...base, valueCriterion: 1 };
+      const built = { ...oneDay, description: describeBadge(oneDay) };
+
+      expect(badgeDescription(i18n, built)).toBe(
+        'T(badges.rule.MAX_STREAKOne|{"value":1,"node":""})',
+      );
+      expect(ruleKey('MAX_STREAK', 2)).toBe('badges.rule.MAX_STREAK');
+      expect(ruleKey('MIN_XP', 1)).toBe('badges.rule.MIN_XP');
     });
 
     it('names the node of a badge of a node when its name is known', () => {

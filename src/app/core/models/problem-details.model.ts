@@ -54,6 +54,7 @@ export type ErrorTypeSlug =
   | 'session-closed'
   | 'session-superseded'
   | 'pending-account'
+  | 'account-suspended'
   | 'password-change-required'
   | 'onboarding-pending'
   | 'terms-pending'
@@ -68,6 +69,7 @@ export type ErrorTypeSlug =
   | 'last-org-admin'
   | 'permission-conflict'
   | 'permission-escalation'
+  | 'permission-pack-name-taken'
   | 'permission-wrong-scope'
   | 'unknown-permission'
   | 'invalid-transition'
@@ -99,6 +101,7 @@ export type ErrorTypeSlug =
   | 'attempt-ownership-forbidden'
   | 'attempts-exhausted'
   | 'attempt-cooldown-active'
+  | 'accounting-reservation-rejected'
   | 'attempt-type-not-allowed'
   | 'active-attempt-exists'
   | 'provider-not-supported'
@@ -111,6 +114,7 @@ export type ErrorTypeSlug =
   | 'provider-unavailable'
   | 'secondary-email-taken'
   | 'institutional-email'
+  | 'same-as-main-email'
   | 'secondary-already-verified'
   | 'secondary-not-found'
   | 'pending-mismatch'
@@ -238,6 +242,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'session-closed': 'Tu sesión se cerró. Iniciá sesión de nuevo.',
   'session-superseded': 'Iniciaste sesión en otro dispositivo, así que cerramos esta sesión.',
   'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
+  'account-suspended':
+    'Tu cuenta está suspendida. Contactá a la administración de la plataforma para reactivarla.',
   'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
   'onboarding-pending': 'Completá tu perfil antes de continuar.',
   'terms-pending': 'Tenés que aceptar los términos y condiciones vigentes antes de continuar.',
@@ -253,6 +259,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-org-admin': 'Tiene que quedar al menos un administrador de la organización.',
   'permission-conflict': 'No se puede eliminar este pack mientras tenga cuentas asignadas.',
   'permission-escalation': 'No podés otorgar permisos que no tenés habilitados.',
+  'permission-pack-name-taken': 'Ya existe un pack con ese nombre.',
   'permission-wrong-scope': 'El permiso no corresponde a este tipo de cuenta.',
   'unknown-permission':
     'Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.',
@@ -290,6 +297,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'attempt-ownership-forbidden': 'Ese intento no te pertenece.',
   'attempts-exhausted': 'No te quedan intentos disponibles para este desafío.',
   'attempt-cooldown-active': 'Todavía no podés abrir otro intento. Esperá unos minutos.',
+  'accounting-reservation-rejected':
+    'No pudimos reservar lo que necesita este intento. Revisá tus vidas e ítems e intentá de nuevo.',
   'attempt-type-not-allowed': 'Este desafío no admite ese tipo de intento.',
   'active-attempt-exists': 'Ya tenés un intento pendiente de corrección en este desafío.',
   'service-unavailable':
@@ -308,6 +317,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'secondary-email-taken': 'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
   'institutional-email':
     'El email de respaldo tiene que ser personal, no institucional. Ingresá otro.',
+  'same-as-main-email':
+    'El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.',
   'secondary-already-verified':
     'Ese email de respaldo ya está verificado, no hace falta repetirlo.',
   'secondary-not-found': 'Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.',

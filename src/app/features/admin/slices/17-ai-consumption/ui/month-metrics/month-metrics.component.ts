@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { MonthConsumption } from '../../data-access/ai-consumption.models';
@@ -66,6 +67,7 @@ const MONTH = 'admin.aiConsumption.summary.month';
 })
 export class MonthMetricsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The month the service measured. */
   readonly month = input.required<MonthConsumption>();
@@ -94,6 +96,6 @@ export class MonthMetricsComponent {
    * @returns the number for the admin.
    */
   protected count(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(value);
+    return this.regionalFormat.number(value);
   }
 }

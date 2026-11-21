@@ -31,25 +31,28 @@
               [rows]="pageRows()"
               [caption]="'dashboard.studentProgress.staff.attendanceClasses.title' | t"
               [searchable]="false"
-              [pageSize]="pageSize"
+              [pageSize]="pageSize()"
             >
-              <ng-template genericTableCell="status" let-row>
-                @if (markOf(row.id); as mark) {
-                  <span class="marks" role="img" [attr.aria-label]="cellLabel(mark)">
-                    <app-attendance-status-chip
-                      [letter]="mark.base.letter"
-                      [color]="mark.base.color"
-                      [name]="mark.base.name"
-                    />
-                    @for (tag of mark.tags; track tag.id) {
+              <ng-template genericTableCell="date" let-row>
+                <span class="date-status">
+                  <span>{{ row.date }}</span>
+                  @if (markOf(row.id); as mark) {
+                    <span class="marks" role="img" [attr.aria-label]="cellLabel(mark)">
                       <app-attendance-status-chip
-                        [letter]="tag.letter"
-                        [color]="tag.color"
-                        [name]="tag.name"
+                        [letter]="mark.base.letter"
+                        [color]="mark.base.color"
+                        [name]="mark.base.name"
                       />
-                    }
-                  </span>
-                }
+                      @for (tag of mark.tags; track tag.id) {
+                        <app-attendance-status-chip
+                          [letter]="tag.letter"
+                          [color]="tag.color"
+                          [name]="tag.name"
+                        />
+                      }
+                    </span>
+                  }
+                </span>
               </ng-template>
             </generic-table>
 
@@ -57,8 +60,10 @@
               <generic-pagination
                 appAnnouncePagination
                 [(page)]="page"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="pageSize"
+                (pageSizeChange)="page.set(0)"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="rows().length"
                 [noun]="'courses.attendance.mine.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"

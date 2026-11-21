@@ -175,6 +175,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     ).toBe('Generation in progress');
   });
 
+  it('starts with the instruction the page already knows', () => {
+    setup('idle');
+    fixture.componentRef.setInput('initialInstruction', 'Generá el práctico de la sección');
+    fixture.detectChanges();
+
+    expect(instructionField().value).toBe('Generá el práctico de la sección');
+  });
+
   it('requires an instruction and emits it trimmed', () => {
     setup('idle');
     const instructions: string[] = [];
@@ -291,12 +299,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('src/main/Main.java');
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
-      host().querySelectorAll<HTMLElement>('[data-testid="copilot-file-preview"]'),
-    ).map(button => button.textContent?.trim());
+      host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ).map(input =>
+      input.closest('label')?.querySelector('.tpi-check-text > span')?.textContent?.trim(),
+    );
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
-  it('opens each file diff from a keyboard-focusable kit button named with its full path', () => {
+  it('changes selection from the checkbox and opens the diff from the filename', () => {
     const duplicateChanges: readonly AuthoringFileChange[] = [
       {
         path: 'src/main/Main.java',
@@ -330,16 +340,16 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
+    expect(previewed).toEqual([]);
 
     const preview = rows[1].querySelector<HTMLButtonElement>(
       '[data-testid="copilot-file-preview"] button',
     )!;
-    expect(preview.tagName).toBe('BUTTON');
-    expect(preview.disabled).toBe(false);
+    expect(preview.textContent?.trim()).toBe('Main.java');
     expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
-    preview.focus();
-    expect(document.activeElement).toBe(preview);
+    expect(preview.getAttribute('aria-label')).toContain(preview.textContent?.trim());
     preview.click();
+    expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);
   });
 
@@ -359,15 +369,64 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(selects).toBe(0);
   });
 
-  it('emits reject without touching the proposal', () => {
-    setup('ready', { proposal: PROPOSAL });
-    let rejected = 0;
-    fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+  describe('rejecting the proposal', () => {
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
 
-    control('copilot-reject').click();
+    it('asks first, and emits reject only on confirm without touching the proposal', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
 
-    expect(rejected).toBe(1);
-    expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+      control('copilot-reject').click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Rechazar propuesta');
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(1);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+    });
+
+    it('emits nothing when a decision started meanwhile and the confirmation is accepted late', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+
+      control('copilot-reject').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      // The accept (or another decision) went out while the question was open.
+      fixture.componentRef.setInput('phase', 'deciding');
+      fixture.detectChanges();
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+    });
+
+    it('keeps the proposal and registers nothing when the rejection is cancelled', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+
+      control('copilot-reject').click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+    });
   });
 
   it('keeps the proposal visible and disables decisions while deciding', () => {

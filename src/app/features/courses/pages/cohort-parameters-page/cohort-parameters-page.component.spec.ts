@@ -151,7 +151,13 @@ describe('CohortParametersPageComponent', () => {
     expect(editor()!.readOnly()).toBe(false);
     expect(editor()!.configuration()?.revision).toBe(3);
     expect(text()).toContain('Consultá y modificá los parámetros del curso.');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.parameters-page > generic-callout'),
+    ).toBeNull();
+    // The streaks moved to their own section of the settings screen.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-cohort-streak-settings-editor'),
+    ).toBeNull();
   });
 
   it('shows nothing to edit until the cohort is loaded', () => {

@@ -1,0 +1,230 @@
+<section class="page" aria-labelledby="calibration-hub-title">
+  @if (scopeId(); as id) {
+    @if (scope.capabilities.showCourseHeader) {
+      <app-course-ai-header />
+      <app-course-ai-section-nav [cohortId]="id" active="calibration" />
+      <app-evaluator-change-notice-host [courseId]="id" />
+    }
+
+    <header class="header">
+      <div class="title-row" role="status">
+        @if (scope.capabilities.showCourseHeader) {
+          <h2 id="calibration-hub-title">{{ 'calibrationFlow.hub.title' | t }}</h2>
+        } @else {
+          <h1 id="calibration-hub-title">{{ 'calibrationFlow.hub.title' | t }}</h1>
+        }
+        <app-help-hint [topic]="help.calibration" />
+        @switch (state()) {
+          @case ('active') {
+            <generic-badge tone="success">
+              <generic-icon name="check" [size]="14" />
+              {{ 'calibrationFlow.state.active' | t }}
+            </generic-badge>
+          }
+          @case ('inactive') {
+            <generic-badge tone="danger">
+              <generic-icon name="close" [size]="14" />
+              {{ 'calibrationFlow.state.inactive' | t }}
+            </generic-badge>
+          }
+        }
+      </div>
+      <p class="intro">{{ 'calibrationFlow.hub.intro' | t }}</p>
+    </header>
+
+    <generic-card padding="sm">
+      <div class="status-line">
+        <p class="current">
+          {{ 'calibrationFlow.hub.current' | t }}
+          @switch (state()) {
+            @case ('loading') {
+              <span class="tpi-sr-only">{{ 'calibrationFlow.common.loading' | t }}</span>
+              <generic-skeleton variant="text" />
+            }
+            @case ('active') {
+              <strong>{{ currentName() || ('calibrationFlow.hub.currentUnnamed' | t) }}</strong>
+            }
+            @case ('unknown') {
+              <span class="muted">{{ 'calibrationFlow.hub.currentUnknown' | t }}</span>
+            }
+            @default {
+              @if (scope.platform && currentName()) {
+                <strong>{{ currentName() }}</strong>
+              } @else {
+                <strong class="none">{{ 'calibrationFlow.hub.none' | t }}</strong>
+                <span class="muted">· {{ 'calibrationFlow.hub.noneHint' | t }}</span>
+              }
+            }
+          }
+        </p>
+        @if (scope.evaluatorName; as evaluatorName) {
+          <p class="muted">
+            {{ 'admin.institutionalCalibration.evaluator' | t }}
+            <strong>
+              {{ evaluatorName() || ('admin.institutionalCalibration.noEvaluator' | t) }}
+            </strong>
+          </p>
+        }
+      </div>
+    </generic-card>
+
+    @if (readOnly()) {
+      <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
+        <p>{{ 'calibrationFlow.hub.readOnlyBody' | t }}</p>
+      </generic-callout>
+    }
+
+    @if (pending() && canAuthor()) {
+      <generic-callout tone="info" [title]="'calibrationFlow.hub.pendingTitle' | t">
+        <p>
+          {{ 'calibrationFlow.hub.pendingBody' | t: { name: pending()?.rubricName ?? '' } }}
+        </p>
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="scope.createLink()"
+          [queryParams]="{ mode: 'ai', resume: 1 }"
+        >
+          {{ 'calibrationFlow.hub.resume' | t }}
+        </a>
+      </generic-callout>
+    }
+
+    <div class="options-head">
+      <h3>{{ 'calibrationFlow.hub.howTitle' | t }}</h3>
+      <generic-view-toggle
+        size="compact"
+        [mode]="view()"
+        [groupLabel]="'calibrationFlow.hub.viewLabel' | t"
+        [cardsLabel]="'calibrationFlow.hub.viewCards' | t"
+        [cardsTitle]="'calibrationFlow.hub.viewCards' | t"
+        [listLabel]="'calibrationFlow.hub.viewList' | t"
+        [listTitle]="'calibrationFlow.hub.viewList' | t"
+        (modeChange)="setView($event)"
+      />
+    </div>
+
+    @if (needsWriteKey()) {
+      <generic-callout tone="info">{{ needsWriteKey() | t }}</generic-callout>
+    }
+    <ul class="options" [class.options-list]="view() === 'list'">
+      @for (option of options(); track option.id) {
+        <li>
+          <generic-card padding="md" class="option" [class.option-off]="!!option.unavailable">
+            <div class="option-body">
+              <span class="option-icon" aria-hidden="true">
+                <generic-icon [name]="option.icon" [size]="20" />
+              </span>
+              <span class="option-text">
+                <strong class="option-title">
+                  {{ 'calibrationFlow.hub.options.' + option.id + '.title' | t }}
+                </strong>
+                <span class="muted">
+                  {{ 'calibrationFlow.hub.options.' + option.id + '.description' | t }}
+                </span>
+                @if (option.unavailable && option.unavailable !== needsWriteKey()) {
+                  <span class="unavailable">{{ option.unavailable | t }}</span>
+                }
+              </span>
+              <button
+                genericButton
+                [variant]="option.id === 'launch' ? 'secondary' : 'primary'"
+                size="sm"
+                type="button"
+                class="option-action"
+                [disabled]="!!option.unavailable"
+                [attr.aria-label]="'calibrationFlow.hub.options.' + option.id + '.action' | t"
+                (click)="choose(option)"
+              >
+                {{ 'calibrationFlow.hub.options.' + option.id + '.cta' | t }}
+              </button>
+            </div>
+          </generic-card>
+        </li>
+      }
+    </ul>
+
+    <generic-disclosure
+      class="published"
+      flush
+      [title]="'calibrationFlow.retire.listTitle' | t"
+      [count]="publishedRubrics().length"
+    >
+      @if (retirement.conflict()) {
+        <generic-callout
+          tone="danger"
+          density="compact"
+          [title]="'calibrationFlow.retire.inUseTitle' | t"
+        >
+          <p>{{ retirement.conflict() }}</p>
+        </generic-callout>
+      }
+      @if (publishedRubrics().length) {
+        <ul class="published-list" role="list">
+          @for (rubric of publishedRubrics(); track rubric.id) {
+            <li>
+              <generic-list-item [title]="rubric.name + ' · v' + rubric.version">
+                <span trailing class="published-actions">
+                  @if (rubric.active) {
+                    <generic-badge size="sm" tone="success">
+                      {{ 'calibrationFlow.state.active' | t }}
+                    </generic-badge>
+                  }
+                  @if (canAuthor()) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      destructive
+                      [disabled]="retirement.busy()"
+                      [ariaLabel]="
+                        'calibrationFlow.retire.actionLabel'
+                          | t: { name: rubric.name + ' · v' + rubric.version }
+                      "
+                      (click)="askRetire(rubric)"
+                    >
+                      {{ 'calibrationFlow.retire.action' | t }}
+                    </generic-button>
+                  }
+                </span>
+              </generic-list-item>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">{{ 'calibrationFlow.retire.listEmpty' | t }}</p>
+      }
+    </generic-disclosure>
+
+    <app-authoring-start-modal
+      [(open)]="startOpen"
+      [mode]="startMode()"
+      [rubrics]="publishedRubrics()"
+      [nextVersionAvailable]="nextVersionAvailable"
+      (started)="start($event)"
+    />
+
+    <generic-confirm-modal
+      destructive
+      [open]="retirement.open()"
+      [closeOnConfirm]="false"
+      [confirmDisabled]="retirement.busy()"
+      [cancelDisabled]="retirement.busy()"
+      [title]="retirement.title()"
+      [message]="'calibrationFlow.retire.message' | t"
+      [confirmLabel]="
+        (retirement.busy() ? 'calibrationFlow.retire.retiring' : 'calibrationFlow.retire.confirm')
+          | t
+      "
+      [cancelLabel]="'calibrationFlow.common.cancel' | t"
+      (openChange)="retirement.open.set($event)"
+      (confirmed)="retirement.confirm()"
+    />
+  } @else {
+    <div class="loading" aria-busy="true">
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  }
+</section>

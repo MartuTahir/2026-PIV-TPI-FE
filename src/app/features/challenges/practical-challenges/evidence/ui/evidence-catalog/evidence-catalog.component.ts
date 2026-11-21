@@ -4,6 +4,7 @@ import { GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { EVIDENCE_EVENT_CATALOG, EVIDENCE_GROUPS } from '../../evidence-catalog';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 
@@ -43,6 +44,7 @@ import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-even
 })
 export class EvidenceCatalogComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly groups = EVIDENCE_GROUPS.map(key => ({
     key,
     events: Object.entries(EVIDENCE_EVENT_CATALOG)
@@ -59,7 +61,7 @@ export class EvidenceCatalogComponent {
   groupTitle(group: string, count: number): string {
     return this.i18n.t('evidencePanel.catalog.sectionCount', {
       title: this.groupName(group),
-      count: new Intl.NumberFormat(this.i18n.locale()).format(count),
+      count: this.regionalFormat.number(count),
     });
   }
 }
