@@ -1,20 +1,13 @@
 import * as THREE from 'three';
 
-const LIFETIME = 0.65;
-const CHEVRON = [
-  [-0.18, 0.43],
-  [0, 0.25],
-  [0.18, 0.43],
-  [0.12, 0.49],
-  [0, 0.37],
-  [-0.12, 0.49],
-];
-const TRIANGLES = [0, 1, 5, 1, 4, 5, 1, 2, 3, 1, 3, 4];
+const LIFETIME = 0.8;
 
-/** Four inward chevrons acknowledge a movement click; one reusable mesh for the whole map. */
+/** Four raised arrows converge on a movement click; one reusable mesh and two draw calls. */
 export class ClickDestinationMarker {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial[]>;
-  private readonly positions = new THREE.Float32BufferAttribute(new Float32Array(48 * 3), 3);
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
+  private readonly positions: THREE.Float32BufferAttribute;
+  private readonly base: Float32Array;
+  private readonly directions: Float32Array;
   private started = 0;
   private active = false;
   private disposed = false;
@@ -23,23 +16,73 @@ export class ClickDestinationMarker {
     scene: THREE.Scene,
     private readonly ground: (x: number, z: number) => number,
   ) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.18);
+    for (const [x, z] of [
+      [-0.23, 0.42],
+      [-0.1, 0.42],
+      [-0.1, 0.7],
+      [0.1, 0.7],
+      [0.1, 0.42],
+      [0.23, 0.42],
+    ])
+      shape.lineTo(x, -z);
+    shape.closePath();
+    const arrowGeometry = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.14,
+      steps: 1,
+      bevelEnabled: true,
+      bevelSegments: 1,
+      bevelSize: 0.025,
+      bevelThickness: 0.025,
+    });
+    arrowGeometry.rotateX(-Math.PI / 2);
+    const source = arrowGeometry.getAttribute('position'),
+      normal = arrowGeometry.getAttribute('normal');
+    const vertices: number[] = [],
+      normals: number[] = [],
+      directions: number[] = [];
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', this.positions);
-    const indices: number[] = [];
-    for (let layer = 0; layer < 2; layer++) {
-      const start = indices.length;
-      for (let arrow = 0; arrow < 4; arrow++)
-        indices.push(...TRIANGLES.map(i => i + layer * 24 + arrow * 6));
-      geometry.addGroup(start, indices.length - start, layer);
+    // Batch all red faces together, then all darker sides, retaining the bevel normals.
+    for (let material = 0; material < 2; material++) {
+      const start = vertices.length / 3;
+      for (let arrow = 0; arrow < 4; arrow++) {
+        const a = (arrow * Math.PI) / 2,
+          cos = Math.cos(a),
+          sin = Math.sin(a);
+        for (const group of arrowGeometry.groups.filter(g => g.materialIndex === material)) {
+          for (let i = group.start; i < group.start + group.count; i++) {
+            vertices.push(
+              source.getX(i) * cos - source.getZ(i) * sin,
+              source.getY(i),
+              source.getX(i) * sin + source.getZ(i) * cos,
+            );
+            normals.push(
+              normal.getX(i) * cos - normal.getZ(i) * sin,
+              normal.getY(i),
+              normal.getX(i) * sin + normal.getZ(i) * cos,
+            );
+            directions.push(-sin, cos);
+          }
+        }
+      }
+      geometry.addGroup(start, vertices.length / 3 - start, material);
     }
-    geometry.setIndex(indices);
-    const materials = [0x163b2b, 0x71f6a2].map(
-      color =>
-        new THREE.MeshBasicMaterial({
+    arrowGeometry.dispose();
+    this.base = new Float32Array(vertices);
+    this.directions = new Float32Array(directions);
+    this.positions = new THREE.Float32BufferAttribute(this.base.slice(), 3);
+    geometry.setAttribute('position', this.positions);
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    const materials = [0xff3030, 0x650d19].map(
+      (color, i) =>
+        new THREE.MeshStandardMaterial({
           color,
+          emissive: color,
+          emissiveIntensity: i ? 0.12 : 0.45,
+          roughness: 0.4,
           transparent: true,
           depthWrite: false,
-          side: THREE.DoubleSide,
           polygonOffset: true,
           polygonOffsetFactor: -2,
           polygonOffsetUnits: -2,
@@ -60,7 +103,7 @@ export class ClickDestinationMarker {
     this.mesh.material.forEach(m => {
       m.opacity = 1;
     });
-    this.paint(1);
+    this.paint(0.22, 0.12);
   }
 
   update(t: number, animate: boolean): void {
@@ -72,31 +115,23 @@ export class ClickDestinationMarker {
       return;
     }
     if (animate) {
-      this.paint(1.15 - 0.35 * (1 - Math.pow(1 - progress, 3)));
+      const inward = 1 - Math.pow(1 - progress, 3);
+      this.paint(0.22 - 0.28 * inward, 0.12 - 0.075 * inward);
       this.mesh.material.forEach(m => {
         m.opacity = 1 - Math.max(0, progress - 0.5) * 2;
       });
     }
   }
 
-  private paint(scale: number): void {
-    for (let layer = 0; layer < 2; layer++) {
-      for (let arrow = 0; arrow < 4; arrow++) {
-        const a = (arrow * Math.PI) / 2,
-          cos = Math.cos(a),
-          sin = Math.sin(a);
-        CHEVRON.forEach(([px, pz], i) => {
-          const x = px * (layer ? 1 : 1.3),
-            z = 0.37 + (pz - 0.37) * (layer ? 1 : 1.5);
-          const dx = (x * cos - z * sin) * scale,
-            dz = (x * sin + z * cos) * scale;
-          const y =
-            this.ground(this.mesh.position.x + dx, this.mesh.position.z + dz) +
-            0.06 +
-            layer * 0.004;
-          this.positions.setXYZ(layer * 24 + arrow * 6 + i, dx, y, dz);
-        });
-      }
+  private paint(offset: number, lift: number): void {
+    for (let i = 0; i < this.positions.count; i++) {
+      const x = this.base[i * 3] + this.directions[i * 2] * offset;
+      const z = this.base[i * 3 + 2] + this.directions[i * 2 + 1] * offset;
+      const y =
+        this.base[i * 3 + 1] +
+        this.ground(this.mesh.position.x + x, this.mesh.position.z + z) +
+        lift;
+      this.positions.setXYZ(i, x, y, z);
     }
     this.positions.needsUpdate = true;
     this.mesh.geometry.computeBoundingSphere();
