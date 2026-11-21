@@ -60,10 +60,26 @@ describe('ArcadeFinishSignComponent', () => {
       expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([
         true,
         false,
+        false,
       ]);
-      expect(buttons[1].classList.contains('finish-detail')).toBe(true);
+      expect(buttons[1].classList.contains('finish-summary')).toBe(true);
+      expect(buttons[2].classList.contains('finish-detail')).toBe(true);
     },
   );
+
+  it.each([false, true])('offers the summary of the attempt (desert=%s)', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
+    const summary = vi.fn();
+    fixture.componentInstance.summary.subscribe(summary);
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.finish-summary',
+    )!;
+    expect(button.textContent).toContain('Ver resumen');
+    button.click();
+    expect(summary).toHaveBeenCalledTimes(1);
+  });
 
   it.each([false, true])(
     'always offers the way out, the course when it is known, else the home, with desert=%s',

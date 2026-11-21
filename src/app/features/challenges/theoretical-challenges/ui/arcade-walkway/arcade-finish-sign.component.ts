@@ -90,6 +90,8 @@ export class ArcadeFinishSignComponent {
    */
   readonly correctionVisible = input(true);
   readonly detail = output<void>();
+  /** "Ver resumen": the summary of the attempt under the scene, its items first. */
+  readonly summary = output<void>();
   readonly back = output<void>();
 
   /** The coins shown now: they climb from 0 to the prize while the rain falls. */

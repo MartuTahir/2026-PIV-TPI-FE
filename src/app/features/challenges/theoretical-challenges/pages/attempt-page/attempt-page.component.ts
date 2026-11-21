@@ -443,8 +443,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
+                [canViewAnswers]="false"
                 [animationActive]="outcomeTab() === 'reward'"
-                (viewAnswers)="selectOutcomeTab('review')"
               >
                 @if (local()) {
                   <generic-button variant="ghost" (click)="restart()">
@@ -667,6 +667,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [delivery]="delivery()"
               (exit)="submit()"
               (seeResult)="showResultNow()"
+              (summary)="openDetail()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
@@ -2114,6 +2115,7 @@ export class AttemptPageComponent {
   });
 
   /**
+  /**
    * Whether the arcade shows the wait for the lives over its scene: a delivered grade whose life
    * outcome ended unconfirmed (timeout, error, unavailable). Until then the walkway gets no outcomes
    * and its ending does not start, and the arcade has no detail under the scene to say why.
@@ -2128,15 +2130,17 @@ export class AttemptPageComponent {
   );
 
   /**
-   * The result to show under the arcade walkway: once submitted, after the student
-   * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
+   * The result to show under the arcade walkway once submitted: the same as the classic view, the
+   * recap of the items first and then the summary. While the student plays, only after "Ver
+   * resumen" on the final sign, whose "Mostrar corrección" opens the answers over the scene; behind
+   * the view picker, at once when there is no grade to wait for. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
-    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
     }
+    if (this.arcade()) return this.showDetail() ? result : null;
     return this.showDetail() || result.status !== 'GRADED' ? result : null;
   });
 

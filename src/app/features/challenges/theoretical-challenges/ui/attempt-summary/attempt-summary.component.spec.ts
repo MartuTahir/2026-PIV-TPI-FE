@@ -355,6 +355,20 @@ describe('AttemptSummaryComponent', () => {
       expect(text(host)).not.toContain('Nota del intento');
       expect(text(host)).toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
     });
+
+    it('leaves "Ver mis respuestas" out where the page shows the answers on a tab', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DEFERRED',
+          items: [{ itemVersionId: 10, pointsObtained: null, pointsPossible: 25 }],
+        }),
+        { kind: 'pending-manual' },
+      );
+      fixture.componentRef.setInput('canViewAnswers', false);
+      fixture.detectChanges();
+
+      expect(text(host)).not.toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
+    });
   });
 
   describe('actions', () => {

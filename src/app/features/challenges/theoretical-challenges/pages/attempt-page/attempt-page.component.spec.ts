@@ -922,7 +922,8 @@ describe('AttemptPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     // The grade card is the summary's: the result only keeps the notice of the attempt's state.
     expect(root.querySelector('app-attempt-summary generic-card')).not.toBeNull();
-    expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
+    // The answers are on the "Revisión" tab next to it: the summary does not offer them again.
+    expect(root.textContent).not.toContain('theoretical.attempt.result.viewAnswers');
   });
 
   describe('reopening a delivered attempt: the rewards are read again', () => {
@@ -3042,7 +3043,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-detail')).toBeNull();
     });
 
-    it('keeps the classic result out of the arcade after detail is requested', () => {
+    it('keeps the classic result out of the arcade until "Ver resumen", then scrolls to it', () => {
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       service.submit.mockReturnValue(of(graded(100)));
@@ -3050,13 +3051,14 @@ describe('AttemptPageComponent', () => {
       page.submit();
       vi.advanceTimersByTime(ANIMATION_MS);
       fixture.detectChanges();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
 
       page.openDetail();
       fixture.detectChanges();
       TestBed.tick();
 
-      expect(host().querySelector('.attempt-detail')).toBeNull();
-      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(host().querySelector('.attempt-detail')).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
     });
 
     it('keeps pending teacher review on the arcade scene', async () => {
@@ -3076,7 +3078,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(ANIMATION_MS);
       page.openDetail();
       fixture.detectChanges();
-      expect(host().querySelector('.attempt-detail')).toBeNull();
+      expect(host().querySelector('.attempt-detail')).not.toBeNull();
 
       page.restart();
       fixture.detectChanges();
@@ -3741,7 +3743,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.result-row')).toBeNull();
       });
 
-      it('once delivered, shows the grade summary and a button to see the answers, with no "Ver detalle"', () => {
+      it('once delivered, shows the grade summary with no "Ver detalle" and no "Ver mis respuestas"', () => {
         service.submit.mockReturnValue(of(graded(100)));
         render().submit();
         vi.advanceTimersByTime(ANIMATION_MS);
@@ -3750,7 +3752,8 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
         expect(pageText()).toContain('Nota del intento');
-        expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+        // The answers are on the "Revisión" tab: the reward does not repeat the way in.
+        expect(button('theoretical.attempt.result.viewAnswers')).toBeUndefined();
       });
 
       describe('the tabs of a graded result', () => {
@@ -3774,14 +3777,15 @@ describe('AttemptPageComponent', () => {
           expect(root.querySelector('#theory-result-panel-review')).toBeNull();
         });
 
-        it('"Ver mis respuestas" moves to the review tab instead of leaving the page', () => {
+        it('the review tab shows the answers in the page, with no "Ver mis respuestas" on the reward', () => {
           TestBed.overrideComponent(AttemptReviewPageComponent, {
             set: { template: '<p class="review-stub">review</p>', imports: [] },
           });
           const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
           const root = delivered(graded(100));
+          expect(button('theoretical.attempt.result.viewAnswers')).toBeUndefined();
 
-          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.componentInstance.selectOutcomeTab('review');
           fixture.detectChanges();
 
           expect(navigate).not.toHaveBeenCalled();
@@ -3796,7 +3800,7 @@ describe('AttemptPageComponent', () => {
             set: { template: '<p class="review-stub">review</p>', imports: [] },
           });
           const root = delivered(graded(100));
-          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.componentInstance.selectOutcomeTab('review');
           fixture.detectChanges();
           const review = root.querySelector('app-attempt-review-page');
 
@@ -4076,6 +4080,45 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).toBeNull();
         expect(walkway.reviewIndex()).toBe(0);
         expect(host().querySelector('app-arcade-walkway generic-modal')).not.toBeNull();
+      });
+
+      it('shows the item recap and then the summary under the arcade from the final sign', () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        feedback.settledSummary.mockReturnValue(
+          of({
+            feedbackState: 'NOT_PRACTICAL',
+            summaryItems: [],
+            result: {
+              verdict: 'PASSED',
+              reservedItems: [{ itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' }],
+              consumedItemIds: [],
+            },
+          }),
+        );
+        const page = render();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+        expect(page.arcadeDetail()).toBeNull();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('summary');
+        fixture.detectChanges();
+
+        expect(page.arcadeDetail()).not.toBeNull();
+        expect(host().querySelector('.attempt-detail app-attempt-item-recap')).not.toBeNull();
+
+        page.openSummary();
+        fixture.detectChanges();
+
+        expect(host().querySelector('.attempt-detail app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail app-attempt-summary')).not.toBeNull();
       });
     });
   });
