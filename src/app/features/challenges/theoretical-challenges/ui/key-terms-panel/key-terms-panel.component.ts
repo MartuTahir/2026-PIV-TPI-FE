@@ -5,7 +5,6 @@ import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../../core/i18n';
 import { SuggestionView } from '../../data-access/correction-suggestion.rules';
 import { KeyTerm } from '../../data-access/corrector-inputs.models';
-import { usesKeyTerms } from '../../data-access/key-terms-adjustment';
 import { KeyTermsEditorComponent } from '../key-terms-editor/key-terms-editor.component';
 
 /**
@@ -13,8 +12,9 @@ import { KeyTermsEditorComponent } from '../key-terms-editor/key-terms-editor.co
  * (llm 4.109.0): the button, the editor that opens under it and the note of the last save.
  *
  * Presentational (AGENTS.md §2): the screen reads and saves the terms (`KeyTermsAdjustment`) and
- * says which answer has its editor open. It offers nothing for a suggestion that does not come
- * from key terms; the screen decides who may adjust (permission, answer not graded yet).
+ * says which answer has its editor open. The button is always there, whatever the suggestion, and
+ * waits while the suggestion is on its way; the screen decides who may adjust (permission, answer
+ * not graded yet).
  */
 @Component({
   selector: 'app-key-terms-panel',
@@ -50,6 +50,23 @@ export class KeyTermsPanelComponent {
   /** The terms to keep for every answer of the question. */
   readonly saved = output<KeyTerm[]>();
 
-  /** Whether the suggestion is one the terms can change. */
-  protected readonly offered = computed(() => usesKeyTerms(this.view()));
+  /** The screen stopped waiting for a suggestion that is on its way (it took too long). */
+  readonly waitEnded = input(false);
+
+  /** The suggestion of the answer is on its way: the button waits until it arrives or the wait ends. */
+  protected readonly onItsWay = computed(
+    () => this.view().kind === 'requested' && !this.waitEnded(),
+  );
+
+  /** The terms the answer has, when the suggestion is by key terms. */
+  protected readonly matched = computed(() => {
+    const view = this.view();
+    return view.kind === 'terms' ? view.matchedTerms : [];
+  });
+
+  /** The terms the answer lacks, when the suggestion is by key terms. */
+  protected readonly missing = computed(() => {
+    const view = this.view();
+    return view.kind === 'terms' ? view.missingTerms : [];
+  });
 }
