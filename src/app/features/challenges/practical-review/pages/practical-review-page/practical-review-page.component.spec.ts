@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, Observable, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { PendingCorrectionQueue } from '../../../../courses/data-access/pending-correction-queue';
@@ -291,6 +291,7 @@ describe('PracticalReviewPageComponent', () => {
             'practicalReview.gradingFeedback',
             'practicalReview.aiUsageFeedback',
             'practicalReview.refactoring',
+            'practicalReview.reviewSession',
             'challengeVariants',
             'navbar.items',
             'courses.routes.grades',
@@ -424,6 +425,14 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url === PRACTICAL('a1', 'submission/files'))
       .forEach(req => req.cancelled || req.flush({ attempt_id: 'a1', files: [] }));
+    // The teacher's session bar reads the live desktop review; most attempts have none.
+    http
+      .match(req => req.url.endsWith('/review-sessions/current'))
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({ active: false, can_extend: false }, { status: 200, statusText: 'OK' }),
+      );
     // The teacher's summary shows the student's lives, read from the student's course account.
     http
       .match(req =>
@@ -505,7 +514,136 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   describe('teacher mode', () => {
-    it('shows which key graded from the Practical correction', async () => {
+    describe('desktop review session', () => {
+      const SESSION_CURRENT = PRACTICAL('a1', 'review-sessions/current');
+      const SESSION_EXTEND = PRACTICAL('a1', 'review-sessions/extend');
+
+      const openTeacherWithSession = async (): Promise<void> => {
+        await openTeacher();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+      };
+
+      it('reads the live session quietly and keeps it inactive when there is none', async () => {
+        await openTeacherWithSession();
+        http.expectOne(SESSION_CURRENT).flush({ active: false, can_extend: false });
+        await tick();
+
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(false);
+      });
+
+      it('keeps the session status the package disclosure shows', async () => {
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(fixture.componentInstance.reviewSessionStatus()).toMatchObject({
+          active: true,
+          canExtend: false,
+        });
+        expect(fixture.componentInstance.reviewSessionNow()).toBeGreaterThan(0);
+      });
+
+      it('warns once with a three-second toast and extends the session', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 10 * 60_000).toISOString(),
+          extendable_at: new Date(now - 5 * 60_000).toISOString(),
+          can_extend: true,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 10 min. Abrí el paquete de entrega para extenderla.',
+          undefined,
+          3_000,
+        );
+        // The one-second countdown runs a few times without repeating the warning.
+        vi.advanceTimersByTime(4_000);
+        fixture.detectChanges();
+        await settle();
+        expect(show.mock.calls.filter(([kind]) => kind === 'warning')).toHaveLength(1);
+
+        fixture.componentInstance.extendReviewSession();
+        const extended = new Date(now + 70 * 60_000).toISOString();
+        http.expectOne(SESSION_EXTEND).flush({
+          active: true,
+          expires_at: extended,
+          extendable_at: new Date(now + 55 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
+        expect(fixture.componentInstance.reviewSessionStatus()?.expiresAt).toBe(extended);
+        vi.useRealTimers();
+      });
+
+      it('tells the real time and that it can no longer be extended', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 5 * 60_000).toISOString(),
+          extendable_at: new Date(now - 10 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 3 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+
+        expect(show).toHaveBeenCalledWith(
+          'warning',
+          'La revisión vence en 5 min y ya no se puede extender.',
+          undefined,
+          3_000,
+        );
+        vi.useRealTimers();
+      });
+
+      it('keeps the last live status when a poll fails', async () => {
+        vi.useFakeTimers();
+        await openTeacherWithSession();
+        const now = Date.now();
+        http.expectOne(SESSION_CURRENT).flush({
+          active: true,
+          expires_at: new Date(now + 2 * 60 * 60_000).toISOString(),
+          extendable_at: new Date(now + 105 * 60_000).toISOString(),
+          can_extend: false,
+          max_expires_at: new Date(now + 4 * 60 * 60_000).toISOString(),
+        });
+        await tick();
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
+
+        vi.advanceTimersByTime(30_000);
+        fixture.detectChanges();
+        await settle();
+        http.expectOne(SESSION_CURRENT).flush({}, { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.reviewSessionStatus()?.active).toBe(true);
+        vi.useRealTimers();
+      });
+    });
+
+    it('reads the Practical correction when a criterion was graded by the AI', async () => {
       await openTeacher({
         ...DELIVERED,
         criteria: [
@@ -515,18 +653,11 @@ describe('PracticalReviewPageComponent', () => {
       await answerDelivery();
       await answerSummary();
       await answerName();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush({
-        attempt_id: 'a1',
-        status: 'COMPLETED',
-        graded_with: { credential_scope: 'PERSONAL', model_id: 'gpt-x', fallback_reason: null },
-      });
+      // Its grading plan can carry AI criteria the Motor result lacks.
+      http
+        .expectOne(PRACTICAL('a1', 'correction'))
+        .flush({ attempt_id: 'a1', status: 'COMPLETED' });
       await tick();
-
-      expect(fixture.componentInstance.gradedWith()).toEqual({
-        credentialScope: 'PERSONAL',
-        modelId: 'gpt-x',
-        fallbackReason: null,
-      });
     });
 
     it('does not read the Practical correction when no criterion was graded by the AI', async () => {
@@ -536,7 +667,6 @@ describe('PracticalReviewPageComponent', () => {
       await answerName();
 
       http.expectNone(PRACTICAL('a1', 'correction'));
-      expect(fixture.componentInstance.gradedWith()).toBeNull();
     });
 
     it('shows four tabs and embeds the evidence panel of the attempt only when Telemetría opens', async () => {
@@ -620,7 +750,11 @@ describe('PracticalReviewPageComponent', () => {
         const summary = root.querySelector<HTMLElement>('#student-review-panel-summary')!;
         expect(summary.hidden).toBe(false);
         expect(root.querySelector('#student-review-panel-technical')).toBeNull();
-        http.expectNone(req => req.url.includes('/practical-challenge/'));
+        http.expectNone(
+          req =>
+            req.url.includes('/practical-challenge/') &&
+            !req.url.includes('/review-sessions/current'),
+        );
       },
     );
 
@@ -2132,6 +2266,7 @@ describe('PracticalReviewPageComponent', () => {
 
   describe('code review', () => {
     const REVIEWS = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
+    const REVIEWER_CARD = '/api/users/profile/teacher-1/mini';
 
     it('reads the published rounds from the student route, never the teacher one', async () => {
       await openReady();
@@ -2274,6 +2409,19 @@ describe('PracticalReviewPageComponent', () => {
       reread.flush(gradesBody());
       await tick();
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+
+      // The round names its reviewer: the profile card gives the name and photo shown.
+      http.expectOne(REVIEWER_CARD).flush({
+        id: 'teacher-1',
+        first_names: 'Ana',
+        last_names: 'Pérez',
+        avatar_url: 'https://cdn.test/ana.png',
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewers().get('teacher-1')).toEqual({
+        name: 'Ana Pérez',
+        avatarUrl: 'https://cdn.test/ana.png',
+      });
     });
 
     it('publishes without asking for a grade when the teacher left it empty', async () => {
@@ -2288,6 +2436,10 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+      // A card that cannot be read leaves the reviewer as the generic "Teacher".
+      http.expectOne(REVIEWER_CARD).flush(null, { status: 500, statusText: 'Server Error' });
+      await tick();
+      expect(fixture.componentInstance.reviewers().size).toBe(0);
     });
 
     it('does not publish while the draft is still being read', async () => {
@@ -2325,6 +2477,7 @@ describe('PracticalReviewPageComponent', () => {
       // The tray floats on its own, outside the tabs, with the count of comments waiting.
       const pill = (fixture.nativeElement as HTMLElement).querySelector('app-review-bar .pill');
       expect(pill?.textContent).toContain('practicalReview.code.review.tray.pendingOne');
+      http.expectOne(REVIEWER_CARD);
     });
 
     it('does not read the grade revisions in student mode', async () => {
@@ -3144,6 +3297,11 @@ describe('PracticalReviewPageComponent', () => {
   });
 
   describe('code section', () => {
+    // The worktree tree scrolls its current file into view; jsdom does not implement it.
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
     const openCode = async (): Promise<void> => {
       await openReady();
 
@@ -3176,6 +3334,22 @@ describe('PracticalReviewPageComponent', () => {
         http.expectNone(PRACTICAL('a1', 'inline/result'));
       },
     );
+
+    it('does not report the files as loading before they are asked for', async () => {
+      await openCode();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      http.expectNone(PRACTICAL('a1', 'submission/files'));
+      expect(fixture.componentInstance.codeState()).toBe('ready');
+
+      fixture.componentInstance.filesNeeded.set(true);
+      await tick();
+      const files = http.expectOne(PRACTICAL('a1', 'submission/files'));
+      expect(fixture.componentInstance.codeState()).toBe('loading');
+      files.flush({ attempt_id: 'a1', files: [{ path: 'Main.java', content: 'class A {}' }] });
+      await tick();
+      expect(fixture.componentInstance.codeState()).toBe('ready');
+    });
 
     it.each([404, 503])(
       'keeps project reads usable when challenge metadata fails with %s',

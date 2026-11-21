@@ -95,6 +95,19 @@ describe('SubsectionCreatePageComponent', () => {
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
+  it('shows the steps and the form skeletons while the roadmap loads', () => {
+    store.roadmapStatus.set('loading');
+    try {
+      mount();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-form-steps-skeleton')).not.toBeNull();
+      expect(host.querySelector('app-form-skeleton')).not.toBeNull();
+    } finally {
+      store.roadmapStatus.set('ready');
+    }
+  });
+
   it('opens the course on its own store and names the section it goes into', () => {
     mount();
 

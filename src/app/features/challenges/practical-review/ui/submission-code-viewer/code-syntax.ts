@@ -42,13 +42,17 @@ export function codeLanguageId(path: string, languageCode: string | null | undef
     : monacoLanguageForPath(path);
 }
 
-/** Maps a Monaco token type (`keyword.java`, `type.identifier.java`...) to a span family. */
+/**
+ * Maps a Monaco token type (`keyword.java`, `type.identifier.java`...) to a span family. Markup
+ * (XML, HTML) names its tokens apart: tags read as keywords, attribute names as types and their
+ * values as strings, and `metatag` (`<?xml ...?>`, doctype) falls under `meta`.
+ */
 export function syntaxKindOf(tokenType: string): SyntaxKind {
   if (tokenType.startsWith('comment')) return 'comment';
-  if (tokenType.startsWith('keyword')) return 'keyword';
-  if (tokenType.startsWith('string')) return 'string';
+  if (tokenType.startsWith('keyword') || tokenType.startsWith('tag')) return 'keyword';
+  if (tokenType.startsWith('string') || tokenType.startsWith('attribute.value')) return 'string';
   if (tokenType.startsWith('number')) return 'number';
-  if (tokenType.startsWith('type')) return 'type';
+  if (tokenType.startsWith('type') || tokenType.startsWith('attribute.name')) return 'type';
   if (tokenType.startsWith('annotation') || tokenType.startsWith('meta')) return 'meta';
   return 'plain';
 }
@@ -87,6 +91,13 @@ export async function loadMonacoTokenizer(): Promise<CodeTokenizer> {
   return (text, languageId) => monaco.editor.tokenize(text, languageId);
 }
 
+/**
+ * Grammar used to colour a language that has none of its own in the tokenizer. Monaco's JSON is a
+ * language service that only starts with an editor model, never for a bare `tokenize`; JSON is a
+ * subset of JavaScript, whose grammar colours its strings, numbers and literals the same way.
+ */
+const TOKENIZE_AS: Readonly<Record<string, string>> = { json: 'javascript' };
+
 /** How long a grammar may take to load before the text is tokenized anyway. */
 const GRAMMAR_ATTEMPTS = 40;
 const GRAMMAR_RETRY_MS = 25;
@@ -121,10 +132,11 @@ export async function highlightRows(
   if (source.languageId === 'plaintext') return plain;
 
   const codeRows = source.rows.filter(row => row.kind !== 'hunk');
+  const languageId = TOKENIZE_AS[source.languageId] ?? source.languageId;
   try {
     const tokenize = await loadTokenizer();
-    await untilGrammarLoaded(tokenize, source.languageId);
-    const lines = tokenize(codeRows.map(row => row.text).join('\n'), source.languageId);
+    await untilGrammarLoaded(tokenize, languageId);
+    const lines = tokenize(codeRows.map(row => row.text).join('\n'), languageId);
     let next = 0;
     return source.rows.map((row, index) => {
       if (row.kind === 'hunk') return plain[index] ?? [];

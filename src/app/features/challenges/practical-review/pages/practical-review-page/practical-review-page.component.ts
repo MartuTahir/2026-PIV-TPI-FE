@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterRenderEffect,
@@ -14,8 +15,8 @@ import {
 } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable, catchError, of, switchMap, tap } from 'rxjs';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -53,6 +54,9 @@ import {
   AiRetryState,
 } from '../../ui/ai-grading-status/ai-grading-status.component';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
+import { AttemptReviewPackageService } from '../../../practical-challenges/data-access/attempt-review-package.service';
+import { AttemptReviewSessionStatus } from '../../../practical-challenges/data-access/attempt-review-package.models';
+import { describeWriteHttpError } from '../../../practical-challenges/data-access/write-http-error';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
@@ -166,6 +170,9 @@ import {
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
+import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
+import { authorFullName } from '../../../utils/marketplace-author.util';
+import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
@@ -352,8 +359,10 @@ export class PracticalReviewPageComponent {
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviewPackages = inject(AttemptReviewPackageService);
   private readonly httpService = inject(HttpGenericService);
   private readonly reviews = inject(CodeReviewService);
   private readonly llmRubric = inject(LlmGradingRubricService);
@@ -433,6 +442,35 @@ export class PracticalReviewPageComponent {
       : null;
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+
+  /**
+   * Live desktop review of this attempt. The read is quiet and only runs for the teacher: without
+   * a live token the bar stays hidden, which is the normal state of the page.
+   */
+  private readonly reviewSessionResource = this.reviewPackages.getReviewSessionStatusResource(() =>
+    this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** Last valid status of the attempt, kept while a poll fails so the bar does not flicker. */
+  private readonly lastReviewSession = signal<{
+    readonly attemptId: string | null;
+    readonly status: AttemptReviewSessionStatus;
+  } | null>(null);
+  /** Bar data: null while loading or without a live desktop review. */
+  readonly reviewSessionStatus = computed<AttemptReviewSessionStatus | null>(() => {
+    if (this.reviewSessionResource.status() === 'error') {
+      const last = this.lastReviewSession();
+      return last?.attemptId === this.attemptId() ? last.status : null;
+    }
+    return this.reviewSessionResource.value() ?? null;
+  });
+  /** One-second tick of the bar countdown, running only while a session is alive. */
+  readonly reviewSessionNow = signal(Date.now());
+  /** Timer of the countdown, started and stopped with the live session. */
+  private sessionClock: ReturnType<typeof setInterval> | undefined;
+  /** An extension is in flight: the bar keeps its button disabled. */
+  readonly extendingReviewSession = signal(false);
+  /** Expiry whose warning was already told, so the toast is not repeated every second. */
+  private warnedSessionExpiry: string | null = null;
   /**
    * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;
    * the summary otherwise. Each new attempt opens on it again.
@@ -1478,6 +1516,46 @@ export class PracticalReviewPageComponent {
   readonly reviewList = computed<CodeReviewView | null>(() => {
     if (this.isTeacher) return this.codeReviews.value() ?? null;
     return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
+
+  /**
+   * The teacher's list names who wrote each round; their profile cards give the name and photo.
+   * The card is readable by any signed-in role, unlike the full profile.
+   */
+  private readonly miniProfiles = inject(MiniProfileService);
+  private readonly reviewerIds = computed(
+    () => {
+      if (!this.isTeacher || !this.codeReviews.hasValue()) return [];
+      const list = this.codeReviews.value();
+      const ids = [...list.published, ...(list.draft ? [list.draft] : [])].map(
+        review => review.reviewerId,
+      );
+      return [...new Set(ids)].sort();
+    },
+    { equal: sameIds },
+  );
+  private readonly reviewerCards = rxResource({
+    params: () => (this.reviewerIds().length > 0 ? this.reviewerIds() : undefined),
+    stream: ({ params }) =>
+      forkJoin(
+        params.map(id =>
+          this.miniProfiles.get(id).pipe(
+            map(card => [id, card] as const),
+            catchError(() => of([id, null] as const)),
+          ),
+        ),
+      ),
+  });
+  /** Name and photo of each reviewer that could be read; the others stay as "Teacher". */
+  readonly reviewers = computed(() => {
+    const profiles = new Map<string, ReviewerProfile>();
+    for (const [id, card] of this.reviewerCards.hasValue() ? this.reviewerCards.value() : []) {
+      const name = card ? authorFullName(card.firstNames, card.lastNames) : '';
+      if (card && name) {
+        profiles.set(id, { name, ...(card.avatarUrl ? { avatarUrl: card.avatarUrl } : {}) });
+      }
+    }
+    return profiles;
   });
 
   // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
@@ -2606,10 +2684,10 @@ export class PracticalReviewPageComponent {
       : undefined;
   });
   /**
-   * Attempt whose own correction is read for the key that graded it. Practical sends `gradedWith`
-   * to teachers only, and only an attempt with an AI criterion has one.
+   * Attempt whose own correction is read for its AI criteria: Practical's grading plan can carry an
+   * AI criterion the Motor result lacks (still pending or provisional). Teachers only.
    */
-  private readonly gradedWithTarget = computed(() => {
+  private readonly aiPlanTarget = computed(() => {
     if (!this.isTeacher) return undefined;
     const aiGraded =
       (this.current()?.criteria ?? []).some(
@@ -2621,7 +2699,7 @@ export class PracticalReviewPageComponent {
     return aiGraded ? (this.projectId() ?? undefined) : undefined;
   });
   private readonly planCorrection = this.service.latestCorrection(
-    computed(() => this.planMinimumsTarget() ?? this.gradedWithTarget()),
+    computed(() => this.planMinimumsTarget() ?? this.aiPlanTarget()),
   );
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
@@ -2633,11 +2711,6 @@ export class PracticalReviewPageComponent {
       this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
-  /** Which key graded the AI criteria, as Practical's correction tells; teachers only. */
-  readonly gradedWith = computed(() => {
-    if (!this.isTeacher || !this.planCorrection.hasValue()) return null;
-    return this.planCorrection.value()?.gradedWith ?? null;
-  });
   /** Some AI criterion has no grade yet, so the teacher can ask for another attempt now. */
   readonly canRetryAi = computed(
     () =>
@@ -3036,9 +3109,12 @@ export class PracticalReviewPageComponent {
     if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
-  /** The composer waits for the files it offers, and a read failure lets the teacher retry. */
+  /**
+   * The composer waits for the files it offers, and a read failure lets the teacher retry. Files
+   * not asked for yet (changes view) are not loading: "show more lines" must stay clickable to ask.
+   */
   readonly codeState = computed<CodeState>(() =>
-    stateOf(this.codeFailure(), this.files.hasValue()),
+    stateOf(this.codeFailure(), this.files.hasValue() || this.files.status() === 'idle'),
   );
   readonly changesFailure = computed<CodeFailure | null>(() => {
     if (this.submissionUnavailable()) return 'notAvailable';
@@ -3082,6 +3158,27 @@ export class PracticalReviewPageComponent {
     // the embedded panel, so the summary is read once for both.
     if (this.isTeacher) {
       effect(() => this.evidence.select(this.attemptId() ?? undefined));
+      // The web learns an extension made from the desktop, and the other way round.
+      pollEvery(() => this.reviewSessionResource.reload(), { intervalMs: 30_000 });
+      // Keep the last valid status through a failed poll: hiding the bar or resetting the warning
+      // for 30 seconds made the same expiry warn twice.
+      effect(() => {
+        if (this.reviewSessionResource.status() === 'error') return;
+        const status = this.reviewSessionResource.value();
+        if (status === undefined) return;
+        const attemptId = this.attemptId();
+        untracked(() => this.lastReviewSession.set(status === null ? null : { attemptId, status }));
+      });
+      effect(() => {
+        const active = this.reviewSessionStatus()?.active === true;
+        untracked(() => this.syncSessionClock(active));
+      });
+      this.destroyRef.onDestroy(() => this.syncSessionClock(false));
+      effect(() => {
+        const status = this.reviewSessionStatus();
+        const now = this.reviewSessionNow();
+        untracked(() => this.warnExpiringReview(status, now));
+      });
     }
     // Connects review breadcrumbs to the course hierarchy (grades, tracking, or attempts)
     // instead of referencing the challenge catalog.
@@ -3090,6 +3187,69 @@ export class PracticalReviewPageComponent {
 
   retryLifeOutcome(): void {
     this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
+  /** Starts or stops the countdown with the live session, so an idle page has no timer. */
+  private syncSessionClock(active: boolean): void {
+    if (active && this.sessionClock === undefined) {
+      this.sessionClock = setInterval(() => this.reviewSessionNow.set(Date.now()), 1_000);
+    } else if (!active && this.sessionClock !== undefined) {
+      clearInterval(this.sessionClock);
+      this.sessionClock = undefined;
+    }
+  }
+
+  /** Asks for one more hour of desktop review; the screen tells its own failure. */
+  extendReviewSession(): void {
+    const attemptId = this.attemptId();
+    if (!attemptId || this.extendingReviewSession()) return;
+    this.extendingReviewSession.set(true);
+    this.reviewPackages
+      .extendReviewSession(attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: status => {
+          this.extendingReviewSession.set(false);
+          this.reviewSessionResource.set(status);
+          this.toast.success(this.i18n.t('practicalReview.reviewSession.extended'));
+        },
+        error: (error: unknown) => {
+          this.extendingReviewSession.set(false);
+          const action = this.i18n.t('practicalReview.reviewSession.extendAction');
+          this.toast.error(
+            this.i18n.t('practicalReview.reviewSession.extendErrorTitle'),
+            describeWriteHttpError(this.i18n, error, action) ??
+              this.i18n.t('practicalReview.reviewSession.extendFailed'),
+          );
+        },
+      });
+  }
+
+  /**
+   * Tells the last-minutes warning once per expiry, with the real remaining minutes. The bar keeps
+   * counting down inside the delivery package; the toast is only the nudge, it carries no action.
+   */
+  private warnExpiringReview(status: AttemptReviewSessionStatus | null, now: number): void {
+    if (status === null || !status.active || status.expiresAt === null) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    const expires = Date.parse(status.expiresAt);
+    if (Number.isNaN(expires) || now >= expires) return;
+    const lastMinutes = 15 * 60 * 1_000;
+    const opens = status.extendableAt === null ? Number.NaN : Date.parse(status.extendableAt);
+    const opensAt = Number.isNaN(opens) ? expires - lastMinutes : opens;
+    if (now < opensAt) {
+      this.warnedSessionExpiry = null;
+      return;
+    }
+    if (this.warnedSessionExpiry === status.expiresAt) return;
+    this.warnedSessionExpiry = status.expiresAt;
+    const minutes = Math.max(1, Math.ceil((expires - now) / 60_000));
+    const key = status.canExtend
+      ? 'practicalReview.reviewSession.warning'
+      : 'practicalReview.reviewSession.warningNoExtend';
+    this.toast.show('warning', this.i18n.t(key, { minutes }), undefined, 3_000);
   }
 
   reloadResult(): void {

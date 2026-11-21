@@ -13,10 +13,10 @@ export const STUDENT_KEY_PRACTICE_MODES: readonly StudentKeyPracticeMode[] = [
   'STUDENT_ONLY',
 ];
 
-/** The two functions a course pins a model for: the Socratic tutor and Ask/Agent. */
-export type StudentKeyFunction = 'tutor' | 'code_agent';
+/** The only function a course pins an assisted model for: Ask and Agent. */
+export type StudentKeyFunction = 'code_agent';
 
-export const STUDENT_KEY_FUNCTIONS: readonly StudentKeyFunction[] = ['tutor', 'code_agent'];
+export const STUDENT_KEY_FUNCTIONS: readonly StudentKeyFunction[] = ['code_agent'];
 
 /** A model the course already uses for the students' keys of a provider and function. */
 export interface StudentKeyPolicyModel {
@@ -64,6 +64,10 @@ export interface StudentKeyPolicy {
   readonly admittedProviders: readonly string[];
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;
+  /** Whether the organization offers student keys at all; a course cannot use them when it is off. */
+  readonly organizationEnabled: boolean;
+  /** `CODE_AGENT_OFF` when the organization's code agent is off, so nothing can be turned on. */
+  readonly organizationLockedReason: 'CODE_AGENT_OFF' | null;
   /** State of each level with the saved policy; the section shows it whatever the mode. */
   readonly effective: readonly StudentKeyEffectiveLevel[];
 }

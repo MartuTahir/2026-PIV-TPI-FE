@@ -1,12 +1,20 @@
 @if (forbidden()) {
   <app-manage-forbidden-state />
 } @else {
-  <app-page
-    [title]="'marketplace.chests.manage.createTitle' | t"
-    [subtitle]="'marketplace.chests.manage.createSubtitle' | t"
-    [backLink]="link(courseId(), 'chests')"
-    [backLabel]="'marketplace.chests.manage.backToSection' | t"
-  >
+  @if (embedded()) {
+    <p class="tpi-sr-only" tabindex="-1">{{ 'marketplace.chests.manage.createSubtitle' | t }}</p>
+    <ng-container [ngTemplateOutlet]="body" />
+  } @else {
+    <app-page
+      [title]="'marketplace.chests.manage.createTitle' | t"
+      [subtitle]="'marketplace.chests.manage.createSubtitle' | t"
+      [backLink]="link(courseId(), 'chests')"
+      [backLabel]="'marketplace.chests.manage.backToSection' | t"
+    >
+      <ng-container [ngTemplateOutlet]="body" />
+    </app-page>
+  }
+  <ng-template #body>
     @if (closed()) {
       <app-course-closed-notice audience="professor" />
     } @else if (professorReadOnly()) {
@@ -15,6 +23,7 @@
       </generic-callout>
     } @else {
       <app-chest-editor
+        [layout]="embedded() ? 'single' : 'steps'"
         [courseId]="courseId()"
         [initialChest]="session.chest()"
         [prizePicker]="prizePicker"
@@ -28,7 +37,7 @@
         (cancelled)="goBack()"
       />
     }
-  </app-page>
+  </ng-template>
 }
 
 @if (leave.pendingUrl()) {

@@ -23,11 +23,11 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericInput,
-  GenericPageLoading,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -89,12 +89,12 @@ const EMBEDDED_EXIT = '#embedded';
   selector: 'app-repository-selection-page',
   standalone: true,
   imports: [
+    FormSkeletonComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
     GenericInput,
-    GenericPageLoading,
     GenericTabs,
     HelpHintComponent,
     NgTemplateOutlet,

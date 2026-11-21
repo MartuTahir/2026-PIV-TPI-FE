@@ -57,6 +57,12 @@ const RULES = {
    */
   viewPersonalGitCredentials: ['PROFESSOR'],
   /**
+   * "Acceso para agentes (MCP)": the professor's personal access tokens for AI agents
+   * (users-service `/auth/agent-tokens`). The backend asks for the PROFESSOR role in code and an
+   * organization; there is no permission code, so the role table decides.
+   */
+  manageAgentAccess: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */

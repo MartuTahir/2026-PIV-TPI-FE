@@ -118,7 +118,7 @@ import {
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
-import { windowFitHeight } from '../../ui/window-fit';
+import { windowFitHeight } from '../../../../../core/ui/window-fit/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */

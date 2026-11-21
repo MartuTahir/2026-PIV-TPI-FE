@@ -37,7 +37,6 @@ import {
   type GenericIconPickerOption,
   GenericIconPickerPreview,
   GenericModal,
-  GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
   GenericTooltip,
@@ -59,6 +58,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
@@ -142,7 +142,7 @@ import {
 } from '../../../challenges/practical-challenges/ui/web-stack-shared/web-stack-shared';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
+import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
@@ -480,6 +480,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    FormSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -502,7 +503,6 @@ const NOTHING_SAVED: Progress = {
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericModal,
-    GenericPageLoading,
     OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,
@@ -1483,12 +1483,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
+  /**
+   * The roadmap creates life recovery nodes itself and refuses to create one or turn a node into
+   * one (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED, tpi-roadmap#479). The option stays only for the
+   * guided recovery flow and for a node that already is a recovery one, so it is shown as it is.
+   */
+  readonly recoveryAllowed = computed(
+    () => this.recoveryOnly() === '1' || this.node()?.livesPolicy === 'RECOVERY',
+  );
   readonly livesModeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'NONE', label: this.i18n.t('challengeNodeCreate.course.livesNone') },
       { value: 'STANDARD', label: this.i18n.t('challengeNodeCreate.course.livesConsume') },
-      { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
+      ...(this.recoveryAllowed()
+        ? [{ value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') }]
+        : []),
     ];
   });
   /**
@@ -3216,7 +3226,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.availableUntil.set(draft.availableUntil);
     this.isMandatory.set(draft.isMandatory);
     this.publishVisible.set(draft.publishVisible);
-    this.livesMode.set(draft.livesMode);
+    // A draft of a new node saved before recovery nodes became system-managed may still ask for
+    // one. A draft of an existing node keeps its policy: the node may not be loaded yet here.
+    const createsNode = !this.nodeId() && this.recoveryOnly() !== '1';
+    this.livesMode.set(
+      draft.livesMode === 'RECOVERY' && createsNode ? 'STANDARD' : draft.livesMode,
+    );
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
@@ -3456,6 +3471,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setLivesMode(value: string): void {
+    if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
   }
 
