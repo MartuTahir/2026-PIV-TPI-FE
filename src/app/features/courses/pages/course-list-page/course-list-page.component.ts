@@ -250,7 +250,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             </a>
           </div>
         }
-        <header class="page-header">
+        <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
             <h1>
               {{ (showBackToHome() ? 'admin.backoffice.nav.courses' : 'courses.list.title') | t }}
@@ -475,6 +475,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .course-page {
       display: grid;
       gap: var(--page-gap);
+    }
+
+    .page-header-admin {
+      align-items: flex-start;
     }
 
     .pending-survey-banner {
