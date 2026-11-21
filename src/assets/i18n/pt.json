@@ -36676,7 +36676,7 @@
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por vírgula, por exemplo testUno, testDos",
       "methodsManualHintVitest": "Um título por linha, por exemplo sums two numbers",
-      "methodGone": "{{ name }} (não está mais na aula)",
+      "methodGone": "{{ name }} (não está mais na classe)",
       "methodsChosen": "{{ n }} de {{ total }} escolhidos",
       "errors": {
         "classRequired": "Indique a classe de teste.",
@@ -36751,7 +36751,7 @@
     "cardUi": {
       "testNumberSr": "Teste {{ n }}",
       "untitled": "Sem nome",
-      "noClass": "Sem aula",
+      "noClass": "Sem classe",
       "weight": "Peso {{ n }} %",
       "errorsCount": "{{ n }} erros",
       "errorCountOne": "1 erro",
@@ -36849,7 +36849,8 @@
         "byClass": "Uma para cada {{ what }} do repositório…",
         "byClassMax": "Uma para cada {{ what }} do repositório… (máximo de 100 atingido)",
         "import": "Importar do arquivo…",
-        "importMax": "Importar do arquivo… (máximo de 100 atingido)"
+        "importMax": "Importar do arquivo… (máximo de 100 atingido)",
+        "importNoTree": "Importar do arquivo… (o repositório não tem testes para ler)"
       },
       "emptySearch": {
         "title": "Nenhum teste corresponde.",
@@ -36900,7 +36901,7 @@
         "replaceWarning": "Serão substituídos os dados de {{ count }} {{ testLabel }} (nome, métodos, peso, modo e visibilidade). Você pode desfazer depois.",
         "existingSingular": "teste existente",
         "existingPlural": "testes existentes",
-        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} novas, {{ updated }} atualizações)",
+        "summaryReady": "{{ count }} {{ testLabel }} (novos: {{ added }}, atualizações: {{ updated }})",
         "summaryOmitted": "· {{ count }} com erros, são ignorados",
         "badgeNew": "Novo",
         "badgeUpdate": "Atualizar",
@@ -36915,7 +36916,7 @@
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar",
         "chooseFile": "Escolher arquivo",
-        "canUndo": "Você pode desfazer isso mais tarde."
+        "noFreeMethods": "Todos os métodos do repositório já estão em algum teste. O modelo mostra apenas o formato: não dá para importá-lo como está."
       },
       "importErrors": {
         "fileEmpty": "O arquivo está vazio.",
@@ -36946,7 +36947,7 @@
         "deletedMultiple": "{{ count }} testes removidos.",
         "bulkMode": "Você alterou o modo de pontuação em {{ count }} testes.",
         "bulkVis": "Você alterou o que o aluno vê em {{ count }} testes.",
-        "imported": "Importação: {{ added }} novas e {{ updated }} atualizadas.",
+        "imported": "Importação concluída (novos: {{ added }}, atualizados: {{ updated }}).",
         "created": "Foram criados {{ count }} testes.",
         "split": "Pesos distribuídos igualmente.",
         "adjust": "Pesos ajustados para 100.",
@@ -36954,8 +36955,8 @@
         "pendingCount": "({{ count }} aguardando)"
       },
       "nouns": {
-        "classOne": "aula",
-        "classMany": "aulas",
+        "classOne": "classe",
+        "classMany": "classes",
         "fileOne": "arquivo",
         "fileMany": "arquivos",
         "methodOne": "método",

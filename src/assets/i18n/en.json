@@ -36712,7 +36712,8 @@
         "byClass": "One for each {{ what }} in the repo…",
         "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
         "import": "Import from file…",
-        "importMax": "Import from file… (maximum 100 reached)"
+        "importMax": "Import from file… (maximum 100 reached)",
+        "importNoTree": "Import from file… (the repo has no tests to read)"
       },
       "emptySearch": {
         "title": "No tests match.",
@@ -36778,7 +36779,7 @@
         "okButtonEmpty": "Import",
         "cancel": "Cancel",
         "chooseFile": "Choose file",
-        "canUndo": "You can undo it afterwards."
+        "noFreeMethods": "Every method in the repo is already in a test. The template only shows the format: it cannot be imported as it is."
       },
       "importErrors": {
         "fileEmpty": "The file is empty.",

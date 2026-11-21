@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { TestCard } from '../cards/test-card.model';
-import { generateSampleCsv, generateSampleJson, parseImportText } from './parse-import';
+import {
+  freeMethodsByClass,
+  generateSampleCsv,
+  generateSampleJson,
+  parseImportText,
+} from './parse-import';
 
 const MOCK_CLASSES: Record<string, readonly string[]> = {
   'ar.edu.utn.SumaTest': ['testSumaPositivos', 'testSumaCero', 'testSumaNegativos'],
@@ -388,5 +393,52 @@ describe('parseImportText', () => {
 
     const csvTpl = generateSampleCsv(MOCK_CLASSES);
     expect(csvTpl).toContain('ref,nombre,clase,metodos,puntos,puntaje,visibilidad');
+  });
+
+  it('fills the templates with methods that no test uses yet, so they import without errors', () => {
+    const existing = [
+      createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [], ref: undefined }),
+      createExistingCard({
+        uid: 'c-2',
+        className: 'ar.edu.utn.RestaTest',
+        methods: ['testRestaPositivos'],
+        ref: undefined,
+      }),
+    ];
+
+    for (const template of [
+      generateSampleJson(MOCK_CLASSES, existing),
+      generateSampleCsv(MOCK_CLASSES, existing),
+    ]) {
+      const result = parseImportText(template, MOCK_CLASSES, existing);
+      expect(result.errorCount).toBe(0);
+      expect(result.validCount).toBeGreaterThan(0);
+      expect(result.rows.every(row => row.className === 'ar.edu.utn.RestaTest')).toBe(true);
+    }
+  });
+
+  it('lists the classes that still have a method no test uses', () => {
+    const existing = [
+      createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [] }),
+      createExistingCard({
+        uid: 'c-2',
+        className: 'ar.edu.utn.RestaTest',
+        methods: ['testRestaPositivos'],
+      }),
+    ];
+
+    expect(freeMethodsByClass(MOCK_CLASSES, existing)).toEqual({
+      'ar.edu.utn.RestaTest': ['testRestaNegativos'],
+    });
+    expect(
+      freeMethodsByClass(MOCK_CLASSES, [
+        ...existing,
+        createExistingCard({
+          uid: 'c-3',
+          className: 'ar.edu.utn.RestaTest',
+          methods: ['testRestaNegativos'],
+        }),
+      ]),
+    ).toEqual({});
   });
 });

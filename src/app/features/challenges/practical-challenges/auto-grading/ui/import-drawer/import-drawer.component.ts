@@ -33,6 +33,7 @@ import {
   ImportParseResult,
   ImportRow,
   MAX_IMPORT_SIZE_BYTES,
+  freeMethodsByClass,
   generateSampleCsv,
   generateSampleJson,
   parseImportText,
@@ -99,6 +100,12 @@ export class ImportDrawerComponent {
     const error = this.fileError() ?? this.result()?.parseError ?? null;
     return error === null ? '' : this.translate(error);
   });
+
+  /** Whether every method of the repo is already in a test: the template is only a format example. */
+  protected readonly noFreeMethods = computed(
+    () =>
+      Object.keys(freeMethodsByClass(this.availableClasses(), this.existingCards())).length === 0,
+  );
 
   protected readonly validRows = computed(() =>
     (this.result()?.rows ?? []).filter(item => item.errors.length === 0),
@@ -286,7 +293,11 @@ export class ImportDrawerComponent {
    */
   downloadTemplate(kind: TemplateKind): void {
     const classes = this.availableClasses();
-    const content = kind === 'json' ? generateSampleJson(classes) : generateSampleCsv(classes);
+    const existing = this.existingCards();
+    const content =
+      kind === 'json'
+        ? generateSampleJson(classes, existing)
+        : generateSampleCsv(classes, existing);
     const type = kind === 'json' ? 'application/json' : 'text/csv';
     const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');

@@ -36712,7 +36712,8 @@
         "byClass": "Una por cada {{ what }} del repo…",
         "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
         "import": "Importar desde archivo…",
-        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)",
+        "importNoTree": "Importar desde archivo… (el repo no tiene tests para leer)"
       },
       "emptySearch": {
         "title": "Ninguna prueba coincide.",
@@ -36763,7 +36764,7 @@
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, peso, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
-        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryReady": "{{ count }} {{ testLabel }} (nuevas: {{ added }}, actualizaciones: {{ updated }})",
         "summaryOmitted": " · {{ count }} con errores, se omiten",
         "badgeNew": "Nueva",
         "badgeUpdate": "Actualiza",
@@ -36778,7 +36779,7 @@
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar",
         "chooseFile": "Elegir archivo",
-        "canUndo": "Podés deshacerlo después."
+        "noFreeMethods": "Todos los métodos del repo ya están en alguna prueba. La plantilla solo muestra el formato: no se puede importar tal cual."
       },
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
@@ -36809,7 +36810,7 @@
         "deletedMultiple": "{{ count }} pruebas eliminadas.",
         "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
         "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
-        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
         "adjust": "Pesos ajustados a 100.",

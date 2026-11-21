@@ -524,6 +524,30 @@ describe('TestCardsSectionComponent list tools', () => {
     });
   });
 
+  describe('import from a file', () => {
+    const importItem = () => component.moreItems().find(item => item.id === 'import');
+
+    it('is offered when the repo has test classes', () => {
+      expect(importItem()?.disabled).toBe(false);
+    });
+
+    it('is disabled, with the reason in its label, when the repo has no test classes', () => {
+      fixture.componentRef.setInput('testFiles', []);
+      fixture.detectChanges();
+
+      expect(importItem()?.disabled).toBe(true);
+      expect(importItem()?.label).toContain('el repo no tiene tests para leer');
+    });
+
+    it('is not offered in the empty state when the repo has no test classes', () => {
+      fixture.componentRef.setInput('testFiles', []);
+      fixture.detectChanges();
+
+      const empty = host.querySelector('[data-testid="empty-start"]');
+      expect(empty?.textContent).not.toContain('Importar desde archivo');
+    });
+  });
+
   describe('import', () => {
     const row = (over: Partial<ImportRow>): ImportRow => ({
       rowNumber: 1,
@@ -551,7 +575,7 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(added.ref).toBe('r-1');
       expect(added.scoring).toBe('all_or_nothing');
       expect(added.visibility).toBe('status');
-      expect(text()).toContain('Importación: 1 nuevas y 0 actualizadas.');
+      expect(text()).toContain('Importación lista (nuevas: 1, actualizadas: 0).');
     });
 
     it('updates the existing test of a row instead of adding another one', () => {

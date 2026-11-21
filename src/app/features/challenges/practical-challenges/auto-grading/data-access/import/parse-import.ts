@@ -404,41 +404,99 @@ export function parseImportText(
 }
 
 /**
+ * Classes that still have a method no test selects, with those methods. A whole-class test
+ * selects every method of its class.
+ *
+ * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list
+ * @returns the free methods by class, without the classes that have none
+ */
+export function freeMethodsByClass(
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[],
+): Record<string, readonly string[]> {
+  const free: Record<string, readonly string[]> = {};
+  for (const [className, methods] of Object.entries(availableClasses)) {
+    const used = new Set(
+      existingCards
+        .filter(card => card.className === className)
+        .flatMap(card => methodsOf(card, availableClasses)),
+    );
+    const left = methods.filter(method => !used.has(method));
+    if (left.length > 0) {
+      free[className] = left;
+    }
+  }
+  return free;
+}
+
+interface SampleRow {
+  readonly className: string;
+  readonly methods: readonly string[];
+}
+
+/**
+ * Picks the classes and methods the templates show: free ones when there are any, so the
+ * template imports as it is. Without free methods it still shows the format with the repository's
+ * classes (or placeholders when the repository has none).
+ */
+function sampleRows(
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[],
+): readonly SampleRow[] {
+  const free = Object.entries(freeMethodsByClass(availableClasses, existingCards));
+  const pool =
+    free.length > 0
+      ? free
+      : Object.keys(availableClasses).length > 0
+        ? Object.entries(availableClasses)
+        : [['SumaTest', ['testUno', 'testDos', 'testTres']] as const];
+  const [first, second] = pool;
+  const rows: SampleRow[] = [{ className: first[0], methods: first[1].slice(0, 2) }];
+  if (second) {
+    rows.push({ className: second[0], methods: second[1].slice(0, 1) });
+  } else if (first[1].length > 2) {
+    rows.push({ className: first[0], methods: first[1].slice(2, 3) });
+  }
+  return rows;
+}
+
+/**
  * Generates sample JSON template text for test imports.
  *
  * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list, so the sample uses methods nobody selects
  * @returns JSON string
  */
 export function generateSampleJson(
   availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[] = [],
 ): string {
-  const entries = Object.entries(availableClasses);
-  const [first, second] = entries;
-  const firstClass = first?.[0] ?? 'SumaTest';
-  const firstMethods = first?.[1]?.slice(0, 2) ?? ['testUno', 'testDos'];
-  const secondClass = second?.[0] ?? firstClass;
-  const secondMethods = second?.[1]?.slice(0, 1) ?? ['testTres'];
-
+  const [first, second] = sampleRows(availableClasses, existingCards);
   return JSON.stringify(
     {
       pruebas: [
         {
           ref: 'suma-basica',
           nombre: 'Suma básica',
-          clase: firstClass,
-          metodos: firstMethods,
+          clase: first.className,
+          metodos: first.methods,
           puntos: 25,
           puntaje: 'proporcional',
           visibilidad: 'detalle',
         },
-        {
-          nombre: 'Otra prueba',
-          clase: secondClass,
-          metodos: secondMethods,
-          puntos: 25,
-          puntaje: 'todo_o_nada',
-          visibilidad: 'estado',
-        },
+        ...(second
+          ? [
+              {
+                nombre: 'Otra prueba',
+                clase: second.className,
+                metodos: second.methods,
+                puntos: 25,
+                puntaje: 'todo_o_nada',
+                visibilidad: 'estado',
+              },
+            ]
+          : []),
       ],
     },
     null,
@@ -450,22 +508,20 @@ export function generateSampleJson(
  * Generates sample CSV template text for test imports.
  *
  * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list, so the sample uses methods nobody selects
  * @returns CSV string
  */
 export function generateSampleCsv(
   availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[] = [],
 ): string {
-  const entries = Object.entries(availableClasses);
-  const [first, second] = entries;
-  const firstClass = first?.[0] ?? 'SumaTest';
-  const firstMethods = first?.[1]?.slice(0, 2) ?? ['testUno', 'testDos'];
-  const secondClass = second?.[0] ?? firstClass;
-  const secondMethods = second?.[1]?.slice(0, 1) ?? ['testTres'];
-
+  const [first, second] = sampleRows(availableClasses, existingCards);
   return [
     'ref,nombre,clase,metodos,puntos,puntaje,visibilidad',
-    `suma-basica,Suma básica,${firstClass},${firstMethods.join(';')},25,proporcional,detalle`,
-    `,Otra prueba,${secondClass},${secondMethods.join(';')},25,todo_o_nada,estado`,
+    `suma-basica,Suma básica,${first.className},${first.methods.join(';')},25,proporcional,detalle`,
+    ...(second
+      ? [`,Otra prueba,${second.className},${second.methods.join(';')},25,todo_o_nada,estado`]
+      : []),
     '',
   ].join('\n');
 }

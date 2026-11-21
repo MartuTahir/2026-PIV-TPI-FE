@@ -11,6 +11,12 @@
       <app-help-hint [topic]="helpTopic" [params]="helpParams()" />
     </div>
 
+    @if (noFreeMethods()) {
+      <generic-callout tone="warning" data-testid="import-no-free-methods">
+        {{ 'autoGrading.listTools.importDrawer.noFreeMethods' | t }}
+      </generic-callout>
+    }
+
     <div class="import-links">
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('json')">
         {{ 'autoGrading.listTools.importDrawer.downloadJson' | t }}
@@ -55,7 +61,7 @@
 
     @if (replaceWarning(); as warning) {
       <generic-callout tone="warning">
-        {{ warning }} {{ 'autoGrading.listTools.importDrawer.canUndo' | t }}
+        {{ warning }}
       </generic-callout>
     }
 

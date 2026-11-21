@@ -363,6 +363,7 @@ export class TestCardsSectionComponent {
   readonly moreItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const full = this.store.cards().length >= MAX_TESTS;
+    const noTree = this.treeStatus() !== 'tree';
     const prefix = 'autoGrading.listTools.addMenu.';
     return [
       {
@@ -374,8 +375,8 @@ export class TestCardsSectionComponent {
       },
       {
         id: 'import',
-        label: this.i18n.t(prefix + (full ? 'importMax' : 'import')),
-        disabled: full,
+        label: this.i18n.t(prefix + (full ? 'importMax' : noTree ? 'importNoTree' : 'import')),
+        disabled: full || noTree,
       },
     ];
   });

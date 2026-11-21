@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   provideEnglishI18n,
   provideFakeI18n,
+  providePortugueseI18n,
   spanishSubset,
 } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { MAX_IMPORT_SIZE_BYTES, ImportRow } from '../../data-access/import/parse-import';
 import { ImportDrawerComponent } from './import-drawer.component';
@@ -138,7 +140,7 @@ describe('ImportDrawerComponent', () => {
 
     await load(json([row(), row({ nombre: 'Resta cero', metodos: ['restaCero'] })]));
 
-    expect(text()).toContain('2 pruebas (2 nuevas, 0 actualizaciones)');
+    expect(text()).toContain('2 pruebas (nuevas: 2, actualizaciones: 0)');
     expect(text()).toContain('Resta cero');
     expect(text()).toContain('Nueva');
     expect(confirm()?.disabled).toBe(false);
@@ -150,7 +152,7 @@ describe('ImportDrawerComponent', () => {
 
     await load(json([row()]));
 
-    expect(text()).toContain('1 prueba (1 nuevas, 0 actualizaciones)');
+    expect(text()).toContain('1 prueba (nuevas: 1, actualizaciones: 0)');
     expect(confirm()?.textContent?.trim()).toBe('Importar 1 prueba');
   });
 
@@ -186,6 +188,18 @@ describe('ImportDrawerComponent', () => {
     expect(text()).toContain('Actualiza');
     expect(text()).toContain('Se van a reemplazar los datos de 1 prueba existente');
     expect(text()).toContain('Podés deshacerlo después.');
+  });
+
+  it('says once that the replacement can be undone', async () => {
+    setup([EXISTING]);
+
+    await load(
+      json([
+        row({ ref: 'suma-basica', nombre: 'Suma v2', clase: 'ej4.SumaTest', metodos: ['suma'] }),
+      ]),
+    );
+
+    expect(text().split('Podés deshacerlo después.').length - 1).toBe(1);
   });
 
   it('shows a readable error and blocks the import for a broken file', async () => {
@@ -378,6 +392,41 @@ describe('ImportDrawerComponent', () => {
     expect(zone.classList.contains('is-over')).toBe(false);
   });
 
+  it('fills the downloaded template with methods no test selects yet', async () => {
+    setup([{ ...EXISTING, methods: [], ref: undefined }]);
+    const created: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => {
+        created.push(blob);
+        return 'blob:x';
+      },
+      revokeObjectURL: vi.fn(),
+    });
+
+    component.downloadTemplate('json');
+
+    const content = await created[0].text();
+    expect(content).toContain('ej4.RestaTest');
+    expect(content).not.toContain('ej4.SumaTest');
+    vi.unstubAllGlobals();
+  });
+
+  it('warns that the template cannot be imported when every method is already in a test', () => {
+    setup([
+      { ...EXISTING, methods: [], ref: undefined },
+      { ...EXISTING, uid: 'u2', className: 'ej4.RestaTest', methods: [], ref: undefined },
+    ]);
+
+    expect(text()).toContain('Todos los métodos del repo ya están en alguna prueba');
+  });
+
+  it('does not warn about the template while some method is free', () => {
+    setup([EXISTING]);
+
+    expect(text()).not.toContain('Todos los métodos del repo ya están en alguna prueba');
+  });
+
   it('offers a JSON template and a CSV template that import without errors', () => {
     setup();
     const created: Blob[] = [];
@@ -422,5 +471,57 @@ describe('ImportDrawerComponent in English', () => {
     expect(text).toContain('1 test');
     expect(text).not.toContain('Falta el nombre');
     expect(text).not.toContain('prueba');
+  });
+});
+
+describe('ImportDrawerComponent in Portuguese', () => {
+  let fixture: ComponentFixture<ImportDrawerComponent>;
+  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportDrawerComponent],
+      providers: [providePortugueseI18n()],
+    });
+    fixture = TestBed.createComponent(ImportDrawerComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('availableClasses', CLASSES);
+    fixture.componentRef.setInput('existingCards', [EXISTING]);
+    fixture.componentRef.setInput('classLabel', 'Classe de teste');
+    fixture.componentRef.setInput('methodsLabel', 'métodos');
+    fixture.detectChanges();
+
+    await fixture.componentInstance.readFile(
+      new File(
+        [
+          json([
+            row({
+              ref: 'suma-basica',
+              nombre: 'Suma v2',
+              clase: 'ej4.SumaTest',
+              metodos: ['suma'],
+            }),
+            row(),
+          ]),
+        ],
+        'x.json',
+      ),
+    );
+    fixture.detectChanges();
+  });
+
+  it('counts the new and updated tests without disagreeing in number', () => {
+    expect(text()).toContain('(novos: 1, atualizações: 1)');
+    expect(text()).not.toContain('1 novas');
+  });
+
+  it('calls a test class "classe", not "aula", in the nouns and in the menu', () => {
+    const i18n = TestBed.inject(I18nPort);
+
+    expect(i18n.t('autoGrading.listTools.nouns.classOne')).toBe('classe');
+    expect(i18n.t('autoGrading.listTools.nouns.classMany')).toBe('classes');
+    expect(i18n.t('autoGrading.listTools.addMenu.byClass', { what: 'classe' })).toBe(
+      'Uma para cada classe do repositório…',
+    );
   });
 });
