@@ -72,11 +72,6 @@
           </li>
         }
       </ul>
-      @if (reviewHidden() > 0) {
-        <generic-text [muted]="true">
-          {{ 'badges.stats.reviewMore' | t: { n: reviewHidden() } }}
-        </generic-text>
-      }
     </section>
   } @else {
     <generic-text [muted]="true">{{ 'badges.stats.allGood' | t }}</generic-text>

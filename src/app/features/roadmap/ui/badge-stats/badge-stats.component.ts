@@ -107,5 +107,4 @@ export class BadgeStatsComponent {
   });
   protected readonly reviewTotal = computed(() => this.toReview().length);
   protected readonly review = computed(() => this.toReview().slice(0, REVIEW_LIMIT));
-  protected readonly reviewHidden = computed(() => this.reviewTotal() - this.review().length);
 }

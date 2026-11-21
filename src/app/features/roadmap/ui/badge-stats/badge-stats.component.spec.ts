@@ -102,7 +102,7 @@ describe('BadgeStatsComponent', () => {
     expect(rows.find(r => r.includes('Apagada'))).toContain('Oculta');
   });
 
-  it('lists only a few badges to review and says how many more the full list has', () => {
+  it('lists only a few badges to review, with the total in the title', () => {
     const many = Array.from({ length: 8 }, (_, i) => badge(`n${i}`, `Nadie ${i}`));
     const { el } = render(
       many,
@@ -110,7 +110,8 @@ describe('BadgeStatsComponent', () => {
     );
 
     expect(el.querySelectorAll('.review-item')).toHaveLength(5);
-    expect(el.querySelector('.review-list + generic-text')?.textContent).toContain('Y 3 más');
+    expect(el.querySelector('#stats-review-title')?.textContent).toContain('Para revisar · 8');
+    expect(el.querySelector('.review-list + generic-text')).toBeNull();
   });
 
   it('says every badge is being earned when none needs review', () => {

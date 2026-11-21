@@ -5714,7 +5714,6 @@
       "groupFew": "La gana poca gente: {{ n }}",
       "groupNone": "Nadie la ganó: {{ n }}",
       "reviewTitle": "Para revisar · {{ n }}",
-      "reviewMore": "Y {{ n }} más en la lista completa.",
       "allGood": "Todas las insignias se están ganando.",
       "viewDetail": "Ver detalle",
       "viewDetailAria": "Ver el detalle de la insignia {{ name }}",

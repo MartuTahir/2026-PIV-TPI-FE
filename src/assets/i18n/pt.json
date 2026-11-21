@@ -5714,7 +5714,6 @@
       "groupFew": "Conquistada por poucos: {{ n }}",
       "groupNone": "Ninguém conquistou: {{ n }}",
       "reviewTitle": "Para revisar · {{ n }}",
-      "reviewMore": "E mais {{ n }} na lista completa.",
       "allGood": "Todas as insígnias estão sendo conquistadas.",
       "viewDetail": "Ver detalhes",
       "viewDetailAria": "Ver os detalhes da insígnia {{ name }}",

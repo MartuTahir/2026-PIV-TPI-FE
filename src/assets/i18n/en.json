@@ -5714,7 +5714,6 @@
       "groupFew": "Earned by few: {{ n }}",
       "groupNone": "Nobody earned: {{ n }}",
       "reviewTitle": "To review · {{ n }}",
-      "reviewMore": "And {{ n }} more in the full list.",
       "allGood": "Every badge is being earned.",
       "viewDetail": "See details",
       "viewDetailAria": "See the details of the badge {{ name }}",
