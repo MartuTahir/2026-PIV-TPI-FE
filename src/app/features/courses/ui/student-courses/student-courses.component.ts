@@ -341,14 +341,14 @@ import {
     }
 
     .row-level-label {
-      font-size: 8px;
+      font-size: var(--fs-micro);
       font-weight: 500;
       line-height: 1.2;
       text-transform: uppercase;
     }
 
     .row-level-number {
-      font-size: 18px;
+      font-size: var(--fs-title-2);
       font-weight: 700;
       line-height: 1.2;
       text-align: center;
