@@ -5332,7 +5332,8 @@
       "LLM_ALLOWED": "variante LLM",
       "LLM_COMPLEXITY": "complejidad LLM",
       "VISIBLE_BEFORE_OPEN": "visible antes de abrir",
-      "RESULTS_VISIBILITY": "visibilidad de resultados"
+      "RESULTS_VISIBILITY": "visibilidad de resultados",
+      "CORRECTION_RELEASE": "cuándo ve las respuestas correctas"
     }
   },
   "challengeHelp": {
@@ -5375,7 +5376,7 @@
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
     "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nTipo de tutor: el que usa el desafío y heredan sus nodos. Mientras ningún alumno haya empezado un intento en un nodo, podés cambiarle el tipo a ese nodo, apagarle la IA o volver a heredar el del desafío.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
     "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado.",
-    "correctionRelease": "Qué hace: decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: solo ve la nota.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas."
+    "correctionRelease": "Decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: solo ve la nota.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas."
   },
   "challengeSettings": {
     "singleAttempt": {
