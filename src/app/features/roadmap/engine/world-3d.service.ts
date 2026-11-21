@@ -909,8 +909,12 @@ export class World3dService {
     minR: number;
     maxR: number;
   }[] = [];
-  /** Kraken arms emerging from the pirate water (rigid sway, the kit has no clips). */
-  private pirateTentacles: { mesh: THREE.Group; seed: number }[] = [];
+  /** Each coastal kraken arm owns its idle mixer; the cache owns its model and clips. */
+  private pirateTentacles: {
+    mesh: THREE.Group;
+    seed: number;
+    mixer: THREE.AnimationMixer | null;
+  }[] = [];
   /** Foam rings pool on the pirate water (expanding, fading). */
   private pirateFoam: {
     mesh: THREE.Mesh;
@@ -7043,6 +7047,9 @@ export class World3dService {
       rewardPoints.every(([x, z]) => Math.hypot(spot.wx - x, spot.wz - z) > this.sx * 4),
     );
     const arms = Math.min(3, armCoast.length);
+    const clips = arms ? await this.assets.loadClips(PIRATE_TENTACLE) : [];
+    // The exporter prefixes and suffixes the action name with repeated armature names.
+    const idleClip = clips.find(clip => clip.name.includes('Tentacle_Idle'));
     for (let i = 0; i < arms; i++) {
       const spot = armCoast[Math.floor((i * armCoast.length) / arms)];
       const arm = await this.assets.load(PIRATE_TENTACLE);
@@ -7051,7 +7058,15 @@ export class World3dService {
       arm.position.set(spot.wx, PIRATE_TENTACLE_Y, spot.wz);
       arm.visible = this.effectsOn;
       this.scene.add(arm);
-      this.pirateTentacles.push({ mesh: arm, seed: Math.random() });
+      const seed = Math.random();
+      const mixer = idleClip ? new THREE.AnimationMixer(arm) : null;
+      if (mixer && idleClip) {
+        const idle = mixer.clipAction(idleClip);
+        idle.setLoop(THREE.LoopRepeat, Infinity).play();
+        idle.time = seed * idleClip.duration;
+        mixer.update(0);
+      }
+      this.pirateTentacles.push({ mesh: arm, seed, mixer });
     }
 
     // Foam rings pool (expanding, fading white rings on the water).
@@ -7098,7 +7113,7 @@ export class World3dService {
 
   /** Wanders the pirate ships bow-first on the open ocean (frozen under reduced motion). */
   private updatePirateSeas(t: number, dt: number, pos: THREE.Vector3): void {
-    if (!this.pirateShips.length || this.reducedMotion) return;
+    if (!this.effectsOn || this.reducedMotion) return;
     for (const ship of this.pirateShips) {
       const step = stepShipToward(
         ship.mesh.position.x,
@@ -7133,9 +7148,12 @@ export class World3dService {
       ship.mesh.rotation.set(0, ship.heading + PIRATE_SHIP_YAW, Math.sin(t * 0.9) * 0.04);
     }
 
-    // Kraken arms: slow rigid sway around their base (frozen under reduced motion).
-    if (!this.reducedMotion) {
-      for (const arm of this.pirateTentacles) {
+    // Animate the actual joints while keeping the root anchored on the coast.
+    for (const arm of this.pirateTentacles) {
+      if (arm.mixer) {
+        arm.mixer.update(dt);
+      } else {
+        // Older or incomplete assets still get the original gentle sway.
         arm.mesh.rotation.x = Math.sin(t * 0.5 + arm.seed * 6.28) * 0.08;
         arm.mesh.rotation.z = Math.cos(t * 0.4 + arm.seed * 6.28) * 0.08;
         arm.mesh.position.y = PIRATE_TENTACLE_Y + Math.sin(t * 0.7 + arm.seed * 6.28) * 0.1;
@@ -7215,7 +7233,11 @@ export class World3dService {
   private stopPirateSeas(): void {
     for (const ship of this.pirateShips) this.scene.remove(ship.mesh);
     this.pirateShips = [];
-    for (const arm of this.pirateTentacles) this.scene.remove(arm.mesh);
+    for (const arm of this.pirateTentacles) {
+      arm.mixer?.stopAllAction();
+      arm.mixer?.uncacheRoot(arm.mesh);
+      this.scene.remove(arm.mesh);
+    }
     this.pirateTentacles = [];
     for (const f of this.pirateFoam) {
       this.scene.remove(f.mesh);
