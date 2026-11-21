@@ -24,6 +24,7 @@
       <generic-filter
         class="toolbar-status-filter"
         variant="button"
+        [showLabel]="true"
         [groups]="statusFilterGroups()"
         [value]="statusFilterSelection()"
         (valueChange)="onStatusFilterChange($event)"

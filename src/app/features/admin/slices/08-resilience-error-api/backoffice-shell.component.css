@@ -5,7 +5,7 @@
 .back-to-home {
   display: flex;
   justify-content: flex-start;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--page-gap);
 }
 
 .shell-page-title {

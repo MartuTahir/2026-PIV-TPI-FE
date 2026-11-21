@@ -17,8 +17,8 @@
 }
 
 .toolbar-search {
-  flex: 0 1 16rem;
-  min-width: 11rem;
+  flex: 0 1 20rem;
+  min-width: 17rem;
 }
 
 /* "Crear usuario" hugs the glow to the button. */
