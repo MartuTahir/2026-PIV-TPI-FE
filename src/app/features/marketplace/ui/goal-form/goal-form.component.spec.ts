@@ -151,6 +151,43 @@ describe('GoalFormComponent', () => {
     expect(component.offerSelectOptions().map(option => option.value)).toEqual(['1']);
   });
 
+  it('shows every section on one screen, without stepper or Next, in the single layout', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-stepper')).not.toBeNull();
+
+    fixture.componentRef.setInput('layout', 'single');
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-stepper')).toBeNull();
+    const visible = root.querySelectorAll('.form-section:not([hidden])');
+    expect(visible.length).toBe(3);
+    expect(root.querySelector('.review-actions:not([hidden])')).not.toBeNull();
+    expect(root.querySelector('.actions')?.textContent).not.toContain('Siguiente');
+  });
+
+  it('builds a template reward in its own sub-screen and opens "Más opciones" on its errors', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('layout', 'single');
+    component.rewardItemSource.set('template');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.reward-summary')).not.toBeNull();
+    expect(root.querySelector('.builder')).toBeNull();
+
+    root.querySelector<HTMLElement>('.reward-summary generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.builder')).not.toBeNull();
+    expect(root.querySelectorAll('.form-section:not([hidden])').length).toBe(0);
+    expect(component.selectedTemplateId()).not.toBe('');
+
+    component.description.set('x'.repeat(600));
+    component.submitCreate(false);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.student-view-card')).not.toBeNull();
+  });
+
   it('recognizes create mode when initialGoal is null', () => {
     expect(component.isEdit()).toBe(false);
     expect(component.hasContributions()).toBe(false);

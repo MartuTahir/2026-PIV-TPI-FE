@@ -13,10 +13,9 @@
   </header>
 
   @if (resource.isLoading() || loadingPage()) {
-    <generic-page-loading
-      [level]="3"
-      [title]="(loadingPage() ? 'courses.htmlPage.loadingPage' : 'courses.htmlPage.loading') | t"
-      [loading]="true"
+    <app-form-skeleton
+      layout="editor"
+      [label]="(loadingPage() ? 'courses.htmlPage.loadingPage' : 'courses.htmlPage.loading') | t"
     />
   } @else if (resource.error()) {
     <generic-callout tone="danger" [title]="'courses.htmlPage.loadErrorTitle' | t">

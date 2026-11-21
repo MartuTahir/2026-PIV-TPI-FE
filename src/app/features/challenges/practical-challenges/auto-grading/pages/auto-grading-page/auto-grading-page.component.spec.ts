@@ -1406,6 +1406,108 @@ suites: []
       );
       expect(emitted).toEqual([]);
     });
+
+    // tpi-practical-challenge#656: a composed challenge is validated and written with the suite map
+    // the backend derives on save, or the Sandbox reads a frontend Vitest suite with Java syntax.
+    describe('in a composed challenge', () => {
+      const COMPOSED_FILES: WorkspaceFileDto[] = [
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+        {
+          path: 'tests/components/api/src/test/java/a/BaseTest.java',
+          content: 'class BaseTest {}',
+        },
+        {
+          path: 'tests/components/web/tests/hidden/bug-fix.test.js',
+          content: "it('ok', () => {});",
+        },
+      ];
+      const WEB_CARD: TestCard = {
+        ...LOADED_CARD,
+        uid: 'uid-2',
+        typeId: 'class',
+        id: 'web',
+        className: 'tests/hidden/bug-fix.test.js',
+        methods: [],
+      };
+
+      it('writesTheSuiteMapNextToTheCards', () => {
+        fixture.componentRef.setInput('testFiles', COMPOSED_FILES);
+        open();
+
+        cardsSignal.set([LOADED_CARD, WEB_CARD]);
+        fixture.detectChanges();
+
+        expect(emitted).toHaveLength(1);
+        expect(emitted[0]).toMatch(/\nsuite_to_component:\n {2}base-tests: api\n {2}web: web\n$/);
+      });
+
+      it('validatesTheTextWithTheMapWithoutRewritingTheDraft', () => {
+        const unmapped = FILE_YAML.replace(
+          'suites: []',
+          'suites:\n  - id: web\n    select:\n      classes: ["tests/hidden/bug-fix.test.js"]',
+        );
+        fixture.componentRef.setInput('testFiles', COMPOSED_FILES);
+        applyGradingYamlMock.mockImplementation(() => cardsSignal.set([]));
+        component.gradingYamlChange.subscribe(yaml => emitted.push(yaml));
+        emitted = [];
+        fixture.componentRef.setInput('gradingYaml', unmapped);
+        fixture.detectChanges();
+
+        expect(gradingYamlChangedMock).toHaveBeenCalledWith(
+          `${unmapped}suite_to_component:\n  web: web\n`,
+        );
+        expect(emitted).toEqual([]);
+      });
+
+      // Review of PR 2932: the map also depends on the hidden tests and the evaluation, so a change
+      // of those files with the same grading.yml must revalidate, never rewriting the draft.
+      it('revalidatesWithTheNewMapWhenOnlyTheTestFilesChange', () => {
+        const unmapped = FILE_YAML.replace(
+          'suites: []',
+          'suites:\n  - id: web\n    select:\n      classes: ["tests/hidden/bug-fix.test.js"]',
+        );
+        fixture.componentRef.setInput('testFiles', COMPOSED_FILES);
+        applyGradingYamlMock.mockImplementation(() => cardsSignal.set([]));
+        component.gradingYamlChange.subscribe(yaml => emitted.push(yaml));
+        emitted = [];
+        fixture.componentRef.setInput('gradingYaml', unmapped);
+        fixture.detectChanges();
+        gradingYamlChangedMock.mockClear();
+
+        // The Vitest file moves to the api folder: the suite now belongs to api.
+        fixture.componentRef.setInput('testFiles', [
+          COMPOSED_FILES[0],
+          COMPOSED_FILES[1],
+          { ...COMPOSED_FILES[2], path: 'tests/components/api/tests/hidden/bug-fix.test.js' },
+        ]);
+        fixture.detectChanges();
+
+        expect(gradingYamlChangedMock).toHaveBeenCalledTimes(1);
+        expect(gradingYamlChangedMock).toHaveBeenCalledWith(
+          `${unmapped}suite_to_component:\n  web: api\n`,
+        );
+        expect(emitted).toEqual([]);
+      });
+
+      it('doesNotRevalidateWhenAFileOutsideTheMapInputsChanges', () => {
+        fixture.componentRef.setInput('testFiles', COMPOSED_FILES);
+        applyGradingYamlMock.mockImplementation(() => cardsSignal.set([]));
+        fixture.componentRef.setInput('gradingYaml', FILE_YAML);
+        fixture.detectChanges();
+        gradingYamlChangedMock.mockClear();
+
+        fixture.componentRef.setInput('testFiles', [
+          ...COMPOSED_FILES,
+          { path: 'frontend/src/index.js', content: 'export {};' },
+        ]);
+        fixture.detectChanges();
+
+        expect(gradingYamlChangedMock).not.toHaveBeenCalled();
+      });
+    });
   });
 
   it('renders the test cards section with the template files and the language of the challenge', () => {

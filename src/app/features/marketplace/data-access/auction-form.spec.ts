@@ -442,8 +442,9 @@ describe('auction-form', () => {
     expect(localDateTimeValue(new Date(2026, 0, 5, 0, 7))).toBe('2026-01-05T00:07');
   });
 
-  it('rejects base 0, negatives, decimals, and scientific notation everywhere (R4, R6)', () => {
-    expect(auctionFormErrors({ ...shield, base: '0' }, 2)).toEqual({ base: 'base' });
+  it('rejects negatives, decimals, and scientific notation everywhere (R4, R6)', () => {
+    // 0 is "no base", as before.
+    expect(auctionFormErrors({ ...shield, base: '0' }, 2)).toEqual({});
     expect(auctionFormErrors({ ...shield, base: '-10' }, 2)).toEqual({ base: 'base' });
     expect(auctionFormErrors({ ...shield, base: '10,5' }, 2)).toEqual({ base: 'base' });
     expect(auctionFormErrors({ ...shield, base: '1e2' }, 2)).toEqual({ base: 'base' });
@@ -466,6 +467,16 @@ describe('auction-form', () => {
     expect(JSON.stringify(toLaunchRequest({ ...shield, charges: '-1' }).lot)).not.toContain(
       'charges',
     );
-    expect(toLaunchRequest({ ...shield, base: '0' }).baseAmount).toBeUndefined();
+    expect(toLaunchRequest({ ...shield, base: '-1' }).baseAmount).toBeUndefined();
+    expect(toLaunchRequest({ ...shield, base: '0' }).baseAmount).toBe(0);
+  });
+
+  it('sends one charge for a shield whose charges field is empty (drafts skip validation)', () => {
+    expect(toLaunchRequest({ ...shield, charges: '' }).lot.configuration).toMatchObject({
+      charges: 1,
+    });
+    expect(JSON.stringify(toLaunchRequest({ ...shield, charges: '2,5' }).lot)).not.toContain(
+      'charges',
+    );
   });
 });

@@ -23,6 +23,7 @@ import {
   GenericCard,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
   GenericDateField,
   GenericIcon,
   GenericInput,
@@ -198,7 +199,16 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
   ],
 };
 
+/** The fields the single layout folds into "Más opciones". */
+const ADVANCED_FIELDS: readonly string[] = [
+  'customDescription',
+  'publicationDurationMinutes',
+  'active',
+];
+
 const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
+/** The single layout has no panes: the invalid field may sit in «Más opciones» too. */
+const FOCUS_INVALID_SINGLE = '[aria-invalid="true"]';
 const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
 
 /** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
@@ -253,6 +263,7 @@ let nextLegendGroup = 0;
     GenericStepper,
     GenericCallout,
     GenericCheckbox,
+    GenericDisclosure,
     GenericDateField,
     GenericTimeField,
     GenericIcon,
@@ -263,510 +274,453 @@ let nextLegendGroup = 0;
   ],
   template: `
     <div class="offer-editor">
-      <form class="offer-form tpi-card tpi-studs" novalidate (submit)="onNext($event)">
-        <generic-stepper
-          [steps]="formSteps()"
-          [currentIndex]="activeStepIndex()"
-          (stepClick)="onStepClick($event)"
-        />
+      <form
+        class="offer-form"
+        [class.tpi-card]="!single()"
+        [class.tpi-studs]="!single()"
+        [class.is-single]="single()"
+        novalidate
+        (submit)="onNext($event)"
+      >
+        @if (!single()) {
+          <generic-stepper
+            [steps]="formSteps()"
+            [currentIndex]="activeStepIndex()"
+            (stepClick)="onStepClick($event)"
+          />
+        }
 
-        @switch (activeStepId()) {
-          @case ('template') {
-            <fieldset class="offer-pane" [attr.aria-labelledby]="legendId('1')">
-              <legend class="pane-title">
-                <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
-                <app-help-hint [topic]="helpTopics.offerPick" />
-              </legend>
-              <app-template-picker
-                [cards]="cards()"
-                [selectedId]="templateId()"
-                [disabled]="isEdit()"
-                (templateSelect)="onTemplateChange($event)"
-              />
-            </fieldset>
-          }
-
-          @case ('general') {
-            <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
-              <legend class="pane-title">
-                <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
-                <app-help-hint [topic]="helpTopics.offerGeneral" />
-              </legend>
-              <!-- Always rendered so the notice is announced when it fills in. -->
-              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
-              <div class="tpi-form-grid">
-                <div class="name-field-row tpi-full">
-                  <generic-input
-                    #nameInput
-                    class="name-input"
-                    [label]="'marketplace.offerForm.nameLabel' | t"
-                    [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
-                    [required]="true"
-                    [maxlength]="maxNameLength"
-                    [value]="customName()"
-                    (valueChange)="onNameChange($event)"
-                    [error]="visibleError('customName', customNameRawError())"
-                    [hint]="nameLimitNotice()"
-                  />
-                  <app-item-icon-picker
-                    class="name-icon"
-                    [kind]="itemKind()"
-                    [maxShape]="maxIconShape()"
-                    [variants]="iconVariants()"
-                    [allowTint]="true"
-                    [shape]="iconShape()"
-                    [variant]="iconVariant()"
-                    (shapeSelect)="iconShape.set($event)"
-                    (variantSelect)="iconVariant.set($event)"
-                  />
-                </div>
-                <generic-textarea
-                  class="tpi-full"
-                  [label]="'marketplace.offerForm.descriptionLabel' | t"
-                  [placeholder]="'marketplace.offerForm.descriptionPlaceholder' | t"
-                  [hint]="'marketplace.offerForm.optional' | t"
-                  [rows]="4"
-                  [maxLength]="500"
-                  [showCount]="true"
-                  [value]="customDescription()"
-                  (valueChange)="onFieldChange('customDescription', customDescription, $event)"
-                  [error]="visibleError('customDescription', customDescriptionRawError())"
+        @for (stepId of shownSteps(); track stepId) {
+          @switch (stepId) {
+            @case ('template') {
+              <fieldset class="offer-pane type-pane" [attr.aria-labelledby]="legendId('1')">
+                <legend class="pane-title">
+                  <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                  <app-help-hint [topic]="helpTopics.offerPick" />
+                </legend>
+                <app-template-picker
+                  [compact]="single()"
+                  [cards]="cards()"
+                  [selectedId]="templateId()"
+                  [disabled]="isEdit()"
+                  (templateSelect)="onTemplateChange($event)"
                 />
-              </div>
-            </fieldset>
-          }
+              </fieldset>
+            }
 
-          @case ('pricing') {
-            <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
-              <legend class="pane-title">
-                <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
-                <app-help-hint [topic]="helpTopics.offerPricing" />
-              </legend>
-              <div class="tpi-form-grid pricing-grid">
-                <div class="price-field">
-                  <generic-input
-                    #coinPriceInput
-                    [label]="'marketplace.offerForm.priceLabel' | t"
-                    type="text"
-                    inputmode="numeric"
-                    [required]="true"
-                    [value]="coinPrice()"
-                    [placeholder]="pricePlaceholder()"
-                    [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
-                    (keydown)="onCoinPriceKeydown($event)"
-                    (paste)="onCoinPricePaste($event)"
-                    (beforeinput)="onCoinPriceBeforeInput($event)"
-                    (input)="onCoinPriceInput($event)"
-                    [error]="coinPriceError()"
-                  />
-                  <p class="sr-only" role="status" aria-live="polite">
-                    {{ coinPriceRejection() }}
-                  </p>
-                  <p class="note" role="status" aria-live="polite">
-                    {{ coinPriceFeedback() }}
-                  </p>
-                </div>
-                @if (aiCreditsCreate()) {
-                  <!-- No stock of its own: LLM reserves these packages, and Mercado sells them. -->
-                  <generic-input
-                    [label]="'marketplace.offerForm.packagesLabel' | t"
-                    type="text"
-                    inputmode="numeric"
-                    class="tpi-num"
-                    [appCodeField]="digitChar"
-                    [maxlength]="packagesMaxDigits"
-                    [required]="true"
-                    [hint]="'marketplace.offerForm.packagesHint' | t: { max: maxPackagesText }"
-                    [value]="packages()"
-                    (valueChange)="onIntFieldChange('packages', packages, $event)"
-                    [error]="visibleError('packages', packagesRawError())"
-                  />
-                } @else if (!(isEdit() && itemType() === 'AI_CREDITS')) {
-                  <generic-input
-                    [label]="'marketplace.offerForm.unitsLabel' | t"
-                    type="text"
-                    inputmode="numeric"
-                    [placeholder]="'marketplace.offerForm.noLimit' | t"
-                    [hint]="'marketplace.offerForm.optional' | t"
-                    [value]="totalStock()"
-                    (valueChange)="onStockChange($event)"
-                    (keydown)="onStockKeydown($event)"
-                    (paste)="onStockPaste($event)"
-                    [error]="stockError()"
-                  />
-                }
-                <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
-                  <legend class="duration-heading">
-                    <span [id]="legendId('4')">
-                      {{ 'marketplace.offerForm.duration.title' | t }}
-                    </span>
-                    <app-help-hint [topic]="helpTopics.offerDuration" />
-                  </legend>
-                  <div class="duration-row">
-                    <div class="duration-pick">
-                      <!-- Off: on sale until the cohort ends. On: a week from now, then movable. -->
-                      <generic-checkbox
-                        [label]="'marketplace.offerForm.duration.enable' | t"
-                        [description]="'marketplace.offerForm.duration.enableHint' | t"
-                        [checked]="publicationDuration() > 0"
-                        [disabled]="durationDisabled()"
-                        (checkedChange)="toggleExpiry($event)"
-                      />
-                      @if (publicationDuration() > 0) {
-                        <fieldset class="until-fields">
-                          <legend class="tpi-sr-only">
-                            {{ 'marketplace.offerForm.duration.until' | t }}
-                          </legend>
-                          <div class="until-row">
-                            <generic-date-field
-                              [label]="'marketplace.offerForm.duration.untilDate' | t"
-                              [min]="untilMin().slice(0, 10)"
-                              [max]="untilMax().slice(0, 10)"
-                              [disabled]="durationDisabled()"
-                              [placeholder]="'common.dateField.placeholder' | t"
-                              [pickerLabel]="'common.dateField.picker' | t"
-                              [previousMonthLabel]="'common.dateField.previousMonth' | t"
-                              [nextMonthLabel]="'common.dateField.nextMonth' | t"
-                              [invalidLabel]="'common.dateField.invalid' | t"
-                              [outOfRangeLabel]="'common.dateField.outOfRange' | t"
-                              [locale]="i18n.locale()"
-                              [value]="untilDate()"
-                              (valueChange)="onUntilPartsChange($event, untilTime())"
-                            />
-                            <generic-time-field
-                              [label]="'marketplace.offerForm.duration.untilTime' | t"
-                              [disabled]="durationDisabled()"
-                              [hourLabel]="'marketplace.professor.auctions.form.hourLabel' | t"
-                              [minuteLabel]="'marketplace.professor.auctions.form.minuteLabel' | t"
-                              [value]="untilTime()"
-                              (valueChange)="onUntilPartsChange(untilDate(), $event)"
-                            />
-                          </div>
-                          <p class="note">{{ 'marketplace.offerForm.duration.untilHint' | t }}</p>
-                        </fieldset>
-                      }
-                    </div>
-                    <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
-                    <div class="duration-context">
-                      @if (durationPreview(); as preview) {
-                        <p class="duration-preview">
-                          <generic-icon name="clock" [size]="16" />
-                          <span>{{ preview }}</span>
-                        </p>
-                      }
-                      <p class="cohort-context">
-                        <generic-icon name="calendar" [size]="14" />
-                        <span>{{ cohortDeadlineText() }}</span>
-                      </p>
-                    </div>
-                  </div>
-                  @if (showRestartQuestion()) {
-                    <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
-                    <generic-card class="restart-card" padding="sm">
-                      <generic-radio-group
-                        name="restartPublication"
-                        [label]="'marketplace.offerForm.duration.restartQuestion' | t"
-                        [options]="restartOptions()"
-                        [value]="restartChoice()"
-                        (valueChange)="restartChoice.set($event ?? 'keep')"
-                      />
-                    </generic-card>
-                  }
-                </fieldset>
-                @if (!isExpired() && !aiCreditsCreate()) {
-                  <div class="active-field tpi-full">
-                    <div class="active-row">
-                      <generic-switch
-                        [label]="'marketplace.offerForm.activeLabel' | t"
-                        [hint]="'marketplace.offerForm.activeHint' | t"
-                        [checked]="active()"
-                        (checkedChange)="active.set($event)"
-                      />
-                    </div>
-                    @if (publicationExpiry(); as expiry) {
-                      <p class="note">
-                        {{ 'marketplace.offerForm.publishedUntil' | t: { date: expiry } }}
-                      </p>
-                    }
-                    @if (serverErrors()['active']; as activeError) {
-                      <p class="toggle-error" role="alert">{{ activeError }}</p>
-                    }
-                  </div>
-                }
-              </div>
-
-              @if (aiCreditsCreate()) {
-                <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
-              }
-
-              @if (isExpired()) {
-                <generic-callout tone="warning" [title]="'marketplace.offerForm.expiredTitle' | t">
-                  {{ 'marketplace.offerForm.expiredBody' | t: { date: publicationExpiry() } }}
-                </generic-callout>
-              } @else if (cohortEndDate() && remainingMinutes() < 1) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'marketplace.offerForm.duration.unavailableTitle' | t"
-                >
-                  {{ 'marketplace.offerForm.duration.unavailable' | t }}
-                </generic-callout>
-              } @else if (!cohortEndDate()) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'marketplace.offerForm.duration.cohortDateMissingTitle' | t"
-                >
-                  {{ 'marketplace.offerForm.duration.cohortDateMissing' | t }}
-                </generic-callout>
-              } @else if (durationSubmitError() && publicationDurationRawError()) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'marketplace.offerForm.duration.reviewTitle' | t"
-                >
-                  {{ 'marketplace.offerForm.duration.checkFields' | t }}
-                </generic-callout>
-              } @else if (durationSubmitError()) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'marketplace.offerForm.duration.reviewTitle' | t"
-                >
-                  {{ 'marketplace.offerForm.duration.overCutoff' | t }}
-                </generic-callout>
-              } @else if (durationChanged()) {
-                <generic-callout
-                  tone="warning"
-                  [title]="'marketplace.offerForm.duration.changedTitle' | t"
-                >
-                  {{ durationChangeWarning() }}
-                </generic-callout>
-              } @else if (pausedBalance(); as balance) {
-                <generic-callout
-                  tone="info"
-                  [title]="'marketplace.offerForm.duration.pausedTitle' | t"
-                >
-                  {{ 'marketplace.offerForm.duration.paused' | t: { balance: balance } }}
-                </generic-callout>
-              }
-            </fieldset>
-          }
-
-          @case ('mechanics') {
-            <fieldset class="offer-pane">
-              <legend class="pane-title">{{ mechanicsTitle() }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.mechanicsSub' | t }}</p>
-
-              @if (isEdit()) {
-                <generic-callout tone="info" [title]="'marketplace.offerForm.lockedTitle' | t">
-                  {{ 'marketplace.offerForm.lockedBody' | t }}
-                </generic-callout>
-                <dl class="summary">
-                  @switch (itemType()) {
-                    @case ('SHIELD') {
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.chargesTerm' | t }}</dt>
-                        <dd>{{ charges() }}</dd>
-                      </div>
-                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
-                    }
-                    @case ('BOOST_XP') {
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.xpMultiplierTerm' | t }}</dt>
-                        <dd>x{{ multiplier() }}</dd>
-                      </div>
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
-                        <dd>{{ boostModeDisplay() }}</dd>
-                      </div>
-                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
-                    }
-                    @case ('BOOST_COINS') {
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.coinsMultiplierTerm' | t }}</dt>
-                        <dd>x{{ multiplier() }}</dd>
-                      </div>
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
-                        <dd>{{ boostModeDisplay() }}</dd>
-                      </div>
-                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
-                    }
-                    @case ('LIFE') {
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.livesTerm' | t }}</dt>
-                        <dd>{{ livesGranted() }}</dd>
-                      </div>
-                    }
-                    @case ('AI_CREDITS') {
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.aiCreditsTerm' | t }}</dt>
-                        <dd>{{ creditsQuantity() }}</dd>
-                      </div>
-                    }
-                  }
-                </dl>
-              } @else {
+            @case ('general') {
+              <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
+                <legend class="pane-title">
+                  <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                  <app-help-hint [topic]="helpTopics.offerGeneral" />
+                </legend>
+                <!-- Always rendered so the notice is announced when it fills in. -->
+                <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
                 <div class="tpi-form-grid">
-                  @switch (itemType()) {
-                    @case ('SHIELD') {
-                      <generic-input
-                        [label]="'marketplace.offerForm.chargesTerm' | t"
-                        type="text"
-                        inputmode="numeric"
-                        class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.charges"
-                        [hint]="'marketplace.offerForm.chargesHint' | t"
-                        [required]="true"
-                        [value]="charges()"
-                        (valueChange)="onIntFieldChange('charges', charges, $event)"
-                        [error]="visibleError('charges', chargesRawError())"
-                      />
-                      <ng-container [ngTemplateOutlet]="challengeScopeFields" />
-                    }
-                    @case ('LIFE') {
-                      <generic-input
-                        [label]="'marketplace.offerForm.livesTerm' | t"
-                        type="text"
-                        inputmode="numeric"
-                        class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.lives"
-                        [hint]="'marketplace.offerForm.livesHint' | t"
-                        [required]="true"
-                        [value]="livesGranted()"
-                        (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
-                        [error]="visibleError('livesGranted', livesGrantedRawError())"
-                      />
-                    }
-                    @case ('AI_CREDITS') {
-                      <generic-input
-                        [label]="'marketplace.offerForm.aiCreditsTerm' | t"
-                        type="text"
-                        inputmode="numeric"
-                        class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.aiCredits"
-                        [hint]="aiCreditsHint()"
-                        [required]="true"
-                        [value]="creditsQuantity()"
-                        (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
-                        [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
-                      />
-                      @if (aiCreditsSimulated()) {
-                        <generic-callout
-                          tone="info"
-                          [title]="'marketplace.offerForm.aiCreditsMockPoolTitle' | t"
-                        >
-                          {{ 'marketplace.offerForm.aiCreditsMockPool' | t }}
-                        </generic-callout>
-                      } @else {
-                        <generic-callout
-                          tone="info"
-                          [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
-                        >
-                          {{ aiCreditsPoolText() }}
-                        </generic-callout>
-                        <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                  <div class="name-field-row tpi-full">
+                    <generic-input
+                      #nameInput
+                      class="name-input"
+                      [label]="'marketplace.offerForm.nameLabel' | t"
+                      [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
+                      [required]="true"
+                      [maxlength]="maxNameLength"
+                      [value]="customName()"
+                      (valueChange)="onNameChange($event)"
+                      [error]="visibleError('customName', customNameRawError())"
+                      [hint]="nameLimitNotice()"
+                    />
+                    <app-item-icon-picker
+                      class="name-icon"
+                      [kind]="itemKind()"
+                      [maxShape]="maxIconShape()"
+                      [variants]="iconVariants()"
+                      [allowTint]="true"
+                      [shape]="iconShape()"
+                      [variant]="iconVariant()"
+                      (shapeSelect)="iconShape.set($event)"
+                      (variantSelect)="iconVariant.set($event)"
+                    />
+                  </div>
+                  @if (!single()) {
+                    <ng-container [ngTemplateOutlet]="descriptionField" />
+                  }
+                </div>
+              </fieldset>
+            }
+
+            @case ('pricing') {
+              <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
+                <legend class="pane-title">
+                  <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                  <app-help-hint [topic]="helpTopics.offerPricing" />
+                </legend>
+                <div class="tpi-form-grid pricing-grid">
+                  <div class="price-field">
+                    <generic-input
+                      #coinPriceInput
+                      [label]="'marketplace.offerForm.priceLabel' | t"
+                      type="text"
+                      inputmode="numeric"
+                      [required]="true"
+                      [value]="coinPrice()"
+                      [placeholder]="pricePlaceholder()"
+                      [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
+                      (keydown)="onCoinPriceKeydown($event)"
+                      (paste)="onCoinPricePaste($event)"
+                      (beforeinput)="onCoinPriceBeforeInput($event)"
+                      (input)="onCoinPriceInput($event)"
+                      [error]="coinPriceError()"
+                    />
+                    <p class="sr-only" role="status" aria-live="polite">
+                      {{ coinPriceRejection() }}
+                    </p>
+                    <p class="note" role="status" aria-live="polite">
+                      {{ coinPriceFeedback() }}
+                    </p>
+                  </div>
+                  @if (aiCreditsCreate()) {
+                    <!-- No stock of its own: LLM reserves these packages, and Mercado sells them. -->
+                    <generic-input
+                      [label]="'marketplace.offerForm.packagesLabel' | t"
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [appCodeField]="digitChar"
+                      [maxlength]="packagesMaxDigits"
+                      [required]="true"
+                      [hint]="'marketplace.offerForm.packagesHint' | t: { max: maxPackagesText }"
+                      [value]="packages()"
+                      (valueChange)="onIntFieldChange('packages', packages, $event)"
+                      [error]="visibleError('packages', packagesRawError())"
+                    />
+                  } @else if (!(isEdit() && itemType() === 'AI_CREDITS')) {
+                    <generic-input
+                      [label]="'marketplace.offerForm.unitsLabel' | t"
+                      type="text"
+                      inputmode="numeric"
+                      [placeholder]="'marketplace.offerForm.noLimit' | t"
+                      [hint]="'marketplace.offerForm.optional' | t"
+                      [value]="totalStock()"
+                      (valueChange)="onStockChange($event)"
+                      (keydown)="onStockKeydown($event)"
+                      (paste)="onStockPaste($event)"
+                      [error]="stockError()"
+                    />
+                  }
+                  @if (!single()) {
+                    <ng-container [ngTemplateOutlet]="durationFields" />
+                  }
+                  @if (!single()) {
+                    <ng-container [ngTemplateOutlet]="activeField" />
+                  }
+                </div>
+
+                @if (aiCreditsCreate()) {
+                  <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                }
+
+                @if (isExpired()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'marketplace.offerForm.expiredTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.expiredBody' | t: { date: publicationExpiry() } }}
+                  </generic-callout>
+                } @else if (cohortEndDate() && remainingMinutes() < 1) {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'marketplace.offerForm.duration.unavailableTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.duration.unavailable' | t }}
+                  </generic-callout>
+                } @else if (!cohortEndDate()) {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'marketplace.offerForm.duration.cohortDateMissingTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.duration.cohortDateMissing' | t }}
+                  </generic-callout>
+                } @else if (durationSubmitError() && publicationDurationRawError()) {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'marketplace.offerForm.duration.reviewTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.duration.checkFields' | t }}
+                  </generic-callout>
+                } @else if (durationSubmitError() && !untilCleared()) {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'marketplace.offerForm.duration.reviewTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.duration.overCutoff' | t }}
+                  </generic-callout>
+                } @else if (durationChanged()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'marketplace.offerForm.duration.changedTitle' | t"
+                  >
+                    {{ durationChangeWarning() }}
+                  </generic-callout>
+                } @else if (pausedBalance(); as balance) {
+                  <generic-callout
+                    tone="info"
+                    [title]="'marketplace.offerForm.duration.pausedTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.duration.paused' | t: { balance: balance } }}
+                  </generic-callout>
+                }
+              </fieldset>
+            }
+
+            @case ('mechanics') {
+              <fieldset class="offer-pane mechanics-pane">
+                <legend class="pane-title">{{ mechanicsTitle() }}</legend>
+                <p class="pane-sub">{{ 'marketplace.offerForm.mechanicsSub' | t }}</p>
+
+                @if (isEdit()) {
+                  <generic-callout tone="info" [title]="'marketplace.offerForm.lockedTitle' | t">
+                    {{ 'marketplace.offerForm.lockedBody' | t }}
+                  </generic-callout>
+                  <dl class="summary">
+                    @switch (itemType()) {
+                      @case ('SHIELD') {
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.chargesTerm' | t }}</dt>
+                          <dd>{{ charges() }}</dd>
+                        </div>
+                        <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
+                      }
+                      @case ('BOOST_XP') {
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.xpMultiplierTerm' | t }}</dt>
+                          <dd>x{{ multiplier() }}</dd>
+                        </div>
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
+                          <dd>{{ boostModeDisplay() }}</dd>
+                        </div>
+                        <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
+                      }
+                      @case ('BOOST_COINS') {
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.coinsMultiplierTerm' | t }}</dt>
+                          <dd>x{{ multiplier() }}</dd>
+                        </div>
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
+                          <dd>{{ boostModeDisplay() }}</dd>
+                        </div>
+                        <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
+                      }
+                      @case ('LIFE') {
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.livesTerm' | t }}</dt>
+                          <dd>{{ livesGranted() }}</dd>
+                        </div>
+                      }
+                      @case ('AI_CREDITS') {
+                        <div>
+                          <dt>{{ 'marketplace.offerForm.aiCreditsTerm' | t }}</dt>
+                          <dd>{{ creditsQuantity() }}</dd>
+                        </div>
                       }
                     }
-                    @default {
-                      <generic-input
-                        [label]="
-                          (itemType() === 'BOOST_XP'
-                            ? 'marketplace.offerForm.xpMultiplierTerm'
-                            : 'marketplace.offerForm.coinsMultiplierTerm'
-                          ) | t
-                        "
-                        type="text"
-                        inputmode="decimal"
-                        class="tpi-num"
-                        [appCodeField]="decimalChar"
-                        [maxlength]="fieldLength.multiplier"
-                        [hint]="
-                          itemType() === 'BOOST_XP'
-                            ? ('marketplace.offerForm.multiplierHint' | t)
-                            : ('marketplace.offerForm.coinsMultiplierHint' | t)
-                        "
-                        [required]="true"
-                        [value]="multiplier()"
-                        (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
-                        (focusout)="onDecimalFieldBlur(multiplier)"
-                        [error]="visibleError('multiplier', multiplierRawError())"
-                      />
-                      <div class="tip-field">
-                        <app-field-tip
-                          [label]="'marketplace.offerForm.boostModeLabel' | t"
-                          [tip]="'marketplace.offerForm.tips.boostMode' | t"
-                          [required]="true"
-                        />
-                        <generic-select
-                          [label]="'marketplace.offerForm.boostModeLabel' | t"
-                          [labelHidden]="true"
-                          [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
-                          [required]="true"
-                          [options]="boostModeOptions()"
-                          [value]="boostMode()"
-                          (valueChange)="onBoostModeChange($event)"
-                          [error]="visibleError('boostMode', boostModeRawError())"
-                        />
-                      </div>
-                      @if (boostMode() === 'TTL') {
+                  </dl>
+                } @else {
+                  <div class="tpi-form-grid">
+                    @switch (itemType()) {
+                      @case ('SHIELD') {
                         <generic-input
-                          [label]="'marketplace.offerForm.durationLabel' | t"
+                          [label]="'marketplace.offerForm.chargesTerm' | t"
                           type="text"
                           inputmode="numeric"
                           class="tpi-num"
                           [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.boostDuration"
-                          [hint]="'marketplace.offerForm.durationHint' | t"
+                          [maxlength]="fieldLength.charges"
+                          [hint]="'marketplace.offerForm.chargesHint' | t"
                           [required]="true"
-                          [value]="durationMinutes()"
+                          [value]="charges()"
+                          (valueChange)="onIntFieldChange('charges', charges, $event)"
+                          [error]="visibleError('charges', chargesRawError())"
+                        />
+                        <ng-container [ngTemplateOutlet]="challengeScopeFields" />
+                      }
+                      @case ('LIFE') {
+                        <generic-input
+                          [label]="'marketplace.offerForm.livesTerm' | t"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.lives"
+                          [hint]="'marketplace.offerForm.livesHint' | t"
+                          [required]="true"
+                          [value]="livesGranted()"
+                          (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
+                          [error]="visibleError('livesGranted', livesGrantedRawError())"
+                        />
+                      }
+                      @case ('AI_CREDITS') {
+                        <generic-input
+                          [label]="'marketplace.offerForm.aiCreditsTerm' | t"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.aiCredits"
+                          [hint]="aiCreditsHint()"
+                          [required]="true"
+                          [value]="creditsQuantity()"
                           (valueChange)="
-                            onIntFieldChange('durationMinutes', durationMinutes, $event)
+                            onIntFieldChange('creditsQuantity', creditsQuantity, $event)
                           "
-                          [error]="visibleError('durationMinutes', durationMinutesRawError())"
+                          [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
                         />
+                        @if (aiCreditsSimulated()) {
+                          <generic-callout
+                            tone="info"
+                            [title]="'marketplace.offerForm.aiCreditsMockPoolTitle' | t"
+                          >
+                            {{ 'marketplace.offerForm.aiCreditsMockPool' | t }}
+                          </generic-callout>
+                        } @else {
+                          <generic-callout
+                            tone="info"
+                            [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
+                          >
+                            {{ aiCreditsPoolText() }}
+                          </generic-callout>
+                          <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                        }
                       }
-                      @if (boostMode() === 'PER_EXAM') {
+                      @default {
                         <generic-input
-                          [label]="'marketplace.offerForm.attemptsLabel' | t"
+                          [label]="
+                            (itemType() === 'BOOST_XP'
+                              ? 'marketplace.offerForm.xpMultiplierTerm'
+                              : 'marketplace.offerForm.coinsMultiplierTerm'
+                            ) | t
+                          "
                           type="text"
-                          inputmode="numeric"
+                          inputmode="decimal"
                           class="tpi-num"
-                          [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.attempts"
-                          [hint]="'marketplace.offerForm.attemptsHint' | t"
+                          [appCodeField]="decimalChar"
+                          [maxlength]="fieldLength.multiplier"
+                          [hint]="
+                            itemType() === 'BOOST_XP'
+                              ? ('marketplace.offerForm.multiplierHint' | t)
+                              : ('marketplace.offerForm.coinsMultiplierHint' | t)
+                          "
                           [required]="true"
-                          [value]="attempts()"
-                          (valueChange)="onIntFieldChange('attempts', attempts, $event)"
-                          [error]="visibleError('attempts', attemptsRawError())"
+                          [value]="multiplier()"
+                          (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
+                          (focusout)="onDecimalFieldBlur(multiplier)"
+                          [error]="visibleError('multiplier', multiplierRawError())"
                         />
                         <div class="tip-field">
                           <app-field-tip
-                            [label]="'marketplace.offerForm.ruleLabel' | t"
-                            [tip]="'marketplace.offerForm.tips.rule' | t"
+                            [label]="'marketplace.offerForm.boostModeLabel' | t"
+                            [tip]="'marketplace.offerForm.tips.boostMode' | t"
                             [required]="true"
                           />
                           <generic-select
-                            [label]="'marketplace.offerForm.ruleLabel' | t"
+                            [label]="'marketplace.offerForm.boostModeLabel' | t"
                             [labelHidden]="true"
-                            [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
+                            [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
                             [required]="true"
-                            [options]="consumptionRuleOptions()"
-                            [value]="consumptionRule()"
-                            (valueChange)="
-                              onFieldChange('consumptionRule', consumptionRule, $event)
-                            "
-                            [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                            [options]="boostModeOptions()"
+                            [value]="boostMode()"
+                            (valueChange)="onBoostModeChange($event)"
+                            [error]="visibleError('boostMode', boostModeRawError())"
                           />
                         </div>
+                        @if (boostMode() === 'TTL') {
+                          <generic-input
+                            [label]="'marketplace.offerForm.durationLabel' | t"
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.boostDuration"
+                            [hint]="'marketplace.offerForm.durationHint' | t"
+                            [required]="true"
+                            [value]="durationMinutes()"
+                            (valueChange)="
+                              onIntFieldChange('durationMinutes', durationMinutes, $event)
+                            "
+                            [error]="visibleError('durationMinutes', durationMinutesRawError())"
+                          />
+                        }
+                        @if (boostMode() === 'PER_EXAM') {
+                          <generic-input
+                            [label]="'marketplace.offerForm.attemptsLabel' | t"
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.attempts"
+                            [hint]="'marketplace.offerForm.attemptsHint' | t"
+                            [required]="true"
+                            [value]="attempts()"
+                            (valueChange)="onIntFieldChange('attempts', attempts, $event)"
+                            [error]="visibleError('attempts', attemptsRawError())"
+                          />
+                          <div class="tip-field">
+                            <app-field-tip
+                              [label]="'marketplace.offerForm.ruleLabel' | t"
+                              [tip]="'marketplace.offerForm.tips.rule' | t"
+                              [required]="true"
+                            />
+                            <generic-select
+                              [label]="'marketplace.offerForm.ruleLabel' | t"
+                              [labelHidden]="true"
+                              [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
+                              [required]="true"
+                              [options]="consumptionRuleOptions()"
+                              [value]="consumptionRule()"
+                              (valueChange)="
+                                onFieldChange('consumptionRule', consumptionRule, $event)
+                              "
+                              [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                            />
+                          </div>
+                        }
+                        <ng-container [ngTemplateOutlet]="challengeScopeFields" />
                       }
-                      <ng-container [ngTemplateOutlet]="challengeScopeFields" />
                     }
-                  }
-                </div>
-              }
-            </fieldset>
+                  </div>
+                }
+              </fieldset>
+            }
           }
+        }
+
+        @if (single() && typeChosen()) {
+          <div class="single-extras">
+            <generic-disclosure
+              flush
+              density="compact"
+              [title]="'marketplace.offerForm.advanced.title' | t"
+              [summary]="'marketplace.offerForm.advanced.optional' | t"
+              [(open)]="advancedOpen"
+            >
+              <div class="tpi-form-grid advanced-grid">
+                <ng-container [ngTemplateOutlet]="descriptionField" />
+                <ng-container [ngTemplateOutlet]="durationFields" />
+                <ng-container [ngTemplateOutlet]="activeField" />
+              </div>
+            </generic-disclosure>
+            <generic-disclosure
+              flush
+              density="compact"
+              [title]="'marketplace.offerForm.advanced.previewTitle' | t"
+              [summary]="previewSummary()"
+              [(open)]="previewOpen"
+            >
+              <ng-container [ngTemplateOutlet]="previewCard" />
+            </generic-disclosure>
+          </div>
         }
 
         <div class="offer-actions">
@@ -799,33 +753,9 @@ let nextLegendGroup = 0;
         </div>
       </form>
 
-      <app-offer-preview
-        [offer]="previewView()"
-        [namePending]="previewNamePending()"
-        [showStock]="previewShowsStock()"
-        [paused]="!active()"
-        [description]="customDescription().trim()"
-      >
-        @if (isEdit() && initialValue(); as offer) {
-          @if (offer.unitsSold > 0) {
-            <generic-callout
-              class="protected-stock"
-              tone="info"
-              [title]="'marketplace.offerForm.protectedStockTitle' | t"
-            >
-              <strong>
-                {{
-                  (offer.unitsSold === 1
-                    ? 'marketplace.offerForm.soldOne'
-                    : 'marketplace.offerForm.soldMany'
-                  ) | t: { n: offer.unitsSold }
-                }}.
-              </strong>
-              {{ 'marketplace.offerForm.protectedStockBody' | t }}
-            </generic-callout>
-          }
-        }
-      </app-offer-preview>
+      @if (!single()) {
+        <ng-container [ngTemplateOutlet]="previewCard" />
+      }
     </div>
 
     <!-- AI credits: what the reserve would take from the course, or why it cannot be made. -->
@@ -883,6 +813,157 @@ let nextLegendGroup = 0;
         </dd>
       </div>
     </ng-template>
+
+    <ng-template #descriptionField>
+      <generic-textarea
+        class="tpi-full"
+        [label]="'marketplace.offerForm.descriptionLabel' | t"
+        [placeholder]="'marketplace.offerForm.descriptionPlaceholder' | t"
+        [hint]="'marketplace.offerForm.optional' | t"
+        [rows]="4"
+        [maxLength]="500"
+        [showCount]="true"
+        [value]="customDescription()"
+        (valueChange)="onFieldChange('customDescription', customDescription, $event)"
+        [error]="visibleError('customDescription', customDescriptionRawError())"
+      />
+    </ng-template>
+
+    <ng-template #durationFields>
+      <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
+        <legend class="duration-heading">
+          <span [id]="legendId('4')">
+            {{ 'marketplace.offerForm.duration.title' | t }}
+          </span>
+          <app-help-hint [topic]="helpTopics.offerDuration" />
+        </legend>
+        <div class="duration-row">
+          <div class="duration-pick">
+            <!-- Off: on sale until the cohort ends. On: a week from now, then movable. -->
+            <generic-checkbox
+              [label]="'marketplace.offerForm.duration.enable' | t"
+              [description]="'marketplace.offerForm.duration.enableHint' | t"
+              [checked]="expiryOn()"
+              [disabled]="durationDisabled()"
+              (checkedChange)="toggleExpiry($event)"
+            />
+            @if (expiryOn()) {
+              <fieldset class="until-fields">
+                <legend class="tpi-sr-only">
+                  {{ 'marketplace.offerForm.duration.until' | t }}
+                </legend>
+                <div class="until-row">
+                  <generic-date-field
+                    [label]="'marketplace.offerForm.duration.untilDate' | t"
+                    [min]="untilMin().slice(0, 10)"
+                    [max]="untilMax().slice(0, 10)"
+                    [disabled]="durationDisabled()"
+                    [error]="untilDateError()"
+                    [placeholder]="'common.dateField.placeholder' | t"
+                    [pickerLabel]="'common.dateField.picker' | t"
+                    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                    [invalidLabel]="'common.dateField.invalid' | t"
+                    [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                    [locale]="i18n.locale()"
+                    [value]="untilDate()"
+                    (valueChange)="onUntilPartsChange($event, untilTime())"
+                  />
+                  <generic-time-field
+                    [label]="'marketplace.offerForm.duration.untilTime' | t"
+                    [disabled]="durationDisabled()"
+                    [error]="untilTimeError()"
+                    [hourLabel]="'marketplace.professor.auctions.form.hourLabel' | t"
+                    [minuteLabel]="'marketplace.professor.auctions.form.minuteLabel' | t"
+                    [value]="untilTime()"
+                    (valueChange)="onUntilPartsChange(untilDate(), $event)"
+                  />
+                </div>
+                <p class="note">{{ 'marketplace.offerForm.duration.untilHint' | t }}</p>
+              </fieldset>
+            }
+          </div>
+          <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
+          <div class="duration-context">
+            @if (durationPreview(); as preview) {
+              <p class="duration-preview">
+                <generic-icon name="clock" [size]="16" />
+                <span>{{ preview }}</span>
+              </p>
+            }
+            <p class="cohort-context">
+              <generic-icon name="calendar" [size]="14" />
+              <span>{{ cohortDeadlineText() }}</span>
+            </p>
+          </div>
+        </div>
+        @if (showRestartQuestion()) {
+          <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
+          <generic-card class="restart-card" padding="sm">
+            <generic-radio-group
+              name="restartPublication"
+              [label]="'marketplace.offerForm.duration.restartQuestion' | t"
+              [options]="restartOptions()"
+              [value]="restartChoice()"
+              (valueChange)="restartChoice.set($event ?? 'keep')"
+            />
+          </generic-card>
+        }
+      </fieldset>
+    </ng-template>
+
+    <ng-template #activeField>
+      @if (!isExpired() && !aiCreditsCreate()) {
+        <div class="active-field tpi-full">
+          <div class="active-row">
+            <generic-switch
+              [label]="'marketplace.offerForm.activeLabel' | t"
+              [hint]="'marketplace.offerForm.activeHint' | t"
+              [checked]="active()"
+              (checkedChange)="active.set($event)"
+            />
+          </div>
+          @if (publicationExpiry(); as expiry) {
+            <p class="note">
+              {{ 'marketplace.offerForm.publishedUntil' | t: { date: expiry } }}
+            </p>
+          }
+          @if (serverErrors()['active']; as activeError) {
+            <p class="toggle-error" role="alert">{{ activeError }}</p>
+          }
+        </div>
+      }
+    </ng-template>
+
+    <ng-template #previewCard>
+      <app-offer-preview
+        [offer]="previewView()"
+        [namePending]="previewNamePending()"
+        [showStock]="previewShowsStock()"
+        [paused]="!active()"
+        [description]="customDescription().trim()"
+      >
+        @if (isEdit() && initialValue(); as offer) {
+          @if (offer.unitsSold > 0) {
+            <generic-callout
+              class="protected-stock"
+              tone="info"
+              [title]="'marketplace.offerForm.protectedStockTitle' | t"
+            >
+              <strong>
+                {{
+                  (offer.unitsSold === 1
+                    ? 'marketplace.offerForm.soldOne'
+                    : 'marketplace.offerForm.soldMany'
+                  ) | t: { n: offer.unitsSold }
+                }}.
+              </strong>
+              {{ 'marketplace.offerForm.protectedStockBody' | t }}
+            </generic-callout>
+          }
+        }
+      </app-offer-preview>
+    </ng-template>
   `,
   styleUrl: './offer-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -902,6 +983,11 @@ export class OfferFormComponent {
   readonly cohortEndDate = input<string | null>(null);
   readonly cohortName = input<string | null>(null);
   readonly mode = input<'create' | 'edit'>('create');
+  /**
+   * `steps` is the four-step wizard; `single` puts every section on one screen, for the side panel:
+   * the type first and, once one is chosen, information, price and mechanics below it.
+   */
+  readonly layout = input<'steps' | 'single'>('steps');
   readonly initialValue = input<CourseCatalogManageOffer | undefined>(undefined);
   /** Base templates to curate from; only used in create mode (US-945). */
   readonly templates = input<BaseTemplate[]>([]);
@@ -944,6 +1030,24 @@ export class OfferFormComponent {
     ),
   );
 
+  readonly single = computed(() => this.layout() === 'single');
+
+  /** The "Más opciones" section of the single layout is open (description, expiry, state). */
+  readonly advancedOpen = signal(false);
+  /** The "Así lo ven tus alumnos" section of the single layout is open. */
+  readonly previewOpen = signal(false);
+
+  /** The closed preview says whose card it is. */
+  readonly previewSummary = computed(() => this.customName().trim());
+
+  /** The sections on screen: the active step, or in the single layout all of them in order. */
+  readonly shownSteps = computed((): readonly StepId[] => {
+    if (!this.single()) return [this.activeStepId()];
+    // Editing cannot change the type; a new offer shows the rest once a type is picked.
+    if (this.isEdit()) return ['general', 'pricing', 'mechanics'];
+    return this.templateId() ? STEP_IDS : ['template'];
+  });
+
   readonly activeStepId = signal<StepId>('template');
   readonly activeStepIndex = computed(() => STEP_IDS.indexOf(this.activeStepId()));
   /** Furthest step the professor has been on; going back keeps what the preview already revealed. */
@@ -951,7 +1055,9 @@ export class OfferFormComponent {
     source: this.activeStepIndex,
     computation: (index, previous) => Math.max(index, previous?.value ?? 0),
   });
-  readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
+  readonly isLastStep = computed(
+    () => this.single() || this.activeStepIndex() === STEP_IDS.length - 1,
+  );
 
   /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
   readonly formSteps = computed<GenericStep[]>(() => {
@@ -977,7 +1083,7 @@ export class OfferFormComponent {
   readonly backLabel = computed(() => {
     this.i18n.lang();
     const index = this.activeStepIndex();
-    return index <= this.firstReachableIndex()
+    return this.single() || index <= this.firstReachableIndex()
       ? this.i18n.t('marketplace.offerForm.cancel')
       : this.i18n.t('marketplace.offerForm.backTo', {
           step: this.stepLabel(index - 1).toLowerCase(),
@@ -1168,8 +1274,24 @@ export class OfferFormComponent {
       ? toLocalInput(new Date(this.publicationReference().getTime() + total * 60000))
       : '';
   });
-  readonly untilDate = computed(() => this.publicationUntil().slice(0, 10));
-  readonly untilTime = computed(() => this.publicationUntil().slice(11, 16));
+  /** The picker's halves: a cleared half stays empty on screen while the expiry is dropped. */
+  readonly untilDate = linkedSignal(() => this.publicationUntil().slice(0, 10));
+  readonly untilTime = linkedSignal(() => this.publicationUntil().slice(11, 16));
+  /** The expiry was switched on but its date or time is empty or already past: nothing valid to save. */
+  readonly untilCleared = signal(false);
+  private readonly untilPast = signal(false);
+  readonly expiryOn = computed(() => this.publicationDuration() > 0 || this.untilCleared());
+  protected readonly untilDateError = computed(() =>
+    this.durationSubmitError() && this.untilCleared() && !this.untilDate()
+      ? this.i18n.t('marketplace.offerForm.duration.untilRequired')
+      : '',
+  );
+  protected readonly untilTimeError = computed(() => {
+    if (this.untilPast()) return this.i18n.t('marketplace.offerForm.duration.untilPast');
+    return this.durationSubmitError() && this.untilCleared() && !this.untilTime()
+      ? this.i18n.t('marketplace.offerForm.duration.untilRequired')
+      : '';
+  });
   readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
   /** Last minute the offer can be on sale: the cohort's cutoff is exclusive. */
   readonly untilMax = computed(() => {
@@ -1372,7 +1494,7 @@ export class OfferFormComponent {
 
   /** Preview: the price and the stock show once pricing was reached or their field was touched. */
   private readonly pricingRevealed = computed(
-    () => this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('pricing'),
+    () => this.isEdit() || this.single() || this.furthestStepIndex() >= STEP_IDS.indexOf('pricing'),
   );
   readonly previewShowsPrice = computed(
     () => this.pricingRevealed() || this.touchedFields().has('coinPrice'),
@@ -1386,7 +1508,13 @@ export class OfferFormComponent {
 
   /** Preview: the effect shows once mechanics was reached or one of its fields was touched. */
   readonly previewShowsEffect = computed(() => {
-    if (this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('mechanics')) return true;
+    if (
+      this.isEdit() ||
+      this.single() ||
+      this.furthestStepIndex() >= STEP_IDS.indexOf('mechanics')
+    ) {
+      return true;
+    }
     const touched = this.touchedFields();
     return STEP_FIELDS.mechanics.some(field => touched.has(field));
   });
@@ -1864,6 +1992,22 @@ export class OfferFormComponent {
       });
     });
 
+    // The single layout opens with the first type on offer already chosen, so the rest of the form
+    // is there from the start. It is the form's own starting point, not an edit: the form stays clean.
+    effect(() => {
+      if (!this.single() || this.isEdit() || this.templateId()) return;
+      const first = this.cards().find(card => !card.unavailableReason);
+      if (!first) return;
+      untracked(() => {
+        const template = this.templates().find(t => t.templateId === first.id);
+        if (!template) return;
+        this.templateId.set(template.templateId);
+        this.itemType.set(template.itemType);
+        this.applyDefaultConfiguration(template);
+        this.pristine.set(this.snapshot());
+      });
+    });
+
     // Edit mode opens on the information step: the type is already chosen and cannot change.
     effect(() => {
       const isEdit = this.isEdit();
@@ -1878,6 +2022,7 @@ export class OfferFormComponent {
     effect(() => {
       const errors = this.serverErrors();
       untracked(() => {
+        this.revealAdvanced(Object.keys(errors));
         const step = STEP_IDS.find(id => STEP_FIELDS[id].some(field => errors[field]));
         if (step) {
           this.activate(step);
@@ -1921,8 +2066,25 @@ export class OfferFormComponent {
     }
   }
 
+  /**
+   * One half of the expiry picker changed. An empty half, or a moment that is not at least a
+   * minute ahead, drops the expiry instead of keeping the previous one behind an empty field.
+   */
   onUntilPartsChange(date: string, time: string): void {
-    if (!date || !time) return;
+    this.untilDate.set(date);
+    this.untilTime.set(time);
+    const now = new Date();
+    const target = date && time ? new Date(`${date}T${time}`).getTime() : NaN;
+    const past = !Number.isNaN(target) && target < now.getTime() + 60000;
+    this.untilPast.set(past);
+    if (Number.isNaN(target) || past) {
+      this.clearUntil();
+      this.untilCleared.set(true);
+      this.untilDate.set(date);
+      this.untilTime.set(time);
+      return;
+    }
+    this.untilCleared.set(false);
     this.onUntilChange(`${date}T${time}`);
   }
 
@@ -2031,6 +2193,8 @@ export class OfferFormComponent {
 
   /** The checkbox gives the offer its own expiry, a week from now (or the cohort's limit), or drops it. */
   toggleExpiry(on: boolean): void {
+    this.untilCleared.set(false);
+    this.untilPast.set(false);
     if (!on) {
       this.clearUntil();
       return;
@@ -2281,20 +2445,32 @@ export class OfferFormComponent {
     this.activeStepId.set(step);
   }
 
+  private invalidSelector(): string {
+    return this.single() ? FOCUS_INVALID_SINGLE : FOCUS_INVALID;
+  }
+
   private focus(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
   }
 
+  /** Fields that live in "Más opciones" of the single layout: a problem there opens it. */
+  private revealAdvanced(fields: readonly string[]): void {
+    if (this.single() && fields.some(field => ADVANCED_FIELDS.includes(field))) {
+      this.advancedOpen.set(true);
+    }
+  }
+
   /** Lands on a step whose fields are invalid and makes the problem visible: messages and focus. */
   private reveal(step: StepId): void {
+    this.revealAdvanced(this.invalidFields(step));
     this.activate(step);
     this.invalidFields(step).forEach(field => this.touch(field));
     if (step === 'template') {
       this.stepMessage.set(this.i18n.t('marketplace.offerForm.noType'));
     }
-    this.focus(FOCUS_INVALID);
+    this.focus(this.invalidSelector());
   }
 
   /**
@@ -2318,7 +2494,7 @@ export class OfferFormComponent {
 
   onBack(): void {
     const index = this.activeStepIndex();
-    if (index <= this.firstReachableIndex()) {
+    if (this.single() || index <= this.firstReachableIndex()) {
       this.cancelled.emit();
       return;
     }
@@ -2332,19 +2508,24 @@ export class OfferFormComponent {
       return;
     }
     this.now.set(new Date());
-    if (this.remainingMinutes() < 1 || (!this.isExpired() && this.publicationDurationRawError())) {
+    if (
+      this.remainingMinutes() < 1 ||
+      (!this.isExpired() && this.publicationDurationRawError()) ||
+      this.untilCleared()
+    ) {
       this.durationSubmitError.set(true);
+      this.revealAdvanced(['publicationDurationMinutes']);
       this.activate('pricing');
       this.submitAttempted.set(true);
-      this.focus(FOCUS_INVALID);
+      this.focus(this.invalidSelector());
       return;
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
     // A refused keystroke left the field with a value the professor did not type: moving on
     // would carry that silent replacement into the offer, so say what was rejected first.
-    if (step === 'pricing' && this.coinPriceRejectionCause()) {
-      this.reveal(step);
+    if ((step === 'pricing' || this.single()) && this.coinPriceRejectionCause()) {
+      this.reveal(this.single() ? 'pricing' : step);
       return;
     }
     if (this.invalidFields(step).length) {

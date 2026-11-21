@@ -192,7 +192,7 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
       errors.duration = 'duration';
     }
     const base = wholeOf(value.base);
-    if (value.base.trim() !== '' && (base === null || base < 1 || base > MAX_AUCTION_AMOUNT)) {
+    if (value.base.trim() !== '' && (base === null || base < 0 || base > MAX_AUCTION_AMOUNT)) {
       errors.base = 'base';
     }
     if (value.mode === 'VISIBLE') {
@@ -249,7 +249,11 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
       ? { creditsQuantity: aiCreditsPackageOf(value.credits) ?? undefined }
       : value.itemType === 'SHIELD'
         ? {
-            charges: validWholeInRange(value.charges, 1, MAX_ITEM_CHARGES),
+            // An empty field is one charge, as before: drafts skip the full validation.
+            charges:
+              value.charges.trim() === ''
+                ? 1
+                : validWholeInRange(value.charges, 1, MAX_ITEM_CHARGES),
             ...scope,
           }
         : value.boostMode === 'TTL'
@@ -285,7 +289,8 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
 /** Body of `POST /auctions` and `POST /auctions/drafts` (`AuctionLaunchDto`). */
 export function toLaunchRequest(value: AuctionFormValue): AuctionLaunchRequest {
   const visible = value.mode === 'VISIBLE';
-  const base = validWholeInRange(value.base, 1, MAX_AUCTION_AMOUNT);
+  // 0 means "no base", as before; signs, decimals and other text are left out.
+  const base = validWholeInRange(value.base, 0, MAX_AUCTION_AMOUNT);
   const increment = validWholeInRange(value.increment, 1, MAX_AUCTION_AMOUNT);
   const finalPhase = validWholeInRange(value.finalPhase, 1, AUCTION_MAX_MINUTES - 1);
   const duration = durationOf(value);

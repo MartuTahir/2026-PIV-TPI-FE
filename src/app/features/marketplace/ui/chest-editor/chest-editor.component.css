@@ -87,3 +87,34 @@
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--tpi-border);
 }
+
+/* The single layout (side panel): no card, no stepper and no side preview. The sections stack on
+   one screen and the actions stay pinned at the bottom of the panel while the content scrolls. */
+.chest-single {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: calc(var(--editor-fill, 100dvh - 6rem) - 2.2rem);
+}
+
+.single-pane {
+  padding: var(--space-1) 0;
+}
+
+.single-sections {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.single-sections generic-disclosure {
+  display: block;
+}
+
+.single-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--tpi-border);
+  background: var(--bg-surface);
+}
