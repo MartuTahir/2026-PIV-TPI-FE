@@ -555,7 +555,11 @@
             </generic-button>
           </generic-callout>
         } @else {
-          <app-badge-stats [badges]="badges()" [stats]="stats.value() ?? []" />
+          <app-badge-stats
+            [badges]="badges()"
+            [stats]="stats.value() ?? []"
+            (openBadge)="openDetailById($event)"
+          />
         }
       </generic-disclosure>
       <app-help-hint

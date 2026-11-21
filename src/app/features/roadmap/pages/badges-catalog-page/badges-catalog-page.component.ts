@@ -1551,6 +1551,12 @@ export class BadgesCatalogPageComponent {
     if (badge && !onControl) this.openDetail(badge);
   }
 
+  /** Opens the detail of a badge named by its id, from the statistics. */
+  protected openDetailById(badgeId: string): void {
+    const badge = this.badges().find(b => b.badgeId === badgeId);
+    if (badge) this.openDetail(badge);
+  }
+
   protected openDetail(badge: BadgeCatalog): void {
     this.detailId.set(badge.badgeId);
     this.detailOpen.set(true);
