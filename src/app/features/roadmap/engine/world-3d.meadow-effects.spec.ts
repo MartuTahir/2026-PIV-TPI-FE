@@ -9,6 +9,7 @@ import { provideWorldAudioTesting } from './world-audio.testing';
 import { TabletopBuilder } from './tabletop-props';
 import { World3dService } from './world-3d.service';
 import { WorldTextures } from './world-3d.textures';
+import { buildOcean } from './ocean-3d';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
 
 const MEADOW_SKY = 0x87ceeb;
@@ -19,12 +20,14 @@ interface MeadowInternals {
   biome: string;
   currentTheme: EnvironmentTheme;
   effectsOn: boolean;
+  reducedMotion: boolean;
   isDestroyed: boolean;
   meadowGeneration: number;
   meadowSceneryGroup: THREE.Group | null;
   meadowCloudsGroup: THREE.Group | null;
   environmentGroup: THREE.Group | null;
   ocean: { mesh: THREE.Mesh } | null;
+  originalHexTerrain: { group: THREE.Group } | null;
   clouds: THREE.Object3D[];
   hemiLight: THREE.HemisphereLight | null;
   dirLight: THREE.DirectionalLight | null;
@@ -37,6 +40,8 @@ interface MeadowInternals {
   buildMeadowSurroundings(cx: number, cz: number, islandRadius: number): Promise<THREE.Group>;
   disposeGroup(group: THREE.Group | null): void;
   applyBiome(): void;
+  updateOcean(time: number): void;
+  syncOceanWaterTiles(): void;
 }
 
 describe('World3dService meadow immersive surroundings', () => {
@@ -92,6 +97,51 @@ describe('World3dService meadow immersive surroundings', () => {
     internals = world as unknown as MeadowInternals;
     internals.biome = 'meadow';
     internals.currentTheme = 'tabletop';
+  });
+
+  it.each(['meadow', 'japan', 'pirate'])(
+    'animates the water in %s while respecting FX and reduced motion',
+    biome => {
+      internals.biome = biome;
+      const ocean = buildOcean();
+      internals.ocean = ocean;
+      internals.effectsOn = true;
+      internals.reducedMotion = false;
+      const positions = ocean.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const before = positions.getY(0);
+      expect(typeof internals.updateOcean).toBe('function');
+      internals.updateOcean(2);
+      expect(positions.getY(0)).not.toBe(before);
+      const version = positions.version;
+      internals.effectsOn = false;
+      internals.updateOcean(3);
+      expect(positions.version).toBe(version);
+      internals.effectsOn = true;
+      internals.reducedMotion = true;
+      internals.updateOcean(4);
+      expect(positions.version).toBe(version);
+      ocean.mesh.geometry.dispose();
+      (ocean.mesh.material as THREE.Material).dispose();
+    },
+  );
+
+  it('shows a single water surface and restores the hex water when the ocean is hidden', () => {
+    const group = new THREE.Group();
+    const water = new THREE.Mesh();
+    const land = new THREE.Mesh();
+    water.userData['oceanWaterTile'] = true;
+    group.add(water, land);
+    internals.originalHexTerrain = { group };
+    const ocean = buildOcean();
+    internals.ocean = ocean;
+    internals.effectsOn = true;
+    internals.syncOceanWaterTiles();
+    expect(water.visible).toBe(false);
+    expect(land.visible).toBe(true);
+    internals.effectsOn = false;
+    internals.syncOceanWaterTiles();
+    expect(water.visible).toBe(true);
+    ocean.dispose();
   });
 
   describe('applyMeadowEffectsState & arcade theme isolation', () => {

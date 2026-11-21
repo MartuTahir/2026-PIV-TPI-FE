@@ -177,6 +177,7 @@ export async function buildHexTerrain(
         mesh.setColorAt(i, batch.colors[i]);
       });
       mesh.name = 'original-hex-tiles';
+      mesh.userData['oceanWaterTile'] = batch.water;
       mesh.receiveShadow = true;
       instanceMeshes.push(mesh);
       (batch.water ? group : surface).add(mesh);

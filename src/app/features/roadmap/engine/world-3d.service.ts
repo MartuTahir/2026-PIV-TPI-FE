@@ -70,6 +70,7 @@ import {
   WANDER_ARC_SWING,
   type Ocean,
 } from './ocean-3d';
+import { buildOceanShore } from './ocean-shore';
 import {
   buildDeadTree,
   buildFallenTrunk,
@@ -1756,6 +1757,7 @@ export class World3dService {
       else if (p.active) p.mesh.visible = true;
     }
     if (this.ocean) this.ocean.mesh.visible = on;
+    this.syncOceanWaterTiles();
     for (const c of this.campfires) this.applyCampfireFx(c);
     for (const z of this.zombieActors) this.applyZombieFx(z);
     this.applyMeadowEffectsState(on);
@@ -2751,6 +2753,7 @@ export class World3dService {
         },
       );
       this.cityTerrain = this.originalHexTerrain.group;
+      this.syncOceanWaterTiles();
       this.scene.add(this.cityTerrain);
     } else if (layout.city) {
       this.cityTerrain = buildCityTerrain(layout, this.sx, this.sz);
@@ -3470,10 +3473,15 @@ export class World3dService {
       const { cx, cz, span } = this.environmentFootprint(true).surface(
         Math.max(330, (this.camController?.camera.far ?? 300) + 30),
       );
-      const ocean = buildOcean(span, MEADOW_LAKE_PALETTE);
+      const ocean = buildOcean(
+        span,
+        MEADOW_LAKE_PALETTE,
+        buildOceanShore(this.layout, this.sx, this.sz),
+      );
       this.ocean = ocean;
       ocean.mesh.position.set(cx, OCEAN_Y, cz);
       this.scene.add(ocean.mesh);
+      this.syncOceanWaterTiles();
 
       const generation = ++this.meadowGeneration;
       this.buildMeadowSurroundings(cx, cz, islandRadius)
@@ -3508,6 +3516,7 @@ export class World3dService {
       }
     }
     this.applyBiome();
+    this.syncOceanWaterTiles();
   }
 
   /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
@@ -3517,7 +3526,11 @@ export class World3dService {
     const { cx, cz, span } = footprint.surface(
       Math.max(330, (this.camController?.camera.far ?? 300) + 30),
     );
-    const ocean = buildOcean(span, this.biome === 'japan' ? JAPAN_ATMOSPHERE.sea : undefined);
+    const ocean = buildOcean(
+      span,
+      this.biome === 'japan' ? JAPAN_ATMOSPHERE.sea : undefined,
+      buildOceanShore(this.layout, this.sx, this.sz),
+    );
     ocean.mesh.position.set(cx, OCEAN_Y, cz);
     if (this.biome === 'japan') {
       const geometry = ocean.mesh.geometry;
@@ -3541,6 +3554,7 @@ export class World3dService {
     }
     this.ocean = ocean;
     this.scene.add(ocean.mesh);
+    this.syncOceanWaterTiles();
     if (this.biome === 'japan') {
       this.buildJapanClouds(islandRadius);
     }
@@ -4785,14 +4799,7 @@ export class World3dService {
         if (this.biome === 'pirate') {
           this.updatePirateSeas(t, dt, char.position);
         }
-        if (
-          (this.biome === 'pirate' || this.biome === 'japan') &&
-          this.ocean &&
-          this.effectsOn &&
-          !this.reducedMotion
-        ) {
-          this.ocean.update(t);
-        }
+        this.updateOcean(t);
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
         // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
         // the whole scenery is shown but stays still, and there is no dust.
@@ -7220,12 +7227,21 @@ export class World3dService {
     }
   }
 
-  /** Removes the pirate ocean; geometry and material are owned here. */
+  /** Every maritime biome shares the same clock, including the meadow lake. */
+  private updateOcean(time: number): void {
+    if (this.effectsOn && !this.reducedMotion) this.ocean?.update(time);
+  }
+
+  private syncOceanWaterTiles(): void {
+    for (const child of this.originalHexTerrain?.group.children ?? []) {
+      if (child.userData['oceanWaterTile']) child.visible = !(this.ocean && this.effectsOn);
+    }
+  }
+
+  /** Releases all ocean resources, including its shoreline distance texture. */
   private stopOcean(): void {
     if (!this.ocean) return;
-    this.scene.remove(this.ocean.mesh);
-    this.ocean.mesh.geometry.dispose();
-    (this.ocean.mesh.material as THREE.Material).dispose();
+    this.ocean.dispose();
     this.ocean = null;
   }
 
