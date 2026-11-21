@@ -500,7 +500,6 @@ describe('EvidenceEventDetailComponent', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
     expect(turnShown()).toBe(true);
-    expect(turnShown()).toBe(false);
     expect(text()).toContain('Datos del pedido');
 
     render('ready', { message: 'hola' }, null, { type: 'AI_REQUEST' });
@@ -508,6 +507,17 @@ describe('EvidenceEventDetailComponent', () => {
 
     render('ready', { turnId: 't-1', continuation: true }, null, { type: 'AI_REQUEST' });
     expect(turnShown()).toBe(false);
+  });
+
+  it('shows only what a request carries when it is listed on its own, not as the row of its turn', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.componentRef.setInput('showTurn', false);
+    render('ready', { message: 'agregá una búsqueda binaria', turnId: 't-1' }, null, {
+      type: 'AI_REQUEST',
+    });
+
+    expect(turnShown()).toBe(false);
+    expect(text()).toContain('agregá una búsqueda binaria');
   });
 
   it('does not repeat the conversation on every other event of the turn', () => {

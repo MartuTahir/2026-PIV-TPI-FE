@@ -653,6 +653,7 @@ interface DetailStep {
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
+                    [showTurn]="grouped()"
                     [audit]="detailAudit()"
                     [flags]="flags()"
                     (closed)="closeDetail()"
@@ -1499,7 +1500,7 @@ export class EvidenceTimelineComponent {
    * group.
    */
   readonly groupActions = signal(true);
-  private readonly grouped = computed(
+  protected readonly grouped = computed(
     () => this.groupActions() && this.subfilter().length === 0 && !this.normalizedQuery(),
   );
 

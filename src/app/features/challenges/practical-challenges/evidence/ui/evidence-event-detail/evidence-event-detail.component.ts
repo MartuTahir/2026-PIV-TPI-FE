@@ -1272,6 +1272,11 @@ export class EvidenceEventDetailComponent {
 
   /** The payload read, or undefined while it is loading or failed. */
   readonly payload = input<unknown>(undefined);
+  /**
+   * Whether the request shows the conversation of its turn: true for the row of a turn. A request listed on
+   * its own (a filter of the tutor narrowed to its requests) shows only what it carries.
+   */
+  readonly showTurn = input(true);
 
   /** The columns of the table of console messages, with their translated headers. */
   protected readonly logColumns = computed<GenericTableColumn[]>(() => {
@@ -1317,7 +1322,7 @@ export class EvidenceEventDetailComponent {
    * other event of the turn is part of that same conversation, so offering it again on each one repeats it.
    */
   protected readonly turnId = computed(() => {
-    if (this.item().type !== 'AI_REQUEST') return undefined;
+    if (!this.showTurn() || this.item().type !== 'AI_REQUEST') return undefined;
     const d = this.detail();
     // A continuation is a further step of the turn, not the question that opened it.
     if ('continuation' in d && d.continuation) return undefined;
