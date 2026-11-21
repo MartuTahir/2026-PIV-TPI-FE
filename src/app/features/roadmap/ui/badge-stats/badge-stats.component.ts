@@ -15,8 +15,6 @@ import type { BadgeCatalog, BadgeStat } from '../../data-access/badges/badges.mo
 
 /** A badge earned by at least this share of the students counts as doing well. */
 const GOOD_SHARE = 0.5;
-/** How many badges «to review» are listed; the rest stay in the full list. */
-const REVIEW_LIMIT = 5;
 
 /**
  * Statistics of the badges of a course, for the teacher. It answers two questions: how the course
@@ -99,12 +97,10 @@ export class BadgeStatsComponent {
   protected readonly few = computed(() => this.active().length - this.good() - this.none());
 
   /** The badges nobody has earned first, then the ones few earn, the least earned first. */
-  private readonly toReview = computed(() => {
+  protected readonly review = computed(() => {
     const lang = this.i18n.lang();
     return this.active()
       .filter(r => r.earned === 0 || r.earned < r.total * GOOD_SHARE)
       .sort((x, y) => x.earned - y.earned || x.name.localeCompare(y.name, lang));
   });
-  protected readonly reviewTotal = computed(() => this.toReview().length);
-  protected readonly review = computed(() => this.toReview().slice(0, REVIEW_LIMIT));
 }

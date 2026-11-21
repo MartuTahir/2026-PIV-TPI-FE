@@ -40,7 +40,7 @@
   @if (review().length > 0) {
     <section class="review" aria-labelledby="stats-review-title">
       <generic-subtitle id="stats-review-title">
-        {{ 'badges.stats.reviewTitle' | t: { n: reviewTotal() } }}
+        {{ 'badges.stats.reviewTitle' | t: { n: review().length } }}
       </generic-subtitle>
       <ul class="review-list">
         @for (item of review(); track item.badgeId) {

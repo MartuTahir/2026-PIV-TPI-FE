@@ -102,16 +102,15 @@ describe('BadgeStatsComponent', () => {
     expect(rows.find(r => r.includes('Apagada'))).toContain('Oculta');
   });
 
-  it('lists only a few badges to review, with the total in the title', () => {
+  it('lists every badge to review, and the number in the title is the number listed', () => {
     const many = Array.from({ length: 8 }, (_, i) => badge(`n${i}`, `Nadie ${i}`));
     const { el } = render(
       many,
       many.map(b => ({ badgeId: b.badgeId, earned: 0, totalStudents: 10 })),
     );
 
-    expect(el.querySelectorAll('.review-item')).toHaveLength(5);
+    expect(el.querySelectorAll('.review-item')).toHaveLength(8);
     expect(el.querySelector('#stats-review-title')?.textContent).toContain('Para revisar · 8');
-    expect(el.querySelector('.review-list + generic-text')).toBeNull();
   });
 
   it('says every badge is being earned when none needs review', () => {
