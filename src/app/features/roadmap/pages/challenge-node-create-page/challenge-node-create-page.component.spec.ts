@@ -418,7 +418,10 @@ async function createPage(
         useValue: {
           createChallenge,
           updateChallengeStatus: publishChallenge,
-          baselineWaitFor: waitingBaseline,
+          baselinesWaiting: computed(() => {
+            const id = waitingBaseline();
+            return new Set<string>(id ? [id] : []);
+          }),
           getChallenge,
           getChallengeVersions,
           getChallengeResource: (id?: () => string | undefined): unknown => ({

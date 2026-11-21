@@ -98,11 +98,16 @@ describe('challengePublicationErrorKey for a refused freeze', () => {
     ).toBe('teacherCatalog.publication.statementEmpty');
   });
 
-  it.each<['INVALID' | 'FAILED', string]>([
-    ['INVALID', 'teacherCatalog.publication.baselineInvalid'],
-    ['FAILED', 'teacherCatalog.publication.baselineFailed'],
-  ])('tells a baseline that ended %s with its own text', (status, key) => {
-    expect(challengePublicationErrorKey(new PublicationBaselineUnusableError(status))).toBe(key);
+  // Review of PR 2952: INVALID means opposite things per modality, so each one has its own text.
+  it.each<['INVALID' | 'FAILED', 'BUG_FIXING' | 'REFACTORING', string]>([
+    ['INVALID', 'BUG_FIXING', 'teacherCatalog.publication.baselineInvalid'],
+    ['INVALID', 'REFACTORING', 'teacherCatalog.publication.refactoringBaselineInvalid'],
+    ['FAILED', 'BUG_FIXING', 'teacherCatalog.publication.baselineFailed'],
+    ['FAILED', 'REFACTORING', 'teacherCatalog.publication.baselineFailed'],
+  ])('tells a baseline that ended %s in %s with its own text', (status, modality, key) => {
+    expect(
+      challengePublicationErrorKey(new PublicationBaselineUnusableError(status, modality)),
+    ).toBe(key);
   });
 
   it.each<[string, string]>([

@@ -194,7 +194,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
           const read = httpTesting.expectOne(BASELINE);
           expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
           read.flush({ status: 'PENDING' });
-          expect(service.baselineWaitFor()).toBe('c1');
+          expect(service.baselinesWaiting().has('c1')).toBe(true);
           httpTesting.expectNone(STATUS);
 
           vi.advanceTimersByTime(4000);
@@ -205,7 +205,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
 
           httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
           expect(published).toBe(true);
-          expect(service.baselineWaitFor()).toBeNull();
+          expect(service.baselinesWaiting().size).toBe(0);
         } finally {
           vi.useRealTimers();
         }
@@ -221,12 +221,65 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         // Not a bug-fixing challenge: its refactoring baseline is read instead.
         httpTesting
           .expectOne(BASELINE)
-          .flush({ code: 'NOT_BUG_FIXING' }, { status: 409, statusText: 'Conflict' });
+          .flush(
+            { code: 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE', status: 409 },
+            { status: 409, statusText: 'Conflict' },
+          );
         httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'INVALID' });
 
         httpTesting.expectNone(STATUS);
         expect(failure).toBeInstanceOf(PublicationBaselineUnusableError);
-        expect(service.baselineWaitFor()).toBeNull();
+        expect((failure as PublicationBaselineUnusableError).modality).toBe('REFACTORING');
+        expect(service.baselinesWaiting().size).toBe(0);
+      });
+
+      // Review of PR 2952: only "not bug fixing" switches to the refactoring baseline, and only once per wait.
+      it('remembers the refactoring modality for the next polls', () => {
+        vi.useFakeTimers();
+        try {
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe();
+
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting
+            .expectOne(BASELINE)
+            .flush(
+              { code: 'PRACTICAL_NOT_BUG_FIXING_CHALLENGE', status: 409 },
+              { status: 409, statusText: 'Conflict' },
+            );
+          httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'PENDING' });
+
+          vi.advanceTimersByTime(4000);
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting.expectNone(BASELINE);
+          httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'PENDING' });
+
+          vi.advanceTimersByTime(4000);
+          httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED' });
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('does not read the refactoring baseline when the bug-fixing read is refused for another reason', () => {
+        vi.useFakeTimers();
+        try {
+          let published = false;
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+          refuse(httpTesting.expectOne(FREEZE));
+          httpTesting.expectOne(BASELINE).flush({}, { status: 403, statusText: 'Forbidden' });
+          httpTesting.expectNone(REFACTORING_BASELINE);
+          // The baseline could not be told: the wait goes on.
+          expect(service.baselinesWaiting().has('c1')).toBe(true);
+
+          vi.advanceTimersByTime(4000);
+          httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED' });
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+          expect(published).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
       });
 
       it('does not wait when the caller handles a not-ready baseline itself (course import)', () => {

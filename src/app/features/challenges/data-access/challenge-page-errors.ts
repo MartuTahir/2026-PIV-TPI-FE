@@ -75,11 +75,13 @@ const FREEZE_DIAGNOSTIC_KEYS: readonly (readonly [string, string])[] = [
 
 /** Publication refusals name the missing content only when the response confirms that cause. */
 export function challengePublicationErrorKey(error: unknown): string {
-  // The baseline the publication waited for ended in a state only a change of the content fixes.
+  // The baseline the publication waited for ended in a state only a change of the content fixes. INVALID means
+  // opposite things per modality: no private test detects the bug, or the starter fails its regression tests.
   if (error instanceof PublicationBaselineUnusableError) {
-    return error.baselineStatus === 'INVALID'
-      ? 'teacherCatalog.publication.baselineInvalid'
-      : 'teacherCatalog.publication.baselineFailed';
+    if (error.baselineStatus === 'FAILED') return 'teacherCatalog.publication.baselineFailed';
+    return error.modality === 'REFACTORING'
+      ? 'teacherCatalog.publication.refactoringBaselineInvalid'
+      : 'teacherCatalog.publication.baselineInvalid';
   }
   if (error instanceof PublicationFreezeRejectedError) {
     // Each key tells the teacher what to do next: only the generic one asks to save again, because saving

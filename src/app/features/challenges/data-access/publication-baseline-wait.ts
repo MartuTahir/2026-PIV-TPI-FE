@@ -1,4 +1,14 @@
-import { Observable, catchError, defer, finalize, of, switchMap, throwError, timer } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  finalize,
+  of,
+  switchMap,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 
 import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
 
@@ -8,10 +18,26 @@ export const BASELINE_NOT_READY = 'BASELINE_NOT_READY';
 /** State of the last baseline run of a bug-fixing or refactoring challenge, as the practical service reports it. */
 export type PublicationBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
 
-/** The baseline ended in a state that waiting cannot fix: the content must change before it can be published. */
+/** Which baseline a challenge has: the run against the original code differs in meaning between both. */
+export type PublicationBaselineModality = 'BUG_FIXING' | 'REFACTORING';
+
+/** One read of the baseline: its modality and the state of its last run. */
+export interface PublicationBaselineReading {
+  readonly modality: PublicationBaselineModality;
+  readonly status: PublicationBaselineStatus;
+}
+
+/**
+ * The baseline ended in a state that waiting cannot fix: the content must change before it can be published. The
+ * modality is kept because an `INVALID` run means opposite things: in bug fixing no private test detects the bug,
+ * in refactoring the starter does not pass its regression tests.
+ */
 export class PublicationBaselineUnusableError extends Error {
-  constructor(readonly baselineStatus: 'INVALID' | 'FAILED') {
-    super(`The baseline of the content ended ${baselineStatus}`);
+  constructor(
+    readonly baselineStatus: 'INVALID' | 'FAILED',
+    readonly modality: PublicationBaselineModality,
+  ) {
+    super(`The ${modality} baseline of the content ended ${baselineStatus}`);
     this.name = 'PublicationBaselineUnusableError';
   }
 }
@@ -20,7 +46,7 @@ export class PublicationBaselineUnusableError extends Error {
 export interface BaselineWaitOptions {
   /** Pause between two freeze attempts, in milliseconds. */
   readonly pollMs: number;
-  /** Time after which the last refusal is told, in milliseconds. */
+  /** Time after which the last refusal is told, in milliseconds; it also bounds every request of the wait. */
   readonly timeoutMs: number;
   /** Clock, replaceable in tests. */
   readonly now?: () => number;
@@ -49,37 +75,51 @@ export function waitsForBaseline(error: unknown): boolean {
  * the refusal only asks to wait, the baseline is read: a run that ended `INVALID` or `FAILED` stops the wait with
  * {@link PublicationBaselineUnusableError}; otherwise the freeze is asked again after `pollMs`, until `timeoutMs`,
  * when the last refusal is told. A baseline that cannot be read never stops the wait on its own.
+ *
+ * The limit is a guarantee: every request made during the wait is cut when the time is up, so a hung request
+ * cannot keep the publication waiting. A cut freeze tells the last refusal, or the timeout when there was none.
  * @param freeze one freeze request
- * @param readBaseline the state of the last baseline run, or null when it cannot be told
+ * @param readBaseline the last baseline run, or null when it cannot be told
  * @param options pause, limit and clock
  * @param onWaiting told true when the wait starts and false when it ends, however it ends
  * @returns completes when the publication is frozen; fails with the reason otherwise
  */
 export function freezeWhenBaselineReady(
   freeze: () => Observable<void>,
-  readBaseline: () => Observable<PublicationBaselineStatus | null>,
+  readBaseline: () => Observable<PublicationBaselineReading | null>,
   options: BaselineWaitOptions,
   onWaiting: (waiting: boolean) => void = () => undefined,
 ): Observable<void> {
   const now = options.now ?? Date.now;
   return defer(() => {
     const deadline = now() + options.timeoutMs;
+    const remaining = (): number => Math.max(deadline - now(), 1);
     let waiting = false;
+    let lastRefusal: unknown = null;
     const attempt = (): Observable<void> =>
       defer(freeze).pipe(
+        timeout({
+          first: remaining(),
+          with: () =>
+            throwError(() => lastRefusal ?? new Error('The publication freeze timed out')),
+        }),
         catchError((error: unknown) => {
           if (!waitsForBaseline(error) || now() >= deadline) return throwError(() => error);
+          lastRefusal = error;
           if (!waiting) {
             waiting = true;
             onWaiting(true);
           }
           return readBaseline().pipe(
+            // A read never takes longer than one poll, so a hung one does not hold the next freeze back.
+            timeout({ first: Math.min(remaining(), options.pollMs), with: () => of(null) }),
             catchError(() => of(null)),
-            switchMap(status =>
-              status === 'INVALID' || status === 'FAILED'
-                ? throwError(() => new PublicationBaselineUnusableError(status))
-                : timer(options.pollMs).pipe(switchMap(attempt)),
-            ),
+            switchMap(reading => {
+              const status = reading?.status;
+              return reading && (status === 'INVALID' || status === 'FAILED')
+                ? throwError(() => new PublicationBaselineUnusableError(status, reading.modality))
+                : timer(options.pollMs).pipe(switchMap(attempt));
+            }),
           );
         }),
       );
