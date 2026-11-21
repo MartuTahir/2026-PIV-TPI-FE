@@ -1519,7 +1519,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['NONE', 'STANDARD', 'RECOVERY'] as const).map(value => ({
+    const values: readonly LivesMode[] = this.recoveryAllowed()
+      ? ['NONE', 'STANDARD', 'RECOVERY']
+      : ['NONE', 'STANDARD'];
+    return values.map(value => ({
       value,
       label: this.i18n.t(`challengeNodeCreate.rulesStep.lives.${value}`),
     }));

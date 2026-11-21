@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "Não foi possível confirmar se o curso foi criado. Tente de novo para continuar sem duplicá-lo.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "O documento salvo desta importação não foi encontrado, então ela não pode ser retomada. Crie o curso novamente a partir do arquivo JSON.",
       "COURSE_IMPORT_UNEXPECTED": "Aconteceu algo inesperado ao importar. Tente de novo; se voltar a acontecer, avise a equipe.",
+      "node.recovery-system-managed": "A plataforma cria os desafios de recuperação de vida automaticamente. Remova este desafio do JSON; não é possível criar ou converter manualmente um nó de recuperação.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "Não foi possível registrar o andamento de uma etapa. Tente de novo para continuar dali.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Esta etapa já foi enviada com outros dados. Verifique o elemento no curso antes de tentar de novo.",
       "COURSE_IMPORT_STEP_FAILED": "A etapa não pôde ser concluída. Verifique os dados do documento e tente de novo.",

@@ -852,6 +852,7 @@
       "COURSE_IMPORT_CREATE_INTERRUPTED": "We could not confirm whether the course was created. Retry to continue without duplicating it.",
       "COURSE_IMPORT_DOCUMENT_MISSING": "The stored document of this import was not found, so it cannot be resumed. Create the course again from the JSON file.",
       "COURSE_IMPORT_UNEXPECTED": "Something unexpected happened while importing. Retry; if it happens again, tell the team.",
+      "node.recovery-system-managed": "The platform creates life recovery challenges automatically. Remove this challenge from the JSON; a recovery node cannot be created or converted manually.",
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",

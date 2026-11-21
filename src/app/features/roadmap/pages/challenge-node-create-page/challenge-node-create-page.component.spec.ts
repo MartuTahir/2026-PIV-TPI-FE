@@ -2848,6 +2848,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('does not offer recovery on a new node: the roadmap creates recovery nodes itself', () => {
     expect(page.livesModeOptions().map(option => option.value)).toEqual(['NONE', 'STANDARD']);
+    expect(page.rulesLivesOptions().map(option => option.value)).toEqual(['NONE', 'STANDARD']);
 
     // Roadmap would refuse it (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED), so the choice is ignored.
     page.setLivesMode('RECOVERY');
@@ -2863,6 +2864,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
       'RECOVERY',
     ]);
     expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.rulesLivesOptions().map(option => option.value)).toEqual([
+      'NONE',
+      'STANDARD',
+      'RECOVERY',
+    ]);
   });
 
   it('reviews the lives with the option chosen, with no amount', () => {
