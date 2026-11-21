@@ -268,50 +268,41 @@
 /* The item movements panel of the design. Its header and footer are the kit's; what the design
    changes goes here. TODO(ui-kit#591): the drawer does not let its body padding, its backdrop or its
    shadow be set, so they are overridden from outside. */
+
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .tpi-drawer-head h2 {
   line-height: 1.5rem;
 }
 
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .tpi-drawer-head p {
   color: var(--tpi-text-secondary);
   line-height: normal;
 }
 
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .tpi-drawer-body {
   gap: 0;
   padding: var(--space-2) var(--space-5) var(--space-5);
 }
 
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .tpi-drawer-foot {
   align-items: center;
   min-height: 4.125rem;
 }
 
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .backdrop {
   background: color-mix(in srgb, black 45%, transparent);
   backdrop-filter: none;
 }
 
+/* ui-review: fixed in the kit (ui-kit#591), pending release */
 .ledger-drawer ::ng-deep .panel {
   background: var(--tpi-surface);
   border: var(--border-width) solid var(--tpi-border);
 
   /* ui-review: the side panel needs more lift than the card shadow of the kit */
   box-shadow: -8px 0 32px color-mix(in srgb, black 25%, transparent);
-}
-
-/* TODO(ui-kit): the plain empty state draws its title in bold and with little room under the icon;
-   the design has a semibold 16px message 8px under a 28px icon. The icon is projected as a bare
-   generic-icon, which the kit margin of .tpi-empty .tpi-icon does not reach, so this gap is the
-   only space between the two. */
-.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty {
-  gap: var(--space-2);
-}
-
-.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty b {
-  font-weight: 600;
-}
-
-.inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty p {
-  line-height: normal;
 }

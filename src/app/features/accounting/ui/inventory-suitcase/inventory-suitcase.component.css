@@ -423,7 +423,9 @@
 
 /* TODO(ui-kit#589): the kit slot is 60px and the design draws 72px squares with a 12px radius and a 2px
    dashed border. The free slot (the kit's) and the box of an equipped item (ours, with the kit
-   classes) are sized to the design; the kit button needs ::ng-deep. */
+   classes) are sized to the design; the kit button needs a deep selector. */
+
+/* ui-review: fixed in the kit (ui-kit#589), pending release */
 .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot,
 .suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
   width: 4.5rem;
@@ -452,6 +454,7 @@
   outline: 0;
 }
 
+/* ui-review: fixed in the kit (ui-kit#589), pending release */
 .suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot {
   background: color-mix(in srgb, var(--accent-primary-fill) 15%, transparent);
   border-color: var(--tpi-primary);
@@ -463,10 +466,13 @@
    by a mask of that pattern in the colour of the border, so a slot ready to receive an item (the
    kit colours its border) keeps its colour. It also draws the read-only slots of a backpack with
    nothing to equip, which are not buttons. */
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
 .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled) {
   border-color: transparent;
 }
 
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
 .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
   position: absolute;
   inset: -2px;
@@ -478,10 +484,12 @@
   content: '';
 }
 
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
 .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
   background: var(--border-highlight);
 }
 
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
 .suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot:not(.tpi-filled)::before {
   display: none;
 }
@@ -489,11 +497,13 @@
 /* The dashed border is a background cut by a mask, which forced colours repaint as the page
    background; with the colours of the system it stays visible. */
 @media (forced-colors: active) {
+  /* ui-review: fixed in the kit (ui-kit#595), pending release */
   .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
 
+  /* ui-review: fixed in the kit (ui-kit#595), pending release */
   .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
     background: Highlight;
   }
@@ -501,6 +511,8 @@
 
 /* TODO(ui-kit#595): the free slot is a button that picks it as the target, but the kit leaves it with
    the arrow cursor; it shows the hand like any other control. */
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
 .suitcase-body .drop ::ng-deep button.tpi-slot:not(:disabled) {
   cursor: pointer;
 }

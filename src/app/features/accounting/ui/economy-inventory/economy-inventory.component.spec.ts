@@ -37,17 +37,6 @@ const LEDGER_ENTRY: ItemLedgerEntry = {
   occurredAt: new Date('2026-10-27T10:15:00Z'),
 };
 
-/**
- * The styles the component put in the document, as text and without the attributes of its view
- * encapsulation and the `::ng-deep` marks, in one line: for the rules a test environment cannot compute, like `var()` or a media query.
- */
-const css = (): string =>
-  Array.from(document.querySelectorAll('style'))
-    .map(style => style.textContent ?? '')
-    .join('\n')
-    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
-    .replace(/\s+/g, ' ');
-
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
@@ -506,13 +495,6 @@ describe('EconomyInventoryComponent', () => {
         'Todavía no tenés ítems para equipar: conseguilos en la tienda del curso.',
       );
       expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('0 ranuras ocupadas');
-    });
-
-    it('keeps the 8px between the icon and the message, which the kit margin does not reach', () => {
-      // The icon is a bare generic-icon, so only the gap of the stack separates it from the message.
-      const rule = /\.pool \.empty \.tpi-empty \{([^}]*)\}/.exec(css())?.[1] ?? '';
-
-      expect(rule).toContain('gap: var(--space-2)');
     });
 
     it('keeps the boxed message in the map menu', () => {

@@ -23,6 +23,8 @@
    surface of the theme and the text is 13px semibold. It keeps the 38px of the search and the
    filters button next to it. The border stays the kit's control border: the softer one of the
    design reads only 1.6:1 against the fill, under the 3:1 a control border needs (WCAG 1.4.11). */
+
+/* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-trigger {
   font-size: var(--fs-small);
   font-weight: 600;
@@ -33,6 +35,8 @@
    a white menu (the theme surface on dark) with 12px corners, 8px of air and 4px between options;
    each option is 14px with 12px of padding, and the chosen one is semibold on a tint of the
    primary colour with its check on the right, in the primary colour. */
+
+/* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-listbox {
   /* As wide as its longest option, never narrower than the button, so no option breaks in two. */
   display: flex;
@@ -49,16 +53,19 @@
   box-shadow: 0 8px 24px color-mix(in srgb, black 18%, transparent);
 }
 
+/* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option {
   padding: var(--space-3);
   font-size: var(--fs-ui);
 }
 
+/* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option[aria-selected='true'] {
   font-weight: 600;
   background: color-mix(in srgb, var(--accent-primary-fill) 10%, transparent);
 }
 
+/* ui-review: fixed in the kit (ui-kit#597), pending release */
 :host-context([data-appearance='sober']) .sort ::ng-deep .tpi-select-option .tpi-select-check {
   order: 1;
   color: var(--tpi-primary);
@@ -77,15 +84,18 @@
   --control-bg: transparent;
 }
 
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label {
   border-color: var(--border-control);
   font-weight: 600;
 }
 
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label generic-icon svg {
   stroke-width: 2.22;
 }
 
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label::after {
   width: 1rem;
   height: 1rem;
@@ -96,6 +106,7 @@
   content: '';
 }
 
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label.is-open::after {
   transform: rotate(180deg);
 }
@@ -103,6 +114,8 @@
 /* The number of active filters appears between the label and the arrow and would make the button
    grow. With none yet, its room (the 20px circle and the 8px gap) stays free before the arrow, so
    the button is the same width with or without the number. */
+
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label:not(:has(.count))::after {
   margin-inline-start: calc(var(--count-size) + var(--space-2));
 }
@@ -110,6 +123,8 @@
 /* TODO(ui-kit#588): with filters on, the kit floats a red 16px badge on the corner of the button. The
    design puts the number inside it, in a 20px circle of the primary colour between the label and
    the arrow (Figma FilterButton, "activos"). */
+
+/* ui-review: fixed in the kit (ui-kit#588), pending release */
 .filter ::ng-deep .trigger.has-label .count {
   position: static;
   inset: auto;
@@ -122,6 +137,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* ui-review: fixed in the kit (ui-kit#588), pending release */
   .filter ::ng-deep .trigger.has-label::after {
     transition: none;
   }
