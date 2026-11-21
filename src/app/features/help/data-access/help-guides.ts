@@ -1,3 +1,5 @@
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
 import { Capability } from '../../../core/services/permissions.service';
 import { foldText } from '../../../core/utils/fold-text';
 
@@ -24,9 +26,18 @@ export interface HelpScreen {
   areas: number;
 }
 
+/** Tint of a guide in the list and the cards: the tones of the kit's `-bg` tokens. */
+export type HelpTone = 'info' | 'success' | 'warning' | 'danger';
+
 export interface HelpGuide {
   id: string;
   category: HelpCategory;
+  /** Own tint; the category's when it does not say. */
+  tone?: HelpTone;
+  /** Own icon for the badge and the panel without art; the category's when it does not say. */
+  icon?: GenericIconName;
+  /** File under `assets/help/schemes/` with the illustration of the guide; none shows the icon. */
+  scheme?: string;
   capabilities: readonly Capability[];
   /** Example view under the instructions, for the guides that have one. */
   preview?: 'course' | 'invitation' | 'grades' | 'challenge' | 'user' | 'role' | 'report';
@@ -76,24 +87,38 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
     category: 'community',
     capabilities: ['readCourseContent'],
     steps: 5,
+    tone: 'info',
+    icon: 'search',
+    scheme: 'community-search-feed.svg',
   },
   {
     id: 'community-ask-question',
     category: 'community',
     capabilities: ['readCourseContent'],
     steps: 5,
+    tone: 'success',
+    // ponytail: the mock draws Lucide "message-circle", which the kit lacks; "chat" is the nearest.
+    icon: 'chat',
+    scheme: 'community-ask-question.svg',
   },
   {
     id: 'community-interact-thread',
     category: 'community',
     capabilities: ['readCourseContent'],
     steps: 4,
+    tone: 'warning',
+    icon: 'users',
+    scheme: 'community-interact-thread.svg',
   },
   {
     id: 'community-report-content',
     category: 'community',
     capabilities: ['readCourseContent'],
     steps: 4,
+    tone: 'danger',
+    // ponytail: the mock draws Lucide "triangle-alert", which the kit lacks; "alert" is the nearest.
+    icon: 'alert',
+    scheme: 'community-report-content.svg',
   },
   {
     id: 'invite-user',
@@ -267,6 +292,31 @@ export function availableHelpGuides(
     }
     return guide.capabilities.every(can);
   });
+}
+
+/** Tint and icon a guide takes from its category when it sets none of its own. */
+const CATEGORY_LOOK: Readonly<Record<HelpCategory, { tone: HelpTone; icon: GenericIconName }>> = {
+  courses: { tone: 'info', icon: 'book' },
+  students: { tone: 'success', icon: 'users' },
+  challenges: { tone: 'warning', icon: 'trophy' },
+  community: { tone: 'info', icon: 'chat' },
+  users: { tone: 'success', icon: 'user' },
+  roles: { tone: 'warning', icon: 'key' },
+  monitoring: { tone: 'info', icon: 'trending-up' },
+  reports: { tone: 'info', icon: 'survey' },
+  settings: { tone: 'warning', icon: 'sliders' },
+  ai: { tone: 'info', icon: 'bot' },
+  'ai-usage': { tone: 'success', icon: 'calculator' },
+};
+
+/** Tint of a guide: its own, or the one of its category. */
+export function guideTone(guide: HelpGuide): HelpTone {
+  return guide.tone ?? CATEGORY_LOOK[guide.category].tone;
+}
+
+/** Icon of a guide: its own, or the one of its category. */
+export function guideIcon(guide: HelpGuide): GenericIconName {
+  return guide.icon ?? CATEGORY_LOOK[guide.category].icon;
 }
 
 /** Indexes of the numbered steps of a guide, from 0. */

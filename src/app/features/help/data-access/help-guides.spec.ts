@@ -12,7 +12,9 @@ import {
   HelpGuide,
   availableHelpGuides,
   guideAreas,
+  guideIcon,
   guideSteps,
+  guideTone,
   normalizeHelpSearch,
 } from './help-guides';
 
@@ -159,6 +161,33 @@ describe('help guide availability', () => {
     expect(guideAreas(byId('invite-user'))).toEqual([]);
     expect(guideSteps(byId('alerts'))).toEqual([0, 1, 2, 3]);
     expect(guideAreas(byId('backoffice-home'))).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('gives every guide a tone and an icon, from its category unless it sets its own', () => {
+    for (const guide of HELP_GUIDES) {
+      expect(['info', 'success', 'warning', 'danger'], guide.id).toContain(guideTone(guide));
+      expect(guideIcon(guide), guide.id).toBeTruthy();
+    }
+    const byId = (id: string): HelpGuide => HELP_GUIDES.find(guide => guide.id === id)!;
+    // No own tone or icon: the category decides.
+    expect(guideTone(byId('review-grades'))).toBe(guideTone(byId('explore-course')));
+    expect(guideIcon(byId('review-grades'))).toBe(guideIcon(byId('explore-course')));
+    // An own tone wins over the category.
+    expect(guideTone(byId('community-report-content'))).toBe('danger');
+  });
+
+  it('gives each community guide its own tone, icon and scheme', () => {
+    const community = HELP_GUIDES.filter(guide => guide.category === 'community');
+    expect(
+      community.map(guide => [guide.id, guideTone(guide), guideIcon(guide), guide.scheme]),
+    ).toEqual([
+      ['community-search-feed', 'info', 'search', 'community-search-feed.svg'],
+      ['community-ask-question', 'success', 'chat', 'community-ask-question.svg'],
+      ['community-interact-thread', 'warning', 'users', 'community-interact-thread.svg'],
+      ['community-report-content', 'danger', 'alert', 'community-report-content.svg'],
+    ]);
+    // Only the community guides have art so far; the rest fall back to the tinted icon panel.
+    expect(HELP_GUIDES.filter(guide => guide.scheme).length).toBe(community.length);
   });
 
   it('normalizes accents, capitalization and surrounding whitespace', () => {
