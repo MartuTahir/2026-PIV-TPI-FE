@@ -39,7 +39,7 @@ import {
   IntegrityReviewTableComponent,
 } from '../../ui/integrity-review-table/integrity-review-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
-import { windowFitHeight } from '../../ui/window-fit';
+import { windowFitHeight } from '../../../../../core/ui/window-fit/window-fit';
 
 /** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
 export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';

@@ -24,8 +24,10 @@
       }
     </div>
 
-    <div class="picker-subtitle small">{{ 'courses.colorPicker.preview' | t }}</div>
-    <app-cohort-color-preview [color]="current()" [courseName]="courseName()" />
+    @if (showPreview()) {
+      <div class="picker-subtitle small">{{ 'courses.colorPicker.preview' | t }}</div>
+      <app-cohort-color-preview [color]="current()" [courseName]="courseName()" />
+    }
   </div>
 
   <div class="picker-col">

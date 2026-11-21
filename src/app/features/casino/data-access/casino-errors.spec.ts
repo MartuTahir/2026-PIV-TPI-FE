@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../core/i18n';
-import { casinoErrorText, isVersionConflict } from './casino-errors';
+import { casinoErrorText, isVersionConflict, roomFieldErrors } from './casino-errors';
 
 /** Echoes the key and its params, so the test reads which text was picked. */
 const i18n = {
@@ -26,6 +26,10 @@ describe('casino errors', () => {
     expect(text('casino-room-not-found', 404)).toBe('casino.errors.roomNotFound');
     expect(text('casino-game-not-available', 422)).toBe('casino.errors.gameNotAvailable');
     expect(text('casino-disabled-for-course', 403)).toBe('casino.errors.disabledForCourse');
+    expect(text('casino-room-closed', 409)).toBe('casino.play.errors.roomClosed');
+    expect(text('casino-limit-reached', 422)).toBe('casino.play.errors.limitReached');
+    expect(text('casino-saved-play-name-taken', 409)).toBe('casino.play.errors.savedPlayNameTaken');
+    expect(text('casino-saved-play-not-found', 404)).toBe('casino.play.errors.savedPlayNotFound');
   });
 
   it('names the rejected field with the label of the screen, never the backend detail', () => {
@@ -55,5 +59,21 @@ describe('casino errors', () => {
   it('spots the version conflict among the 409s', () => {
     expect(isVersionConflict(problem(409, { type: 'casino-version-conflict' }))).toBe(true);
     expect(isVersionConflict(problem(409, { type: 'casino-bank-insufficient' }))).toBe(false);
+  });
+
+  it('names the fields of the room form a validation error rejected, each once', () => {
+    const error = problem(400, {
+      type: 'validation-error',
+      errors: [
+        { field: 'config.min_bet', message: 'x' },
+        { field: 'config.max_bet_by_type.STRAIGHT', message: 'x' },
+        { field: 'config.payout_by_type', message: 'x' },
+        { field: 'sessions_per_day', message: 'x' },
+        { field: 'config.mode', message: 'x' },
+      ],
+    });
+
+    expect(roomFieldErrors(error)).toEqual(['minBet', 'betTypes', 'sessionsPerDay']);
+    expect(roomFieldErrors(problem(409, { type: 'casino-version-conflict' }))).toEqual([]);
   });
 });

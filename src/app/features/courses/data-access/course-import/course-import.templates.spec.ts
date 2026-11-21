@@ -52,4 +52,11 @@ describe('course import templates', () => {
     expect(catalogValues(readPrompt('en'))).toHaveLength(spanish.length);
     expect(catalogValues(readPrompt('pt'))).toHaveLength(spanish.length);
   });
+
+  it('does not recommend retired static frontends or hand-authored recovery challenges', () => {
+    for (const prompt of Object.values(prompts)) {
+      expect(prompt).not.toMatch(/`static`/i);
+      expect(prompt).toMatch(/RECOVERY|RECUPERACION/i);
+    }
+  });
 });

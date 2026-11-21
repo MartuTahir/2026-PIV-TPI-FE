@@ -65,6 +65,14 @@ export interface AttemptLifecycleResponse {
   provisioningPhase?: ProvisioningPhase | null;
   startedAt?: string | null;
   expiresAt?: string | null;
+  /**
+   * Stable code of why Practical refused to prepare the repository, when it did (for example
+   * `PRACTICAL_BUG_FIX_BASELINE_NOT_READY`). Absent when there is none: successful attempts, and
+   * older Motors that do not send it.
+   */
+  workspacePreparationError?: string | null;
+  /** HTTP status of that refusal; absent together with `workspacePreparationError`. */
+  workspacePreparationHttpStatus?: number | null;
 }
 
 /**
@@ -164,6 +172,13 @@ export interface CreateChallengeRequest {
    * the course import, which never publishes what the teacher has not reviewed.
    */
   autoPublish?: boolean;
+  /**
+   * Marks the challenge as the IDE tutorial (`ide_tutorial` on the wire): it never grants experience,
+   * coins or lives, and its IDE starts in the guided mode. Only a practical workspace challenge may
+   * carry it, only at creation, and it must reach Practical in the same creation (see
+   * `PracticalAuthoringService.ensureFromMotor`): a mark on one side only leaves the challenge broken.
+   */
+  ideTutorial?: boolean;
   /**
    * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
    * service binds the first quiz to it instead of trusting the composing professor.

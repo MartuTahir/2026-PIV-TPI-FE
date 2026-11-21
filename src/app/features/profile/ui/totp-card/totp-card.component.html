@@ -21,14 +21,16 @@
     </div>
     <div class="srow-actions"></div>
   } @else if (status()?.enabled) {
+    <!-- The detail first and its status after it, like the Google and backup e-mail rows. "Low"
+         sits right after the code count it qualifies, before the status of the authenticator. -->
     <div class="srow-body">
-      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
       <span>
         {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
       </span>
       @if (lowOnCodes()) {
         <generic-badge tone="gold">{{ 'profile.totp.lowBadge' | t }}</generic-badge>
       }
+      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
     </div>
     <div class="srow-actions">
       <generic-button

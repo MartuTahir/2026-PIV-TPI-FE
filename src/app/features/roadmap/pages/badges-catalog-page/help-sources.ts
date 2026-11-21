@@ -13,6 +13,14 @@ export const BADGES_CATALOG_HELP_SOURCES: Readonly<
     'tpi-front@feature/badges-catalog-polish:src/app/features/ranking/domain/ranking.rules.ts (CASCADE, RF-RNK-11: badges settle a tie first)',
     'defined by the user, 2026-10-30 (the badges are for breaking ties)',
   ],
+  suggestedBadges: [
+    'tpi-front@fix/badges-info-hints:src/assets/i18n/es.json (former subtitle of the dialog, badges.suggested.panelHelp: choose which to create, change values, edit or remove later)',
+    'defined by the user, 2026-11-21 (Spanish and English text approved)',
+  ],
+  badgeStats: [
+    'tpi-front@fix/badges-info-hints:src/assets/i18n/es.json (former summary of the section, badges.stats.summary: how many students earned each badge, which nobody earned, which is earned most)',
+    'defined by the user, 2026-11-21 (Spanish and English text approved)',
+  ],
   studentBadges: [
     'tpi-front@feature/badges-catalog-polish:src/app/features/ranking/domain/ranking.rules.ts (CASCADE, RF-RNK-11: badges settle a tie first)',
     'defined by the user, 2026-10-30 (the badges are for breaking ties)',

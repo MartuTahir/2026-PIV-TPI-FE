@@ -93,6 +93,14 @@ export function movementParts(movement: WalletMovement): readonly WalletMovement
 }
 
 /**
+ * True when no part of the transaction moved anything, like a grade correction worth 0. An item
+ * part never counts as unchanged: its 0 means a movement of unknown type, not "nothing moved".
+ */
+export function isUnchanged(movement: WalletMovement): boolean {
+  return movementParts(movement).every(part => part.resource !== 'items' && part.amount === 0);
+}
+
+/**
  * Total coins balance after a transaction: the one of its last coins part, because a chest writes
  * its debit and then the coins it gave. On a tie the later part wins, as parts go in writing order.
  * Null when the transaction moved no coins.
@@ -297,7 +305,12 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
   MANUAL_GRANT_CREDIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_CREDIT',
   MANUAL_GRANT_DEBIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_DEBIT',
+  CASINO_BUY_IN_DEBIT: 'accounting.movements.kinds.coins.CASINO_BUY_IN_DEBIT',
+  CASINO_PAYOUT_CREDIT: 'accounting.movements.kinds.coins.CASINO_PAYOUT_CREDIT',
 };
+
+/** Name of one game room session whose buy-in and payout read as a single row. */
+export const CASINO_SESSION_KEY = 'accounting.movements.kinds.coins.CASINO_SESSION';
 
 /** i18n key of the name of each lives movement; exhaustive like {@link COIN_KIND_KEYS}. */
 export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'], string>> = {

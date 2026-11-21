@@ -82,6 +82,7 @@ class ContentServiceStub {
 const unitOf = { id: 'u1', courseSectionId: 's1' };
 
 describe('RepositorySelectionPageComponent', () => {
+  let sectionLoading = false;
   let fixture: ComponentFixture<RepositorySelectionPageComponent>;
   let page: RepositorySelectionPageComponent;
   let service: ContentServiceStub;
@@ -90,6 +91,7 @@ describe('RepositorySelectionPageComponent', () => {
   const addActivityAfterPrevious = vi.fn();
 
   beforeEach(async () => {
+    sectionLoading = false;
     service = new ContentServiceStub();
     toast.mockClear();
     ensureOpen.mockClear();
@@ -108,7 +110,7 @@ describe('RepositorySelectionPageComponent', () => {
             getSectionById: (): unknown => ({
               hasValue: (): boolean => true,
               value: (): typeof section => section,
-              isLoading: (): boolean => false,
+              isLoading: (): boolean => sectionLoading,
               error: (): undefined => undefined,
               reload: (): boolean => true,
             }),
@@ -138,6 +140,12 @@ describe('RepositorySelectionPageComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('shows the source skeleton while the section loads', () => {
+    sectionLoading = true;
+
+    expect(host().querySelector('app-form-skeleton')).not.toBeNull();
+  });
 
   describe('a new repository', () => {
     it('asks for a GitHub link before reading anything', () => {

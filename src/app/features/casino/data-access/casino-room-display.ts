@@ -1,7 +1,7 @@
 import { formatPlatformNumber } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { snakeToCamel } from '../../../core/utils/case-converter.util';
-import { BlackjackConfig, CasinoRoom, RouletteConfig, TrucoConfig } from './casino.models';
+import { CasinoRoom } from './casino.models';
 
 /** One parameter of a room in plain language; the shape `generic-data-list` takes. */
 export interface RoomFact {
@@ -9,17 +9,106 @@ export interface RoomFact {
   readonly value: string;
 }
 
-/** Parameters that belong together, under a heading. */
-export interface RoomFactGroup {
-  readonly title: string;
-  readonly facts: RoomFact[];
+/** Whether a published room is currently open and the translated badge/status text for it. */
+export interface RoomOpenStatus {
+  readonly open: boolean;
+  readonly label: string;
 }
 
-type Unit = 'coin' | 'chip' | 'second' | 'minute';
+export type Unit = 'coin' | 'chip' | 'second' | 'minute';
+
+const ARGENTINA_TIME_ZONE = 'America/Argentina/Buenos_Aires';
+const CLOCK_PATTERN = /^(\d{1,2}):(\d{2})/;
 
 /** `THREE_TO_TWO` to `threeToTwo`: the dictionary key of a wire enum value. */
 export function enumKey(value: string): string {
   return snakeToCamel(value.toLowerCase());
+}
+
+/** Extracts `HH:mm` from an `HH:mm` or `HH:mm:ss` clock string, or `null` when absent/malformed. */
+export function formatClockTime(time: string | null | undefined): string | null {
+  if (!time) return null;
+  const match = CLOCK_PATTERN.exec(time.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/** Minutes since midnight in Argentina business time (`America/Argentina/Buenos_Aires`). */
+export function argentinaMinutesOfDay(now: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: ARGENTINA_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const hours = Number(parts.find(part => part.type === 'hour')?.value ?? '0') % 24;
+  const minutes = Number(parts.find(part => part.type === 'minute')?.value ?? '0');
+  return hours * 60 + minutes;
+}
+
+/**
+ * Evaluates whether `now` (in Argentina business time) falls within `[opensAt, closesAt)`.
+ * Handles both same-day windows (e.g. 18:00–23:00) and overnight windows (e.g. 22:00–02:00).
+ * A room without both times is open all day.
+ */
+export function isWithinSchedule(
+  opensAt: string | null | undefined,
+  closesAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const start = parseClockMinutes(opensAt);
+  const end = parseClockMinutes(closesAt);
+  if (start === null || end === null || start === end) return true;
+  const current = argentinaMinutesOfDay(now);
+  return start < end ? current >= start && current < end : current >= start || current < end;
+}
+
+/**
+ * Whether a room can be played at `now`:
+ * - Draft or paused rooms are never open.
+ * - A room with a schedule is evaluated against `opensAt`/`closesAt` in Argentina time, the same
+ *   rule the backend uses for `openNow`, so the answer follows the clock instead of the moment the
+ *   room was read.
+ * - Without a schedule, the backend `openNow` flag (student endpoints) decides; staff views without
+ *   it count the room as open all day.
+ */
+export function isRoomOpenNow(room: CasinoRoom, now: Date = new Date()): boolean {
+  if (room.status && room.status !== 'PUBLISHED') return false;
+  const start = parseClockMinutes(room.opensAt);
+  const end = parseClockMinutes(room.closesAt);
+  const scheduled = start !== null && end !== null && start !== end;
+  if (!scheduled && room.openNow !== undefined) return room.openNow;
+  return isWithinSchedule(room.opensAt, room.closesAt, now);
+}
+
+/**
+ * Student-facing open/closed status text for a room:
+ * `"Abierta"` when open, `"Cerrada · abre a las HH:MM"` when closed with a schedule, or
+ * `"Cerrada ahora"` when closed without a known opening time.
+ */
+export function roomOpenStatus(
+  room: CasinoRoom,
+  i18n: I18nPort,
+  now: Date = new Date(),
+): RoomOpenStatus {
+  if (isRoomOpenNow(room, now)) {
+    return { open: true, label: i18n.t('casino.rooms.open') };
+  }
+  const time = formatClockTime(room.opensAt);
+  return {
+    open: false,
+    label: time ? i18n.t('casino.rooms.closedOpensAt', { time }) : i18n.t('casino.rooms.closedNow'),
+  };
+}
+
+function parseClockMinutes(time: string | null | undefined): number | null {
+  const formatted = formatClockTime(time);
+  if (!formatted) return null;
+  const [hours, minutes] = formatted.split(':').map(Number);
+  return hours * 60 + minutes;
 }
 
 /** The texts every room builds its facts from, in the active language. */
@@ -28,7 +117,6 @@ interface Wording {
   num(value: number): string;
   count(unit: Unit, value: number): string;
   fact(label: string, value: string): RoomFact;
-  group(title: string, facts: RoomFact[]): RoomFactGroup;
   range(unit: 'coin' | 'chip', min: number, max: number): string;
   yesNo(value: boolean): string;
   duration(seconds: number | null | undefined): string;
@@ -43,16 +131,11 @@ function wording(i18n: I18nPort): Wording {
   const count = (unit: Unit, value: number): string =>
     t(`value.${unit}${value === 1 ? 'One' : 'Other'}`, { n: num(value) });
   const fact = (label: string, value: string): RoomFact => ({ label: t(`config.${label}`), value });
-  const group = (title: string, facts: RoomFact[]): RoomFactGroup => ({
-    title: t(`groups.${title}`),
-    facts,
-  });
   return {
     t,
     num,
     count,
     fact,
-    group,
     range: (unit: 'coin' | 'chip', min: number, max: number): string =>
       t(`value.${unit}Range`, { min: num(min), max: num(max) }),
     yesNo: (value: boolean): string => t(value ? 'value.yes' : 'value.no'),
@@ -78,140 +161,51 @@ export function coinAmount(i18n: I18nPort, value: number): string {
   return wording(i18n).count('coin', value);
 }
 
+/** An amount with its unit, "1.000 fichas" or "1 segundo", in the active language. */
+export function unitAmount(i18n: I18nPort, unit: Unit, value: number): string {
+  return wording(i18n).count(unit, value);
+}
+
+/** A time in minutes when it is a whole number of them, "10 minutos", else in seconds. */
+export function durationText(i18n: I18nPort, seconds: number): string {
+  return wording(i18n).duration(seconds);
+}
+
+/** A number in the format of the active language, "1.000". */
+export function plainNumber(i18n: I18nPort, value: number): string {
+  return wording(i18n).num(value);
+}
+
 /**
- * What someone needs to know before opening a room: the buy-in, the bets and the main rule of its
- * game, then when it can be played. For the cards of the room list.
+ * The two key facts shown on a room card (entry and bet/match). Secondary rules live behind the
+ * room detail ("Reglas"). Falls back to the schedule if a room arrives without config.
  */
 export function roomHighlights(room: CasinoRoom, i18n: I18nPort): RoomFact[] {
   const w = wording(i18n);
-  const always = [w.fact('schedule', w.schedule(room)), w.fact('sessionsPerDay', w.sessions(room))];
-  // The config comes from another service: a room without it still lists its schedule.
-  if (!(room.config as unknown)) return always;
+  if (!(room.config as unknown)) {
+    return [w.fact('schedule', w.schedule(room))];
+  }
   switch (room.game) {
     case 'ROULETTE':
       return [
         w.fact('buyIn', w.range('coin', room.config.minBuyIn, room.config.maxBuyIn)),
         w.fact('betPerSpin', w.range('chip', room.config.minBet, room.config.maxBetPerSpin)),
-        w.fact('maxCashOut', w.count('coin', room.config.maxCashOut)),
-        ...always,
       ];
     case 'BLACKJACK':
       return [
         w.fact('buyIn', w.range('coin', room.config.minBuyIn, room.config.maxBuyIn)),
         w.fact('bet', w.range('chip', room.config.minBet, room.config.maxBet)),
-        w.fact('blackjackPayout', w.t(`payout.${enumKey(room.config.blackjackPayout)}`)),
-        ...always,
       ];
     case 'TRUCO':
       return [
-        w.fact('mode', w.t(`mode.${enumKey(room.config.mode)}`)),
-        w.fact('points', w.t('value.points', { n: room.config.points })),
-        w.fact('withFlor', w.yesNo(room.config.withFlor)),
         w.fact('stake', w.count('coin', room.config.stake)),
-        ...always,
+        w.fact(
+          'mode',
+          w.t('detail.trucoSummary', {
+            mode: w.t(`mode.${enumKey(room.config.mode)}`),
+            points: w.t('value.points', { n: room.config.points }),
+          }),
+        ),
       ];
   }
-}
-
-/** Every parameter of a room, grouped by what it governs in its game. */
-export function roomDetailGroups(room: CasinoRoom, i18n: I18nPort): RoomFactGroup[] {
-  const w = wording(i18n);
-  const general = w.group('general', [
-    w.fact('game', w.t(`game.${enumKey(room.game)}`)),
-    w.fact('schedule', w.schedule(room)),
-    w.fact('sessionsPerDay', w.sessions(room)),
-    w.fact('idleTimeout', w.duration(room.idleTimeoutSeconds)),
-  ]);
-  if (!(room.config as unknown)) return [general];
-  switch (room.game) {
-    case 'ROULETTE':
-      return [general, ...rouletteGroups(room.config, w)];
-    case 'BLACKJACK':
-      return [general, ...blackjackGroups(room.config, room.turnTimeoutSeconds, w)];
-    case 'TRUCO':
-      return [general, ...trucoGroups(room.config, room.turnTimeoutSeconds, w)];
-  }
-}
-
-function buyInGroup(config: RouletteConfig | BlackjackConfig, w: Wording): RoomFactGroup {
-  return w.group('buyIn', [
-    w.fact('minBuyIn', w.count('coin', config.minBuyIn)),
-    w.fact('maxBuyIn', w.count('coin', config.maxBuyIn)),
-    w.fact('maxCashOut', w.count('coin', config.maxCashOut)),
-  ]);
-}
-
-function rouletteGroups(config: RouletteConfig, w: Wording): RoomFactGroup[] {
-  const caps: Record<string, number | undefined> = config.maxBetByType ?? {};
-  return [
-    buyInGroup(config, w),
-    w.group('bets', [
-      w.fact('minBet', w.count('chip', config.minBet)),
-      w.fact('maxBetPerSpin', w.count('chip', config.maxBetPerSpin)),
-    ]),
-    w.group(
-      'betTypes',
-      Object.entries(config.payoutByType ?? {}).map(([type, payout]) => {
-        const cap = caps[type];
-        return {
-          label: w.t(`betType.${enumKey(type)}`),
-          value:
-            cap === undefined
-              ? w.t('value.payout', { n: payout })
-              : w.t('value.payoutWithCap', { n: payout, max: w.count('chip', cap) }),
-        };
-      }),
-    ),
-  ];
-}
-
-function blackjackGroups(
-  config: BlackjackConfig,
-  turnTimeoutSeconds: number | null | undefined,
-  w: Wording,
-): RoomFactGroup[] {
-  return [
-    buyInGroup(config, w),
-    w.group('table', [w.fact('seats', w.num(config.seats)), w.fact('decks', w.num(config.decks))]),
-    w.group('bets', [
-      w.fact('minBet', w.count('chip', config.minBet)),
-      w.fact('maxBet', w.count('chip', config.maxBet)),
-    ]),
-    w.group('payouts', [
-      w.fact('blackjackPayout', w.t(`payout.${enumKey(config.blackjackPayout)}`)),
-    ]),
-    w.group('rules', [
-      w.fact('allowDouble', w.yesNo(config.allowDouble)),
-      w.fact('allowSplit', w.yesNo(config.allowSplit)),
-      w.fact('allowInsurance', w.yesNo(config.allowInsurance)),
-      w.fact('dealerHitsSoft17', w.yesNo(config.dealerHitsSoft_17)),
-    ]),
-    w.group('times', [
-      w.fact('bettingWindow', w.duration(config.bettingWindowSeconds)),
-      w.fact('turnTimeout', w.duration(turnTimeoutSeconds)),
-    ]),
-  ];
-}
-
-function trucoGroups(
-  config: TrucoConfig,
-  turnTimeoutSeconds: number | null | undefined,
-  w: Wording,
-): RoomFactGroup[] {
-  return [
-    w.group('match', [
-      w.fact('mode', w.t(`mode.${enumKey(config.mode)}`)),
-      w.fact('points', w.t('value.points', { n: config.points })),
-      w.fact('withFlor', w.yesNo(config.withFlor)),
-    ]),
-    w.group('stake', [
-      w.fact('stake', w.count('coin', config.stake)),
-      w.fact('commission', w.t('value.percent', { n: config.commissionPercent })),
-    ]),
-    w.group('waits', [
-      w.fact('waitSeconds', w.duration(config.waitSeconds)),
-      w.fact('disconnectTolerance', w.duration(config.disconnectToleranceSeconds)),
-      w.fact('turnTimeout', w.duration(turnTimeoutSeconds)),
-    ]),
-  ];
 }

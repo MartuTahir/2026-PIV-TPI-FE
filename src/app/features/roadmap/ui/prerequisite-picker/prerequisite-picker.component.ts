@@ -75,9 +75,22 @@ export interface PrerequisiteRow {
     TPipe,
   ],
   template: `
-    <div class="tree" role="group" [attr.aria-label]="label()" (keydown)="onKeydown($event)">
+    <div
+      class="tree"
+      [class.cards]="cards()"
+      role="group"
+      [attr.aria-label]="label()"
+      (keydown)="onKeydown($event)"
+    >
       @if (selecting()) {
-        <p class="mode-hint" role="status">{{ 'requirementsPicker.tree.selectingHint' | t }}</p>
+        <p class="mode-hint" role="status">
+          {{
+            (cards()
+              ? 'requirementsPicker.tree.cardsHint'
+              : 'requirementsPicker.tree.selectingHint'
+            ) | t
+          }}
+        </p>
       }
       @for (row of rows(); track row.id) {
         @if (row.kind === 'section') {
@@ -95,20 +108,9 @@ export interface PrerequisiteRow {
                 The arrow is a control of its own: folding a section never picks it, and picking it
                 never folds it.
               -->
-              <button
-                type="button"
-                genericIconButton
-                class="fold"
-                data-prerequisite-fold
-                [attr.data-prerequisite-id]="row.id"
-                [attr.aria-expanded]="isOpen(row.id)"
-                [attr.aria-controls]="controlsOf(row)"
-                [attr.aria-label]="foldLabel(row)"
-                [disabled]="row.self"
-                (click)="toggleOpen(row.id)"
-              >
-                <generic-icon [name]="foldIcon(row)" [size]="16" />
-              </button>
+              @if (!cards()) {
+                <ng-container *ngTemplateOutlet="foldButton; context: { $implicit: row }" />
+              }
               <button
                 type="button"
                 genericButton
@@ -124,6 +126,9 @@ export interface PrerequisiteRow {
               >
                 <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
               </button>
+              @if (cards()) {
+                <ng-container *ngTemplateOutlet="foldButton; context: { $implicit: row }" />
+              }
             } @else {
               <!-- Reading, nothing is picked: the whole header folds, and its text names it. -->
               <button
@@ -145,7 +150,7 @@ export interface PrerequisiteRow {
                 <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
               </button>
             }
-            @if (!isOpen(row.id) && row.childIds.length > 0) {
+            @if (!cards() && !isOpen(row.id) && row.childIds.length > 0) {
               <!-- How much a fold hides, so a closed section never looks empty. -->
               <generic-badge size="sm" class="row-count">
                 {{ 'requirementsPicker.tree.collapsedCount' | t: { n: row.childIds.length } }}
@@ -189,33 +194,69 @@ export interface PrerequisiteRow {
       }
     </div>
 
+    <ng-template #foldButton let-row>
+      <button
+        type="button"
+        genericIconButton
+        class="fold"
+        data-prerequisite-fold
+        [attr.data-prerequisite-id]="row.id"
+        [attr.aria-expanded]="isOpen(row.id)"
+        [attr.aria-controls]="controlsOf(row)"
+        [attr.aria-label]="foldLabel(row)"
+        [disabled]="row.self"
+        (click)="toggleOpen(row.id)"
+      >
+        <generic-icon [name]="foldIcon(row)" [size]="16" />
+      </button>
+    </ng-template>
+
     <ng-template #rowBody let-row>
-      @if (isPicked(row.id)) {
-        <!-- The place in the rule and a tick: the pick is never colour only. -->
-        <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
-        <generic-icon name="check" [size]="14" />
-      }
-      <span class="row-name">{{ row.name }}</span>
-      @if (row.kind === 'section') {
-        <span class="row-tag">
-          {{
-            (row.depth === 0
-              ? 'requirementsPicker.tree.unitTag'
-              : 'requirementsPicker.tree.subsectionTag'
-            ) | t
-          }}
+      @if (cards()) {
+        <!-- Figma 2.7b: a check box, the name and what it is; the pick is the tick, not colour. -->
+        <span class="check" [class.on]="isPicked(row.id)" aria-hidden="true">
+          @if (isPicked(row.id)) {
+            <generic-icon name="check" [size]="12" />
+          }
         </span>
-        @if (row.path) {
-          <span class="row-note">{{ row.path }}</span>
+        <span class="row-text">
+          <span class="row-name">{{ row.name }}</span>
+          @if (row.blocked) {
+            <span class="row-sub row-blocked">
+              {{ row.reason || ('requirementsPicker.tree.blocked' | t) }}
+            </span>
+          } @else {
+            <span class="row-sub">{{ cardMeta(row) }}</span>
+          }
+        </span>
+      } @else {
+        @if (isPicked(row.id)) {
+          <!-- The place in the rule and a tick: the pick is never colour only. -->
+          <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
+          <generic-icon name="check" [size]="14" />
         }
-        @if (row.inside > 0) {
-          <generic-badge size="sm" tone="gold">
-            {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
-          </generic-badge>
+        <span class="row-name">{{ row.name }}</span>
+        @if (row.kind === 'section') {
+          <span class="row-tag">
+            {{
+              (row.depth === 0
+                ? 'requirementsPicker.tree.unitTag'
+                : 'requirementsPicker.tree.subsectionTag'
+              ) | t
+            }}
+          </span>
+          @if (row.path) {
+            <span class="row-note">{{ row.path }}</span>
+          }
+          @if (row.inside > 0) {
+            <generic-badge size="sm" tone="gold">
+              {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
+            </generic-badge>
+          }
         }
-      }
-      @if (row.blocked) {
-        <span class="row-note">{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
+        @if (row.blocked) {
+          <span class="row-note">{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
+        }
       }
     </ng-template>
   `,
@@ -386,6 +427,71 @@ export interface PrerequisiteRow {
       flex: 0 0 auto;
       margin-inline-end: var(--space-2);
     }
+    /* Figma 2.7b–d: every element is a card of its own, nested ones indented under their section,
+       the check box first and the arrow at the far end. */
+    .tree.cards {
+      gap: var(--space-2);
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .tree.cards .mode-hint {
+      margin: 0;
+      font-size: var(--fs-small);
+    }
+    .tree.cards .row {
+      width: auto;
+      margin: 0 0 0 calc(var(--space-6) * var(--row-depth, 0));
+      padding: 0;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface-subtle);
+      font-weight: 500;
+    }
+    .tree.cards .row.nested::before {
+      display: none;
+    }
+    .tree.cards .row.picked {
+      border-color: var(--tpi-primary);
+      background: var(--tpi-surface-subtle);
+      box-shadow: inset 0 0 0 1px var(--tpi-primary);
+    }
+    .tree.cards .row-body,
+    .tree.cards .node-row {
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-3);
+    }
+    .tree.cards .fold {
+      margin-inline-end: var(--space-2);
+    }
+    .check {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 1.125rem;
+      height: 1.125rem;
+      border: 1.5px solid var(--tpi-text-secondary);
+      border-radius: var(--space-1);
+      background: var(--tpi-surface);
+    }
+    .check.on {
+      border-color: var(--tpi-primary);
+      background: var(--tpi-primary);
+      color: var(--on-accent-primary);
+    }
+    .row-text {
+      display: grid;
+      min-width: 0;
+      text-align: start;
+    }
+    .row-sub {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+      font-weight: 400;
+    }
+    .row-blocked {
+      color: var(--tpi-danger);
+    }
   `,
 })
 export class PrerequisitePickerComponent {
@@ -402,6 +508,9 @@ export class PrerequisitePickerComponent {
   readonly startCollapsed = input(false);
   /** Accessible name of the whole list. */
   readonly label = input('');
+  /** `cards`: the new challenge wizard draws each element as a card with a check box (Figma 2.7b). */
+  readonly layout = input<'tree' | 'cards'>('tree');
+  protected readonly cards = computed(() => this.layout() === 'cards');
 
   /** A click, Enter or Space on a row while selecting: the element joins or leaves. */
   readonly toggled = output<string>();
@@ -472,7 +581,25 @@ export class PrerequisitePickerComponent {
 
   /** Arrow of the fold: it points at the state the click gives the section. */
   protected foldIcon(row: PrerequisiteRow): GenericIconName {
+    if (this.cards()) return this.isOpen(row.id) ? 'arrow-up' : 'arrow-down';
     return this.isOpen(row.id) ? 'arrow-down' : 'arrow-right';
+  }
+
+  /** The line under a card: what it is and, on a section, how many elements it holds. */
+  protected cardMeta(row: PrerequisiteRow): string {
+    const tag = this.i18n.t(
+      row.kind === 'node'
+        ? 'requirementsPicker.tree.nodeTag'
+        : row.depth === 0
+          ? 'requirementsPicker.tree.unitTag'
+          : 'requirementsPicker.tree.subsectionTag',
+    );
+    if (row.kind === 'node') return tag;
+    const n = row.childIds.length;
+    return this.i18n.t(
+      n === 1 ? 'requirementsPicker.tree.elementsOne' : 'requirementsPicker.tree.elementsMany',
+      { tag, n },
+    );
   }
 
   /**

@@ -680,13 +680,17 @@ export class World3dService {
   /**
    * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
    * null when there is no character yet or it is behind the camera.
+   *
+   * The top is the character's normalized height (the same the controller scales the body to),
+   * not the bounding box of the group: that box takes in the orbiting pet, the avatar FX and the
+   * idle animation, so it changes every frame and the emote wheel anchored here shook with it.
    */
   headScreenPoint(): { x: number; y: number } | null {
     const char = this.charController?.char;
     const camera = this.camController?.camera;
     const canvas = this.renderer?.domElement;
     if (!char || !camera || !canvas) return null;
-    const top = new THREE.Box3().setFromObject(char).max.y;
+    const top = char.position.y + this.sx * 0.5625;
     const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
     if (ndc.z > 1) return null;
     return {

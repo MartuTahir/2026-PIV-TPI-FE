@@ -209,4 +209,24 @@ describe('ChestEditManagePageComponent', () => {
       expect(button('Reintentar')).toBeDefined();
     });
   });
+
+  describe('unsaved changes (R10)', () => {
+    it('asks before leaving with edits and stays on cancel', () => {
+      const page = fixture.componentInstance;
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(true);
+
+      const editor = fixture.debugElement.query(By.directive(ChestEditorComponent))
+        .componentInstance as ChestEditorComponent;
+      editor.patch({ name: 'Cofre editado' });
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(false);
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
+
+      page.leave.stay();
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+    });
+  });
 });

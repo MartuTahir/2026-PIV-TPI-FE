@@ -40,6 +40,23 @@ describe('the difficulty of each type', () => {
     expect(difficultyOfType(value, 'TRUE_FALSE')).toEqual({ easy: 2, medium: 0, hard: 0 });
   });
 
+  it('puts the whole type in medium, as the other fixed levels do', () => {
+    const value = form({
+      typePlans: {
+        TRUE_FALSE: { mode: 'MEDIUM', custom: { easy: 0, medium: 0, hard: 0 }, choices: [] },
+      },
+    });
+    expect(difficultyOfType(value, 'TRUE_FALSE')).toEqual({ easy: 0, medium: 2, hard: 0 });
+    expect(toGenerationPayload(value).distribution?.find(row => row.type === 'TRUE_FALSE')).toEqual(
+      {
+        type: 'TRUE_FALSE',
+        easy: 0,
+        medium: 2,
+        hard: 0,
+      },
+    );
+  });
+
   it('keeps the proportions of a custom split when the type changes its count', () => {
     const value = form({
       typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: 2 },
@@ -235,6 +252,17 @@ describe('a request asked for again', () => {
       custom: { easy: 1, medium: 0, hard: 1 },
       choices: distribution[0].choices ?? [],
     });
+  });
+
+  it('loads a type that is all medium as the «Media» mode', () => {
+    const adjusted = toAdjustedForm(
+      failed({
+        ...parameters,
+        distribution: [{ type: 'TRUE_FALSE' as const, easy: 0, medium: 2, hard: 0 }],
+      }),
+      material,
+    )!.value;
+    expect(adjusted.typePlans.TRUE_FALSE?.mode).toBe('MEDIUM');
   });
 
   it('keeps the global difficulty of a request made by percent', () => {

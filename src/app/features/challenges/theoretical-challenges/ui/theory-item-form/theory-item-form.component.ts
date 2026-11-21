@@ -870,10 +870,16 @@ export class TheoryItemFormComponent {
    */
   readonly mcWeightLocks = linkedSignal<number[]>(() => lockedFromSaved(this.seed().mcWeights));
 
-  /** Options of the select: one correct, several correct, or weights per option. */
+  /**
+   * Whether the question was saved with the old «several correct» modes (all or nothing, partial
+   * score). Only then does the select keep that option; it goes once another one is picked.
+   */
+  private readonly mcLegacy = linkedSignal(() => mcKindOf(this.seed().mcMode) === 'MULTIPLE');
+
+  /** Options of the select: one correct, or several correct with a score per option. */
   readonly mcModeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return MC_KINDS.map(kind => ({
+    return MC_KINDS.filter(kind => kind !== 'MULTIPLE' || this.mcLegacy()).map(kind => ({
       value: kind,
       label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
@@ -892,18 +898,6 @@ export class TheoryItemFormComponent {
 
   /** Rows of the statement: a few lines, the answer is what takes the space. */
   readonly statementRows = 3;
-
-  /** Short label of the penalty checkbox for the chosen mode. */
-  readonly mcPenaltyLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penaltyShort`);
-  });
-
-  /** What the penalty does in the chosen mode, with an example, for the help beside it. */
-  readonly mcPenaltyHelp = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
-  });
 
   /** Whether the options carry their own weights. */
   readonly mcUsesWeights = computed(() => this.mcMode() === 'WEIGHTED');
@@ -1061,7 +1055,7 @@ export class TheoryItemFormComponent {
 
   /**
    * Goes to a step. Going back is always allowed; leaving the first step needs the statement, and
-   * the criteria step starts with one criterion to fill in.
+   * the criteria and penalties steps start with one row to fill in.
    * @param index the step, 0-based
    */
   goToStep(index: number): void {
@@ -1074,6 +1068,9 @@ export class TheoryItemFormComponent {
     }
     if (target === 2 && this.openCriteria().length === 0) {
       this.openCriteria.set([this.startingCriterion()]);
+    }
+    if (target === 3 && this.openPenalties().length === 0) {
+      this.openPenalties.set([this.startingPenalty()]);
     }
     if (target === this.stepIndex()) {
       return;
@@ -1091,6 +1088,15 @@ export class TheoryItemFormComponent {
   private startingCriterion(): OpenAnswerGradingCriterion {
     const description = [...this.openRubric().trim()].slice(0, MAX_CRITERION_DESCRIPTION).join('');
     return { key: '', name: '', description, weight: 100 };
+  }
+
+  /**
+   * The one penalty the penalties step starts with: blank, its discount included, so the professor
+   * picks it. Left blank it is dropped (see {@link effectivePenalties}) and the question has none.
+   * @returns the penalty to fill in
+   */
+  private startingPenalty(): OpenAnswerPenalty {
+    return { key: '', name: '', description: '', weight: Number.NaN };
   }
 
   private focusAfterRender(selector: string): void {
@@ -1655,6 +1661,7 @@ export class TheoryItemFormComponent {
    */
   setMcKind(kind: McKind): void {
     if (kind === this.mcKind()) return;
+    if (kind !== 'MULTIPLE') this.mcLegacy.set(false);
     this.setMcMode(kind === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : kind);
   }
 

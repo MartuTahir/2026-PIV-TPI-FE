@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -10,7 +9,6 @@ import {
   model,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 
 import {
@@ -38,8 +36,6 @@ import {
   coinGrantRecipients,
   conceptsFor,
   modesOf,
-  isNonWholeAmountKey,
-  isTypableAmount,
   parseCoinAmount,
   recipientsProblem,
   type CoinAdjustmentDraft,
@@ -157,6 +153,7 @@ export class CoinAdjustmentPanelComponent {
   /** Code of the chosen concept; empty until one is picked. */
   protected readonly conceptCode = signal('');
   protected readonly description = signal('');
+  protected readonly descriptionTouched = signal(false);
 
   private readonly concepts = computed(() => conceptsFor(this.policy(), this.mode()));
 
@@ -174,30 +171,13 @@ export class CoinAdjustmentPanelComponent {
   // --- Amount ---
 
   protected readonly amountText = signal('');
-  private readonly amountField = viewChild('amountField', { read: GenericInput });
-  private readonly amountHost = viewChild<string, ElementRef<HTMLElement>>('amountField', {
-    read: ElementRef,
-  });
-
-  /** A sign, a decimal or an exponent never reaches the amount: only whole coins are moved. */
-  protected blockNonWholeKey(event: KeyboardEvent): void {
-    if (isNonWholeAmountKey(event.key)) event.preventDefault();
-  }
+  protected readonly amountTouched = signal(false);
 
   /**
-   * What is typed in the amount. Only a whole number over 0 and within the cap of the policy is
-   * taken: anything else (a decimal, a sign, a 0 first, a pasted text) leaves the field with the
-   * last amount allowed, so nobody can write it.
+   * Keeps whatever the person typed so invalid values (decimals, negative numbers, values over the
+   * policy cap) display an inline error message instead of being reverted silently.
    */
   protected typeAmount(text: string): void {
-    const parsed = parseCoinAmount(text, this.maxAmount());
-    if (!isTypableAmount(text) || ('problem' in parsed && parsed.problem === 'tooLarge')) {
-      // The kit field keeps its own value, and the native input shows it: both go back.
-      this.amountField()?.value.set(this.amountText());
-      const input = this.amountHost()?.nativeElement.querySelector<HTMLInputElement>('input');
-      if (input) input.value = this.amountText();
-      return;
-    }
     this.amountText.set(text);
   }
   protected readonly maxAmount = computed(() => this.policy().maxAmount);
@@ -293,9 +273,13 @@ export class CoinAdjustmentPanelComponent {
       );
     }
     if (problem === 'tooManyStudents') {
-      return this.i18n.t('accounting.coinAdjustment.students.tooMany', {
-        max: this.policy().maxStudents ?? 0,
-      });
+      const max = this.policy().maxStudents ?? 0;
+      return this.i18n.t(
+        max === 1
+          ? 'accounting.coinAdjustment.students.tooManyOne'
+          : 'accounting.coinAdjustment.students.tooMany',
+        { max },
+      );
     }
     return this.serverFields().includes('students')
       ? this.i18n.t('accounting.coinAdjustment.students.required')
@@ -310,21 +294,39 @@ export class CoinAdjustmentPanelComponent {
 
   protected readonly amountError = computed(() => {
     const parsed = this.parsedAmount();
-    if ('problem' in parsed && parsed.problem !== 'required') {
-      return this.i18n.t(`accounting.coinAdjustment.amount.errors.${parsed.problem}`, {
-        max: this.money(this.maxAmount()),
-      });
+    if ('problem' in parsed) {
+      if (parsed.problem === 'required') {
+        if (this.amountTouched()) {
+          return this.i18n.t('accounting.coinAdjustment.amount.errors.required');
+        }
+      } else {
+        return this.i18n.t(`accounting.coinAdjustment.amount.errors.${parsed.problem}`, {
+          max: this.money(this.maxAmount()),
+        });
+      }
     }
     return this.serverFields().includes('amount')
       ? this.i18n.t('accounting.coinAdjustment.amount.errors.server')
       : '';
   });
 
-  protected readonly descriptionError = computed(() =>
-    this.serverFields().includes('reason')
-      ? this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired')
-      : '',
+  protected readonly descriptionTooLong = computed(
+    () => this.needsDescription() && this.description().length > this.maxReason,
   );
+
+  protected readonly descriptionError = computed(() => {
+    if (this.descriptionTooLong()) {
+      return this.i18n.t('accounting.coinAdjustment.reason.descriptionTooLong', {
+        max: this.maxReason,
+      });
+    }
+    if (this.needsDescription() && this.descriptionTouched() && !this.description().trim()) {
+      return this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired');
+    }
+    return this.serverFields().includes('reason')
+      ? this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired')
+      : '';
+  });
 
   /**
    * Everything still missing to send, in the order of the form; empty when it is complete. It is
@@ -333,7 +335,10 @@ export class CoinAdjustmentPanelComponent {
   protected readonly missingKeys = computed(() => {
     const keys: string[] = [];
     if (!this.concept()) keys.push('concept');
-    if (this.needsDescription() && !this.description().trim()) keys.push('description');
+    if (this.needsDescription()) {
+      if (!this.description().trim()) keys.push('description');
+      else if (this.description().length > this.maxReason) keys.push('descriptionTooLong');
+    }
     if (this.amount() === null) keys.push('amount');
     // Locked, nobody can be picked: the list says why its student cannot get the adjustment.
     if (this.selectedCount() === 0 && !this.locked()) keys.push('students');
@@ -381,16 +386,19 @@ export class CoinAdjustmentPanelComponent {
     this.mode.set(mode);
     this.conceptCode.set('');
     this.description.set('');
+    this.descriptionTouched.set(false);
+    this.amountTouched.set(false);
   }
 
   protected pickConcept(code: string): void {
     this.conceptCode.set(code);
+    this.descriptionTouched.set(false);
   }
 
   protected submit(): void {
     const amount = this.amount();
     const concept = this.concept();
-    if (!this.canSubmit() || amount === null || !concept) return;
+    if (!this.canSubmit() || amount === null || !concept || this.descriptionTooLong()) return;
     this.submitted.emit({
       mode: this.mode(),
       recipients: coinGrantRecipients(this.picked()),

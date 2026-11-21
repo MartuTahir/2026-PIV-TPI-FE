@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,8 +24,10 @@ import {
   GenericConfirmModal,
   GenericDataList,
   GenericDataValue,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericTextarea,
   type GenericDataItem,
@@ -63,6 +66,11 @@ import { breakdownColor } from './breakdown-colors';
 
 /** Lines of evidence a row shows before "show more"; the rest stays one click away. */
 const VISIBLE_LINES = 4;
+
+/** Approximate characters that fit on one line of the feedback textarea (its column width). */
+const CHARS_PER_ROW = 90;
+const FEEDBACK_MIN_ROWS = 2;
+const FEEDBACK_MAX_ROWS = 16;
 
 /** Keeps a preview number to two decimals, the precision a criterion score is stored with. */
 const roundTwo = (value: number): number => Math.round(value * 100) / 100;
@@ -285,9 +293,12 @@ interface RowView {
     GenericConfirmModal,
     GenericDataList,
     GenericDataValue,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
+    GenericIconButton,
     GenericInput,
+    NgTemplateOutlet,
     GenericTextarea,
     CodeCommentCardComponent,
     RectificationPublishModalComponent,
@@ -331,13 +342,13 @@ export class ResultBreakdownComponent {
   readonly draftChange = output<RectificationDraft | null>();
   /** The teacher published the saved rubric edits, with the reason when scores changed. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
-  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
   /** A link in a feedback text asks to show its comment in the code. */
   readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  /** The teacher asks to comment the code at a finding's file and line. */
   readonly codeCommentRequest = output<{
     readonly path: string;
     readonly line: number | null;
-  } | null>();
+  }>();
   /** Whether the attempt met the required minimums of its plan; only `false` lets the teacher waive them. */
   readonly requiredMinimumsMet = input<boolean | null>(null);
   /** The grade in force waived the minimums, so a new rectification starts with the waiver checked. */
@@ -591,6 +602,17 @@ export class ResultBreakdownComponent {
     return this.effectiveFeedbackMap().get(id) ?? '';
   }
 
+  /**
+   * Rows the feedback textarea needs to show its whole text, clamped so a long text scrolls
+   * instead of growing the editor without limit. The kit textarea has no auto-size option.
+   */
+  feedbackRows(text: string): number {
+    const needed = text
+      .split('\n')
+      .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / CHARS_PER_ROW)), 0);
+    return Math.min(FEEDBACK_MAX_ROWS, Math.max(FEEDBACK_MIN_ROWS, needed));
+  }
+
   private parseAutoFeedback(text: string): { readonly evidenceSuffix: string } | null {
     const spanishMatch = SPANISH_AUTO_FEEDBACK_RE.exec(text);
     if (spanishMatch) {
@@ -625,6 +647,21 @@ export class ResultBreakdownComponent {
     const dotSpanish = `${spanishAutoFeedbackSentence(variant, rawNumber)}${evidenceSuffix}`;
     const commaSpanish = `${spanishAutoFeedbackSentence(variant, rawNumber.replace('.', ','))}${evidenceSuffix}`;
     return text === dotSpanish || text === commaSpanish;
+  }
+
+  /** Rows whose student preview is expanded while they are being edited. */
+  readonly studentPreviewOpen = signal<ReadonlySet<string>>(new Set());
+
+  toggleStudentPreview(id: string): void {
+    this.studentPreviewOpen.update(open => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  isStudentPreviewOpen(id: string): boolean {
+    return this.studentPreviewOpen().has(id);
   }
 
   isEditingRow(id: string): boolean {
@@ -786,6 +823,7 @@ export class ResultBreakdownComponent {
   }
 
   private closeEditingSession(): void {
+    this.studentPreviewOpen.set(new Set());
     this.editingRows.set(new Map());
     this.editingSessionStart.set(new Map());
     this.sessionOpenIds.set(new Set());
@@ -1206,6 +1244,17 @@ export class ResultBreakdownComponent {
     return mark ? `${hint} ${mark.hint}` : hint;
   }
 
+  /** One closed-state line for the context disclosure: the names of the sections it holds. */
+  contextSummary(item: RowView): string {
+    const parts: string[] = [];
+    if (item.description) parts.push(this.t('whatIsEvaluated'));
+    if (item.strengths.length > 0) parts.push(this.i18n.t('practicalReview.criterion.strengths'));
+    if (item.improvements.length > 0) {
+      parts.push(this.i18n.t('practicalReview.criterion.improvements'));
+    }
+    return parts.join(' · ');
+  }
+
   previewNumbers(item: RowView): { score: string } | null {
     const validated = this.validatedScore(item);
     if (!validated.valid || this.contributionError(item) !== '') return null;
@@ -1400,25 +1449,50 @@ export class ResultBreakdownComponent {
 
   private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
   private readonly breakdownTable = viewChild<ElementRef<HTMLTableElement>>('breakdownTable');
+  private lastOpenedFocusSeq = 0;
+
+  /** Opens the requested criterion, keeping it open when it already is. Handles each request once. */
+  private readonly openRequestedRow = effect(() => {
+    const request = this.focusRowRequest();
+    if (!request || request.seq === this.lastOpenedFocusSeq) return;
+    this.lastOpenedFocusSeq = request.seq;
+    untracked(() => {
+      if (!this.views().some(view => view.id === request.id)) return;
+      if (this.isEditingSession()) {
+        this.sessionOpenIds.update(ids => new Set([...ids, request.id]));
+      } else if (this.selectionControlled()) {
+        if (this.selectedRowId() !== request.id) this.rowToggled.emit(request.id);
+      } else {
+        this.defaultOpenId.set(request.id);
+      }
+    });
+  });
+
   private readonly scrollToSelectedRow = afterRenderEffect(() => {
     const request = this.focusRowRequest();
     if (!request) return;
+    const row = this.criterionRows().find(
+      item => item.nativeElement.dataset['rowId'] === request.id,
+    )?.nativeElement;
+    if (!row) return;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === request.id)) {
-      this.breakdownTable()?.nativeElement.scrollIntoView?.({
-        behavior: reduced ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }
+    // Scroll the whole table so its header stays visible instead of pushing the row to the top.
+    this.breakdownTable()?.nativeElement.scrollIntoView?.({
+      behavior: reduced ? 'auto' : 'smooth',
+      block: 'start',
+    });
   });
   private readonly focusSelectedRow = afterRenderEffect(() => {
     const req = this.focusRowRequest();
     if (!req) return;
-    if (this.criterionRows().some(row => row.nativeElement.dataset['rowId'] === req.id)) {
-      this.breakdownTable()?.nativeElement.focus({ preventScroll: true });
-    }
+    const row = this.criterionRows().find(
+      item => item.nativeElement.dataset['rowId'] === req.id,
+    )?.nativeElement;
+    if (!row) return;
+    const toggle = row.querySelector<HTMLElement>('.row-toggle');
+    (toggle ?? this.breakdownTable()?.nativeElement)?.focus({ preventScroll: true });
   });
 
   /** Rows whose whole evidence list is open. */

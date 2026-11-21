@@ -91,7 +91,6 @@
   @if (isTeacher) {
     <app-pending-correction-bar [attemptId]="attemptId()" />
     <app-ai-grading-status
-      [gradedWith]="gradedWith()"
       [canRetry]="canRetryAi()"
       [busy]="aiRetryBusy()"
       [state]="aiRetryState()"
@@ -188,7 +187,13 @@
               @if (canInspectSubmission()) {
                 @if (isTeacher) {
                   @if (attemptId(); as id) {
-                    <app-attempt-review-package [attemptId]="id" />
+                    <app-attempt-review-package
+                      [attemptId]="id"
+                      [sessionStatus]="reviewSessionStatus()"
+                      [sessionNow]="reviewSessionNow()"
+                      [extendingSession]="extendingReviewSession()"
+                      (extendSession)="extendReviewSession()"
+                    />
                   }
                 }
                 <ng-container [ngTemplateOutlet]="codeContent" />
@@ -737,6 +742,7 @@
           [changesFailure]="changesFailure()"
           [files]="filesList()"
           [filesState]="codeState()"
+          [reviewers]="reviewers()"
           [filesFailure]="codeFailure()"
           [selectedPath]="selectedPath()"
           (selected)="selectFile($event)"
@@ -750,6 +756,9 @@
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
+          [currentUserId]="session.userId()"
+          (publishedCommentSave)="savePublishedComment($event)"
+          (publishedCommentRetract)="retractPublishedComment($event)"
         />
       }
     </section>

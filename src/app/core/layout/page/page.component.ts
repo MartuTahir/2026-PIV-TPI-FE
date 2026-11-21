@@ -144,11 +144,17 @@ export class PageComponent {
     if (to === undefined) return null;
     // An explicit destination is not the parent crumb, so the parent's name must not stand in for it.
     const name = explicit ? this.backLabel() : parent?.label;
+    const backWord = this.i18n.t('common.actions.back');
+    // A label that already starts with the back phrase (e.g. "Volver a los cofres") must not be
+    // wrapped in "Volver a …" again, which would announce "Volver a Volver a los cofres".
+    const alreadyPrefixed =
+      !!name && name.trim().toLowerCase().startsWith(backWord.trim().toLowerCase());
     return {
       to,
       queryParams: explicit ? (this.backQueryParams() ?? null) : null,
-      label: name ?? this.i18n.t('common.actions.back'),
-      ariaLabel: name ? this.i18n.t('common.actions.backTo', { name }) : undefined,
+      label: name ?? backWord,
+      ariaLabel:
+        name && !alreadyPrefixed ? this.i18n.t('common.actions.backTo', { name }) : undefined,
     };
   });
 }

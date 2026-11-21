@@ -5,16 +5,16 @@
     [attr.aria-busy]="budgetLoading() || budgetBusy()"
   >
     <div class="block">
-      @if (budgetLoading() && !budgetReady() && !budgetProblem()) {
-        <span class="tpi-sr-only" role="status">
+      <span class="tpi-sr-only" role="status">
+        @if (budgetLoading()) {
           {{ 'admin.aiConsumption.credits.budget.loading' | t }}
-        </span>
+        }
+      </span>
+      @if (budgetLoading() && !budgetReady() && !budgetProblem()) {
         <div class="stats" aria-hidden="true">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
-      } @else if (budgetLoading()) {
-        <p class="meta" role="status">{{ 'admin.aiConsumption.credits.budget.loading' | t }}</p>
       }
       @if (budgetProblem()) {
         <app-error-state
@@ -30,7 +30,7 @@
             <p class="meta" role="status">
               {{ 'admin.aiConsumption.credits.budget.notConfiguredNote' | t }}
             </p>
-          } @else {
+          } @else if (!lockedByContributions()) {
             <generic-empty-state
               [title]="'admin.aiConsumption.credits.budget.notConfigured' | t"
               [description]="'admin.aiConsumption.credits.budget.notConfiguredDescription' | t"
@@ -50,25 +50,15 @@
             </generic-empty-state>
           }
         } @else {
+          <p class="lead">{{ lead() }}</p>
           <div class="stats">
-            <generic-stat
-              [label]="'admin.aiConsumption.credits.budget.total' | t"
-              [value]="budgetTotalText()"
-              [hint]="budgetTotalCredits()"
-            />
-            <generic-stat
-              [label]="'admin.aiConsumption.credits.budget.distributable' | t"
-              [value]="budgetDistributable()"
-              [hint]="'admin.aiConsumption.credits.budget.distributableHint' | t"
-            />
+            @for (figure of figures(); track figure.key) {
+              <generic-stat appearance="plain" [label]="figure.label" [value]="figure.value" />
+            }
           </div>
-          @if (budgetRevision(); as revision) {
-            <p class="meta">{{ revision }}</p>
-          }
         }
         @if (!budgetEditorOpen() && canManage()) {
           @if (lockedByContributions()) {
-            <!-- After the 409 the notice below already says it; the callout is for a known lock. -->
             @if (budgetNotice() !== 'contributionsManaged') {
               <generic-callout
                 tone="info"
@@ -76,12 +66,8 @@
               />
             }
           } @else {
-            @if (managed()) {
-              <p class="meta">{{ 'admin.aiConsumption.credits.budget.managedHint' | t }}</p>
-            }
             @if (budgetPool()?.configured) {
               <div class="toolbar">
-                <!-- ui-review: configure and modify are exclusive branches; one primary action shows at a time. -->
                 <generic-button
                   size="sm"
                   variant="primary"
@@ -113,53 +99,53 @@
       }
       @if (budgetEditorOpen()) {
         <app-course-budget-editor
-          [initialTotal]="budgetInitialTotal()"
+          [initialCredits]="budgetInitialCredits()"
           [configured]="!!budgetPool()?.configured"
           [locked]="budgetLocked()"
+          [allocated]="budgetPool()?.allocated?.credits ?? null"
+          [market]="marketTotal()"
+          [minimum]="minimumCredits()"
           (dirtyChange)="budgetDirty.set($event)"
           (reviewed)="reviewBudget($event)"
           (cancelled)="cancelBudgetEditor()"
         />
       }
-      @if (budgetReady() && budgetPool()?.configured) {
-        @if (budgetZero()) {
-          <generic-callout tone="info" [title]="'admin.aiConsumption.credits.budget.zero' | t" />
-        }
-        @if (budgetNegative()) {
-          <generic-callout
-            tone="warning"
-            [title]="'admin.aiConsumption.credits.budget.negative' | t"
-          />
-        }
-        <generic-disclosure
-          [flush]="true"
-          [title]="'admin.aiConsumption.credits.budget.pool.title' | t"
-        >
-          <generic-data-list [items]="budgetPoolDetail()" [columns]="2" [dense]="true">
-            <ng-template genericDataValue="committed" let-item>
-              <div class="title-row">
-                <span>{{ item.value }}</span>
-                <app-help-hint [topic]="help.creditsCommitments" />
-              </div>
-            </ng-template>
-            <ng-template genericDataValue="available" let-item>
-              <span>{{ item.value }}</span>
-              <p class="meta">
-                {{ 'admin.aiConsumption.credits.budget.pool.availableHint' | t }}
-              </p>
-            </ng-template>
-          </generic-data-list>
-        </generic-disclosure>
-        <generic-disclosure
-          [flush]="true"
-          [title]="'admin.aiConsumption.credits.budget.pool.auditTitle' | t"
-        >
-          <generic-data-list [items]="budgetAuditDetail()" [columns]="2" [dense]="true" />
-          <p class="meta">{{ 'admin.aiConsumption.credits.budget.pool.auditHint' | t }}</p>
-        </generic-disclosure>
-      }
     </div>
   </generic-section-card>
+
+  @if (canEnableSales() && budgetReady() && budgetPool()?.configured) {
+    <generic-section-card
+      [title]="'admin.aiConsumption.credits.sales.title' | t"
+      [headingLevel]="2"
+    >
+      <div class="block" data-market-sales>
+        @if (salesEnabled() === true) {
+          <div class="sales-state">
+            <generic-badge tone="success" appearance="soft" size="sm">
+              {{ 'admin.aiConsumption.credits.sales.enabled' | t }}
+            </generic-badge>
+            <p class="meta">{{ 'admin.aiConsumption.credits.sales.enabledDescription' | t }}</p>
+          </div>
+        } @else {
+          <p>{{ 'admin.aiConsumption.credits.sales.description' | t }}</p>
+          <p class="meta" data-sales-irreversible>
+            {{ 'admin.aiConsumption.credits.sales.irreversibleHint' | t }}
+          </p>
+          <div class="toolbar">
+            <generic-button
+              size="sm"
+              variant="primary"
+              [disabled]="salesBusy()"
+              (click)="salesConfirmOpen.set(true)"
+              data-enable-sales
+            >
+              {{ 'admin.aiConsumption.credits.sales.enable' | t }}
+            </generic-button>
+          </div>
+        }
+      </div>
+    </generic-section-card>
+  }
 }
 
 <generic-confirm-modal
@@ -186,6 +172,28 @@
   <generic-data-list [items]="budgetConfirmation()" [columns]="1" />
   <!-- The total replaces the current one: said again where the change is confirmed. -->
   <p class="meta">{{ 'admin.aiConsumption.credits.budget.totalHint' | t }}</p>
+</generic-confirm-modal>
+
+<generic-confirm-modal
+  [(open)]="salesConfirmOpen"
+  [title]="'admin.aiConsumption.credits.sales.confirmTitle' | t"
+  [message]="'admin.aiConsumption.credits.sales.confirmMessage' | t"
+  [confirmLabel]="
+    (salesBusy()
+      ? 'admin.aiConsumption.credits.sales.enabling'
+      : 'admin.aiConsumption.credits.sales.confirm'
+    ) | t
+  "
+  [cancelLabel]="'common.actions.cancel' | t"
+  [destructive]="true"
+  [closeOnConfirm]="false"
+  [confirmDisabled]="salesBusy()"
+  [cancelDisabled]="salesBusy()"
+  (confirmed)="enableSales()"
+>
+  <p class="irreversible" data-sales-irreversible>
+    <strong>{{ 'admin.aiConsumption.credits.sales.confirmIrreversible' | t }}</strong>
+  </p>
 </generic-confirm-modal>
 
 <generic-confirm-modal

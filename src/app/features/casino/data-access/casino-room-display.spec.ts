@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../core/i18n';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { RoomFactGroup, enumKey, roomDetailGroups, roomHighlights } from './casino-room-display';
+import {
+  enumKey,
+  formatClockTime,
+  isRoomOpenNow,
+  isWithinSchedule,
+  roomHighlights,
+  roomOpenStatus,
+} from './casino-room-display';
 import { CasinoRoom } from './casino.models';
 
 const ROULETTE: CasinoRoom = {
@@ -72,109 +79,99 @@ describe('casino room display', () => {
     i18n = TestBed.inject(I18nPort);
   });
 
-  /** The groups as `{ title: { label: value } }`, to assert on what the person reads. */
-  function read(groups: readonly RoomFactGroup[]): Record<string, Record<string, string>> {
-    return Object.fromEntries(
-      groups.map(group => [
-        group.title,
-        Object.fromEntries(group.facts.map(fact => [fact.label, fact.value])),
-      ]),
-    );
-  }
-
   it('turns wire enum values into dictionary keys', () => {
     expect(enumKey('THREE_VS_THREE')).toBe('threeVsThree');
     expect(enumKey('ROULETTE')).toBe('roulette');
   });
 
-  it('describes a roulette room: buy-in, bets and each enabled bet type', () => {
-    const groups = read(roomDetailGroups(ROULETTE, i18n));
-
-    expect(groups['Datos generales']).toEqual({
-      Juego: 'Ruleta',
-      Horario: 'De 09:00 a 18:30',
-      'Sesiones por día por alumno': '3',
-      'Cierre por inactividad': '10 minutos',
-    });
-    expect(groups['Entrada y retiro']).toEqual({
-      'Entrada mínima': '10 monedas',
-      'Entrada máxima': '1.000 monedas',
-      'Retiro máximo por sesión': '3.000 monedas',
-    });
-    expect(groups['Apuestas']).toEqual({
-      'Apuesta mínima': '1 ficha',
-      'Apuesta máxima por giro': '10 fichas',
-    });
-    expect(groups['Tipos de apuesta y pagos']).toEqual({
-      Pleno: 'Paga 35 a 1, hasta 5 fichas por giro',
-      Rojo: 'Paga 1 a 1',
-    });
+  it('extracts HH:mm clock times and rejects malformed values', () => {
+    expect(formatClockTime('23:30:00')).toBe('23:30');
+    expect(formatClockTime('9:05')).toBe('09:05');
+    expect(formatClockTime('25:00')).toBeNull();
+    expect(formatClockTime(null)).toBeNull();
   });
 
-  it('describes a blackjack room: table, payouts, rules and times', () => {
-    const groups = read(roomDetailGroups(BLACKJACK, i18n));
+  it('evaluates same-day and overnight schedules in Argentina time (UTC-3)', () => {
+    // 2026-11-20T21:00:00Z is 18:00 in America/Argentina/Buenos_Aires.
+    const arg1800 = new Date('2026-11-20T21:00:00Z');
+    const arg2330 = new Date('2026-11-21T02:30:00Z');
+    const arg0100 = new Date('2026-11-21T04:00:00Z');
 
-    expect(groups['Datos generales']['Horario']).toBe('Todo el día');
-    expect(groups['Datos generales']['Sesiones por día por alumno']).toBe('Sin límite');
-    expect(groups['Mesa']).toEqual({ 'Asientos por mesa': '5', Mazos: '6' });
-    expect(groups['Pagos']).toEqual({ 'Pago del blackjack': '6 a 5' });
-    expect(groups['Reglas']).toEqual({
-      'Se puede doblar': 'Sí',
-      'Se puede dividir': 'No',
-      'Se puede asegurar': 'No',
-      'La banca pide con 17 blando': 'Sí',
-    });
-    expect(groups['Tiempos']).toEqual({
-      'Tiempo para apostar': '15 segundos',
-      'Tiempo por turno': '30 segundos',
-    });
+    expect(isWithinSchedule('18:00:00', '23:00:00', arg1800)).toBe(true);
+    expect(isWithinSchedule('18:00:00', '23:00:00', arg2330)).toBe(false);
+    // Overnight window: 22:00 to 02:00 Argentina time.
+    expect(isWithinSchedule('22:00:00', '02:00:00', arg2330)).toBe(true);
+    expect(isWithinSchedule('22:00:00', '02:00:00', arg0100)).toBe(true);
+    expect(isWithinSchedule('22:00:00', '02:00:00', arg1800)).toBe(false);
+    // All day when either bound is missing.
+    expect(isWithinSchedule(null, null, arg1800)).toBe(true);
   });
 
-  it('describes a truco room: mode, points, flor, stake, commission and waits', () => {
-    const groups = read(roomDetailGroups(TRUCO, i18n));
+  it('computes open/closed status text with opening time when closed', () => {
+    const arg2000 = new Date('2026-11-20T23:00:00Z');
 
-    expect(groups['Partida']).toEqual({
-      Modalidad: '2 contra 2',
-      'Puntos de la partida': 'A 30 puntos',
-      'Se juega con flor': 'Sí',
+    const arg1200 = new Date('2026-11-20T15:00:00Z');
+    expect(roomOpenStatus({ ...ROULETTE, openNow: true }, i18n, arg1200)).toEqual({
+      open: true,
+      label: 'Abierta',
     });
-    expect(groups['Apuesta']).toEqual({
-      'Apuesta por jugador': '25 monedas',
-      'Comisión de la mesa': '5 %',
+    expect(
+      roomOpenStatus(
+        { ...ROULETTE, openNow: false, opensAt: '23:30:00', closesAt: '23:55:00' },
+        i18n,
+        arg2000,
+      ),
+    ).toEqual({
+      open: false,
+      label: 'Cerrada · abre a las 23:30',
     });
-    expect(groups['Esperas']).toEqual({
-      'Espera para completar la mesa': '5 minutos',
-      'Tolerancia de desconexión': '90 segundos',
-      'Tiempo por turno': '30 segundos',
+    expect(roomOpenStatus({ ...BLACKJACK, openNow: false }, i18n, arg2000)).toEqual({
+      open: false,
+      label: 'Cerrada ahora',
     });
+    // Staff room without openNow: only PUBLISHED and within schedule counts as open.
+    expect(isRoomOpenNow({ ...ROULETTE, status: 'DRAFT' }, arg2000)).toBe(false);
+    expect(isRoomOpenNow({ ...ROULETTE, status: 'PAUSED' }, arg2000)).toBe(false);
+    expect(isRoomOpenNow({ ...ROULETTE, status: 'PUBLISHED' }, arg2000)).toBe(false);
+    expect(isRoomOpenNow({ ...BLACKJACK, status: 'PUBLISHED' }, arg2000)).toBe(true);
   });
 
-  it('sums up what a room asks to play it, for the list cards', () => {
-    const facts = (room: CasinoRoom): Record<string, string> =>
-      Object.fromEntries(roomHighlights(room, i18n).map(fact => [fact.label, fact.value]));
+  it('follows the schedule over a stale openNow read before the room opened or closed', () => {
+    const arg2000 = new Date('2026-11-20T23:00:00Z');
+    const opensAt2000 = { ...ROULETTE, opensAt: '20:00:00', closesAt: '23:00:00' };
 
-    expect(facts(ROULETTE)).toMatchObject({
-      Entrada: 'De 10 a 1.000 monedas',
-      'Apuesta por giro': 'De 1 a 10 fichas',
-      Horario: 'De 09:00 a 18:30',
-    });
-    expect(facts(BLACKJACK)).toMatchObject({
-      'Apuesta por ronda': 'De 5 a 30 fichas',
-      'Pago del blackjack': '6 a 5',
-    });
-    expect(facts(TRUCO)).toMatchObject({
-      Modalidad: '2 contra 2',
-      'Apuesta por jugador': '25 monedas',
-    });
+    expect(isRoomOpenNow({ ...opensAt2000, openNow: false }, arg2000)).toBe(true);
+    expect(isRoomOpenNow({ ...ROULETTE, openNow: true }, arg2000)).toBe(false);
+    // Without a schedule the backend flag still decides.
+    expect(isRoomOpenNow({ ...BLACKJACK, openNow: false }, arg2000)).toBe(false);
   });
 
-  it('still lists the general data of a room that arrives without its parameters', () => {
+  it('returns the two key facts per game for the visual room cards', () => {
+    expect(roomHighlights(ROULETTE, i18n)).toEqual([
+      { label: 'Entrada', value: 'De 10 a 1.000 monedas' },
+      { label: 'Apuesta por giro', value: 'De 1 a 10 fichas' },
+    ]);
+    expect(roomHighlights(BLACKJACK, i18n)).toEqual([
+      { label: 'Entrada', value: 'De 20 a 300 monedas' },
+      { label: 'Apuesta por ronda', value: 'De 5 a 30 fichas' },
+    ]);
+    expect(roomHighlights(TRUCO, i18n)).toEqual([
+      { label: 'Apuesta por jugador', value: '25 monedas' },
+      { label: 'Modalidad', value: '2 contra 2 · A 30 puntos' },
+    ]);
+  });
+
+  it('falls back to the schedule when a room arrives without its parameters', () => {
     const bare = { roomId: 9, name: 'Sin datos', game: 'TRUCO' } as CasinoRoom;
 
-    expect(roomDetailGroups(bare, i18n).map(group => group.title)).toEqual(['Datos generales']);
-    expect(roomHighlights(bare, i18n).map(fact => fact.label)).toEqual([
-      'Horario',
-      'Sesiones por día por alumno',
-    ]);
+    expect(roomHighlights(bare, i18n)).toEqual([{ label: 'Horario', value: 'Todo el día' }]);
+  });
+
+  it('formats closed-room schedule notice without duplicated preposition', () => {
+    const schedule = i18n.t('casino.value.schedule', { from: '23:30', to: '23:55' });
+    const notice = i18n.t('casino.play.lobby.closedSchedule', { schedule });
+
+    expect(notice).not.toMatch(/de\s+de/i);
+    expect(notice).toContain('De 23:30 a 23:55');
   });
 });

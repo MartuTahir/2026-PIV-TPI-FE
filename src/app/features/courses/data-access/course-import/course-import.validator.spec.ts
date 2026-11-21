@@ -890,6 +890,11 @@ describe('validateCourseImport', () => {
         `${challenge}.persistence`,
         'INVALID_ENUM',
       );
+      expectIssue(
+        withPracticalFields({ frontend: 'STATIC' }),
+        `${challenge}.frontend`,
+        'INVALID_ENUM',
+      );
     });
 
     it('refuses a practical modality outside the catalog', () => {

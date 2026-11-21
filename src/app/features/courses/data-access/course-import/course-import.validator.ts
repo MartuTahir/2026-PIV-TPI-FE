@@ -665,6 +665,11 @@ class CourseImportValidation {
     });
     this.enumValue(childPath(path, 'difficulty'), challenge['difficulty'], 'difficulty', true);
     this.enumValue(childPath(path, 'livesPolicy'), challenge['livesPolicy'], 'livesPolicy', false);
+    // The roadmap generates life recovery nodes itself and refuses to create one (tpi-roadmap#479).
+    // Documents stored by imports started before are still resumed: the orchestrator leaves them out.
+    if (challenge['livesPolicy'] === 'RECOVERY') {
+      this.report(childPath(path, 'livesPolicy'), 'RECOVERY_SYSTEM_MANAGED');
+    }
     this.number(childPath(path, 'retries'), challenge['retries'], {
       required: true,
       integer: true,

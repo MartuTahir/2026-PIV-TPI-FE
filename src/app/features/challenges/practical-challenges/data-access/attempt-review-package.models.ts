@@ -151,7 +151,8 @@ export interface AttemptReviewPackage {
  * assessment app, with a canonical code. A backend that sends `javascript:` or any other scheme is
  * refused here, so the explicit link can never run script in the page.
  */
-const REVIEW_LAUNCH_URI = /^tpi-assessment:\/\/review\?code=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/;
+const REVIEW_LAUNCH_URI =
+  /^tpi-assessment:\/\/review\?code=[A-Za-z0-9]{4}-[A-Za-z0-9]{4}(?:&ticket=[A-Za-z0-9._~-]+)?$/;
 
 /** Whether a value is the review deep link of the desktop app. */
 export function isReviewLaunchUri(value: string): boolean {
@@ -167,8 +168,13 @@ export interface AttemptReviewSession {
   readonly code: string;
   /** ISO-8601 instant after which the code no longer works. */
   readonly expiresAt: string;
-  /** Ready-made `tpi-assessment://review?code=...` link for an installed app. */
+  /** Ready-made `tpi-assessment://review?code=...&ticket=...` link for an installed app. */
   readonly launchUri: string;
+  /**
+   * Signed ticket the exchange requires. The link carries it, and the one-line launcher asks for it
+   * on the terminal; null when the backend does not send it.
+   */
+  readonly ticket: string | null;
   /**
    * Teacher-authenticated archive (ZIP) of the frozen submission, when the backend can pack it.
    * Null hides the download link instead of hardcoding a URL in the frontend.
@@ -218,6 +224,32 @@ interface AttemptReviewPackageWire {
   sql?: unknown;
 }
 
+/** Lifecycle of the desktop review token, without the token itself. */
+export interface AttemptReviewSessionStatus {
+  readonly active: boolean;
+  /** When the token expires; null when there is no live desktop review. */
+  readonly expiresAt: string | null;
+  /** When the last-minutes extension window opens. */
+  readonly extendableAt: string | null;
+  /** Whether one extension is allowed now. */
+  readonly canExtend: boolean;
+  /** Absolute cap of the session. */
+  readonly maxExpiresAt: string | null;
+}
+
+/** Raw body of the review-session status endpoint, in both spellings. */
+interface AttemptReviewSessionStatusWire {
+  active?: unknown;
+  expires_at?: unknown;
+  expiresAt?: unknown;
+  extendable_at?: unknown;
+  extendableAt?: unknown;
+  can_extend?: unknown;
+  canExtend?: unknown;
+  max_expires_at?: unknown;
+  maxExpiresAt?: unknown;
+}
+
 /** Raw body of the review-session endpoint, in both spellings. */
 interface AttemptReviewSessionWire {
   code?: unknown;
@@ -225,6 +257,8 @@ interface AttemptReviewSessionWire {
   expiresAt?: unknown;
   launch_uri?: unknown;
   launchUri?: unknown;
+  review_ticket?: unknown;
+  reviewTicket?: unknown;
   download_url?: unknown;
   downloadUrl?: unknown;
   windows_launch_command?: unknown;
@@ -438,8 +472,38 @@ function downloadUrlOf(value: unknown): string | null {
   return /^https:\/\//i.test(text) ? text : null;
 }
 
+/** No live desktop review: the bar hides and there are no dates to count. */
+const INACTIVE_REVIEW_SESSION: AttemptReviewSessionStatus = {
+  active: false,
+  expiresAt: null,
+  extendableAt: null,
+  canExtend: false,
+  maxExpiresAt: null,
+};
+
 /**
- * Normalizes the body of a review-session request. A body without a code, an expiry and a launch
+ * Parses the lifecycle of the desktop review token. An inactive answer has no dates; an active one
+ * must name when it expires so the bar can count down.
+ * @param raw response body
+ * @returns the status, or null when an active body has no usable expiry
+ */
+export function parseAttemptReviewSessionStatus(raw: unknown): AttemptReviewSessionStatus | null {
+  const dto = recordOf(raw) as AttemptReviewSessionStatusWire | null;
+  if (!dto) return null;
+  if (dto.active !== true) return INACTIVE_REVIEW_SESSION;
+  const expiresAt = textOf(dto.expiresAt ?? dto.expires_at);
+  if (expiresAt === null || Number.isNaN(Date.parse(expiresAt))) return null;
+  return {
+    active: true,
+    expiresAt,
+    extendableAt: textOf(dto.extendableAt ?? dto.extendable_at),
+    canExtend: (dto.canExtend ?? dto.can_extend) === true,
+    maxExpiresAt: textOf(dto.maxExpiresAt ?? dto.max_expires_at),
+  };
+}
+
+/**
+ * Parses the review-session answer. The code and the signed ticket are kept as sent; a launch
  * link cannot open anything, so it is refused as an invalid answer.
  * @param raw response body
  * @returns the session, or null when the body is not a usable one
@@ -455,6 +519,7 @@ export function parseAttemptReviewSession(raw: unknown): AttemptReviewSession | 
     code,
     expiresAt,
     launchUri,
+    ticket: textOf(dto.reviewTicket ?? dto.review_ticket),
     downloadUrl: downloadUrlOf(dto.downloadUrl ?? dto.download_url),
     windowsLaunchCommand: textOf(dto.windowsLaunchCommand ?? dto.windows_launch_command),
     unixLaunchCommand: textOf(dto.unixLaunchCommand ?? dto.unix_launch_command),

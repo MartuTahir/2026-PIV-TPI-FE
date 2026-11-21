@@ -60,4 +60,10 @@ describe('AuctionRulesComponent', () => {
     expect(text).not.toContain('Retiro de la oferta');
     expect(text).not.toContain('Podés volver a ofertar');
   });
+
+  it('shows "Sin base" when baseAmount is null or omitted (R19)', async () => {
+    const text = await render({ ...BLIND, baseAmount: null });
+    expect(text).toContain('Sin base');
+    expect(text).not.toContain('0 monedas');
+  });
 });

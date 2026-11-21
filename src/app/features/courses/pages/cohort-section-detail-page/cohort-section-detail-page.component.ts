@@ -146,6 +146,8 @@ import {
                 <app-section-resources-container
                   [courseCohortId]="current.courseCohortId"
                   [courseSectionId]="current.id"
+                  [editNodes]="canWrite()"
+                  [sectionTitle]="current.title"
                 />
               } @else {
                 <p class="locked-message">
@@ -173,6 +175,8 @@ import {
                           <app-section-resources-container
                             [courseCohortId]="subsection.courseCohortId"
                             [courseSectionId]="subsection.id"
+                            [editNodes]="canWrite()"
+                            [sectionTitle]="subsection.title"
                           />
                         } @else {
                           <p class="locked-message">
@@ -486,12 +490,11 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
-  /** Opens the node creation page for the selected section. */
+  /** Opens the resource assistant over this page, in the unit of the selected section. */
   openResourceUpload(section: SectionResponse): void {
-    void this.router.navigate(
-      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'content', 'new'],
-      { queryParams: { returnUrl: this.router.url } },
-    );
+    this.resourceContainers()
+      .find(container => container.courseSectionId() === section.id)
+      ?.addContent();
   }
 
   /** Section or subsection whose repository side sheet is open; null when it is closed. */

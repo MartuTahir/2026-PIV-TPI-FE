@@ -53,6 +53,7 @@ const SYSTEM_SEED_NAMES: Record<string, string> = {
   badge_first_try: 'A la primera',
   badge_second_chance: 'Segunda oportunidad',
   badge_elite_zone: 'Zona de élite',
+  badge_ide_tutorial: 'Bienvenido al IDE',
 };
 
 function systemKey(badge: BadgeTextSource, field: 'name' | 'description'): string | null {
