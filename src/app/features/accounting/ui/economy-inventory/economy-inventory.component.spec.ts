@@ -433,6 +433,7 @@ describe('EconomyInventoryComponent', () => {
 
         expect(menu()).toBeNull();
         expect(host.querySelector('.drop.chosen')).toBeNull();
+        expect(document.activeElement).toBe(slot);
       });
 
       it('leaves Tab and Escape alone when the focus is on the list', async () => {
@@ -463,6 +464,8 @@ describe('EconomyInventoryComponent', () => {
 
         expect(menu()).toBeNull();
         expect(host.querySelector('.drop.chosen')).toBeNull();
+        // The menu closes with the focus on its slot, so the key goes on from there.
+        expect(document.activeElement).toBe(slot);
       });
     });
 

@@ -468,7 +468,7 @@
    nothing to equip, which are not buttons. */
 
 /* ui-review: fixed in the kit (ui-kit#595), pending release */
-.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled) {
+.suitcase-body:not(.horizontal) .drop:not(.chosen) ::ng-deep .tpi-slot:not(.tpi-filled) {
   border-color: transparent;
 }
 

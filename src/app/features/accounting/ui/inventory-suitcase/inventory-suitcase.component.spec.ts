@@ -196,6 +196,13 @@ describe('InventorySuitcaseComponent', () => {
       expect(css()).not.toMatch(/ button\.tpi-slot::before \{/);
     });
 
+    it('leaves the solid border of the chosen slot alone', () => {
+      // Same specificity as the rule of the chosen slot, and later: it would paint the border over.
+      expect(css()).toContain(
+        '.drop:not(.chosen) .tpi-slot:not(.tpi-filled) { border-color: transparent; }',
+      );
+    });
+
     it('keeps its colour in forced colours, where a background is repainted', () => {
       const forced = /@media \(forced-colors: active\) \{(.*?)\} \}/.exec(css())?.[1] ?? '';
 
