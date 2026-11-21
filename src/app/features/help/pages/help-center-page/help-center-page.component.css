@@ -52,6 +52,11 @@ generic-filter.categories {
   font-size: var(--fs-display);
 }
 
+/* The global heading color would win over the hero's: all its text takes the on-accent color. */
+.help-center app-help-hero :is(h1, p) {
+  color: inherit;
+}
+
 /* Category of the guide, on the hero. */
 .pill {
   justify-self: start;
