@@ -5,8 +5,8 @@ export const NOTEBOOK_PERIODS: readonly NotebookPeriod[] = ['DAILY', 'WEEKLY', '
 
 /** Day of the month that stands for "the last day" in `resetDay`. */
 export const LAST_MONTH_DAY = 0;
-/** Highest day of the month the reset can be set on, so it exists in every month. */
-export const MAX_MONTH_DAY = 28;
+/** Highest day of the month the reset can be set on; a shorter month resets on its last day. */
+export const MAX_MONTH_DAY = 31;
 
 /** Questions per period and when they go back to zero (Córdoba time). */
 export interface NotebookQuestions {

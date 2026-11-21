@@ -18453,8 +18453,8 @@
         "unknownCourse": "Curso sin nombre",
         "scope": "Estos valores rigen en todos los cursos. Cursos con valores propios: {{ count }}.",
         "customizedTitle": "Cursos con valores propios",
-        "lastDay": "Último día",
-        "monthDay": "Día {{ day }}",
+        "lastDay": "El último día de cada mes",
+        "monthDay": "El {{ day }} de cada mes",
         "weekDays": {
           "1": "Lunes",
           "2": "Martes",
@@ -18477,7 +18477,7 @@
         "resetText": {
           "daily": "Todos los días a las {{ time }}",
           "weekly": "Los {{ day }} a las {{ time }}",
-          "monthly": "El día {{ day }} de cada mes a las {{ time }}",
+          "monthly": "El {{ day }} de cada mes a las {{ time }}",
           "monthlyLast": "El último día de cada mes a las {{ time }}"
         },
         "general": {
@@ -18499,14 +18499,15 @@
           "time": "Hora del reinicio",
           "limit": "Preguntas por alumno",
           "at": "a las",
-          "hs": "hs"
+          "hs": "hs",
+          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59)."
         },
         "files": {
           "title": "Archivos",
-          "count": "Archivos por alumno",
+          "count": "Cantidad de archivos por alumno",
           "size": "Tamaño máximo de cada archivo",
           "unit": "archivos",
-          "links": "Links y notas por alumno",
+          "links": "Cantidad de links y notas por alumno",
           "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
         },
         "teacher": {
@@ -18518,10 +18519,10 @@
             "weekly": "Preguntas por semana",
             "monthly": "Preguntas por mes"
           },
-          "files": "Archivos por alumno, como máximo",
+          "files": "Cantidad máxima de archivos por alumno",
           "size": "Tamaño de cada archivo, como máximo",
           "technical": "Hasta {{ mb }} MB: el servidor no acepta archivos más grandes.",
-          "links": "Links y notas por alumno, como máximo"
+          "links": "Cantidad máxima de links y notas por alumno"
         },
         "preview": {
           "title": "Así lo ve el alumno",
@@ -47804,15 +47805,15 @@
       "6": "Sábado",
       "7": "Domingo"
     },
-    "monthDay": "Día {{ day }}",
-    "lastDay": "Último día",
+    "monthDay": "El {{ day }} de cada mes",
+    "lastDay": "El último día de cada mes",
     "files": {
       "title": "Archivos",
-      "count": "Archivos por alumno",
+      "count": "Cantidad de archivos por alumno",
       "unit": "archivos",
       "size": "Tamaño máximo de cada archivo",
       "uploadLimit": "límite de subida: {{ max }} MB",
-      "links": "Links y notas por alumno",
+      "links": "Cantidad de links y notas por alumno",
       "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
     },
     "actions": {
@@ -47837,7 +47838,8 @@
       "files": "Un número mayor que 0.",
       "mb": "Un número mayor que 0.",
       "range": "Entre 1 y {{ max }}.",
-      "links": "Un número mayor que 0."
+      "links": "Un número mayor que 0.",
+      "time": "Completá la hora (0 a 23) y los minutos (0 a 59)."
     },
     "preview": {
       "title": "Así lo ve el alumno",

@@ -110,8 +110,10 @@ describe('NotebookSettingsPanelComponent', () => {
     panel.setPeriod('MONTHLY');
 
     const days = panel.dayOptions().map(option => option.value);
-    expect(days.length).toBe(29);
+    // Del 1 al 31 y el último día.
+    expect(days.length).toBe(32);
     expect(days.at(-1)).toBe('0');
+    expect(days.at(-2)).toBe('31');
     expect(panel.draft()?.questions.resetDay).toBe(1);
     expect(panel.resetText()).toBe('admin.llm.notebookSettings.resetText.monthly');
     panel.setDay('0');

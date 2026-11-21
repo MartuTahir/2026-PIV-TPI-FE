@@ -55,6 +55,9 @@
           <div class="text">
             <p class="name">{{ 'admin.llm.notebookSettings.questions.when' | t }}</p>
             <p class="hint">{{ 'admin.llm.notebookSettings.questions.zone' | t }}</p>
+            @if (timeError()) {
+              <p class="hint time-error" role="alert">{{ timeError() }}</p>
+            }
           </div>
           <div class="controls">
             @if (values.questions.period !== 'DAILY') {
@@ -82,8 +85,9 @@
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.hour' | t"
+              [appCyclicNumber]="23"
               [value]="text(values.questions.resetHour)"
-              [error]="errorOf('questions.resetHour')"
+              [invalid]="!!errorOf('questions.resetHour')"
               (valueChange)="setQuestion('resetHour', $event)"
             />
             <span class="colon" aria-hidden="true">:</span>
@@ -94,8 +98,10 @@
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.minute' | t"
-              [value]="text(values.questions.resetMinute)"
-              [error]="errorOf('questions.resetMinute')"
+              [appCyclicNumber]="59"
+              [cyclicPad]="2"
+              [value]="minutes(values.questions.resetMinute)"
+              [invalid]="!!errorOf('questions.resetMinute')"
               (valueChange)="setQuestion('resetMinute', $event)"
             />
             <span class="sep">{{ 'admin.llm.notebookSettings.questions.hs' | t }}</span>
