@@ -6,6 +6,8 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
+import { englishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -111,6 +113,20 @@ describe('AssessmentPairingService error branches', () => {
     await firstValueFrom(service.requestCode('attempt-1'));
 
     expect(lastPost?.options?.params).toBeUndefined();
+  });
+
+  it('sends the language of the page so the launch commands speak it', async () => {
+    TestBed.overrideProvider(I18nPort, { useValue: englishI18n() });
+    const service = TestBed.inject(AssessmentPairingService);
+    postResult$ = of({
+      code: '7KQ2-M9XP',
+      expiresAt: '2026-10-07T12:05:00Z',
+      launchUri: 'tpi-assessment://open',
+    });
+
+    await firstValueFrom(service.requestCode('attempt-1', 'vm'));
+
+    expect(lastPost?.options?.params).toEqual({ runtime: 'vm', lang: 'en' });
   });
 
   it('does not toast a failed code request or status read: the launch page explains both', () => {

@@ -28100,12 +28100,8 @@
         "linux": "Linux",
         "macos": "macOS"
       },
-      "linuxExperimental": "O Linux é experimental: precisa de um servidor X11 (DISPLAY) e do Docker em execução. Se a janela não aparecer, veja a ajuda.",
-      "macosExperimental": "O macOS é experimental e ainda não foi validado em um Mac real. O Docker Desktop deve permitir emulação linux/amd64, mesmo no Apple Silicon.",
-      "macosInstall": "Primeiro instale o Docker Desktop. Se você já possui o Homebrew, instale o XQuartz com este comando em um terminal macOS:",
-      "macosManualInstall": "Se você não tem o Homebrew, baixe o XQuartz em",
-      "macosManualInstallLink": "o site oficial do XQuartz.",
-      "macosSetup": "Em Preferências > Segurança do XQuartz, ative Permitir conexões de clientes de rede e depois feche e reabra o XQuartz. Execute este comando de preparação em um terminal do XQuartz e depois o comando do desafio que aparece abaixo. Ao terminar, revogue a permissão com /opt/X11/bin/xhost -localhost. Nunca use xhost +.",
+      "linuxExperimental": "O Linux precisa do Docker Engine (o Docker Desktop não consegue mostrar a janela) e de uma sessão gráfica. Se o comando mostrar um erro, siga os passos indicados.",
+      "macosUnavailable": "No macOS o modo revisor não está disponível pelo terminal: use um computador com Windows ou Linux.",
       "unavailable": "Não há comando curto disponível para este sistema."
     },
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
