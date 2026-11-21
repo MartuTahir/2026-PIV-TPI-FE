@@ -1,11 +1,16 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
+import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
-import { AttendanceLayoutPageComponent } from './attendance-layout-page.component';
+import {
+  AttendanceLayoutPageComponent,
+  attendanceLayoutMode,
+} from './attendance-layout-page.component';
 
 @Component({ standalone: true, template: '' })
 class DummyRouteComponent {}
@@ -33,6 +38,10 @@ describe('AttendanceLayoutPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([{ path: 'courses/:cohortId/attendance', component: DummyRouteComponent }]),
+        {
+          provide: AttendanceService,
+          useValue: { classesOfDay: (): Observable<never[]> => of([]) },
+        },
       ],
     })
       .overrideComponent(AttendanceLayoutPageComponent, {
@@ -50,15 +59,16 @@ describe('AttendanceLayoutPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows "Tomar asistencia" as the header action and the other views as tabs', () => {
+  it("puts today's class above the views and leaves the settings as the header action", () => {
     const action = host().querySelector('.tab-header-actions a');
     const tabs = Array.from(host().querySelectorAll('generic-nav-tabs a')).map(link =>
       link.textContent?.trim(),
     );
 
     expect(host().textContent).toContain('Asistencias');
-    expect(action?.textContent).toContain('Tomar asistencia');
-    expect(tabs).toEqual(['Historial y alertas', 'Ranking', 'Configuración']);
+    expect(action?.textContent).toContain('Configuración');
+    expect(host().querySelector('app-attendance-today-card')).not.toBeNull();
+    expect(tabs).toEqual(['Historial y alertas', 'Ranking']);
   });
 
   it('explains the attendance percentage next to the title, not inside it', () => {
@@ -72,5 +82,23 @@ describe('AttendanceLayoutPageComponent', () => {
 
   it('tells the settings store which cohort to load', () => {
     expect(store.cohortId()).toBe('cohort-1');
+  });
+});
+
+describe('attendanceLayoutMode', () => {
+  it("shows the views under today's class on the history, the ranking and the root", () => {
+    expect(attendanceLayoutMode('/courses/c1/attendance/history')).toBe('browse');
+    expect(attendanceLayoutMode('/courses/c1/attendance/ranking?page=2')).toBe('browse');
+    expect(attendanceLayoutMode('/courses/c1/attendance')).toBe('browse');
+  });
+
+  it('gives a class being taken the whole width', () => {
+    expect(attendanceLayoutMode('/courses/c1/attendance/qr/class-1')).toBe('class');
+    expect(attendanceLayoutMode('/courses/c1/attendance/manual?classId=class-1')).toBe('class');
+    expect(attendanceLayoutMode('/o/tup/courses/c1/attendance/exit/class-1')).toBe('class');
+  });
+
+  it('tells the settings apart', () => {
+    expect(attendanceLayoutMode('/courses/c1/attendance/settings')).toBe('settings');
   });
 });

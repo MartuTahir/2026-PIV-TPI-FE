@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -254,6 +254,20 @@ export class AttendanceService {
    */
   qrToken(classId: string): Observable<AttendanceQrToken> {
     return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`, { context: quiet() });
+  }
+
+  /**
+   * Leaves the QR of an open class fixed (`true`) or makes it rotate again (`false`).
+   *
+   * TODO(attendance-static-qr): connect it to the backend once tpi-course defines the endpoint
+   * (in progress). Until then nothing is sent: the choice only lives on the professor's screen, the
+   * code keeps rotating and a reload forgets it. When the backend lands, also read the saved
+   * choice from the class detail instead of starting every class with a rotating code.
+   */
+  setStaticQr(classId: string, enabled: boolean): Observable<void> {
+    void classId;
+    void enabled;
+    return of(undefined);
   }
 
   /**

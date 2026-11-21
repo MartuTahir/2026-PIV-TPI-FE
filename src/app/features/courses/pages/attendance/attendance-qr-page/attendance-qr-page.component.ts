@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   computed,
   effect,
@@ -27,15 +29,15 @@ import {
   GenericSearchField,
   GenericSkeleton,
   GenericStat,
-  GenericTabItem,
-  GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../../core/utils/poll-every';
+import { attendanceClassDay } from '../../../data-access/attendance/attendance-class-day';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { errorStatus } from '../../../data-access/http-error.utils';
 import {
@@ -55,6 +57,7 @@ import {
   AttendanceResolveAction,
   AttendanceStatus,
   DEFAULT_NEXT_STUDENT_KEY,
+  DEFAULT_QR_CLASS_LABEL,
   attendanceStudentName,
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
@@ -96,7 +99,6 @@ interface PollKey {
     GenericSearchField,
     GenericSkeleton,
     GenericStat,
-    GenericTabs,
     AttendanceManualTableComponent,
     AttendanceQrProjectorComponent,
     AttendanceHelpComponent,
@@ -137,241 +139,262 @@ interface PollKey {
     } @else {
       <div class="qr">
         <header class="header">
-          <h2>{{ classTitle() }}</h2>
-          @if (canWrite()) {
-            <generic-button
-              [variant]="isOpen() ? 'danger' : 'secondary'"
-              size="sm"
-              [disabled]="isChangingStatus()"
-              (click)="requestToggleClass()"
-            >
-              {{ (isOpen() ? 'courses.attendance.qr.close' : 'courses.attendance.qr.reopen') | t }}
-            </generic-button>
-          }
+          <div class="title">
+            <h2>{{ classTitle() }}</h2>
+            <span aria-live="polite">
+              <generic-badge size="sm" [tone]="isOpen() ? 'primary' : 'neutral'">
+                {{ (isOpen() ? 'courses.attendance.qr.live' : 'courses.attendance.qr.closed') | t }}
+              </generic-badge>
+            </span>
+            @if (staticQr() && isOpen()) {
+              <generic-badge size="sm" tone="gold">
+                {{ 'courses.attendance.qr.static.title' | t }}
+              </generic-badge>
+            }
+          </div>
+          <div class="header-actions">
+            @if (canWrite()) {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="isChangingStatus()"
+                (click)="requestToggleClass()"
+              >
+                {{
+                  (isOpen() ? 'courses.attendance.qr.close' : 'courses.attendance.qr.reopen') | t
+                }}
+              </generic-button>
+            }
+            @if (isOpen()) {
+              <generic-button variant="primary" size="sm" (click)="startProjecting()">
+                {{ 'courses.attendance.qr.fullscreen.open' | t }}
+              </generic-button>
+            }
+          </div>
         </header>
 
-        <generic-tabs [tabs]="tabs()" [(activeId)]="activeTab" />
+        @if (!isOpen()) {
+          <generic-callout tone="info" [title]="'courses.attendance.qr.projectorClosedTitle' | t">
+            <p>{{ 'courses.attendance.qr.projectorClosedBody' | t }}</p>
+          </generic-callout>
+        }
 
-        @if (activeTab() === 'panel') {
-          <section
-            class="panel"
-            role="tabpanel"
-            [attr.aria-label]="'courses.attendance.qr.tabPanel' | t"
-          >
-            @if (liveSyncError()) {
-              <generic-callout
-                tone="warning"
-                [title]="'courses.attendance.qr.liveSyncErrorTitle' | t"
-              >
-                <p>{{ 'courses.attendance.qr.liveSyncErrorBody' | t }}</p>
-                <generic-button action variant="secondary" size="sm" (click)="retryLive()">
-                  {{ 'common.actions.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            } @else if (liveStalled()) {
-              <generic-callout
-                tone="warning"
-                [title]="'courses.attendance.qr.liveStalledTitle' | t"
-              >
-                <p>{{ 'courses.attendance.qr.liveStalledBody' | t }}</p>
-                <generic-button action variant="secondary" size="sm" (click)="retryLive()">
-                  {{ 'common.actions.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-            <div class="stats">
-              <generic-stat
-                [label]="'courses.attendance.qr.stats.present' | t"
-                [value]="present()"
-                [of]="'/ ' + total()"
+        <section class="panel" [attr.aria-label]="'courses.attendance.qr.tabPanel' | t">
+          @if (liveSyncError()) {
+            <generic-callout
+              tone="warning"
+              [title]="'courses.attendance.qr.liveSyncErrorTitle' | t"
+            >
+              <p>{{ 'courses.attendance.qr.liveSyncErrorBody' | t }}</p>
+              <generic-button action variant="secondary" size="sm" (click)="retryLive()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (liveStalled()) {
+            <generic-callout tone="warning" [title]="'courses.attendance.qr.liveStalledTitle' | t">
+              <p>{{ 'courses.attendance.qr.liveStalledBody' | t }}</p>
+              <generic-button action variant="secondary" size="sm" (click)="retryLive()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+          <div class="stats">
+            <generic-stat
+              [label]="'courses.attendance.qr.stats.present' | t"
+              [value]="present()"
+              [of]="'/ ' + total()"
+            />
+            <generic-stat
+              [label]="'courses.attendance.qr.stats.alerts' | t"
+              [value]="alerts().length"
+              [tone]="alerts().length > 0 ? 'danger' : 'success'"
+            />
+            <div class="filters">
+              <generic-select
+                [label]="'courses.attendance.qr.alerts.levelFilter' | t"
+                [placeholder]="'courses.attendance.qr.alerts.all' | t"
+                [options]="levelOptions()"
+                [(value)]="levelFilter"
               />
-              <generic-stat
-                [label]="'courses.attendance.qr.stats.alerts' | t"
-                [value]="alerts().length"
-                [tone]="alerts().length > 0 ? 'danger' : 'success'"
+              <generic-select
+                [label]="'courses.attendance.qr.alerts.networkFilter' | t"
+                [placeholder]="'courses.attendance.qr.alerts.all' | t"
+                [options]="networkOptions()"
+                [(value)]="networkFilter"
               />
-              <div class="filters">
-                <generic-select
-                  [label]="'courses.attendance.qr.alerts.levelFilter' | t"
-                  [placeholder]="'courses.attendance.qr.alerts.all' | t"
-                  [options]="levelOptions()"
-                  [(value)]="levelFilter"
-                />
-                <generic-select
-                  [label]="'courses.attendance.qr.alerts.networkFilter' | t"
-                  [placeholder]="'courses.attendance.qr.alerts.all' | t"
-                  [options]="networkOptions()"
-                  [(value)]="networkFilter"
-                />
-                <generic-button
-                  class="alerts-toggle"
-                  variant="secondary"
-                  size="md"
-                  [ariaExpanded]="showAlerts()"
-                  ariaControls="alerts-body"
-                  (click)="showAlerts.set(!showAlerts())"
-                >
-                  {{
-                    (showAlerts()
-                      ? 'courses.attendance.qr.alerts.hide'
-                      : 'courses.attendance.qr.alerts.show'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
+              <generic-button
+                class="alerts-toggle"
+                variant="secondary"
+                size="md"
+                [ariaExpanded]="showAlerts()"
+                ariaControls="alerts-body"
+                (click)="showAlerts.set(!showAlerts())"
+              >
+                {{
+                  (showAlerts()
+                    ? 'courses.attendance.qr.alerts.hide'
+                    : 'courses.attendance.qr.alerts.show'
+                  ) | t
+                }}
+              </generic-button>
             </div>
+          </div>
 
-            @if (showAlerts()) {
-              <section class="alerts" [attr.aria-label]="'courses.attendance.qr.alerts.title' | t">
-                <div id="alerts-body" class="alerts-body">
-                  @if (hiddenCount() > 0) {
-                    <p class="hidden-note">
-                      {{ 'courses.attendance.qr.alerts.hidden' | t: { count: hiddenCount() } }}
-                    </p>
-                  }
+          @if (showAlerts()) {
+            <section class="alerts" [attr.aria-label]="'courses.attendance.qr.alerts.title' | t">
+              <div id="alerts-body" class="alerts-body">
+                @if (hiddenCount() > 0) {
+                  <p class="hidden-note">
+                    {{ 'courses.attendance.qr.alerts.hidden' | t: { count: hiddenCount() } }}
+                  </p>
+                }
 
-                  @if (filteredAlerts().length === 0) {
-                    @if (isAlertFilterActive()) {
-                      <generic-empty-state
-                        [title]="'common.states.filtered.title' | t"
-                        [description]="'common.states.filtered.description' | t"
+                @if (filteredAlerts().length === 0) {
+                  @if (isAlertFilterActive()) {
+                    <generic-empty-state
+                      [title]="'common.states.filtered.title' | t"
+                      [description]="'common.states.filtered.description' | t"
+                    >
+                      <generic-button
+                        action
+                        variant="secondary"
+                        size="sm"
+                        (click)="clearAlertFilters()"
                       >
-                        <generic-button
-                          action
-                          variant="secondary"
-                          size="sm"
-                          (click)="clearAlertFilters()"
-                        >
-                          {{ 'common.actions.clearFilters' | t }}
-                        </generic-button>
-                      </generic-empty-state>
-                    } @else {
-                      <generic-empty-state
-                        [title]="'courses.attendance.qr.alerts.emptyTitle' | t"
-                        [description]="'courses.attendance.qr.alerts.emptyBody' | t"
-                      />
-                    }
+                        {{ 'common.actions.clearFilters' | t }}
+                      </generic-button>
+                    </generic-empty-state>
                   } @else {
-                    <ul class="alert-list">
-                      @for (alert of filteredAlerts(); track alert.id) {
-                        <li class="alert">
-                          <div class="alert-copy">
-                            <generic-badge [tone]="levelTone(alert.level)" size="sm">
-                              {{ 'courses.attendance.qr.alerts.levels.' + alert.level | t }}
-                            </generic-badge>
-                            <strong>
-                              {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
-                            </strong>
-                            <span class="dash" aria-hidden="true">–</span>
-                            <span>{{ alertStudents(alert) }}</span>
-                          </div>
-                          @if (canWrite()) {
-                            <div class="alert-actions">
-                              <generic-button
-                                variant="secondary"
-                                size="sm"
-                                [disabled]="resolving().has(alert.id)"
-                                (click)="resolve(alert, 'CONFIRM_PRESENT')"
-                              >
-                                {{ 'courses.attendance.qr.alerts.confirmPresent' | t }}
-                              </generic-button>
-                              @for (target of alertTargets(alert); track target.id) {
-                                <generic-button
-                                  variant="ghost"
-                                  size="sm"
-                                  [destructive]="true"
-                                  [disabled]="resolving().has(alert.id)"
-                                  (click)="resolve(alert, 'SET_ABSENT', target.id)"
-                                >
-                                  @if (alertTargets(alert).length > 1) {
-                                    {{
-                                      'courses.attendance.qr.alerts.setAbsentNamed'
-                                        | t: { name: target.name }
-                                    }}
-                                  } @else {
-                                    {{ 'courses.attendance.qr.alerts.setAbsent' | t }}
-                                  }
-                                </generic-button>
-                              }
-                            </div>
-                          }
-                        </li>
-                      }
-                    </ul>
+                    <generic-empty-state
+                      [title]="'courses.attendance.qr.alerts.emptyTitle' | t"
+                      [description]="'courses.attendance.qr.alerts.emptyBody' | t"
+                    />
                   }
-                </div>
-              </section>
-            }
-
-            <section class="roster" aria-labelledby="roster-title">
-              <div class="title-row">
-                <h3 id="roster-title">{{ 'courses.attendance.qr.roster.title' | t }}</h3>
-              </div>
-              <div class="roster-toolbar">
-                <generic-search-field
-                  [label]="'courses.attendance.qr.roster.search.label' | t"
-                  [placeholder]="'courses.attendance.qr.roster.search.placeholder' | t"
-                  [clearLabel]="'courses.attendance.qr.roster.search.clear' | t"
-                  [(value)]="rosterQuery"
-                />
-                <div class="legend-group">
-                  <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-                    @for (status of legend(); track status.id) {
-                      <li>
-                        <app-attendance-status-chip
-                          [letter]="status.letter"
-                          [color]="status.color"
-                          [name]="status.name"
-                        />
+                } @else {
+                  <ul class="alert-list">
+                    @for (alert of filteredAlerts(); track alert.id) {
+                      <li class="alert">
+                        <div class="alert-copy">
+                          <generic-badge [tone]="levelTone(alert.level)" size="sm">
+                            {{ 'courses.attendance.qr.alerts.levels.' + alert.level | t }}
+                          </generic-badge>
+                          <strong>
+                            {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
+                          </strong>
+                          <span class="dash" aria-hidden="true">–</span>
+                          <span>{{ alertStudents(alert) }}</span>
+                        </div>
+                        @if (canWrite()) {
+                          <div class="alert-actions">
+                            <generic-button
+                              variant="secondary"
+                              size="sm"
+                              [disabled]="resolving().has(alert.id)"
+                              (click)="resolve(alert, 'CONFIRM_PRESENT')"
+                            >
+                              {{ 'courses.attendance.qr.alerts.confirmPresent' | t }}
+                            </generic-button>
+                            @for (target of alertTargets(alert); track target.id) {
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                [destructive]="true"
+                                [disabled]="resolving().has(alert.id)"
+                                (click)="resolve(alert, 'SET_ABSENT', target.id)"
+                              >
+                                @if (alertTargets(alert).length > 1) {
+                                  {{
+                                    'courses.attendance.qr.alerts.setAbsentNamed'
+                                      | t: { name: target.name }
+                                  }}
+                                } @else {
+                                  {{ 'courses.attendance.qr.alerts.setAbsent' | t }}
+                                }
+                              </generic-button>
+                            }
+                          </div>
+                        }
                       </li>
                     }
                   </ul>
-                  <app-attendance-help
-                    [text]="'courses.attendance.qr.roster.hint' | t"
-                    [label]="'courses.attendance.qr.roster.helpLabel' | t"
-                  />
-                </div>
-                <div class="state" aria-live="polite">
-                  <span class="state-label">{{ 'courses.attendance.qr.stats.state' | t }}</span>
-                  <generic-badge [tone]="isOpen() ? 'success' : 'neutral'">
-                    {{
-                      (isOpen() ? 'courses.attendance.qr.live' : 'courses.attendance.qr.closed') | t
-                    }}
-                  </generic-badge>
-                </div>
+                }
               </div>
-              <app-attendance-manual-table
-                entryMode="KEYS"
-                [students]="rosterStudents()"
-                [present]="store.groups().present"
-                [absent]="store.groups().absent"
-                [tags]="store.groups().tags"
-                [nextStudentKey]="nextStudentKey()"
-                [marks]="marks()"
-                [readOnly]="!canWrite()"
-                [alertsByStudent]="alertsByStudent()"
-                (markChange)="onMarkChange($event)"
-              />
             </section>
-          </section>
-        } @else {
-          @if (isOpen()) {
-            <section role="tabpanel" [attr.aria-label]="'courses.attendance.qr.tabProjector' | t">
-              <app-attendance-qr-projector
-                [classId]="classId()!"
-                [present]="present()"
-                [total]="total()"
-              />
-            </section>
-          } @else {
-            <generic-empty-state
-              [title]="'courses.attendance.qr.projectorClosedTitle' | t"
-              [description]="'courses.attendance.qr.projectorClosedBody' | t"
-            />
           }
-        }
+
+          <section class="roster" aria-labelledby="roster-title">
+            <div class="title-row">
+              <h3 id="roster-title">{{ 'courses.attendance.qr.roster.title' | t }}</h3>
+            </div>
+            <div class="roster-toolbar">
+              <generic-search-field
+                [label]="'courses.attendance.qr.roster.search.label' | t"
+                [placeholder]="'courses.attendance.qr.roster.search.placeholder' | t"
+                [clearLabel]="'courses.attendance.qr.roster.search.clear' | t"
+                [(value)]="rosterQuery"
+              />
+              <div class="legend-group">
+                <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                  @for (status of legend(); track status.id) {
+                    <li>
+                      <app-attendance-status-chip
+                        [letter]="status.letter"
+                        [color]="status.color"
+                        [name]="status.name"
+                      />
+                    </li>
+                  }
+                </ul>
+                <app-attendance-help
+                  [text]="'courses.attendance.qr.roster.hint' | t"
+                  [label]="'courses.attendance.qr.roster.helpLabel' | t"
+                />
+              </div>
+            </div>
+            <app-attendance-manual-table
+              entryMode="KEYS"
+              [students]="rosterStudents()"
+              [present]="store.groups().present"
+              [absent]="store.groups().absent"
+              [tags]="store.groups().tags"
+              [nextStudentKey]="nextStudentKey()"
+              [marks]="marks()"
+              [readOnly]="!canWrite()"
+              [alertsByStudent]="alertsByStudent()"
+              (markChange)="onMarkChange($event)"
+            />
+          </section>
+        </section>
       </div>
+
+      @if (projecting() && isOpen()) {
+        <app-attendance-qr-projector
+          [classId]="classId()!"
+          [present]="present()"
+          [total]="total()"
+          [heading]="classTitle()"
+          [subtitle]="courseName()"
+          [staticCode]="staticQr()"
+          [canWrite]="canWrite()"
+          [busy]="isChangingStatus() || isChangingQrMode()"
+          [trapFocus]="!closeConfirmOpen() && !staticConfirmOpen() && !leaving()"
+          (exitRequested)="stopProjecting()"
+          (staticToggleRequested)="requestStaticToggle()"
+          (closeRequested)="requestToggleClass()"
+        />
+      }
     }
+
+    <!-- A fixed code can be shared with a photo, so leaving it fixed asks first. It takes nothing
+         away and can be undone at once, so it is not destructive. -->
+    <generic-confirm-modal
+      [(open)]="staticConfirmOpen"
+      [title]="'courses.attendance.qr.static.confirmTitle' | t"
+      [message]="'courses.attendance.qr.static.confirmBody' | t"
+      [confirmLabel]="'courses.attendance.qr.static.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="setStaticQr(true)"
+    />
 
     <!-- Leaving closes the class for every student: destructive, so the focus starts on staying.
          It waits for the close: confirming keeps it open until the request answers. -->
@@ -429,6 +452,14 @@ interface PollKey {
       font-size: 1.05rem;
     }
 
+    .title,
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
     h3 {
       font-size: var(--fs-body);
     }
@@ -446,14 +477,6 @@ interface PollKey {
       align-items: start;
     }
 
-    .state {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      margin-left: auto;
-    }
-
-    .state-label,
     .hidden-note {
       color: var(--text-secondary);
     }
@@ -564,6 +587,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly document = inject(DOCUMENT);
 
   /** Class to run, bound from the route parameter. */
   readonly classId = input<string | undefined>(undefined);
@@ -582,7 +607,17 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     );
   });
 
-  protected readonly activeTab = signal('panel');
+  /** The projector view covers the screen; it lives on this route because leaving closes the class. */
+  protected readonly projecting = signal(false);
+  /** Whether this page asked the browser for full screen, so only then it leaves it. */
+  private ownsFullscreen = false;
+  /**
+   * The code stays fixed for the rest of the class. TODO(attendance-static-qr): start from what the
+   * backend saved for the class once it exposes it; today every class starts rotating.
+   */
+  protected readonly staticQr = signal(false);
+  protected readonly staticConfirmOpen = signal(false);
+  protected readonly isChangingQrMode = signal(false);
   /** Whether the question about closing the class is open, because the professor is leaving. */
   protected readonly leaving = signal(false);
   private leaveAnswer?: (canLeave: boolean) => void;
@@ -648,11 +683,6 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     );
   });
 
-  protected readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'panel', label: this.i18n.t('courses.attendance.qr.tabPanel') },
-    { id: 'projector', label: this.i18n.t('courses.attendance.qr.tabProjector') },
-  ]);
-
   protected readonly levelOptions = computed<GenericSelectOption[]>(() =>
     (['HIGH', 'MEDIUM', 'LOW'] as const).map(level => ({
       value: level,
@@ -714,11 +744,25 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     return byStudent;
   });
 
+  /**
+   * «Clase de hoy · sábado 21/11», or «Clase del jueves 5/11» for another day. A label the
+   * professor typed follows it; the default label of a QR class says nothing new here.
+   */
   protected readonly classTitle = computed(() => {
     const current = this.detail.value();
     if (!current) return '';
-    return current.label ? `${current.classDate} · ${current.label}` : current.classDate;
+    const day = attendanceClassDay(current.classDate, this.i18n.locale()) ?? current.classDate;
+    const title = this.i18n.t(
+      current.classDate === this.regionalFormat.todayKey()
+        ? 'courses.attendance.qr.titleToday'
+        : 'courses.attendance.qr.titleOtherDay',
+      { day },
+    );
+    const label = current.label?.trim();
+    return label && label !== DEFAULT_QR_CLASS_LABEL ? `${title} · ${label}` : title;
   });
+
+  protected readonly courseName = computed(() => this.facade.cohort()?.courseBaseName ?? '');
 
   protected readonly startLink = computed(() => [
     '/courses',
@@ -759,6 +803,25 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         window.removeEventListener('pagehide', close);
       });
     });
+
+    // Esc in the browser's full screen leaves it without passing through the page: the projector
+    // view goes with it. A class that closes takes the projector away too.
+    effect(onCleanup => {
+      if (!this.projecting()) return;
+      if (!this.isOpen()) {
+        untracked(() => this.stopProjecting());
+        return;
+      }
+      const onChange = (): void => {
+        if (this.ownsFullscreen && !this.document.fullscreenElement) {
+          this.ownsFullscreen = false;
+          this.projecting.set(false);
+        }
+      };
+      this.document.addEventListener('fullscreenchange', onChange);
+      onCleanup(() => this.document.removeEventListener('fullscreenchange', onChange));
+    });
+    inject(DestroyRef).onDestroy(() => this.stopProjecting());
 
     // The saves go one at a time: the server processes them in the order they were made and the
     // answers arrive in that order, so an old answer can never draw over a newer edit.
@@ -960,6 +1023,49 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.isChangingStatus.set(false);
         this.showError(error);
         this.cancelLeave();
+      },
+    });
+  }
+
+  /**
+   * Shows the projector over the whole screen. The browser's full screen also hides its own bars;
+   * when the browser refuses it, the view still covers the app.
+   */
+  protected startProjecting(): void {
+    this.projecting.set(true);
+    const root = this.document.documentElement;
+    if (this.document.fullscreenElement || typeof root.requestFullscreen !== 'function') return;
+    root
+      .requestFullscreen()
+      .then(() => (this.ownsFullscreen = true))
+      .catch(() => undefined);
+  }
+
+  protected stopProjecting(): void {
+    this.projecting.set(false);
+    if (!this.ownsFullscreen) return;
+    this.ownsFullscreen = false;
+    if (this.document.fullscreenElement) this.document.exitFullscreen().catch(() => undefined);
+  }
+
+  /** Leaving the code fixed asks first; making it rotate again only makes it safer. */
+  protected requestStaticToggle(): void {
+    if (this.staticQr()) this.setStaticQr(false);
+    else this.staticConfirmOpen.set(true);
+  }
+
+  protected setStaticQr(enabled: boolean): void {
+    const classId = this.classId();
+    if (!classId || this.isChangingQrMode()) return;
+    this.isChangingQrMode.set(true);
+    this.service.setStaticQr(classId, enabled).subscribe({
+      next: () => {
+        this.isChangingQrMode.set(false);
+        this.staticQr.set(enabled);
+      },
+      error: (error: unknown) => {
+        this.isChangingQrMode.set(false);
+        this.showError(error);
       },
     });
   }

@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+
+import { EMPTY, catchError, filter, switchMap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericIcon,
   GenericInput,
   GenericModal,
 } from '@2026-p4-fe/ui';
@@ -12,10 +17,12 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { attendanceClassDay } from '../../../data-access/attendance/attendance-class-day';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceClass,
   AttendanceMethod,
+  DEFAULT_QR_CLASS_LABEL,
   MAX_ATTENDANCE_LABEL_LENGTH,
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
@@ -30,14 +37,28 @@ function todayIso(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** Start of the attendance module: choose how to take attendance and see the cohort template. */
+/** i18n key of the name of each way of taking attendance. */
+const METHOD_NAMES: Record<AttendanceMethod, string> = {
+  MANUAL: 'courses.attendance.start.manual.title',
+  QR: 'courses.attendance.start.qr.title',
+  QR_EXIT: 'courses.attendance.start.qrExit.title',
+};
+
+/**
+ * Today's class at the top of the attendance module: the ways of taking attendance while there is
+ * none running, and the way back to it while there is. Opening a second class of the same kind on
+ * the same day asks first.
+ */
 @Component({
-  selector: 'app-attendance-start-page',
+  selector: 'app-attendance-today-card',
   standalone: true,
   imports: [
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericIcon,
     GenericInput,
     GenericModal,
     OverlayFocusDirective,
@@ -46,77 +67,73 @@ function todayIso(): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="start">
-      <h2 class="method-title">{{ 'courses.attendance.start.methodTitle' | t }}</h2>
+    <generic-card padding="md">
+      <section class="today" aria-labelledby="attendance-today-title">
+        <generic-icon class="icon" name="calendar" aria-hidden="true" />
+        <div class="copy">
+          <div class="title-row">
+            <h3 id="attendance-today-title">
+              {{ 'courses.attendance.today.title' | t: { day: todayLabel() } }}
+            </h3>
+            <app-help-hint [topic]="help.qrAttendance" />
+          </div>
+          <p>
+            @if (runningClass(); as running) {
+              {{ 'courses.attendance.today.running' | t: { method: methodName(running) } }}
+            } @else if (todayClasses().length > 0) {
+              {{ 'courses.attendance.today.done' | t }}
+            } @else {
+              {{ 'courses.attendance.today.none' | t }}
+            }
+          </p>
+        </div>
+
+        <div class="actions">
+          @if (runningClass(); as running) {
+            <a
+              genericButton
+              variant="primary"
+              size="sm"
+              [routerLink]="classLink(running)"
+              [queryParams]="running.method === 'MANUAL' ? { classId: running.id } : null"
+            >
+              {{ 'courses.attendance.today.resume' | t }}
+            </a>
+          } @else {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('MANUAL')"
+            >
+              {{ openingLabel('MANUAL') | t }}
+            </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('QR_EXIT')"
+            >
+              {{ openingLabel('QR_EXIT') | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              size="sm"
+              [disabled]="!canWrite() || isOpening()"
+              (click)="openList('QR')"
+            >
+              {{ openingLabel('QR') | t }}
+            </generic-button>
+          }
+        </div>
+      </section>
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.attendance.start.errorTitle' | t">
           <p>{{ errorMessage() }}</p>
         </generic-callout>
       }
-
-      <div class="method-cards">
-        <generic-card padding="md">
-          <div class="method">
-            <h2>{{ 'courses.attendance.start.manual.title' | t }}</h2>
-            <p>{{ 'courses.attendance.start.manual.body' | t }}</p>
-            <generic-button
-              variant="primary"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('MANUAL')"
-            >
-              {{
-                (isOpening()
-                  ? 'courses.attendance.start.manual.opening'
-                  : 'courses.attendance.start.manual.action'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-        </generic-card>
-
-        <generic-card padding="md">
-          <div class="method">
-            <div class="title-row">
-              <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
-              <app-help-hint [topic]="help.qrAttendance" />
-            </div>
-            <p>{{ 'courses.attendance.start.qr.body' | t }}</p>
-            <generic-button
-              variant="secondary"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('QR')"
-            >
-              {{
-                (isOpening()
-                  ? 'courses.attendance.start.qr.opening'
-                  : 'courses.attendance.start.qr.action'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-        </generic-card>
-
-        <generic-card padding="md">
-          <div class="method">
-            <h2>{{ 'courses.attendance.start.qrExit.title' | t }}</h2>
-            <p>{{ 'courses.attendance.start.qrExit.body' | t }}</p>
-            <generic-button
-              variant="secondary"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('QR_EXIT')"
-            >
-              {{
-                (isOpening()
-                  ? 'courses.attendance.start.qrExit.opening'
-                  : 'courses.attendance.start.qrExit.action'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-        </generic-card>
-      </div>
-    </div>
+    </generic-card>
 
     <generic-modal
       appOverlayFocus
@@ -144,69 +161,56 @@ function todayIso(): string {
     </generic-modal>
   `,
   styles: `
-    .start {
-      display: flex;
-      flex-direction: column;
-      gap: var(--page-gap);
+    :host {
+      display: block;
     }
 
-    /* The ways of taking attendance share one row, with equal widths and heights; narrow screens
-       stack them. */
-    .method-cards {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .today {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 1rem;
     }
 
-    @media (max-width: 60rem) {
-      .method-cards {
-        grid-template-columns: minmax(0, 1fr);
-      }
+    .icon {
+      flex-shrink: 0;
+      color: var(--tpi-primary);
     }
 
-    /* A grid host stretches the card of the kit to the height and width of its column. */
-    .method-cards generic-card {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* Title and text on top, the button always on the same line at the bottom. */
-    .method {
+    .copy {
       display: flex;
+      flex: 1 1 18rem;
       flex-direction: column;
-      height: 100%;
-    }
-
-    .method p {
-      flex: 1;
-    }
-
-    h2 {
-      margin: 0 0 0.5rem;
-      font-size: 1.05rem;
-      color: var(--tpi-text);
+      gap: 0.25rem;
+      min-width: 0;
     }
 
     .title-row {
       display: flex;
-      flex-shrink: 0;
       align-items: center;
       gap: var(--space-1);
-      min-width: 0;
-      margin-bottom: 0.5rem;
     }
 
-    .title-row h2 {
+    h3 {
       margin: 0;
+      font-size: var(--fs-h3);
+      color: var(--tpi-text);
     }
 
-    .method-title {
+    p {
       margin: 0;
+      font-size: var(--fs-ui);
+      color: var(--tpi-text-secondary);
     }
 
-    /* The button gets room from the text above it. */
-    .method-cards generic-button {
-      display: inline-block;
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    generic-callout {
+      display: block;
       margin-top: 1rem;
     }
 
@@ -233,7 +237,7 @@ function todayIso(): string {
     }
   `,
 })
-export class AttendanceStartPageComponent {
+export class AttendanceTodayCardComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
@@ -243,7 +247,7 @@ export class AttendanceStartPageComponent {
 
   protected readonly canWrite = this.facade.canWrite;
   protected readonly maxLabelLength = MAX_ATTENDANCE_LABEL_LENGTH;
-  /** Help of the QR attendance, beside the title of its card. */
+  /** Help of the QR attendance, beside the title of the card. */
   protected readonly help = COURSES_HELP_TOPICS;
   protected readonly isOpening = signal(false);
   protected readonly errorMessage = signal('');
@@ -252,14 +256,64 @@ export class AttendanceStartPageComponent {
   protected readonly newLabel = signal('');
   /** Way of taking attendance the professor is opening a class for. */
   private pendingMethod: AttendanceMethod = 'MANUAL';
+  /** Method whose button is opening a class, to say so on that button only. */
+  private readonly openingMethod = signal<AttendanceMethod | null>(null);
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
+
+  /** Classes of today, to tell a class still running from a day already taken. */
+  protected readonly todayClasses = signal<AttendanceClass[]>([]);
+  /** The latest class of today that is still open: the card leads back to it. */
+  protected readonly runningClass = computed(() =>
+    [...this.todayClasses()].reverse().find(item => item.status === 'OPEN'),
+  );
+  protected readonly todayLabel = computed(
+    () => attendanceClassDay(todayIso(), this.i18n.locale()) ?? todayIso(),
+  );
+
+  constructor() {
+    toObservable(this.activeCohortId)
+      .pipe(
+        filter((id): id is string => !!id),
+        switchMap(id =>
+          // error-toast-exempt: without today's classes the card still offers every way of taking
+          // attendance, and opening one reads them again and tells its own failure.
+          this.service.classesOfDay(id, todayIso()).pipe(catchError(() => EMPTY)),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(classes => this.todayClasses.set(classes));
+  }
+
+  protected methodName(item: AttendanceClass): string {
+    const name = this.i18n.t(METHOD_NAMES[item.method]);
+    const label = item.label?.trim();
+    return label && label !== DEFAULT_QR_CLASS_LABEL ? `${name} · ${label}` : name;
+  }
+
+  protected openingLabel(method: AttendanceMethod): string {
+    if (this.openingMethod() !== method) return METHOD_NAMES[method];
+    return method === 'MANUAL'
+      ? 'courses.attendance.start.manual.opening'
+      : method === 'QR'
+        ? 'courses.attendance.start.qr.opening'
+        : 'courses.attendance.start.qrExit.opening';
+  }
+
+  /** Page of a running class; a manual one also needs `classId` in the query. */
+  protected classLink(target: AttendanceClass): unknown[] {
+    const base = ['/courses', this.activeCohortId(), 'attendance'];
+    if (target.method === 'QR') return [...base, 'qr', target.id];
+    if (target.method === 'QR_EXIT') return [...base, 'exit', target.id];
+    return [...base, 'manual'];
+  }
 
   /** Opens today's class: asks before creating a second one of the same kind for the same date. */
   protected openList(method: AttendanceMethod): void {
     const cohortId = this.activeCohortId();
     if (!cohortId || this.isOpening()) return;
     this.pendingMethod = method;
+    this.openingMethod.set(method);
     this.isOpening.set(true);
     this.errorMessage.set('');
 
@@ -268,7 +322,7 @@ export class AttendanceStartPageComponent {
         const classes = allClasses.filter(item => item.method === method);
         if (classes.length > 0) {
           this.existingClasses.set(classes);
-          this.isOpening.set(false);
+          this.stopOpening();
         } else {
           this.createClass(cohortId, '');
         }
@@ -288,6 +342,7 @@ export class AttendanceStartPageComponent {
     const cohortId = this.activeCohortId();
     if (!cohortId) return;
     this.isOpening.set(true);
+    this.openingMethod.set(this.pendingMethod);
     this.createClass(cohortId, this.newLabel().trim());
   }
 
@@ -297,7 +352,7 @@ export class AttendanceStartPageComponent {
 
   private createClass(cohortId: string, typedLabel: string): void {
     // A class taken with the QR is marked "QR" in the history unless the professor wrote a note.
-    const label = typedLabel || (this.pendingMethod === 'QR' ? 'QR' : '');
+    const label = typedLabel || (this.pendingMethod === 'QR' ? DEFAULT_QR_CLASS_LABEL : '');
     this.service
       .createClass(cohortId, { method: this.pendingMethod, ...(label ? { label } : {}) })
       .subscribe({
@@ -311,7 +366,7 @@ export class AttendanceStartPageComponent {
   }
 
   private goToList(target: AttendanceClass): void {
-    this.isOpening.set(false);
+    this.stopOpening();
     const base = ['/courses', this.activeCohortId(), 'attendance'];
     if (target.method === 'QR') {
       void this.router.navigate([...base, 'qr', target.id]);
@@ -322,8 +377,13 @@ export class AttendanceStartPageComponent {
     }
   }
 
-  private fail(error: unknown): void {
+  private stopOpening(): void {
     this.isOpening.set(false);
+    this.openingMethod.set(null);
+  }
+
+  private fail(error: unknown): void {
+    this.stopOpening();
     this.errorMessage.set(attendanceErrorMessage(error, this.i18n));
   }
 }

@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+import { filter, map } from 'rxjs';
 
 import {
   GenericButtonStyle,
   GenericCallout,
+  GenericIcon,
   GenericNavTabLink,
   type GenericNavTabItem,
   GenericNavTabs,
@@ -12,22 +16,40 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
+import { AttendanceTodayCardComponent } from '../attendance-today-card/attendance-today-card.component';
 
 interface AttendanceTab {
   /** i18n key of the label. */
   label: string;
   /** Path relative to the attendance route. */
   path: string;
-  exact: boolean;
 }
 
 /**
- * Shell of the attendance module: title, inner navigation and the settings every screen shares.
+ * What the module is showing: its views (history, ranking) under today's class, its settings, or a
+ * class being taken, which gets the whole width with only the way back above it.
+ */
+export type AttendanceLayoutMode = 'browse' | 'settings' | 'class';
+
+/** Mode of an attendance URL, from the segment that follows `attendance`. */
+export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
+  const path = url.split(/[?#]/)[0];
+  const match = /\/attendance\/([^/]+)/.exec(path);
+  const section = match?.[1];
+  if (section === 'settings') return 'settings';
+  if (section === 'manual' || section === 'qr' || section === 'exit') return 'class';
+  return 'browse';
+}
+
+/**
+ * Shell of the attendance module: title, today's class, the views and the settings every screen
+ * shares.
  * Mounted under the cohort layout, which already checked the user teaches in the cohort.
  */
 @Component({
@@ -37,10 +59,13 @@ interface AttendanceTab {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    AttendanceTodayCardComponent,
+    BackLinkComponent,
     CourseTabHeaderComponent,
     ErrorStateComponent,
     GenericButtonStyle,
     GenericCallout,
+    GenericIcon,
     GenericNavTabLink,
     GenericNavTabs,
     GenericSkeleton,
@@ -51,39 +76,30 @@ interface AttendanceTab {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="attendance">
-      <!-- "Tomar asistencia" does something, so it is the header action; the other entries change
-           the view, so they are tabs under the header. -->
-      <app-course-tab-header
-        [heading]="'courses.attendance.title' | t"
-        [description]="'courses.attendance.description' | t"
-      >
-        <app-help-hint titleExtra [topic]="help.attendancePercent" />
-        <a
-          actions
-          genericButton
-          variant="primary"
-          size="sm"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [routerLink]="tabLink(takeTab)"
+      @if (mode() === 'browse') {
+        <!-- Taking attendance lives in the card of today's class; settings is a place of its own,
+             reached from the header. -->
+        <app-course-tab-header
+          [heading]="'courses.attendance.title' | t"
+          [description]="'courses.attendance.description' | t"
         >
-          {{ takeTab.label | t }}
-        </a>
-        <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
-          <ng-template genericNavTabLink let-item>
-            <a
-              class="tpi-tab"
-              [routerLink]="item.href"
-              routerLinkActive
-              #active="routerLinkActive"
-              [attr.aria-current]="active.isActive ? 'page' : null"
-            >
-              {{ item.label }}
-            </a>
-          </ng-template>
-        </generic-nav-tabs>
-      </app-course-tab-header>
+          <app-help-hint titleExtra [topic]="help.attendancePercent" />
+          <a actions genericButton variant="secondary" size="sm" [routerLink]="link('settings')">
+            <generic-icon name="sliders" aria-hidden="true" />
+            {{ 'courses.attendance.nav.settings' | t }}
+          </a>
+        </app-course-tab-header>
+      } @else {
+        <!-- Inside a class or the settings the way out is one link; leaving an open class still
+             asks first (route guard of the class pages). -->
+        <app-back-link [to]="link('history')" [label]="'courses.attendance.title' | t" />
+        @if (mode() === 'settings') {
+          <app-course-tab-header
+            [heading]="'courses.attendance.settingsTitle' | t"
+            [description]="'courses.attendance.settingsDescription' | t"
+          />
+        }
+      }
 
       @if (!canWrite()) {
         <generic-callout tone="info" [title]="'courses.attendance.readOnly.title' | t">
@@ -114,6 +130,22 @@ interface AttendanceTab {
           (retry)="store.reload()"
         />
       } @else {
+        @if (mode() === 'browse') {
+          <app-attendance-today-card [cohortId]="activeCohortId()" />
+          <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
+            <ng-template genericNavTabLink let-item>
+              <a
+                class="tpi-tab"
+                [routerLink]="item.href"
+                routerLinkActive
+                #active="routerLinkActive"
+                [attr.aria-current]="active.isActive ? 'page' : null"
+              >
+                {{ item.label }}
+              </a>
+            </ng-template>
+          </generic-nav-tabs>
+        }
         <router-outlet />
       }
     </section>
@@ -149,18 +181,19 @@ export class AttendanceLayoutPageComponent {
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
-  /** The header action: taking attendance is the attendance route itself. */
-  protected readonly takeTab: AttendanceTab = {
-    label: 'courses.attendance.nav.take',
-    path: '',
-    exact: true,
-  };
+  private readonly router = inject(Router);
+  protected readonly mode = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => attendanceLayoutMode(event.urlAfterRedirects)),
+    ),
+    { initialValue: attendanceLayoutMode(this.router.url) },
+  );
 
-  /** Views of the module, shown as tabs under the header. */
+  /** Views of the module, shown as tabs under today's class. */
   protected readonly tabs: readonly AttendanceTab[] = [
-    { label: 'courses.attendance.nav.history', path: 'history', exact: false },
-    { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
-    { label: 'courses.attendance.nav.settings', path: 'settings', exact: false },
+    { label: 'courses.attendance.nav.history', path: 'history' },
+    { label: 'courses.attendance.nav.ranking', path: 'ranking' },
   ];
 
   protected readonly navItems = computed<GenericNavTabItem[]>(() => {
@@ -168,13 +201,12 @@ export class AttendanceLayoutPageComponent {
     return this.tabs.map(tab => ({
       id: tab.path,
       label: this.i18n.t(tab.label),
-      href: this.tabLink(tab).join('/'),
+      href: this.link(tab.path).join('/'),
     }));
   });
 
-  protected tabLink(tab: AttendanceTab): string[] {
-    const base = ['/courses', this.activeCohortId() ?? '', 'attendance'];
-    return tab.path ? [...base, tab.path] : base;
+  protected link(path: string): string[] {
+    return ['/courses', this.activeCohortId() ?? '', 'attendance', path];
   }
 
   constructor() {

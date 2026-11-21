@@ -24451,7 +24451,6 @@
       "loading": "Loading attendance…",
       "nav": {
         "aria": "Attendance sections",
-        "take": "Take attendance",
         "history": "History and alerts",
         "ranking": "Ranking",
         "settings": "Settings"
@@ -24505,18 +24504,13 @@
         "conflict": "The course is archived or the change clashes with another one."
       },
       "start": {
-        "methodTitle": "Attendance methods",
         "errorTitle": "We could not open the list",
         "manual": {
           "title": "Manual entry",
-          "body": "Mark each student with the keyboard or with checkboxes.",
-          "action": "Open list",
           "opening": "Opening list…"
         },
         "qr": {
           "title": "QR code",
-          "body": "Students scan a changing code and confirm from their phone.",
-          "action": "Start class with QR",
           "opening": "Opening class…"
         },
         "existing": {
@@ -24529,8 +24523,6 @@
         },
         "qrExit": {
           "title": "Exit QR",
-          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
-          "action": "Start class with exit QR",
           "opening": "Opening class…"
         }
       },
@@ -24758,8 +24750,6 @@
       "qr": {
         "codeAlt": "QR code to register attendance",
         "countdown": "Time until the code changes",
-        "presentCaption": "present",
-        "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "liveSyncErrorTitle": "Live attendance could not be updated.",
@@ -24773,7 +24763,6 @@
           "confirm": "Close class and leave"
         },
         "tabPanel": "Professor panel",
-        "tabProjector": "Projector view",
         "live": "Live",
         "closed": "Closed",
         "projectorClosedTitle": "The class is closed.",
@@ -24848,7 +24837,29 @@
           "body": "Students will no longer be able to record their attendance.",
           "confirm": "Close class"
         },
-        "reopenedToast": "Class reopened. The code works again."
+        "reopenedToast": "Class reopened. The code works again.",
+        "titleToday": "Today's class · {{ day }}",
+        "titleOtherDay": "Class of {{ day }}",
+        "presentOfTotal": "{{ present }} of {{ total }}",
+        "changesIn": "The code changes in {{ seconds }} s so it cannot be shared with a photo.",
+        "howTo": {
+          "title": "How to register",
+          "body": "Scan the code with your phone camera and sign in to confirm."
+        },
+        "fullscreen": {
+          "open": "Project QR",
+          "exit": "Exit full screen",
+          "close": "Close attendance"
+        },
+        "static": {
+          "title": "Fixed QR",
+          "body": "The code does not change until you close the attendance. If someone shares it with a photo, you will see it in the panel alerts.",
+          "enable": "Keep QR fixed",
+          "disable": "Back to the changing QR",
+          "confirmTitle": "Keep the QR fixed?",
+          "confirmBody": "The code will stop changing until you close the attendance. It helps when phones are slow to scan, but anyone with a photo of the code could register without being in the classroom.",
+          "confirm": "Keep fixed"
+        }
       },
       "scan": {
         "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
@@ -24967,7 +24978,16 @@
           "NOT_IN_ROSTER": "The student is no longer enabled in this course."
         },
         "otherClass": "That pass belongs to another class."
-      }
+      },
+      "today": {
+        "title": "Today's class · {{ day }}",
+        "none": "You have not taken attendance yet. Choose how.",
+        "done": "You already took attendance today. If you need another one, choose how.",
+        "running": "A class is in progress: {{ method }}.",
+        "resume": "Back to the class"
+      },
+      "settingsTitle": "Attendance settings",
+      "settingsDescription": "Statuses, QR attendance and absence alerts of this course."
     },
     "harbor": {
       "title": "Archipelago harbor",
