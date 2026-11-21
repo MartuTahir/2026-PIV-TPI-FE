@@ -32,13 +32,11 @@ describe('ResourceWizardComponent', () => {
   }
 
   function stepButtons(fixture: ComponentFixture<ResourceWizardComponent>): DebugElement[] {
-    return fixture.debugElement.queryAll(By.css('.stepper generic-button'));
+    return fixture.debugElement.queryAll(By.css('.stepper button.step'));
   }
 
-  // The kit's GenericButton renders the native <button> inside its host: state classes and
-  // `aria-current` sit on the host, while `disabled` and `aria-expanded` sit on the native control.
   function control(step: DebugElement): HTMLButtonElement {
-    return el(step).querySelector('button')!;
+    return el(step) as HTMLButtonElement;
   }
 
   function nextButton(
@@ -59,13 +57,16 @@ describe('ResourceWizardComponent', () => {
     expect(control(steps[2]).disabled).toBe(true);
   });
 
-  it('draws each step with the kit ghost button and the step styling on its host', async () => {
+  it('draws each step with the kit ghost button and the step styling on the native button', async () => {
     const fixture = await create();
     const steps = stepButtons(fixture);
     steps.forEach(step => {
       expect(el(step).classList).toContain('step');
+      expect(control(step).classList).toContain('tpi-btn');
       expect(control(step).classList).toContain('tpi-btn-ghost');
+      expect(control(step).classList).toContain('tpi-btn-sm');
     });
+    expect(fixture.debugElement.queryAll(By.css('.stepper .step-line'))).toHaveLength(2);
     expect(el(steps[0]).querySelector('.num')?.textContent?.trim()).toBe('1');
   });
 

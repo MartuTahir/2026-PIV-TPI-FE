@@ -80,42 +80,25 @@ h3 {
 
 .step {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  height: auto;
   min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   color: var(--text-muted);
-  font: inherit;
   font-size: var(--fs-small);
   font-weight: 500;
   white-space: nowrap;
 }
 
-/* ui-review: GenericButton exposes no pill-padding input; target its inner button so .num has even breathing room. */
-.step ::ng-deep .tpi-btn {
-  height: auto;
-  min-height: 0;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  gap: var(--space-2);
-  color: inherit;
-  font-weight: inherit;
-}
-
-.step ::ng-deep .tpi-btn:not(:disabled):hover {
+.step:not(:disabled):hover {
   color: var(--color-ink);
 }
 
-.step:last-child {
-  flex: 0 0 auto;
-}
-
-/* The line that joins a circle to the next one: blue up to the step on screen, grey after it. */
-.step::after {
-  content: '';
+/* The line that joins a step pill to the next one: blue up to the step on screen, grey after it. */
+.step-line {
   flex: 1 1 auto;
   min-width: 24px;
   height: 2px;
@@ -124,12 +107,8 @@ h3 {
   background: var(--color-line);
 }
 
-.step:last-child::after {
-  display: none;
-}
-
-.step.active::after,
-.step.done::after {
+.step-line.active,
+.step-line.done {
   background: var(--accent-primary);
 }
 
@@ -229,16 +208,16 @@ h3 {
 }
 
 @media (width <= 640px) {
-  .step::after {
+  .step-line {
     margin: 0 var(--space-2);
+  }
+
+  .step:not(.active) {
+    padding: var(--space-2);
   }
 
   .step:not(.active) .label {
     display: none;
-  }
-
-  .step:not(.active) ::ng-deep .tpi-btn {
-    padding: var(--space-2);
   }
 
   /* The footer stays on one row: the progress (and its dots) is read by screen readers only, Cancelar and
