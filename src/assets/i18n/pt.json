@@ -20809,7 +20809,7 @@
         "noun": "itens",
         "option": "{{ label }} ({{ count }})",
         "sortLabel": "Classificar por",
-        "sortOption": "Ordenar por: {{ label }}",
+        "sortOption": "Classificar por: {{ label }}",
         "bar": "Filtros do inventário"
       },
       "detailTitle": "Item selecionado",
@@ -20845,7 +20845,6 @@
         "subtitle": "Só aparecem os que cabem nesta vaga.",
         "empty": "Você não tem itens que caibam nesta vaga."
       },
-      "emptyRowHint": "Nenhum item equipado nesta linha.",
       "slotHint": "Toque em uma vaga livre para escolher qual item vai ali.",
       "equippedTitle": "Itens equipados"
     },

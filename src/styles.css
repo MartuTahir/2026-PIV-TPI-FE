@@ -68,7 +68,9 @@ h6 {
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
 
-  /* Floating menus of the design are white on light; the kit has no token for an elevated surface. */
+  /* Floating menus of the design are white on light; the kit has no token for an elevated surface.
+     TODO(ui-kit#593): the kit now has --tpi-menu-surface for the panels it draws (merged, pending
+     release); this one goes when the front takes that version. */
   --menu-surface: #fff;
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
 
