@@ -22283,9 +22283,6 @@
         "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
-      "statusAria": "Filter by delivery status",
-      "filterAll": "All subjects",
-      "filterPending": "With pending challenges",
       "card": {
         "level": "Level",
         "progress": "{{ percent }}% · {{ xp }} XP to go",
@@ -22480,7 +22477,7 @@
       "visibilityStudents": "Students",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
-      "staffLabel": "Assigned Professors",
+      "staffLabel": "Assigned Teaching Staff",
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors above).",
@@ -24173,7 +24170,7 @@
         "GESTOR_DESC": "Runs the course and its team, including assigning and removing other managers."
       },
       "candidateRoles": {
-        "teacher": "Professor",
+        "teacher": "Teacher",
         "manager": "Manager",
         "student": "Student"
       },

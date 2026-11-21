@@ -171,24 +171,32 @@ describe('StudentCoursesComponent', () => {
     expect(opened).toEqual(['c-1']);
   });
 
-  it('filters by status (pending challenges)', () => {
+  it('navigates once when clicking the link in list view and exposes accessible level', () => {
     fixture.componentRef.setInput('courses', [
-      { ...COURSES[0], pendingCount: 2 },
-      { ...COURSES[1], pendingCount: 0 },
+      {
+        ...COURSES[0],
+        stats: { level: 3, lives: 3, maxLives: 5, coins: 10 },
+      },
     ]);
+    fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
-    expect(visibleCount()).toBe(2);
+    const row = element().querySelector<HTMLElement>('.student-course-row');
+    expect(row).not.toBeNull();
+    expect(row?.getAttribute('tabindex')).toBeNull();
+    expect(row?.getAttribute('role')).toBeNull();
 
-    fixture.componentInstance.onStatusChange('pending');
-    fixture.detectChanges();
+    const level = element().querySelector<HTMLElement>('.row-level');
+    expect(level).not.toBeNull();
+    expect(level?.getAttribute('aria-hidden')).toBeNull();
 
-    expect(visibleCount()).toBe(1);
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    fixture.componentInstance.onStatusChange('all');
-    fixture.detectChanges();
+    const link = element().querySelector<HTMLAnchorElement>('.student-course-row .course-link')!;
+    link.click();
 
-    expect(visibleCount()).toBe(2);
+    expect(opened).toEqual(['c-1']);
   });
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');

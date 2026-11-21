@@ -84,11 +84,7 @@ import {
 } from '../../data-access/http-error.utils';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
-import {
-  StudentCourseTab,
-  isCohortVisibleToStudent,
-  toStudentCourse,
-} from '../../data-access/student-courses.models';
+import { StudentCourseTab, toStudentCourse } from '../../data-access/student-courses.models';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import type { CourseImportRunState } from '../../data-access/course-import/course-import.orchestrator';
 import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
@@ -211,7 +207,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                (pageSizeChange)="goToStudentPage(0)"
+                (pageSizeChange)="onStudentPageSizeChange($event)"
                 [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
@@ -710,16 +706,12 @@ export class CourseListPageComponent implements LeaveConfirmable {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Cohorts shown on the student cards: active and archived ones visible to students. */
+  /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
     this.isStudentView()
       ? this.facade
           .cohorts()
-          .filter(
-            cohort =>
-              (cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED') &&
-              isCohortVisibleToStudent(cohort),
-          )
+          .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
       : [],
   );
 

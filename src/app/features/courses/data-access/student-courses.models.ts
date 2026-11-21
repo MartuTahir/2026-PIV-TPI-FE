@@ -14,9 +14,6 @@ import { compareText } from '../../../core/format';
 /** Cycle tabs of the student courses screen. */
 export type StudentCourseTab = 'active' | 'history' | 'all';
 
-/** Pending filter of the toolbar. */
-export type StudentCourseStatus = 'all' | 'pending';
-
 /** Ordering of the toolbar. `recent` keeps the source order. */
 export type StudentCourseSort = 'recent' | 'name';
 
@@ -123,16 +120,12 @@ export interface StudentCourse {
   readonly tags?: readonly string[];
   /** Gamification stats (lives, XP, coins, level). */
   readonly stats?: StudentCourseStats;
-  /** Pending mandatory items / challenges; 0 or undefined renders no pending pill. */
-  readonly pendingCount?: number;
   /** The account of the course could not be read, so there are no stats to show. */
   readonly balanceUnavailable?: boolean;
   /** Teaching staff / professors. */
   readonly professors?: readonly StudentProfessor[];
   /** Visible sections and modules of the course. */
   readonly sections?: readonly StudentSectionPreview[];
-  /** Visibility policy: PUBLIC (visible to students) or PRIVATE (teachers only). */
-  readonly visibility?: 'PUBLIC' | 'PRIVATE';
 }
 
 function formatDate(
@@ -155,30 +148,6 @@ export interface CourseStatsSource {
   readonly level?: number;
   readonly currentXp?: number;
   readonly levelXp?: number;
-}
-
-/**
- * Whether a cohort is visible to students according to its visibility setting.
- * A cohort configured as PRIVATE (teachers only) is hidden from students even if they are enrolled in it.
- */
-export function isCohortVisibleToStudent(cohort: {
-  visibility?: string;
-  settings?: Record<string, unknown> | null;
-}): boolean {
-  const raw = cohort as Record<string, unknown>;
-  const topVis =
-    typeof raw['visibility'] === 'string' ? raw['visibility'].toUpperCase() : undefined;
-  if (topVis === 'PRIVATE') return false;
-  if (topVis === 'PUBLIC') return true;
-
-  const settVis =
-    typeof cohort.settings?.['visibility'] === 'string'
-      ? cohort.settings['visibility'].toUpperCase()
-      : undefined;
-  if (settVis === 'PRIVATE') return false;
-  if (settVis === 'PUBLIC') return true;
-
-  return true;
 }
 
 /** Maps a cohort of the authenticated student onto the card model. */
@@ -262,14 +231,6 @@ export function toStudentCourse(
     period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
-    visibility:
-      cohort.settings?.['visibility'] === 'PRIVATE' ||
-      (rawCohort['visibility'] as string)?.toUpperCase() === 'PRIVATE'
-        ? 'PRIVATE'
-        : cohort.settings?.['visibility'] === 'PUBLIC' ||
-            (rawCohort['visibility'] as string)?.toUpperCase() === 'PUBLIC'
-          ? 'PUBLIC'
-          : undefined,
     color,
     modality,
     startTime,
@@ -283,7 +244,7 @@ export function toStudentCourse(
 }
 
 /**
- * Applies the toolbar state (tab, sort, and status) to the server-filtered student
+ * Applies the toolbar state (tab and sort) to the server-filtered student
  * courses. Pure function so it stays unit-testable without a component fixture.
  */
 export function filterStudentCourses(
@@ -292,13 +253,10 @@ export function filterStudentCourses(
   sort: StudentCourseSort,
   accessTimestamps?: Record<string, number>,
   locale?: string,
-  status: StudentCourseStatus = 'all',
 ): StudentCourse[] {
   const visible = courses.filter(course => {
-    if (course.visibility === 'PRIVATE') return false;
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
-    if (status === 'pending' && (!course.pendingCount || course.pendingCount <= 0)) return false;
     return true;
   });
 

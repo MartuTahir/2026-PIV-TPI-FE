@@ -9,13 +9,7 @@
       [rows]="rows()"
       rowKey="id"
       [searchable]="false"
-      [page]="page()"
-      (pageChange)="pageChange.emit($event)"
-      [pageSize]="pageSize()"
-      (pageSizeChange)="pageSizeChange.emit($event)"
-      [pageSizeOptions]="pageSizeOptions"
-      [total]="total()"
-      [paginationLabels]="paginationLabels()"
+      [pageSize]="tablePageSize()"
       [selectedRowKey]="editingRowKey()"
     >
       <ng-template genericTableCell="name" let-row>
@@ -130,5 +124,28 @@
         }
       </ng-template>
     </generic-table>
+
+    @if (total() > pageSizeOptions[0]) {
+      <div class="table-pagination">
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          (pageSizeChange)="onPageSizeChange($event)"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          [total]="total()"
+          (pageChange)="onPageChange($event)"
+          [noun]="'courses.participantsTable.paginationNoun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
+      </div>
+    }
   }
 </div>

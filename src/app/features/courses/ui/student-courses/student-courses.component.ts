@@ -13,8 +13,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericTabItem,
@@ -37,7 +35,6 @@ import {
 import {
   StudentCourse,
   StudentCourseSort,
-  StudentCourseStatus,
   StudentCourseTab,
   courseCategoryOf,
   filterStudentCourses,
@@ -63,7 +60,6 @@ import {
     GenericTabs,
     GenericText,
     GenericTitle,
-    GenericSegmented,
     GenericSelect,
     GenericViewToggle,
     HelpHintComponent,
@@ -94,13 +90,6 @@ import {
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <generic-segmented
-          size="sm"
-          [label]="'courses.student.statusAria' | t"
-          [options]="statusOptions()"
-          [value]="status()"
-          (valueChange)="onStatusChange($event)"
-        />
         <div class="toolbar-sort">
           <generic-select
             [label]="'courses.list.sortAria' | t"
@@ -128,18 +117,13 @@ import {
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
         @for (card of cards(); track card.course.id) {
-          <article
+          <div
             class="student-course-row"
             [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
-            tabindex="0"
-            role="article"
-            [attr.aria-label]="card.course.name"
-            (click)="openCard($event, card.course.id)"
-            (keydown.enter)="onRowEnter($event, card.course.id)"
           >
             @if (card.course.stats; as stats) {
               @if (stats.level !== undefined && stats.level !== null) {
-                <div class="row-level" aria-hidden="true">
+                <div class="row-level">
                   <span class="row-level-label">{{ 'courses.student.card.level' | t }}</span>
                   <span class="row-level-number">{{ stats.level }}</span>
                 </div>
@@ -201,7 +185,7 @@ import {
             }
 
             <generic-icon name="chevron" [size]="16" class="row-chevron" />
-          </article>
+          </div>
         }
       </div>
     } @else {
@@ -383,6 +367,13 @@ import {
       text-decoration: none;
     }
 
+    .course-link::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-card);
+    }
+
     .course-link:focus-visible {
       outline: none;
     }
@@ -463,7 +454,6 @@ export class StudentCoursesComponent {
   readonly opened = output<string>();
 
   readonly tab = model<StudentCourseTab>('active');
-  readonly status = model<StudentCourseStatus>('all');
   readonly sort = model<StudentCourseSort>('recent');
   readonly search = model('');
   readonly view = model<ViewMode>('cards');
@@ -475,20 +465,6 @@ export class StudentCoursesComponent {
       { value: 'name', label: this.i18n.t('courses.list.sortName') },
     ];
   });
-
-  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'all', label: this.i18n.t('courses.student.filterAll') },
-      { value: 'pending', label: this.i18n.t('courses.student.filterPending') },
-    ];
-  });
-
-  onStatusChange(value: string): void {
-    if (value === 'all' || value === 'pending') {
-      this.status.set(value);
-    }
-  }
 
   onSortChange(value: string): void {
     if (value === 'recent' || value === 'name') {
@@ -511,7 +487,6 @@ export class StudentCoursesComponent {
       this.sort(),
       getCourseAccessTimestamps(),
       this.i18n.locale(),
-      this.status(),
     ),
   );
 
@@ -557,12 +532,6 @@ export class StudentCoursesComponent {
       event.shiftKey ||
       event.altKey
     );
-  }
-
-  protected onRowEnter(event: Event, courseId: string): void {
-    if (event.target === event.currentTarget) {
-      this.opened.emit(courseId);
-    }
   }
 
   onTabChange(value: string): void {

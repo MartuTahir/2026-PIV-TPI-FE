@@ -5,7 +5,6 @@ import {
   courseCategoryOf,
   filterStudentCourses,
   freeLivesOf,
-  isCohortVisibleToStudent,
   toStudentCourse,
 } from './student-courses.models';
 
@@ -93,7 +92,6 @@ describe('toStudentCourse', () => {
       stats: undefined,
       professors: undefined,
       sections: undefined,
-      visibility: undefined,
     });
   });
 
@@ -186,55 +184,6 @@ describe('toStudentCourse', () => {
 
     expect(mapped.period).toBe('sin fecha – 30/06/2026');
   });
-
-  it('maps visibility from cohort settings and top-level visibility', () => {
-    const publicCohort = toStudentCourse({
-      id: 'c-pub',
-      courseBaseName: 'Matemática',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-06-30',
-      settings: { visibility: 'PUBLIC' },
-    });
-    expect(publicCohort.visibility).toBe('PUBLIC');
-
-    const privateCohort = toStudentCourse({
-      id: 'c-priv',
-      courseBaseName: 'Física',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-06-30',
-      settings: { visibility: 'PRIVATE' },
-    });
-    expect(privateCohort.visibility).toBe('PRIVATE');
-
-    const topPrivateCohort = toStudentCourse({
-      id: 'c-top-priv',
-      courseBaseName: 'Álgebra',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-06-30',
-      visibility: 'PRIVATE',
-    } as Parameters<typeof toStudentCourse>[0]);
-    expect(topPrivateCohort.visibility).toBe('PRIVATE');
-  });
-});
-
-describe('isCohortVisibleToStudent', () => {
-  it('returns true when visibility is explicitly PUBLIC', () => {
-    expect(isCohortVisibleToStudent({ settings: { visibility: 'PUBLIC' } })).toBe(true);
-    expect(isCohortVisibleToStudent({ visibility: 'PUBLIC' })).toBe(true);
-  });
-
-  it('returns false when visibility is configured as PRIVATE', () => {
-    expect(isCohortVisibleToStudent({ settings: { visibility: 'PRIVATE' } })).toBe(false);
-    expect(isCohortVisibleToStudent({ visibility: 'PRIVATE' })).toBe(false);
-  });
-
-  it('defaults to true when visibility is not configured as PRIVATE', () => {
-    expect(isCohortVisibleToStudent({})).toBe(true);
-    expect(isCohortVisibleToStudent({ settings: {} })).toBe(true);
-  });
 });
 
 describe('filterStudentCourses', () => {
@@ -265,14 +214,6 @@ describe('filterStudentCourses', () => {
     ]);
   });
 
-  it('excludes private courses from student view', () => {
-    const mixed = [
-      course({ id: 'c-pub', visibility: 'PUBLIC' }),
-      course({ id: 'c-priv', visibility: 'PRIVATE' }),
-    ];
-    expect(ids(filterStudentCourses(mixed, 'all', 'recent'))).toEqual(['c-pub']);
-  });
-
   it('keeps active courses on the En curso tab', () => {
     expect(ids(filterStudentCourses(courses, 'active', 'recent'))).toEqual(['b', 'a']);
   });
@@ -295,22 +236,6 @@ describe('filterStudentCourses', () => {
       'a',
       'o',
       'b',
-    ]);
-  });
-
-  it('filters by pending status', () => {
-    const list = [
-      course({ id: 'c1', pendingCount: 2 }),
-      course({ id: 'c2', pendingCount: 0 }),
-      course({ id: 'c3' }),
-    ];
-    expect(
-      ids(filterStudentCourses(list, 'all', 'recent', undefined, undefined, 'pending')),
-    ).toEqual(['c1']);
-    expect(ids(filterStudentCourses(list, 'all', 'recent', undefined, undefined, 'all'))).toEqual([
-      'c1',
-      'c2',
-      'c3',
     ]);
   });
 });

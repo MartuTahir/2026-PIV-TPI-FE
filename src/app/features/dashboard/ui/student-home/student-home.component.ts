@@ -62,7 +62,6 @@ import {
   StudentCourse,
   courseCategoryOf,
   hasXpMetrics,
-  isCohortVisibleToStudent,
   toStudentCourse,
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
@@ -141,19 +140,17 @@ export class StudentHomeComponent {
 
   protected readonly statsLoading = this.statsService.isLoading;
   protected readonly courses = computed(() =>
-    this.cohorts()
-      .filter(cohort => isCohortVisibleToStudent(cohort))
-      .map(cohort =>
-        toStudentCourse(
-          cohort,
-          this.statsService.statsByCourse().get(cohort.id),
-          undefined,
-          undefined,
-          undefined,
-          this.i18n.locale(),
-          this.format,
-        ),
+    this.cohorts().map(cohort =>
+      toStudentCourse(
+        cohort,
+        this.statsService.statsByCourse().get(cohort.id),
+        undefined,
+        undefined,
+        undefined,
+        this.i18n.locale(),
+        this.format,
       ),
+    ),
   );
 
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');

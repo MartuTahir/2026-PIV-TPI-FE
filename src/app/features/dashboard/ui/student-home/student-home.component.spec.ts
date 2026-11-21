@@ -460,15 +460,4 @@ describe('StudentHomeComponent', () => {
 
     expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"mini"}]');
   });
-
-  it('excludes private courses configured for teachers only from the courses carousel', () => {
-    const visible = cohort('cohort-1', 'Programación 5');
-    const hidden = {
-      ...cohort('cohort-hidden', 'Curso Privado'),
-      settings: { visibility: 'PRIVATE' },
-    };
-    render([visible, hidden]);
-    expect(text()).toContain('Programación 5');
-    expect(text()).not.toContain('Curso Privado');
-  });
 });
