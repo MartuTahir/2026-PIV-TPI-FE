@@ -6,6 +6,14 @@ import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { AssistantUsageBudget } from '../../../data-access/assistant-usage-budget.models';
+import {
+  AssistantUsageBudgetService,
+  AssistantUsageBudgetWriteError,
+} from '../../../data-access/assistant-usage-budget.service';
+import { AssistantUsageBudgetSectionComponent } from '../../../ui/assistant-usage-budget-section/assistant-usage-budget-section.component';
 
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
@@ -65,7 +73,42 @@ const SAMPLE_PROFILE: GradingProfile = {
   },
 };
 
+/** The protected handlers of the budget section, reached as the template reaches them. */
+interface BudgetSectionInternals {
+  changeMode(mode: string): void;
+  changeValue(value: string): void;
+}
+
 describe('AutoGradingPageComponent', () => {
+  const storedBudget = signal<AssistantUsageBudget | undefined>(undefined);
+  const budgetError = signal<unknown>(undefined);
+  const budgetResource = {
+    isLoading: (): boolean => false,
+    error: (): unknown => budgetError(),
+    hasValue: (): boolean => storedBudget() !== undefined,
+    value: (): AssistantUsageBudget | undefined => storedBudget(),
+    set: vi.fn((value: AssistantUsageBudget) => storedBudget.set(value)),
+    reload: vi.fn(),
+  };
+  let budgetChallengeId: () => string | undefined = () => undefined;
+  const budgetService = {
+    budget: vi.fn((challengeId: () => string | undefined) => {
+      budgetChallengeId = challengeId;
+      return budgetResource;
+    }),
+    save: vi.fn(),
+  };
+  const canReadBudget = signal(true);
+  const canEditBudget = signal(true);
+  const permissions = {
+    can: (capability: string): boolean =>
+      capability === 'readAssistantUsageBudget'
+        ? canReadBudget()
+        : capability === 'editAssistantUsageBudget'
+          ? canEditBudget()
+          : true,
+  };
+  const toast = { success: vi.fn(), error: vi.fn() };
   let fixture: ComponentFixture<AutoGradingPageComponent>;
   let component: AutoGradingPageComponent;
 
@@ -173,20 +216,15 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         { provide: ExecutionTargetService, useValue: targetService },
+        { provide: AssistantUsageBudgetService, useValue: budgetService },
+        { provide: PermissionsService, useValue: permissions },
+        { provide: ToastService, useValue: toast },
         ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.executionTitle': 'Ejecución',
-          'autoGrading.executionActionsMore': 'Más acciones de ejecución',
-          'autoGrading.summary.seconds': '{{ value }} s',
-          'autoGrading.summary.megabytes': '{{ value }} MB',
-          'autoGrading.summary.secondsLong': '{{ value }} segundos',
-          'autoGrading.summary.megabytesLong': '{{ value }} MB de memoria',
-          'autoGrading.summary.notSet': '—',
           'autoGrading.notConfigured': 'Sin configurar',
           'autoGrading.summary.runsOn': 'Se ejecuta en {{ target }}.',
-          'autoGrading.summary.configureHint': 'Con «Configurar» cambiás el perfil y los límites.',
-          'autoGrading.configure': 'Configurar',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
           'autoGrading.target.kind.JENKINS': 'Jenkins',
@@ -206,8 +244,6 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
-          'autoGrading.saveBar.blockedLimits':
-            'Aplicá o descartá los cambios de la sección de ejecución.',
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
           'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
           'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
@@ -252,12 +288,8 @@ describe('AutoGradingPageComponent', () => {
     const lineText = (testId: string): string =>
       host().querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ??
       '';
-    const openMenu = (): void => {
-      host()
-        .querySelector<HTMLButtonElement>('.auto-grading-summary-actions generic-dropdown button')
-        ?.click();
-      fixture.detectChanges();
-    };
+    const yamlButton = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('[data-testid="open-yaml"] button');
 
     beforeEach(() => {
       statusSignal.set('loaded');
@@ -269,28 +301,18 @@ describe('AutoGradingPageComponent', () => {
       memoryOptionsSignal.set([256, 512, 1024]);
     });
 
-    it('says the profile, the time and the memory in one primary line', () => {
+    it('edits the profile, the CI and the limits right in the card, with no panel to open', () => {
       fixture.detectChanges();
-      expect(lineText('execution-primary')).toBe(
-        'Java 21 + JUnit 5 · 60 segundos · 512 MB de memoria',
-      );
+      const card = host().querySelector('[data-testid="execution-card"]');
+      expect(card?.querySelector('app-execution-limits-form')).not.toBeNull();
+      expect(host().querySelector('[data-testid="configure"]')).toBeNull();
+      expect(host().querySelector('generic-edit-view')).toBeNull();
     });
 
-    it('keeps the fallbacks of the primary line when nothing is configured', () => {
-      selectedProfileIdSignal.set(null);
-      timeoutSecSignal.set(null);
-      memoryMbSignal.set(null);
-      fixture.detectChanges();
-      expect(lineText('execution-primary')).toBe('Sin configurar · — · —');
-    });
-
-    it('says where it runs and how to change it in the secondary line', () => {
+    it('says where it runs in the header of the card', () => {
       fixture.componentRef.setInput('testsScope', { testsRepo: 'org/repo', testsPath: 'tests' });
       fixture.detectChanges();
       expect(lineText('execution-secondary')).toContain('Se ejecuta en Jenkins.');
-      expect(lineText('execution-secondary')).toContain(
-        'Con «Configurar» cambiás el perfil y los límites.',
-      );
     });
 
     it('omits "Se ejecuta en" while there is no target', () => {
@@ -298,38 +320,16 @@ describe('AutoGradingPageComponent', () => {
       expect(lineText('execution-secondary')).not.toContain('Se ejecuta en');
     });
 
-    it('offers "Configurar" as a secondary button, disabled while editing', () => {
+    it('offers "Ver YAML y cambios" as a button in the header of the card, with no menu', () => {
       fixture.detectChanges();
-      const configure = (): HTMLElement | null =>
-        host().querySelector<HTMLElement>('[data-testid="configure"]');
-      expect(configure()?.querySelector('button')?.classList.contains('tpi-btn-secondary')).toBe(
-        true,
-      );
-      expect(configure()?.querySelector('button')?.disabled).toBe(false);
-
-      component.openLimitsEditor();
-      fixture.detectChanges();
-      expect(configure()?.querySelector('button')?.disabled).toBe(true);
+      expect(yamlButton()?.textContent).toContain('Ver YAML y cambios');
+      expect(host().querySelector('.auto-grading-card-actions generic-dropdown')).toBeNull();
     });
 
-    it('has no standalone "Ver YAML y cambios" button: it lives in the more-actions menu', () => {
-      fixture.detectChanges();
-      const standalone = Array.from(
-        host().querySelectorAll('.auto-grading-summary-actions > generic-button'),
-      );
-      expect(standalone.some(button => button.textContent?.includes('Ver YAML y cambios'))).toBe(
-        false,
-      );
-      openMenu();
-      const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-      expect(items.map(item => item.textContent?.trim())).toEqual(['Ver YAML y cambios']);
-    });
-
-    it('opens the YAML drawer from the menu item', () => {
+    it('opens the YAML drawer from the button', () => {
       fixture.detectChanges();
       expect(component.yamlDrawerOpen()).toBe(false);
-      openMenu();
-      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      yamlButton()?.click();
       fixture.detectChanges();
       expect(component.yamlDrawerOpen()).toBe(true);
     });
@@ -364,12 +364,13 @@ describe('AutoGradingPageComponent', () => {
     expect(loadingRegion?.getAttribute('aria-live')).toBe('polite');
     expect(loadingRegion?.textContent).toContain('Cargando perfiles...');
 
-    const skeletonContainer = host.querySelector('.auto-grading-skeleton');
+    // The skeleton has the shape of the three figures of the execution card.
+    const skeletonContainer = loadingRegion?.querySelector('.auto-grading-stats');
     expect(skeletonContainer).not.toBeNull();
     expect(skeletonContainer?.getAttribute('aria-hidden')).toBe('true');
 
     const skeletons = host.querySelectorAll('generic-skeleton');
-    expect(skeletons.length).toBe(8);
+    expect(skeletons.length).toBe(3);
 
     expect(host.querySelector('app-execution-limits-form')).toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
@@ -447,19 +448,183 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('generic-empty-state')).toBeNull();
 
     expect(host.querySelector('.auto-grading-summary')).not.toBeNull();
-    expect(host.querySelector('app-execution-limits-form')).toBeNull();
-
-    fixture.componentInstance.openLimitsEditor();
-    fixture.detectChanges();
-
-    const formEl = host.querySelector('app-execution-limits-form');
-    expect(formEl).not.toBeNull();
+    expect(host.querySelector('app-execution-limits-form')).not.toBeNull();
   });
 
-  describe('limits edit view', () => {
-    const editView = (): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-edit-view');
+  describe('assistant turn budget', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const card = (): HTMLElement | null => host().querySelector('[data-testid="budget-card"]');
+    const bar = (): HTMLElement | null => host().querySelector('[data-testid="budget-bar"]');
+    const form = (): AssistantUsageBudgetSectionComponent | undefined =>
+      fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        ?.componentInstance as AssistantUsageBudgetSectionComponent | undefined;
+    const typeTurns = (value: string): void => {
+      (form() as unknown as BudgetSectionInternals).changeValue(value);
+      fixture.detectChanges();
+    };
 
+    beforeEach(() => {
+      vi.clearAllMocks();
+      canReadBudget.set(true);
+      canEditBudget.set(true);
+      budgetError.set(undefined);
+      storedBudget.set({ challengeId: 'c-1', maxTurns: 5, updatedAt: null });
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+    });
+
+    it('edits the budget in its own card, beside the execution one', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      expect(card()).not.toBeNull();
+      expect(host().querySelector('[data-testid="execution-card"]')).not.toBeNull();
+      expect(form()?.budget()).toEqual({ challengeId: 'c-1', maxTurns: 5, updatedAt: null });
+      expect(form()?.readOnly()).toBe(false);
+      expect(bar()).toBeNull();
+      expect(budgetChallengeId()).toBe('c-1');
+    });
+
+    it('shows the budget read-only to a viewer who may read it but not change it', () => {
+      canEditBudget.set(false);
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      expect(form()?.readOnly()).toBe(true);
+      expect(host().querySelector('[data-testid="budget-read-only"]')).not.toBeNull();
+    });
+
+    it('neither shows nor reads the budget without the permission to read it', () => {
+      canReadBudget.set(false);
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      expect(card()).toBeNull();
+      expect(budgetChallengeId()).toBeUndefined();
+    });
+
+    it('waits for the challenge to have an id before showing the budget', () => {
+      fixture.detectChanges();
+
+      expect(card()).toBeNull();
+      expect(budgetChallengeId()).toBeUndefined();
+    });
+
+    it('offers a retry when the budget cannot be read, and none for a 403', () => {
+      budgetError.set(new HttpErrorResponse({ status: 500 }));
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      const failure = (): HTMLElement | null =>
+        host().querySelector('[data-testid="budget-load-error"]');
+
+      expect(failure()?.querySelector('generic-button')).not.toBeNull();
+      expect(form()).toBeUndefined();
+
+      budgetError.set(new HttpErrorResponse({ status: 403 }));
+      fixture.detectChanges();
+      expect(failure()?.querySelector('generic-button')).toBeNull();
+    });
+
+    it('opens a save bar with the change and saves it', () => {
+      const saved: AssistantUsageBudget = {
+        challengeId: 'c-1',
+        maxTurns: 9,
+        updatedAt: '2026-11-21T10:00:00Z',
+      };
+      budgetService.save.mockReturnValue(of(saved));
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      typeTurns('9');
+
+      expect(bar()?.textContent).toContain('assistantUsageBudget.bar.text');
+      expect(host().querySelector('[data-testid="budget-pending"]')).not.toBeNull();
+      component.saveBudgetChange();
+      fixture.detectChanges();
+
+      expect(budgetService.save).toHaveBeenCalledWith('c-1', { maxTurns: 9 });
+      expect(budgetResource.set).toHaveBeenCalledWith(saved);
+      expect(toast.success).toHaveBeenCalledWith('assistantUsageBudget.saved');
+      expect(component.budgetDirty()).toBe(false);
+      expect(bar()).toBeNull();
+    });
+
+    it('drops the change and closes the bar when cancelled', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      typeTurns('9');
+
+      component.cancelBudgetChange();
+      fixture.detectChanges();
+
+      expect(component.budgetDirty()).toBe(false);
+      expect(bar()).toBeNull();
+      expect(budgetService.save).not.toHaveBeenCalled();
+    });
+
+    it('keeps the change and the bar when the save fails', () => {
+      budgetService.save.mockReturnValue(
+        throwError(() => new AssistantUsageBudgetWriteError(500, 'rejected')),
+      );
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      typeTurns('9');
+
+      component.saveBudgetChange();
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalledWith('assistantUsageBudget.errors.save');
+      expect(component.budgetDirty()).toBe(true);
+      expect(bar()).not.toBeNull();
+    });
+
+    it.each([
+      [403, 'assistantUsageBudget.errors.forbidden'],
+      [404, 'assistantUsageBudget.errors.notFound'],
+      [500, 'assistantUsageBudget.errors.save'],
+    ])('explains a %i when saving the budget', (status, key) => {
+      budgetService.save.mockReturnValue(
+        throwError(() => new AssistantUsageBudgetWriteError(status, 'rejected')),
+      );
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      component.saveBudget({ maxTurns: null });
+
+      expect(toast.error).toHaveBeenCalledWith(key);
+      expect(component.budgetSaving()).toBe(false);
+    });
+
+    it('holds back leaving and warns the browser while the budget has an unsaved value', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      expect(component.canLeave('/courses')).toBe(true);
+
+      typeTurns('9');
+
+      expect(component.budgetDirty()).toBe(true);
+      expect(component.canLeave('/courses')).toBe(false);
+      // The budget has its own Save: it does not mark the grading.yml as changed.
+      expect(component.isDirty()).toBe(false);
+      const unload = new Event('beforeunload', { cancelable: true });
+      component.onBeforeUnload(unload);
+      expect(unload.defaultPrevented).toBe(true);
+    });
+
+    it('holds back leaving while a budget save is in flight', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      component.budgetSaving.set(true);
+
+      expect(component.canLeave('/courses')).toBe(false);
+    });
+  });
+
+  describe('limits in the execution card', () => {
     beforeEach(() => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
@@ -471,21 +636,8 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
     });
 
-    it('opensBelowTheSummaryWhenConfigureIsPressed', () => {
-      expect(editView()).toBeNull();
-      const configure = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
-      ).find(button => button.textContent?.includes('Configurar'));
-
-      configure?.click();
-      fixture.detectChanges();
-
-      expect(editView()).not.toBeNull();
-    });
-
     it('tellsTheProfessorWhenASavedLimitWasRaisedToTheProfileMinimum', () => {
       limitsRaisedSignal.set(true);
-      fixture.componentInstance.openLimitsEditor();
       fixture.detectChanges();
 
       expect(
@@ -497,7 +649,6 @@ describe('AutoGradingPageComponent', () => {
 
     it('showsNoRaisedNoticeWhenTheSavedLimitsWereKept', () => {
       limitsRaisedSignal.set(false);
-      fixture.componentInstance.openLimitsEditor();
       fixture.detectChanges();
 
       expect(
@@ -506,59 +657,6 @@ describe('AutoGradingPageComponent', () => {
         ),
       ).toBeNull();
     });
-
-    it('isNotDirtyUntilAValueDiffersFromTheOneItOpenedWith', () => {
-      fixture.componentInstance.openLimitsEditor();
-      expect(fixture.componentInstance.limitsDirty()).toBe(false);
-
-      timeoutSecSignal.set(60);
-
-      expect(fixture.componentInstance.limitsDirty()).toBe(true);
-    });
-
-    it('putsBackTheValuesItOpenedWithWhenCancelled', () => {
-      fixture.componentInstance.openLimitsEditor();
-      timeoutSecSignal.set(60);
-      memoryMbSignal.set(512);
-      fixture.componentInstance.cancelLimitsEditing();
-
-      expect(setTimeoutSecMock).toHaveBeenCalledWith(120);
-      expect(setMemoryMbMock).toHaveBeenCalledWith(1024);
-      expect(selectProfileMock).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.editingLimits()).toBe(false);
-    });
-
-    it('restoresTheProfileBeforeTheLimits', () => {
-      fixture.componentInstance.openLimitsEditor();
-      selectedProfileIdSignal.set('python3-pytest');
-      timeoutSecSignal.set(60);
-      fixture.componentInstance.cancelLimitsEditing();
-
-      expect(selectProfileMock.mock.invocationCallOrder[0]).toBeLessThan(
-        setTimeoutSecMock.mock.invocationCallOrder[0],
-      );
-      expect(selectProfileMock).toHaveBeenCalledWith('java21-junit');
-    });
-
-    it('keepsTheAppliedValuesAndClosesWhenSaved', () => {
-      fixture.componentInstance.openLimitsEditor();
-      timeoutSecSignal.set(60);
-      fixture.componentInstance.saveLimitsEditing();
-      fixture.detectChanges();
-
-      expect(setTimeoutSecMock).not.toHaveBeenCalled();
-      expect(editView()).toBeNull();
-    });
-  });
-
-  it('keeps the execution summary free of help hints: they live in the configure panel', () => {
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    selectedProfileIdSignal.set('java21-junit');
-    fixture.detectChanges();
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.auto-grading-summary app-help-hint')).toBeNull();
   });
 
   describe('execution target', () => {
@@ -576,29 +674,25 @@ describe('AutoGradingPageComponent', () => {
 
     it('asksForTheAssignmentOfTheChallengeAndShowsOnlyTheTargetNameInTheSummary', () => {
       expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
-      const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.auto-grading-summary-item',
-      );
-      expect(items.length).toBe(4);
-      expect(items[3].textContent).toContain('Jenkins');
-      expect(items[3].textContent).not.toContain('Jenkins UTN');
-      expect(items[3].textContent).not.toContain('Por defecto');
+      const target =
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="execution-secondary"]')
+          ?.textContent ?? '';
+      expect(target).toContain('Jenkins');
+      expect(target).not.toContain('Jenkins UTN');
+      expect(target).not.toContain('Por defecto');
     });
 
-    it('showsTheTargetChosenInTheFormInTheSummaryAndTheSavedOneAfterCancelling', () => {
-      const summaryTarget = () =>
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')[3]
-          .textContent;
-      component.openLimitsEditor();
+    it('showsTheTargetChosenInTheFormInTheHeaderOfTheCard', () => {
+      const summaryTarget = (): string | null | undefined =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="execution-secondary"]')
+          ?.textContent;
+      expect(summaryTarget()).toContain('Jenkins');
+
       component.onTargetChange('GITHUB_ACTIONS');
       fixture.detectChanges();
+
       expect(summaryTarget()).toContain('GitHub Actions');
       expect(summaryTarget()).not.toContain('Actions org');
-
-      component.cancelLimitsEditing();
-      fixture.detectChanges();
-      expect(summaryTarget()).toContain('Jenkins');
-      expect(summaryTarget()).not.toContain('Jenkins UTN');
     });
 
     it('doesNotAskWithoutAScope', () => {
@@ -608,13 +702,11 @@ describe('AutoGradingPageComponent', () => {
 
       expect(targetService.get).not.toHaveBeenCalled();
       expect(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')
-          .length,
-      ).toBe(3);
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="execution-secondary"]'),
+      ).toBeNull();
     });
 
     it('offersJenkinsAndGitHubActionsInTheForm', () => {
-      component.openLimitsEditor();
       fixture.detectChanges();
 
       const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
@@ -626,7 +718,6 @@ describe('AutoGradingPageComponent', () => {
     });
 
     it('keepsTheLoadedTargetsInTheFormWhileTheyAreRequestedAgain', () => {
-      component.openLimitsEditor();
       fixture.detectChanges();
       targetService.get.mockReturnValueOnce(new Subject<ExecutionTargetAssignment>());
 
@@ -642,12 +733,12 @@ describe('AutoGradingPageComponent', () => {
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {
-      component.openLimitsEditor();
-      expect(component.limitsDirty()).toBe(false);
+      expect(component.targetPending()).toBe(false);
 
       component.onTargetChange('GITHUB_ACTIONS');
 
-      expect(component.limitsDirty()).toBe(true);
+      expect(component.targetPending()).toBe(true);
+      expect(component.isDirty()).toBe(true);
     });
 
     /** A valid card worth the 100 points, so the page Save is not blocked. */
@@ -670,14 +761,10 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
     };
 
-    it('appliesTheChosenTargetWithoutSendingIt: it stays pending until the page Save', () => {
-      component.openLimitsEditor();
+    it('keepsTheChosenTargetWithoutSendingIt: it stays pending until the page Save', () => {
       component.onTargetChange('GITHUB_ACTIONS');
 
-      component.saveLimitsEditing();
-
       expect(targetService.assign).not.toHaveBeenCalled();
-      expect(component.editingLimits()).toBe(false);
       expect(component.targetPending()).toBe(true);
       expect(component.isDirty()).toBe(true);
     });
@@ -692,9 +779,7 @@ describe('AutoGradingPageComponent', () => {
         done(true);
       });
       readyToSave();
-      component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
-      component.saveLimitsEditing();
 
       component.onSave();
 
@@ -715,9 +800,7 @@ describe('AutoGradingPageComponent', () => {
       targetService.assign.mockReturnValue(of(TARGET_ASSIGNMENT));
       component.saveRequested.subscribe(done => done(true));
       readyToSave();
-      component.openLimitsEditor();
       component.onTargetChange('JENKINS');
-      component.saveLimitsEditing();
 
       component.onSave();
 
@@ -734,9 +817,7 @@ describe('AutoGradingPageComponent', () => {
       const asked: boolean[] = [];
       component.saveRequested.subscribe(() => asked.push(true));
       readyToSave();
-      component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
-      component.saveLimitsEditing();
 
       component.onSave();
       fixture.detectChanges();
@@ -753,9 +834,7 @@ describe('AutoGradingPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 409 })),
       );
       readyToSave();
-      component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
-      component.saveLimitsEditing();
 
       component.onSave();
 
@@ -766,22 +845,9 @@ describe('AutoGradingPageComponent', () => {
     it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {
       component.saveRequested.subscribe(done => done(true));
       readyToSave();
-      component.openLimitsEditor();
 
-      component.saveLimitsEditing();
       component.onSave();
 
-      expect(targetService.assign).not.toHaveBeenCalled();
-      expect(component.editingLimits()).toBe(false);
-    });
-
-    it('goesBackToTheTargetItOpenedWithWhenCancelled', () => {
-      component.openLimitsEditor();
-      component.onTargetChange('GITHUB_ACTIONS');
-
-      component.cancelLimitsEditing();
-
-      expect(component.draftTarget()).toBe('JENKINS');
       expect(targetService.assign).not.toHaveBeenCalled();
     });
   });
@@ -867,20 +933,7 @@ describe('AutoGradingPageComponent', () => {
       });
     });
 
-    it('shows each error under its value in the section 1 summary', () => {
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      const errors = Array.from(
-        host.querySelectorAll('.auto-grading-summary-errors app-validation-errors'),
-      );
-
-      expect(errors[0].textContent).toContain('El perfil no está disponible en el Sandbox.');
-      expect(errors[1].textContent).toContain('Supera el máximo de 60.');
-      expect(errors[2].querySelector('li')).toBeNull();
-    });
-
     it('passes each error to its control of the limits form', () => {
-      component.openLimitsEditor();
       fixture.detectChanges();
       const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
         .componentInstance as ExecutionLimitsFormComponent;
@@ -1605,17 +1658,13 @@ suites: []
       expect(shown).toContain('image: custom@sha256:1');
     });
 
-    it('offers "Ver YAML y cambios" in the more-actions menu once the profiles are loaded', () => {
+    it('offers "Ver YAML y cambios" once the profiles are loaded', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const actions = host.querySelector('.auto-grading-summary-actions');
-      expect(actions).not.toBeNull();
-      actions?.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
-      fixture.detectChanges();
-      expect(document.querySelector('[role="menuitem"]')?.textContent).toContain(
+      expect(host.querySelector('[data-testid="open-yaml"]')?.textContent).toContain(
         'Ver YAML y cambios',
       );
     });
@@ -1636,11 +1685,7 @@ suites: []
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      host
-        .querySelector<HTMLButtonElement>('.auto-grading-summary-actions generic-dropdown button')
-        ?.click();
-      fixture.detectChanges();
-      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      host.querySelector<HTMLButtonElement>('[data-testid="open-yaml"] button')?.click();
       fixture.detectChanges();
 
       const panel = fixture.debugElement.query(
@@ -1786,17 +1831,6 @@ suites: []
       fixture.detectChanges();
 
       expect(component.saveBlocker()).toEqual({ key: 'store', text: 'Una prueba no tiene clase.' });
-      expect(component.saveBarStatus()).toBe('blocked');
-    });
-
-    it('is blocked, with the reason, while the limits editor has changes not applied yet', () => {
-      component.openLimitsEditor();
-      component.onTimeoutChange(60);
-      fixture.detectChanges();
-
-      expect(component.isDirty()).toBe(true);
-      expect(component.canLeave()).toBe(false);
-      expect(component.saveBlocker()?.key).toBe('s1');
       expect(component.saveBarStatus()).toBe('blocked');
     });
 
@@ -1965,14 +1999,15 @@ suites: []
       };
       profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
       selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
-      component.openLimitsEditor();
       fixture.detectChanges();
 
       component.onProfileChange(otherProfile.id);
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-edit-view generic-callout[tone="info"]')).toBeNull();
+      expect(
+        host.querySelector('[data-testid="execution-card"] generic-callout[tone="info"]'),
+      ).toBeNull();
       expect(host.textContent).not.toContain('Cambiaste el perfil');
     });
 

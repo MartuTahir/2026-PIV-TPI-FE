@@ -34649,12 +34649,14 @@
         "files": "Existem alterações não salvas nos arquivos: {{ files }}.",
         "rubric": "Existem alterações não salvas na rubrica: {{ rubric }}.",
         "both": "Existem alterações não salvas nos arquivos ({{ files }}) e na rubrica ({{ rubric }}).",
+        "budget": "Há uma alteração não salva no orçamento de turnos do assistente.",
         "saving": "Há um salvamento em andamento que ainda não foi concluído."
       },
       "warning": {
         "files": "Os arquivos mantêm um rascunho local neste navegador, mas não são salvos no desafio.",
         "rubric": "A rubrica não é salva sozinha: se você sair agora, suas alterações são perdidas.",
         "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Os arquivos mantêm um rascunho local neste navegador, mas não estão salvos no desafio.",
+        "budget": "O orçamento não é salvo sozinho: se você sair agora, a alteração é perdida.",
         "saving": "Se sair agora, o salvamento pode não ser concluído."
       },
       "stay": "Continuar editando",
@@ -36336,7 +36338,6 @@
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
     "title": "Execução e limites",
     "executionTitle": "Execução",
-    "executionActionsMore": "Mais ações de execução",
     "tab": "Execução e limites",
     "missingFileTitle": "Configuração não disponível",
     "missingFileDescription": "O arquivo tests/grading.yml não foi encontrado no rascunho. Adicione-o na aba Conteúdo para poder configurar a execução.",
@@ -36351,18 +36352,11 @@
     "emptyDescription": "O Sandbox não oferece perfis de execução no momento. Tente novamente mais tarde.",
     "profile": "Perfil de execução",
     "profilePlaceholder": "Selecionar um perfil",
-    "configure": "Configurar",
-    "drawerSubtitle": "Escolha o perfil de execução e seus limites.",
     "done": "Pronto",
     "notConfigured": "Não configurado",
     "summary": {
-      "seconds": "{{ value }}s",
-      "megabytes": "{{ value }}MB",
-      "secondsLong": "{{ value }} segundos",
-      "megabytesLong": "{{ value }} MB de memória",
-      "runsOn": "Executa em {{ target }}.",
-      "configureHint": "Com «Configurar» você altera o perfil e os limites.",
-      "notSet": "—"
+      "runsOn": "Roda em {{ target }}",
+      "limitsNote": "Os limites valem para cada execução dos testes do aluno."
     },
     "help": {
       "profile": {
@@ -36619,16 +36613,6 @@
       "targetChange": "Destino de execução: {{ from }} → {{ to }} (não vai no YAML: é atribuído no Sandbox ao salvar).",
       "stateBannerAria": "Status do YAML"
     },
-    "limitsEdit": {
-      "title": "Perfil e limites",
-      "cancel": "Cancelar",
-      "save": "Aplicar",
-      "dirty": "Você tem alterações não aplicadas. Elas são salvas com o Salvar da página.",
-      "discardTitle": "Descartar as alterações?",
-      "discardMessage": "Voltam o perfil e os limites que você tinha antes de abrir esta seção.",
-      "discard": "Descartar",
-      "keepEditing": "Continuar editando"
-    },
     "target": {
       "label": "Destino de execução",
       "kind": {
@@ -36785,7 +36769,6 @@
       "review": "Revisar",
       "toTop": "Voltar ao topo",
       "cannotSaveBlocked": "Ainda não é possível salvar: {{ reason }}.",
-      "blockedLimits": "Termine de editar Perfil e limites: aplique ou cancele as alterações",
       "blockedEmpty": "Adicione pelo menos um teste"
     },
     "limitOtherTimeout": "Outro limite de tempo",
@@ -38846,13 +38829,12 @@
     "costNote": "\"Sem limite\" não significa custo ilimitado: os limites da plataforma por turno (tokens e tempo) continuam valendo. Se também não houver limite de tokens por tentativa, o gasto só é limitado pela cota do provedor de IA.",
     "mode": {
       "unlimited": "Sem limite",
-      "custom": "Personalizado"
+      "custom": "Com limite"
     },
     "unlimitedHint": "Sem limite de turnos em cada tentativa.",
-    "customLabel": "Valor personalizado",
+    "customLabel": "Quantidade por tentativa",
     "turns": {
-      "label": "Turnos por tentativa",
-      "hint": "Número inteiro entre 1 e 200.",
+      "label": "Limite",
       "unit": "turnos"
     },
     "save": "Salvar orçamento",
@@ -38863,7 +38845,6 @@
       "required": "Informe um valor ou escolha \"Sem limite\".",
       "notInteger": "Informe um número inteiro.",
       "tooSmall": "O mínimo é 1.",
-      "tooLarge": "O máximo é 200 turnos.",
       "load": "Não conseguimos ler o orçamento do assistente",
       "loadBody": "Tente novamente em alguns segundos.",
       "save": "Não conseguimos salvar o orçamento do assistente.",
@@ -38873,6 +38854,18 @@
       "loadForbiddenBody": "Ler o orçamento exige a permissão da rubrica do desafio. Peça a um administrador que a conceda.",
       "loadNotFound": "Não encontramos o orçamento deste desafio",
       "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
+    },
+    "cardTitle": "Assistente de IA",
+    "cardSubtitle": "Perguntas que o aluno pode fazer por tentativa",
+    "presets": "Valores sugeridos",
+    "bar": {
+      "label": "Alteração não salva do assistente de IA",
+      "text": "Assistente de IA: {{ change }}",
+      "change": "{{ from }} → {{ to }}",
+      "unlimited": "sem limite",
+      "turns": "{{ count }} turnos",
+      "turnsOne": "1 turno",
+      "invalid": "valor inválido"
     }
   },
   "challengeRubricPage": {

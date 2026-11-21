@@ -156,6 +156,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { AssistantUsageBudgetService } from '../../data-access/assistant-usage-budget.service';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
@@ -195,6 +196,19 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const canConfigureAutoGrading = signal(true);
   const canAuthorChallenges = signal(true);
   const canManageChallengeGitAuthorizations = signal(true);
+  /** The turn budget of the execution tab, read without HTTP so the page settles. */
+  const budgetServiceStub = {
+    budget: (): object => ({
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+      hasValue: (): boolean => false,
+      value: (): undefined => undefined,
+      set: vi.fn(),
+      reload: vi.fn(),
+    }),
+    save: vi.fn(),
+  };
+
   const permissionsStub = {
     can: vi.fn((cap: string) => {
       if (cap === 'configureAutoGrading') return canConfigureAutoGrading();
@@ -692,6 +706,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: PermissionsService, useValue: permissionsStub },
+        { provide: AssistantUsageBudgetService, useValue: budgetServiceStub },
         { provide: AutoGradingStore, useValue: autoGradingStoreMock },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -5742,6 +5757,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
   });
 
+  it('holds the navigation back while the turn budget of the execution tab is being saved', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    render([{ path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' }]);
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+    const page = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      .componentInstance as AutoGradingPageComponent;
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+
+    page.budgetSaving.set(true);
+
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+    expect(fixture.componentInstance.leaveScope()).toBe('saving');
+    fixture.componentInstance.cancelLeave();
+    page.budgetSaving.set(false);
+    expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+  });
+
   it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const initialFiles = [{ path: 'Main.java', content: 'class Main {}' }];
@@ -9635,6 +9670,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
           { provide: DRAFT_STORAGE, useValue: storage },
           { provide: PermissionsService, useValue: permissionsStub },
+          { provide: AssistantUsageBudgetService, useValue: budgetServiceStub },
           { provide: AutoGradingStore, useValue: autoGradingStoreMock },
           provideHttpClient(withInterceptors([caseConverterInterceptor])),
           provideHttpClientTesting(),

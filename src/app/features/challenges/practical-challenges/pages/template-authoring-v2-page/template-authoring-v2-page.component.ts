@@ -3378,15 +3378,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * still in flight, which is not over until the backend answers.
    */
   readonly hasUnsavedChanges = computed(
-    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.isSaving(),
+    () =>
+      this.rubricDirty() ||
+      this.isDirty() ||
+      this.saving() ||
+      !!this.rubricTab()?.isSaving() ||
+      !!this.autoGradingPage()?.budgetPending(),
   );
   /** What the confirmation tells the student is at stake when leaving the page. */
-  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
+  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'budget' | 'saving'>(() => {
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     if (files && rubric) return 'both';
     if (rubric) return 'rubric';
-    return files ? 'files' : 'saving';
+    if (files) return 'files';
+    // The turn budget of the execution tab has its own Save: an unsaved value is named apart.
+    return this.autoGradingPage()?.budgetDirty() ? 'budget' : 'saving';
   });
   // The header is global: one state for the files (which include the grading.yml edited in the
   // execution tab) and the rubric, identical on every tab.

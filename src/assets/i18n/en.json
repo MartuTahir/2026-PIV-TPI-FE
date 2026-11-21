@@ -34500,12 +34500,14 @@
         "files": "There are unsaved changes in the files: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
         "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
         "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
         "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
       "stay": "Keep editing",
@@ -36199,7 +36201,6 @@
     "languageFileTests": "Edit test files in the public and private test directories for this language.",
     "title": "Execution and limits",
     "executionTitle": "Execution",
-    "executionActionsMore": "More execution actions",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
     "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
@@ -36214,18 +36215,11 @@
     "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
-    "configure": "Configure",
-    "drawerSubtitle": "Choose the execution profile and its limits.",
     "done": "Done",
     "notConfigured": "Not configured",
     "summary": {
-      "seconds": "{{ value }} s",
-      "megabytes": "{{ value }} MB",
-      "secondsLong": "{{ value }} seconds",
-      "megabytesLong": "{{ value }} MB of memory",
-      "runsOn": "Runs on {{ target }}.",
-      "configureHint": "Use “Configure” to change the profile and limits.",
-      "notSet": "—"
+      "runsOn": "Runs on {{ target }}",
+      "limitsNote": "The limits apply to every run of the student's tests."
     },
     "help": {
       "profile": {
@@ -36482,16 +36476,6 @@
       "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
       "stateBannerAria": "YAML status"
     },
-    "limitsEdit": {
-      "title": "Profile and limits",
-      "cancel": "Cancel",
-      "save": "Apply",
-      "dirty": "You have changes not applied yet. They are saved with the page Save.",
-      "discardTitle": "Discard the changes?",
-      "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
-      "discard": "Discard",
-      "keepEditing": "Keep editing"
-    },
     "target": {
       "label": "Execution target",
       "kind": {
@@ -36648,7 +36632,6 @@
       "review": "Review",
       "toTop": "Back to top",
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
-      "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
       "blockedEmpty": "Add at least one test"
     },
     "limitOtherTimeout": "Other time limit",
@@ -38709,13 +38692,12 @@
     "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
     "mode": {
       "unlimited": "Unlimited",
-      "custom": "Custom"
+      "custom": "With a limit"
     },
     "unlimitedHint": "No turn limit in each attempt.",
-    "customLabel": "Custom value",
+    "customLabel": "Amount per attempt",
     "turns": {
-      "label": "Turns per attempt",
-      "hint": "Whole number between 1 and 200.",
+      "label": "Limit",
       "unit": "turns"
     },
     "save": "Save budget",
@@ -38726,7 +38708,6 @@
       "required": "Enter a value or choose \"Unlimited\".",
       "notInteger": "Enter a whole number.",
       "tooSmall": "The minimum is 1.",
-      "tooLarge": "The maximum is 200 turns.",
       "load": "We could not read the assistant budget",
       "loadBody": "Try again in a few seconds.",
       "save": "We could not save the assistant budget.",
@@ -38736,6 +38717,18 @@
       "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
       "loadNotFound": "We could not find the budget of this challenge",
       "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
+    },
+    "cardTitle": "AI assistant",
+    "cardSubtitle": "Questions the student can ask per attempt",
+    "presets": "Suggested values",
+    "bar": {
+      "label": "Unsaved change of the AI assistant",
+      "text": "AI assistant: {{ change }}",
+      "change": "{{ from }} → {{ to }}",
+      "unlimited": "no limit",
+      "turns": "{{ count }} turns",
+      "turnsOne": "1 turn",
+      "invalid": "invalid value"
     }
   },
   "challengeRubricPage": {
