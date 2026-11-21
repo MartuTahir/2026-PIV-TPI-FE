@@ -301,9 +301,10 @@
 }
 
 /* TODO(ui-kit): the plain empty state draws its title in bold and with little room under the icon;
-   the design has a semibold 16px message 8px under a 28px icon. */
+   the design has a semibold 16px message 8px under a 28px icon. The kit already puts those 8px under
+   the icon, so the stack adds no gap of its own. */
 .inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty {
-  gap: var(--space-2);
+  gap: 0;
 }
 
 .inventory:not(.menu-layout) .pool .empty ::ng-deep .tpi-empty b {

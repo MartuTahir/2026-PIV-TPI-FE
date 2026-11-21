@@ -485,6 +485,19 @@
   display: none;
 }
 
+/* The dashed border is a background cut by a mask, which forced colours repaint as the page
+   background; with the colours of the system it stays visible. */
+@media (forced-colors: active) {
+  .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
+    background: Highlight;
+  }
+}
+
 /* TODO(ui-kit): the free slot is a button that picks it as the target, but the kit leaves it with
    the arrow cursor; it shows the hand like any other control. */
 .suitcase-body .drop ::ng-deep button.tpi-slot:not(:disabled) {

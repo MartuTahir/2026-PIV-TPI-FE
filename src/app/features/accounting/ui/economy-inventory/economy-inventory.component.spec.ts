@@ -335,6 +335,24 @@ describe('EconomyInventoryComponent', () => {
       expect(host.querySelector('.drop.chosen')).not.toBeNull();
     });
 
+    it('does not bring the menu back when the popup of a picked item closes', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      const tile = host.querySelector<HTMLButtonElement>('.pool app-accounting-item-slot button');
+      click(tile);
+      await settle();
+      expect(popup()).not.toBeNull();
+      expect(menu()).toBeNull();
+
+      click(tile);
+      await settle();
+
+      expect(popup()).toBeNull();
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
     it('moves the focus to the menu when another free slot is chosen while it is open', async () => {
       click(freeSlots(1)[0]);
       await settle();

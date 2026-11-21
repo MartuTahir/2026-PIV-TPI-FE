@@ -624,6 +624,9 @@ export class EconomyInventoryComponent {
 
   /** Closes the popup and lets go of the picked item. */
   protected closePopup(): void {
+    // The popup of a catalog item hid the slot menu while it was open; letting the slot go keeps
+    // the menu from coming back, and taking the focus, when the popup closes.
+    if (this.picked()?.from === 'pool') this.target.set(null);
     this.picked.set(null);
   }
 
@@ -834,7 +837,8 @@ export class EconomyInventoryComponent {
   protected pickFromPool(item: AccountingItem): void {
     this.notice.set(null);
     const again = this.isPicked({ from: 'pool', itemId: item.id });
-    this.picked.set(again ? null : { from: 'pool', itemId: item.id });
+    if (again) this.closePopup();
+    else this.picked.set({ from: 'pool', itemId: item.id });
   }
 
   protected pickFromSlot(instanceId: string): void {
