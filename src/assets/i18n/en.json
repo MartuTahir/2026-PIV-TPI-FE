@@ -5572,6 +5572,8 @@
       "valueTopPercent": "Top percentage of the ranking, from 1 to 50 (for example, 10).",
       "hide": "Hide",
       "hideAria": "Hide the badge {{ name }} in this course",
+      "hideConfirmTitle": "Hide the badge «{{ name }}»?",
+      "hideConfirmMessage": "It is turned off in this course: it is no longer awarded and students stop seeing it. Those who already earned it keep it. You can show it again whenever you want.",
       "show": "Show again",
       "showAria": "Show the badge {{ name }} again in this course",
       "hiddenTag": "Hidden",
@@ -5600,6 +5602,15 @@
         "teacherBadge": {
           "title": "Editable badge",
           "step1": "This badge was created by a teacher and can be edited."
+        },
+        "suggested": {
+          "title": "Suggested badges",
+          "step1": "These are ready-made badges you can add to the course at once.",
+          "step2": "Choose which ones to create and adjust their values; you can edit or remove them later."
+        },
+        "stats": {
+          "title": "Badge statistics",
+          "step1": "It shows how many students earned each badge, which ones nobody has earned yet and which is earned the most."
         },
         "purpose": {
           "title": "What badges are for",
@@ -5680,7 +5691,7 @@
       "ZONE_P90": "Earned on entering the top {{ value }} % of the course ranking (by XP).",
       "SPECIFIC_MANDATORY_NODE": "Earned on completing the mandatory node «{{ node }}».",
       "OPTIONAL_NODE_COMPLETED": "Earned on completing an optional node.",
-      "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
+      "SECTION_IN_ONE_DAY": "Earned on completing all the challenges of a section in a single day.",
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
       "MAX_STREAKOne": "Earned on keeping a streak of {{ value }} day in a row.",
@@ -5691,16 +5702,24 @@
     },
     "stats": {
       "title": "Badge statistics",
-      "summary": "How many students earned each one, which nobody has earned yet and which is earned the most.",
       "loading": "Loading the statistics…",
       "errorTitle": "The statistics could not be loaded",
       "errorDescription": "Try again in a few minutes.",
       "noStudentsTitle": "There are no active students yet",
       "noStudentsDescription": "Once students are enrolled you will see how many earned each badge.",
-      "awarded": "Badges awarded",
-      "neverEarned": "Nobody has earned yet",
-      "mostEarned": "Most earned",
-      "none": "None yet",
+      "ofPossible": "of the possible badges",
+      "deliveredSummary": "{{ delivered }} of the {{ possible }} badges the {{ students }} students could have were awarded. On average, each student earned {{ average }}.",
+      "groupsLabel": "How the badges are spread",
+      "groupGood": "Doing well: {{ n }}",
+      "groupFew": "Earned by few: {{ n }}",
+      "groupNone": "Nobody earned: {{ n }}",
+      "reviewTitle": "To review · {{ n }}",
+      "allGood": "Every badge is being earned.",
+      "viewDetail": "See details",
+      "viewDetailAria": "See the details of the badge {{ name }}",
+      "allTitle": "See all {{ n }} badges",
+      "nobodyShort": "Nobody",
+      "earnedOfShort": "{{ earned }} of {{ total }}",
       "earnedOf": "{{ earned }} of {{ total }} students",
       "nobody": "Nobody has earned it yet"
     },
@@ -5725,7 +5744,7 @@
       },
       "badge_marathon": {
         "name": "Marathon",
-        "description": "You completed a whole section in a single day."
+        "description": "You completed all the challenges of a section in a single day."
       },
       "badge_pioneer": {
         "name": "Pioneer",
@@ -5767,7 +5786,6 @@
     "suggested": {
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
-      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
       "allCreated": "All suggested badges are already in this course.",
       "selectAll": "Select all",
       "selectNone": "None",

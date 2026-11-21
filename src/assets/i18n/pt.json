@@ -5572,6 +5572,8 @@
       "valueTopPercent": "Percentual superior do ranking, de 1 a 50 (por exemplo, 10).",
       "hide": "Ocultar",
       "hideAria": "Ocultar a insígnia {{ name }} neste curso",
+      "hideConfirmTitle": "Ocultar a insígnia «{{ name }}»?",
+      "hideConfirmMessage": "Ela é desativada neste curso: deixa de ser concedida e os alunos deixam de vê-la. Quem já a conquistou a mantém. Você pode voltar a mostrá-la quando quiser.",
       "show": "Mostrar novamente",
       "showAria": "Mostrar novamente a insígnia {{ name }} neste curso",
       "hiddenTag": "Oculta",
@@ -5600,6 +5602,15 @@
         "teacherBadge": {
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
+        },
+        "suggested": {
+          "title": "Insígnias sugeridas",
+          "step1": "São insígnias já prontas que você pode adicionar ao curso de uma vez.",
+          "step2": "Escolha quais criar e ajuste seus valores; depois você pode editá-las ou removê-las."
+        },
+        "stats": {
+          "title": "Estatísticas das insígnias",
+          "step1": "Mostra quantos alunos conquistaram cada insígnia, quais ninguém conquistou ainda e qual é a mais conquistada."
         },
         "purpose": {
           "title": "Para que servem as insígnias",
@@ -5680,7 +5691,7 @@
       "ZONE_P90": "Ganha-se ao entrar nos {{ value }} % melhores do ranking do curso (por XP).",
       "SPECIFIC_MANDATORY_NODE": "Ganha-se ao concluir o nó obrigatório «{{ node }}».",
       "OPTIONAL_NODE_COMPLETED": "Ganha-se ao concluir um nó opcional.",
-      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
+      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir todos os desafios de uma seção no mesmo dia.",
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "MAX_STREAKOne": "Ganha-se ao manter uma sequência de {{ value }} dia seguido.",
@@ -5691,16 +5702,24 @@
     },
     "stats": {
       "title": "Estatísticas das insígnias",
-      "summary": "Quantos alunos ganharam cada uma, quais ninguém ganhou ainda e qual é a mais ganha.",
       "loading": "Carregando as estatísticas…",
       "errorTitle": "Não foi possível carregar as estatísticas",
       "errorDescription": "Tente novamente em alguns minutos.",
       "noStudentsTitle": "Ainda não há alunos ativos",
       "noStudentsDescription": "Quando houver alunos matriculados você verá quantos ganharam cada insígnia.",
-      "awarded": "Insígnias concedidas",
-      "neverEarned": "Que ninguém ganhou ainda",
-      "mostEarned": "A mais ganha",
-      "none": "Nenhuma ainda",
+      "ofPossible": "das insígnias possíveis",
+      "deliveredSummary": "Foram concedidas {{ delivered }} das {{ possible }} insígnias que os {{ students }} alunos poderiam ter. Em média, cada aluno conquistou {{ average }}.",
+      "groupsLabel": "Como as insígnias se distribuem",
+      "groupGood": "Indo bem: {{ n }}",
+      "groupFew": "Conquistada por poucos: {{ n }}",
+      "groupNone": "Ninguém conquistou: {{ n }}",
+      "reviewTitle": "Para revisar · {{ n }}",
+      "allGood": "Todas as insígnias estão sendo conquistadas.",
+      "viewDetail": "Ver detalhes",
+      "viewDetailAria": "Ver os detalhes da insígnia {{ name }}",
+      "allTitle": "Ver as {{ n }} insígnias",
+      "nobodyShort": "Ninguém",
+      "earnedOfShort": "{{ earned }} de {{ total }}",
       "earnedOf": "{{ earned }} de {{ total }} alunos",
       "nobody": "Ninguém ganhou ainda"
     },
@@ -5725,7 +5744,7 @@
       },
       "badge_marathon": {
         "name": "Maratona",
-        "description": "Você concluiu uma seção inteira em um único dia."
+        "description": "Você concluiu todos os desafios de uma seção em um único dia."
       },
       "badge_pioneer": {
         "name": "Pioneiro",
@@ -5767,7 +5786,6 @@
     "suggested": {
       "creating": "Criando…",
       "panelTitle": "Insígnias sugeridas",
-      "panelHelp": "Escolha quais criar neste curso. Depois você pode editá-las ou removê-las.",
       "allCreated": "Todas as insígnias sugeridas já estão no curso.",
       "selectAll": "Escolher todas",
       "selectNone": "Nenhuma",
