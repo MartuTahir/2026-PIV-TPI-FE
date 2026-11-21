@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 
-import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -96,10 +107,10 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
 @Component({
   selector: 'app-cohort-professor-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, GenericIcon, TPipe],
+  imports: [RouterLink, RouterLinkActive, GenericButtonStyle, GenericIcon, TPipe],
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
-      <div class="nav-container">
+      <div class="nav-container" #scrollBox (scroll)="updateScrollState()">
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li
@@ -147,13 +158,39 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
         </ul>
       </div>
     </nav>
+    <!-- Outside the bar, under its bottom line, so the arrows never take room from the tabs. -->
+    @if (canScrollStart() || canScrollEnd()) {
+      <div class="scroll-controls">
+        <button
+          genericButton
+          variant="quiet"
+          iconOnly
+          type="button"
+          size="sm"
+          [disabled]="!canScrollStart()"
+          [attr.aria-label]="'courses.nav.scrollStart' | t"
+          (click)="scrollTabs(-1)"
+        >
+          <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
+        </button>
+        <button
+          genericButton
+          variant="quiet"
+          iconOnly
+          type="button"
+          size="sm"
+          [disabled]="!canScrollEnd()"
+          [attr.aria-label]="'courses.nav.scrollEnd' | t"
+          (click)="scrollTabs(1)"
+        >
+          <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
+        </button>
+      </div>
+    }
   `,
   styles: `
     :host {
       display: block;
-      background: var(--tpi-surface);
-      border-bottom: 2px solid var(--tpi-border);
-      box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
     }
 
     .cohort-nav {
@@ -161,11 +198,23 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
       max-width: 100%;
       margin: 0;
       padding: 0 2rem;
+      background: var(--tpi-surface);
+      border-bottom: 2px solid var(--tpi-border);
+      box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
+    }
+
+    .scroll-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0;
+      padding: 0.125rem 2rem 0;
+      color: var(--tpi-text-secondary);
     }
 
     /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
        underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
+      min-width: 0;
       display: flex;
       align-items: center;
       padding-bottom: 2px;
@@ -258,6 +307,10 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
 })
 export class CohortProfessorNavComponent {
   private readonly router = inject(Router);
+  private readonly scrollBox = viewChild.required<ElementRef<HTMLElement>>('scrollBox');
+  /** Whether tabs are hidden before / after the visible part of the bar (narrow screens). */
+  protected readonly canScrollStart = signal(false);
+  protected readonly canScrollEnd = signal(false);
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
@@ -266,6 +319,38 @@ export class CohortProfessorNavComponent {
     const prefix = organizationPathPrefix(this.router.url);
     return scopeOrganizationPath(prefix, '/courses');
   });
+
+  constructor() {
+    // Re-measure the bar after every render that changes the tabs, and whenever its width changes.
+    afterRenderEffect(() => {
+      this.navTabs();
+      this.updateScrollState();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => this.updateScrollState());
+      afterRenderEffect({ read: () => observer.observe(this.scrollBox().nativeElement) });
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
+
+  /** Recomputes which arrows are needed from the current scroll position of the bar. */
+  protected updateScrollState(): void {
+    const box = this.scrollBox().nativeElement;
+    // 1px of tolerance: browsers report fractional widths when the page is zoomed.
+    this.canScrollStart.set(box.scrollLeft > 1);
+    this.canScrollEnd.set(box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+  }
+
+  /** Moves the bar most of its visible width towards the start (-1) or the end (1). */
+  protected scrollTabs(direction: -1 | 1): void {
+    const box = this.scrollBox().nativeElement;
+    const reduceMotion =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollBy({
+      left: direction * box.clientWidth * 0.8,
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  }
 
   protected tabLink(tab: NavTab): string[] {
     const root = this.scopedRoot();

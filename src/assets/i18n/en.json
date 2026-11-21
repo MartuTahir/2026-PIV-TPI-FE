@@ -22869,6 +22869,8 @@
     "nav": {
       "reviewQueue": "Submissions to review",
       "aria": "Course navigation",
+      "scrollStart": "Show previous tabs",
+      "scrollEnd": "Show more tabs",
       "ranking": "Ranking",
       "myProgress": "My progress",
       "summary": "Summary",
