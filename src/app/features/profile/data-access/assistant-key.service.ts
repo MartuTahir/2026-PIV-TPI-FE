@@ -7,6 +7,7 @@ import {
   AssistantKeyCourseView,
   AssistantKeyItem,
   AssistantKeyOverview,
+  AssistantKeyProvider,
   ChatGptCodexDeviceAuthorization,
   ChatGptCodexPoll,
 } from './assistant-key.models';
@@ -25,6 +26,31 @@ function courseScope(courseIds: readonly string[]): { params?: { course_ids: str
   return courseIds.length > 0 ? { params: { course_ids: courseIds.join(',') } } : {};
 }
 
+function chunksOf(courseIds: readonly string[]): string[][] {
+  const chunks: string[][] = [];
+  for (let at = 0; at < courseIds.length; at += ASSISTANT_KEY_COURSES_CHUNK) {
+    chunks.push(courseIds.slice(at, at + ASSISTANT_KEY_COURSES_CHUNK));
+  }
+  return chunks;
+}
+
+/** Joins the per-chunk overviews: the union of providers, each one tied to the chunk that admits it. */
+function mergeOverviews(
+  views: readonly AssistantKeyOverview[],
+  chunks: readonly string[][],
+): AssistantKeyOverview {
+  const providers = new Map<string, AssistantKeyProvider>();
+  const courseScopes: Record<string, readonly string[]> = {};
+  views.forEach((view, index) => {
+    for (const item of view.admittedProviders) {
+      if (providers.has(item.provider)) continue;
+      providers.set(item.provider, item);
+      courseScopes[item.provider] = chunks[index];
+    }
+  });
+  return { ...views[0], admittedProviders: [...providers.values()], courseScopes };
+}
+
 /**
  * llm-service API of the student's own AI key. The key is write-only: it only travels in the body
  * of a PUT or a connection test, and this service never keeps it. The screen tells every failure,
@@ -36,14 +62,26 @@ export class AssistantKeyService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * @param courseIds the student's active courses, so the providers their catalogs add are admitted
+   * @param courseIds the student's active courses, so the providers their catalogs add are admitted;
+   * the server takes 30 at a time, so a longer list is read in chunks and the providers are joined
    * @returns the admitted providers, the consent version and the stored keys (masked)
    */
   load(courseIds: readonly string[] = []): Observable<AssistantKeyOverview> {
-    return this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, {
-      ...courseScope(courseIds),
-      context: skipErrorToast(),
-    });
+    const chunks = chunksOf(courseIds);
+    if (chunks.length <= 1) {
+      return this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, {
+        ...courseScope(courseIds),
+        context: skipErrorToast(),
+      });
+    }
+    return forkJoin(
+      chunks.map(chunk =>
+        this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, {
+          ...courseScope(chunk),
+          context: skipErrorToast(),
+        }),
+      ),
+    ).pipe(map(views => mergeOverviews(views, chunks)));
   }
 
   /**
@@ -117,12 +155,8 @@ export class AssistantKeyService {
    */
   courses(courseIds: readonly string[]): Observable<AssistantKeyCourseView> {
     if (courseIds.length === 0) return of({ offeredProviders: [], courses: [] });
-    const chunks: string[][] = [];
-    for (let at = 0; at < courseIds.length; at += ASSISTANT_KEY_COURSES_CHUNK) {
-      chunks.push(courseIds.slice(at, at + ASSISTANT_KEY_COURSES_CHUNK));
-    }
     return forkJoin(
-      chunks.map(chunk =>
+      chunksOf(courseIds).map(chunk =>
         this.http.get<AssistantKeyCourseView>(`${ASSISTANT_KEY_BASE}/courses`, {
           params: { course_ids: chunk.join(',') },
           context: skipErrorToast(),

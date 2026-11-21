@@ -27,6 +27,7 @@ export interface StudentKeysModelView {
   readonly needsAcceptance: boolean; // admin y retentionClass != FORCED_NO_STORE y !accepted: el switch va bloqueado
   readonly probeMode: StudentKeysProbeMode | null; // admin y no Codex; null en el resto
   readonly position: number | null; // profesor: 1..n entre los habilitados; deshabilitados y admin: null
+  readonly removable?: boolean; // profesor: el modelo es del catálogo del curso (se puede quitar)
   readonly lastEnabled: boolean; // profesor con el curso prendido: es el único modelo habilitado del curso
 }
 

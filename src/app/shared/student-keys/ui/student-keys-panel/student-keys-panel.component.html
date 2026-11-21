@@ -121,7 +121,7 @@
 }
 
 @if (catalog(); as cat) {
-  @if (view().main === 'on') {
+  @if (view().main === 'on' || view().main === 'off') {
     <section class="catalog" aria-labelledby="student-keys-catalog-title">
       <div class="section-head">
         <div>
@@ -662,7 +662,7 @@
       }
     </div>
 
-    @if (isAdmin() && (isCodex() || selectedIsCatalog())) {
+    @if ((isAdmin() && (isCodex() || selectedIsCatalog())) || (isTeacher() && model.removable)) {
       <div footer class="detail-foot">
         <generic-button
           variant="danger"

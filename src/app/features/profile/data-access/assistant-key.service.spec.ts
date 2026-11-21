@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../core/http';
+import type { AssistantKeyOverview } from './assistant-key.models';
 import { AssistantKeyService } from './assistant-key.service';
 
 describe('AssistantKeyService', () => {
@@ -186,6 +187,30 @@ describe('AssistantKeyService', () => {
 
     expect(result?.offeredProviders).toEqual(['openai', 'gemini']);
     expect(result?.courses).toHaveLength(2);
+  });
+
+  it('reads the overview in chunks of 30 courses and joins the providers by their chunk', () => {
+    const ids = Array.from({ length: 31 }, (_, index) => `c${index}`);
+    let result: AssistantKeyOverview | undefined;
+    service.load(ids).subscribe(value => (result = value));
+
+    const requests = http.match(req => req.url.endsWith('/llm/me/assistant-key'));
+    expect(requests).toHaveLength(2);
+    expect(requests[0].request.params.get('course_ids')?.split(',')).toHaveLength(30);
+    expect(requests[1].request.params.get('course_ids')).toBe('c30');
+    const body = { consent_version: 'v1', keys: [] };
+    requests[0].flush({ ...body, admitted_providers: [{ provider: 'openai', label: 'OpenAI' }] });
+    requests[1].flush({
+      ...body,
+      admitted_providers: [
+        { provider: 'openai', label: 'OpenAI' },
+        { provider: 'groq', label: 'Groq' },
+      ],
+    });
+
+    expect(result?.admittedProviders.map(item => item.provider)).toEqual(['openai', 'groq']);
+    expect(result?.courseScopes?.['groq']).toEqual(['c30']);
+    expect(result?.courseScopes?.['openai']).toHaveLength(30);
   });
 
   it('does not call the server when the student has no courses', () => {

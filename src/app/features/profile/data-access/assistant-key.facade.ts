@@ -89,9 +89,15 @@ export class AssistantKeyFacade {
   private readonly courseView = signal<AssistantKeyCourseView | null>(null);
   private readonly courseNames = signal<Readonly<Record<string, string>>>({});
   private courseIds: readonly string[] = [];
-  /** Courses that widen the admitted providers; the server takes at most 30. */
-  private get catalogCourseIds(): readonly string[] {
-    return this.courseIds.slice(0, ASSISTANT_KEY_COURSES_CHUNK);
+  /**
+   * Courses a save or test sends: the chunk (at most 30, the server's limit per request) that
+   * admits the provider; the first chunk when the overview did not tie it to one.
+   */
+  private scopeOf(provider: string): readonly string[] {
+    return (
+      this.overview()?.courseScopes?.[provider] ??
+      this.courseIds.slice(0, ASSISTANT_KEY_COURSES_CHUNK)
+    );
   }
   /** Quiet reads started by the operation in flight: busy ends only after all of them settle. */
   private pendingRefreshes = 0;
@@ -188,7 +194,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load(this.catalogCourseIds)
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),
@@ -255,7 +261,7 @@ export class AssistantKeyFacade {
     const rotating = this.keyOf(provider) !== undefined;
     this.run(
       'save',
-      this.service.save(provider, apiKey, overview.consentVersion, this.catalogCourseIds),
+      this.service.save(provider, apiKey, overview.consentVersion, this.scopeOf(provider)),
       item => {
         this.replaceKey(item);
         this.feedback.set({
@@ -278,7 +284,7 @@ export class AssistantKeyFacade {
     const typed = apiKey.trim() ? apiKey : undefined;
     this.run(
       'test',
-      this.service.test(provider, typed, this.catalogCourseIds),
+      this.service.test(provider, typed, this.scopeOf(provider)),
       result => {
         this.feedback.set({
           tone: 'success',
@@ -411,7 +417,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load(this.catalogCourseIds)
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),

@@ -988,6 +988,83 @@ describe('StudentKeysPanelComponent', () => {
       expect(removed).toEqual(['p-org']);
     });
 
+    describe('teacher with the course policy off or removals', () => {
+      const teacher = (overrides: Partial<StudentKeysPanelView> = {}): StudentKeysPanelView =>
+        panelView({
+          role: 'teacher',
+          providers: [provider({ id: 'acme-1', label: 'Acme' })],
+          selectedProvider: 'acme-1',
+          ...overrides,
+        });
+
+      it('M3: with the course off and no models, the teacher can still add a provider and a model', () => {
+        const drafts: StudentKeysProviderDraft[] = [];
+        render(
+          teacher({ main: 'off', notice: 'off', providers: [], models: [], catalog: catalog() }),
+        );
+        fixture.componentInstance.catalogProviderAdded.subscribe(d => drafts.push(d));
+
+        expect(host.querySelector('.catalog')).not.toBeNull();
+        expect(buttons('Agregar modelo').length).toBe(1);
+        open('Agregar proveedor');
+        kit(GenericRadioGroup).value.set('groq');
+        fixture.detectChanges();
+        Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button'))
+          .filter(b => b.textContent?.includes('Agregar proveedor'))
+          .pop()!
+          .click();
+
+        expect(drafts).toEqual([{ knownId: 'groq' }]);
+      });
+
+      it('M3: removals stay visible with the course off, and nothing shows when it is locked', () => {
+        render(teacher({ main: 'off', notice: 'off', models: [], catalog: catalog() }));
+        expect(host.querySelector('.catalog')?.textContent).toContain('Quitar');
+
+        for (const main of ['lockedByAgent', 'lockedByOrg'] as const) {
+          update(teacher({ main, notice: 'agentOff', models: [], catalog: catalog() }));
+          expect(host.querySelector('.catalog')).toBeNull();
+        }
+      });
+
+      it('M4: shows Quitar in the details of an own model even with canAdd off, and not for an organization one', async () => {
+        const removed: string[] = [];
+        const view = (removable: boolean): StudentKeysPanelView =>
+          teacher({
+            catalog: catalog({ canAdd: false }),
+            models: [model({ deploymentId: 'd-own', modelId: 'mine', removable })],
+          });
+        render(view(true));
+        document.body.appendChild(host);
+        fixture.componentInstance.catalogRemove.subscribe(v => removed.push(v));
+
+        button('Detalles').click();
+        await settle(fixture);
+        const footer = (): HTMLElement | null => host.querySelector('generic-drawer .detail-foot');
+        expect(footer()?.textContent).toContain('Quitar');
+        footer()!.querySelector('button')!.click();
+        await settle(fixture);
+        Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+          .find(candidate => !(candidate.textContent ?? '').includes('Cancelar'))!
+          .click();
+        await settle(fixture);
+        expect(removed).toEqual(['d-own']);
+
+        update(view(false));
+        button('Detalles').click();
+        await settle(fixture);
+        expect(footer()).toBeNull();
+        host.remove();
+      });
+
+      it('m1: a failed removal shows its error once, in the panel, with no drawer open', () => {
+        render(teacher({ catalog: catalog(), error: 'No se pudo quitar el proveedor' }));
+
+        expect(host.querySelector('generic-drawer')).toBeNull();
+        expect(host.textContent?.split('No se pudo quitar el proveedor').length).toBe(2);
+      });
+    });
+
     it('closes the drawer after a save without error and keeps it on a server error', () => {
       render(panelView({ catalog: catalog() }));
       open('Agregar proveedor');

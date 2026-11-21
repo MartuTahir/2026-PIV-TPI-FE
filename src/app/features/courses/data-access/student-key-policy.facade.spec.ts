@@ -676,6 +676,55 @@ describe('StudentKeyPolicyFacade', () => {
       expect(facade.view().addError).toBeNull();
     });
 
+    it('M3: a new course with no models still offers the catalog, and cannot be turned on empty', () => {
+      setup(policy({ practiceMode: 'SYSTEM_ONLY', availableModels: [] }));
+
+      expect(facade.view().main).toBe('off');
+      expect(facade.view().catalog?.canAdd).toBe(true);
+
+      facade.mainToggled(true);
+
+      expect(service.save).not.toHaveBeenCalled();
+      expect(facade.view().error).not.toBeNull();
+    });
+
+    it('M4: marks as removable only the models listed in catalog.models', () => {
+      setup(
+        policy({
+          models: [courseModel('own', 'groq')],
+          availableModels: [available('own', 'groq'), available('org', 'groq')],
+        }),
+      );
+      service.catalog.mockReturnValue(
+        of(catalogOf({ models: [{ deploymentId: 'own', provider: 'groq', modelId: 'own' }] })),
+      );
+      facade.load('c1');
+
+      const byId = Object.fromEntries(
+        facade.view().models.map(item => [item.deploymentId, item.removable]),
+      );
+      expect(byId).toEqual({ own: true, org: false });
+    });
+
+    it('m1: a failed removal of a provider or a model sets error, once, and not addError', () => {
+      setup(policy());
+      service.removeCatalogProvider.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500, error: { status: 500 } })),
+      );
+      facade.catalogProviderRemoved('p1');
+      expect(facade.view().error).not.toBeNull();
+      expect(facade.view().addError).toBeNull();
+      expect(facade.busy()).toBe(false);
+      expect(toast.success).not.toHaveBeenCalled();
+
+      service.removeCatalogModel.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 404, error: { status: 404 } })),
+      );
+      facade.catalogModelRemoved('d1');
+      expect(facade.view().error).not.toBeNull();
+      expect(facade.view().addError).toBeNull();
+    });
+
     it('drops catalog actions while another save is pending', () => {
       const pending = setupWithPendingSave(policy({ models: [courseModel('d1')] }));
       facade.mainToggled(false);

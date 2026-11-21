@@ -75,9 +75,9 @@ describe('AssistantKeyFacade', () => {
     vi.clearAllMocks();
   });
 
-  it('passes the course ids of the cohorts (at most 30) to save and test', () => {
+  it('reads every active course (the service chunks them) and sends the first 30 when no chunk is tied', () => {
     const cohorts = Array.from({ length: 35 }, (_, index) => ({ ...cohort, id: `c-${index}` }));
-    const ids = cohorts.slice(0, 30).map(item => item.id);
+    const all = cohorts.map(item => item.id);
     coursesService.getMyCohorts.mockReturnValueOnce(of(cohorts));
     service.load.mockReturnValue(of(overviewOf([])));
     service.courses.mockReturnValue(of(courseViewOf('STUDENT_ONLY')));
@@ -90,8 +90,27 @@ describe('AssistantKeyFacade', () => {
     facade.save('groq', 'sk-fake', true);
     facade.test('groq', 'sk-fake');
 
-    expect(service.save).toHaveBeenCalledWith('groq', 'sk-fake', 'v1', ids);
-    expect(service.test).toHaveBeenCalledWith('groq', 'sk-fake', ids);
+    expect(service.load).toHaveBeenLastCalledWith(all);
+    expect(service.save).toHaveBeenCalledWith('groq', 'sk-fake', 'v1', all.slice(0, 30));
+    expect(service.test).toHaveBeenCalledWith('groq', 'sk-fake', all.slice(0, 30));
+  });
+
+  it('sends the chunk that admits the provider when it is past the first 30 courses', () => {
+    const cohorts = Array.from({ length: 31 }, (_, index) => ({ ...cohort, id: `c-${index}` }));
+    coursesService.getMyCohorts.mockReturnValueOnce(of(cohorts));
+    service.load.mockReturnValue(of({ ...overviewOf([]), courseScopes: { groq: ['c-30'] } }));
+    service.courses.mockReturnValue(of(courseViewOf('STUDENT_ONLY')));
+    service.save.mockReturnValue(of(storedKey()));
+    service.test.mockReturnValue(of({ ok: true, latencyMs: 5 }));
+    const facade = create();
+    facade.ensureLoaded();
+    facade.loadCourses();
+
+    facade.save('groq', 'sk-fake', true);
+    facade.test('groq', 'sk-fake');
+
+    expect(service.save).toHaveBeenCalledWith('groq', 'sk-fake', 'v1', ['c-30']);
+    expect(service.test).toHaveBeenCalledWith('groq', 'sk-fake', ['c-30']);
   });
 
   it('reads the overview again with the courses once they are known, and not before', () => {

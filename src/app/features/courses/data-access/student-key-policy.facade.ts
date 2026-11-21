@@ -97,8 +97,11 @@ export class StudentKeyPolicyFacade {
       providers.find(provider => provider.enabled) ??
       providers[0];
     const courseOn = main === 'on';
+    const catalogModels = new Set((this.catalog()?.models ?? []).map(model => model.deploymentId));
     const onlyCourseModel = policy.models.length === 1 ? policy.models[0]?.deploymentId : undefined;
-    const models = selected ? this.modelsOf(policy, selected.id, courseOn, onlyCourseModel) : [];
+    const models = selected
+      ? this.modelsOf(policy, selected.id, courseOn, onlyCourseModel, catalogModels)
+      : [];
 
     return {
       role: 'teacher',
@@ -149,7 +152,10 @@ export class StudentKeyPolicyFacade {
   }
 
   catalogProviderRemoved(providerId: string): void {
-    this.catalogAction(courseId => this.service.removeCatalogProvider(courseId, providerId));
+    this.catalogAction(
+      courseId => this.service.removeCatalogProvider(courseId, providerId),
+      'error',
+    );
   }
 
   catalogModelAdded(draft: StudentKeysModelDraft): void {
@@ -157,11 +163,17 @@ export class StudentKeyPolicyFacade {
   }
 
   catalogModelRemoved(deploymentId: string): void {
-    this.catalogAction(courseId => this.service.removeCatalogModel(courseId, deploymentId));
+    this.catalogAction(
+      courseId => this.service.removeCatalogModel(courseId, deploymentId),
+      'error',
+    );
   }
 
   /** Runs a catalog change and reloads policy and catalog, since both list its providers and models. */
-  private catalogAction(call: (courseId: string) => Observable<unknown>): void {
+  private catalogAction(
+    call: (courseId: string) => Observable<unknown>,
+    failure: 'addError' | 'error' = 'addError',
+  ): void {
     const courseId = this.courseId;
     if (!courseId || this.busy()) return;
     this.reads$.next();
@@ -174,6 +186,11 @@ export class StudentKeyPolicyFacade {
         next: () => this.reloadAfterCatalog(courseId),
         error: (error: unknown) => {
           this.busy.set(false);
+          // A removal closes its modal and has no drawer open, so its failure shows in the panel.
+          if (failure === 'error') {
+            this.error.set(userErrorMessage(error, this.i18n));
+            return;
+          }
           this.addError.set(
             errorCode(error) === TEACHERS_OFF
               ? this.i18n.t('studentKeys.catalog.teachersOff')
@@ -445,6 +462,7 @@ export class StudentKeyPolicyFacade {
     provider: string,
     courseOn: boolean,
     onlyCourseModel: string | undefined,
+    catalogModels: ReadonlySet<string>,
   ): readonly StudentKeysModelView[] {
     const available = this.available().filter(model => model.provider === provider);
     const byDeployment = new Map(available.map(model => [model.deploymentId, model]));
@@ -462,6 +480,7 @@ export class StudentKeyPolicyFacade {
         needsAcceptance: false,
         probeMode: null,
         position: index + 1,
+        removable: catalogModels.has(model.deploymentId),
         lastEnabled: courseOn && onlyCourseModel === model.deploymentId,
       };
     });
@@ -476,6 +495,7 @@ export class StudentKeyPolicyFacade {
         needsAcceptance: false,
         probeMode: null,
         position: null,
+        removable: catalogModels.has(model.deploymentId),
         lastEnabled: false,
       }));
     return [...views, ...rest];
