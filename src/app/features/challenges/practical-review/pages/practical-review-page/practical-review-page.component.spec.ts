@@ -3931,6 +3931,7 @@ describe('PracticalReviewPageComponent', () => {
     it.each([
       [27162, '7:32', 'attemptResult.attempt.kpi.unitHours'],
       [1932, '32', 'attemptResult.attempt.kpi.unitMinutes'],
+      [42, '42', 'attemptResult.attempt.kpi.unitSeconds'],
     ])(
       'shows a %i s duration as h:mm, or as minutes under an hour, with the seconds under it',
       async (seconds, value, unit) => {
@@ -3941,7 +3942,7 @@ describe('PracticalReviewPageComponent', () => {
         expect(time).toMatchObject({
           value,
           of: unit,
-          hint: 'attemptResult.attempt.kpi.seconds',
+          hint: seconds < 60 ? ' ' : 'attemptResult.attempt.kpi.seconds',
         });
         await drain();
       },

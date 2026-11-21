@@ -2976,11 +2976,17 @@ export class PracticalReviewPageComponent {
               value: `${parts.hours}:${String(parts.minutes).padStart(2, '0')}`,
               unit: t('unitHours'),
             }
-          : { value: `${parts.minutes}`, unit: t('unitMinutes') };
+          : parts.minutes > 0
+            ? { value: `${parts.minutes}`, unit: t('unitMinutes') }
+            : { value: `${parts.seconds}`, unit: t('unitSeconds') };
     }
     const limit = this.summaryLimit();
     const limitHint = limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : null;
-    const secondsHint = parts ? t('seconds', { seconds: parts.seconds }) : null;
+    // Under a minute the seconds are already the figure, so they are not repeated under it.
+    const secondsHint =
+      parts && (parts.hours > 0 || parts.minutes > 0)
+        ? t('seconds', { seconds: parts.seconds })
+        : null;
     const timeHint = [secondsHint, limitHint].filter(part => part !== null).join(' · ') || blank;
 
     const used = this.attemptsUsed();
@@ -3369,10 +3375,9 @@ export class PracticalReviewPageComponent {
   } | null>(null);
 
   /** From the rubric: opens the code tab on the files view and, for a finding, its file and line with the composer. */
-  commentCodeFrom(request: { readonly path: string; readonly line: number | null } | null): void {
+  commentCodeFrom(request: { readonly path: string; readonly line: number | null }): void {
     this.selectTab('technical');
     this.codeView.set('files');
-    if (!request) return;
     this.filesNeeded.set(true);
     this.pendingCodeComment.set({ ...request, mode: 'compose' });
   }

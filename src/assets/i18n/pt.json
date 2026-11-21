@@ -1856,6 +1856,7 @@
         "edited": "Editado",
         "retracted": "Retirado",
         "editPublishedLabel": "Editar o comentário da linha {{ line }}",
+        "retract": "Retirar",
         "retractLabel": "Retirar o comentário da linha {{ line }}",
         "grade": {
           "current": "Nota atual",
@@ -32865,6 +32866,7 @@
         "leftCount": "Restam {{ count }}",
         "unitMinutes": "min",
         "unitHours": "h",
+        "unitSeconds": "s",
         "seconds": "{{ seconds }} s",
         "clock": "{{ time }} h"
       },

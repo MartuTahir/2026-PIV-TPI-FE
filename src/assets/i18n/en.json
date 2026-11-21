@@ -1856,6 +1856,7 @@
         "edited": "Edited",
         "retracted": "Withdrawn",
         "editPublishedLabel": "Edit the comment on line {{ line }}",
+        "retract": "Withdraw",
         "retractLabel": "Withdraw the comment on line {{ line }}",
         "grade": {
           "current": "Grade in force",
@@ -32865,6 +32866,7 @@
         "leftCount": "{{ count }} left",
         "unitMinutes": "min",
         "unitHours": "h",
+        "unitSeconds": "s",
         "seconds": "{{ seconds }} s",
         "clock": "{{ time }}"
       },

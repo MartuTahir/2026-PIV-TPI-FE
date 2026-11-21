@@ -254,6 +254,26 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(retracted).toEqual([{ commentId: 'p1', expectedRevision: 3 }]);
     });
 
+    it('labels the retract button "Retirar" and shows its failure inside the thread', () => {
+      fixture.componentRef.setInput('currentUserId', 'teacher-1');
+      setup(true, published(), 'files');
+      expect(actions()[1]?.textContent).toContain('practicalReview.code.review.retract');
+      expect(actions()[1]?.textContent).not.toContain('practicalReview.code.review.delete');
+
+      actions()[1]?.click();
+      component().confirmRetract();
+      fixture.componentRef.setInput('reviewError', {
+        action: 'retractPublished',
+        kind: 'conflict',
+        fields: [],
+      } satisfies ReviewError);
+      flush();
+
+      const notice = $('article[data-comment-id="p1"] generic-callout.retract-notice');
+      expect(notice).not.toBeNull();
+      expect($$('generic-callout.retract-notice')).toHaveLength(1);
+    });
+
     it('shows a retracted comment muted with a badge and no buttons', () => {
       fixture.componentRef.setInput('currentUserId', 'teacher-1');
       setup(true, published({ retractedAt: STAMP }), 'files');

@@ -298,6 +298,8 @@ export class SubmissionCodeViewerComponent {
   readonly pendingDelete = signal<ReviewCommentView | null>(null);
   /** Published comment waiting for the confirmation before it is retracted. */
   readonly pendingRetract = signal<ReviewCommentView | null>(null);
+  /** Published comment whose retraction was confirmed last: the failure notice goes in its thread. */
+  private readonly retractingId = signal<string | null>(null);
   /** Action whose request is in flight, so the outcome closes the composer. */
   private pending: 'save' | null = null;
 
@@ -322,6 +324,10 @@ export class SubmissionCodeViewerComponent {
     const error = this.reviewError();
     return error?.action === 'retractPublished' ? this.errorKey(error) : null;
   });
+  /** Id of the comment whose retraction failed, so its thread shows the notice. */
+  readonly retractFailedId = computed<string | null>(() =>
+    this.retractNotice() === null ? null : this.retractingId(),
+  );
   /** Callout of the composer: any failure that is not a bad body or suggestion. */
   readonly saveNotice = computed<string | null>(() => {
     const error = this.saveError();
@@ -894,6 +900,7 @@ export class SubmissionCodeViewerComponent {
 
   /** Asks first: a published comment is retracted only after the confirmation. */
   askRetract(comment: ReviewCommentView): void {
+    this.retractingId.set(null);
     this.pendingRetract.set(comment);
   }
 
@@ -901,6 +908,7 @@ export class SubmissionCodeViewerComponent {
     const comment = this.pendingRetract();
     this.pendingRetract.set(null);
     if (!comment) return;
+    this.retractingId.set(comment.commentId);
     this.publishedCommentRetract.emit({
       commentId: comment.commentId,
       expectedRevision: comment.revision,

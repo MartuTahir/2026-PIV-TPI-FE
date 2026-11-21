@@ -28,12 +28,6 @@
   </p>
 </div>
 
-@if (retractNotice(); as key) {
-  <generic-callout tone="danger" density="compact" class="retract-notice">
-    {{ key | t }}
-  </generic-callout>
-}
-
 @if (roundSummaries().length > 0) {
   <section class="round-summaries">
     <h3 class="round-summaries-title">{{ 'practicalReview.code.review.summaries' | t }}</h3>
@@ -350,9 +344,20 @@
                                 "
                                 (click)="askRetract(item.comment)"
                               >
-                                {{ 'practicalReview.code.review.delete' | t }}
+                                {{ 'practicalReview.code.review.retract' | t }}
                               </generic-button>
                             </div>
+                            @if (retractFailedId() === item.comment.commentId) {
+                              @if (retractNotice(); as key) {
+                                <generic-callout
+                                  tone="danger"
+                                  density="compact"
+                                  class="retract-notice"
+                                >
+                                  {{ key | t }}
+                                </generic-callout>
+                              }
+                            }
                           }
                         </article>
                       }

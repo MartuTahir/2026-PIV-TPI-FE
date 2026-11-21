@@ -342,13 +342,13 @@ export class ResultBreakdownComponent {
   readonly draftChange = output<RectificationDraft | null>();
   /** The teacher published the saved rubric edits, with the reason when scores changed. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
-  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
   /** A link in a feedback text asks to show its comment in the code. */
   readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  /** The teacher asks to comment the code at a finding's file and line. */
   readonly codeCommentRequest = output<{
     readonly path: string;
     readonly line: number | null;
-  } | null>();
+  }>();
   /** Whether the attempt met the required minimums of its plan; only `false` lets the teacher waive them. */
   readonly requiredMinimumsMet = input<boolean | null>(null);
   /** The grade in force waived the minimums, so a new rectification starts with the waiver checked. */

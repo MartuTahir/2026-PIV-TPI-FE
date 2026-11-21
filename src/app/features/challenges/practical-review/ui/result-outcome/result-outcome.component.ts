@@ -148,13 +148,13 @@ export class ResultOutcomeComponent {
   readonly acknowledgedFeedback = input<FeedbackAckSnapshot | null>(null);
   /** The teacher published the saved rubric edits. */
   readonly publicationRequested = output<RectificationPublicationRequest>();
-  /** The teacher asks to comment the code: at a finding's file and line, or anywhere (`null`). */
   /** A link in a feedback text asks to show its comment in the code. */
   readonly codeCommentOpen = output<{ readonly path: string; readonly line: number }>();
+  /** The teacher asks to comment the code at a finding's file and line. */
   readonly codeCommentRequest = output<{
     readonly path: string;
     readonly line: number | null;
-  } | null>();
+  }>();
   /** Motor is processing a rectification: the criteria say so while it lasts. */
   readonly rectificationPending = input(false);
   readonly editableChange = output<boolean>();
