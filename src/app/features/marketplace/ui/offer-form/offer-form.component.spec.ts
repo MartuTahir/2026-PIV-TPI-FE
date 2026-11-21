@@ -1101,6 +1101,7 @@ describe('OfferFormComponent', () => {
     it('still flags a description over 500 characters on create', () => {
       pickType('tpl-shield-base');
       component.customName.set('Escudo');
+      component.customName.set('Escudo rúnico');
       component.customDescription.set('x'.repeat(501));
 
       expect(component.customDescriptionRawError()).toBe(
@@ -2271,5 +2272,121 @@ describe('OfferFormComponent', () => {
       expect(title?.textContent).not.toContain('Ayuda');
       expect(group.querySelector('legend')?.contains(title)).toBe(true);
     }
+  });
+
+  describe('single layout (side panel)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('layout', 'single');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+    });
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const legends = (): string[] =>
+      Array.from(host().querySelectorAll('.offer-pane legend')).map(
+        legend => legend.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it('draws no stepper and opens with the first type chosen and the form still clean', () => {
+      expect(host().querySelector('generic-stepper')).toBeNull();
+      expect(component.templateId()).toBe('tpl-shield-base');
+      expect(component.itemType()).toBe('SHIELD');
+      expect(component.charges()).toBe('2');
+      expect(host().querySelectorAll('.offer-pane').length).toBe(4);
+      expect(component.isDirty()).toBe(false);
+    });
+
+    it('skips a type that is not on offer when it picks the first one', () => {
+      const fresh = TestBed.createComponent(OfferFormComponent);
+      fresh.componentRef.setInput('layout', 'single');
+      fresh.componentRef.setInput('templates', [LIFE_TEMPLATE, SHIELD_TEMPLATE]);
+      fresh.detectChanges();
+
+      expect(fresh.componentInstance.templateId()).toBe('tpl-life-potion');
+    });
+
+    it('leaves the choice to the professor in the steps layout', () => {
+      const steps = TestBed.createComponent(OfferFormComponent);
+      steps.componentRef.setInput('templates', ALL_TEMPLATES);
+      steps.detectChanges();
+
+      expect(steps.componentInstance.templateId()).toBe('');
+    });
+
+    it('shows information, price and mechanics below the type once it is chosen', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.offer-pane').length).toBe(4);
+      expect(legends().join(' | ')).toContain('Mecánica del escudo');
+      expect(host().querySelector('generic-stepper')).toBeNull();
+    });
+
+    it('has one publish action, and cancel leaves the form instead of going back a step', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+      let cancelled = 0;
+      component.cancelled.subscribe(() => cancelled++);
+
+      const buttons = Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.offer-actions button'),
+      );
+
+      expect(buttons.map(button => button.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Cancelar',
+        'Publicar oferta',
+      ]);
+      buttons[0].click();
+      expect(cancelled).toBe(1);
+    });
+
+    it('submits from the one screen once the whole form is valid', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      component.customName.set('Escudo Rúnico');
+      const submitted: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => submitted.push(p as unknown as Record<string, unknown>));
+
+      component.onNext(new Event('submit'));
+
+      expect(submitted.length).toBe(1);
+      expect(submitted[0]['templateId']).toBe('tpl-shield-base');
+      expect(submitted[0]['customName']).toBe('Escudo Rúnico');
+      expect(submitted[0]['coinPrice']).toBe(350);
+    });
+
+    it('does not submit while a field on the screen is invalid, and says which', () => {
+      pickTemplate(component, 'tpl-shield-base');
+      component.customName.set('');
+      const submitted: unknown[] = [];
+      component.formSubmit.subscribe(p => submitted.push(p));
+
+      component.onNext(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(submitted.length).toBe(0);
+      expect(host().querySelector('.offer-pane [aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('focuses the invalid description of «Más opciones», not the first type radio', async () => {
+      pickTemplate(component, 'tpl-shield-base');
+      fixture.detectChanges();
+      component.customName.set('Escudo rúnico');
+      component.customDescription.set('x'.repeat(501));
+
+      component.onNext(new Event('submit'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // The description is the only invalid field, and it lives in the folded «Más opciones».
+      expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    });
+
+    it('shows the preview complete from the start: nothing waits for a later step', () => {
+      pickTemplate(component, 'tpl-shield-base');
+
+      expect(component.previewShowsPrice()).toBe(true);
+      expect(component.previewShowsStock()).toBe(true);
+      expect(component.previewShowsEffect()).toBe(true);
+    });
   });
 });

@@ -1330,6 +1330,18 @@
   },
   "practicalReview": {
     "reviewQueueLink": "Ver en la cola de revisión",
+    "reviewSession": {
+      "label": "Sesión de revisión en la app de escritorio",
+      "expires": "Revisión abierta · vence en {{ time }}",
+      "warning": "La revisión vence en {{ minutes }} min. Abrí el paquete de entrega para extenderla.",
+      "extend": "Extender 1 h",
+      "extended": "Revisión extendida.",
+      "extendAction": "extender la revisión",
+      "extendErrorTitle": "No pudimos extender la revisión",
+      "extendFailed": "La revisión sigue con el tiempo que le quedaba. Reintentá desde la barra de sesión.",
+      "max": "Máximo alcanzado",
+      "warningNoExtend": "La revisión vence en {{ minutes }} min y ya no se puede extender."
+    },
     "reviews": {
       "failed": "No pudimos cargar la revisión publicada",
       "failedBody": "La nota y el resultado siguen disponibles. Reintentá en unos instantes."
@@ -2386,11 +2398,7 @@
       "title": "Paquete de entrega",
       "commit": "Commit de la entrega",
       "commitSummary": "Commit {{ sha }}",
-      "tests": "Pruebas",
       "testsSummary": "{{ passed }} de {{ total }} pruebas",
-      "failed": "Fallidas",
-      "skipped": "Omitidas",
-      "testsNote": "Solo mostramos el resumen que informa la entrega: las pruebas no se ejecutan desde acá.",
       "summaryFallback": "Detalle de la entrega congelada",
       "desktopSummary": "Revisión en la app de escritorio",
       "notAvailable": "—",
@@ -2403,11 +2411,10 @@
         "title": "Revisión en la app de escritorio",
         "action": "Ver en la app de escritorio",
         "actionHint": "Abre la entrega en la app de escritorio con un código de un solo uso. La revisión no se abre en el navegador.",
-        "entryHint": "Abre esta entrega en la app de escritorio con un código de revisión y el comando para iniciar el modo de revisión.",
         "actionInSentence": "Abrir la revisión",
         "preparing": "Preparando la revisión...",
         "preparingHint": "Estamos generando el código para abrir la entrega en el modo de revisión de la app.",
-        "readyBody": "Intentamos abrir la app de escritorio. Si no se abrió, usá «Abrir Desktop» con el código o ejecutá el comando de abajo.",
+        "readyBody": "Abrimos la app con el link. Si no se abrió, ejecutá el comando de abajo: te va a pedir el código y el ticket.",
         "codeLabel": "Código de revisión",
         "copy": "Copiar el código",
         "copied": "Código copiado",
@@ -2417,14 +2424,15 @@
         "open": "Abrir Desktop",
         "download": "Descargar la entrega",
         "helpTitle": "Comando para iniciar la app",
-        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión con el código ya cargado.",
+        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión. Te va a pedir el código de arriba y el ticket de acá abajo.",
         "helpUnavailable": "El lanzador de la app todavía no está publicado. Mientras tanto, podés revisar la entrega desde este panel.",
         "regenerate": "Generar otro código",
         "expiredTitle": "El código venció",
         "expiredBody": "Generá otro código para volver a abrir la revisión.",
         "errorTitle": "No pudimos preparar la revisión",
         "announcementReady": "Código de revisión listo.",
-        "announcementExpired": "El código de revisión venció."
+        "announcementExpired": "El código de revisión venció.",
+        "ticketLabel": "Ticket de revisión"
       },
       "errors": {
         "generic": "Volvé a intentarlo en unos minutos."
@@ -8730,6 +8738,8 @@
       "insufficientBalance": "Saldo insuficiente",
       "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Editar {{ name }}",
+      "moreActionsAria": "Más acciones de {{ name }}",
+      "stockSalesTerm": "Stock y ventas",
       "lackOne": "Te falta",
       "lackMany": "Te faltan",
       "coinOne": "moneda",
@@ -8783,6 +8793,19 @@
       "showLess": "Mostrar menos"
     },
     "offerForm": {
+      "changeType": "Cambiar tipo",
+      "typeInfo": "Más información",
+      "advanced": {
+        "title": "Más opciones",
+        "optional": "Opcional",
+        "descriptionYes": "Con descripción",
+        "descriptionNo": "Sin descripción",
+        "expiryNone": "Sin vencimiento",
+        "expiryOn": "Con vencimiento",
+        "stateActive": "Se publica activa",
+        "statePaused": "Se guarda pausada",
+        "previewTitle": "Así lo ven tus alumnos"
+      },
       "applicable": {
         "ALL": "Todos los desafíos",
         "THEORETICAL_ONLY": "Solo teóricos",
@@ -9148,9 +9171,16 @@
       "loadingOffers": "Cargando ofertas...",
       "loadFailedTitle": "No pudimos cargar el catálogo",
       "retry": "Reintentar",
-      "emptyTitle": "Esta vitrina está vacía.",
-      "emptyDescription": "Tus alumnos todavía no tienen nada para comprar.",
-      "publishFirst": "Publicar la primera oferta",
+      "emptyTitle": "Todavía no publicaste nada en la tienda",
+      "emptyDescription": "Lo que publiques va a aparecer acá y tus alumnos lo van a ver en la tienda del curso.",
+      "publishFirst": "Publicar en la tienda",
+      "emptyStartWith": "O empezá por un tipo:",
+      "startItem": "Ítem a la venta",
+      "startChest": "Cofre",
+      "startAuction": "Subasta",
+      "startGoal": "Meta del curso",
+      "publishStoreTitle": "Publicar en la tienda",
+      "publishKindAria": "¿Qué querés publicar?",
       "statOffers": "Ofertas",
       "statActive": "Activas",
       "statSold": "Unidades vendidas",
@@ -9986,6 +10016,18 @@
             "fromTemplate": "Armá un ítem nuevo solo para esta meta, sin publicarlo en la tienda."
           },
           "previewEmpty": "Elegí el ítem de recompensa para ver la tarjeta.",
+          "rewardPreviewTitle": "Tarjeta de la recompensa",
+          "onlyThisGoal": "solo para esta meta",
+          "itemNotBuilt": "Todavía no armaste el ítem.",
+          "editItem": "Editar ítem",
+          "buildItem": "Armar ítem",
+          "studentView": "Así lo ven tus alumnos",
+          "studentViewReward": "Recompensa: {{ name }}",
+          "studentViewProgress": "0 de {{ target }} monedas · cierra el {{ closes }}",
+          "backToGoal": "Volver a la meta",
+          "back": "Volver",
+          "useItem": "Listo, usar este ítem",
+          "imageAuto": "Se elige sola según el ítem. Los alumnos la ven en la meta.",
           "onFailureRefundShort": "Reembolso total",
           "onFailureForfeitShort": "Retener monedas"
         },
@@ -10296,8 +10338,21 @@
         "typeLabel": "Tipo",
         "statusLabel": "Estado",
         "sortLabel": "Ordenar ofertas",
+        "sortGroupLabel": "Ordenar por",
         "publish": "Publicar ítem",
         "noMatchHint": "Probá con otro tipo o estado, o limpiá los filtros.",
+        "overview": {
+          "label": "Resumen de la tienda",
+          "publishedLabel": "Publicado ahora",
+          "pausedOne": "{{ count }} pausado",
+          "pausedMany": "{{ count }} pausados",
+          "pausedNone": "Ninguno pausado",
+          "purchasesLabel": "Compras esta semana",
+          "purchasesHint": "{{ amount }} monedas",
+          "goalLabel": "Meta del curso",
+          "goalNone": "Sin meta activa",
+          "goalHint": "{{ confirmed }} de {{ target }} monedas"
+        },
         "backToSection": "Volver al catálogo",
         "type": {
           "all": "Todo",
@@ -10588,6 +10643,7 @@
           "launchDraft": "Guardar como borrador",
           "launchDraftDescription": "Queda editable y no la ven los alumnos.",
           "launchScheduled": "Programar la apertura",
+          "howBidTitle": "Cómo se puja",
           "launchScheduledDescription": "Se abre sola en la fecha que elijas.",
           "launchOpen": "Abrir ahora",
           "launchOpenDescription": "Empieza apenas confirmás y ya no se puede editar.",
@@ -10983,6 +11039,7 @@
         "subtitleCreate": "Configurá un cofre con premios del catálogo y sus probabilidades.",
         "subtitleEdit": "Modificá la configuración del cofre.",
         "cancel": "Cancelar",
+        "noPrizesYet": "Todavía sin premios",
         "next": "Siguiente: {{ step }}",
         "back": "Volver a {{ step }}",
         "steps": {
@@ -29101,6 +29158,31 @@
       "gradeLabel": "Nota",
       "studentSees": "La ve el alumno",
       "feedbackLabel": "Devolución"
+    },
+    "keyTerms": {
+      "open": "Ajustar términos clave",
+      "loading": "Cargando los términos clave…",
+      "ownHint": "Son los términos que guardaste para esta pregunta. Valen para todas sus entregas y quedan en el banco.",
+      "suggestedHint": "Son los términos que usó la corrección. Quitá los que no importan, agregá los que faltan y sus sinónimos: valen para todas las entregas de esta pregunta.",
+      "empty": "No hay términos. Agregá los que tiene que nombrar la respuesta.",
+      "listLabel": "Términos clave",
+      "synonymsLabel": "Sinónimos de {{ term }}",
+      "remove": "Quitar",
+      "removeTermLabel": "Quitar el término {{ term }}",
+      "removeSynonymLabel": "Quitar el sinónimo {{ synonym }} de {{ term }}",
+      "synonymLabel": "Sinónimo de {{ term }}",
+      "synonymPlaceholder": "Otra palabra que cuenta igual",
+      "addSynonym": "Agregar sinónimo",
+      "termLabel": "Nuevo término",
+      "termPlaceholder": "Ej.: interceptor",
+      "addTerm": "Agregar término",
+      "limit": "Llegaste al máximo de 50 términos.",
+      "errorTitle": "No se pudieron guardar los términos",
+      "apply": "Aplicar a todas las entregas",
+      "cancel": "Cancelar",
+      "readError": "No se pudieron leer los términos guardados. Podés editar los de la corrección.",
+      "saveError": "Revisá la conexión y volvé a intentarlo.",
+      "saved": "Términos guardados. {{ count }} entregas pendientes se vuelven a corregir con ellos."
     }
   },
   "roscoCreator": {
@@ -47171,7 +47253,8 @@
       "warning": {
         "title": "En este modo, si la key del alumno falla, no hay IA.",
         "body": "El asistente no responde con tu key ni con la de la organización: el alumno sigue el desafío sin ayuda hasta que arregle su key."
-      }
+      },
+      "liveNotice": "Pasar a «Responder con mi key o la de la organización» rige desde el próximo mensaje, también en prácticas ya empezadas. Pasar a «No responder» rige solo para prácticas nuevas."
     },
     "notice": {
       "agentOff": {
@@ -47307,11 +47390,12 @@
         "OWNER_VISIBLE_POSSIBLE": "Lo que recibe puede quedar visible para el dueño de la cuenta, por ejemplo en su historial.",
         "UNKNOWN": "No sabemos cómo lo retiene."
       },
-      "accept": "Acepto que este modelo reciba el código y las consultas de los alumnos.",
+      "accept": "Acepto la retención y habilito el modelo",
       "acceptedByAdmin": "La aceptó el administrador de la organización."
     },
     "probe": {
       "legend": "Cómo comprobamos que la key del alumno funciona",
+      "needsEnabled": "Habilitá el modelo para elegir cómo se prueba.",
       "models": {
         "label": "Pedir la lista de modelos (gratis)",
         "hint": "Con la key del alumno le preguntamos al proveedor qué modelos puede usar. No gasta nada."
@@ -47320,6 +47404,11 @@
         "label": "Mandar un mensaje de prueba (costo mínimo)",
         "hint": "Le mandamos a este modelo un mensaje de una palabra y vemos si responde. Para proveedores que no dan la lista de modelos; gasta una fracción de centavo de la key del alumno."
       }
+    },
+    "stale": {
+      "title": "Modelos deshabilitados por la organización",
+      "hint": "La organización dejó de habilitar estos modelos. Tus alumnos no los usan; vuelven solos si la organización los habilita de nuevo.",
+      "remove": "Quitar del curso"
     },
     "drawer": {
       "subtitle": "Detalle del modelo",

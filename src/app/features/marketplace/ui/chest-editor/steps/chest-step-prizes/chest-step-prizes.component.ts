@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -95,6 +96,7 @@ let nextKeysHintId = 0;
   selector: 'app-chest-step-prizes',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     CodeFieldDirective,
     GenericButton,
     GenericButtonStyle,
@@ -148,6 +150,8 @@ export class ChestStepPrizesComponent {
   readonly blockedPrizeNames = input<readonly string[]>([]);
   readonly isFrozen = input(false);
   readonly touched = input(false);
+  /** A side panel has no room for cards: the offers go in rows, whatever the saved view is. */
+  readonly compact = input(false);
   /** Where the professor creates an offer when the course has none to give. */
   readonly createOfferLink = input<readonly (string | number)[] | null>(null);
 
@@ -200,6 +204,8 @@ export class ChestStepPrizesComponent {
   readonly typeFilter = computed(() => this.picker()?.itemType() ?? '');
   readonly page = computed(() => this.picker()?.page() ?? 0);
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
+  /** The view on screen: rows in a compact panel, else the one the professor chose. */
+  readonly shownView = computed<ViewMode>(() => (this.compact() ? 'list' : this.viewMode()));
 
   protected readonly error = computed<string>(() =>
     this.touched()
@@ -369,7 +375,7 @@ export class ChestStepPrizesComponent {
       from.closest('ul')?.querySelectorAll<HTMLButtonElement>('button[data-offer]') ?? [],
     );
     const index = buttons.indexOf(from);
-    const columns = this.viewMode() === 'list' ? 1 : gridColumns(buttons);
+    const columns = this.shownView() === 'list' ? 1 : gridColumns(buttons);
     const moves: Readonly<Record<string, number>> = {
       ArrowLeft: -1,
       ArrowRight: 1,

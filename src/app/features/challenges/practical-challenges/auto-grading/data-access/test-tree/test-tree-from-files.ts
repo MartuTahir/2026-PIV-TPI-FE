@@ -49,8 +49,10 @@ const IDENTIFIER_BEFORE_PAREN = /([\p{L}_$][\p{L}\p{N}_$]*)\s*$/u;
  * A challenge with a composition keeps its hidden tests under {@link COMPONENT_TESTS_ROOT}, one
  * folder per component. A Java file there is named by its package like any other; a Vitest file is
  * named by its path below the component folder, which is what the Sandbox matches, and its tests
- * are the `it` and `test` titles. Every class of a component carries its id and the dialect of its
- * own test file, so a mixed composition validates each card with the language its tests use. The
+ * are the `it` and `test` titles. A C# file at any depth below the component folder is named
+ * `<namespace>.<Class>` like the legacy root and keeps the Java dialect rules. Every class of a
+ * component carries its id and the dialect of its own test file, so a mixed composition validates
+ * each card with the language its tests use. The
  * classes of the legacy root come first and keep no component nor dialect, so the selector can
  * group them and a challenge without a composition keeps the same tree as before.
  *
@@ -105,6 +107,13 @@ export function testTreeFromFiles(files: readonly WorkspaceFileDto[]): TestClass
           selectorKind: 'vitest',
         },
         `${component}\u0000${relative}`,
+      );
+    } else if (relative.endsWith('.cs')) {
+      csharpTestClasses(file.content).forEach(testClass =>
+        add(
+          { ...testClass, component, selectorKind: 'java' },
+          `${component}\u0000${testClass.name}`,
+        ),
       );
     }
   });
