@@ -137,6 +137,7 @@ export class ExistingChallengeDrawerComponent {
         const rows = this.rows();
         this.listItems().forEach((listItem, index) => {
           const label = rows[index]?.ariaLabel;
+          // TODO ui-kit#575: GenericListItem should take an ariaLabel; this reads its inner markup.
           const radio = listItem.element.nativeElement.querySelector<HTMLElement>('[role="radio"]');
           if (radio && label) radio.setAttribute('aria-label', label);
         });

@@ -1,6 +1,8 @@
 import { BoostMode, ItemType } from './catalog-manage.models';
 import {
+  GoalContributionMode,
   GoalCreateRequest,
+  GoalFailurePolicy,
   GoalProfessorView,
   GoalUpdateRequest,
 } from './course-goals-manage.models';
@@ -10,6 +12,8 @@ import { parseMarketDateTime } from './offer-publication';
 export const MAX_TITLE_LENGTH = 150;
 export const MAX_DESCRIPTION_LENGTH = 500;
 export const MAX_DURATION_MONTHS = 2;
+/** Default number of days ahead for a new goal's closing date (R9). */
+export const DEFAULT_GOAL_CLOSES_DAYS = 7;
 /** Largest coin amount of a goal: the back end stores NUMERIC(12,2) with ten whole digits. */
 export const MAX_GOAL_COIN_AMOUNT = 9_999_999_999;
 
@@ -124,6 +128,57 @@ export function toDateTimeLocalValue(date: Date): string {
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
     `T${pad(date.getHours())}:${pad(date.getMinutes())}`
   );
+}
+
+/**
+ * Default closing date-time for a newly created goal: 7 days from `now` at 23:59 local time.
+ */
+export function defaultGoalClosesAtValue(now: Date = new Date()): string {
+  return toDateTimeLocalValue(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + DEFAULT_GOAL_CLOSES_DAYS, 23, 59),
+  );
+}
+
+/** Advisory returned when a goal's target exceeds what enrolled students can collectively contribute. */
+export interface GoalReachabilityWarning {
+  readonly enrolledStudents: number;
+  readonly maxCollectible: number;
+  readonly targetAmount: number;
+  readonly forfeit: boolean;
+}
+
+/**
+ * Checks whether the goal target exceeds the maximum collectible amount given the course's
+ * enrolled student count and per-student contribution cap (or fixed quota).
+ */
+export function checkGoalReachability(params: {
+  readonly enrolledStudents: number | null | undefined;
+  readonly targetAmount: number | undefined;
+  readonly contributionMode: GoalContributionMode;
+  readonly maxPerStudent: number | undefined;
+  readonly fixedAmount: number | undefined;
+  readonly onFailure: GoalFailurePolicy;
+}): GoalReachabilityWarning | null {
+  const {
+    enrolledStudents,
+    targetAmount,
+    contributionMode,
+    maxPerStudent,
+    fixedAmount,
+    onFailure,
+  } = params;
+  if (enrolledStudents == null || enrolledStudents < 0) return null;
+  if (targetAmount == null || !Number.isFinite(targetAmount) || targetAmount <= 0) return null;
+  const perStudentCap = contributionMode === 'FIXED' ? fixedAmount : maxPerStudent;
+  if (perStudentCap == null || !Number.isFinite(perStudentCap) || perStudentCap <= 0) return null;
+  const maxCollectible = enrolledStudents * perStudentCap;
+  if (targetAmount <= maxCollectible) return null;
+  return {
+    enrolledStudents,
+    maxCollectible,
+    targetAmount,
+    forfeit: onFailure === 'FORFEIT',
+  };
 }
 
 /**

@@ -224,7 +224,7 @@ import {
   loadUnitContentFromRoadmapRead,
   loadUnitContentFromRoadmap,
   unitNodeEntriesOf,
-  visibleNodeNamesOf,
+  visibleRuleNamesOf,
   type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 
@@ -850,9 +850,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
-  protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
-    this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
-  );
+  protected readonly currentNodeDetail = computed((): NodeDetail | undefined => {
+    const detail = this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined;
+    if (detail?.status !== 'unlocked') return detail;
+    if (detail.readByMe || !this.visitedIds().includes(detail.id)) return detail;
+    return { ...detail, readByMe: true };
+  });
 
   /** Courses sections of this unit and its zones, where the node material is looked up. */
   protected readonly unitCourseSectionIds = computed(() => {
@@ -1207,9 +1210,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return result;
   });
-  /** Names of the nodes of every unit the student can see, so a rule can name one of another unit. */
+  /** Names of visible nodes, units and subsections for both the node list and its detail dialog. */
   protected readonly visibleNodeNames = computed(() =>
-    visibleNodeNamesOf(this.store.sections(), this.store.progress()),
+    visibleRuleNamesOf(this.store.sections(), this.store.progress()),
   );
   /** Node highlighted by the unit list; null when pointer and focus leave it. */
   protected readonly hoveredNode = signal<string | null>(null);

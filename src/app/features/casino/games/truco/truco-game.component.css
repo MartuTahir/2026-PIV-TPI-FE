@@ -1,13 +1,18 @@
 :host {
   display: block;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
 }
 
 .truco-shell {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 .checking-state {
@@ -114,11 +119,15 @@
 }
 
 .stage-canvas-wrap {
-  --casino-canvas-min-h: 20rem;
-  --casino-canvas-max-h: min(42vh, 410px);
+  --casino-canvas-min-h: 0;
+  --casino-canvas-max-h: none;
+  --casino-canvas-min-h-sm: 0;
+  --casino-canvas-max-h-sm: none;
 
   position: relative;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 10rem;
 }
 
 .controls-dock {
@@ -527,5 +536,37 @@
   .call-bubble-overlay,
   .confetti-chip {
     animation: none;
+  }
+}
+
+/*
+ * Full-height table (A3): the play page gives this host the whole content area. The canvas takes
+ * what is left in the stage column; the columns scroll inside themselves, never the page.
+ */
+.waiting-layout,
+.playing-layout {
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 0;
+}
+
+.waiting-layout .stage-column,
+.waiting-layout .side-column,
+.playing-layout .stage-column,
+.playing-layout .side-column {
+  min-height: 0;
+  overflow: auto;
+}
+
+@media (width <= 960px) {
+  .waiting-layout,
+  .playing-layout {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .waiting-layout .side-column,
+  .playing-layout .side-column {
+    max-height: 14rem;
   }
 }

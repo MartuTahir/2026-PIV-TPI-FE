@@ -123,7 +123,7 @@
 
       <div class="dozens-row">
         @for (spot of dozenSpots; track spot.id) {
-          <generic-tooltip [text]="cellTooltip(spot)" position="bottom">
+          <generic-tooltip [text]="cellTooltip(spot)" position="top">
             <button
               type="button"
               genericButton
@@ -154,7 +154,7 @@
 
       <div class="even-money-row">
         @for (spot of outsideSpots; track spot.id) {
-          <generic-tooltip [text]="cellTooltip(spot)" position="bottom">
+          <generic-tooltip [text]="cellTooltip(spot)" position="top">
             <button
               type="button"
               genericButton

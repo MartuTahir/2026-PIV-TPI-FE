@@ -21,7 +21,11 @@ import {
   chestActionItems,
 } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
-import { chestWarningCount, chestWarningCountText } from '../../data-access/chest-warning.text';
+import {
+  chestWarningCount,
+  chestWarningCountText,
+  chestWarningTexts,
+} from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
@@ -68,7 +72,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             {{ 'marketplace.chests.manage.status.' + chest().status | t }}
           </generic-badge>
           @if (chest().warnings.length > 0) {
-            <generic-badge size="sm" tone="gold">
+            <generic-badge size="sm" tone="gold" [explanation]="warningsExplanation()">
               {{ warningCountLabel() }}
             </generic-badge>
           }
@@ -217,7 +221,20 @@ export class ChestManageRowComponent {
     });
   });
 
-  protected readonly warningCountLabel = computed(() =>
-    chestWarningCountText(chestWarningCount(this.chest().warnings), this.i18n),
-  );
+  protected readonly warningCountLabel = computed(() => {
+    this.i18n.lang();
+    return chestWarningCountText(chestWarningCount(this.chest().warnings), this.i18n);
+  });
+
+  protected readonly warningsExplanation = computed(() => {
+    this.i18n.lang();
+    const chest = this.chest();
+    if (chest.warnings.length === 0) return '';
+    const prizes = chest.prizes.map(prize => ({
+      position: prize.position,
+      name: prize.name ?? '',
+      rarity: prize.rarity,
+    }));
+    return chestWarningTexts(chest.warnings, prizes, this.i18n).join(' · ');
+  });
 }

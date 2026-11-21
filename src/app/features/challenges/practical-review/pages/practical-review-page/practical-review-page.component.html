@@ -187,7 +187,13 @@
               @if (canInspectSubmission()) {
                 @if (isTeacher) {
                   @if (attemptId(); as id) {
-                    <app-attempt-review-package [attemptId]="id" />
+                    <app-attempt-review-package
+                      [attemptId]="id"
+                      [sessionStatus]="reviewSessionStatus()"
+                      [sessionNow]="reviewSessionNow()"
+                      [extendingSession]="extendingReviewSession()"
+                      (extendSession)="extendReviewSession()"
+                    />
                   }
                 }
                 <ng-container [ngTemplateOutlet]="codeContent" />

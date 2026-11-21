@@ -34,6 +34,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
       "
       [cancelLabel]="'marketplace.goals.student.contribute.confirm.cancel' | t"
       [destructive]="isForfeit()"
+      [confirmDisabled]="busy()"
       (confirmed)="confirmed.emit(amount())"
       (cancelled)="cancelled.emit()"
     >
@@ -65,6 +66,8 @@ export class GoalContributionConfirmComponent {
   readonly goal = input.required<GoalStudentView>();
   /** Amount the student asked to contribute (the backend may still lower it, D13). */
   readonly amount = input.required<number>();
+  /** True while a contribution is already being sent, disabling repeated confirmations. */
+  readonly busy = input(false);
 
   /** The student accepted every term: the page may send the contribution. */
   readonly confirmed = output<number>();

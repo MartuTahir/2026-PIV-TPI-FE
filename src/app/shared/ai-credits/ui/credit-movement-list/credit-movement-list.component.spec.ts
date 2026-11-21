@@ -47,4 +47,47 @@ describe('CreditMovementListComponent', () => {
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('renders the notebook and the teacher allocation with audience-specific labels', () => {
+    TestBed.configureTestingModule({
+      imports: [CreditMovementListComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    });
+    const fixture = TestBed.createComponent(CreditMovementListComponent);
+    const occurredAt = '2026-11-20T12:00:00Z';
+    fixture.componentRef.setInput('audience', 'teacher');
+    fixture.componentRef.setInput('movements', [
+      {
+        id: 'notebook',
+        occurredAt,
+        kind: 'NOTEBOOK_CONSUMPTION',
+        direction: 'DEBIT',
+        domain: 'agent',
+        postedDelta: null,
+      },
+      {
+        id: 'allocation',
+        occurredAt,
+        source: 'PROFESSOR',
+        direction: 'CREDIT',
+        domain: null,
+        postedDelta: null,
+      },
+    ] satisfies CreditMovementEntry[]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Cuaderno');
+    expect(host.textContent).not.toContain('Mi cuaderno');
+    expect(host.textContent).toContain('Asignaci\u00f3n del docente');
+    expect(fixture.componentInstance.days()[0].items.map(item => item.icon)).toEqual([
+      'book',
+      'user',
+    ]);
+
+    fixture.componentRef.setInput('audience', 'student');
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Mi cuaderno');
+    expect(host.textContent).toContain('Te asign\u00f3 el docente');
+  });
 });

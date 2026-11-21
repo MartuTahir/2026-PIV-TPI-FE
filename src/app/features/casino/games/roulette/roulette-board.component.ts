@@ -50,7 +50,7 @@ export type RouletteBoardMode = 'place' | 'remove';
     TPipe,
   ],
   templateUrl: './roulette-board.component.html',
-  styleUrl: './roulette-board.component.css',
+  styleUrls: ['./roulette-board.component.css', './roulette-board-chips.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RouletteBoardComponent {
@@ -256,8 +256,9 @@ export class RouletteBoardComponent {
 
   protected chipAriaLabel(denomination: number): string {
     this.i18n.lang();
+    // Name the chip by its value only: 'Ficha de 10', never 'Ficha de 10 fichas'.
     return this.i18n.t('casino.roulette.controls.chipAria', {
-      chips: unitAmount(this.i18n, 'chip', denomination),
+      chips: plainNumber(this.i18n, denomination),
     });
   }
 

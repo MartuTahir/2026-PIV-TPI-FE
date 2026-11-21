@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -61,6 +63,8 @@ export type ReviewTrayComment = Pick<
 export class ReviewBarComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly draftCount = input(0);
   /** The draft comments, to list them and reveal each one in the code. */
@@ -81,10 +85,16 @@ export class ReviewBarComponent {
 
   readonly open = signal(false);
   readonly publishSummary = signal('');
+  /**
+   * The assistant bubble sits where the tray would be, so the tray steps aside. Only while both
+   * really overlap: a bubble the person moved away leaves the tray at its usual corner.
+   */
+  readonly clearAssistant = signal(false);
   /** The publication is in flight, so its outcome settles the panel. */
   private publishing = false;
 
   private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pill');
+  private readonly tray = viewChild<ElementRef<HTMLElement>>('tray');
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   readonly canPublish = computed(() => this.reviewReady() && !this.reviewBusy());
@@ -129,6 +139,67 @@ export class ReviewBarComponent {
       { count },
     );
   });
+
+  constructor() {
+    afterNextRender(
+      () => {
+        this.updateAssistantClearance();
+        let frame = 0;
+        const schedule = (): void => {
+          if (frame !== 0) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            this.updateAssistantClearance();
+          });
+        };
+        // The bubble can mount after the page data and can be dragged to either edge or raised:
+        // measure again when the DOM around it changes and after every move.
+        const observer = new MutationObserver(schedule);
+        observer.observe(this.document.body, { childList: true, subtree: true });
+        window.addEventListener('resize', schedule);
+        this.document.addEventListener('pointerup', schedule, true);
+        this.document.addEventListener('keyup', schedule, true);
+        this.destroyRef.onDestroy(() => {
+          observer.disconnect();
+          window.removeEventListener('resize', schedule);
+          this.document.removeEventListener('pointerup', schedule, true);
+          this.document.removeEventListener('keyup', schedule, true);
+          if (frame !== 0) cancelAnimationFrame(frame);
+        });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Steps the tray aside only when an assistant bubble would cover its pill. The global assistant
+   * and the course agent share the corner, but either can be dragged elsewhere.
+   */
+  private updateAssistantClearance(): void {
+    const tray = this.tray()?.nativeElement;
+    if (tray === undefined) {
+      this.clearAssistant.set(false);
+      return;
+    }
+    // The tray keeps its fixed corner while its content moves aside, so its rect is the
+    // position without clearance. Measuring the moved pill made the flag flip every event.
+    const trayRect = tray.getBoundingClientRect();
+    const bubbles = this.document.querySelectorAll<HTMLElement>(
+      '.assistant-chat-launcher, .agent-chat-launcher',
+    );
+    const gap = 8;
+    const overlaps = Array.from(bubbles).some(bubble => {
+      const bubbleRect = bubble.getBoundingClientRect();
+      if (bubbleRect.width === 0 && bubbleRect.height === 0) return false;
+      return !(
+        bubbleRect.right + gap <= trayRect.left ||
+        bubbleRect.left >= trayRect.right + gap ||
+        bubbleRect.bottom + gap <= trayRect.top ||
+        bubbleRect.top >= trayRect.bottom + gap
+      );
+    });
+    this.clearAssistant.set(overlaps);
+  }
 
   toggle(): void {
     if (this.open()) {

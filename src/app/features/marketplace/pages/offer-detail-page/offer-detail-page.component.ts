@@ -132,7 +132,14 @@ export class OfferDetailPageComponent {
 
   protected readonly selectedOfferId = computed(() => this.offerId() ?? this.tradeItemId());
 
-  protected readonly offerResource = this.service.detail(() => this.selectedOfferId());
+  private readonly isValidOfferId = computed(() => {
+    const id = this.selectedOfferId()?.trim();
+    return !!id && /^[1-9]\d*$/.test(id);
+  });
+
+  protected readonly offerResource = this.service.detail(() =>
+    this.isValidOfferId() ? this.selectedOfferId() : undefined,
+  );
 
   protected readonly storefrontLink = computed(() => {
     const courseId = this.courseId();
@@ -145,6 +152,9 @@ export class OfferDetailPageComponent {
    * instead of being shown under the wrong course header.
    */
   protected readonly failure = computed<OfferFailure | undefined>(() => {
+    if (this.selectedOfferId() !== undefined && !this.isValidOfferId()) {
+      return 'unavailable';
+    }
     const error = this.offerResource.error();
     if (error == null) {
       const offer = this.offerResource.value();

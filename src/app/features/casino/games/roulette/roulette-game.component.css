@@ -1,13 +1,26 @@
+/*
+ * Full-height table (A3): the wheel stage takes every pixel the page gives this host; the betting
+ * board docks below it and can collapse; "Mis jugadas" is a side column on wide screens and a
+ * sheet over the stage on narrow ones. Only the dock and the panel scroll, never the page.
+ */
 :host {
   display: block;
   width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .roulette-layout {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-3);
-  align-items: start;
+  height: 100%;
+}
+
+.roulette-layout.is-saved-open {
+  grid-template-columns: minmax(0, 1fr) 18.5rem;
 }
 
 .roulette-main {
@@ -15,26 +28,69 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.roulette-aside {
-  min-width: 0;
-  position: sticky;
-  top: calc(var(--shell-header-height, 3.5rem) + var(--space-4));
+  min-height: 0;
 }
 
 .table-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 9rem;
+}
+
+.stage-tools {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 3;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 
+/* Over the wheel, not between wheel and board: a notice never moves the layout (R14). */
+.stage-notice {
+  position: absolute;
+  top: calc(var(--space-2) * 2 + 2rem);
+  left: 50%;
+  z-index: 4;
+  width: min(92%, 34rem);
+  transform: translateX(-50%);
+}
+
 .stage-footer {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-surface) 82%, transparent);
+}
+
+.board-dock {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 62%;
+  overflow: auto;
+}
+
+.board-dock.is-collapsed,
+.roulette-aside {
+  display: none;
+}
+
+.roulette-aside.is-open {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 .croupier-status {
@@ -116,10 +172,13 @@
 }
 
 .wheel-viewport {
-  --casino-canvas-min-h: 20rem;
-  --casino-canvas-max-h: min(44vh, 440px);
+  --casino-canvas-min-h: 0;
+  --casino-canvas-max-h: none;
+  --casino-canvas-min-h-sm: 0;
+  --casino-canvas-max-h-sm: none;
 
   width: 100%;
+  height: 100%;
 }
 
 .history-strip {
@@ -191,12 +250,20 @@
   border: 0;
 }
 
+/* Narrow: "Mis jugadas" opens as a bottom sheet over the stage instead of a column. */
 @media (width <= 1040px) {
-  .roulette-layout {
+  .roulette-layout.is-saved-open {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .roulette-aside {
-    position: static;
+  .roulette-aside.is-open {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    max-height: 75%;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
   }
 }

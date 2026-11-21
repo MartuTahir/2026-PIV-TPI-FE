@@ -18,10 +18,12 @@ function lookup(dictionary: unknown, key: string): unknown {
 describe('BADGES_CATALOG_HELP_TOPICS', () => {
   const topics = Object.values(BADGES_CATALOG_HELP_TOPICS);
 
-  it('explains the editable teacher badges and what the badges are for', () => {
+  it('explains the editable badges, what the badges are for, the suggested ones and the statistics', () => {
     expect(Object.keys(BADGES_CATALOG_HELP_TOPICS)).toEqual([
       'teacherBadge',
       'teacherBadges',
+      'suggestedBadges',
+      'badgeStats',
       'studentBadges',
     ]);
   });

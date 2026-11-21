@@ -54,6 +54,8 @@ import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-co
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   type SuggestionView,
   canAcceptSuggestion,
@@ -186,6 +188,8 @@ interface QuestionSuggestion {
   readonly suspect: boolean;
   /** The points «Usar» types, in the scale of the questionnaire; null when there is none to use. */
   readonly points: string | null;
+  /** The answer already has a grade, so its key terms can no longer change what it was given. */
+  readonly settled: boolean;
 }
 
 /**
@@ -214,6 +218,7 @@ interface QuestionSuggestion {
     GenericPageLoading,
     GenericTextarea,
     CorrectionSuggestionComponent,
+    KeyTermsPanelComponent,
     StatementViewComponent,
     TPipe,
   ],
@@ -524,6 +529,24 @@ interface QuestionSuggestion {
                             [max]="scaleLabel(scaled(question.pointsPossible))"
                             [suspect]="suggestion.suspect"
                           />
+                          <!-- The key terms of the question, for every answer of it (llm 4.109.0). -->
+                          @let correctionId = question.correctionId;
+                          @if (correctionId && canEdit() && !suggestion.settled) {
+                            <app-key-terms-panel
+                              [view]="suggestion.view"
+                              [open]="keyTerms.openFor() === correctionId"
+                              [loading]="keyTerms.loading()"
+                              [terms]="keyTerms.editorTerms()"
+                              [own]="keyTerms.own()"
+                              [saving]="keyTerms.saving()"
+                              [error]="keyTerms.error()"
+                              [confirmation]="keyTerms.confirmationOf(correctionId)"
+                              [disabled]="saving()"
+                              (opened)="keyTerms.open(correctionId, suggestion.view)"
+                              (closed)="keyTerms.close()"
+                              (saved)="keyTerms.save(correctionId, $event)"
+                            />
+                          }
                         </section>
                       }
 
@@ -1177,6 +1200,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    */
   private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
+  /** The key terms of the question being adjusted (llm 4.109.0); a save reads that queue again. */
+  protected readonly keyTerms = new KeyTermsAdjustment(() => this.courseQueue.reload());
+
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
   readonly studentId = input<string>();
@@ -1708,7 +1734,12 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         view.kind === 'rubric' && canAcceptSuggestion(view) && !isAlreadySettled(answer)
           ? view.points
           : null;
-      byQuestion.set(question.itemVersionId, { view, suspect, points });
+      byQuestion.set(question.itemVersionId, {
+        view,
+        suspect,
+        points,
+        settled: isAlreadySettled(answer),
+      });
     }
     return byQuestion;
   });

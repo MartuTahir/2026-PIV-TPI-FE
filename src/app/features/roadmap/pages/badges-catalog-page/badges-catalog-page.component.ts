@@ -61,6 +61,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   persistViewMode,
@@ -278,6 +279,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericTextarea,
     GenericTitle,
     GenericViewToggle,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -485,10 +487,28 @@ export class BadgesCatalogPageComponent {
   /** i18n key of the last failure of turning a badge off or on, shown in a danger callout. */
   protected readonly visibilityErrorKey = signal<string | null>(null);
 
+  /** Badge the professor asked to hide and has not confirmed yet; null when no question is open. */
+  protected readonly hideTarget = signal<BadgeCatalog | null>(null);
+
+  /** Showing a badge again is immediate; hiding it first asks, because students stop seeing it. */
+  protected requestVisibility(badge: BadgeCatalog): void {
+    if (badge.hidden) {
+      this.changeVisibility(badge, false);
+      return;
+    }
+    this.hideTarget.set(badge);
+  }
+
+  protected confirmHide(): void {
+    const badge = this.hideTarget();
+    this.hideTarget.set(null);
+    if (badge) this.changeVisibility(badge, true);
+  }
+
   /**
    * Turns a system badge off in the course or back on, then reloads the catalog. Off, it is not
-   * awarded nor shown to the students; what they already earned stays. It is reversible, so it
-   * asks for no confirmation.
+   * awarded nor shown to the students; what they already earned stays. Hiding is confirmed in
+   * `requestVisibility`; this does the change.
    */
   protected changeVisibility(badge: BadgeCatalog, hidden: boolean): void {
     if (this.changingVisibility()) return;
@@ -1509,9 +1529,49 @@ export class BadgesCatalogPageComponent {
     };
   });
 
+  /** Row the table reported for the click that is still bubbling up to the table itself. */
+  private clickedRow: GenericTableRow | null = null;
+
+  /**
+   * The table reports the click on a row, buttons and links of the row included. The click reaches
+   * the table element right after, where `openRememberedRow` sees what was really clicked.
+   */
+  protected rememberRow(row: GenericTableRow): void {
+    this.clickedRow = row;
+  }
+
+  /** A click on the row itself opens its detail, like a card; a click on a control inside it does not. */
+  protected openRememberedRow(event: Event): void {
+    const row = this.clickedRow;
+    this.clickedRow = null;
+    const onControl = (event.target as Element | null)?.closest(
+      'a, button, input, select, textarea, label, app-help-hint',
+    );
+    const badge = row ? this.badgeOf(row) : undefined;
+    if (badge && !onControl) this.openDetail(badge);
+  }
+
+  /** Opens the detail of a badge named by its id, from the statistics. */
+  protected openDetailById(badgeId: string): void {
+    const badge = this.badges().find(b => b.badgeId === badgeId);
+    if (badge) this.openDetail(badge);
+  }
+
   protected openDetail(badge: BadgeCatalog): void {
     this.detailId.set(badge.badgeId);
     this.detailOpen.set(true);
+  }
+
+  /** Goes from the detail to the question that confirms deleting the same badge. */
+  protected removeFromDetail(badge: BadgeCatalog): void {
+    this.detailOpen.set(false);
+    this.askRemove(badge);
+  }
+
+  /** Hides or shows the badge of the detail; hiding asks first, as in the list. */
+  protected changeVisibilityFromDetail(badge: BadgeCatalog): void {
+    this.detailOpen.set(false);
+    this.requestVisibility(badge);
   }
 
   /** Goes from the detail to the editor of the same badge. */

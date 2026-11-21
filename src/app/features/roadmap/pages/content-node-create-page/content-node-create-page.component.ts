@@ -24,9 +24,10 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -100,6 +101,8 @@ export interface BatchSlot {
 @Component({
   selector: 'app-content-node-create-page',
   imports: [
+    FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     EntityEditorDialogComponent,
     ErrorStateComponent,
     GenericButton,
@@ -107,7 +110,6 @@ export interface BatchSlot {
     GenericCallout,
     GenericConfirmModal,
     GenericModal,
-    GenericPageLoading,
     OverlayFocusDirective,
     PageComponent,
     TPipe,

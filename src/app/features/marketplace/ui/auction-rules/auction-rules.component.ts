@@ -45,7 +45,10 @@ export class AuctionRulesComponent {
     return [
       { label: this.i18n.t(KEY + 'mode'), value: this.i18n.t(KEY + 'modes.' + a.mode) },
       { label: this.i18n.t(KEY + 'lot'), value: this.i18n.t(KEY + 'lotValue') },
-      { label: this.i18n.t(KEY + 'base'), value: coins(a.baseAmount ?? 0) },
+      {
+        label: this.i18n.t(KEY + 'base'),
+        value: a.baseAmount != null ? coins(a.baseAmount) : this.i18n.t(KEY + 'noBase'),
+      },
       ...(a.mode === 'VISIBLE'
         ? [{ label: this.i18n.t(KEY + 'increment'), value: coins(a.minIncrement ?? 1) }]
         : []),

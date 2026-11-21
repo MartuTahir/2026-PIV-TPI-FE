@@ -112,7 +112,11 @@ export type BackendCoinMovementType =
   | 'COINS_REVERSAL'
   /** A professor of the cohort or an admin credited or debited coins by hand. */
   | 'MANUAL_GRANT_CREDIT'
-  | 'MANUAL_GRANT_DEBIT';
+  | 'MANUAL_GRANT_DEBIT'
+  /** The coins a student took into a game room of the casino (tpi-accounting#503). */
+  | 'CASINO_BUY_IN_DEBIT'
+  /** The coins left when the student leaves the game room (tpi-accounting#503). */
+  | 'CASINO_PAYOUT_CREDIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {

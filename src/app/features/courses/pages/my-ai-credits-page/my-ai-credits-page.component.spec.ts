@@ -26,7 +26,8 @@ function summary(
   balance: Record<string, unknown> = {},
   usage: Record<string, unknown>[] | null = [
     { domain: 'tutor', used: amount('9000') },
-    { domain: 'assistant', used: amount('3340') },
+    { domain: 'assistant', used: amount('2340') },
+    { domain: 'agent', used: amount('1000') },
   ],
 ): Record<string, unknown> {
   return {
@@ -73,11 +74,11 @@ function movement(
   id: string,
   direction: 'CREDIT' | 'DEBIT',
   credits: string,
-  extra: { source?: string | null; domain?: string | null } = {},
+  extra: { source?: string | null; domain?: string | null; kind?: string } = {},
 ): Record<string, unknown> {
   return {
     id,
-    kind: direction === 'CREDIT' ? 'ALLOCATION' : 'CONSUMPTION',
+    kind: extra.kind ?? (direction === 'CREDIT' ? 'ALLOCATION' : 'CONSUMPTION'),
     occurred_at: '2026-10-26T15:00:00Z',
     direction,
     posted_delta: amount(credits),
@@ -205,7 +206,8 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).toContain('En qué usaste tus créditos');
     expect(fixture.componentInstance.usage()).toEqual([
       { label: 'Tutor', value: 9000 },
-      { label: 'Agente de código', value: 3340 },
+      { label: 'Agente de código', value: 2340 },
+      { label: 'Mi cuaderno', value: 1000 },
     ]);
     expect(host().querySelector('generic-chart')).not.toBeNull();
   });
@@ -235,6 +237,7 @@ describe('MyAiCreditsPageComponent', () => {
         movement('4', 'CREDIT', '1000', { source: 'INITIAL' }),
         movement('5', 'DEBIT', '2000', { domain: 'tutor' }),
         movement('6', 'DEBIT', '3000', { domain: 'assistant' }),
+        movement('7', 'DEBIT', '1000', { domain: 'agent', kind: 'NOTEBOOK_CONSUMPTION' }),
       ]),
     );
     const titles = [...host().querySelectorAll('generic-list-item')].map(
@@ -249,9 +252,10 @@ describe('MyAiCreditsPageComponent', () => {
       'Asignación inicial',
       'Tutor',
       'Agente de código',
+      'Mi cuaderno',
     ])
       expect(text()).toContain(label);
-    expect(titles).toHaveLength(6);
+    expect(titles).toHaveLength(7);
     expect(text()).toContain('+10.000');
     expect(text()).toContain('-2.000');
   });

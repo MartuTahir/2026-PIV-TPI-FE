@@ -5,7 +5,6 @@ import { forkJoin } from 'rxjs';
 import { errorCode } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import type { ProbeMode } from '../../../../../core/models/llm-retention.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import type {
@@ -26,7 +25,6 @@ import { StudentKeysAdminService } from './student-keys-admin.service';
 /** The 409 the backend answers when the organization's code agent is off. */
 const LOCKED_CODE = 'STUDENT_KEYS_LOCKED_BY_CODE_AGENT';
 const CODEX_PROVIDER = 'chatgpt-codex';
-const DEFAULT_PROBE_MODE: ProbeMode = 'MODELS';
 
 /**
  * State of the organization's student keys. It joins the three reads of the Backoffice into the
@@ -157,22 +155,25 @@ export class StudentKeysAdminFacade {
           ? {
               ...model,
               acceptedForAssistedLevels: change.accepted,
-              codeAgentEnabled: change.accepted ? model.codeAgentEnabled : false,
+              // The PUT drops an accepted model that is off, so accepting also enables it.
+              codeAgentEnabled: change.accepted,
             }
           : model,
       'studentKeys.toast.saved',
-      change.deploymentId,
     );
   }
 
   probeChanged(change: StudentKeysProbeChange): void {
+    // A model that is off has no mark to carry the probe mode.
+    if (!this.models().some(m => m.deploymentId === change.deploymentId && m.codeAgentEnabled)) {
+      return;
+    }
     this.saveMarks(
       model =>
         model.deploymentId === change.deploymentId
           ? { ...model, probeMode: change.probeMode }
           : model,
       'studentKeys.toast.saved',
-      change.deploymentId,
     );
   }
 
@@ -224,21 +225,14 @@ export class StudentKeysAdminFacade {
   private saveMarks(
     change: (model: StudentKeysAdminModel) => StudentKeysAdminModel,
     toastKey: string,
-    changedDeploymentId?: string,
   ): void {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
     const models = this.models()
       .map(change)
-      // The PUT replaces every mark: a model that is off keeps its acceptance and probe mode.
-      .filter(
-        model =>
-          model.codeAgentEnabled ||
-          model.deploymentId === changedDeploymentId ||
-          model.acceptedForAssistedLevels ||
-          model.probeMode !== DEFAULT_PROBE_MODE,
-      )
+      // The PUT replaces every mark and the backend drops the ones with no function on.
+      .filter(model => model.codeAgentEnabled)
       .map(model => ({
         deploymentId: model.deploymentId,
         tutorEnabled: false as const,

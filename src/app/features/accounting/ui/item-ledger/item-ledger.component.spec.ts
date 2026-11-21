@@ -52,6 +52,13 @@ describe('ItemLedgerComponent', () => {
     expect(href).toBe('/accounting/movements?course=c%201&resource=items');
   });
 
+  it('hides "Ver más" when there is no movement to see', async () => {
+    fixture.componentRef.setInput('entries', []);
+    await fixture.whenStable();
+    expect(host().querySelector('.empty')).not.toBeNull();
+    expect(host().querySelector('.see-more')).toBeNull();
+  });
+
   it('keeps the way back to the challenge in "Ver más"', async () => {
     fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
     await fixture.whenStable();

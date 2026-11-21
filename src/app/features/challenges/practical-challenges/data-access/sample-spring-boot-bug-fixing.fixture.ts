@@ -1,3 +1,5 @@
+import { syncSuiteToComponent } from '../auto-grading/data-access/suite-to-component';
+import { withDraftFrontendSuite } from './bug-fix-graded-frontend-sample';
 import { springBootStarterExercisePrefix } from './composed-stack';
 import { buildBugFixingSample } from './sample-bug-fixing.fixture';
 import { patchGradingSuites } from '../auto-grading/data-access/grading-yaml.util';
@@ -124,10 +126,23 @@ export function replaceSpringBootExercise(
   root: string,
   readme: string,
 ): readonly WorkspaceFileDto[] {
-  return replaceOwnedFiles(
+  // The frontend suite joins the sample's suites before they replace the draft's, so the grading file keeps its
+  // header and any other key that follows the suites.
+  const sample = buildSpringBootBugFixingSample(root, readme).map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: withDraftFrontendSuite(draft, file.content) }
+      : file,
+  );
+  const result = replaceOwnedFiles(
     draft,
-    keepDraftGradingHeader(draft, buildSpringBootBugFixingSample(root, readme)),
+    keepDraftGradingHeader(draft, sample),
     springBootSampleOwnership(root),
+  );
+  // Derive the suite_to_component map from the hidden test folders, as the backend does on save.
+  return result.map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: syncSuiteToComponent(file.content, result) }
+      : file,
   );
 }
 

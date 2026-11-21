@@ -616,9 +616,9 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a way back to the catalog, the title and the subtitle', () => {
-    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver al catálogo');
-    expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
+  it('opens in the side panel of the catalog: the panel carries the title and the way out, only a line for assistive technology stays', () => {
+    expect(host().querySelector('app-back-link')).toBeNull();
+    expect(host().querySelector('h1')).toBeNull();
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });
 
@@ -685,7 +685,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
     });
 
-    it('moves the focus to the page heading when Close removes the notice', () => {
+    it('moves the focus to the form heading when Close removes the notice', () => {
       failSave();
       noticeButton(1).focus();
 
@@ -693,10 +693,12 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
-      expect(document.activeElement).toBe(host().querySelector('h1'));
+      expect(document.activeElement).toBe(
+        host().querySelector('app-offer-editor-head p[tabindex]'),
+      );
     });
 
-    it('moves the focus to the page heading when Retry removes the notice', () => {
+    it('moves the focus to the form heading when Retry removes the notice', () => {
       failSave();
       service.updateResult = new Subject<unknown>();
       noticeButton(0).focus();
@@ -705,7 +707,9 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
-      expect(document.activeElement).toBe(host().querySelector('h1'));
+      expect(document.activeElement).toBe(
+        host().querySelector('app-offer-editor-head p[tabindex]'),
+      );
     });
   });
 
