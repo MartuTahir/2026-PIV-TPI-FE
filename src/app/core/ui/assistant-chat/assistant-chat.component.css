@@ -10,8 +10,11 @@
 
 /* Floating, non-modal: the person keeps reading the page next to it. */
 .assistant-chat {
-  /* The lowest the bubble goes; narrow screens raise it above the bottom navigation. */
-  --assistant-chat-floor: var(--space-4);
+  /*
+   * The lowest the bubble goes; narrow screens raise it above the bottom navigation. A page whose
+   * action bar sticks to the bottom (a wizard's Next / Save) raises it above that bar too (#2735).
+   */
+  --assistant-chat-floor: calc(var(--space-4) + var(--page-sticky-actions-height, 0px));
 
   /* Distance from the side edge the bubble sits on: apart from the edge of the page. */
   --assistant-chat-gutter: var(--space-4);
@@ -54,7 +57,8 @@
 @media (width <= 820px) {
   .assistant-chat {
     --assistant-chat-floor: calc(
-      var(--shell-bottom-nav-height) + var(--space-2) + env(safe-area-inset-bottom, 0px)
+      var(--shell-bottom-nav-height) + var(--space-2) + env(safe-area-inset-bottom, 0px) +
+        var(--page-sticky-actions-height, 0px)
     );
   }
 }

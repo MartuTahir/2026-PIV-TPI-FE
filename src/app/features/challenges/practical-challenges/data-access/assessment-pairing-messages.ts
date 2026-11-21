@@ -265,6 +265,35 @@ export function describeTechnicalAbort(i18n: I18nPort, reason: unknown): string 
   return i18n.t(`attemptLaunch.aborted.reasons.${key}`);
 }
 
+const WORKSPACE_START_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'PRACTICAL_BUG_FIX_BASELINE_NOT_READY',
+  'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+]);
+
+/**
+ * Whether Motor's start failure code has its own text. Any other code keeps the generic text and
+ * is shown in small print by the launch page.
+ * @param code `workspace_preparation_error` as Motor reports it
+ * @returns true when {@link describeWorkspaceStartFailure} explains the code
+ */
+export function isKnownWorkspaceStartFailure(code: string | null | undefined): boolean {
+  return typeof code === 'string' && WORKSPACE_START_FAILURE_CODES.has(code);
+}
+
+/**
+ * Explains why Practical refused to prepare the repository of an attempt start, by its stable code.
+ * @param i18n translation port, read in the active language
+ * @param code `workspace_preparation_error` as Motor reports it, or null when there is none
+ * @returns the text, or null when there is no known code to explain
+ */
+export function describeWorkspaceStartFailure(
+  i18n: I18nPort,
+  code: string | null | undefined,
+): string | null {
+  if (!isKnownWorkspaceStartFailure(code)) return null;
+  return i18n.t(`attemptLaunch.aborted.startFailures.${code}`);
+}
+
 /**
  * Explains where the repository cleanup stands, using Practical's own truth. `NOT_REQUIRED` and
  * unknown values say nothing; the page never claims a compensation it cannot prove.

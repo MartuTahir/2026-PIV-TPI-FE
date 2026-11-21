@@ -73,14 +73,21 @@ describe('CohortAiSettingsPageComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             tutorResource: single,
+            chainResource: single,
             singleResource: single,
             chatModerationChainResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
+            evaluatorPlacesResource: list,
             overridesResource: list,
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
             personalKeysResource,
+            courseAiFunctionsResource: list,
+            policiesResource: list,
+            personalKeyTermsResource: single,
+            embeddingReindexEstimateResource: single,
+            coursePoliciesResource: list,
             courseAgentResource: vi.fn(() => fakeHttpResource({ enabled: false })),
             setCourseAgent: vi.fn(),
           },
@@ -117,7 +124,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('app-llm-function-card')).not.toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).toBeNull();
     expect(host.querySelector('a.keys-link')).toBeNull();
-    // The @agente mention switch is hidden from the teacher's page.
+    // The course agent switch is hidden from the teacher's page.
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();

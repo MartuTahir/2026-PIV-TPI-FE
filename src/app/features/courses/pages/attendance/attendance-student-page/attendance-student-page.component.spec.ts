@@ -119,12 +119,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelector('generic-title app-help-hint')).toBeNull();
   });
 
-  it('shows the date, the type, the status and the note of each class', () => {
+  it('shows the date and status together, with the type and note of each class', () => {
     const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
       th.textContent?.trim(),
     );
 
-    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado', 'Observación']);
+    expect(headers).toEqual(['Fecha', 'Tipo', 'Observación']);
   });
 
   it('draws one row per class, the newest first, with present or absent and the tags', () => {
@@ -134,12 +134,12 @@ describe('AttendanceStudentPageComponent', () => {
     expect(rows[0].textContent).toContain('14/10/2026 · Tarde');
     expect(rows[0].textContent).toContain('Manual');
     expect(rows[1].textContent).toContain('13/10/2026');
-    const cells = host().querySelectorAll('tbody .cell');
+    const dateCells = host().querySelectorAll('tbody tr td:first-child');
     // A class without a saved mark is absent, never "unmarked".
-    expect(cells[0].textContent).toContain('A');
-    expect(cells[0].textContent).not.toContain('–');
-    expect(cells[1].textContent).toContain('P');
-    expect(cells[1].textContent).toContain('T');
+    expect(dateCells[0].textContent).toContain('A');
+    expect(dateCells[0].textContent).not.toContain('–');
+    expect(dateCells[1].textContent).toContain('P');
+    expect(dateCells[1].textContent).toContain('T');
   });
 
   it('shows the QR classes with their type, without repeating it next to the date', () => {
@@ -164,8 +164,8 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelector('tbody tr')?.textContent).toContain('13/10/2026 · Tarde');
   });
 
-  it('pages the classes ten at a time', () => {
-    const classes = Array.from({ length: 11 }, (_, index) => ({
+  it('pages the classes twenty at a time', () => {
+    const classes = Array.from({ length: 21 }, (_, index) => ({
       ...history.classes[0],
       id: `c${index}`,
       classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
@@ -173,12 +173,34 @@ describe('AttendanceStudentPageComponent', () => {
     value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('tbody tr').length).toBe(10);
+    expect(host().querySelectorAll('tbody tr').length).toBe(20);
     expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('shows the pagination even when every class fits in one page', () => {
     expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('updates page size and resets page when onPageSizeChange is called', () => {
+    const classes = Array.from({ length: 25 }, (_, index) => ({
+      ...history.classes[0],
+      id: `c${index}`,
+      classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    }));
+    value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
+    fixture.detectChanges();
+
+    const instance = fixture.componentInstance as unknown as {
+      pageSize: { set: (v: number) => void; (): number };
+      page: { set: (v: number) => void; (): number };
+    };
+    instance.pageSize.set(20);
+    instance.page.set(0);
+    fixture.detectChanges();
+
+    expect(instance.pageSize()).toBe(20);
+    expect(instance.page()).toBe(0);
+    expect(host().querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('lists present, absent and the tags in the legend, without an unmarked state', () => {

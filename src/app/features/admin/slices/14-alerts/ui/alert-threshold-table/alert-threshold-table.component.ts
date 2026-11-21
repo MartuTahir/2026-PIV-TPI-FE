@@ -1,37 +1,69 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
+
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
-import { AlertThreshold } from '../../data-access/alerts.models';
+import { AlertThreshold, DEFAULT_PAGE_SIZE_OPTIONS } from '../../data-access/alerts.models';
 
 /** i18n prefix of the table texts. */
 const KEYS = 'admin.alerts.thresholdTable';
 
 /**
  * Presentational component rendering the list/table of configurable alert thresholds.
- * Shows 10 rows per page with built-in horizontal pagination and resilient row tracking.
+ * Renders alert thresholds with configurable page sizes and resilient row tracking.
  */
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericDropdown,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    GenericViewToggle,
+    TPipe,
+  ],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** Standard page size choices for the built-in pager. */
+  readonly pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS];
 
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);
@@ -47,6 +79,37 @@ export class AlertThresholdTableComponent {
 
   /** Emitted when the user requests deleting a threshold. */
   readonly delete = output<AlertThreshold>();
+
+  readonly mode = signal<ViewMode>(readPersistedViewMode('tpi.view.admin.alertThresholds', 'list'));
+
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('common.actions.edit') },
+      { id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true },
+    ];
+  });
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode('tpi.view.admin.alertThresholds', mode);
+  }
+
+  /** Pagination labels for the built-in pager in the active language. */
+  readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t(`${KEYS}.noun`),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   /** Columns of the thresholds table, in the user's language. */
   readonly columns = computed<GenericTableColumn[]>(() => {

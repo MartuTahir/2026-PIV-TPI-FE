@@ -4,26 +4,44 @@
 
 .channels {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
-/* Cards share the row only while each one keeps enough room for its words. */
+/* Cards share the row; same width for each integration card. */
 .integration-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+@media (width <= 48rem) {
+  .integration-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .integration-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--space-4);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
+}
+
+.integration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.integration-row-sound {
+  align-items: center;
 }
 
 .integration-main {
@@ -31,6 +49,12 @@
   align-items: flex-start;
   gap: var(--space-4);
   min-width: 0;
+}
+
+.integration-main-compact {
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 auto;
 }
 
 .integration-icon {
@@ -86,9 +110,14 @@
   flex-wrap: wrap;
 }
 
-.sound-rows {
-  display: grid;
-  gap: var(--space-3);
+.integration-action-end {
+  justify-content: flex-end;
+  flex: 0 0 auto;
+}
+
+.sound-control {
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .help-mark {
@@ -180,7 +209,6 @@
 }
 
 .prefs-title,
-.prefs-desc,
 .prefs-note {
   margin: 0;
 }
@@ -189,7 +217,6 @@
   font-size: var(--fs-h3);
 }
 
-.prefs-desc,
 .prefs-note {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -200,15 +227,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-.prefs-safe {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--tpi-success);
-  font-size: var(--fs-small);
-  font-weight: 600;
 }
 
 .prefs-table {
@@ -245,32 +263,6 @@
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
-  background: var(--tpi-primary);
-}
-
-.category-dot[data-index='1'] {
-  background: var(--accent-secondary);
-}
-
-.category-dot[data-index='2'] {
-  background: var(--tpi-danger);
-}
-
-.category-dot[data-index='3'] {
-  background: var(--tpi-success);
-}
-
-.category-dot[data-index='4'] {
-  background: var(--tpi-warning);
-}
-
-/* Same colour as the filter tab of each row: Comunidad takes the text colour, Sistema keeps grey. */
-.category-dot[data-index='5'] {
-  background: var(--tpi-text);
-}
-
-.category-dot[data-index='6'] {
-  background: var(--tpi-text-secondary);
 }
 
 .category-text {

@@ -295,6 +295,7 @@ function buildMarket(course, courseIndex) {
       baseAmount: 200,
       bestBid: 520,
       inFinalPhase: true,
+      allowRebidAfterWithdrawal: true,
     },
     {
       id: `auc-${course.id}-3`,
@@ -365,6 +366,7 @@ function buildMarket(course, courseIndex) {
     endsAt: null,
     durationMinutes: 2880,
     scheduledStartAt: null,
+    allowRebidAfterWithdrawal: false,
     ...auction,
   }));
   const bidsOf = auction => {
@@ -564,6 +566,17 @@ function buildMarket(course, courseIndex) {
         rewardKind: 'COINS',
         coinAmount: 250,
         name: '250 monedas',
+      },
+      // An XP prize (DEC-033): no offer, no coin value and no suggested rarity.
+      {
+        ...prize(10, 3, 'EPIC', offers[4], 12),
+        rewardKind: 'XP',
+        xpAmount: 500,
+        sourceOfferId: null,
+        itemValue: null,
+        suggestedRarity: null,
+        itemType: null,
+        name: '500 XP',
       },
     ]),
     chest(
@@ -978,6 +991,10 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
       ]) {
         if (body[wire] !== undefined) auction[key] = body[wire];
       }
+      // Merge patch: null resets the re-bid option to false.
+      if (body.allow_rebid_after_withdrawal !== undefined) {
+        auction.allowRebidAfterWithdrawal = body.allow_rebid_after_withdrawal === true;
+      }
       auction.version += 1;
       res.json(auction);
     }),
@@ -1002,6 +1019,7 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
         minIncrement: body.min_increment ?? 10,
         durationMinutes: body.duration_minutes ?? 1440,
         bestBid: null,
+        allowRebidAfterWithdrawal: body.allow_rebid_after_withdrawal === true,
         version: 1,
       };
       market.auctions.unshift(auction);

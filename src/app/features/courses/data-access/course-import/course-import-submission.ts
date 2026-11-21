@@ -16,4 +16,9 @@ export interface CourseImportSubmission {
    * sent: `buildCourseImportRequest` leaves it out.
    */
   readonly cohort: CreateCourseCohortRequest;
+  /**
+   * Whether the challenges are published and their nodes enabled when the import runs (the review
+   * switch, on by default). Left out means yes.
+   */
+  readonly publishChallenges?: boolean;
 }

@@ -82,7 +82,7 @@ describe('CourseAiActivityComponent', () => {
     expect(page.filtered().map(row => row.id)).toEqual([ANA, NO_NAME, 'student-without-records']);
     expect(page.filtered()[0]).toMatchObject({
       name: 'Ana Pérez',
-      domains: 'Tutor · Clasificador del tutor',
+      domains: 'Tutor · Moderador del chat',
     });
     expect(page.filtered()[2]).toMatchObject({
       name: 'Bruno Díaz',
@@ -120,8 +120,8 @@ describe('CourseAiActivityComponent', () => {
     expect(fixture.componentInstance.filtered()).toHaveLength(3);
   });
 
-  it('sorts by spend or name and pages ten students at a time', async () => {
-    const many = Array.from({ length: 12 }, (_, index) => ({
+  it('sorts by spend or name and pages twenty students at a time', async () => {
+    const many = Array.from({ length: 24 }, (_, index) => ({
       ...students.items[0],
       student_id: `student-${String(index).padStart(2, '0')}`,
       physical: {
@@ -138,8 +138,8 @@ describe('CourseAiActivityComponent', () => {
     }));
     await load({ ...students, items: many });
     const page = fixture.componentInstance;
-    expect(page.filtered()[0].id).toBe('student-11');
-    expect(page.rows()).toHaveLength(10);
+    expect(page.filtered()[0].id).toBe('student-23');
+    expect(page.rows()).toHaveLength(20);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
     ).not.toBeNull();
@@ -152,6 +152,12 @@ describe('CourseAiActivityComponent', () => {
     tick();
     expect(page.page()).toBe(0);
     expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
+
+    page.page.set(1);
+    page.pageSize.set(10);
+    tick();
+    expect(page.pageSize()).toBe(10);
+    expect(page.page()).toBe(0);
   });
 
   it('clamps the page when the available roster shrinks after a refresh', async () => {

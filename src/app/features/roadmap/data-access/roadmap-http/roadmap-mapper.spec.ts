@@ -151,6 +151,7 @@ describe('roadmap-mapper', () => {
       prerequisiteMode: 'AND',
       livesPolicy: 'RECOVERY',
       available: true,
+      challengePublished: true,
     });
     // An editable node is never a boundary (HU-64).
     expect(activity.boundary).toBeUndefined();
@@ -183,6 +184,23 @@ describe('roadmap-mapper', () => {
 
     expect(activity.challengeUnavailable).toBe(true);
     expect(activity.available).toBe(false);
+  });
+
+  it('keeps a node that is on but whose challenge is not published apart from `available`', () => {
+    const base = {
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE' as const,
+      name: 'Desafío de Funciones',
+      sortOrder: 3,
+      mandatory: false,
+      challengeId: 'ch-1',
+    };
+
+    const waiting = backendNodeToActivity({ ...base, available: true, challengePublished: false });
+    expect(waiting.available).toBe(true);
+    expect(waiting.challengePublished).toBe(false);
+    // A backend that does not send the flag yet reads as published.
+    expect(backendNodeToActivity(base).challengePublished).toBe(true);
   });
 
   it('carries whether the node uses the AI, and adds no key when the backend omits it', () => {
@@ -238,6 +256,21 @@ describe('roadmap-mapper', () => {
     expect('agentLevel' in tutor).toBe(false);
     expect(unknown.aiMode).toBe('TUTOR');
     expect('aiMode' in off).toBe(false);
+  });
+
+  it('reads the read-only AI lock, and treats an absent or false one as unlocked', () => {
+    const node = {
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE' as const,
+      name: 'Exam',
+      sortOrder: 1,
+      mandatory: true,
+    };
+
+    expect(backendNodeToActivity({ ...node, aiLocked: true }).aiLocked).toBe(true);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: false })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity({ ...node, aiLocked: null })).toBe(false);
+    expect('aiLocked' in backendNodeToActivity(node)).toBe(false);
   });
 
   it('carries the linked Courses material of a content node (HU-04)', () => {
@@ -723,6 +756,7 @@ describe('roadmap-mapper', () => {
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'challenge_not_published',
       'date_restricted',
       'exam_date_restricted',
       'group_restricted',
@@ -749,6 +783,31 @@ describe('roadmap-mapper', () => {
         nodeId: 'n-1',
         status: 'locked',
       });
+    });
+
+    it('preserves the backend completion-countability decision', () => {
+      expect(
+        progressWith({
+          nodeId: 'recovery',
+          status: 'locked',
+          completionCountable: false,
+        }).nodes[0]?.completionCountable,
+      ).toBe(false);
+    });
+
+    it('maps the enrollment recovery-pending flag and leaves it absent when omitted', () => {
+      const base = {
+        studentId: 'stu-1',
+        courseId: 'c-1',
+        xpTotal: 0,
+        currentLives: 0,
+        nodes: [],
+      };
+
+      expect(backendProgressToProgress({ ...base, recoveryPending: true }).recoveryPending).toBe(
+        true,
+      );
+      expect('recoveryPending' in backendProgressToProgress(base)).toBe(false);
     });
 
     it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
@@ -845,6 +904,7 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
       // HT-32 T-32.1: the Motor archived the challenge; also its own reason.
       expect(toNodeBlockReason('challenge_unavailable')).toBe('challenge_unavailable');
+      expect(toNodeBlockReason('challenge_not_published')).toBe('challenge_not_published');
       expect(toNodeBlockReason('')).toBe('unknown');
     });
   });

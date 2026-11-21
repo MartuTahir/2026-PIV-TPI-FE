@@ -334,8 +334,71 @@ describe('MarketDashboardPageComponent', () => {
       expect(element().querySelector('generic-carousel')).toBeNull();
     });
 
-    it('asks for the single open goal closest to its target, sorted by the server', () => {
-      expect(goalsQuery()).toEqual({ page: 0, size: 1, statuses: ['OPEN'], sort: 'PROGRESS' });
+    it('asks for up to two open goals closest to their target so carousel and mini-card never duplicate the same goal', () => {
+      expect(goalsQuery()).toEqual({ page: 0, size: 2, statuses: ['OPEN'], sort: 'PROGRESS' });
+    });
+
+    it('does not repeat the single open goal in both the carousel and the community mini-card (A17)', () => {
+      goalsValue.set(GOAL);
+      fixture.detectChanges();
+
+      expect(text('.hero h2')).toBe('Meta cercana');
+      const miniCard = element().querySelector('.mini-grid generic-card');
+      expect(miniCard?.textContent).not.toContain('Meta cercana');
+      expect(miniCard?.textContent).toContain('Juntos llegamos más lejos');
+    });
+
+    it('shows a second distinct open goal in the community mini-card when two open goals exist (A17)', () => {
+      goalsValue.set({
+        content: [
+          GOAL.content[0],
+          {
+            ...GOAL.content[0],
+            goalId: 2,
+            title: 'Segunda meta abierta',
+            confirmedAmount: 134,
+            targetAmount: 676767,
+            progressPercent: 0,
+          },
+        ],
+      } as unknown as GoalPageResponse);
+      fixture.detectChanges();
+
+      expect(text('.hero h2')).toBe('Meta cercana');
+      const miniCard = element().querySelector('.mini-grid generic-card');
+      expect(miniCard?.textContent).toContain('Segunda meta abierta');
+      expect(miniCard?.textContent).toContain('<1%');
+    });
+
+    it('shows "<1%" and a visible minimum progress bar when confirmed > 0 rounds to 0% (A18)', () => {
+      goalsValue.set({
+        content: [
+          {
+            ...GOAL.content[0],
+            confirmedAmount: 134,
+            targetAmount: 676767,
+            progressPercent: 0,
+          },
+        ],
+      } as unknown as GoalPageResponse);
+      fixture.detectChanges();
+
+      expect(text('.hero-progress > span')).toBe('134 de 676.767 (<1%)');
+      const progress = element().querySelector<HTMLElement>('.hero-progress generic-progress');
+      expect(progress).not.toBeNull();
+    });
+
+    it('shows "Sin base" in the featured auction when neither a bid nor a base exists (R19)', () => {
+      auctionsValue.set([
+        {
+          ...AUCTION,
+          bestBid: null,
+          baseAmount: null,
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(text('.hero-price')).toBe('Sin base');
     });
 
     it('shows the empty state when nothing is worth featuring', () => {
@@ -486,12 +549,12 @@ describe('MarketDashboardPageComponent', () => {
       }
     });
 
-    it('tells the goal of the course on its card when there is one', () => {
+    it('keeps the community teaser on its card when the only goal is already in the carousel (A17)', () => {
       goalsValue.set(GOAL);
       fixture.detectChanges();
       const [goalCard] = Array.from(element().querySelectorAll('.mini-grid generic-card'));
-      expect(goalCard.querySelector('h3')?.textContent?.trim()).toBe('Meta cercana');
-      expect(goalCard.querySelector('generic-progress')).not.toBeNull();
+      expect(goalCard.querySelector('h3')?.textContent?.trim()).toBe('Meta por completarse');
+      expect(goalCard.querySelector('generic-progress')).toBeNull();
     });
   });
 });

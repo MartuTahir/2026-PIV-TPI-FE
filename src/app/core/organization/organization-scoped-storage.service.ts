@@ -155,6 +155,7 @@ export class OrganizationScopedStorageService {
       'progress-mock-v3-',
       'bank-mock-v2-',
       'educa.visited.',
+      'educa.course-import.publish.',
       'educa_sync_event',
       'practical-challenge:',
     ];

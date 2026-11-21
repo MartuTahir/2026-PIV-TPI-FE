@@ -26,6 +26,7 @@ import {
   type ImportChallenge,
   type ImportCohort,
   type ImportDifficulty,
+  type ImportLivesPolicy,
   type ImportPracticalChallenge,
   type ImportQuestionType,
   type ImportSection,
@@ -276,6 +277,8 @@ export function cohortPayloadOf(
       canonical.visibility) as CohortVisibilityCanonical,
     gitOrganization: settingText(settings, 'gitOrganization') ?? form.organization,
     aiEnabled: form.aiEnabled ?? canonical.aiEnabled,
+    // The form has no biome picker: the document's list goes as written. Absent means all biomes.
+    biomes: canonical.biomes ? [...canonical.biomes] : undefined,
     professors: settingProfessorEmails(settings),
     professorIds: [...(form.professorIds ?? [])],
   });
@@ -324,6 +327,7 @@ function challengePayload(challenge: ImportChallenge): ImportChallenge {
     difficulty: challenge.difficulty,
     retries: challenge.retries,
     approvalThreshold: challenge.approvalThreshold,
+    livesPolicy: challenge.livesPolicy,
   };
   if (challenge.type === 'THEORETICAL') {
     return dropUndefined<ImportTheoreticalChallenge>({
@@ -450,7 +454,7 @@ export function isExpectedStep(step: CourseImportPlanStep): boolean {
 /**
  * The steps of a document, in execution order: per section its materials (GitHub repositories
  * included) and quizzes, then the roadmap sync, then per challenge in document order (challenge, its
- * theory items and content or its practical, its roadmap node). Only the steps the document asks
+ * theory items and content or its practical, its roadmap node, its publication). Only the steps the document asks
  * for are listed.
  * @param doc the canonical document
  * @returns the steps
@@ -526,6 +530,7 @@ function challengeSteps(challenge: ImportChallenge, unitRef: string): CourseImpo
     challengeRef: ref,
     unitRef,
   });
+  steps.push({ stepKey: stepKeys.publish(ref), kind: 'publish', ref, challengeRef: ref });
   return steps;
 }
 
@@ -751,10 +756,15 @@ export interface RoadmapNodeCreateBody {
   readonly sortOrder: number;
   readonly mandatory: boolean;
   readonly challengeId: string;
+  /** Sent only when the challenge says it; absent is the backend default (STANDARD). */
+  readonly livesPolicy?: ImportLivesPolicy;
+  /** Always true: the node waits on its own until its challenge is published. */
+  readonly available: true;
 }
 
 /**
- * Body of a roadmap node for a challenge. Nodes are mandatory: the document has no field for it.
+ * Body of a roadmap node for a challenge. Nodes are mandatory: the document has no field for it. They
+ * are created on and wait for the publication of their challenge.
  * @param challenge the challenge of the document
  * @param challengeId the Motor id of the challenge
  * @param sortOrder 1-based position among the challenges of its unit
@@ -773,6 +783,8 @@ export function mapRoadmapNode(
     sortOrder,
     mandatory: true,
     challengeId,
+    ...(challenge.livesPolicy ? { livesPolicy: challenge.livesPolicy } : {}),
+    available: true,
   };
 }
 

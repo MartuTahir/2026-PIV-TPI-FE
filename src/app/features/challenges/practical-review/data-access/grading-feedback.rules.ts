@@ -22,6 +22,7 @@ export function gradingFeedbackOf(list: CodeReviewList | null | undefined): Grad
   return {
     published: view?.published ?? null,
     draft: view?.draft ?? null,
+    ...(view?.aiNotes ? { aiNotes: view.aiNotes } : {}),
   };
 }
 
@@ -101,7 +102,14 @@ export function sameContent(left: GradingFeedbackContent, right: GradingFeedback
 /** The working copy of an edit: what the teacher sees while editing, before saving. */
 export interface GradingFeedbackWorkingCopy {
   readonly summary: string;
-  readonly criteria: readonly { criterionId: string; feedback: string }[];
+  readonly language?: string | null;
+  readonly criteria: readonly {
+    criterionId: string;
+    feedback: string;
+    scoringGuidance?: string | null;
+    strengths?: readonly string[] | null;
+    improvements?: readonly string[] | null;
+  }[];
   readonly comments: readonly GradingFeedbackComment[];
 }
 
@@ -111,6 +119,7 @@ export function workingCopyOf(
 ): GradingFeedbackWorkingCopy {
   return {
     summary: source?.content.summary ?? '',
+    language: source?.content.language ?? null,
     criteria: (source?.content.criteria ?? []).map(criterion => ({ ...criterion })),
     comments: (source?.content.comments ?? []).map(comment => ({ ...comment })),
   };
@@ -141,6 +150,7 @@ export function rebaseWorkingCopy(
 ): GradingFeedbackWorkingCopy {
   return {
     summary: local.summary !== base.summary ? local.summary : next.summary,
+    language: next.language ?? null,
     criteria: next.criteria.map(criterion => {
       const mine = local.criteria.find(item => item.criterionId === criterion.criterionId);
       const before = base.criteria.find(item => item.criterionId === criterion.criterionId);

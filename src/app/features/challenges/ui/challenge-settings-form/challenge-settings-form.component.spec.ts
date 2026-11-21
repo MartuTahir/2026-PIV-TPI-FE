@@ -29,6 +29,24 @@ describe('ChallengeSettingsFormComponent', () => {
     fixture.componentRef.setInput('settings', settings());
   });
 
+  describe('a stored AFTER_CLOSE', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-results-visibility-retired]');
+
+    it('warns that saving will show the results as soon as they are corrected', () => {
+      fixture.componentRef.setInput('settings', settings({ resultsVisibility: 'AFTER_CLOSE' }));
+      fixture.detectChanges();
+      expect(notice()?.textContent).toContain(
+        'Este desafío oculta los resultados hasta la fecha límite',
+      );
+    });
+
+    it('says nothing for a challenge that already shows them on correction', () => {
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+    });
+  });
+
   it('drops item options when items are disabled', () => {
     fixture.componentRef.setInput(
       'settings',

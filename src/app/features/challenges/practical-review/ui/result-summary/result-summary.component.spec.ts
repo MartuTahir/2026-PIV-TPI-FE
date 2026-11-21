@@ -28,7 +28,6 @@ import { ResultSummaryComponent } from './result-summary.component';
     />
     <app-result-breakdown
       [breakdown]="breakdown"
-      [experienceRows]="experienceBreakdown.rows"
       [selectedRowId]="selectedId()"
       [activeRowId]="selectedId()"
       [selectionControlled]="true"
@@ -78,6 +77,8 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   timedOutCount: null,
   summaries: [],
   feedback: null,
+  scoringGuidance: null,
+  feedbackLanguage: null,
   findings: [],
   styleChecks: null,
   ...patch,
@@ -121,6 +122,62 @@ describe('ResultSummaryComponent', () => {
     fixture.componentRef.setInput('experience', 275);
     fixture.componentRef.setInput('maxExperience', 300);
     fixture.detectChanges();
+  });
+
+  it('lists every reason as a row with its figure apart, in tabular digits', () => {
+    const rows = Array.from(host.querySelectorAll('ul.checks > li.check'));
+    expect(rows.length).toBeGreaterThan(1);
+    for (const item of rows) {
+      expect(item.querySelector('generic-status-icon')).not.toBeNull();
+      expect(item.querySelector('.num')?.textContent?.trim()).not.toBe('');
+    }
+    expect(rows[0].textContent).toContain('Más de 60 puntos');
+    expect(rows[0].querySelector('.num')?.textContent).toContain('91,5');
+  });
+
+  it('lists the reward as rows of icon, name and value', () => {
+    fixture.componentRef.setInput('coins', 4);
+    fixture.detectChanges();
+    const rows = Array.from(host.querySelectorAll('.reward-row'));
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    for (const item of rows) {
+      expect(item.querySelector('generic-item-icon')).not.toBeNull();
+      expect(item.querySelector('.reward-name')?.textContent?.trim()).not.toBe('');
+      expect(item.querySelector('.reward-value')?.textContent?.trim()).not.toBe('');
+    }
+    expect(host.querySelector('.coin-note .reward-value')?.textContent).toContain('+4');
+  });
+
+  describe('AI usage verdict', () => {
+    const line = (): HTMLElement | null =>
+      host.querySelector<HTMLElement>('[data-testid="result-ai-usage"]');
+
+    it('shows nothing without a verdict', () => {
+      expect(line()).toBeNull();
+    });
+
+    const cases = [
+      ['none', 'No usaste la IA en este intento'],
+      ['good', 'Buen uso de la IA'],
+      ['improve', 'Uso de la IA a mejorar'],
+    ] as const;
+    for (const [verdict, label] of cases) {
+      it(`says the ${verdict} verdict with a link to the section`, () => {
+        fixture.componentRef.setInput('aiUsageVerdict', verdict);
+        fixture.detectChanges();
+        expect(line()?.textContent).toContain(label);
+        expect(line()?.textContent).toContain('Ver cómo usaste la IA');
+      });
+    }
+
+    it('asks to jump to the AI usage section from the link', () => {
+      fixture.componentRef.setInput('aiUsageVerdict', 'improve');
+      fixture.detectChanges();
+      const requested = vi.fn();
+      component.aiUsageRequested.subscribe(requested);
+      line()?.querySelector<HTMLElement>('generic-button button')?.click();
+      expect(requested).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('says the verdict, its reasons, the result and the experience earned', () => {
@@ -274,8 +331,8 @@ describe('ResultSummaryComponent', () => {
       totalCoinsAwarded: 6,
       rows: [{ rowId: 'criterion-tests', xpAwarded: 100 }],
       modifiers: [
-        { type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 5, boostPercent: 10 },
-        { type: 'CHALLENGE_STREAK_BOOST', bonusXp: 10, streakLength: 2, boostPercent: 10 },
+        { type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 150, boostPercent: 10 },
+        { type: 'CHALLENGE_STREAK_BOOST', bonusXp: 10, streakLength: 120, boostPercent: 10 },
         { type: 'DAILY_GOAL', bonusXp: 5, streakLength: 1, bonusCoins: 1 },
         { type: 'DAILY_STREAK', bonusXp: 5, streakLength: 5, bonusCoins: 2 },
         { type: 'CHALLENGE_STREAK', bonusXp: 10, streakLength: 2, bonusCoins: 3 },
@@ -290,8 +347,8 @@ describe('ResultSummaryComponent', () => {
       'streak-daily',
       'streak-challenges',
     ]);
-    expect(segments[1].label).toContain('5 días');
-    expect(segments[2].label).toContain('2 desafíos');
+    expect(segments[1].label).toContain('150 días');
+    expect(segments[2].label).toContain('120 desafíos');
     expect(segments[0].width).toBeCloseTo((100 / 120) * 100);
     expect(component.bonusLabels().length).toBe(3);
     expect(host.textContent).not.toContain('Ajuste por tope del desafío');
@@ -477,10 +534,14 @@ describe('ResultSummaryComponent', () => {
     const linkedFixture = TestBed.createComponent(ResultXpLinkHostComponent);
     linkedFixture.detectChanges();
     const linkedHost = linkedFixture.nativeElement as HTMLElement;
-    linkedHost.querySelector<HTMLButtonElement>('.row-toggle')?.click();
+    // The table opens ordered by weight, so the row is picked by what it is, not by its place.
+    const testsToggle = linkedHost.querySelector<HTMLButtonElement>(
+      'tr[data-row-id="tests"] .row-toggle',
+    );
+    testsToggle?.click();
     linkedFixture.detectChanges();
 
-    expect(linkedHost.querySelector('.row-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(testsToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(
       linkedHost
         .querySelector<HTMLButtonElement>('.xp-journey-segment.is-active')

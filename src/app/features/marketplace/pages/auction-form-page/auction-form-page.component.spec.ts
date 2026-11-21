@@ -43,6 +43,14 @@ const TEMPLATES = [
     parameters: [],
     default_configuration: {},
   },
+  {
+    template_id: 'tpl-ai-credits',
+    item_type: 'AI_CREDITS',
+    name: 'Paquete de Créditos de IA',
+    default_coin_price: 250,
+    parameters: [],
+    default_configuration: { credits_quantity: 50 },
+  },
 ];
 
 const FORM: AuctionFormValue = {
@@ -142,7 +150,7 @@ describe('AuctionFormPageComponent', () => {
     expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
-  it('heads the form with a way back to Subastas and offers no life template', async () => {
+  it('heads the form with a way back to Subastas and offers no life or AI credits template', async () => {
     await render();
     await settle();
 
@@ -256,6 +264,35 @@ describe('AuctionFormPageComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('sends allow_rebid_after_withdrawal in snake_case for a blind auction that turned it on', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({
+      ...FORM,
+      mode: 'BLIND',
+      allowRebidAfterWithdrawal: true,
+      launch: 'OPEN',
+    });
+    const request = http.expectOne(BASE);
+    const body = request.request.body as Record<string, unknown>;
+    expect(body['allow_rebid_after_withdrawal']).toBe(true);
+    expect('allowRebidAfterWithdrawal' in body).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'BLIND', version: 0 });
+  });
+
+  it('leaves it out of the body of a visible auction, even if it was left on', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, allowRebidAfterWithdrawal: true, launch: 'OPEN' });
+    const request = http.expectOne(BASE);
+    expect(
+      'allow_rebid_after_withdrawal' in (request.request.body as Record<string, unknown>),
+    ).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 0 });
+  });
+
   it('keeps the form and explains a failed save in a toast, not a banner that stays', async () => {
     await render();
     await settle();
@@ -349,14 +386,24 @@ describe('AuctionFormPageComponent', () => {
       return elementOf(fixture).querySelector('generic-confirm-modal');
     }
 
-    it('guards the create and edit routes', () => {
+    it('guards the create and edit routes', async () => {
       const flatten = (routes: typeof MANAGE_COURSE_ROUTES): typeof MANAGE_COURSE_ROUTES =>
         routes.flatMap(route => [route, ...flatten(route.children ?? [])]);
-      const formRoutes = flatten(MANAGE_COURSE_ROUTES).filter(
-        route => route.component === AuctionFormPageComponent,
+      // The pages are lazy: resolve each route's loadComponent to find the form routes.
+      const lazyRoutes = flatten(MANAGE_COURSE_ROUTES).flatMap(route =>
+        route.loadComponent ? [{ route, load: route.loadComponent }] : [],
       );
+      const resolved = await Promise.all(
+        lazyRoutes.map(async ({ route, load }) => ({
+          route,
+          component: await (load() as Promise<unknown>),
+        })),
+      );
+      const formRoutes = resolved
+        .filter(({ component }) => component === AuctionFormPageComponent)
+        .map(({ route }) => route);
 
-      expect(formRoutes.map(route => route.path)).toEqual(['new', 'edit']);
+      expect(formRoutes.map(route => route.path)).toEqual(['publish/auction', 'new', 'edit']);
       for (const route of formRoutes) {
         expect(route.canDeactivate ?? []).toContain(unsavedChangesGuard);
       }

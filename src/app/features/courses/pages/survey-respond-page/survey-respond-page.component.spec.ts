@@ -21,7 +21,7 @@ import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyRespondPageComponent } from './survey-respond-page.component';
 
 const LOAD_FAILED =
-  'No pudimos cargar la evaluación de la cohorte. Verificá si la encuesta sigue vigente o reintentá.';
+  'No pudimos cargar la evaluación del curso. Verificá si la encuesta sigue vigente o reintentá.';
 const SUBMIT_FAILED_TITLE = 'No pudimos enviar tu evaluación';
 const SUBMIT_FAILED_BODY = 'Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.';
 const SERVICE_DOWN =

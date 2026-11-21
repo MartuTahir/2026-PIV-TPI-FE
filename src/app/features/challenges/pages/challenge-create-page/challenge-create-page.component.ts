@@ -34,6 +34,7 @@ import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
@@ -147,6 +148,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly form = createChallengeDraftForm();
   readonly createdChallenge = signal<Challenge | null>(null);
   private createdContext: ChallengeAuthoringContext | null = null;
+  /**
+   * Whether the Motor draft was created with the IDE tutorial mark. Practical gets exactly that value, even on a retry,
+   * so the two sides never disagree.
+   */
+  private createdIdeTutorial = false;
   readonly preparingPractical = signal(false);
   readonly practicalType = this.form.practicalType;
   readonly programmingLanguage = this.form.programmingLanguage;
@@ -160,6 +166,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly selection = this.form.selection;
   /** Modality the resolved technologies offer instead of the current one, until the author confirms. */
   readonly pendingType = this.form.pendingType;
+  /** The IDE tutorial switch of the definition card; never offered while editing (the mark is set at creation). */
+  readonly ideTutorialChosen = this.form.ideTutorialChosen;
+  readonly offersIdeTutorial = computed(() => this.form.offersIdeTutorial() && !this.isEditing());
   readonly creatableTypes = this.form.creatableTypes;
   readonly confirmTypeReplacement = this.form.confirmTypeReplacement;
   readonly cancelTypeReplacement = this.form.cancelTypeReplacement;
@@ -392,11 +401,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** What the roadmap node said about AI; absent when the page was not opened from a node. */
   readonly nodeUsesAi = computed(() => this.authoringContext().usesAi);
   /**
-   * AI is not offered at all when the node was not configured with it or the course has none.
-   * Nothing is shown to choose, so nothing can be saved by mistake.
+   * AI is not offered at all when the node was not configured with it, the course has none, or the
+   * challenge is theoretical. Nothing is shown to choose, so nothing can be saved by mistake.
    */
   readonly aiHidden = computed(
-    () => this.nodeUsesAi() === false || ['none', 'denied'].includes(this.aiPermission()),
+    () =>
+      this.nodeUsesAi() === false ||
+      ['none', 'denied'].includes(this.aiPermission()) ||
+      this.type() === 'THEORETICAL',
   );
 
   readonly aiEvaluator = this.form.aiEvaluator;
@@ -473,10 +485,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? (navigationChallenge?.opensAt ?? null)
         : (this.openingResource.value()?.opensAt ?? null),
       settings: resolveChallengeSettings(source.settings),
+      // The token of the version that supplied these fields. The catalogue's number is only a
+      // fallback for the navigation copy: preferring it would let stale fields save as the
+      // newest version, which is exactly what the engine's stale check is meant to catch.
       currentVersion:
-        currentCatalog?.currentVersion ??
+        (apiVersionReady ? version?.versionNumber : undefined) ??
         navigationChallenge?.currentVersion ??
-        version?.versionNumber ??
         1,
     };
   });
@@ -558,6 +572,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Submission state signals */
   readonly submitting = signal(false);
+
+  /**
+   * Key of the creation in flight. A retry after an ambiguous failure (a timeout, a lost answer)
+   * reuses it, so the engine replays the original answer instead of creating a second draft. A
+   * payload the author changed is a new creation, and gets a new key.
+   */
+  private creationKey: { key: string; payload: string } | null = null;
   readonly hasSubmitted = this.form.hasSubmitted;
   readonly errorMessage = signal('');
   readonly refused = this.form.refused;
@@ -834,7 +855,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedDueDate.set(challenge.dueDate);
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
-      this.settings.set(challenge.settings);
+      this.form.loadSettings(challenge.settings);
       this.loadedChallengeId.set(id);
       this.isFormInitialized.set(true);
       this.loadedSnapshot.set(this.formSnapshot());
@@ -1020,12 +1041,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     // The callout below the tabs shows every failure, so the global toast would only repeat it.
     const options = { context: skipErrorToast() };
     this.challengesService
-      .createChallenge(payload, options)
+      .createChallenge(payload, options, this.idempotencyKeyFor(payload))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: createdChallenge => {
           this.createdDestination.set(destination);
           this.createdContext = context;
+          this.createdIdeTutorial = payload.ideTutorial === true;
           this.createdChallenge.set(createdChallenge);
           if (createdChallenge.type === 'PRACTICAL') this.unpreparedDraftId = createdChallenge.id;
           this.continueCreatedChallenge(createdChallenge);
@@ -1053,6 +1075,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
         },
       });
+  }
+
+  /**
+   * Key for this creation: the same one while the author retries the same payload, a fresh one as
+   * soon as the payload changes, because that is a different challenge.
+   */
+  private idempotencyKeyFor(payload: CreateChallengeRequest): string {
+    const serialized = JSON.stringify(payload);
+    if (this.creationKey?.payload !== serialized) {
+      this.creationKey = { key: generateUuidV4(), payload: serialized };
+    }
+    return this.creationKey.key;
   }
 
   /**
@@ -1131,6 +1165,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         destination.cohortId,
         ...this.form.creationArguments(practicalType),
         this.form.composition(),
+        // Only when marked, so a normal creation calls the service exactly as it always did.
+        ...(this.createdIdeTutorial ? ([true] as const) : ([] as const)),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1153,6 +1189,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           if (error instanceof WriteHttpError && error.status === 422) {
             this.archiveUnpreparedDraft();
             this.createdChallenge.set(null);
+            this.createdIdeTutorial = false;
             this.createdDestination.set(undefined);
             this.createdContext = null;
           }

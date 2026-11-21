@@ -34,9 +34,12 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Full width: the kit lays the summary left, the pages centred and the rows per page right. */
+/* Full width: the kit lays the summary left, the pages centred and the rows per page right. As far
+   from the table as in the parameters catalog (--space-4): the host gap gives --space-3, the row
+   adds the rest. */
 .pager-row {
   display: block;
+  margin-top: calc(var(--space-4) - var(--space-3));
 }
 
 .detail {

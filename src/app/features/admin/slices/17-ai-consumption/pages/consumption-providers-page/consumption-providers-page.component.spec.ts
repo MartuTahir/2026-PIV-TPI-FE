@@ -142,7 +142,7 @@ describe('ConsumptionProvidersPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: AiConsumptionService, useValue: mockService },
-        { provide: PermissionsService, useValue: { can: () => canEditFunds } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditFunds } },
       ],
     });
 
@@ -432,7 +432,7 @@ describe('ConsumptionProvidersPageComponent', () => {
 
       const expected = { from: '2026-10-01', to: '2026-10-23', includeNonAi: false };
       expect(providersFilters?.()).toEqual(expected);
-      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 10, q: '', sort: 'key-asc' });
+      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 20, q: '', sort: 'key-asc' });
       expect(component.from()).toBe('2026-10-01');
       expect(component.to()).toBe('2026-10-23');
     } finally {
@@ -453,7 +453,7 @@ describe('ConsumptionProvidersPageComponent', () => {
       to: '2026-09-30',
       includeNonAi: false,
       page: 0,
-      size: 10,
+      size: 20,
       q: '',
       sort: 'key-asc',
     });
@@ -540,6 +540,85 @@ describe('ConsumptionProvidersPageComponent', () => {
       ConsumptionProvidersPageComponent,
     );
     expect(component.credentialsQuery().q).toBe('groq');
+  });
+
+  it('search_label_saysItFiltersProvidersAndKeys', async () => {
+    // GIVEN the box filters both lists: the providers here and the keys on the server
+    await createComponent();
+
+    // WHEN
+    const input = host().querySelector<HTMLInputElement>('.filter-search input');
+
+    // THEN its name and placeholder say so
+    expect(input?.getAttribute('aria-label')).toBe('Buscar proveedor o key');
+    expect(input?.getAttribute('placeholder')).toBe('Buscar proveedor o key...');
+  });
+
+  it('sort_picked_ordersTheKeysTooWhenTheyHaveThatField', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    // WHEN the admin picks "Mayor saldo restante"
+    component.onSortChange('remaining-desc');
+    await harness.fixture.whenStable();
+
+    // THEN the providers and the keys follow the same order
+    expect(router.url).toContain('sort=remaining-desc');
+    expect(router.url).toContain('keys_sort=remaining-desc');
+    expect(component.keySort()).toBe('remaining-desc');
+    expect(keysFilters?.()?.sort).toBe('remaining-desc');
+
+    // WHEN the order goes back to the default, by name
+    component.onSortChange('name-asc');
+    await harness.fixture.whenStable();
+
+    // THEN both lists are by name again and the URL is clean
+    expect(router.url).not.toContain('sort=');
+    expect(component.keySort()).toBe('key-asc');
+  });
+
+  it('sort_byLastLoad_mapsToTheLastMovementOfTheKeys', async () => {
+    // GIVEN
+    await createComponent();
+
+    // WHEN
+    component.onSortChange('lastUpdate-desc');
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(component.keySort()).toBe('lastMovement-desc');
+  });
+
+  it('sort_byAFieldOnlyProvidersHave_leavesTheKeysAsTheyAre', async () => {
+    // GIVEN the keys ordered by what they spent
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?keys_sort=periodSpent-desc`);
+
+    // WHEN the providers are ordered by % consumed, which a key row does not have
+    component.onSortChange('consumedPct-desc');
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(component.sortBy()).toBe('consumedPct-desc');
+    expect(component.keySort()).toBe('periodSpent-desc');
+  });
+
+  it('keysQuery_urlChangeThatIsNotAboutTheKeys_doesNotAskForThemAgain', async () => {
+    // GIVEN the query the keys were asked with
+    await createComponent();
+    const asked = keysFilters?.();
+    const providersAsked = providersFilters?.();
+
+    // WHEN the admin switches the view and pages the providers
+    component.onViewModeChange('cards');
+    await harness.fixture.whenStable();
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+
+    // THEN both requests keep the very same input, so neither endpoint is requested twice
+    expect(TestBed.inject(Router).url).toContain('view=cards');
+    expect(keysFilters?.()).toBe(asked);
+    expect(providersFilters?.()).toBe(providersAsked);
   });
 
   it('keyLoad_picked_opensTheKeyFormOnTheAdminApi', async () => {

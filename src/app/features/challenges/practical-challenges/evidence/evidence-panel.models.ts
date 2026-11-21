@@ -29,6 +29,8 @@ export type KnownFlagCode =
   | 'CLOCK_SKEW'
   | 'UNEXPLAINED_DIFF_LINES'
   | 'IMAGE_DIGEST_MISMATCH'
+  | 'CAPTURE_DISABLED'
+  | 'CAPTURE_LOST_WHILE_FILES_CHANGED'
   | 'DEVICE_CHANGED'
   | 'EGRESS_BLOCKED'
   | 'EXTERNAL_PASTE'
@@ -155,6 +157,42 @@ export interface TimelinePreview {
   readonly characters: number | null;
   readonly bytes: number | null;
   readonly applied: boolean | null;
+  /** AI answers only: the provider, the model and whose key (STUDENT, COURSE or SYSTEM) answered. */
+  readonly provider?: string | null;
+  readonly model?: string | null;
+  readonly credentialScope?: string | null;
+  /** AI answers: the student keys the llm service skipped to decide the turn (provider and reason only). */
+  readonly skippedKeys?: readonly EvidenceSkippedKey[] | null;
+  /** AI steps: how the intent classifier went (OK, UNAVAILABLE or UNREADABLE). */
+  readonly classifierStatus?: string | null;
+  /** A step cut by the assistant token cap. */
+  readonly tokenCap?: EvidenceTokenCap | null;
+  /** Terminal commands and runs: who launched it, STUDENT or AGENT, when the read says it. */
+  readonly launchedBy?: string | null;
+  /** AI events, agent edits and agent commands: the agent turn they belong to. */
+  readonly turnId?: string | null;
+  /** AI events: a further step of an already open agent turn. */
+  readonly continuation?: boolean | null;
+  /** Tool calls, agent edits and agent commands: the tool call they belong to. */
+  readonly toolCallId?: string | null;
+  /** Tool calls: READ, LIST, SEARCH, EDIT or COMMAND. */
+  readonly toolKind?: string | null;
+}
+
+/**
+ * A student key the llm service skipped to decide a turn. It carries the provider and
+ * the reason only: never the key and never its mask.
+ */
+export interface EvidenceSkippedKey {
+  readonly provider: string;
+  readonly reason: string;
+}
+
+/** The token cap block of an assistant step: what was used, the cap and the assistance level. */
+export interface EvidenceTokenCap {
+  readonly usedTokens: number;
+  readonly capTokens: number;
+  readonly assistance: string;
 }
 
 /** A page of the timeline. */

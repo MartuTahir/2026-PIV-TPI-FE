@@ -27,6 +27,7 @@ import {
 } from './attempt-feedback.models';
 import { attemptsOfChallenge, historyOfChallenge, toNumber } from './attempt-feedback.rules';
 import { AiEvaluation } from './ai-evaluation.models';
+import { AiUsageFeedback } from './ai-usage-feedback.models';
 
 /** Motor's largest page for both listings. */
 const PAGE_SIZE = 48;
@@ -108,6 +109,24 @@ export class AttemptFeedbackService {
     });
   }
 
+  /**
+   * The formative feedback on how the student used the AI. Practical answers 404 while the attempt
+   * is open, to another student or when it does not exist; the page then shows nothing.
+   */
+  aiUsageFeedback(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AiUsageFeedback | undefined> {
+    return this.http.resource<AiUsageFeedback>(() => {
+      const id = attemptId();
+      return id
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-usage-feedback`,
+            context: quiet(),
+          }
+        : undefined;
+    });
+  }
+
   private remember<T>(
     key: string,
     load: () => Observable<T>,
@@ -133,7 +152,7 @@ export class AttemptFeedbackService {
    * correction that set it. 404/403 mean it is not available to this student. Sends the UI
    * language as `Accept-Language`, which Motor forwards to Practical, and reads the language
    * signal inside the request so a language change reads the review again in the new language.
-   * Only a review with its feedback is cached: a hidden, pending or unavailable one may change.
+   * Only a closed review with its feedback is cached: a hidden, pending or unavailable one may change.
    */
   review(attemptId: () => string | undefined): ResourceRef<MotorAttemptReview | undefined> {
     return rxResource({
@@ -152,7 +171,8 @@ export class AttemptFeedbackService {
                 context: quiet(),
               },
             ),
-          value => value.feedbackState === 'AVAILABLE',
+          // A corrected attempt still waiting for its AI-use evaluation closes in place.
+          value => value.feedbackState === 'AVAILABLE' && value.result?.status !== 'SUBMITTED',
         ),
     });
   }
@@ -239,6 +259,7 @@ export class AttemptFeedbackService {
                 `/engine-challenge/courses/${encode(params.courseId)}/students/` +
                   `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                   `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+                { context: quiet() },
               )
               .pipe(
                 catchError((error: unknown) => {
@@ -370,6 +391,7 @@ export class AttemptFeedbackService {
     const page = (index: number): Observable<MyAttemptsWirePage> =>
       this.http.get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=${index}&size=${PAGE_SIZE}&type=PRACTICAL`,
+        { context: quiet() },
       );
     return page(0).pipe(
       expand(current =>

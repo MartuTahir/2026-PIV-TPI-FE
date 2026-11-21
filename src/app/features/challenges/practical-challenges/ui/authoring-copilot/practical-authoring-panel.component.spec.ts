@@ -175,6 +175,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     ).toBe('Generation in progress');
   });
 
+  it('starts with the instruction the page already knows', () => {
+    setup('idle');
+    fixture.componentRef.setInput('initialInstruction', 'Generá el práctico de la sección');
+    fixture.detectChanges();
+
+    expect(instructionField().value).toBe('Generá el práctico de la sección');
+  });
+
   it('requires an instruction and emits it trimmed', () => {
     setup('idle');
     const instructions: string[] = [];

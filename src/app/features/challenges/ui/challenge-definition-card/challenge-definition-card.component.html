@@ -45,15 +45,20 @@
           <span class="req">*</span>
           <app-field-help placement="right" field="difficulty" />
         </div>
-        <generic-carousel
-          [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
-          [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
-          [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
-          [options]="difficultyOptions()"
-          [value]="difficulty()"
-          [disabled]="disabled() || readOnly()"
-          (valueChange)="onDifficultyChange($event)"
-        />
+        @if (readOnly()) {
+          <!-- Read only there is nothing to pick: the level is shown as plain text. -->
+          <p class="difficulty-read">{{ difficultyLabel() }}</p>
+        } @else {
+          <generic-carousel
+            [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
+            [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+            [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
+            [options]="difficultyOptions()"
+            [value]="difficulty()"
+            [disabled]="disabled() || readOnly()"
+            (valueChange)="onDifficultyChange($event)"
+          />
+        }
         @if (difficultyError()) {
           <div class="err" role="alert">{{ difficultyError() }}</div>
         }
@@ -82,6 +87,17 @@
         </div>
       }
     </div>
+    @if (offersIdeTutorial() && !hidePracticalFields()) {
+      <div class="field practical-only full ide-tutorial">
+        <generic-switch
+          [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+          [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+          [checked]="ideTutorial()"
+          (checkedChange)="ideTutorial.set($event)"
+          [disabled]="disabled() || readOnly()"
+        />
+      </div>
+    }
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
       <div class="field practical-only full">
         <app-technology-selector
@@ -102,6 +118,7 @@
             [questions]="selection.questions()"
             [asksFunction]="selection.asksFunction()"
             [chosenFunction]="selection.chosenFunction()"
+            [blockedFunctions]="selection.functionBlocks()"
             [inline]="selection.singleTechnology()"
             (functionChosen)="selection.chooseFunction($event)"
             (technologyChosen)="selection.answerWithTechnology($event)"

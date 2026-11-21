@@ -270,13 +270,20 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       opensAt: this.openingResource.error()
         ? null
         : (this.openingResource.value()?.opensAt ?? null),
-      currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
+      // The token of the version that filled these fields, never the catalogue's: if another
+      // editor saved in between, that is a stale edit and the engine has to reject it.
+      currentVersion: latestVersion.versionNumber,
       status: catalog?.status,
     };
   });
 
   readonly publishing = signal(false);
   readonly publishError = signal<string | null>(null);
+  /** The publication waits for the bug-fixing or refactoring baseline of this challenge (#2951). */
+  readonly validatingBaseline = computed(() => {
+    const id = this.challengeId();
+    return this.publishing() && !!id && this.service.baselinesWaiting().has(id);
+  });
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
@@ -350,8 +357,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
     // With a future opening date the author chooses: open now (default) or keep the date.
     const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
+    // The type lets a theoretical challenge skip the freeze the engine refuses for it (#2431).
+    const type = this.catalogResource.error() ? undefined : this.catalogResource.value()?.type;
     this.service
-      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() })
+      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() }, type)
       .subscribe({
         next: published => {
           if (mode === 'NOW') {

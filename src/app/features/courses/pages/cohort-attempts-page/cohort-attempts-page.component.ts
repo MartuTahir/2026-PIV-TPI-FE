@@ -30,12 +30,14 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http/safe-resource';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
   readPersistedViewMode,
-} from '../../../challenges/utils/persisted-view-mode.util';
+} from '../../../../core/utils/persisted-view-mode.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
@@ -246,13 +248,16 @@ const SEARCH_DEBOUNCE_MS = 300;
         }
       }
 
-      @if (totalItems() > pageSize()) {
+      @if (totalItems() > pageSizeOptions()[0]) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
+            (pageSizeChange)="setPageSize($event)"
+            [pageSizeOptions]="pageSizeOptions()"
+            allowCustomPageSize
             [total]="totalItems()"
             [noun]="'courses.attempts.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -339,7 +344,11 @@ export class CohortAttemptsPageComponent {
   readonly stateFilter = signal<string>(ALL);
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? 6 : 8));
+  /** Cards use the cards profile, the list the list profile; switching the view resets the size. */
+  readonly pageSize = persistedViewPageSize(() => this.mode());
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+  );
   readonly page = signal(0);
 
   /** Deep link challenge from route; reset when user explicitly pages or focus resolves. */
@@ -381,14 +390,14 @@ export class CohortAttemptsPageComponent {
     AttemptHistoryResponse | undefined,
     AttemptHistoryResponse | undefined
   >({
-    source: () => this.history.value(),
+    source: () => valueOr(this.history, undefined),
     computation: (next, previous) => {
       if (this.history.error()) return undefined;
       return next ?? previous?.value;
     },
   });
 
-  readonly response = computed(() => this.history.value() ?? this.lastResponse());
+  readonly response = computed(() => valueOr(this.history, undefined) ?? this.lastResponse());
   readonly data = computed(() => this.response()?.data ?? []);
   readonly totalItems = computed(() => this.response()?.pagination.totalItems ?? 0);
   readonly totalPages = computed(() => this.response()?.pagination.totalPages ?? 0);
@@ -535,7 +544,7 @@ export class CohortAttemptsPageComponent {
 
     // Handle responses: drawer pending step, deep link focus, vanished page
     effect(() => {
-      const res = this.history.value();
+      const res = valueOr(this.history, undefined);
       if (!res) return;
 
       // 1. Resolve pending drawer navigation across page boundary (only if drawer remains open)
@@ -604,6 +613,13 @@ export class CohortAttemptsPageComponent {
     this.mode.set(mode);
     this.page.set(0);
     persistViewMode(VIEW_KEY, mode);
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.pendingSelection.set(null);
+    this.deepLinkTarget.set(undefined);
+    this.page.set(0);
   }
 
   setPage(page: number): void {

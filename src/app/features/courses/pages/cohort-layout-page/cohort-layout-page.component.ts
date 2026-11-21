@@ -28,18 +28,9 @@ import { navigationForRole, primaryRole } from '../../../../core/layout/navigati
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { RegionalFormatService } from '../../../../core/format';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../core/organization/organization-route.util';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   ACCESS_DENIED_PATH,
@@ -107,7 +98,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericPageLoading,
     ErrorStateComponent,
     CourseAgentChatComponent,
-    CourseSwitcherComponent,
     TPipe,
   ],
   template: `
@@ -181,29 +171,18 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             [isArchived]="isArchived()"
             [canViewDashboard]="canViewDashboard()"
             [canViewTeacherPanel]="canViewTeacherPanel()"
+            [canViewAttemptEvidence]="canViewAttemptEvidence()"
           />
         }
 
-        <main
+        <!-- Not a <main>: MainLayoutComponent already supplies the single page <main> landmark. -->
+        <div
           class="cohort-main-body"
           id="cohort-main-content"
           tabindex="-1"
           [class.has-agent-chat]="showAgentChat()"
         >
           <div class="cohort-inner-content">
-            @if (switcherSection(); as section) {
-              <!-- Only once the courses are known, so it never jumps from text to a dropdown. -->
-              @if (!switcherCohorts.isLoading()) {
-                <div class="course-switcher-row">
-                  <app-course-switcher
-                    [courses]="switcherCourses()"
-                    [courseId]="currentCohort.id"
-                    [currentName]="switcherName()"
-                    (courseChange)="switchCourse($event, section)"
-                  />
-                </div>
-              }
-            }
             @if (isArchived()) {
               <generic-callout
                 class="cohort-banner"
@@ -224,7 +203,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
-        </main>
+        </div>
 
         @if (showAgentChat()) {
           <app-course-agent-chat [cohortId]="currentCohort.id" />
@@ -253,13 +232,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 
       display: block;
       min-height: 100vh;
-      background: var(--tpi-bg);
       color: var(--tpi-text);
-    }
-
-    .course-switcher-row {
-      display: flex;
-      margin-bottom: var(--space-3);
     }
 
     .cohort-layout-wrapper {
@@ -328,6 +301,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 0;
     }
 
+    /* A page that hides the tabs and asks for it (the challenge introduction) sits right below the
+       breadcrumb, with only the padding of the shell. Other focused pages keep their gap. */
+    :host:has([data-flush-top]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;
@@ -369,6 +348,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly tourState = inject(StudentTourState);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
@@ -395,6 +375,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** The review queue tab: the same capability the route asks for. */
+  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
   /** #204: the bank entry uses the same capability as its route. */
   readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
@@ -433,45 +415,17 @@ export class CohortLayoutPageComponent {
       .find(value => value !== undefined);
   }
   /**
-   * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
-   * course is picked with a switcher instead: the market draws its own, the others (route data
-   * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
-   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
-   * The role of the session, as the sidebar reads it: known from the start, so the course header
-   * never shows for a moment while the membership loads.
+   * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
+   * header and no tabs, and the market draws its own course switcher. Only for the student: the
+   * professor reaches the same route as a tab of the course. It reads the role of the session, as
+   * the shell rail does: known from the start, so the course header never shows for a moment while
+   * the membership loads.
    */
   readonly outsideCourse = computed(
     () =>
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
-  protected readonly switcherSection = computed(() =>
-    this.outsideCourse()
-      ? (this.sectionData('courseSwitcherSection') as string | undefined)
-      : undefined,
-  );
-  /** The active courses of the person, read only while a switcher is on screen. */
-  protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
-    () => !!this.switcherSection(),
-  );
-  private readonly regionalFormat = inject(RegionalFormatService);
-  /** The courses of the switcher, named apart when two share a subject (as the crumbs do). */
-  protected readonly switcherCourses = computed((): SwitchableCourse[] =>
-    courseSwitcherNames(
-      this.i18n,
-      this.regionalFormat,
-      (this.switcherCohorts.value()?.content ?? []).map(cohort => ({
-        courseId: cohort.id,
-        courseName: cohortDisplayName(cohort),
-        startDate: cohort.startDate,
-        endDate: cohort.endDate,
-      })),
-    ),
-  );
-  protected readonly switcherName = computed(() => {
-    const current = this.cohort();
-    return current ? cohortDisplayName(current) : '';
-  });
   /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
   readonly questionBankOpen = computed(() =>
     /^\/courses\/[^/]+\/question-bank\/?$/.test(
@@ -507,7 +461,13 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (
+      !this.permissions.can('configureCohortParameters') ||
+      this.isStudent() ||
+      !this.facade.hasWriteRole()
+    ) {
+      hidden.push('parameters');
+    }
     // The sections the shell sidebar already offers for the role (it links straight to this
     // course): the nav keeps only the tabs the sidebar has not.
     const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
@@ -609,7 +569,11 @@ export class CohortLayoutPageComponent {
 
   constructor() {
     // The panel of this page shows the lives: returning from the world must not show the old ones.
-    afterNextRender(() => this.accounting.refresh());
+    afterNextRender(() => {
+      this.accounting.refresh();
+      // Back from a challenge of the student tour: it goes on from here.
+      this.tourState.resumeIn(this.cohortId() ?? this.courseId());
+    });
     // A global section shown for one course leaves the course out of the trail: it starts at the
     // section (the routes, or the market header, name it), in place of Mis cursos.
     inject(BreadcrumbService).bindPageCrumbs(
@@ -637,14 +601,6 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
-  }
-
-  /** The same global section, of another course of the person. */
-  protected switchCourse(courseId: string, section: string): void {
-    const path = `/courses/${encodeURIComponent(courseId)}/${section}`;
-    void this.router.navigateByUrl(
-      scopeOrganizationPath(organizationPathPrefix(this.router.url), path),
-    );
   }
 
   /** Retries the failed membership check without restarting the session or auto-retrying. */

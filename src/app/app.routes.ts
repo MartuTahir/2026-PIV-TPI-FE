@@ -1,8 +1,15 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
+import {
+  organizationSessionRestoreGuard,
+  platformSessionNamespaceGuard,
+} from './core/auth/session-namespace.guard';
 import { gatesGuard } from './core/guards/gates.guard';
-import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.routes';
+import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
+} from './core/routing/authenticated-shell.routes';
 
 /**
  * Root application routes.
@@ -15,11 +22,13 @@ import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.ro
 export const routes: Routes = [
   {
     path: 'o/:slug',
+    canMatch: [organizationSessionRestoreGuard],
     loadChildren: () =>
       import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
   },
   {
     path: 'platform',
+    canMatch: [platformSessionNamespaceGuard],
     loadChildren: () =>
       import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
   },
@@ -56,6 +65,7 @@ export const routes: Routes = [
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
+  ONBOARDING_SCREEN_ROUTE,
   AUTHENTICATED_SHELL_ROUTE,
 
   // ── Fallback (no session) ──────────────────────────────────────

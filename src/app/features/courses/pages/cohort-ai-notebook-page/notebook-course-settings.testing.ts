@@ -1,0 +1,51 @@
+import type { NotebookCourseSettings } from '../../data-access/notebook-course-settings.models';
+
+const INSTITUTION = {
+  maxFileMb: 20,
+  maxFiles: 10,
+  interactionLimit: 200,
+  interactionPeriod: 'WEEKLY' as const,
+  resetDay: 1,
+  resetHour: 0,
+  resetMinute: 0,
+  notebookEnabled: true,
+  studentKeyEnabled: true,
+};
+
+/** A course that set nothing and answers with the institution key: the teacher only sees it. */
+export function settingsFixture(
+  overrides: Partial<NotebookCourseSettings> = {},
+): NotebookCourseSettings {
+  return {
+    maxFileMb: null,
+    maxFiles: null,
+    interactionLimit: null,
+    interactionPeriod: null,
+    resetDay: null,
+    resetHour: null,
+    resetMinute: null,
+    notebookEnabled: null,
+    studentKeyEnabled: null,
+    effective: INSTITUTION,
+    defaults: { ...INSTITUTION, interactionLimits: { DAILY: 40, WEEKLY: 200, MONTHLY: 800 } },
+    ceilings: {
+      maxFileMb: 24,
+      maxFiles: 50,
+      interactionLimit: 1000,
+      interactionLimits: { DAILY: 200, WEEKLY: 1000, MONTHLY: 3000 },
+    },
+    updatedAt: null,
+    updatedBy: null,
+    answersWith: 'INSTITUTION',
+    editable: false,
+    uploadLimitMb: 25,
+    ...overrides,
+  };
+}
+
+/** A course that answers with the teacher's own key: the teacher can change it. */
+export function ownKeyFixture(
+  overrides: Partial<NotebookCourseSettings> = {},
+): NotebookCourseSettings {
+  return settingsFixture({ answersWith: 'TEACHER', editable: true, ...overrides });
+}

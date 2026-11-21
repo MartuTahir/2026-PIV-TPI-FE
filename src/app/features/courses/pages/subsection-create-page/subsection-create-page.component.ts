@@ -23,9 +23,10 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -55,6 +56,7 @@ import {
   SectionFormModalComponent,
   type SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -92,12 +94,14 @@ function blockContainers(
 @Component({
   selector: 'app-subsection-create-page',
   imports: [
+    FormSkeletonComponent,
+    FormStepsSkeletonComponent,
+    StickyActionsDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericPageLoading,
     PageComponent,
     SectionFormModalComponent,
     TPipe,

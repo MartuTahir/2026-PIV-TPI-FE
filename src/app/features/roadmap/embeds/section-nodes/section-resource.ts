@@ -12,14 +12,14 @@ export interface SectionResource {
   readonly courseSectionId?: string | null;
   readonly title: string;
   readonly kind: 'FILE' | 'LINK' | 'VIDEO';
-  /** Icon of the UI kit for the kind of resource. */
-  readonly icon: 'pdf' | 'folder' | 'link' | 'video';
+  /** Icon of the UI kit for the kind of resource: the one the resource assistant uses for it. */
+  readonly icon: 'pdf' | 'folder' | 'link' | 'video' | 'book';
   /** Second line as Courses writes it: «Archivo · 240 KB», «Enlace externo». */
   readonly detail: string;
   /** Address of a link or video; null for a file, which is opened through Courses. */
   readonly url: string | null;
   /** Source format a teacher can edit in the node drawer. */
-  readonly richContentFormat?: 'html' | 'markdown';
+  readonly richContentFormat?: 'html' | 'markdown' | 'interactive';
   /** This Courses content is a GitHub repository, edited through its published file selection. */
   readonly repository?: boolean;
   /**

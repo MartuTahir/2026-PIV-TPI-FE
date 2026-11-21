@@ -219,6 +219,9 @@
                   @if (balanceLabel(movement); as balance) {
                     <span class="balance">{{ balance }}</span>
                   }
+                  @if (unchanged(movement)) {
+                    <span class="unchanged">{{ 'accounting.movements.unchanged' | t }}</span>
+                  }
                 </p>
                 <button
                   genericButton
@@ -356,7 +359,7 @@
           }
         </ul>
       }
-      @if (filtered().length > pageSizes[0]) {
+      @if (filtered().length > pageSizeOptions[0]) {
         <generic-pagination
           appAnnouncePagination
           class="pager"
@@ -370,10 +373,11 @@
           [pageLabel]="'accounting.movements.pagination.page' | t"
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizes"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="filtered().length"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
+          (pageChange)="goToPage($event)"
+          (pageSizeChange)="setPageSize($event)"
         />
       }
     }

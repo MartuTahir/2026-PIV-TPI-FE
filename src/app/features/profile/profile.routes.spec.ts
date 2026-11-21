@@ -108,7 +108,14 @@ describe('PROFILE_ROUTES · personal Git credentials', () => {
     const root = PROFILE_ROUTES.find(route => route.path === '');
     const paths = root?.children?.map(route => route.path) ?? [];
 
-    expect(paths).toEqual(['', 'sessions', 'ai-keys', 'git-credentials']);
+    expect(paths).toEqual([
+      '',
+      'sessions',
+      'ai-keys',
+      'assistant-key',
+      'agent-access',
+      'git-credentials',
+    ]);
     expect(root?.children?.find(route => route.path === 'ai-keys')?.canMatch).toHaveLength(1);
   });
 });
@@ -131,5 +138,26 @@ describe('PROFILE_ROUTES · personal AI keys', () => {
     await harness.navigateByUrl('/o/tup/profile/ai-keys');
 
     expect(activatedComponent(router)).toBe(Blank);
+  });
+});
+
+describe('PROFILE_ROUTES · own assistant key', () => {
+  it('opens /profile/assistant-key to a student', async () => {
+    const router = setup('STUDENT', 'org-tup');
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/o/tup/profile/assistant-key');
+
+    expect(activatedComponent(router)).toBe(Blank);
+  });
+
+  it('shows the 404 to a professor, who has the personal keys instead', async () => {
+    const router = setup('PROFESSOR', 'org-tup', 'ready');
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/o/tup/profile/assistant-key');
+
+    expect(router.url).toBe('/o/tup/profile/assistant-key');
+    expect(activatedComponent(router)).toBe(NotFound);
   });
 });

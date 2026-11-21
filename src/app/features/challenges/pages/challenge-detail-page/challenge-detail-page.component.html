@@ -169,6 +169,11 @@
           <generic-title [level]="2" id="challenge-publish-title" tabindex="-1">
             {{ 'challengeForm.publishTab' | t }}
           </generic-title>
+          @if (validatingBaseline()) {
+            <generic-callout tone="info" data-testid="detail-baseline-wait">
+              {{ 'teacherCatalog.publication.validating' | t }}
+            </generic-callout>
+          }
           @if (publishError()) {
             <generic-callout
               tone="danger"

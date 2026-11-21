@@ -23,12 +23,10 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
 import { AttendanceStatusChipComponent } from '../attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /**
  * What one student got in every class of the course, for the professor who reads their progress:
@@ -81,26 +79,22 @@ export class StudentStaffAttendanceComponent {
     });
   });
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '20%' },
+      { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date'), width: '45%' },
       {
         key: 'method',
         header: this.i18n.t('courses.attendance.mine.columns.method'),
         width: '12%',
       },
       {
-        key: 'status',
-        header: this.i18n.t('courses.attendance.mine.columns.status'),
-        width: '33%',
-      },
-      {
         key: 'observation',
         header: this.i18n.t('courses.attendance.mine.columns.observation'),
-        width: '35%',
+        width: '43%',
       },
     ];
   });
@@ -125,8 +119,8 @@ export class StudentStaffAttendanceComponent {
   readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
 
   protected markOf(id: unknown): AttendanceClassMark | undefined {

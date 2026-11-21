@@ -52,6 +52,8 @@ interface PanelApi {
   allSelected(): boolean;
   selectedCount(): number;
   amountError(): string;
+  descriptionError(): string;
+  missingKeys(): string[];
   studentsError(): string;
 }
 
@@ -143,6 +145,72 @@ describe('CoinAdjustmentPanelComponent', () => {
     fill();
     panel.submit();
     expect(drafts[0].recipients).toEqual({ target: 'SINGLE', studentIds: ['u2'] });
+  });
+
+  it('shows only the locked student, without a search or checkboxes, and sends to them', async () => {
+    await render(POLICY, ['u2']);
+    fixture.componentRef.setInput('students', [STUDENTS[1]]);
+    fixture.componentRef.setInput('locked', true);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-search-field')).toBeNull();
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+    expect(host().querySelector('.locked-student')?.textContent).toContain('Gómez, Luis');
+    expect(host().textContent).not.toContain('Pérez, Ana');
+    fill();
+    panel.submit();
+    expect(drafts[0].recipients).toEqual({ target: 'SINGLE', studentIds: ['u2'] });
+  });
+
+  it('never sends to a locked student with no active account, and says why', async () => {
+    await render(POLICY, ['u9']);
+    fixture.componentRef.setInput('students', []);
+    fixture.componentRef.setInput('locked', true);
+    fixture.detectChanges();
+    fill();
+    fixture.detectChanges();
+    expect(host().textContent).toContain('accounting.coinAdjustment.students.lockedEmpty');
+    expect(host().textContent).not.toContain('accounting.coinAdjustment.missing.students');
+    expect(panel.selectedCount()).toBe(0);
+    expect(panel.canSubmit()).toBe(false);
+    panel.submit();
+    expect(drafts).toEqual([]);
+  });
+
+  it('does not send while the list of the course is still loading', async () => {
+    await render(POLICY, ['u2']);
+    fixture.componentRef.setInput('rosterLoading', true);
+    fill();
+    fixture.detectChanges();
+    expect(panel.canSubmit()).toBe(false);
+    fixture.componentRef.setInput('rosterLoading', false);
+    fixture.detectChanges();
+    expect(panel.canSubmit()).toBe(true);
+  });
+
+  it('lists everything still missing right above the send button', async () => {
+    await render();
+    const missing = (): string[] =>
+      Array.from(host().querySelectorAll('.missing-list li')).map(
+        li => li.textContent?.trim() ?? '',
+      );
+    expect(missing()).toEqual([
+      'accounting.coinAdjustment.missing.concept',
+      'accounting.coinAdjustment.missing.amount',
+      'accounting.coinAdjustment.missing.students',
+    ]);
+    expect(host().querySelector('.missing + .actions')).not.toBeNull();
+    // The send button points at the list, so a screen reader hears why it is off.
+    expect(host().querySelector('.missing')?.id).toBe('coin-adjustment-missing');
+    expect(
+      host().querySelector('.actions [aria-describedby="coin-adjustment-missing"]'),
+    ).not.toBeNull();
+
+    fill();
+    panel.toggle('u1', true);
+    fixture.detectChanges();
+    expect(missing()).toEqual([]);
+    expect(host().querySelector('.missing')).toBeNull();
+    expect(panel.canSubmit()).toBe(true);
   });
 
   it('keeps the preselected student while the list of the course loads', async () => {
@@ -263,17 +331,17 @@ describe('CoinAdjustmentPanelComponent', () => {
     fixture.componentInstance.mode.set('debit');
     fixture.detectChanges();
     const text = (): string => host().querySelector('.result')?.textContent ?? '';
-    expect(text()).toContain('accounting.coinAdjustment.skipped.title');
+    expect(text()).toContain('accounting.coinAdjustment.skipped.titleOne');
     expect(host().querySelector('.skipped-toggle')).not.toBeNull();
 
     fixture.componentInstance.mode.set('credit');
     fixture.detectChanges();
-    expect(text()).not.toContain('accounting.coinAdjustment.skipped.title');
+    expect(text()).not.toContain('accounting.coinAdjustment.skipped.titleOne');
     expect(host().querySelector('.skipped-toggle')).toBeNull();
 
     fixture.componentInstance.mode.set('debit');
     fixture.detectChanges();
-    expect(text()).toContain('accounting.coinAdjustment.skipped.title');
+    expect(text()).toContain('accounting.coinAdjustment.skipped.titleOne');
   });
 
   it('never says "nobody could get it": the list of who and why says it', async () => {
@@ -285,56 +353,76 @@ describe('CoinAdjustmentPanelComponent', () => {
     fixture.detectChanges();
     const text = host().querySelector('.result')?.textContent ?? '';
     expect(text).not.toContain('accounting.coinAdjustment.errors.noEligible');
-    expect(text).toContain('accounting.coinAdjustment.skipped.title');
+    expect(text).toContain('accounting.coinAdjustment.skipped.titleOne');
   });
 
-  it('does not take a key that goes over the cap of the policy', async () => {
+  it('keeps invalid amounts in the input and shows an inline error instead of reverting (R3)', async () => {
     await render();
-    const input = host().querySelector<HTMLInputElement>('generic-input input[type="number"]')!;
+    const input = host().querySelector<HTMLInputElement>(
+      'generic-input input[inputmode="numeric"]',
+    )!;
     const type = (value: string): void => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
-    type('99');
-    expect(panel.amountText()).toBe('99');
     type('999');
-    expect(panel.amountText()).toBe('99');
-    expect(input.value).toBe('99');
-    type('100');
-    expect(panel.amountText()).toBe('100');
-  });
+    expect(panel.amountText()).toBe('999');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.tooLarge');
+    expect(panel.canSubmit()).toBe(false);
 
-  it('types the amount in a number field', async () => {
-    await render();
-    const amount = [...host().querySelectorAll('generic-input input')].find(
-      input => input.getAttribute('type') === 'number',
-    );
-    expect(amount).toBeTruthy();
-  });
+    type('-5');
+    expect(panel.amountText()).toBe('-5');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.positive');
 
-  it('takes only whole coins over 0 while typing', async () => {
-    await render();
-    const input = host().querySelector<HTMLInputElement>('generic-input input[type="number"]')!;
-    const type = (value: string): void => {
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    };
-    const key = (value: string): boolean => {
-      const event = new KeyboardEvent('keydown', { key: value, cancelable: true, bubbles: true });
-      input.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
-    expect(['.', ',', '-', 'e'].map(key)).toEqual([true, true, true, true]);
-    expect(key('5')).toBe(false);
+    type('1.5');
+    expect(panel.amountText()).toBe('1.5');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.format');
 
     type('0');
-    expect(panel.amountText()).toBe('');
-    type('5');
-    expect(panel.amountText()).toBe('5');
-    type('5.5');
-    expect(panel.amountText()).toBe('5');
-    expect(input.value).toBe('5');
+    expect(panel.amountText()).toBe('0');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.positive');
+
+    type('100');
+    expect(panel.amountText()).toBe('100');
+    expect(panel.amountError()).toBe('');
+  });
+
+  it('blocks submit and shows an error when the description exceeds 100 characters (R1)', async () => {
+    await render();
+    panel.toggle('u1', true);
+    fill('10', 'OTHER');
+    panel.description.set('a'.repeat(101));
+    fixture.detectChanges();
+
+    expect(panel.descriptionError()).toBe('accounting.coinAdjustment.reason.descriptionTooLong');
+    expect(panel.missingKeys()).toContain('accounting.coinAdjustment.missing.descriptionTooLong');
+    expect(panel.canSubmit()).toBe(false);
+
+    panel.submit();
+    expect(drafts).toEqual([]);
+
+    panel.description.set('a'.repeat(100));
+    fixture.detectChanges();
+    expect(panel.descriptionError()).toBe('');
+    expect(panel.canSubmit()).toBe(true);
+  });
+
+  it('uses singular summary and skipped titles for one student (R2)', async () => {
+    await render();
+    panel.toggle('u1', true);
+    fixture.detectChanges();
+    expect(host().querySelector('.summary')?.textContent).toContain(
+      'accounting.coinAdjustment.summary.selectedOne',
+    );
+
+    panel.toggle('u2', true);
+    fixture.detectChanges();
+    expect(host().querySelector('.summary')?.textContent).toContain(
+      'accounting.coinAdjustment.summary.selected',
+    );
+    expect(host().querySelector('.summary')?.textContent).not.toContain(
+      'accounting.coinAdjustment.summary.selectedOne',
+    );
   });
 });

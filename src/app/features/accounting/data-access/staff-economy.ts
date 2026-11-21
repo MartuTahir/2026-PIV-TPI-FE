@@ -7,6 +7,7 @@ import {
   type BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import {
+  CASINO_SESSION_KEY,
   COIN_KIND_KEYS,
   LIFE_KIND_KEYS,
   UNKNOWN_KIND_KEYS,
@@ -173,8 +174,8 @@ export interface FilteredMovement {
 
 /**
  * The transactions a filter shows. A filter of orders keeps those of its origin; the one of items
- * keeps those that moved an item and shows only the item, not the coins it cost: the row says
- * where it came from. The others show every transaction whole.
+ * keeps those that moved an item. Every filter shows each transaction whole, the item and the
+ * coins it cost, so a row never hides part of what moved.
  */
 export function applyFilter(
   transactions: readonly StaffMovement[],
@@ -185,8 +186,7 @@ export function applyFilter(
   return transactions.flatMap(movement => {
     const parts = staffMovementParts(movement);
     if (filter === 'items') {
-      const items = parts.filter(part => part.resource === 'items');
-      return items.length ? [{ movement, amounts: items }] : [];
+      return parts.some(part => part.resource === 'items') ? [{ movement, amounts: parts }] : [];
     }
     const mapChest = filter === 'chest' && movement.movementType === 'CHEST_REWARD_CREDIT';
     if (origin && !mapChest && staffOrigin(movement, chestOrders) !== origin) return [];
@@ -217,6 +217,7 @@ const CHIPS = {
   item: { label: 'item', tone: 'secondary' },
   coins: { label: 'coins', tone: 'gold' },
   manual: { label: 'manual', tone: 'primary' },
+  casino: { label: 'casino', tone: 'secondary' },
 } as const satisfies Record<string, MovementChip>;
 
 const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
@@ -233,7 +234,20 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   COINS_REVERSAL: CHIPS.reversal,
   MANUAL_GRANT_CREDIT: CHIPS.manual,
   MANUAL_GRANT_DEBIT: CHIPS.manual,
+  CASINO_BUY_IN_DEBIT: CHIPS.casino,
+  CASINO_PAYOUT_CREDIT: CHIPS.casino,
 };
+
+/**
+ * A game room session joined into one row (its buy-in and its payout share the order): named as
+ * the session, since the row shows both the coins that went in and the ones that came back.
+ */
+function withCasinoSessionTitle(movement: StaffMovement): StaffMovement {
+  const types = new Set(staffMovementParts(movement).map(part => part.movementType));
+  return types.has('CASINO_BUY_IN_DEBIT') && types.has('CASINO_PAYOUT_CREDIT')
+    ? { ...movement, titleKey: CASINO_SESSION_KEY }
+    : movement;
+}
 
 /** Movements of a challenge: their `sourceReferenceId` can be a Motor attempt. */
 const CHALLENGE_TYPES: ReadonlySet<string> = new Set([
@@ -340,7 +354,7 @@ export function joinStaffTransactions(movements: readonly StaffMovement[]): Staf
     if (!legs.length) return head;
     // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
     const [first, ...rest] = joinStaffLegs([head, ...legs]);
-    return rest.length ? { ...first, legs: rest } : first;
+    return withCasinoSessionTitle(rest.length ? { ...first, legs: rest } : first);
   });
 }
 
@@ -495,16 +509,42 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
   };
 }
 
-/** Most students the endpoint takes in one query. */
-export const MAX_STUDENT_IDS = 100;
+/**
+ * The roster with the legajo of each account. Users holds the legajo of the account, the one the
+ * student and the teacher panel know; Cursos only has the one of the enrollment, which most
+ * enrollments lack, so it is the fallback while Users answers or when Users has none.
+ */
+export function withAccountLegajos(
+  roster: readonly StaffStudent[],
+  legajos: ReadonlyMap<string, string>,
+): StaffStudent[] {
+  if (!legajos.size) return [...roster];
+  return roster.map(student => {
+    const legajo = legajos.get(student.userId);
+    return legajo ? { ...student, studentNumber: legajo } : student;
+  });
+}
 
 /**
- * Students whose name contains `term`, ignoring case and accents. Not by legajo: Cursos leaves it
- * empty and Users does not show it to a professor; searching by it needs Accounting to read it.
+ * Most students one query asks for, in the movements and in the balances of a cohort. Both
+ * endpoints take 100 (`CourseMovementsQuery.MAX_STUDENTS` and the size of a page of balances),
+ * but each id travels as a repeated `student_id` in the URL, and the gateway keeps Netty's default
+ * initial line of 4 KB: 100 ids take about 4,800 characters, 75 about 3,600, which leaves room
+ * for the path and the other parameters.
+ */
+export const MAX_STUDENT_IDS = 75;
+
+/**
+ * Students whose name or legajo contains `term`, ignoring case and accents. A student without a
+ * legajo is found by name only.
  */
 export function matchingStudents(roster: readonly StaffStudent[], term: string): StaffStudent[] {
   const needle = normalize(term);
-  return roster.filter(student => normalize(student.name ?? '').includes(needle));
+  return roster.filter(
+    student =>
+      normalize(student.name ?? '').includes(needle) ||
+      normalize(student.studentNumber ?? '').includes(needle),
+  );
 }
 
 /** Ids to ask for, up to what the endpoint takes. `undefined` for an empty term: no filter. */

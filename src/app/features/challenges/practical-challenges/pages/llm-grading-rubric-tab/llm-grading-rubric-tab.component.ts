@@ -205,6 +205,7 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                       />
                       <generic-input
                         type="number"
+                        [stepper]="false"
                         inputmode="decimal"
                         [label]="'llmGradingRubric.criteria.weight' | t"
                         [hint]="'llmGradingRubric.criteria.weightHint' | t"

@@ -1,73 +1,71 @@
 <div class="streak-editor">
-  <!-- How saving works goes in a help, so the fields come first. -->
-  <p class="help-row">
-    {{ 'courses.help.streakChanges.title' | t }}
-    <app-help-hint [topic]="help.streakChanges" />
-  </p>
+  <div class="editor-notes">
+    <!-- How saving works goes in a help, so the fields come first. -->
+    <p class="help-row">
+      {{ 'courses.help.streakChanges.title' | t }}
+      <app-help-hint [topic]="help.streakChanges" />
+    </p>
 
-  <!-- About 400 zones: a searchable list instead of typing an IANA id. The kit field frame gives
-       it the label above and the hint or error below, like the inputs. -->
-  <div class="tpi-field">
-    <span class="tpi-req">{{ 'courses.streaks.fields.timezone' | t }}</span>
-    <generic-combobox
-      searchable
-      label=""
-      [ariaLabel]="'courses.streaks.fields.timezone' | t"
-      [searchPlaceholder]="'courses.streaks.settings.timezoneSearch' | t"
-      [emptyLabel]="'courses.streaks.settings.timezoneEmpty' | t"
-      [options]="timezoneOptions()"
-      [value]="draft().timezone"
-      [disabled]="locked()"
-      (valueChange)="updateTimezone($event)"
-    />
-    <div class="tpi-messages" aria-live="polite">
-      @if (fieldError('timezone'); as error) {
-        <span class="tpi-err">{{ error | t }}</span>
-      } @else {
-        <span class="tpi-hint">{{ 'courses.streaks.settings.timezoneHint' | t }}</span>
-      }
+    <!-- The zone is the one of the platform: shown so the teacher knows when a day ends, not chosen. -->
+    <div class="timezone">
+      <p class="timezone-value">
+        <span class="timezone-name">{{ 'courses.streaks.fields.timezone' | t }}:</span>
+        {{ timezone }}
+      </p>
+      <app-help-hint [topic]="help.streakTimezone" />
     </div>
   </div>
 
   @for (group of groups; track group) {
     <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
-      <div class="group-heading">
+      <div class="group-heading" [class.group-disabled]="!draft().groups[group].enabled">
         <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
         <app-help-hint [topic]="groupHelp[group]" />
       </div>
-      <generic-switch
-        [label]="
-          'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
-        "
-        [checked]="draft().groups[group].enabled"
-        [disabled]="locked()"
-        (checkedChange)="updateEnabled(group, $event)"
-      />
-      @if (group === 'dailyStreak') {
-        <generic-select
-          [label]="'courses.streaks.fields.dayRule' | t"
-          [options]="
-            ruleOptions(
-              'courses.streaks.rules.ANY_PASSED' | t,
-              'courses.streaks.rules.DAILY_GOAL' | t
-            )
-          "
-          [value]="draft().dayRule"
-          [disabled]="locked()"
-          [error]="fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''"
-          (valueChange)="updateRule($event)"
-        />
-      }
+      <!-- The switch shares the row of the fields it turns on, level with their controls; only the
+           fields fade while the group is off, so the switch stays easy to find. -->
       <div class="number-fields">
+        <div class="switch-cell">
+          <generic-switch
+            [label]="
+              'courses.streaks.settings.enable'
+                | t: { name: ('courses.streaks.groups.' + group | t) }
+            "
+            [checked]="draft().groups[group].enabled"
+            [disabled]="locked()"
+            (checkedChange)="updateEnabled(group, $event)"
+          />
+        </div>
+        @if (group === 'dailyStreak') {
+          <generic-select
+            [class.group-disabled]="!draft().groups[group].enabled"
+            [label]="'courses.streaks.fields.dayRule' | t"
+            [options]="
+              ruleOptions(
+                'courses.streaks.rules.ANY_PASSED' | t,
+                'courses.streaks.rules.DAILY_GOAL' | t
+              )
+            "
+            [value]="draft().dayRule"
+            [disabled]="locked() || !draft().groups[group].enabled"
+            [error]="
+              fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''
+            "
+            (valueChange)="updateRule($event)"
+          />
+        }
         @for (field of fields[group]; track field) {
           <generic-input
+            [class.group-disabled]="!draft().groups[group].enabled"
             type="number"
+            [stepper]="false"
             [label]="'courses.streaks.fields.' + field | t"
             [value]="draft().groups[group].values[field] ?? ''"
             [min]="minimum(field)"
+            [max]="maximum(field)"
             [step]="1"
             [required]="true"
-            [disabled]="locked()"
+            [disabled]="locked() || !draft().groups[group].enabled"
             [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
             (valueChange)="updateNumber(group, field, $event)"
           />

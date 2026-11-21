@@ -141,6 +141,13 @@ export function auctionLotSummary(
     parts.push(...scopeParts(i18n, config));
     return parts.join(' · ');
   }
+  if (lot?.itemType === 'AI_CREDITS') {
+    return config.creditsQuantity == null
+      ? ''
+      : i18n.t('marketplace.professor.auctions.lot.aiCredits', {
+          n: number.format(config.creditsQuantity),
+        });
+  }
   if (lot?.itemType === 'LIFE') {
     if (config.livesGranted != null) {
       parts.push(
@@ -255,6 +262,8 @@ export interface AuctionCardView {
   readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
+  /** Whether a student who withdraws may bid again; blind auctions only, empty otherwise. */
+  readonly rebidText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
   readonly durationMinutes?: number | null;
@@ -279,11 +288,15 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
   return typeLabel || i18n.t('marketplace.professor.auctions.lot.unnamed');
 }
 
-/** Builds the card of one auction; the actions follow its state. */
+/**
+ * Builds the card of one auction; the actions follow its state.
+ * @param now the present, to tell an auction the staff closed before its planned end
+ */
 export function toAuctionCardView(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'dateTime'>,
   auction: AuctionListItem | AuctionDetail,
+  now = Date.now(),
 ): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
@@ -320,9 +333,13 @@ export function toAuctionCardView(
         ? t('notScheduled')
         : group === 'CANCELLED'
           ? t('cancelled')
-          : auction.endsAt
-            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) })
-            : '';
+          : !auction.endsAt
+            ? ''
+            : // `endsAt` stays the planned end when the staff closes early, and tpi-market does not
+              // send the real closing moment: an end still ahead means it closed before its time.
+              (parseMarketDateTime(auction.endsAt)?.getTime() ?? 0) > now
+              ? t('closedEarly')
+              : t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) });
   return {
     id: auction.id,
     name: auctionLotName(i18n, auction.lot),
@@ -352,6 +369,9 @@ export function toAuctionCardView(
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
+    rebidText: blind
+      ? t(auction.allowRebidAfterWithdrawal === true ? 'rebid.allowed' : 'rebid.final')
+      : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
     durationMinutes: auction.durationMinutes,
     timeText,

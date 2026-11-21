@@ -23,3 +23,18 @@
   display: flex;
   flex-direction: column;
 }
+
+/* «Agregar preguntas» panel (Figma 2.11a): a plain label, starred, without the colored square. */
+:host-context(.add-write) .legend-icon {
+  display: none;
+}
+
+:host-context(.add-write) .legend-text {
+  flex-direction: row;
+}
+
+:host-context(.add-write) .legend-text::after {
+  margin-inline-start: 0.25em;
+  color: var(--tpi-danger);
+  content: '*';
+}

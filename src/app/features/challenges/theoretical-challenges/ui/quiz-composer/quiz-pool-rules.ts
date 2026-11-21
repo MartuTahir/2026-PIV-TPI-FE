@@ -54,7 +54,7 @@ export function poolShareCents(fullScore: number, count: number): number {
 export function poolPointsFit(count: number, fullScore: number, scale: GradeScale): boolean {
   return (
     count >= 1 &&
-    isWithinSumTolerance(poolShareCents(fullScore, count) * count, fullScore, count, scale)
+    isWithinSumTolerance(poolShareCents(fullScore, count) * count, fullScore, count, scale, true)
   );
 }
 

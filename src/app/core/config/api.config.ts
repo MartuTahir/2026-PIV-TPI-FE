@@ -38,6 +38,9 @@ export const API = {
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
   trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  // Professor's personal access tokens for AI agents (MCP): create, list, revoke.
+  agentTokens: `${API_BASE}/api/users/auth/agent-tokens`,
+  agentToken: (id: string) => `${API_BASE}/api/users/auth/agent-tokens/${id}`,
   trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
@@ -265,13 +268,24 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
+  // Casino of one course (tpi-market): student routes under it, staff routes under `/manage`.
+  marketCasino: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/casino`,
   // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  accountingCourseEconomySummary: (courseId: string) =>
+    `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help center: the manual of the person's audience, read-only (`llm-service /api/llm/v1/help/features`).
+  helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
+  helpFeature: (number: string) =>
+    `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
+  helpStepImage: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/step-images/${encodeURIComponent(id)}/content`,
   // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
   helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
   helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,

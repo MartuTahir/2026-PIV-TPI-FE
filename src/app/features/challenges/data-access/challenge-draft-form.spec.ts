@@ -15,6 +15,7 @@ import { TechnologyOption } from '../practical-challenges/data-access/technology
 import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
 import { FORM_PRACTICAL_TYPES } from '../practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { createChallengeDraftForm } from './challenge-draft-form';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
@@ -99,6 +100,42 @@ describe('createChallengeDraftForm with the real selection store', () => {
   afterEach(() => {
     http.match(() => true);
     http.verify();
+  });
+
+  describe('the IDE tutorial mark', () => {
+    const request = (): ReturnType<typeof form.createRequest> => form.createRequest(false);
+
+    it('is off by default and a normal request carries no mark', () => {
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+    });
+
+    it('goes into the Motor request for a practical workspace challenge', () => {
+      form.ideTutorialChosen.set(true);
+      expect(form.offersIdeTutorial()).toBe(true);
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped, not just hidden, when the type becomes theoretical', () => {
+      form.ideTutorialChosen.set(true);
+      form.type.set('THEORETICAL');
+
+      expect(form.offersIdeTutorial()).toBe(false);
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+      // and it comes back with the choice if the author goes back to practical
+      form.type.set('PRACTICAL');
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped for an inline modality, which opens no IDE', () => {
+      form.ideTutorialChosen.set(true);
+      for (const inline of ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']) {
+        form.practicalType.set(inline);
+        expect(form.offersIdeTutorial()).toBe(false);
+        expect(Object.keys(request())).not.toContain('ideTutorial');
+      }
+    });
   });
 
   it('never changes a chosen modality when technologies are ticked in any order', () => {
@@ -427,8 +464,9 @@ describe('createChallengeDraftForm with the real selection store', () => {
     });
 
     it('offers only the technologies the chosen modality takes, as the catalogue publishes it', () => {
+      // SQL alone is a choice the author can make from any modality while nothing is ticked.
       choose('REFACTORING');
-      expect(offeredIds()).toEqual(['java']);
+      expect(offeredIds()).toEqual(['java', 'sql-query']);
 
       choose('SQL_QUERY');
       expect(offeredIds()).toEqual(['sql-query']);
@@ -437,14 +475,16 @@ describe('createChallengeDraftForm with the real selection store', () => {
       expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
 
       choose(ALGORITHMS);
-      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript']);
+      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
     });
 
     it('treats SQL as the technology of the query and of the inline modalities, not of the rest', () => {
-      for (const type of [ALGORITHMS, 'BUG_FIXING', 'REFACTORING']) {
-        choose(type);
-        expect(offeredIds()).not.toContain('sql-query');
-      }
+      // A project modality offers SQL only alone (or as the H2 of Java): once another language is
+      // ticked, it goes away.
+      choose(ALGORITHMS);
+      tick('csharp');
+      expect(offeredIds()).not.toContain('sql-query');
+      untick('csharp');
       for (const type of ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION']) {
         choose(type);
         expect(offeredIds()).toContain('sql-query');
@@ -479,10 +519,10 @@ describe('createChallengeDraftForm with the real selection store', () => {
         fakeLanguageCatalog().options.set(withAngular());
 
         choose(ALGORITHMS);
-        expect(offeredIds()).toEqual(['java', 'angular']);
+        expect(offeredIds()).toEqual(['java', 'angular', 'sql-query']);
 
         choose('BUG_FIXING');
-        expect(offeredIds()).toEqual(['java']);
+        expect(offeredIds()).toEqual(['java', 'sql-query']);
 
         choose('SQL_QUERY');
         expect(offeredIds()).toEqual(['sql-query']);
@@ -520,9 +560,11 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
     it('brings the H2 database in only next to Java, where the SQL entry stands for it', () => {
       choose(ALGORITHMS);
+      tick('csharp');
       expect(offeredIds()).not.toContain('sql-query');
       expect(offeredIds()).not.toContain('h2');
 
+      untick('csharp');
       tick('java');
 
       expect(offeredIds()).toContain('sql-query');
@@ -572,7 +614,7 @@ describe('createChallengeDraftForm with the real selection store', () => {
   });
 });
 
-describe('createChallengeDraftForm exam AI ceiling', () => {
+describe('createChallengeDraftForm tutor type', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
@@ -592,23 +634,90 @@ describe('createChallengeDraftForm exam AI ceiling', () => {
   const build = (): ReturnType<typeof createChallengeDraftForm> =>
     TestBed.runInInjectionContext(() => createChallengeDraftForm());
 
-  it('starts without a ceiling and sends the one the docent chose with the AI on', () => {
+  it('sends the tutor type the engine applies when the AI is on and none was chosen', () => {
     const form = build();
-    expect(form.settings().assessmentAiCeiling).toBeUndefined();
-
-    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'ASSISTED' }));
+    expect(form.settings().tutorMode).toBeUndefined();
 
     const sent = form.settingsToSend(true);
     expect(sent.llmAllowed).toBe(true);
-    expect(sent.assessmentAiCeiling).toBe('ASSISTED');
+    expect(sent.tutorMode).toBe('SOCRATIC_TUTOR');
   });
 
-  it('sends a null ceiling when the challenge does not allow the AI', () => {
+  it('sends the tutor type the docent chose with the AI on', () => {
     const form = build();
-    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'AGENT' }));
+
+    form.settings.update(current => ({ ...current, tutorMode: 'ASSISTED' }));
+
+    const sent = form.settingsToSend(true);
+    expect(sent.llmAllowed).toBe(true);
+    expect(sent.tutorMode).toBe('ASSISTED');
+  });
+
+  it('sends a null tutor type when the challenge does not allow the AI', () => {
+    const form = build();
+    form.settings.update(current => ({ ...current, tutorMode: 'AGENT' }));
 
     const sent = form.settingsToSend(false);
     expect(sent.llmAllowed).toBe(false);
-    expect(sent.assessmentAiCeiling).toBeNull();
+    expect(sent.tutorMode).toBeNull();
+  });
+  describe('a challenge saved with the retired "no AI" ceiling', () => {
+    it('loads with the AI off and no tutor type: the retired ceiling meant no AI', () => {
+      const form = build();
+
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      expect(form.settings().llmAllowed).toBe(false);
+      expect(form.settings().tutorMode).toBeNull();
+    });
+
+    it('is saved that way: AI off and a null tutor type, which clears the stored one', () => {
+      const form = build();
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      const sent = form.settingsToSend(form.settings().llmAllowed);
+
+      expect(sent.llmAllowed).toBe(false);
+      expect(sent.tutorMode).toBeNull();
+    });
+  });
+
+  it('loads a payload from before tutor_mode with its tutor from the deprecated ceiling', () => {
+    const form = build();
+
+    form.loadSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      llmAllowed: true,
+      assessmentAiCeiling: 'ASSISTED',
+    });
+
+    expect(form.settings().tutorMode).toBe('ASSISTED');
+    expect('assessmentAiCeiling' in form.settings()).toBe(false);
+    expect(form.settingsToSend(true).tutorMode).toBe('ASSISTED');
+  });
+
+  it('loads any other saved challenge as it is, filling what the version lacks', () => {
+    const form = build();
+
+    form.loadSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      llmAllowed: true,
+      tutorMode: 'AGENT',
+      maxScore: 10,
+    });
+    expect(form.settings().llmAllowed).toBe(true);
+    expect(form.settings().tutorMode).toBe('AGENT');
+    expect(form.settings().maxScore).toBe(10);
+
+    form.loadSettings(undefined);
+    expect(form.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
   });
 });

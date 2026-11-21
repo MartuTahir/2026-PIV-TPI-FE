@@ -23,6 +23,7 @@ import {
   auctionStatusGroup,
   compareAuctionsBySchedule,
 } from '../../data-access/auction-manage-view';
+import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { searchable } from '../../data-access/catalog-search';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
@@ -387,15 +388,97 @@ describe('AuctionsManagePageComponent', () => {
     expect(cardOf('Escudo de laboratorio').textContent).toContain('Oferta ganadora');
   });
 
+  describe('background refresh', () => {
+    /** The open auction with a higher best bid, as another student's bid leaves it. */
+    const outbid = (): WireAuction[] =>
+      ALL.map(auction => (auction.id === OPEN[0].id ? { ...auction, best_bid: 345 } : auction));
+    const pendingReads = (): number =>
+      http.match(r => r.url === `${BASE}/manage`).filter(r => !r.cancelled).length;
+
+    it('reads the list and its totals again on every tick and shows what changed', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        expect(cardOf('Escudo del final').textContent).not.toContain('345');
+
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        await answer(outbid());
+
+        expect(cardOf('Escudo del final').textContent).toContain('345');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves a filtered result unmarked and highlights the following poll on the same auction', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        const figure = (): Element | null =>
+          cardOf('Escudo del final').querySelector('.figure[data-flash]');
+        const poll = (): void => {
+          vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+          TestBed.tick();
+        };
+        poll();
+        await answer();
+        fixture.componentInstance.reloadAll();
+        TestBed.tick();
+        await answer(outbid());
+        expect(figure()).toBeNull();
+        poll();
+        const previousQuery = http.expectOne(
+          request => request.url === BASE + '/manage' && request.params.has('sort'),
+        );
+        fixture.componentInstance.modeFilter.set('VISIBLE');
+        TestBed.tick();
+        expect(previousQuery.cancelled).toBe(true);
+        await answer();
+        expect(figure()).toBeNull();
+        poll();
+        await answer(outbid());
+        expect(figure()).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('skips a tick while a dialog about one auction is open', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await render();
+        await answer();
+        const page = fixture.componentInstance;
+        page.target.set(page.pageItems()[0]);
+
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        expect(pendingReads()).toBe(0);
+
+        page.target.set(null);
+        vi.advanceTimersByTime(AUCTION_LIST_POLL_MS);
+        TestBed.tick();
+        expect(pendingReads()).toBeGreaterThan(0);
+        serve();
+        await rendered();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('asks the server for one page of the list, never the whole of it', async () => {
     await render();
     const list = http
       .match(r => r.url === `${BASE}/manage`)
-      .find(r => r.request.params.get('size') === '8');
+      .find(r => r.request.params.get('size') === '12');
     expect(list?.request.params.get('page')).toBe('0');
     expect(list?.request.params.get('sort')).toBe('schedule');
     expect(list?.request.params.has('status')).toBe(false);
-    list?.flush({ content: [], page: { size: 8, number: 0, total_elements: 0, total_pages: 0 } });
+    list?.flush({ content: [], page: { size: 12, number: 0, total_elements: 0, total_pages: 0 } });
     serve();
     await rendered();
   });
@@ -437,7 +520,7 @@ describe('AuctionsManagePageComponent', () => {
   });
 
   it('pages on the server: the second page asks for page 1', async () => {
-    const many = Array.from({ length: 10 }, (_, index) => ({
+    const many = Array.from({ length: 14 }, (_, index) => ({
       ...DRAFTS.content[0],
       id: `draft-${index}`,
       lot: { ...DRAFTS.content[0].lot, name: `Borrador ${index}` },
@@ -445,7 +528,7 @@ describe('AuctionsManagePageComponent', () => {
     await render();
     serve(many);
     await rendered();
-    expect(cards().length).toBe(8);
+    expect(cards().length).toBe(12);
 
     fixture.componentInstance.requestedPage.set(1);
     await rendered();
@@ -455,7 +538,7 @@ describe('AuctionsManagePageComponent', () => {
   });
 
   it('pages by the size the professor picks, from the first page', async () => {
-    const many = Array.from({ length: 20 }, (_, index) => ({
+    const many = Array.from({ length: 30 }, (_, index) => ({
       ...DRAFTS.content[0],
       id: `draft-${index}`,
       lot: { ...DRAFTS.content[0].lot, name: `Borrador ${index}` },
@@ -467,19 +550,19 @@ describe('AuctionsManagePageComponent', () => {
     await rendered();
     serve(many);
     await rendered();
-    expect(fixture.componentInstance.pageSizeOptions()).toEqual([8, 16, 32]);
+    expect(fixture.componentInstance.pageSizeOptions()).toEqual([12, 24, 48]);
 
-    fixture.componentInstance.setPageSize(16);
+    fixture.componentInstance.setPageSize(24);
     await rendered();
     serve(many);
     await rendered();
     expect(fixture.componentInstance.requestedPage()).toBe(0);
-    expect(cards().length).toBe(16);
+    expect(cards().length).toBe(24);
   });
 
   it('shows the error state when the list fails, and retries', async () => {
     await render();
-    serve(ALL, request => request.request.params.get('size') === '8');
+    serve(ALL, request => request.request.params.get('size') === '12');
     await settle();
 
     expect(element().querySelector('app-error-state')).not.toBeNull();
@@ -843,7 +926,7 @@ describe('AuctionsManagePageComponent', () => {
     it('shows one card skeleton per auction of a page while loading', async () => {
       await render();
 
-      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(8);
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(12);
       await answer();
     });
 
@@ -851,7 +934,7 @@ describe('AuctionsManagePageComponent', () => {
       localStorage.setItem(VIEW_KEY, 'list');
       await render();
 
-      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(10);
       expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
       await answer();
     });

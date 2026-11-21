@@ -96,8 +96,10 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   (`{{ days() === 1 ? 'día' : 'días' }}`), sin input para localizarlo; el `activeLabel` solo arregla el nombre
   accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#191)` en `streak.component.ts`
   (issue del kit: <https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/191>).
-- **Flag del back**: `app.features.streak.enabled=${STREAK_ENABLED:false}` (DEC-004). Con el flag apagado la racha
-  que llega es 0 y la HUD se ve inactiva.
+- **Sin flag de racha**: el backend eliminó los feature flags en `414e148d`; `current_streak` y `max_streak` se
+  exponen siempre. La HUD del mundo muestra la racha de `daily_activity`; no existe `STREAK_ENABLED` ni una variante
+  apagada de la racha. El bloque de racha del Motor (`/engine-challenge/courses/{id}/streaks/me`) es otro sistema y
+  depende de los ajustes de racha del curso.
 - **Tests**: `ui/streak/streak.component.spec.ts` (flame, contador, i18n es/en, `role="status"` sin duplicar el nombre
   y reactividad a los inputs), `pages/hex-world-page/hex-world-page.component.spec.ts` (racha real en el HUD del
   mundo, llama apagada sin racha y oculto para el staff),
@@ -194,12 +196,14 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
 
 ### Reemplazar un material (tpi-course #300)
 
-El menú ⋮ de cada fila con material ofrece «Reemplazar archivo» (un archivo común) o «Editar enlace o
-video» (un link o un video externo). Los repositorios de GitHub se actualizan con su refresh, y las páginas
-HTML/Markdown se editan en el editor del nodo, así que no lo muestran (`replaceActionOf`). Se abre en el mismo
-panel lateral (`GenericDrawer` `lg`) que el alta de material, con la misma zona para arrastrar y soltar.
+«Editar» de cada fila con un archivo, un link, un video o un texto abre el asistente de recursos en modo
+edición (`ResourceWizardHostComponent` con `edit`, `ui/resource-wizard`): el mismo stepper que el alta, con un
+solo recurso y «Guardar cambios». Guarda solo lo que cambió: título y descripción con `PATCH
+/course-contents/{id}` (`If-Match` con la revisión leída; un 409 avisa que alguien guardó antes), el contenido
+con el reemplazo de abajo, y el nodo (nombre, disponibilidad y requisito). «Eliminar recurso» pide la
+confirmación de la lista. Los repositorios de GitHub se actualizan con su refresh y no tienen asistente.
 
-- **Mismo id**: `ContentReplaceDialogComponent` (`embeds/section-nodes/content-replace-dialog`) llama a
+- **Mismo id**: el reemplazo lo hace el asistente (`CourseContentService.replaceFile` y `replaceExternal`) y llama a
   `POST /api/course/course-contents/{id}/replace`. El material conserva su `course_content_id`, así que los
   nodos que lo leen y su lugar en el roadmap no cambian, y el back suma una versión (`material_version`).
 - **Archivo**: tres pasos con barra de avance y anuncio `role="status"`: pedir la URL firmada, `PUT` directo al

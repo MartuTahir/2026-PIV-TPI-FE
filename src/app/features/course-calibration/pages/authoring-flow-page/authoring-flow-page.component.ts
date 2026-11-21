@@ -63,6 +63,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
+  AUTHORING_POLICY_MESSAGE_KEYS,
   AuthoringErrorCode,
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
@@ -109,6 +110,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
   LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
   LLM_RUBRIC_VERSION_UNCHANGED: 'calibrationFlow.confirm.unchanged',
   LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+  ...AUTHORING_POLICY_MESSAGE_KEYS,
 };
 
 /**
@@ -194,6 +196,8 @@ export class AuthoringFlowPageComponent {
   /** The prompt saved with the base is being read: the AI request waits for it. */
   private readonly savedPromptPending = signal(false);
   private openWhenSaved = false;
+  /** The saved prompt could not be read (not the same as having none): the AI starts from a suggestion. */
+  readonly savedPromptFailed = signal(false);
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
@@ -373,12 +377,12 @@ export class AuthoringFlowPageComponent {
 
   /**
    * Reads the prompt saved with the base, so the platform AI request starts from what the teacher
-   * sent last time instead of a new suggestion. The platform cannot read it yet (pending in
-   * llm-service): the admin starts from the suggested prompt.
+   * sent last time instead of a new suggestion. The admin reads it from the institutional template
+   * (llm-service 4.59.0); a template with none starts from the suggested prompt.
    */
   private loadSavedPrompt(courseId: string, baseId: string): void {
-    if (this.scope.platform) return;
     this.savedPromptPending.set(true);
+    this.savedPromptFailed.set(false);
     // error-toast-exempt: a convenience; without it the dialog starts from the suggested prompt.
     this.api
       .detailedPrompt(courseId, baseId)
@@ -390,6 +394,7 @@ export class AuthoringFlowPageComponent {
         },
         // Unreadable is not "not read yet": nothing is known of it, so none is offered to refresh.
         error: () => {
+          this.savedPromptFailed.set(true);
           this.store.savedPrompt.set(null);
           this.savedPromptRead();
         },
@@ -520,7 +525,8 @@ export class AuthoringFlowPageComponent {
     const reachable = (step: AuthoringStep): boolean => {
       if (step === 'criteria') return true;
       if (step === 'request') return this.mode() === 'external' && !this.store.block();
-      return this.store.draftReady();
+      // The test cases wait for the levels to be fixed (see `levelsBlockCases`), except in scores mode.
+      return this.store.draftReady() && (step !== 'cases' || !this.levelsBlockCases());
     };
     return this.visibleSteps().map((step, index) => ({
       id: step,
@@ -931,6 +937,12 @@ export class AuthoringFlowPageComponent {
     () => this.store.problems().filter(problem => problem.step === 'levels').length,
   );
 
+  /**
+   * The test cases wait for the levels to be fixed. Not in the scores mode: its levels are
+   * read-only there, so the teacher could never fix them.
+   */
+  readonly levelsBlockCases = computed(() => !this.scoresMode() && this.levelProblemCount() > 0);
+
   goToProblem(problem: DraftProblem): void {
     if (problem.step === 'criteria') {
       this.store.step.set('criteria');
@@ -1039,7 +1051,10 @@ export class AuthoringFlowPageComponent {
 
   private confirmFailed(failure: unknown): void {
     const status = failureAnswer(failure)?.status;
-    if (status === undefined || status === 0 || status === 408 || status >= 500) {
+    // A policy code is a definitive answer even as a 503: it is not an uncertain result.
+    const policyCode = authoringErrorCode(failure);
+    const isPolicy = policyCode !== null && policyCode in AUTHORING_POLICY_MESSAGE_KEYS;
+    if (!isPolicy && (status === undefined || status === 0 || status === 408 || status >= 500)) {
       this.confirmUncertain.set(true);
       this.confirmError.set(this.i18n.t('calibrationFlow.confirm.uncertain'));
       return;

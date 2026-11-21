@@ -10,7 +10,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { CatalogManageService, ManageCatalogQuery } from '../../data-access/catalog-manage.service';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
@@ -40,6 +41,7 @@ describe('ChestPublishManagePageComponent', () => {
   let offersError: ReturnType<typeof signal<unknown>>;
   let reloadOffers: ReturnType<typeof vi.fn>;
   let offersLoading: ReturnType<typeof signal<boolean>>;
+  let catalogManage: { catalogPageResource: ReturnType<typeof vi.fn> };
 
   async function setup(): Promise<void> {
     chestService = {
@@ -47,15 +49,19 @@ describe('ChestPublishManagePageComponent', () => {
       publish: vi.fn(() => of({ ...MOCK_CREATED, status: 'PUBLISHED' })),
     };
 
-    offersError = signal<unknown>(null);
+    offersError = signal<unknown>(undefined);
     reloadOffers = vi.fn();
     offersLoading = signal(false);
-    const catalogManage = {
-      catalogResource: vi.fn(() => ({
-        value: signal([
-          { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD' },
-          { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE' },
-        ]),
+    const page = signal(
+      catalogPage([
+        { id: 1, name: 'Escudo', coinPrice: 50, itemType: 'SHIELD', active: true },
+        { id: 2, name: 'Vida', coinPrice: 150, itemType: 'LIFE', active: true },
+      ]),
+    );
+    catalogManage = {
+      catalogPageResource: vi.fn(() => ({
+        value: page,
+        hasValue: (): boolean => !offersError() && !offersLoading(),
         isLoading: offersLoading,
         error: offersError,
         reload: reloadOffers,
@@ -98,34 +104,46 @@ describe('ChestPublishManagePageComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const editorOf = (): ChestEditorComponent =>
+    fixture.debugElement.query(By.directive(ChestEditorComponent))
+      .componentInstance as ChestEditorComponent;
 
   it('renders the page title and the step editor', () => {
     expect(host().textContent).toContain('Crear cofre');
     expect(host().querySelector('app-chest-editor')).not.toBeNull();
   });
 
-  it('shows a load error with a retry instead of an empty prize picker when the offers fail', () => {
-    offersError.set(new Error('502'));
-    fixture.detectChanges();
-
-    expect(host().querySelector('app-chest-editor')).toBeNull();
-    const errorState = host().querySelector('app-error-state')!;
-    expect(errorState.textContent).toContain('No se pudieron cargar las ofertas del curso');
-
-    const retry = Array.from(errorState.querySelectorAll('button')).find(b =>
-      b.textContent?.includes('Reintentar'),
-    )!;
-    retry.click();
-    expect(reloadOffers).toHaveBeenCalled();
+  it('asks the server only for one page of the offers that can be a prize', () => {
+    expect(catalogManage.catalogPageResource).toHaveBeenCalledTimes(1);
+    const [query] = catalogManage.catalogPageResource.mock.calls[0] as [ManageCatalogQuery];
+    expect(query.courseId()).toBe('C1');
+    expect(query.purpose?.()).toBe('CHEST_PRIZE');
+    expect(query.size?.()).toBe(6);
+    expect(query.page?.()).toBe(0);
   });
 
-  it('waits with a skeleton while the offers load, without an empty prize picker', () => {
+  it('opens the editor while the offers load: the prizes step waits, not the page', () => {
     offersLoading.set(true);
     fixture.detectChanges();
 
-    expect(host().querySelector('generic-skeleton')).not.toBeNull();
-    expect(host().querySelector('app-chest-editor')).toBeNull();
-    expect(host().textContent).not.toContain('No hay ofertas');
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    expect(editorOf().prizePicker()?.loading()).toBe(true);
+  });
+
+  it('hands a failure of the offers to the editor, which offers the retry', () => {
+    offersError.set(new Error('502'));
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    editorOf().prizePicker()?.reload();
+    expect(reloadOffers).toHaveBeenCalled();
+  });
+
+  it('shows the forbidden state when the offers answer 403', () => {
+    offersError.set(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-manage-forbidden-state')).not.toBeNull();
   });
 
   describe('with the step editor (#14156)', () => {
@@ -175,6 +193,26 @@ describe('ChestPublishManagePageComponent', () => {
       expect(chestService.create).toHaveBeenCalledTimes(1);
       expect(chestService.publish).toHaveBeenCalledTimes(2);
       expect(router.navigate).toHaveBeenCalled();
+    });
+  });
+
+  describe('unsaved changes (R10)', () => {
+    it('leaves without asking while untouched and asks when dirty', () => {
+      const page = fixture.componentInstance;
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(true);
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+
+      editorOf().patch({ name: 'Cofre a medias' });
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(false);
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
+      expect(host().textContent).toContain('Tenés cambios sin guardar');
+
+      page.leave.stay();
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
     });
   });
 });

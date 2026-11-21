@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { MODULAR_CONFIG_KEY, readModularConfig, sanitizeModularConfig } from './avatar-config';
+import { SHOES_OPTIONS, canonicalShoesStyle } from './avatar-options';
 
 describe('sanitizeModularConfig', () => {
   it('falls back to Knight on unknown class', () => {
@@ -67,5 +68,34 @@ describe('readModularConfig', () => {
     expect(c?.pet).toBe('owl');
     expect(c?.topStyle).toBe('Knight');
     localStorage.removeItem(MODULAR_CONFIG_KEY);
+  });
+});
+
+describe('SHOES_OPTIONS and canonicalShoesStyle', () => {
+  it('exposes only the 6 unique 3D footwear models', () => {
+    expect(SHOES_OPTIONS.map(option => option.value)).toEqual([
+      'Knight',
+      'Barbarian',
+      'Mage',
+      'Skeleton_Warrior',
+      'Skeleton_Mage',
+      'Mannequin',
+    ]);
+  });
+
+  it('maps shared and legacy shoe styles to their canonical 3D mesh option', () => {
+    expect(canonicalShoesStyle(undefined)).toBe('Knight');
+    expect(canonicalShoesStyle('Knight')).toBe('Knight');
+    expect(canonicalShoesStyle('Barbarian')).toBe('Barbarian');
+    expect(canonicalShoesStyle('Mage')).toBe('Mage');
+    expect(canonicalShoesStyle('Ranger')).toBe('Mage');
+    expect(canonicalShoesStyle('Rogue')).toBe('Mage');
+    expect(canonicalShoesStyle('Rogue_Hooded')).toBe('Mage');
+    expect(canonicalShoesStyle('sneakers')).toBe('Mage');
+    expect(canonicalShoesStyle('Skeleton_Warrior')).toBe('Skeleton_Warrior');
+    expect(canonicalShoesStyle('Skeleton_Rogue')).toBe('Skeleton_Warrior');
+    expect(canonicalShoesStyle('Skeleton_Mage')).toBe('Skeleton_Mage');
+    expect(canonicalShoesStyle('Skeleton_Minion')).toBe('Skeleton_Mage');
+    expect(canonicalShoesStyle('Mannequin')).toBe('Mannequin');
   });
 });

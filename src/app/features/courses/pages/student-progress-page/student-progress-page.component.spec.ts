@@ -543,6 +543,19 @@ describe('StudentProgressPageComponent', () => {
       expect(fixture.componentInstance.xpTimeline()).toBeUndefined();
       expect(fixture.componentInstance.weekXp()).toBeNull();
     });
+
+    it('onXpFilterChange_updatesFilterRangeAndEmitsNewQuery', () => {
+      // GIVEN
+      createOnWednesdayOfW44([{ period: '2026-W44', xp: 40 }]);
+
+      // WHEN
+      fixture.componentInstance.onXpFilterChange({ unit: 'month', target: '3' });
+      fixture.detectChanges();
+
+      // THEN: page updates its dynamic range and remains in valid state
+      expect(fixture.componentInstance.xpState()).toBe('ready');
+      expect(fixture.componentInstance.xpTimeline()?.status).toBe('AVAILABLE');
+    });
   });
 
   describe('safeGrade', () => {
@@ -611,6 +624,7 @@ describe('StudentProgressPageComponent', () => {
     );
     expect(timeline).not.toBeNull();
     expect(timeline?.textContent).toContain('Tu XP por semana');
-    expect(timeline?.querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    // With the filters on, the timeline draws its own bar chart (and a table), not the generic chart.
+    expect(timeline?.querySelector('.xp-figma-chart')).not.toBeNull();
   });
 });

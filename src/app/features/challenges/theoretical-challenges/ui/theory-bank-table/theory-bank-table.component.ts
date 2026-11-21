@@ -3,10 +3,12 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -24,6 +26,8 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import {
+  BankSort,
+  BankSortField,
   TheoryItemSummary,
   TheoryItemType,
   theoryItemTypeLabel,
@@ -34,6 +38,30 @@ import {
  * serves, so the table never paginates on its own (HU58 CA2).
  */
 const ROWS_PER_SCREEN = 50;
+
+/** The sortable columns, by the server field each one orders the bank by. */
+const SORT_FIELD_BY_COLUMN: Readonly<Record<string, BankSortField>> = {
+  statement: 'statement',
+  type: 'type',
+  version: 'version_number',
+  createdAt: 'updated_at',
+};
+
+/**
+ * The column that shows a server sort field, if the table has one.
+ * @param field the server field the bank is ordered by
+ * @returns the column key, or undefined when no column orders by it
+ */
+const columnOfSortField = (field: BankSortField): string | undefined =>
+  Object.keys(SORT_FIELD_BY_COLUMN).find(key => SORT_FIELD_BY_COLUMN[key] === field);
+
+/**
+ * The version as a value the kit can order by text: zero-padded, so 10 comes after 9.
+ * @param versionNumber the version of the question
+ * @returns the padded number
+ */
+export const versionSortValue = (versionNumber: number): string =>
+  String(versionNumber).padStart(8, '0');
 
 /** Screens where every column does not fit beside the menu of the row. */
 const NARROW_QUERY = '(max-width: 80rem)';
@@ -134,7 +162,9 @@ export const typeTone = (type: TheoryItemType): Tone => {
 
 /**
  * Maps bank questions to table rows. The id travels in the row to tell the rows apart, but no
- * column shows it: the professor recognizes a question by its statement.
+ * column shows it: the professor recognizes a question by its statement. The sortable columns
+ * (`type`, `version`, `createdAt`) hold values the kit can order by, so the page does not
+ * reorder what the server ordered; the text they show is in the `*Label` keys.
  * @param i18n translation port, read in the active language
  * @param items the questions to show
  * @param formatter the date format of the region
@@ -150,11 +180,14 @@ export const toBankRows = (
   items.map(item => ({
     itemId: item.itemId,
     statement: statementText(item.statement),
-    type: theoryItemTypeLabel(i18n, item.type),
-    version: formatVersion(i18n, item),
+    type: item.type,
+    typeLabel: theoryItemTypeLabel(i18n, item.type),
+    version: versionSortValue(item.versionNumber),
+    versionLabel: formatVersion(i18n, item),
     categories: formatCategories(i18n, item, parentNames),
     usage: formatUsage(i18n, item.usedInContents),
-    createdAt: formatBankDate(item.createdAt, formatter),
+    createdAt: item.createdAt,
+    createdAtLabel: formatBankDate(item.createdAt, formatter),
   }));
 
 /** One action chosen on the row of a question. */
@@ -165,12 +198,22 @@ export interface BankRowAction {
   item: TheoryItemSummary;
 }
 
+/** One column header the professor clicked, as the kit reports it. */
+interface BankTableSortEvent {
+  /** The key of the column. */
+  key: string;
+  /** The direction the header now sorts in. */
+  direction: 'asc' | 'desc';
+}
+
 /**
  * Table of the professor's theory bank. Presentational: it receives one page of
- * questions already loaded and only lays them out. Paging, filtering and
- * ordering happen on the server, so the table neither searches nor sorts: it
- * would only reach the rows of the current page. A click on a row opens the
- * question; the other actions live in the menu of the row.
+ * questions already loaded and only lays them out. Paging, filtering and ordering
+ * happen on the server: a click on a sortable header asks the page for that order
+ * (`sortChange`), and the header shows the order the server applied (`sort`). The
+ * kit would also reorder the rows it holds, so the sortable cells carry values that
+ * match the server's order. A click on a row opens the question; the other actions
+ * live in the menu of the row.
  */
 @Component({
   selector: 'app-theory-bank-table',
@@ -190,8 +233,16 @@ export interface BankRowAction {
         [actions]="actions()"
         [actionsHeader]="'theoryBankUi.table.actions' | t"
         [selectedRowKey]="selectedKey()"
+        [selectable]="selectable()"
+        [selectedRowKeys]="checkedKeys()"
+        [selectAllLabel]="'theoryBankUi.bulk.selectAllRows' | t"
+        [selectRowLabel]="selectRowLabel"
+        [selectionDisabled]="lockRow"
+        [selectionAnnouncementLabel]="announce"
+        (selectionChange)="onSelection($event)"
         (rowClick)="onRowClick($event)"
         (actionClick)="onAction($event.action, $event.row)"
+        (sortChange)="onHeaderSort($event)"
       >
         <!-- One line per row, so the page knows how many fit; the full text shows on hover and in the preview. -->
         <ng-template genericTableCell="statement" let-row>
@@ -202,8 +253,9 @@ export interface BankRowAction {
         </ng-template>
         <!-- The type and whether a question is in use, readable at a glance; always with text. -->
         <ng-template genericTableCell="type" let-row>
-          <generic-badge size="sm" [tone]="toneOf(row)">{{ row['type'] }}</generic-badge>
+          <generic-badge size="sm" [tone]="toneOf(row)">{{ row['typeLabel'] }}</generic-badge>
         </ng-template>
+        <ng-template genericTableCell="version" let-row>{{ row['versionLabel'] }}</ng-template>
         <ng-template genericTableCell="usage" let-row>
           <!-- In use stands out filled; unused stays outlined (the kit paints outlines grey). -->
           <generic-badge
@@ -215,7 +267,7 @@ export interface BankRowAction {
           </generic-badge>
         </ng-template>
         <ng-template genericTableCell="createdAt" let-row>
-          <span class="nowrap-cell">{{ row['createdAt'] }}</span>
+          <span class="nowrap-cell">{{ row['createdAtLabel'] }}</span>
         </ng-template>
       </generic-table>
     </generic-card>
@@ -241,11 +293,64 @@ export class TheoryBankTableComponent {
   /** The question to mark as the current one (open, or just saved), or null. */
   readonly selectedId = input<number | null>(null);
 
+  /** The order the bank is listed in, shown on its header; undefined is the default order. */
+  readonly sort = input<BankSort | undefined>();
+
   /** Emitted with the question of a clicked row. */
   readonly rowClick = output<TheoryItemSummary>();
 
   /** Emitted with an action chosen in the menu of a row. */
   readonly action = output<BankRowAction>();
+
+  /** Emitted with the order a sortable header asks the server for. */
+  readonly sortChange = output<BankSort>();
+
+  /** Shows a checkbox per row and a header one to take the whole page, for a bulk action. */
+  readonly selectable = input(false);
+
+  /** Locks the checkboxes while the page runs an action on the selection. */
+  readonly selectionLocked = input(false);
+
+  /** The ids of the questions of this page the page has selected. */
+  readonly checkedIds = input<readonly number[]>([]);
+
+  /** Emitted with the ids of the questions of this page that are ticked now. */
+  readonly selectionChange = output<number[]>();
+
+  /**
+   * What a screen reader hears when the number of selected questions changes.
+   * @param count how many are selected on this page
+   * @returns the sentence
+   */
+  selectionAnnouncement(count: number): string {
+    return this.i18n.t(count === 1 ? 'theoryBankUi.bulk.countOne' : 'theoryBankUi.bulk.countMany', {
+      n: count,
+    });
+  }
+
+  /** The ids as the kit keys its rows. */
+  protected readonly checkedKeys = computed(() => this.checkedIds().map(String));
+
+  /** The kit asks per row; while the page runs an action none of them can be ticked. */
+  protected readonly lockRow = (): boolean => this.selectionLocked();
+
+  /** Accessible name of the checkbox of a row: its question. */
+  protected readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('theoryBankUi.bulk.selectRow', { statement: String(row['statement'] ?? '') });
+
+  /** The kit asks for the sentence by count; it lives in {@link selectionAnnouncement}. */
+  protected readonly announce = (count: number): string => this.selectionAnnouncement(count);
+
+  /**
+   * Forwards the ticked rows of this page, as ids.
+   * @param keys the row keys the kit reports as selected
+   */
+  onSelection(keys: string[]): void {
+    this.selectionChange.emit(keys.map(Number));
+  }
+
+  /** The kit table, to show on its headers the order the server applied. */
+  private readonly grid = viewChild(GenericTable);
 
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
@@ -257,12 +362,22 @@ export class TheoryBankTableComponent {
   readonly compact = signal(false);
 
   constructor() {
-    if (typeof matchMedia !== 'function') return;
-    const narrow = matchMedia(NARROW_QUERY);
-    this.compact.set(narrow.matches);
-    const follow = (event: MediaQueryListEvent): void => this.compact.set(event.matches);
-    narrow.addEventListener('change', follow);
-    inject(DestroyRef).onDestroy(() => narrow.removeEventListener('change', follow));
+    if (typeof matchMedia === 'function') {
+      const narrow = matchMedia(NARROW_QUERY);
+      this.compact.set(narrow.matches);
+      const follow = (event: MediaQueryListEvent): void => this.compact.set(event.matches);
+      narrow.addEventListener('change', follow);
+      inject(DestroyRef).onDestroy(() => narrow.removeEventListener('change', follow));
+    }
+    // The kit keeps its own header state: it follows the order the server applied, also when
+    // the page loads with one from the URL. An order by a field no column shows marks no header.
+    effect(() => {
+      const table = this.grid();
+      const sort = this.sort();
+      if (!table) return;
+      table.sortKey.set(sort ? (columnOfSortField(sort.field) ?? '') : '');
+      table.sortDir.set(sort?.direction ?? 'asc');
+    });
   }
 
   /** `rowKey` value of the marked row. */
@@ -272,15 +387,16 @@ export class TheoryBankTableComponent {
   });
 
   /**
-   * Columns of the bank table, without client-side sorting. The secondary ones are left out
-   * here instead of with the kit's `compact`, which would also hide the menu of each row.
+   * Columns of the bank table. Statement, type, version and last edit order the bank on the
+   * server; categories and usage do not. The secondary ones are left out here instead of with
+   * the kit's `compact`, which would also hide the menu of each row.
    */
   readonly columns = computed((): GenericTableColumn[] => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
     const all: GenericTableColumn[] = [
-      { key: 'statement', header: header('statement') },
-      { key: 'type', header: header('type'), width: '180px' },
+      { key: 'statement', header: header('statement'), sortable: true },
+      { key: 'type', header: header('type'), width: '180px', sortable: true },
       { key: 'categories', header: header('categories'), width: '180px' },
       {
         key: 'version',
@@ -288,9 +404,16 @@ export class TheoryBankTableComponent {
         align: 'center',
         width: '96px',
         priority: 'secondary',
+        sortable: true,
       },
       { key: 'usage', header: header('usage'), width: '190px', priority: 'secondary' },
-      { key: 'createdAt', header: header('lastEdit'), width: '170px', priority: 'secondary' },
+      {
+        key: 'createdAt',
+        header: header('lastEdit'),
+        width: '170px',
+        priority: 'secondary',
+        sortable: true,
+      },
     ];
     return this.compact() ? all.filter(column => column.priority !== 'secondary') : all;
   });
@@ -300,6 +423,17 @@ export class TheoryBankTableComponent {
     this.i18n.lang();
     return toBankRows(this.i18n, this.items(), this.regionalFormat, this.parentNames());
   });
+
+  /**
+   * Forwards the order a sortable header asks for, in the server's terms.
+   * @param event the header the kit sorted by, with its direction
+   */
+  onHeaderSort(event: BankTableSortEvent): void {
+    const field = SORT_FIELD_BY_COLUMN[event.key];
+    if (field) {
+      this.sortChange.emit({ field, direction: event.direction });
+    }
+  }
 
   /**
    * Forwards the question of a clicked row.

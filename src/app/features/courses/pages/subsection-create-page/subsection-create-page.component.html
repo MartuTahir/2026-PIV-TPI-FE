@@ -41,12 +41,13 @@
     </nav>
   }
 
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
+  <!-- While it loads, the placeholder draws the strip and the card of the form. -->
+  @if (loading()) {
+    <app-form-steps-skeleton actions [count]="2" />
+  }
+  @if (loading()) {
+    <app-form-skeleton layout="form" showActions [label]="'challengeNodeCreate.loading' | t" />
+  } @else {
     @if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
@@ -71,7 +72,7 @@
         />
       </generic-card>
 
-      <footer class="cn-actions">
+      <footer class="cn-actions" appStickyActions>
         <generic-button variant="ghost" [disabled]="creating()" (click)="cancel()">
           {{ 'courses.common.cancel' | t }}
         </generic-button>

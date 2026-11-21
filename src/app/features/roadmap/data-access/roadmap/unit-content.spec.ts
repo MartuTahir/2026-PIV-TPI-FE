@@ -19,10 +19,12 @@ import {
   effectiveAvailabilityWindowOf,
   isUnitLocked,
   loadUnitContent,
+  loadUnitContentFromRoadmap,
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
+  visibleRuleNamesOf,
   type UnitNodeEntry,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID, roadmapSeed } from '../mocks/seed';
@@ -60,6 +62,18 @@ describe('unit content (HU-05, T-05.4)', () => {
 
     const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
     expect(isUnitLocked(unitNodeEntriesOf(section, progress, unit.nodes))).toBe(false);
+  });
+
+  it('loads node details from an existing roadmap without reading that roadmap again', async () => {
+    const section = seed.sections[0];
+    const getRoadmap = vi.spyOn(adapter, 'getRoadmap');
+
+    const unit = await firstValueFrom(
+      loadUnitContentFromRoadmap(adapter, seed, COURSE_SEED_ID, section.id),
+    );
+
+    expect(unit.unitId).toBe(section.id);
+    expect(getRoadmap).not.toHaveBeenCalled();
   });
 
   it('lists a node as read once the student marked it', async () => {
@@ -300,6 +314,81 @@ describe('visibleNodeNamesOf (T-59.3)', () => {
 
     expect(names.size).toBe(0);
     expect(visibleNodeNamesOf(sections, undefined).size).toBe(0);
+  });
+});
+
+describe('visibleRuleNamesOf (issue #2733)', () => {
+  const section = (id: string, name: string, extra: Partial<Section> = {}): Section => ({
+    id,
+    name,
+    xpThreshold: 0,
+    order: 1,
+    activities: [],
+    ...extra,
+  });
+
+  it('names unfinished units and nested subsections without requiring node progress', () => {
+    const nested = section('zone', 'Nested section');
+    const names = visibleRuleNamesOf(
+      [section('unit', 'Required unit', { subsections: [nested] })],
+      undefined,
+    );
+    expect([...names]).toEqual([
+      ['unit', 'Required unit'],
+      ['zone', 'Nested section'],
+    ]);
+  });
+
+  it('does not name explicitly hidden sections or any descendant of a hidden parent', () => {
+    const names = visibleRuleNamesOf(
+      [
+        section('hidden', 'Secret unit', {
+          visible: false,
+          subsections: [section('child', 'Secret child')],
+        }),
+        section('open', 'Visible unit', {
+          subsections: [section('hidden-zone', 'Secret zone', { visible: false })],
+        }),
+      ],
+      undefined,
+    );
+    expect([...names]).toEqual([['open', 'Visible unit']]);
+  });
+
+  it('keeps visible node names and does not expose locked or hidden node titles', () => {
+    const activities = ['done', 'locked', 'hidden'].map(
+      id => ({ id, name: id + ' title', type: 'theory', isMandatory: true }) as Activity,
+    );
+    const progress: Progress = {
+      studentId: 's',
+      courseCohortId: 'c',
+      xpTotal: 0,
+      currentLives: 3,
+      currentStreak: 0,
+      maxStreak: 0,
+      nodes: [
+        { nodeId: 'done', status: 'completed' },
+        { nodeId: 'locked', status: 'locked' },
+        { nodeId: 'hidden', status: 'enabled', hidden: true },
+      ],
+    };
+    const names = visibleRuleNamesOf([section('unit', 'Unit', { activities })], progress);
+    expect(names.get('done')).toBe('done title');
+    expect(names.has('locked')).toBe(false);
+    expect(names.has('hidden')).toBe(false);
+    expect(names.get('unit')).toBe('Unit');
+  });
+
+  it('omits unnamed sections and never substitutes their identifiers as labels', () => {
+    expect(visibleRuleNamesOf([section('opaque-id', '  ')], undefined).size).toBe(0);
+  });
+
+  it('does not retain names when the selected roadmap changes', () => {
+    const first = visibleRuleNamesOf([section('a', 'First course unit')], undefined);
+    const second = visibleRuleNamesOf([section('b', 'Second course unit')], undefined);
+    expect(first.get('a')).toBe('First course unit');
+    expect(second.has('a')).toBe(false);
+    expect(second.get('b')).toBe('Second course unit');
   });
 });
 

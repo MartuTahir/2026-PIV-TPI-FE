@@ -1,8 +1,10 @@
 import {
   afterEveryRender,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -55,6 +57,7 @@ import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
   DraftErrorView,
+  MAX_REGENERATIONS,
   canApproveDraft,
   canApproveQuestion,
   canRegenerate,
@@ -80,6 +83,11 @@ import {
   toImportedItem,
 } from '../../data-access/question-import';
 import { parseBackendError } from '../../data-access/theory-bank.models';
+import {
+  scrollContainerOf,
+  scrollMetrics,
+  type ScrollTarget,
+} from '../../../../../core/utils/scroll-to-top';
 import { errorCodeMessage, skipErrorToast } from '../../../../../core/http';
 import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
@@ -99,6 +107,7 @@ export type DraftConfirmation =
   | 'forceApprove'
   | 'import'
   | 'discardSelected'
+  | 'regenerateOne'
   | 'regenerateSelected'
   | 'regeneratePending';
 
@@ -230,7 +239,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               <generic-button
                 action
                 variant="danger"
-                [disabled]="working()"
+                [disabled]="locked()"
                 (click)="confirming.set('forceApprove')"
               >
                 {{ 'theoretical.draftReview.approveAnyway' | t }}
@@ -347,11 +356,11 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 />
               </div>
               <ul class="preview">
-                @for (question of importable(); track question.id) {
+                @for (question of importable(); track question.id; let index = $index) {
                   <li class="preview-row">
                     <span class="preview-type">{{ typeLabels[question.type] | t }}</span>
                     <span class="preview-statement">
-                      <strong>{{ question.position }}.</strong>
+                      <strong>{{ index + 1 }}.</strong>
                       {{ question.statement }}
                     </span>
                     <app-draft-category-menu
@@ -360,7 +369,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       [selected]="categoriesOf(question.id)"
                       [label]="
                         'theoretical.draftReview.categories.questionLabel'
-                          | t: { number: question.position }
+                          | t: { number: index + 1 }
                       "
                       [failed]="!!categoryService.categories.error()"
                       [busy]="categoryBusy()"
@@ -390,7 +399,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 </li>
               </ul>
               <div class="add-actions">
-                <generic-button variant="ghost" [disabled]="working()" (click)="openVersion()">
+                <generic-button variant="ghost" [disabled]="locked()" (click)="openVersion()">
                   {{ 'theoretical.draftReview.openVersion' | t }}
                 </generic-button>
                 <div class="button-with-help">
@@ -431,7 +440,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="ghost"
                       size="sm"
-                      [disabled]="working()"
+                      [disabled]="locked()"
                       (click)="confirming.set('approvePending')"
                     >
                       {{ 'theoretical.draftReview.approvePending' | t }}
@@ -441,7 +450,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="ghost"
                       size="sm"
-                      [disabled]="working()"
+                      [disabled]="locked()"
                       (click)="confirming.set('regeneratePending')"
                     >
                       {{
@@ -453,7 +462,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   <generic-button
                     variant="ghost"
                     size="sm"
-                    [disabled]="working()"
+                    [disabled]="locked()"
                     (click)="toggleSelecting()"
                   >
                     {{
@@ -488,7 +497,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="ghost"
                       size="sm"
-                      [disabled]="working()"
+                      [disabled]="locked()"
                       (click)="toggleAll()"
                     >
                       {{
@@ -504,7 +513,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="working() || selectedToApprove().length === 0"
+                      [disabled]="locked() || selectedToApprove().length === 0"
                       (click)="reviewSelected('APPROVED')"
                     >
                       {{
@@ -515,7 +524,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="working() || selectedToDiscard().length === 0"
+                      [disabled]="locked() || selectedToDiscard().length === 0"
                       (click)="confirming.set('discardSelected')"
                     >
                       {{
@@ -526,7 +535,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="working() || selectedToRegenerate().length === 0"
+                      [disabled]="locked() || selectedToRegenerate().length === 0"
                       (click)="confirming.set('regenerateSelected')"
                     >
                       {{
@@ -537,7 +546,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     <generic-button
                       variant="ghost"
                       size="sm"
-                      [disabled]="working() || selectedToRestore().length === 0"
+                      [disabled]="locked() || selectedToRestore().length === 0"
                       (click)="reviewSelected('PENDING')"
                     >
                       {{
@@ -582,7 +591,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   block
                   variant="primary"
                   [ariaDescribedBy]="draftApprovable() ? '' : 'approve-set-hint'"
-                  [disabled]="working() || !draftApprovable()"
+                  [disabled]="locked() || !draftApprovable()"
                   (click)="confirming.set('approveSet')"
                 >
                   {{ 'theoretical.draftReview.approveSet' | t }}
@@ -626,9 +635,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     </section>
   `,
   styleUrls: ['./draft-review-page.component.css'],
-  host: {
-    '(window:scroll)': 'onScroll()',
-  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftReviewPageComponent {
@@ -803,6 +809,16 @@ export class DraftReviewPageComponent {
   );
 
   private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** What the page scrolls with: the shell panel, not the window. Found once it is in the document. */
+  private scrollTarget: ScrollTarget | null = null;
+  private readonly destroyed = inject(DestroyRef);
+  private readonly listenToScroll = afterNextRender(() => {
+    const target = this.scroller();
+    const onScroll = (): void => this.onScroll();
+    target.addEventListener('scroll', onScroll, { passive: true });
+    this.destroyed.onDestroy(() => target.removeEventListener('scroll', onScroll));
+  });
 
   /** HU120: whether the page went down far enough to offer the way back to the top. */
   protected readonly scrolledFar = signal(false);
@@ -823,11 +839,15 @@ export class DraftReviewPageComponent {
     );
   }
 
+  private scroller(): ScrollTarget {
+    return (this.scrollTarget ??= scrollContainerOf(this.host.nativeElement));
+  }
+
   protected onScroll(): void {
-    const height = document.documentElement.scrollHeight;
-    const scrollable = height > window.innerHeight;
-    const atEnd = scrollable && window.scrollY + window.innerHeight >= height - 1;
-    const goesUp = window.scrollY > BACK_TO_TOP_FROM_PX || atEnd;
+    const { top, height, viewport } = scrollMetrics(this.scroller());
+    const scrollable = height > viewport;
+    const atEnd = scrollable && top + viewport >= height - 1;
+    const goesUp = top > BACK_TO_TOP_FROM_PX || atEnd;
     this.scrolledFar.set(goesUp);
     this.canGoToEnd.set(scrollable && !goesUp);
   }
@@ -841,15 +861,16 @@ export class DraftReviewPageComponent {
   /** Back to the top, without motion when the professor asked for less of it. */
   protected backToTop(): void {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    this.scroller().scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
     this.pageHeader()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** To the end of the page, without motion when the professor asked for less of it. */
   protected goToEnd(): void {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
+    const scroller = this.scroller();
+    scroller.scrollTo({
+      top: scrollMetrics(scroller).height,
       behavior: reduced ? 'auto' : 'smooth',
     });
   }
@@ -905,6 +926,12 @@ export class DraftReviewPageComponent {
 
   /** Whether an action on the whole draft is in flight. */
   protected readonly working = signal(false);
+
+  /** Whether a batch of regenerations runs: only the questions it replaces are busy (H-55). */
+  protected readonly regenerating = signal(false);
+
+  /** What the bulk actions wait for: a whole-draft action or a batch of regenerations. */
+  protected readonly locked = computed(() => this.working() || this.regenerating());
 
   protected readonly actionError = signal<DraftErrorView | null>(null);
 
@@ -1088,15 +1115,24 @@ export class DraftReviewPageComponent {
   /** The action waiting for the professor's confirmation, if any. */
   protected readonly confirming = signal<DraftConfirmation | null>(null);
 
+  /** The question whose regeneration waits for the professor's confirmation (H-54). */
+  private readonly pendingRegeneration = signal<DraftQuestion | null>(null);
+
   /** What the pending confirmation says, with the counts it affects. */
   protected readonly confirmation = computed((): DraftConfirmationView | null => {
     const kind = this.confirming();
     const current = this.draft();
-    if (!kind || !current) {
+    const pending = this.pendingRegeneration();
+    if (!kind || !current || (kind === 'regenerateOne' && !pending)) {
       return null;
     }
     const prefix = 'theoretical.draftReview.confirm.' + kind;
+    const left = pending?.regenerationsLeft ?? 0;
     const params = {
+      position: pending?.position ?? 0,
+      left,
+      after: Math.max(left - 1, 0),
+      max: MAX_REGENERATIONS,
       count:
         kind === 'approvePending'
           ? this.approvablePending().length
@@ -1150,6 +1186,9 @@ export class DraftReviewPageComponent {
         break;
       case 'discardSelected':
         this.reviewSelected('DISCARDED');
+        break;
+      case 'regenerateOne':
+        this.regenerateConfirmed();
         break;
       case 'regenerateSelected':
         this.regenerateSelected();
@@ -1222,12 +1261,19 @@ export class DraftReviewPageComponent {
       return;
     }
     const failed: { id: string; error: unknown }[] = [];
-    this.working.set(true);
+    this.regenerating.set(true);
     this.actionError.set(null);
+    // The whole batch is reserved now: a question waiting for its turn cannot be regenerated, edited
+    // or approved on its own, and each one is released as its own call ends.
+    this.setBusyMany(
+      questions.map(question => question.id),
+      true,
+    );
+    // The notice of the last regeneration is not the one of this batch: it goes until the batch ends.
+    this.announcement.set('');
     from(questions)
       .pipe(
         concatMap(question => {
-          this.setBusy(question.id, true);
           return this.generator
             .regenerateQuestion(this.cohortId(), this.requestId(), question.id)
             .pipe(
@@ -1245,7 +1291,7 @@ export class DraftReviewPageComponent {
         toArray(),
       )
       .subscribe(() => {
-        this.working.set(false);
+        this.regenerating.set(false);
         done(failed.map(({ id }) => id));
         const regeneratedCount = questions.length - failed.length;
         if (regeneratedCount > 0) {
@@ -1265,8 +1311,30 @@ export class DraftReviewPageComponent {
       });
   }
 
-  /** Runs what the professor asked on one question (E5, E6, E7). */
+  /**
+   * Runs what the professor asked on one question. A regeneration uses one of its attempts, so it
+   * waits for the confirmation first (H-54).
+   */
   protected act(question: DraftQuestion, action: DraftQuestionAction): void {
+    if (action.kind === 'regenerate') {
+      this.pendingRegeneration.set(question);
+      this.confirming.set('regenerateOne');
+      return;
+    }
+    this.sendAction(question, action);
+  }
+
+  /** Runs the regeneration of one question the professor confirmed. */
+  private regenerateConfirmed(): void {
+    const question = this.pendingRegeneration();
+    this.pendingRegeneration.set(null);
+    if (question) {
+      this.sendAction(question, { kind: 'regenerate' });
+    }
+  }
+
+  /** Sends one action on a question to llm-service (E5, E6, E7). */
+  private sendAction(question: DraftQuestion, action: DraftQuestionAction): void {
     const cohortId = this.cohortId();
     const requestId = this.requestId();
     let call: Observable<DraftQuestion>;
@@ -1477,6 +1545,20 @@ export class DraftReviewPageComponent {
           }),
         );
       });
+  }
+
+  private setBusyMany(questionIds: readonly string[], busy: boolean): void {
+    this.busyIds.update(current => {
+      const next = new Set(current);
+      for (const id of questionIds) {
+        if (busy) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
   }
 
   private setBusy(questionId: string, busy: boolean): void {

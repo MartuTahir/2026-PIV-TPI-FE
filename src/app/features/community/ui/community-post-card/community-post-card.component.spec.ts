@@ -392,7 +392,7 @@ describe('CommunityPostCardComponent', () => {
     const painted = render(card()).querySelector('article')!;
 
     expect(painted.classList).toContain('has-color');
-    expect(painted.getAttribute('style')?.toLowerCase()).toContain('var(--category-1)');
+    expect(painted.getAttribute('style')?.toLowerCase()).toContain('#3a86ff');
 
     fixture.componentRef.setInput('accentColor', null);
     fixture.detectChanges();
@@ -490,24 +490,6 @@ describe('CommunityPostCardComponent', () => {
     expect(host.querySelector('h3 a')?.getAttribute('href')).toBe('/courses/c1/community/posts/p1');
     host.querySelector<HTMLButtonElement>('.tags button')?.click();
     expect(selected).toEqual(['java']);
-  });
-
-  describe('tagTone', () => {
-    it('is the same for the same tag, however it is written', () => {
-      expect(tagTone('Spring')).toBe(tagTone('  spring '));
-      expect(tagTone('java')).toBe(tagTone('java'));
-    });
-
-    it('stays inside the tones that paint a different color: never red, grey or secondary', () => {
-      const names = Array.from({ length: 200 }, (_, index) => `tag-${index}`);
-      const tones = new Set(names.map(tagTone));
-
-      expect([...tones].sort()).toEqual(['gold', 'primary', 'success']);
-    });
-
-    it('also takes emoji and accents without breaking', () => {
-      expect(() => ['🔥urgente', 'ñandú', 'c++', '', '   '].map(tagTone)).not.toThrow();
-    });
   });
 
   it('shows the author avatar, decorative, left of the author name', () => {

@@ -65,11 +65,11 @@ const APP_CONTAINER_HARDENING: readonly (readonly string[])[] = [
   ['--security-opt=seccomp=unconfined'],
   ['--read-only'],
   [
-    '--tmpfs=/tmp:rw,nosuid,nodev,size=512m',
+    '--tmpfs=/tmp:rw,nosuid,nodev,size=256m',
     '--tmpfs=/home/tpi:rw,nosuid,nodev,noexec,size=64m,uid=1000,gid=1000,mode=0700',
   ],
-  ['--shm-size=512m'],
-  ['--memory=3g', '--pids-limit=1024'],
+  ['--shm-size=64m'],
+  ['--memory-reservation=512m', '--memory=2g', '--memory-swap=2g', '--pids-limit=1024'],
   ['--stop-timeout=20'],
 ];
 

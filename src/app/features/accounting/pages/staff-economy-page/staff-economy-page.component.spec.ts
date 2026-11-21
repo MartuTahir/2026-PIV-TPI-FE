@@ -11,7 +11,13 @@ import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericCallout,
+  GenericInput,
+  GenericPagination,
+  GenericPopover,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
@@ -176,6 +182,7 @@ describe('StaffEconomyPageComponent', () => {
             'accounting.staffEconomy.history.count {{ count }}',
           'accounting.staffEconomy.history.truncated':
             'accounting.staffEconomy.history.truncated {{ count }}',
+          'accounting.staffEconomy.searchCut': 'accounting.staffEconomy.searchCut {{ max }}',
         }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         { provide: ExportService, useValue: exporter },
@@ -322,6 +329,65 @@ describe('StaffEconomyPageComponent', () => {
       await search('nadie');
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
     });
+
+    describe('with more students than one query takes', () => {
+      /**
+       * Netty's default for the request line, which the gateway keeps; the method, the spaces and
+       * the protocol (`GET … HTTP/1.1`) take part of it.
+       */
+      const GATEWAY_INITIAL_LINE = 4096 - 'GET  HTTP/1.1'.length;
+      /** A roster of `count` students who all match "ana", with ids as long as real UUIDs. */
+      const rosterOf =
+        (count: number) =>
+        (url: string): object | undefined =>
+          url.endsWith('/participants')
+            ? {
+                content: Array.from({ length: count }, (_, i) => ({
+                  userId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+                  fullName: `Ana ${i}`,
+                  studentNumber: null,
+                })),
+                page: 0,
+                size: 100,
+                totalElements: count,
+                totalPages: 1,
+              }
+            : backend(url);
+      /** Titles of the notices on the page. */
+      const notices = (): (string | undefined)[] =>
+        fixture.debugElement
+          .queryAll(By.directive(GenericCallout))
+          .map(callout => (callout.componentInstance as GenericCallout).title());
+      const cutNotice = 'accounting.staffEconomy.searchCut 75';
+      /** The last page of movements asked for, still waiting for its answer. */
+      function lastMovements(): TestRequest {
+        const asked = http.match(r => r.url.endsWith('/economy/movements'));
+        expect(asked.length).toBeGreaterThan(0);
+        return asked[asked.length - 1];
+      }
+
+      it('asks for 75 of them, within the line the gateway takes, and says the search was cut', async () => {
+        await answer(rosterOf(76));
+        await search('ana');
+        const request = lastMovements().request;
+        expect((request.params.getAll('student_id') ?? []).length).toBe(75);
+        expect(request.urlWithParams.length).toBeLessThanOrEqual(GATEWAY_INITIAL_LINE);
+        expect(notices()).toContain(cutNotice);
+      });
+
+      it('says nothing when exactly 75 match, and asks for all of them', async () => {
+        await answer(rosterOf(75));
+        await search('ana');
+        expect((lastMovements().request.params.getAll('student_id') ?? []).length).toBe(75);
+        expect(notices()).not.toContain(cutNotice);
+      });
+
+      it('says nothing without a search, however big the roster', async () => {
+        await answer(rosterOf(76));
+        expect(host().querySelector('.list')).not.toBeNull();
+        expect(notices()).not.toContain(cutNotice);
+      });
+    });
   });
 
   it('shows the totals of the period from the summary, and the transactions listed', async () => {
@@ -382,7 +448,7 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
-    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    host().querySelector<HTMLButtonElement>('button.student-action')?.click();
     await settle();
     // The student has more transactions than one read takes: the read stops at the most pages,
     // asked a few at a time, so it takes more than one round of answers.
@@ -408,7 +474,7 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
-    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    host().querySelector<HTMLButtonElement>('button.student-action')?.click();
     await settle();
 
     const asked = http.match(
@@ -1139,7 +1205,9 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
       set(value: { id: string; name: string; studentNumber: string | null }): void;
     };
     adjustHistoryStudent(): void;
+    openAdjust(): void;
     adjustOpen(): boolean;
+    adjustLocked(): boolean;
     adjustPreselected(): readonly string[];
     adjustStudents(): readonly { userId: string }[];
   }
@@ -1216,13 +1284,17 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     expect(page().canAdjust()).toBe(false);
   });
 
-  it('goes from the history of a student to the adjustment, with that student picked', async () => {
+  it('goes from the history of a student to the adjustment, for that student only', async () => {
     await answerPolicy();
     page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
     page().adjustHistoryStudent();
     expect(page().historyStudent()).toBeNull();
     expect(page().adjustOpen()).toBe(true);
     expect(page().adjustPreselected()).toEqual(['s1']);
+    expect(page().adjustLocked()).toBe(true);
+
+    page().openAdjust();
+    expect(page().adjustLocked()).toBe(false);
   });
 
   it('confirms with the label of the concept', async () => {
@@ -1280,8 +1352,7 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
         concepts: [CONCEPT],
       });
     await settle();
-    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
-    page().adjustHistoryStudent();
+    page().openAdjust();
     await settle();
     for (const request of http.match(
       candidate =>

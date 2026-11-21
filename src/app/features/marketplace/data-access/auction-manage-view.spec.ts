@@ -128,6 +128,13 @@ describe('auction-manage-view', () => {
       ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
     });
 
+    it('says how many AI credits the package gives and what they are for', () => {
+      expect(
+        auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: { creditsQuantity: 50 } }),
+      ).toBe('50 créditos de IA para consultar a los tutores');
+      expect(auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: {} })).toBe('');
+    });
+
     it('does not claim exam eligibility when the shield carries no flag', () => {
       expect(
         auctionLotSummary(i18n, {
@@ -344,6 +351,27 @@ describe('auction-manage-view', () => {
       expect(open.bidHidden).toBe(true);
     });
 
+    it('says an auction closed before its time instead of a closing date still ahead', () => {
+      const plannedEnd = '2026-11-22T03:59:00';
+      const before = Date.parse('2026-11-20T12:00:00Z');
+      const early = toAuctionCardView(
+        i18n,
+        format,
+        auction({ status: 'CLOSED', endsAt: plannedEnd }),
+        before,
+      );
+      expect(early.timeText).toBe('Cerrada antes de tiempo');
+
+      const after = Date.parse('2026-11-23T12:00:00Z');
+      const onTime = toAuctionCardView(
+        i18n,
+        format,
+        auction({ status: 'CLOSED', endsAt: plannedEnd }),
+        after,
+      );
+      expect(onTime.timeText).toContain('Cerró el');
+    });
+
     it('labels the winning bid of a closed auction and an auction nobody bid on', () => {
       const closed = toAuctionCardView(
         i18n,
@@ -474,6 +502,25 @@ describe('auction-manage-view', () => {
       expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
+    });
+
+    it('tells the re-bid after withdrawal rule of a blind auction only', () => {
+      const rebid = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'BLIND', allowRebidAfterWithdrawal: true }),
+      );
+      expect(rebid.rebidText).toBe('Se puede volver a ofertar tras retirar');
+
+      const final = toAuctionCardView(i18n, format, auction({ mode: 'BLIND' }));
+      expect(final.rebidText).toBe('Retirar la oferta es definitivo');
+
+      const visible = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      );
+      expect(visible.rebidText).toBe('');
     });
   });
 });

@@ -76,12 +76,14 @@
         <div more class="range">
           <generic-input
             type="number"
+            [stepper]="false"
             [label]="range.minLabel"
             [value]="rangeOf(range.metric).min"
             (valueChange)="onBoundChange(range.metric, 'min', $event)"
           />
           <generic-input
             type="number"
+            [stepper]="false"
             [label]="range.maxLabel"
             [value]="rangeOf(range.metric).max"
             (valueChange)="onBoundChange(range.metric, 'max', $event)"
@@ -116,6 +118,7 @@
             [page]="page()"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [total]="total()"
             [noun]="'admin.reportBuilder.rowsNoun' | t"
             [showingLabel]="'common.pagination.showing' | t"

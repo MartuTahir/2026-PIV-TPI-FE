@@ -39,7 +39,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
    - `RESPUESTA_ABIERTA`: `rubrica` opcional, con los criterios de corrección.
 8. **Desafíos prácticos** (`tipo`: `PRACTICO`): `enunciado`, `lenguaje` y `tecnologias` son obligatorios. Valores permitidos por el catálogo:
    - `lenguaje`: `JAVA`, `JAVASCRIPT`, `TYPESCRIPT`, `SQL` o `CSHARP`. Alias aceptados: `JS`, `TS` y `C#`.
-   - `frontend`: `none`, `angular`, `typescript`, `javascript` o `static`. Un frontend distinto de `none` solo se admite con `lenguaje` `JAVA` o `CSHARP`; en los demás casos usa `none`.
+   - `frontend`: `none`, `angular`, `typescript` o `javascript`. Un frontend distinto de `none` solo se admite con `lenguaje` `JAVA` o `CSHARP`; en los demás casos usa `none`.
    - `persistencia`: `none` o `h2`.
    - `stack`: `spring-boot`, `spring-boot-jpa-h2`, `aspnet-core` o `aspnet-core-efcore-sqlite`. Es opcional: si no sabes cuál usar, omítelo.
    - `tecnologias`: ids en minúscula del catálogo: `java`, `javascript`, `typescript`, `sql-query`, `csharp`, `angular` y `h2`.
@@ -52,7 +52,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
    - Los stacks de C# existen: `aspnet-core` y `aspnet-core-efcore-sqlite`, con `lenguaje` `CSHARP` y la tecnología `csharp`.
    - Los desafíos prácticos se crean solo si el curso tiene su organización de GitHub vinculada, algo que se hace desde la configuración del curso una vez creado; si no, quedan pendientes hasta vincularla y reintentar la importación.
 9. **Valores de desafío**: `dificultad` es `BASICA`, `MEDIA` o `AVANZADA`. `reintentos` es un entero mayor o igual que 0. `umbralAprobacion` está entre 0 y 100.
-10. **Cohorte**: `visibilidad` es `PUBLICA` o `PRIVADA`. `modalidad` es `PRESENCIAL`, `VIRTUAL` o `HIBRIDA`. `color` tiene la forma `#RRGGBB`. `profesores` son direcciones de correo. `iaHabilitada` es `true` o `false`.
+10. **Cohorte**: `visibilidad` es `PUBLICA` o `PRIVADA`. `modalidad` es `PRESENCIAL`, `VIRTUAL` o `HIBRIDA`. `color` tiene la forma `#RRGGBB`. `profesores` son direcciones de correo. `iaHabilitada` es `true` o `false`. `biomas` es opcional: lista, sin repetidos y no vacía, con los biomas disponibles para la cursada. Valores válidos: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. Si no escribís `biomas`, todos quedan disponibles.
 11. **Sin HTML**: ningún texto contiene etiquetas ni `<`. Escribe texto plano.
 12. **Sin credenciales**: no incluyas tokens, contraseñas ni claves de acceso.
 13. **Largos máximos**: nombres y títulos hasta 200 caracteres, descripciones hasta 2000, descripciones largas hasta 10000 y enunciados hasta 20000. **Excepciones de la cursada (cohorte)**: `nombreVisible` hasta 50 caracteres, `descripcionCorta` hasta 150, `descripcionLarga` hasta 1500 y `aula` hasta 200. Texto de una pregunta hasta 1000 caracteres y de una opción hasta 500.
@@ -60,7 +60,8 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 15. **Nombres de unidades, secciones y títulos de desafíos**: al menos 3 caracteres.
 16. **Preguntas de cuestionario** (`opciones`): entre 2 y 10 opciones, y al menos una con `"correcta": true`. Lo mismo vale para `OPCION_MULTIPLE` de los desafíos teóricos.
 17. **Cantidades máximas**: 30 unidades, 100 secciones, 500 materiales, 100 desafíos y 1000 preguntas en total. El archivo no pasa de 512 KB.
-18. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
+18. **Publicación y recuperación de vidas**: al importar, los desafíos se publican y quedan accesibles para los alumnos automáticamente (el docente puede apagar esa opción en la pantalla de revisión). Un desafío práctico solo se publica cuando su contenido está completo (plantilla y tests); eso lo completa el docente en el editor, así que ese desafío queda sin publicar hasta entonces. Eso no es un error del JSON. No generes desafíos ni nodos con `politicaVidas: "RECUPERACION"`: la plataforma crea y gestiona las recuperaciones de vida automáticamente.
+19. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
 
 ## Descripción del curso
 

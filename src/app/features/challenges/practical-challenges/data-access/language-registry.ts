@@ -56,6 +56,8 @@ export interface LanguageDefinition {
   readonly testNamePattern: RegExp | null;
   /** Exact file-name endings the backend treats as test sources. */
   readonly testNameEndings: readonly string[];
+  /** Additional files a complete draft needs, relative to the repository root. */
+  readonly requiredDraftFiles?: readonly string[];
   readonly scaffolding: readonly { readonly path: string; readonly content: string }[];
   readonly setupPaths: Readonly<Record<TemplateFileKind, string>>;
   readonly setupExamples: Readonly<Record<TemplateFileKind, string>>;
@@ -279,6 +281,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testExtension: '.test.ts',
     testNamePattern: /\.(test|spec)\.[cm]?ts$/i,
     testNameEndings: ['.test.ts', '.spec.ts', '.test.mts', '.spec.mts', '.test.cts', '.spec.cts'],
+    requiredDraftFiles: ['tsconfig.json'],
     setupPaths: {
       readme: 'README.md',
       pom: 'package.json',
@@ -346,6 +349,15 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     testExtension: '.cs',
     testNamePattern: /Tests?\.cs$/i,
     testNameEndings: ['Tests.cs', 'Test.cs'],
+    requiredDraftFiles: [
+      'global.json',
+      'NuGet.Config',
+      'src/Exercise/packages.lock.json',
+      'visible/VisibleTests.csproj',
+      'visible/packages.lock.json',
+      'tests/hidden/HiddenTests.csproj',
+      'tests/hidden/packages.lock.json',
+    ],
     setupPaths: {
       readme: 'README.md',
       pom: 'src/Exercise/Exercise.csproj',
@@ -506,6 +518,9 @@ export function monacoLanguageForPath(path: string): string {
  * derive which component a suite belongs to from where its classes live.
  */
 export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/** Root of the backend project of a stack-backed challenge; mirrors the backend stack layout. */
+export const BACKEND_COMPONENT_ROOT = 'components/api';
 
 /**
  * Whether `path` is a hidden test of a composition component (`tests/components/<id>/...`).

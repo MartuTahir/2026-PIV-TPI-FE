@@ -49,71 +49,60 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     TPipe,
   ],
   template: `
-    <header class="head">
-      <div class="tools">
-        <!-- #1369: only when the market was opened from the 3D world, back to the same unit. -->
-        @if (returnLink(); as back) {
-          <a genericButton variant="secondary" size="sm" [routerLink]="back">
-            <generic-icon name="arrow-left" [size]="16" label="" />
-            {{ 'marketplace.misc.header.backToWorld' | t }}
-          </a>
-        }
-        <!-- A balance that could not be read is told, not dropped: the actions that depend on it
-             would otherwise look disabled for no reason. -->
-        @if (walletFailed()) {
-          <span class="wallet-failed" role="status">
-            {{ 'marketplace.header.wallet.failed' | t }}
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              (click)="retryWallet.emit()"
-            >
-              {{ 'common.actions.retry' | t }}
-            </button>
-          </span>
-        }
-        <!-- Available coins (already net of the reserved ones) and, only when there are
-             any, the coins held by purchases still in progress. -->
-        @if (hasWallet()) {
-          <generic-tooltip
-            [text]="'marketplace.header.wallet.tooltip' | t"
-            [disabled]="reserved() === 0"
-            position="bottom"
-          >
-            <a class="wallet" routerLink="/accounting">
-              <span class="part">
-                <generic-item-icon kind="coin" [size]="20" />
-                @if (reserved() > 0) {
-                  {{ 'marketplace.header.wallet.available' | t: { n: coins() } }}
-                } @else {
-                  {{ 'marketplace.header.coins' | t: { n: coins() } }}
-                }
-              </span>
-              @if (reserved() > 0) {
+    @if (hasHeadTools()) {
+      <header class="head">
+        <div class="tools">
+          <!-- #1369: only when the market was opened from the 3D world, back to the same unit. -->
+          @if (returnLink(); as back) {
+            <a genericButton variant="secondary" size="sm" [routerLink]="back">
+              <generic-icon name="arrow-left" [size]="16" label="" />
+              {{ 'marketplace.misc.header.backToWorld' | t }}
+            </a>
+          }
+          <!-- A balance that could not be read is told, not dropped: the actions that depend on it
+               would otherwise look disabled for no reason. -->
+          @if (walletFailed()) {
+            <span class="wallet-failed" role="status">
+              {{ 'marketplace.header.wallet.failed' | t }}
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="retryWallet.emit()"
+              >
+                {{ 'common.actions.retry' | t }}
+              </button>
+            </span>
+          }
+          <!-- Available coins live in the topbar course pill for students; only reserved coins
+               (which the topbar pill does not show) appear here so the balance is never duplicated. -->
+          @if (showReservedPill()) {
+            <generic-tooltip [text]="'marketplace.header.wallet.tooltip' | t" position="bottom">
+              <a class="wallet" routerLink="/accounting">
                 <span class="part reserved">
                   <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   <generic-icon name="lock" [size]="16" />
                   {{ 'marketplace.header.wallet.reserved' | t: { n: reservedText() } }}
                 </span>
-              }
-            </a>
-          </generic-tooltip>
-          <app-help-hint [topic]="helpTopics.reservedCoins" />
-        }
-        <!-- Only once the courses are known: an empty list while they load would show the
-             name as text and then jump to the dropdown. -->
-        @if (!coursesLoading()) {
-          <app-course-switcher
-            [courses]="courses()"
-            [courseId]="courseId()"
-            [currentName]="displayName()"
-            (courseChange)="changeCourse($event)"
-          />
-        }
-      </div>
-    </header>
+              </a>
+            </generic-tooltip>
+            <app-help-hint [topic]="helpTopics.reservedCoins" />
+          }
+          <!-- Students pick the course in the pill of the topbar; staff (no inventory) keep this
+               picker. Only once the courses are known: an empty list while they load would show
+               the name as text and then jump to the dropdown. -->
+          @if (!showInventory() && !coursesLoading()) {
+            <app-course-switcher
+              [courses]="courses()"
+              [courseId]="courseId()"
+              [currentName]="displayName()"
+              (courseChange)="changeCourse($event)"
+            />
+          }
+        </div>
+      </header>
+    }
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
     <div class="navigation-row">
       <generic-nav-tabs
@@ -189,6 +178,16 @@ export class CourseMarketHeaderComponent {
   });
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
+  /** Show only reserved coins here: available balance already lives in the topbar course pill. */
+  protected readonly showReservedPill = computed(() => this.hasWallet() && this.reserved() > 0);
+  /** Omit the empty top tools row when nothing sits in it. */
+  protected readonly hasHeadTools = computed(
+    () =>
+      this.returnLink() !== null ||
+      this.walletFailed() ||
+      this.showReservedPill() ||
+      (!this.showInventory() && !this.coursesLoading()),
+  );
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));
   protected readonly reserved = computed(() => this.reservedBalance() ?? 0);
   protected readonly reservedText = computed(() => this.format(this.reserved()));

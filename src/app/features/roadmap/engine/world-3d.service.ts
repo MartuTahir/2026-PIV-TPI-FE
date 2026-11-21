@@ -81,7 +81,7 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { buildPortal, portalLabel, type PortalState, type ZonePortal } from './zone-portal';
 import {
   TOWER_MARK_MODELS,
   TOWER_MARK_MODELS_BY_STATE,
@@ -182,6 +182,14 @@ interface ZombiePatrol {
   /** Distance already walked from the start point, and the way it is going (1 or -1). */
   t: number;
   dir: 1 | -1;
+}
+
+/** A zone's portal standing on the island (HU-58), with the spot it stands on and its state. */
+interface PlacedPortal extends ZonePortal {
+  readonly spot: PortalPlaced;
+  readonly state: PortalState;
+  readonly label: THREE.Sprite;
+  readonly portalTop: number;
 }
 
 /** Anything three.js can release from the GPU (geometries, materials, textures). */
@@ -672,13 +680,17 @@ export class World3dService {
   /**
    * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
    * null when there is no character yet or it is behind the camera.
+   *
+   * The top is the character's normalized height (the same the controller scales the body to),
+   * not the bounding box of the group: that box takes in the orbiting pet, the avatar FX and the
+   * idle animation, so it changes every frame and the emote wheel anchored here shook with it.
    */
   headScreenPoint(): { x: number; y: number } | null {
     const char = this.charController?.char;
     const camera = this.camController?.camera;
     const canvas = this.renderer?.domElement;
     if (!char || !camera || !canvas) return null;
-    const top = new THREE.Box3().setFromObject(char).max.y;
+    const top = char.position.y + this.sx * 0.5625;
     const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
     if (ndc.z > 1) return null;
     return {
@@ -976,10 +988,7 @@ export class World3dService {
   private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
-  private readonly portals = new Map<
-    string,
-    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
-  >();
+  private readonly portals = new Map<string, PlacedPortal>();
   private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
@@ -2554,7 +2563,7 @@ export class World3dService {
     this.applyTheme(initialTheme);
 
     this.charController = this.createCharacterController();
-    this.charController.bindInput();
+    this.charController.bindInput(canvas);
 
     // Click-to-move: right click or tap (dragging does not move)
     {
@@ -2784,7 +2793,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
-      fitLavaBuilding(m, model);
+      fitLavaBuilding(m, model, this.tileTop);
       fitSnowBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
@@ -2837,7 +2846,7 @@ export class World3dService {
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
-      fitLavaBuilding(g, m.model);
+      fitLavaBuilding(g, m.model, this.tileTop);
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
@@ -2935,7 +2944,7 @@ export class World3dService {
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
-      fitLavaBuilding(g, x.model);
+      fitLavaBuilding(g, x.model, this.tileTop);
       fitSnowBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
@@ -4741,12 +4750,13 @@ export class World3dService {
       }
       this.updateMarketProximity(bestMarket);
 
-      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
-      // for reduced motion
+      // Proximity to a zone's portal (HU-58); it beats and draws sparks in meanwhile, unless the
+      // student asked for reduced motion
       let bestPortal: PortalPlaced | null = null;
       let pd = 2.6;
       for (const portal of this.portals.values()) {
-        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        if (!this.reducedMotion) portal.update(t, dt);
+        this.updatePortalLabelPosition(portal);
         const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < pd) {
@@ -5257,8 +5267,7 @@ export class World3dService {
     for (const [zoneId, portal] of this.portals) {
       const state = states.get(zoneId);
       if (!state || state === portal.state) continue;
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
+      portal.dispose();
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
   }
@@ -5368,22 +5377,24 @@ export class World3dService {
 
   /** The portals of the layout, after dropping the ones of a previous island. */
   private placePortals(layout: WorldLayout): void {
-    for (const portal of this.portals.values()) {
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
-    }
-    this.portals.clear();
-    this.lastNearPortalId = null;
+    this.disposePortals();
     for (const spot of layout.portals ?? []) {
       this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
     }
   }
 
-  private buildPortalAt(
-    spot: PortalPlaced,
-    state: PortalState,
-  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
-    const { group, core } = buildPortal(state);
+  /** Takes every zone portal out of the scene and releases its GPU resources. */
+  private disposePortals(): void {
+    // Absent on a world torn down before it was built (specs build it without the constructor)
+    if (!this.portals) return;
+    for (const portal of this.portals.values()) portal.dispose();
+    this.portals.clear();
+    this.lastNearPortalId = null;
+  }
+
+  private buildPortalAt(spot: PortalPlaced, state: PortalState): PlacedPortal {
+    const { group, core, update, dispose } = buildPortal(state, this.biome);
+    const portalTop = new THREE.Box3().setFromObject(group).max.y;
     group.name = `zone-portal:${spot.zoneId}`;
     const [x, z] = this.ax(spot.q, spot.r);
     group.position.set(x, 0, z);
@@ -5391,11 +5402,52 @@ export class World3dService {
     // The portal's size is made for the archipelago; on the island it stands about a tile tall
     group.scale.setScalar(this.sx * 0.6);
     // The way back to the unit reads as a return, not as one more zone
-    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
-    label.position.set(0, 2.25, 0);
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title, state);
+    label.position.set(0, portalTop + 1, 0);
     group.add(label);
     this.scene.add(group);
-    return { spot, group, core, state };
+    return { spot, group, core, update, dispose, state, label, portalTop };
+  }
+
+  /** Keep the underline a fixed number of screen pixels above the portal in every camera view. */
+  private updatePortalLabelPosition(portal: PlacedPortal): void {
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!camera || !canvas || canvas.clientHeight === 0) return;
+
+    portal.group.updateWorldMatrix(true, false);
+    camera.updateWorldMatrix(true, false);
+    const portalTopWorld = portal.group.localToWorld(new THREE.Vector3(0, portal.portalTop, 0));
+    const portalTopNdc = portalTopWorld.clone().project(camera);
+    if (portalTopNdc.z < -1 || portalTopNdc.z > 1) {
+      portal.label.visible = false;
+      return;
+    }
+    portal.label.visible = true;
+
+    // The label's visible decoration ends around 176 of 192 texture pixels. Move its center up
+    // by that projected inset plus an 18px gap, then convert the target screen point back to world.
+    const onePixelWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + 2 / canvas.clientHeight,
+      portalTopNdc.z,
+    )
+      .unproject(camera)
+      .distanceTo(portalTopWorld);
+    if (onePixelWorld === 0) return;
+
+    const worldScale = portal.group.getWorldScale(new THREE.Vector3()).y;
+    const labelInsetRatio: unknown = portal.label.userData['labelVisibleBottomInsetRatio'];
+    const visibleBottomInsetRatio =
+      typeof labelInsetRatio === 'number' ? labelInsetRatio : (176 - 96) / 192;
+    const visibleBottomInset = visibleBottomInsetRatio * portal.label.scale.y * worldScale;
+    const centerOffsetPixels = visibleBottomInset / onePixelWorld + 18;
+    const targetWorld = new THREE.Vector3(
+      portalTopNdc.x,
+      portalTopNdc.y + (2 * centerOffsetPixels) / canvas.clientHeight,
+      portalTopNdc.z,
+    ).unproject(camera);
+    portal.label.position.copy(portal.group.worldToLocal(targetWorld));
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
@@ -7254,6 +7306,7 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposePortals();
     this.nodeBarriers?.dispose();
     this.barrierTargets?.clear();
     this.disposeSnowScenery();

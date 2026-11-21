@@ -46,7 +46,6 @@ import {
   toScaffoldPreviewRequest,
 } from '../../data-access/component-add.wire';
 import { WebStackOption } from '../../data-access/technology-selection.models';
-import { NO_STACK_VALUE } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { GitLocalCloneComponent } from '../../ui/git-local-clone/git-local-clone.component';
@@ -80,6 +79,10 @@ import {
 } from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
+  buildCsharpBugFixingSample,
+  CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH,
+} from '../../data-access/sample-csharp-bug-fixing.fixture';
+import {
   buildCsharpRefactoringSample,
   CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
   CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
@@ -108,6 +111,10 @@ import {
   TYPESCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
   buildTypeScriptBugFixingSample,
 } from '../../data-access/sample-typescript-bug-fixing.fixture';
+import {
+  buildJavaScriptBugFixingSample,
+  JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+} from '../../data-access/sample-javascript-bug-fixing.fixture';
 import {
   TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
   buildTypeScriptRefactoringSample,
@@ -245,6 +252,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    /** The saved limits fit the profile: the page shows no raised-limit notice. */
+    limitsRaised: signal(false),
     cards: signal([]),
     cardErrors: signal({}),
     suitesUnsupported: signal(false),
@@ -340,6 +349,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       { ref: 'refs/heads/tests', sha: 'tests-sha' },
     ]),
     holdsRepositoryRefs: vi.fn(() => true),
+    saveRetrying: signal(false),
     syncTemplate: vi.fn(
       (
         _files: readonly { path: string; content: string }[],
@@ -2048,12 +2058,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const button = (testId: string): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
 
-    it('hides the back-to-content button the dialog replaces', async () => {
+    it('goes back to «Contenido» without saving, so the wizard is never a dead end (#2736)', async () => {
       openFromContent();
       await fixture.whenStable();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
 
+      const exit = button('exit-without-saving');
       expect(fixture.componentInstance.opensFromContent()).toBe(true);
-      expect(button('exit-without-saving')).toBeNull();
+      expect(exit?.textContent?.trim()).toBe('Volver a «Contenido»');
+      exit?.click();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        RETURN_URL + '?editedChallenge=challenge-1',
+      );
     });
 
     it('asks whether to stay or leave once the commit lands', () => {
@@ -3170,11 +3191,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('refactoring baseline (starter validation)', () => {
+    // A Java draft carries its pom.xml: the preview refuses a project without its descriptor.
     const renderRefactoring = (
       files = [
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ],
     ): void => {
       api.challenge.hasValue = (): boolean => true;
@@ -3258,6 +3284,44 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isRefactoring()).toBe(true);
       expect(page().querySelector('[data-testid="refactoring-baseline"]')).not.toBeNull();
       expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
+    });
+
+    it('uses the backend component root of a stack challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
+    });
+
+    it('detects a legacy stack tree under the backend component root', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: false,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
     });
 
     it('tells the mandatory panel what the starter run is and the thresholds of the draft', () => {
@@ -3683,7 +3747,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps a reused baseline current after a documentation-only save', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3707,7 +3774,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps the preview enabled after an unsaved source edit', async () => {
       const sourceHash = await refactoringSourceHash(
-        [{ path: 'Main.java', content: 'class Main {}' }],
+        [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: 'pom.xml', content: '<project />' },
+        ],
         languageDefinition('JAVA'),
       );
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -3785,8 +3855,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(typeof previewSignature).toBe('string');
     });
@@ -3809,6 +3883,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -3817,9 +3896,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
+        { path: 'pom.xml', content: '<project />' },
       ]);
       expect(previewSignature).toBe(
-        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+        draftFilesSignature([
+          { path: 'Main.java', content: 'class Main {}' },
+          {
+            path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+            content: 'class MainTest {}',
+          },
+          { path: 'pom.xml', content: '<project />' },
+        ]),
       );
     });
 
@@ -3980,7 +4071,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('tells what to change instead of sending a draft without source files', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
-      renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
+      renderRefactoring([
+        { path: 'README.md', content: '# Calc' },
+        { path: 'pom.xml', content: '<project />' },
+      ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
@@ -3996,6 +4090,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+        { path: 'pom.xml', content: '<project />' },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -4409,6 +4504,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
 
     expect(page.discardTarget()).toBeNull();
+  });
+
+  it('names the retry wait on the save button while a save repeats itself', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.saving');
+
+    api.saveRetrying.set(true);
+
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.retryingSave');
+    api.saveRetrying.set(false);
   });
 
   it('does not discard or leave when a save starts while the exit confirmation is open', () => {
@@ -5913,6 +6022,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'Crear carpeta',
       'Crear a partir de template',
       'Agregar componente',
+      'Deshacer agregar componente (no hay nada para deshacer)',
       'Cargar desafío de ejemplo',
       'Contraer explorador de archivos',
     ]);
@@ -5963,6 +6073,143 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(files.find(file => file.path === 'Main.java')?.content).toBe('class Main {}');
       expect(api.syncTemplate.mock.calls.length).toBe(syncCalls);
       expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+    });
+
+    describe('moving the original project', () => {
+      const move = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/api/src/Main.java', content: 'edited' },
+          { path: 'components/api/tests/hidden/T.java', content: 'private' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      };
+      const draft = [
+        { path: 'src/Main.java', content: 'edited' },
+        { path: 'tests/hidden/T.java', content: 'private' },
+        { path: 'README.md', content: '# kept' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+
+      it('removes the moved paths, adds the moved files and saves the old paths as deleted', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        const store = preview(move);
+
+        fixture.componentInstance.addComponent(intent);
+
+        const sent = vi.mocked(store.preview).mock.calls[0][2];
+        expect(sent.map(file => file.path)).toEqual(draft.map(file => file.path));
+        const paths = fixture.componentInstance.draftFiles().map(file => file.path);
+        expect(paths).not.toContain('src/Main.java');
+        expect(paths).not.toContain('tests/hidden/T.java');
+        expect(paths).toEqual(
+          expect.arrayContaining([
+            'README.md',
+            'components/api/src/Main.java',
+            'components/api/tests/hidden/T.java',
+            'components/web-2/package.json',
+          ]),
+        );
+
+        saveWithPrompt();
+        expectSynced(
+          [
+            { path: 'README.md', content: '# kept' },
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/api/src/Main.java', content: 'edited' },
+            { path: 'components/api/tests/hidden/T.java', content: 'private' },
+            { path: 'components/web-2/package.json', content: '{}' },
+          ],
+          ['src/Main.java', 'tests/hidden/T.java'],
+        );
+      });
+
+      it('tells the professor, without blocking, that the project moved', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        preview(move);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          expect.stringContaining('movió a su propia carpeta'),
+          expect.any(Number),
+        );
+      });
+
+      it('does not announce a move for a proposal that only adds files', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        preview({ ...move, proposedDeletedPaths: [] });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).not.toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          expect.stringContaining('movió'),
+          expect.any(Number),
+        );
+      });
+
+      it('discards the proposal when a file it moves was edited while it was pending', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        const pending = new Subject<ScaffoldPreviewWire>();
+        vi.spyOn(fixture.componentInstance.componentAdd, 'preview').mockReturnValue(pending);
+        vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file => (file.path === 'src/Main.java' ? { ...file, content: 'newer' } : file)),
+        );
+        pending.next(move as ScaffoldPreviewWire);
+
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === 'src/Main.java')?.content).toBe('newer');
+        expect(files.map(file => file.path)).not.toContain('components/api/src/Main.java');
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('borrador cambió'),
+          8000,
+        );
+      });
+
+      const diagnostics: readonly (readonly [string, string])[] = [
+        ['ROOT_MOVE_UNSAVED_FILES', 'Guardá tu borrador primero'],
+        ['ROOT_PATH_CONFLICT', 'esa carpeta ya existe'],
+        ['GRADING_PROFILE_MISMATCH', 'configuración de corrección'],
+        ['GRADING_COMPONENT_STACK_REQUIRED', 'no tiene stack'],
+        ['GRADING_COMPONENT_STACKS_NOT_DISPATCHED', 'perfiles distintos'],
+        ['COMPOSITION_COMPONENT_ROOT_INVALID', 'composición'],
+      ];
+      for (const [code, text] of diagnostics) {
+        it(`explains the ${code} diagnostic and keeps the draft`, () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(draft);
+          preview({ status: 'REJECTED', diagnostics: [{ code, repairable: true }] });
+
+          fixture.componentInstance.addComponent(intent);
+
+          expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+            'src/Main.java',
+          );
+          expect(toast.show).toHaveBeenCalledWith(
+            'warning',
+            expect.any(String),
+            expect.stringContaining(text),
+            8000,
+          );
+        });
+      }
     });
 
     describe('evaluation document', () => {
@@ -6110,6 +6357,28 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(texts.some(text => text.includes('raw backend text'))).toBe(false);
       });
 
+      it('says the binary files of the moved project stayed in place', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: COMPOSITION, content: '{}' }]);
+        preview({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/web-2/package.json', content: '{}' },
+          ],
+          warnings: [{ code: 'ROOT_MOVE_BINARY_FILES_LEFT', componentId: null, message: 'raw' }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('archivos binarios'),
+          8000,
+        );
+      });
+
       it('says a generic warning for a code it has no text for', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: COMPOSITION, content: '{}' }]);
@@ -6150,6 +6419,161 @@ describe('TemplateAuthoringV2PageComponent', () => {
       });
     });
 
+    describe('a component that scores only with its starter test', () => {
+      const STARTER = 'tests/components/web-2/hidden/web-2-starter.test.ts';
+      const STARTER_CONTENT = "test('starter', () => expect(true).toBe(true));";
+      const starterProposal = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/web-2/package.json', content: '{}' },
+          { path: STARTER, content: STARTER_CONTENT },
+          { path: 'tests/grading.yml', content: 'suites: [web-2-starter]' },
+        ],
+        warnings: [
+          {
+            code: 'COMPONENT_STARTER_ONLY',
+            componentId: 'web-2',
+            repairable: true,
+            message: 'raw backend text',
+          },
+        ],
+      };
+      const begin = (): ComponentAddStore => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const store = preview(starterProposal);
+        fixture.componentInstance.addComponent(intent);
+        fixture.detectChanges();
+        return store;
+      };
+      const confirmModalText = (): string =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="starter-only-confirm"]')
+          ?.textContent ?? '';
+
+      it('says, with its own text, that the component scores only with its starter', () => {
+        begin();
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          spanishI18n().t('practicalAuthoringV2.componentAdd.warnings.componentStarterOnly', {
+            component: 'web-2',
+          }),
+          8000,
+        );
+        const texts = toast.show.mock.calls.map(call => String(call[2]));
+        expect(texts.some(text => text.includes('raw backend text'))).toBe(false);
+      });
+
+      it('asks before saving while the starter is unchanged, and cancel saves nothing', () => {
+        begin();
+
+        fixture.componentInstance.saveHeader();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.starterOnlyConfirm()).toEqual(['web-2']);
+        expect(fixture.componentInstance.savePromptOpen()).toBe(false);
+        expect(confirmModalText()).toContain(
+          spanishI18n().t('practicalAuthoringV2.componentAdd.starterOnly.messageOne', {
+            name: 'web-2',
+          }),
+        );
+        expect(confirmModalText()).toContain('Guardar igual');
+
+        fixture.componentInstance.cancelStarterOnlySave();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.starterOnlyConfirm()).toBeNull();
+        expect(fixture.componentInstance.savePromptOpen()).toBe(false);
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+      });
+
+      it('saves through the commit message after the confirmation', () => {
+        begin();
+
+        fixture.componentInstance.saveHeader();
+        fixture.componentInstance.confirmStarterOnlySave();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.starterOnlyConfirm()).toBeNull();
+        expect(fixture.componentInstance.savePromptOpen()).toBe(true);
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        fixture.componentInstance.commitMessage.set(TEST_COMMIT_MESSAGE);
+        fixture.componentInstance.confirmSave();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        const sentFiles = api.syncTemplate.mock.calls[0][0];
+        expect(sentFiles.map(file => file.path)).toContain(STARTER);
+        // A saved draft forgets the record: nothing is asked again.
+        expect(fixture.componentInstance.starterOnlyComponents()).toEqual([]);
+      });
+
+      it('does not ask after the starter was edited', () => {
+        begin();
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file =>
+            file.path === STARTER ? { ...file, content: "test('real', () => {});" } : file,
+          ),
+        );
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.starterOnlyConfirm()).toBeNull();
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not ask after the starter was deleted', () => {
+        begin();
+        fixture.componentInstance.draftFiles.update(files =>
+          files.filter(file => file.path !== STARTER),
+        );
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.starterOnlyConfirm()).toBeNull();
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      });
+
+      it('undo removes the record of the starter', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+        ]);
+        const store = preview({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/api-2/pom.xml', content: '<project/>' },
+          ],
+        });
+        fixture.componentInstance.addComponent({ ...intent, name: 'api-2', rootPath: 'api-2' });
+        vi.mocked(store.preview).mockReturnValue(of(starterProposal as ScaffoldPreviewWire));
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.starterOnlyComponents()).toEqual(['web-2']);
+
+        fixture.componentInstance.undoComponentAdd();
+
+        expect(fixture.componentInstance.starterOnlyComponents()).toEqual([]);
+        saveWithPrompt();
+        expect(fixture.componentInstance.starterOnlyConfirm()).toBeNull();
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      });
+
+      it('forgets the record when the changes are discarded', () => {
+        begin();
+
+        fixture.componentInstance.cancelChanges();
+
+        expect(fixture.componentInstance.starterOnlyComponents()).toEqual([]);
+      });
+    });
+
     describe('a dialog that opens again', () => {
       const ASPNET: WebStackOption = {
         id: 'csharp-aspnet-core',
@@ -6167,11 +6591,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
         if (!found) throw new Error('the add-component dialog is not rendered');
         return found;
       };
-      const technologySelect = (): HTMLSelectElement => {
-        const found = dialogRoot().querySelector<HTMLSelectElement>('generic-select select');
-        if (!found) throw new Error('no technology select');
+      const technologyRadio = (id: string): HTMLInputElement => {
+        const found = dialogRoot().querySelector<HTMLInputElement>(
+          `input[name="component-add-technology"][value="${id}"]`,
+        );
+        if (!found) throw new Error(`no technology "${id}"`);
         return found;
       };
+      const pickedTechnology = (): string | undefined =>
+        dialogRoot().querySelector<HTMLInputElement>(
+          'input[name="component-add-technology"]:checked',
+        )?.value;
       const addButton = (): HTMLButtonElement => {
         const found = [...dialogRoot().querySelectorAll('button')].find(candidate =>
           candidate.textContent?.includes('Agregar'),
@@ -6201,12 +6631,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         fixture.componentInstance.openComponentAdd();
         fixture.detectChanges();
+        technologyRadio('csharp').click();
+        fixture.detectChanges();
         const aspnet = dialogRoot().querySelector<HTMLInputElement>(
-          `app-web-stack-selector input[value="${ASPNET.id}"]`,
+          `app-web-stack-chips input[value="${ASPNET.id}"]`,
         );
         aspnet?.click();
         fixture.detectChanges();
-        expect(technologySelect().value).toBe('csharp');
+        expect(pickedTechnology()).toBe('csharp');
         addButton().click();
         fixture.detectChanges();
         expect(fixture.componentInstance.componentAddOpen()).toBe(false);
@@ -6218,15 +6650,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
           technologyId: 'csharp',
           stackId: ASPNET.id,
         });
+        // A component added with a stack is an HTTP service for the limit, before the save.
+        expect(store.addedComponents().map(component => component.httpService)).toEqual([true]);
 
         fixture.componentInstance.openComponentAdd();
         fixture.detectChanges();
 
-        expect(technologySelect().value).toBe('java');
-        const checked = dialogRoot().querySelector<HTMLInputElement>(
-          'app-web-stack-selector input[type="radio"]:checked',
-        );
-        expect(checked?.value).toBe(NO_STACK_VALUE);
+        expect(pickedTechnology()).toBe('java');
+        // Java has no stack on offer here, and the C# pick of the first add is not remembered.
+        expect(dialogRoot().querySelector('app-web-stack-chips')).toBeNull();
 
         addButton().click();
         const intent = vi.mocked(store.preview).mock.calls[1][0];
@@ -6372,7 +6804,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(toast.show).toHaveBeenCalledWith(
           'warning',
           expect.any(String),
-          expect.stringContaining('Quitá el segundo servicio'),
+          expect.stringContaining('máximo de servicios HTTP'),
           8000,
         );
       });
@@ -6504,6 +6936,106 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.addComponent(intent);
 
         expect(first).not.toHaveBeenCalled();
+      });
+
+      describe('a component refused after the first composition was applied', () => {
+        const original = [{ path: 'Main.java', content: 'class Main {}' }];
+        const firstComposition = {
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":1}' },
+            { path: 'tests/composition-evaluation.json', content: '{}' },
+          ],
+        };
+        const begin = (): { store: ComponentAddStore; first: MockInstance } => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(original);
+          fixture.componentInstance.selectFile('Main.java');
+          fixture.componentInstance.openComponentAdd();
+          return initial(firstComposition);
+        };
+        const expectUnchanged = (store: ComponentAddStore, openBefore: string[]): void => {
+          expect(fixture.componentInstance.draftFiles()).toEqual(original);
+          expect(fixture.componentInstance.openPaths()).toEqual(openBefore);
+          expect(fixture.componentInstance.selectedPath()).toBe('Main.java');
+          expect(store.addedComponents()).toEqual([]);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+          expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        };
+
+        it('a refused add after the first composition leaves the draft exactly as before', () => {
+          const { store } = begin();
+          const openBefore = fixture.componentInstance.openPaths();
+          vi.mocked(store.preview).mockReturnValue(
+            of({
+              status: 'REJECTED',
+              diagnostics: [{ code: 'TEST_SOURCE_MISPLACED', repairable: true }],
+            } as ScaffoldPreviewWire),
+          );
+
+          fixture.componentInstance.addComponent(intent);
+
+          expectUnchanged(store, openBefore);
+          expect(toast.show).toHaveBeenCalledWith(
+            'warning',
+            expect.any(String),
+            spanishI18n().t('practicalAuthoringV2.componentAdd.notice.testSourceMisplaced'),
+            8000,
+          );
+        });
+
+        it('a failed component request after the first composition leaves the draft as before', () => {
+          const { store } = begin();
+          const openBefore = fixture.componentInstance.openPaths();
+          vi.mocked(store.preview).mockReturnValue(throwError(() => new Error('offline')));
+
+          fixture.componentInstance.addComponent(intent);
+
+          expectUnchanged(store, openBefore);
+        });
+
+        it('a retry after the refusal asks for the first composition again and undo removes it', () => {
+          const { store, first } = begin();
+          const openBefore = fixture.componentInstance.openPaths();
+          vi.mocked(store.preview).mockReturnValueOnce(
+            of({
+              status: 'REJECTED',
+              diagnostics: [{ code: 'WORKSPACE_PATH_INVALID', repairable: true }],
+            } as ScaffoldPreviewWire),
+          );
+          fixture.componentInstance.addComponent(intent);
+
+          fixture.componentInstance.addComponent(intent);
+
+          expect(first).toHaveBeenCalledTimes(2);
+          expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+            'components/web-2/package.json',
+          );
+          fixture.componentInstance.undoComponentAdd();
+          expect(fixture.componentInstance.draftFiles()).toEqual(original);
+          expect(fixture.componentInstance.openPaths()).toEqual(openBefore);
+          expect(store.addedComponents()).toEqual([]);
+        });
+      });
+
+      it('undo after a successful first add removes the initial composition too', () => {
+        const original = [{ path: 'Main.java', content: 'class Main {}' }];
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(original);
+        const { store } = initial({
+          status: 'PROPOSED',
+          proposedFiles: [{ path: COMPOSITION, content: '{"components":1}' }],
+        });
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+          COMPOSITION,
+        );
+
+        fixture.componentInstance.undoComponentAdd();
+
+        expect(fixture.componentInstance.draftFiles()).toEqual(original);
+        expect(store.addedComponents()).toEqual([]);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
       });
     });
 
@@ -6665,7 +7197,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(toast.show).toHaveBeenCalledWith(
         'warning',
         expect.any(String),
-        expect.stringContaining('Quitá el segundo servicio'),
+        expect.stringContaining('máximo de servicios HTTP'),
         8000,
       );
     });
@@ -6684,10 +7216,450 @@ describe('TemplateAuthoringV2PageComponent', () => {
         8000,
       );
     });
+
+    describe('validation at add time', () => {
+      const refusal = (code: string): { status: 'REJECTED'; diagnostics: unknown[] } => ({
+        status: 'REJECTED',
+        diagnostics: [{ code, message: 'tests/hidden/T.java', repairable: true }],
+      });
+      const text = (key: string): string =>
+        spanishI18n().t(`practicalAuthoringV2.componentAdd.notice.${key}`);
+      const files = [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+
+      it('keeps the draft and explains when the preview refuses a misplaced test source', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('TEST_SOURCE_MISPLACED'));
+        fixture.componentInstance.openComponentAdd();
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(fixture.componentInstance.draftFiles()).toEqual(files);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('testSourceMisplaced'),
+          8000,
+        );
+        expect(text('testSourceMisplaced')).toContain('no se agregó');
+        const shown = toast.show.mock.calls.map(call => String(call[2]));
+        expect(shown.some(item => item.includes('tests/hidden/T.java'))).toBe(false);
+      });
+
+      it('explains an invalid workspace path', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('WORKSPACE_PATH_INVALID'));
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('pathInvalid'),
+          8000,
+        );
+      });
+
+      it('shows the incomplete-content text instead of technology unavailable', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('TEMPLATE_CONTENT_INCOMPLETE'));
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('contentIncomplete'),
+          8000,
+        );
+        expect(toast.show).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          text('unavailable'),
+          expect.anything(),
+        );
+      });
+
+      it('keeps the previous text for a capability that is unavailable', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'COMPONENT_CAPABILITY_UNAVAILABLE', repairable: false }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          text('unavailable'),
+          8000,
+        );
+      });
+    });
+
+    describe('undoing an addition', () => {
+      const draft = [
+        { path: 'src/Main.java', content: 'edited' },
+        { path: 'tests/hidden/T.java', content: 'private' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+      const move = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/api/src/Main.java', content: 'edited' },
+          { path: 'components/api/tests/hidden/T.java', content: 'private' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      };
+      const undoButton = (): HTMLButtonElement => {
+        const buttons = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        );
+        const found = buttons.find(button => button.title.startsWith('Deshacer'));
+        if (!found) throw new Error('undo button not rendered');
+        return found;
+      };
+      const ctrlZ = (target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'z',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const start = (): ComponentAddStore => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        fixture.componentInstance.selectFile('src/Main.java');
+        return preview(move);
+      };
+
+      it('undo restores files, deleted paths and the pending component in one click', () => {
+        const store = start();
+        const openBefore = fixture.componentInstance.openPaths();
+        expect(undoButton().disabled).toBe(true);
+        fixture.componentInstance.addComponent(intent);
+        fixture.detectChanges();
+        expect(store.addedComponents()).toEqual([{ id: 'web-2', rootPath: 'components/web-2' }]);
+        expect(undoButton().disabled).toBe(false);
+        expect(undoButton().title).toBe('Deshacer: agregar componente “web-2” (Ctrl+Z)');
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).not.toContain(
+          'src/Main.java',
+        );
+
+        undoButton().click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(fixture.componentInstance.openPaths()).toEqual(openBefore);
+        expect(fixture.componentInstance.selectedPath()).toBe('src/Main.java');
+        expect(store.addedComponents()).toEqual([]);
+        expect(undoButton().disabled).toBe(true);
+        expect(toast.show).toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          spanishI18n().t('practicalAuthoringV2.componentAdd.notice.undone', { name: 'web-2' }),
+          6000,
+        );
+        // Back on the saved files: nothing is left to save, and no path is deleted.
+        expect(fixture.componentInstance.pendingChanges()).toBe(0);
+      });
+
+      it('undoes two additions in reverse order', () => {
+        const store = start();
+        fixture.componentInstance.addComponent(intent);
+        const afterFirst = fixture.componentInstance.draftFiles();
+        vi.mocked(store.preview).mockReturnValue(
+          of({
+            status: 'PROPOSED',
+            proposedFiles: [
+              { path: COMPOSITION, content: '{"components":3}' },
+              { path: 'components/worker/pom.xml', content: '<project/>' },
+            ],
+          } as ScaffoldPreviewWire),
+        );
+        fixture.componentInstance.addComponent({
+          ...intent,
+          name: 'worker',
+          rootPath: 'components/worker',
+        });
+
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles()).toEqual(afterFirst);
+        expect(store.addedComponents().map(item => item.id)).toEqual(['web-2']);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(store.addedComponents()).toEqual([]);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+      });
+
+      it('Ctrl+Z is ignored inside Monaco and acts elsewhere', () => {
+        start();
+        fixture.componentInstance.addComponent(intent);
+        const editor = document.createElement('div');
+        editor.className = 'monaco-editor';
+        const inner = document.createElement('textarea');
+        editor.appendChild(inner);
+        document.body.appendChild(editor);
+        try {
+          expect(ctrlZ(inner).defaultPrevented).toBe(false);
+          expect(ctrlZ(editor).defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+          expect(ctrlZ(document.body, { shiftKey: true }).defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+          expect(ctrlZ(document.body).defaultPrevented).toBe(true);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+          expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        } finally {
+          editor.remove();
+        }
+      });
+
+      it('clears undo after a save', () => {
+        start();
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+          'components/web-2/package.json',
+        );
+      });
+
+      it('asks before undoing when the draft changed after the add', () => {
+        const store = start();
+        fixture.componentInstance.addComponent(intent);
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file =>
+            file.path === 'components/web-2/package.json' ? { ...file, content: 'mine' } : file,
+          ),
+        );
+        const edited = fixture.componentInstance.draftFiles();
+
+        fixture.componentInstance.undoComponentAdd();
+
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(true);
+        expect(fixture.componentInstance.draftFiles()).toBe(edited);
+
+        fixture.componentInstance.cancelComponentUndo();
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles()).toBe(edited);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        fixture.componentInstance.undoComponentAdd();
+        fixture.componentInstance.confirmComponentUndo();
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(store.addedComponents()).toEqual([]);
+      });
+
+      describe('Ctrl+Z inside a text control outside Monaco', () => {
+        const controls: [string, () => HTMLElement][] = [
+          ['a plain input', (): HTMLElement => document.createElement('input')],
+          ['a textarea', (): HTMLElement => document.createElement('textarea')],
+          [
+            'a contenteditable',
+            (): HTMLElement => {
+              const editable = document.createElement('div');
+              editable.setAttribute('contenteditable', 'true');
+              return editable;
+            },
+          ],
+        ];
+
+        for (const [name, create] of controls) {
+          it(`does not undo the component add from ${name}`, () => {
+            start();
+            fixture.componentInstance.addComponent(intent);
+            const control = create();
+            document.body.appendChild(control);
+            try {
+              expect(ctrlZ(control).defaultPrevented).toBe(false);
+              expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+              expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+                'components/web-2/package.json',
+              );
+            } finally {
+              control.remove();
+            }
+          });
+        }
+      });
+
+      describe('Ctrl+Z while a dialog is open', () => {
+        const expectIgnored = (): void => {
+          expect(ctrlZ(document.body).defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+          expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+            'components/web-2/package.json',
+          );
+        };
+
+        it('does nothing while the add dialog is open', () => {
+          start();
+          fixture.componentInstance.addComponent(intent);
+          fixture.componentInstance.componentAddOpen.set(true);
+          expectIgnored();
+        });
+
+        it('does nothing while the undo confirmation is open', () => {
+          start();
+          fixture.componentInstance.addComponent(intent);
+          fixture.componentInstance.undoConfirmOpen.set(true);
+          expectIgnored();
+        });
+
+        it('does nothing while the leave prompt is open', () => {
+          start();
+          fixture.componentInstance.addComponent(intent);
+          fixture.componentInstance.pendingLeave.set({ url: '/courses' });
+          expectIgnored();
+        });
+
+        for (const [name, create] of [
+          [
+            'an open dialog element',
+            (): HTMLElement => {
+              const dialog = document.createElement('dialog');
+              dialog.setAttribute('open', '');
+              return dialog;
+            },
+          ],
+          [
+            'an aria-modal element',
+            (): HTMLElement => {
+              const modal = document.createElement('div');
+              modal.setAttribute('aria-modal', 'true');
+              return modal;
+            },
+          ],
+        ] as [string, () => HTMLElement][]) {
+          it(`does nothing while ${name} is in the page`, () => {
+            start();
+            fixture.componentInstance.addComponent(intent);
+            const modal = create();
+            document.body.appendChild(modal);
+            try {
+              expectIgnored();
+            } finally {
+              modal.remove();
+            }
+          });
+        }
+      });
+
+      describe('history cleared when the draft is replaced', () => {
+        it('the undo stack is cleared after discarding the changes', () => {
+          const store = start();
+          fixture.componentInstance.addComponent(intent);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+          fixture.componentInstance.cancelChanges();
+
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+          expect(store.addedComponents()).toEqual([]);
+        });
+
+        it('the undo stack is cleared after a sample load', async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: COMPOSITION, content: '{}' }]);
+          // Outside `components/`, so the draft still accepts the sample.
+          preview({
+            status: 'PROPOSED',
+            proposedFiles: [{ path: 'web-2/package.json', content: '{}' }],
+          });
+          fixture.componentInstance.addComponent({ ...intent, rootPath: 'web-2' });
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+          await fixture.componentInstance.loadSample();
+
+          expect(fixture.componentInstance.draftFiles().map(file => file.path)).not.toContain(
+            'web-2/package.json',
+          );
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        });
+
+        it('the undo stack is cleared when the repository baseline changed', () => {
+          const read$ = new Subject<unknown>();
+          api.readTemplateBaseline.mockReturnValue(read$);
+          start();
+          fixture.componentInstance.addComponent(intent);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+          fixture.componentInstance.verifyBaseline();
+          read$.next({
+            files: [...draft, { path: 'README.md', content: '# moved on' }],
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-2' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          });
+
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        });
+
+        it('keeps the undo stack when the repository baseline did not change', () => {
+          const read$ = new Subject<unknown>();
+          api.readTemplateBaseline.mockReturnValue(read$);
+          start();
+          fixture.componentInstance.addComponent(intent);
+
+          fixture.componentInstance.verifyBaseline();
+          read$.next({
+            files: draft,
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-1' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          });
+
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+        });
+      });
+
+      it('names Cmd+Z in the undo label on macOS', () => {
+        const agent = vi
+          .spyOn(navigator, 'userAgent', 'get')
+          .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5)');
+        try {
+          start();
+          fixture.componentInstance.addComponent(intent);
+          fixture.detectChanges();
+
+          expect(undoButton().title).toBe('Deshacer: agregar componente “web-2” (Cmd+Z)');
+          expect(ctrlZ(document.body, { ctrlKey: false, metaKey: true }).defaultPrevented).toBe(
+            true,
+          );
+          expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        } finally {
+          agent.mockRestore();
+        }
+      });
+    });
   });
 
   describe('publish warnings', () => {
-    it('tells which selected component has no hidden test and does not score, without blocking the save', () => {
+    it('tells which selected component has no grading.yml suite assigned and does not score, without blocking the save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       vi.spyOn(fixture.componentInstance.componentAdd, 'warnings').mockReturnValue([
         { code: 'COMPONENT_NOT_SCORED', componentId: 'web' },
@@ -6701,6 +7673,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
       expect(callout?.textContent).toContain('web');
       expect(callout?.textContent).toContain('no puntúa');
+      expect(callout?.textContent).toContain('ninguna suite de tests/grading.yml');
+      expect(callout?.textContent).not.toContain('tests ocultos');
+      expect(fixture.componentInstance.saveBlocked()).toBe(false);
+    });
+
+    it('tells which component scores only with its starter test', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      vi.spyOn(fixture.componentInstance.componentAdd, 'warnings').mockReturnValue([
+        { code: 'COMPONENT_STARTER_ONLY', componentId: 'web' },
+      ]);
+      render([{ path: 'Main.java', content: 'class Main {}' }], { compositionVersion: 1 });
+
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="composition-warnings-callout"]',
+      );
+      expect(callout?.textContent).toContain(
+        spanishI18n().t('practicalAuthoringV2.compositionWarnings.componentStarterOnly', {
+          component: 'web',
+        }),
+      );
+      expect(callout?.textContent).toContain('test de inicio');
       expect(fixture.componentInstance.saveBlocked()).toBe(false);
     });
   });
@@ -6775,7 +7770,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
           expect(sampleButton()).toBeNull();
           expect(reasonNote()).toBe(
-            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript: este desafío usa otro lenguaje o tipo.',
+            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.',
           );
         } finally {
           challenge.language = 'JAVA';
@@ -6895,7 +7890,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for other C# types', async () => {
+    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for the other C# types', async () => {
       challenge.language = 'CSHARP';
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -6915,11 +7910,117 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.destroy();
 
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([], { type: 'BUG_FIXING' });
+        render([], { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
         expect(fixture.componentInstance.sampleAvailable()).toBe(false);
       } finally {
         challenge.language = 'JAVA';
       }
+    });
+
+    describe('C# bug-fixing sample', () => {
+      const CSHARP_BUG_FIXING_README = 'practicalAuthoringV2.loadSample.csharpBugFixingReadme';
+      const BASE_EXERCISE = [
+        {
+          path: 'src/Exercise/Solution.cs',
+          content: 'public static class Solution { int Add(int a, int b) => a + b; }',
+        },
+        { path: 'visible/AdditionTests.cs', content: 'class AdditionTests {}' },
+        { path: 'tests/hidden/AdditionTests.cs', content: 'class AdditionTests {}' },
+      ];
+      const withCsharp = async (run: () => void | Promise<void>): Promise<void> => {
+        challenge.language = 'CSHARP';
+        try {
+          await run();
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      };
+
+      it('loads the C# bug-fixing sample, with its translated README, and keeps the build files', async () => {
+        await withCsharp(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [
+              { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+              { path: 'NuGet.Config', content: '<configuration/>' },
+              { path: 'src/Exercise/packages.lock.json', content: '{}' },
+              ...BASE_EXERCISE,
+            ],
+            { type: 'BUG_FIXING' },
+          );
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(CSHARP_BUG_FIXING_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          await component.loadSample();
+
+          const paths = component.draftFiles().map(file => file.path);
+          expect(readme).not.toBe(CSHARP_BUG_FIXING_README);
+          for (const sample of buildCsharpBugFixingSample(readme)) {
+            expect(component.draftFiles()).toContainEqual(sample);
+          }
+          for (const kept of ['global.json', 'NuGet.Config', 'src/Exercise/packages.lock.json']) {
+            expect(paths).toContain(kept);
+          }
+          for (const dropped of BASE_EXERCISE.map(file => file.path)) {
+            expect(paths).not.toContain(dropped);
+          }
+          expect(component.selectedPath()).toBe(CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH);
+          expect(api.clearRefactoringPreview).not.toHaveBeenCalled();
+          expect(api.syncTemplate).not.toHaveBeenCalled();
+        });
+      });
+
+      it('lets a C# bug-fixing challenge preview its draft', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'BUG_FIXING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(true);
+        });
+      });
+
+      it('warns that the generic exercise of the C# base template detects no bug, until the sample replaces it', async () => {
+        await withCsharp(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(BASE_EXERCISE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('stays silent for a C# challenge of another type or once the exercise was replaced', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(BASE_EXERCISE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [{ path: 'src/Exercise/Solution.cs', content: 'public static class Pricing {}' }],
+            { type: 'BUG_FIXING' },
+          );
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not offer the sample over a composed project', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'components/api/src/Exercise/Solution.cs', content: 'class A {}' }], {
+            type: 'BUG_FIXING',
+          });
+
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
     });
 
     it('keeps the C# build files when the refactoring sample is loaded', async () => {
@@ -7015,21 +8116,33 @@ describe('TemplateAuthoringV2PageComponent', () => {
         });
       });
 
-      it('warns that the generic exercise of the TypeScript base template is not a valid one, until the sample replaces it', async () => {
+      it('warns a refactoring challenge that the generic TypeScript exercise is not a valid starter, until the sample replaces it', async () => {
         await withTypeScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [{ path: 'src/index.ts', content: 'export function add_numbers() { return 0; }' }],
+            { type: 'REFACTORING' },
+          );
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedRefactoring'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not warn a bug-fixing challenge: the generic TypeScript exercise is a defect its private tests detect', async () => {
+        await withTypeScript(() => {
           fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
           render(
             [{ path: 'src/index.ts', content: 'export function add_numbers() { return 0; }' }],
             { type: 'BUG_FIXING' },
           );
-          const component = fixture.componentInstance;
 
-          expect(component.untouchedTemplateMessage()).toBe(
-            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
-          );
-
-          await component.loadSample();
-          expect(component.untouchedTemplateMessage()).toBeNull();
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
         });
       });
 
@@ -7135,6 +8248,134 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         fixture.destroy();
       }
+    });
+
+    it('keeps the composition, its selection and the frontend tests when the evaluation grades only the backend', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api'] }),
+        },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([...EXISTING, ...composed], { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      await component.loadSample();
+
+      // Whatever the draft no longer holds is deleted by the next save, so the configuration must still be there.
+      for (const kept of composed) {
+        expect(component.draftFiles()).toContainEqual(kept);
+      }
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java',
+      );
+      expect(loaded.some(path => path.startsWith('tests/src/'))).toBe(false);
+      expect(
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content,
+      ).not.toContain('- id: frontend');
+    });
+
+    it('offers the Java sample over a graded frontend whose backend lives in components/api', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: 'components/api' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+        { path: 'components/api/pom.xml', content: '<project/>' },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(composed, { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      expect(component.sampleAvailable()).toBe(true);
+      await component.loadSample();
+
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain('components/api/pom.xml');
+      expect(loaded.some(path => path.startsWith('components/api/src/main/java/'))).toBe(true);
+      expect(loaded.some(path => path.startsWith('src/'))).toBe(false);
+      const grading =
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content ?? '';
+      expect(grading).toContain('- id: frontend');
+      const points = [...grading.matchAll(/^\s*points:\s*(\d+)/gm)].map(match => Number(match[1]));
+      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
+    });
+
+    it('does not offer the Java sample when the evaluation selects only the frontend, and says why', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['web'] }),
+        },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([...EXISTING, ...composed], { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+      const before = paths(component.draftFiles());
+
+      expect(component.sampleAvailable()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[data-testid="sample-unavailable-reason"]')
+          ?.textContent?.trim(),
+      ).toContain('la evaluación no selecciona al backend');
+      component.requestSampleLoad();
+      await component.loadSample();
+
+      // The Java suites would belong to no selected component, which the backend refuses on save.
+      expect(paths(component.draftFiles())).toEqual(before);
     });
 
     it('does not keep a frontend folder when the challenge has no frontend', async () => {
@@ -7680,7 +8921,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: 'src/index.js', content: 'export const answer = 42;' }], {
-          type: 'BUG_FIXING',
+          type: 'REFACTORING',
         });
 
         await fixture.componentInstance.loadSample();
@@ -7689,6 +8930,131 @@ describe('TemplateAuthoringV2PageComponent', () => {
       } finally {
         challenge.language = 'JAVA';
       }
+    });
+
+    describe('JavaScript bug-fixing sample', () => {
+      const JAVASCRIPT_README = 'practicalAuthoringV2.loadSample.javascriptBugFixingReadme';
+      const TEMPLATE = [
+        { path: 'package.json', content: '{"name":"javascript-challenge"}' },
+        { path: 'package-lock.json', content: '{"lockfileVersion":3}' },
+        { path: 'vitest.config.js', content: 'export default {};' },
+        { path: 'index.html', content: '<main id="app"></main>' },
+        { path: 'src/index.js', content: 'export function greet(name) { return name; }' },
+        { path: 'visible/index.test.js', content: 'test("greets", () => {});' },
+        { path: 'tests/hidden/index.spec.js', content: 'test("keeps the name", () => {});' },
+      ];
+      const withJavaScript = async (run: () => void | Promise<void>): Promise<void> => {
+        challenge.language = 'JAVASCRIPT';
+        try {
+          await run();
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      };
+
+      it('loads the sample, with its translated README, and keeps the build setup of the template', async () => {
+        await withJavaScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(JAVASCRIPT_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          expect(component.sampleUnavailableReasonKey()).toBeNull();
+          await component.loadSample();
+
+          const loaded = paths(component.draftFiles());
+          expect(readme).not.toBe(JAVASCRIPT_README);
+          for (const sample of buildJavaScriptBugFixingSample(readme)) {
+            expect(component.draftFiles()).toContainEqual(sample);
+          }
+          for (const kept of [
+            'package.json',
+            'package-lock.json',
+            'vitest.config.js',
+            'index.html',
+          ]) {
+            expect(loaded).toContain(kept);
+          }
+          expect(loaded).not.toContain('visible/index.test.js');
+          expect(loaded).not.toContain('tests/hidden/index.spec.js');
+          expect(component.selectedPath()).toBe(JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH);
+          expect(api.clearRefactoringPreview).not.toHaveBeenCalled();
+          expect(api.syncTemplate).not.toHaveBeenCalled();
+        });
+      });
+
+      it('lets a JavaScript bug-fixing challenge preview its draft and run the baseline again', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'BUG_FIXING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(true);
+        });
+      });
+
+      it('does not let another JavaScript type preview a bug-fixing baseline', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'REFACTORING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(false);
+        });
+      });
+
+      it('is offered for bug fixing only, not for the other JavaScript types', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'REFACTORING' });
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
+
+      it('warns that the generic exercise of the JavaScript base template detects no bug, until the sample replaces it', async () => {
+        await withJavaScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('stays silent for a JavaScript challenge of another type or once the exercise was replaced', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'src/index.js', content: 'export const pricing = 1;' }], {
+            type: 'BUG_FIXING',
+          });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not offer the sample over a composed project', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'components/api/src/index.js', content: 'export const a = 1;' }], {
+            type: 'BUG_FIXING',
+          });
+
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
     });
 
     it('applies a double call once', async () => {
@@ -7842,6 +9208,89 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
       expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
+    });
+
+    const bugFixFrontendNotice = (): string | null =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[data-testid="bug-fix-frontend-callout"]')
+        ?.textContent?.trim() ?? null;
+
+    it('tells the author of a bug-fixing challenge with a frontend that only the Java project is tested', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'bootstrap();' },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('Solo se corren los tests del proyecto Java');
+    });
+
+    it('tells the author that the bug can be in either project when the composition grades the frontend', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'typescript' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('el bug puede estar en cualquiera de los dos');
+    });
+
+    it('tells the author that only the Java project is tested when the evaluation leaves the frontend out', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'typescript' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api'] }),
+        },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('Solo se corren los tests del proyecto Java');
+    });
+
+    it('shows no bug-fixing frontend notice for another type or without a frontend', () => {
+      renderWithChallenge({ type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS', frontendKind: 'angular' }, [
+        { path: 'frontend/src/main.ts', content: 'bootstrap();' },
+      ]);
+      expect(bugFixFrontendNotice()).toBeNull();
+      fixture.destroy();
+
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'none' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      expect(bugFixFrontendNotice()).toBeNull();
     });
 
     it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {

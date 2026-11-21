@@ -35,7 +35,11 @@ import { CourseGoalsStudentService } from '../../data-access/course-goals-studen
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { goalDeadlineState } from '../../data-access/goal-deadline';
-import { formatGoalDate } from '../../data-access/goal-student-display';
+import {
+  formatGoalDate,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
+} from '../../data-access/goal-student-display';
 import { itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
@@ -208,19 +212,19 @@ const CLOCK_TICK_MS = 5000;
         <generic-card padding="md" fill stack>
           <div class="mini">
             <span class="eyebrow">{{ 'marketplace.dashboard.goalMiniEyebrow' | t }}</span>
-            <h3>{{ featuredGoal()?.name ?? ('marketplace.dashboard.teasers.community' | t) }}</h3>
+            <h3>{{ secondaryGoal()?.name ?? ('marketplace.dashboard.teasers.community' | t) }}</h3>
             <p>
               {{
-                featuredGoal()?.facts?.[0]?.text ??
+                secondaryGoal()?.facts?.[0]?.text ??
                   ('marketplace.dashboard.communityDescription' | t)
               }}
             </p>
-            @if (featuredGoal()?.progress !== undefined) {
+            @if (secondaryGoal()?.progress !== undefined) {
               <generic-progress
-                [value]="featuredGoal()?.progress ?? 0"
+                [value]="secondaryGoal()?.progress ?? 0"
                 [max]="100"
                 [label]="'marketplace.goals.student.progressLabel' | t"
-                [valueText]="featuredGoal()?.progressValueText ?? null"
+                [valueText]="secondaryGoal()?.progressValueText ?? null"
               />
             }
             <a
@@ -276,10 +280,11 @@ export class MarketDashboardPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
-  // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first, so one is enough.
+  // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first.
+  // Fetch two so the mini-card can highlight a second open goal without repeating the carousel's.
   protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
     page: 0,
-    size: 1,
+    size: 2,
     statuses: ['OPEN'],
     sort: 'PROGRESS',
   }));
@@ -395,13 +400,19 @@ export class MarketDashboardPageComponent {
       .sort((a, b) => endsAt(a) - endsAt(b))[0];
   });
 
-  /** The goal to feature, unless its deadline passed; stable across ticks like `nextAuction`. */
-  private readonly nextGoal = computed(() => {
-    const goal = this.goals.value()?.content?.[0];
-    if (goal?.status !== 'OPEN') return undefined;
-    const isExpired = goalDeadlineState(goal, new Date(this.now())) === 'CLOSING';
-    return isExpired ? undefined : goal;
+  /** Open, non-expired goals to feature; stable across ticks like `nextAuction`. */
+  private readonly openGoals = computed(() => {
+    const nowDate = new Date(this.now());
+    return (this.goals.value()?.content ?? []).filter(
+      goal => goal.status === 'OPEN' && goalDeadlineState(goal, nowDate) !== 'CLOSING',
+    );
   });
+
+  /** The goal to feature in the carousel, unless its deadline passed. */
+  private readonly nextGoal = computed(() => this.openGoals()[0]);
+
+  /** A distinct second open goal for the mini-card so the same goal is never shown twice. */
+  private readonly secondGoal = computed(() => this.openGoals()[1]);
 
   /** The open auction that closes first. Without one (or while loading or failed) the card teases. */
   protected readonly featuredAuction = computed<MarketFeaturedItem | null>(() => {
@@ -415,9 +426,11 @@ export class MarketDashboardPageComponent {
     const bid =
       next.bestBid != null
         ? this.i18n.t('marketplace.dashboard.auctionBid', { amount: this.coins(next.bestBid) })
-        : this.i18n.t('marketplace.dashboard.auctionBase', {
-            amount: this.coins(next.baseAmount ?? 0),
-          });
+        : next.baseAmount != null
+          ? this.i18n.t('marketplace.dashboard.auctionBase', {
+              amount: this.coins(next.baseAmount),
+            })
+          : this.i18n.t('marketplace.studentAuctions.rules.noBase');
     return {
       name,
       icon: { kind: auctionItemKind(lot?.itemType), tier: icon.shape, variant: icon.variant },
@@ -430,13 +443,28 @@ export class MarketDashboardPageComponent {
   protected readonly featuredGoal = computed<MarketFeaturedItem | null>(() => {
     if (this.goals.error()) return null;
     const goal = this.nextGoal();
-    if (!goal) return null;
+    return goal ? this.toFeaturedGoal(goal) : null;
+  });
+
+  /** Second open goal for the bottom mini-card; null when fewer than two open goals exist. */
+  protected readonly secondaryGoal = computed<MarketFeaturedItem | null>(() => {
+    if (this.goals.error()) return null;
+    const goal = this.secondGoal();
+    return goal ? this.toFeaturedGoal(goal) : null;
+  });
+
+  private toFeaturedGoal(goal: NonNullable<ReturnType<typeof this.nextGoal>>): MarketFeaturedItem {
     const reward = goal.rewardItem;
     const icon = itemIconOf(reward?.itemType, reward, reward?.configuration);
+    const percentLabel = goalProgressPercentLabel(
+      goal.confirmedAmount,
+      goal.targetAmount,
+      goal.progressPercent,
+    );
     const progress = this.i18n.t('marketplace.dashboard.goalProgress', {
       confirmed: this.coins(goal.confirmedAmount),
       target: this.coins(goal.targetAmount),
-      percent: String(Math.round(goal.progressPercent)),
+      percent: percentLabel,
     });
     return {
       name: goal.title,
@@ -446,14 +474,14 @@ export class MarketDashboardPageComponent {
         variant: icon.variant,
       },
       facts: [{ text: progress, coins: true }, { text: this.closes(goal.closesAt) }],
-      progress: Math.min(100, goal.progressPercent),
+      progress: goalProgressBarValue(goal.confirmedAmount, goal.targetAmount, goal.progressPercent),
       progressValueText: this.i18n.t('marketplace.goals.student.progressValue', {
         confirmed: this.coins(goal.confirmedAmount),
         target: this.coins(goal.targetAmount),
-        percent: goal.progressPercent,
+        percent: percentLabel,
       }),
     };
-  });
+  }
 
   /** The cheapest published chest, the easiest one to open. */
   protected readonly featuredChest = computed<MarketFeaturedItem | null>(() => {

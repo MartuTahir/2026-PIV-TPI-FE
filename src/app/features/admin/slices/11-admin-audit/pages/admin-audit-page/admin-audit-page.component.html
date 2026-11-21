@@ -120,7 +120,7 @@
             />
             <generic-view-toggle
               [mode]="view()"
-              (modeChange)="view.set($event)"
+              (modeChange)="setView($event)"
               [groupLabel]="'admin.backoffice.audit.table.viewMode' | t"
               [cardsLabel]="'admin.backoffice.audit.table.viewCardsLabel' | t"
               [cardsTitle]="'admin.backoffice.audit.table.viewCards' | t"
@@ -134,6 +134,7 @@
             [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
+            [courseNames]="courseNames()"
             [resolving]="userLookup.pending()"
             (changeRequested)="showChange($event)"
             (sortRequested)="setSort($event)"
@@ -160,6 +161,7 @@
                 [page]="paginatorPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="pagerTotal()"
                 (pageChange)="goToPage($event)"
                 (pageSizeChange)="setPageSize($event)"

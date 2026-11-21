@@ -89,6 +89,24 @@ describe('AttemptStepperComponent (HU74)', () => {
     expect(events).toEqual(['back', 'next', 'deliver']);
   });
 
+  it('paints «Entregar» green, or in the primary colour when the page asks for it', () => {
+    const green = render({ position: 3, total: 3 });
+    expect(green.querySelector('.slot-submit button')?.classList).toContain('tpi-btn-success');
+
+    fixture = TestBed.createComponent(AttemptStepperComponent);
+    fixture.componentRef.setInput('question', question);
+    fixture.componentRef.setInput('position', 3);
+    fixture.componentRef.setInput('total', 3);
+    fixture.componentRef.setInput('submitTone', 'primary');
+    fixture.detectChanges();
+    const primary = fixture.nativeElement as HTMLElement;
+
+    expect(primary.querySelector('.slot-submit button')?.classList).toContain('tpi-btn-primary');
+    expect(primary.querySelector('.slot-submit button')?.classList).not.toContain(
+      'tpi-btn-success',
+    );
+  });
+
   it('disables "Entregar" on the last question when the page says it cannot deliver yet', () => {
     fixture = TestBed.createComponent(AttemptStepperComponent);
     fixture.componentRef.setInput('question', question);
@@ -158,6 +176,12 @@ describe('AttemptStepperComponent (HU74)', () => {
 
     expect(area.scrollTop).toBe(0);
     expect(document.activeElement).toBe(host.querySelector('.position'));
+  });
+
+  it('asks for the question card at the full height of the answer box', () => {
+    const host = render();
+
+    expect(host.querySelector('app-theory-question-answer')?.classList).toContain('fill-height');
   });
 
   it('makes the answers the only part that scrolls, with their gutter reserved', () => {

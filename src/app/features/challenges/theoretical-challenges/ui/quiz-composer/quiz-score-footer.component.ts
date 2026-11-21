@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   viewChild,
@@ -14,12 +15,13 @@ import {
   GenericButtonStyle,
   GenericProgress,
   GenericSegmented,
+  GenericSelect,
   GenericSelectOption,
   GenericSwitch,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 
@@ -27,7 +29,8 @@ export type ScoreTone = 'success' | 'danger' | 'gold';
 
 /**
  * Colour of the score bar for a total against the full score, both in cents. A total within the
- * tolerance the backend accepts (99,99 of 100) is green too, as the exact one.
+ * tolerance the composer accepts for rounding (99,99 of 100) is green too; the save normalizes
+ * that shortfall to an exact total.
  */
 export function scoreTone(
   totalCents: number,
@@ -52,6 +55,7 @@ export function scoreTone(
     GenericButtonStyle,
     GenericProgress,
     GenericSegmented,
+    GenericSelect,
     GenericSwitch,
     GenericTooltip,
     TPipe,
@@ -62,7 +66,14 @@ export function scoreTone(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizScoreFooterComponent {
+  private readonly i18n = inject(I18nPort);
   protected readonly helpTopics = THEORY_HELP_TOPICS;
+  /**
+   * The new challenge wizard's layout (Figma 2.8b–f): the score bar on a line of its own with what is
+   * missing under it, then «Cómo se responde» as four selects with their hints. The draw line is
+   * projected under them. Same inputs and outputs as the bar; nothing else changes.
+   */
+  readonly wizard = input(false);
   /** The sum of the points, in cents of the scale. */
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
@@ -78,6 +89,8 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /** Whether the student sees the correction when finished (on by default). */
+  readonly showCorrection = input(true);
   /**
    * Question pool: each student gets some of the questions, in their own order. The order switch and
    * the even split have nothing left to do, so they go away.
@@ -103,13 +116,62 @@ export class QuizScoreFooterComponent {
    * The bar's colour follows how much of the full score is given out: under half it is red, up to
    * the full score it is gold, exactly the full score it is green, and over it red again.
    */
-  readonly tone = computed<ScoreTone>(() =>
-    scoreTone(this.totalCents(), this.fullScore(), this.withinTolerance()),
-  );
+  readonly tone = computed<ScoreTone>(() => {
+    const tone = scoreTone(this.totalCents(), this.fullScore(), this.withinTolerance());
+    // The wizard has no middle colour: a score that does not add up is red (Figma 2.8f).
+    return this.wizard() && tone === 'gold' ? 'danger' : tone;
+  });
+
+  /** «Cómo se responde» in the wizard: each select with its options and the hint of its value. */
+  readonly answerFields = computed(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`myQuiz.wizard.answer.${key}`);
+    const field = (
+      id: string,
+      value: string,
+      options: string[],
+      disabled = false,
+    ): {
+      id: string;
+      label: string;
+      value: string;
+      options: GenericSelectOption[];
+      hint: string;
+      disabled: boolean;
+    } => ({
+      id,
+      label: t(`${id}.label`),
+      value,
+      options: options.map(option => ({ value: option, label: t(`${id}.${option}`) })),
+      hint: t(`${id}.${value}Hint`),
+      disabled,
+    });
+    const draw = this.drawMode();
+    return [
+      field('navigation', this.navigation() === 'FORWARD_ONLY' ? 'forward' : 'free', [
+        'free',
+        'forward',
+      ]),
+      // A draw gives each student their own order: the select says so and does not move.
+      field('order', draw || this.randomOrder() ? 'random' : 'same', ['same', 'random'], draw),
+      field('perStudent', draw ? 'draw' : 'all', ['all', 'draw'], this.drawDisabled()),
+      field('correction', this.showCorrection() ? 'end' : 'never', ['end', 'never']),
+    ];
+  });
+
+  /** A select of «Cómo se responde» changed: the same outputs the bar's controls emit. */
+  onAnswerChange(id: string, value: string): void {
+    if (id === 'navigation')
+      this.navigationChange.emit(value === 'forward' ? 'FORWARD_ONLY' : 'FREE');
+    else if (id === 'order') this.randomOrderChange.emit(value === 'random');
+    else if (id === 'perStudent') this.drawModeChange.emit(value === 'draw');
+    else if (id === 'correction') this.showCorrectionChange.emit(value === 'end');
+  }
 
   readonly split = output<void>();
   readonly navigationChange = output<string>();
   readonly randomOrderChange = output<boolean>();
+  readonly showCorrectionChange = output<boolean>();
   /** "Revisar y guardar": on to the review. */
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */

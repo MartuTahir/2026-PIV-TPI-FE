@@ -81,22 +81,6 @@ export function parseCoinAmount(text: string, max = MAX_COIN_GRANT_AMOUNT): Pars
   return { value };
 }
 
-/** What the amount field holds while typing: nothing yet, or whole digits not starting with 0. */
-const TYPABLE_AMOUNT = /^(?:[1-9]\d*)?$/;
-
-/** Whether a text may stand in the amount field: empty, or whole digits not starting with 0. */
-export function isTypableAmount(text: string): boolean {
-  return TYPABLE_AMOUNT.test(text);
-}
-
-/** Keys a number field takes that a whole positive amount never needs. */
-const NON_WHOLE_KEYS: ReadonlySet<string> = new Set(['.', ',', '-', '+', 'e', 'E']);
-
-/** Whether a key would put a sign, a decimal or an exponent in the amount. */
-export function isNonWholeAmountKey(key: string): boolean {
-  return NON_WHOLE_KEYS.has(key);
-}
-
 /** Who receives the adjustment, as Accounting takes it. */
 export interface CoinGrantRecipients {
   target: CoinGrantTarget;
@@ -183,7 +167,10 @@ export function skipReasonKey(reason: string): string {
   return `accounting.coinAdjustment.skipped.reason.${SKIP_REASONS.has(reason) ? reason : 'unknown'}`;
 }
 
-/** Most accounts one read of `.../accounts/balances` takes, and most `student_id` it accepts. */
+/**
+ * Most accounts one read of `.../accounts/balances` takes, and most `student_id` it accepts. A
+ * read by student sends fewer, `MAX_STUDENT_IDS`, so its URL fits the gateway.
+ */
 export const COURSE_BALANCES_PAGE_SIZE = 100;
 
 /** One account of `GET .../accounts/balances` (read in camelCase). */

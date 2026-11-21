@@ -15,7 +15,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericCombobox,
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
@@ -23,6 +22,7 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { PLATFORM_TIME_ZONE } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
@@ -34,17 +34,17 @@ import {
   StreakNumericField,
   StreakSettingsGroup,
   streakFieldMinimum,
+  streakFieldMaximum,
   streakSettingsDraft,
   streakSettingsErrors,
   streakSettingsPayload,
 } from '../../data-access/course-streaks.view';
-import { timezoneOptions } from '../../data-access/timezone-options';
+import { timezoneLabel } from '../../data-access/timezone-label';
 
 /** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
 @Component({
   selector: 'app-cohort-streak-settings-editor',
   imports: [
-    GenericCombobox,
     GenericConfirmModal,
     GenericInput,
     GenericSelect,
@@ -88,8 +88,8 @@ export class CohortStreakSettingsEditorComponent {
     challengeStreak: COURSES_HELP_TOPICS.streakChallengeStreak,
   };
   readonly fields = STREAK_FIELDS;
-  /** The zones to pick from, always including the one the draft holds. */
-  readonly timezoneOptions = computed(() => timezoneOptions(this.draft().timezone));
+  /** The zone of the platform, which decides the day of every streak; it is not editable. */
+  protected readonly timezone = timezoneLabel(PLATFORM_TIME_ZONE);
   readonly leaveOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
@@ -103,15 +103,10 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   readonly minimum = streakFieldMinimum;
-
-  updateTimezone(value: string): void {
-    if (this.locked()) return;
-    this.draft.update(draft => ({ ...draft, timezone: value }));
-    this.touch('timezone');
-  }
+  readonly maximum = streakFieldMaximum;
 
   updateRule(value: string): void {
-    if (this.locked()) return;
+    if (this.locked() || !this.draft().groups.dailyStreak.enabled) return;
     this.draft.update(draft => ({ ...draft, dayRule: value }));
     this.touch('dailyStreak.dayRule');
   }
@@ -126,7 +121,7 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   updateNumber(group: StreakSettingsGroup, field: StreakNumericField, value: string): void {
-    if (this.locked()) return;
+    if (this.locked() || !this.draft().groups[group].enabled) return;
     this.draft.update(draft => ({
       ...draft,
       groups: {
@@ -137,7 +132,8 @@ export class CohortStreakSettingsEditorComponent {
         },
       },
     }));
-    this.touch(`${group}.${field}`);
+    const path = `${group}.${field}`;
+    this.touched.update(touched => new Set(touched).add(path));
   }
 
   fieldError(path: string): string {

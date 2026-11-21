@@ -77,15 +77,6 @@ export function hasInvalidCharacters(text: string): boolean {
 
 /** Minimum options of a multiple choice question. */
 const MIN_OPTIONS = 2;
-/** Largest count the limits allow, per kind of element counted across the whole course. */
-const COUNT_LIMITS = {
-  sections: COURSE_IMPORT_LIMITS.maxSections,
-  materials: COURSE_IMPORT_LIMITS.maxMaterials,
-  challenges: COURSE_IMPORT_LIMITS.maxChallenges,
-  questions: COURSE_IMPORT_LIMITS.maxQuestions,
-} as const;
-type CountedKind = keyof typeof COUNT_LIMITS;
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Languages a practical challenge may have a frontend with (the backend's catalog). */
 const FRONTEND_LANGUAGES: readonly string[] = ['JAVA', 'CSHARP'];
@@ -170,7 +161,6 @@ class CourseImportValidation {
     if (cohort) this.cohort(cohort);
     // A course with no units is valid: a missing `units` key is an empty list.
     const units = this.array('units', raw['units'], false) ?? [];
-    this.totals(units);
     units.forEach((unit, index) => this.unit(unit, itemPath('units', index)));
   }
 
@@ -402,73 +392,6 @@ class CourseImportValidation {
     }
   }
 
-  /**
-   * Checks the limits on the whole course. Units are one list. The other kinds are counted with a
-   * running total in document order, and each one is reported once, at the first list whose items
-   * take the total over the limit (e.g. `units[2].sections[0].materials` for the 501st material).
-   */
-  private totals(units: readonly unknown[]): void {
-    this.limit('units', units.length, COURSE_IMPORT_LIMITS.maxUnits, 'units');
-
-    const running = new Map<CountedKind, number>();
-    const crossedAt = new Map<CountedKind, string>();
-    const count = (kind: CountedKind, amount: number, listPath: string): void => {
-      if (amount === 0 || crossedAt.has(kind)) return;
-      const total = (running.get(kind) ?? 0) + amount;
-      running.set(kind, total);
-      if (total > COUNT_LIMITS[kind]) crossedAt.set(kind, listPath);
-    };
-
-    units.forEach((unit, unitIndex) => {
-      if (!isPlainObject(unit)) return;
-      const unitPath = itemPath('units', unitIndex);
-      const sectionsPath = childPath(unitPath, 'sections');
-      const sections = Array.isArray(unit['sections']) ? unit['sections'] : [];
-      sections.forEach((section, sectionIndex) => {
-        count('sections', 1, sectionsPath);
-        if (!isPlainObject(section)) return;
-        const sectionPath = itemPath(sectionsPath, sectionIndex);
-        if (Array.isArray(section['materials'])) {
-          count('materials', section['materials'].length, childPath(sectionPath, 'materials'));
-        }
-        const quizzesPath = childPath(sectionPath, 'quizzes');
-        const quizzes = Array.isArray(section['quizzes']) ? section['quizzes'] : [];
-        quizzes.forEach((quiz, quizIndex) => {
-          if (isPlainObject(quiz) && Array.isArray(quiz['questions'])) {
-            count(
-              'questions',
-              quiz['questions'].length,
-              childPath(itemPath(quizzesPath, quizIndex), 'questions'),
-            );
-          }
-        });
-      });
-      const challengesPath = childPath(unitPath, 'challenges');
-      const challenges = Array.isArray(unit['challenges']) ? unit['challenges'] : [];
-      count('challenges', challenges.length, challengesPath);
-      challenges.forEach((challenge, challengeIndex) => {
-        if (isPlainObject(challenge) && Array.isArray(challenge['questions'])) {
-          count(
-            'questions',
-            challenge['questions'].length,
-            childPath(itemPath(challengesPath, challengeIndex), 'questions'),
-          );
-        }
-      });
-    });
-
-    for (const kind of Object.keys(COUNT_LIMITS) as CountedKind[]) {
-      const listPath = crossedAt.get(kind);
-      if (listPath !== undefined) {
-        this.report(listPath, 'LIMIT_EXCEEDED', { limit: kind, max: COUNT_LIMITS[kind] });
-      }
-    }
-  }
-
-  private limit(path: string, count: number, max: number, name: string): void {
-    if (count > max) this.report(path, 'LIMIT_EXCEEDED', { limit: name, max });
-  }
-
   private subject(subject: Obj): void {
     const limits = COURSE_IMPORT_TEXT_LIMITS;
     this.text('subject.name', subject['name'], { required: true, max: limits.name });
@@ -547,6 +470,7 @@ class CourseImportValidation {
     this.enumValue('cohort.visibility', cohort['visibility'], 'visibility', true);
     this.text('cohort.gitOrganization', cohort['gitOrganization'], { max: limits.name });
     this.flag('cohort.aiEnabled', cohort['aiEnabled'], true);
+    this.biomes(cohort['biomes']);
 
     const professors = this.array('cohort.professors', cohort['professors'], true) ?? [];
     professors.forEach((email, index) => {
@@ -556,6 +480,25 @@ class CourseImportValidation {
       } else if (typeof email !== 'string' || !EMAIL_PATTERN.test(email)) {
         this.report(path, 'INVALID_EMAIL');
       }
+    });
+  }
+
+  /** Optional list of biomes: each one a known biome, none repeated, and not empty when present. */
+  private biomes(value: unknown): void {
+    const path = 'cohort.biomes';
+    const items = this.array(path, value, false);
+    if (items === undefined) return;
+    if (items.length === 0) {
+      this.report(path, 'BLANK');
+      return;
+    }
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      const itemPathValue = itemPath(path, index);
+      this.enumValue(itemPathValue, item, 'biome', true);
+      if (typeof item !== 'string') return;
+      if (seen.has(item)) this.report(itemPathValue, 'DUPLICATE_VALUE');
+      seen.add(item);
     });
   }
 
@@ -721,6 +664,12 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.enumValue(childPath(path, 'difficulty'), challenge['difficulty'], 'difficulty', true);
+    this.enumValue(childPath(path, 'livesPolicy'), challenge['livesPolicy'], 'livesPolicy', false);
+    // The roadmap generates life recovery nodes itself and refuses to create one (tpi-roadmap#479).
+    // Documents stored by imports started before are still resumed: the orchestrator leaves them out.
+    if (challenge['livesPolicy'] === 'RECOVERY') {
+      this.report(childPath(path, 'livesPolicy'), 'RECOVERY_SYSTEM_MANAGED');
+    }
     this.number(childPath(path, 'retries'), challenge['retries'], {
       required: true,
       integer: true,

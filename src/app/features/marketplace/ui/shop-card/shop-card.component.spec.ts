@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { ShopCardComponent } from './shop-card.component';
 
 const OFFER: MarketplaceOffer = {
@@ -53,15 +55,33 @@ describe('ShopCardComponent', () => {
     }).compileComponents(),
   );
 
+  describe('item art', () => {
+    function art(): ItemIcon3dComponent {
+      return fixture.debugElement.query(By.directive(ItemIcon3dComponent))
+        .componentInstance as ItemIcon3dComponent;
+    }
+
+    it('turns the item on the student shop card', () => {
+      render();
+      expect(art().animated()).toBe(true);
+    });
+
+    it('shows the staff catalog the still, face-on item, never a dark mid-turn frame', () => {
+      render({ manage: true });
+      expect(art().animated()).toBe(false);
+    });
+  });
+
   describe('detail link', () => {
     const LINK = ['/courses', 'c1', 'market', 'offers', '1'];
 
-    it('links a blocked offer name to its detail page', () => {
+    it('links a blocked offer name to its detail page without button-link chrome', () => {
       const root = render({ detailLink: LINK }, { ...SHOP, lack: 10 });
+      const link = root.querySelector<HTMLAnchorElement>('.name a');
 
-      expect(root.querySelector('.name a')?.getAttribute('href')).toBe(
-        '/courses/c1/market/offers/1',
-      );
+      expect(link?.getAttribute('href')).toBe('/courses/c1/market/offers/1');
+      expect(link?.classList.contains('name-link')).toBe(true);
+      expect(link?.classList.contains('tpi-btn-link')).toBe(false);
     });
 
     it('keeps a buyable offer name as plain text', () => {
@@ -99,11 +119,17 @@ describe('ShopCardComponent', () => {
       expect(root.querySelector('.lack')?.textContent?.trim()).toBe('Te falta 1 moneda');
     });
 
-    it('puts the lives cap before the missing coins', () => {
-      expect(label(render({ maxLivesReached: true }, { ...SHOP, lack: 10 }))).toBe(
-        'Máximo de vidas',
+    it('puts the lives cap before the missing coins and hides the missing-coins note (A19)', () => {
+      const maxed = render({ maxLivesReached: true }, { ...SHOP, lack: 10 });
+      expect(label(maxed)).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.notes')?.textContent).toContain(
+        'Ya tenés el máximo de vidas de este curso',
       );
-      expect(label(render({ livesRoom: 2 }, { ...SHOP, lack: 10 }))).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.lack')).toBeNull();
+
+      const room = render({ livesRoom: 2 }, { ...SHOP, lack: 10 });
+      expect(label(room)).toBe('Máximo de vidas');
+      expect(room.querySelector('.lack')).toBeNull();
     });
 
     it('explains the lives cap in the notes', () => {

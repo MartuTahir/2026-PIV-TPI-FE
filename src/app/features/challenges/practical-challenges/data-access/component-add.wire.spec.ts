@@ -1,5 +1,7 @@
+import { countHttpServices } from './component-add.models';
 import {
   COMPOSITION_PATH,
+  toHttpServicesLimit,
   toAddTechnologies,
   toCompositionRefs,
   toCompositionWarnings,
@@ -163,6 +165,10 @@ describe('component add wire', () => {
     expect(body.draft).toEqual({
       compositionJson: '{}',
       paths: [COMPOSITION_PATH, 'src/Main.java'],
+      files: [
+        { path: COMPOSITION_PATH, content: '{}' },
+        { path: 'src/Main.java', content: 'x' },
+      ],
     });
     expect(body.expectedRefs).toEqual([{ ref: 'refs/heads/main', sha: MAIN }]);
   });
@@ -213,6 +219,60 @@ describe('component add wire', () => {
     ]);
   });
 
+  it('marks the saved components that are HTTP services, by mode or by stack', () => {
+    const result = toExistingComponents(
+      {
+        status: 'PRESENT',
+        components: [
+          {
+            id: 'api',
+            technologyId: 'java',
+            function: 'BACKEND',
+            root: 'api',
+            mode: 'HTTP_SERVICE',
+          },
+          { id: 'cli', technologyId: 'java', function: 'BACKEND', root: 'cli', mode: 'CONSOLE' },
+          {
+            id: 'svc',
+            technologyId: 'csharp',
+            function: 'BACKEND',
+            root: 'svc',
+            stackId: 'csharp-aspnet-core',
+          },
+          { id: 'web', technologyId: 'angular', function: 'FRONTEND', root: 'web' },
+        ],
+      },
+      [{ id: 'extra', rootPath: 'extra', httpService: true }],
+    );
+    expect(result).toEqual([
+      { id: 'api', rootPath: 'api', httpService: true },
+      { id: 'cli', rootPath: 'cli' },
+      { id: 'svc', rootPath: 'svc', httpService: true },
+      { id: 'web', rootPath: 'web' },
+      { id: 'extra', rootPath: 'extra', httpService: true },
+    ]);
+    expect(countHttpServices(result)).toBe(3);
+  });
+
+  it('reads the published HTTP services limit, and nothing when it is absent or not a count', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 2 })).toBe(2);
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [] })).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: null }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: -1 }),
+    ).toBeNull();
+    expect(
+      toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 1.5 }),
+    ).toBeNull();
+    expect(toHttpServicesLimit(undefined)).toBeNull();
+  });
+
+  it('reads a published limit of zero as zero: the deployment admits no HTTP service', () => {
+    expect(toHttpServicesLimit({ maxComponents: 4, capabilities: [], maxHttpServices: 0 })).toBe(0);
+  });
+
   it('accepts a proposal that only adds files', () => {
     const outcome = toScaffoldOutcome({
       status: 'PROPOSED',
@@ -222,6 +282,7 @@ describe('component add wire', () => {
     expect(outcome).toEqual({
       kind: 'proposed',
       files: [{ path: COMPOSITION_PATH, content: '{"a":1}' }],
+      deletedPaths: [],
       warnings: [],
     });
   });
@@ -238,6 +299,7 @@ describe('component add wire', () => {
     expect(outcome).toEqual({
       kind: 'proposed',
       files: [{ path: 'web/package.json', content: '{}' }],
+      deletedPaths: [],
       warnings: [
         { code: 'COMPONENT_NOT_SELECTED', componentId: 'web' },
         { code: 'SOMETHING_NEW', componentId: null },
@@ -245,15 +307,63 @@ describe('component add wire', () => {
     });
   });
 
-  it('never turns an empty or deleting proposal into a success', () => {
+  it('never turns an empty proposal into a success', () => {
     expect(toScaffoldOutcome({ status: 'PROPOSED', proposedFiles: [] }).kind).toBe('rejected');
     expect(
-      toScaffoldOutcome({
-        status: 'PROPOSED',
-        proposedFiles: [{ path: 'a', content: '' }],
-        proposedDeletedPaths: ['b'],
-      }).kind,
+      toScaffoldOutcome({ status: 'PROPOSED', proposedFiles: [], proposedDeletedPaths: ['b'] })
+        .kind,
     ).toBe('rejected');
+  });
+
+  it('carries the paths a proposal moves out of the draft next to the moved files', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'PROPOSED',
+      proposedFiles: [
+        { path: 'components/api/src/Main.java', content: 'x' },
+        { path: COMPOSITION_PATH, content: '{}' },
+      ],
+      proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+    });
+    expect(outcome).toEqual({
+      kind: 'proposed',
+      files: [
+        { path: 'components/api/src/Main.java', content: 'x' },
+        { path: COMPOSITION_PATH, content: '{}' },
+      ],
+      deletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      warnings: [],
+    });
+  });
+
+  it('sends the draft contents so a moved file keeps its unsaved edits', () => {
+    const files = [
+      { path: 'src/Main.java', content: 'edited' },
+      { path: 'tests/hidden/T.java', content: 'private' },
+    ];
+    expect(toInitialPreviewRequest([], files).draft.files).toEqual(files);
+    expect(
+      toScaffoldPreviewRequest(
+        { technologyId: 'angular', function: 'FRONTEND', name: 'web', rootPath: 'components/web' },
+        [],
+        files,
+      ).draft.files,
+    ).toEqual(files);
+  });
+
+  it('keeps the move diagnostics as codes the screen explains', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'REJECTED',
+      diagnostics: [
+        { code: 'ROOT_MOVE_UNSAVED_FILES', repairable: true },
+        { code: 'ROOT_PATH_CONFLICT', repairable: true },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'rejected',
+      diagnostics: [],
+      codes: ['ROOT_MOVE_UNSAVED_FILES', 'ROOT_PATH_CONFLICT'],
+      repairable: true,
+    });
   });
 
   it('splits rejections into field-level ones and others, and keeps the repairable flag', () => {
@@ -327,6 +437,10 @@ describe('component add wire', () => {
       draft: {
         compositionJson: '{"components":[]}',
         paths: ['Main.java', COMPOSITION_PATH],
+        files: [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION_PATH, content: '{"components":[]}' },
+        ],
       },
     });
     expect('intent' in body).toBe(false);
@@ -334,7 +448,10 @@ describe('component add wire', () => {
 
   it('omits the composition document when the draft holds none', () => {
     const body = toInitialPreviewRequest([], [{ path: 'Main.java', content: '' }]);
-    expect(body.draft).toEqual({ paths: ['Main.java'] });
+    expect(body.draft).toEqual({
+      paths: ['Main.java'],
+      files: [{ path: 'Main.java', content: '' }],
+    });
   });
 
   it('reads an initial preview refusal as codes the screen explains, never as field errors', () => {
@@ -347,6 +464,80 @@ describe('component add wire', () => {
       diagnostics: [],
       codes: ['COMPOSITION_ABSENT_LEGACY'],
       repairable: false,
+    });
+  });
+
+  describe('display name', () => {
+    const intent = {
+      technologyId: 'java',
+      function: 'BACKEND' as const,
+      name: 'api',
+      rootPath: 'api',
+    };
+    const refs = [{ ref: 'refs/heads/main', sha: MAIN }];
+    const files = [{ path: COMPOSITION_PATH, content: '{}' }];
+
+    it('sends the trimmed display name inside the intent when it was written', () => {
+      const body = toScaffoldPreviewRequest(
+        { ...intent, displayName: '  API de alumnos ' },
+        refs,
+        files,
+      );
+      expect(body.intent).toEqual({ ...intent, displayName: 'API de alumnos' });
+    });
+
+    it('leaves the key out when it is absent, empty or blank, so the body is the one of today', () => {
+      const without = toScaffoldPreviewRequest(intent, refs, files);
+      for (const displayName of ['', '   ']) {
+        const body = toScaffoldPreviewRequest({ ...intent, displayName }, refs, files);
+        expect('displayName' in body.intent).toBe(false);
+        expect(JSON.stringify(body)).toBe(JSON.stringify(without));
+      }
+      expect(JSON.stringify(without)).not.toContain('displayName');
+    });
+
+    it('reads the display name of a saved component and tolerates a backend without it', () => {
+      const result = toExistingComponents(
+        {
+          status: 'PRESENT',
+          components: [
+            {
+              id: 'api',
+              technologyId: 'java',
+              function: 'BACKEND',
+              root: 'api',
+              displayName: ' API ',
+            },
+            {
+              id: 'web',
+              technologyId: 'angular',
+              function: 'FRONTEND',
+              root: 'web',
+              displayName: null,
+            },
+            { id: 'old', technologyId: 'java', function: 'BACKEND', root: 'old' },
+          ],
+        },
+        [],
+      );
+      expect(result).toEqual([
+        { id: 'api', rootPath: 'api', displayName: 'API' },
+        { id: 'web', rootPath: 'web' },
+        { id: 'old', rootPath: 'old' },
+      ]);
+    });
+
+    it('maps a display_name rejection to the display name field', () => {
+      const outcome = toScaffoldOutcome({
+        status: 'REJECTED',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'display_name', repairable: true }],
+      });
+      expect(outcome).toEqual({
+        kind: 'rejected',
+        diagnostics: [{ code: 'DISPLAY_NAME_INVALID', field: 'displayName' }],
+        codes: [],
+        repairable: true,
+      });
     });
   });
 });

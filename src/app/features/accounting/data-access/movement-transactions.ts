@@ -27,6 +27,9 @@ export interface TransactionKeys<T> {
  */
 export type TransactionPhase = 'order' | 'attempt' | 'fix' | 'undo';
 
+/** `kind` of the row of the XP a Mercado chest gave (Roadmap source `MARKET_CHEST`). */
+export const MARKET_CHEST_XP_KIND = 'MARKET_CHEST_XP';
+
 /** Phase of each ledger type (coins, lives and items, whose names never collide). */
 const PHASES: Readonly<Record<string, TransactionPhase>> = {
   // A Mercado order: the coins it cost, the life, the item or the coins (of a store chest) it gave.
@@ -91,6 +94,8 @@ const ORIGINS: Readonly<Record<string, OrderOrigin>> = {
   COLLECTIVE_FORFEIT_DEBIT: 'goal',
   // Only a store chest gives coins: its prize tells the order is a chest without Mercado.
   CHEST_COIN_PRIZE_CREDIT: 'chest',
+  // The same for the XP a chest gave (Roadmap `MARKET_CHEST`, DEC-033).
+  [MARKET_CHEST_XP_KIND]: 'chest',
 };
 
 /**
@@ -172,8 +177,12 @@ export function joinTransactions<T>(
  */
 const PART_RANK: Readonly<Record<string, number>> = { xp: 0, coins: 1, lives: 3, items: 4 };
 
-/** Rank of a part by its resource and ledger type; lower goes first. */
+/**
+ * Rank of a part by its resource and ledger type; lower goes first. What a chest gave, coins or
+ * XP, goes after its debit, so the row is read from the debit and named after the chest.
+ */
 export function partRank(resource: string, type?: string | null): number {
+  if (type === MARKET_CHEST_XP_KIND) return PART_RANK['coins'] + 1;
   return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_COIN_PRIZE_CREDIT' ? 1 : 0);
 }
 

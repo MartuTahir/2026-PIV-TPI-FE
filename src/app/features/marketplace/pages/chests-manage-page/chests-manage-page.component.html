@@ -168,6 +168,7 @@
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions()"
+              allowCustomPageSize
               [pageSizeLabel]="'common.pagination.pageSize' | t"
               [total]="totalElements()"
               (pageChange)="onPageChange($event)"
@@ -201,6 +202,20 @@
     [confirmLabel]="'marketplace.chests.manage.list.modals.discardConfirm' | t"
     [cancelLabel]="'marketplace.chests.manage.list.modals.keepDraft' | t"
     (confirmed)="confirmDiscard()"
+    (cancelled)="dismissDialog()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="deactivateModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.deactivateTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.deactivateBody'
+        | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.deactivateConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.keepPublished' | t"
+    (confirmed)="confirmDeactivate()"
     (cancelled)="dismissDialog()"
   />
 }

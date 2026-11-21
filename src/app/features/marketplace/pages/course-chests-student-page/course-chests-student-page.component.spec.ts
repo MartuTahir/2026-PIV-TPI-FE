@@ -1,6 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -178,9 +178,12 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.emptyDescription': 'El docente todavía no publicó cofres.',
           'marketplace.chests.student.errorTitle': 'Error al cargar los cofres',
           'marketplace.chests.student.orderFailed': 'No se pudo completar la apertura.',
+          'marketplace.chests.student.openFailedTitle': 'No se pudo abrir el cofre',
           'marketplace.chests.student.pick': 'Elegir',
           'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
           'marketplace.chests.student.back': 'Volver a los cofres',
+          'common.actions.back': 'Volver',
+          'common.actions.backTo': 'Volver a {{ name }}',
           'marketplace.chests.student.prizesTitle': 'Qué puede tocar',
           'marketplace.chests.student.remainingInPeriod': '{{ remaining }} restantes',
           'marketplace.chests.student.openFor': 'Abrir por {{ price }} monedas',
@@ -193,7 +196,9 @@ describe('CourseChestsStudentPageComponent', () => {
             'Te tocó {{ name }}, pero no se pudo acreditar: ya tenés el máximo de vidas.',
           'marketplace.chests.student.spinning': 'Sorteando recompensa...',
           'marketplace.chests.student.announcementWon':
-            '¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.',
+            '¡Felicitaciones! ¡Obtuviste {{ name }}, de rareza {{ rarity }}!',
+          'marketplace.shop.insufficientBalance': 'Saldo insuficiente',
+          'marketplace.shop.blockedAria': '{{ name }}: {{ reason }}',
           'marketplace.chests.student.confirmedTitle': '¡Compra confirmada!',
           'marketplace.chests.student.confirmedPrizePending':
             '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
@@ -203,6 +208,9 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.coinsCreditedSoon':
             'Las monedas se acreditan en tu saldo en unos segundos.',
           'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
+          'marketplace.chests.student.xpCreditedSoon':
+            'El XP se suma a tu progreso en unos segundos.',
+          'marketplace.chests.xpPrize.name': '{{ amount }} XP',
           'marketplace.chests.rarity.COMMON': 'Común',
           'marketplace.chests.rarity.RARE': 'Raro',
           'marketplace.chests.rarity.EPIC': 'Épico',
@@ -224,6 +232,26 @@ describe('CourseChestsStudentPageComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.loading-grid')).toBeTruthy();
+  });
+
+  it('opens the chosen chest at the top of the page, not where the picker was scrolled to', () => {
+    fixture.detectChanges();
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    document.body.appendChild(scroller);
+    scroller.appendChild(fixture.nativeElement as HTMLElement);
+    // jsdom does not lay out, so scrollTop only keeps a value if the property is redefined.
+    let top = 400;
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => top,
+      set: (v: number) => (top = v),
+      configurable: true,
+    });
+
+    component.selectChest(mockChests[0]);
+
+    expect(top).toBe(0);
+    scroller.remove();
   });
 
   it('keeps the open chest on screen while the catalog reloads', () => {
@@ -273,21 +301,125 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.querySelector('.picker-view')).toBeTruthy();
   });
 
+  describe('the open chest as a page of its own', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('links back to the chests saying so, with no visible title over the chest', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      // The back link of the professor market screens: "Volver a …", the chest names itself.
+      const back = root().querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(back?.textContent).toContain('Volver a los cofres');
+      expect(back?.getAttribute('href')).toContain('/chests');
+      expect(back?.getAttribute('href')).not.toContain('chest=');
+      expect(root().querySelector('.page-title')).toBeNull();
+      expect(root().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
+        'Cofre Novato',
+      );
+      expect(root().querySelector('.open-view .open-head')).toBeNull();
+    });
+
+    it('keeps the list header while no chest is open', () => {
+      expect(root().querySelector('app-back-link')).toBeNull();
+      expect(root().querySelector('.page-title')?.textContent).toContain('Cofres de recompensa');
+    });
+
+    it('names the open chest in the address, so going back closes it', async () => {
+      const router = TestBed.inject(Router);
+      component.selectChest(mockChests[1]);
+      await fixture.whenStable();
+      expect(router.url).toContain(`chest=${mockChests[1].chestId}`);
+
+      // The back link (or the browser) drops the chest from the address.
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()).toBeNull();
+      expect(root().querySelector('.picker-view')).toBeTruthy();
+    });
+
+    it('opens the chest the address names', async () => {
+      await TestBed.inject(Router).navigateByUrl(`/?chest=${mockChests[1].chestId}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()?.chestId).toBe(mockChests[1].chestId);
+    });
+
+    it('hides the way back while the chest is being opened, keeping its place', () => {
+      component.selectChest(mockChests[0]);
+      component.purchasing.set(true);
+      fixture.detectChanges();
+
+      const back = root().querySelector('app-back-link');
+      expect(back?.classList.contains('waiting')).toBe(true);
+      expect(back?.hasAttribute('inert')).toBe(true);
+
+      component.purchasing.set(false);
+      fixture.detectChanges();
+      expect(back?.classList.contains('waiting')).toBe(false);
+      expect(back?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('restores the chest parameter in the address if the browser navigates back while busy', async () => {
+      const router = TestBed.inject(Router);
+      component.selectChest(mockChests[0]);
+      await fixture.whenStable();
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // While the roulette spins / chest is busy
+      component.purchasing.set(true);
+      fixture.detectChanges();
+
+      // Browser back is pressed, dropping ?chest=
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Chest stays open because it is busy
+      expect(component.selected()?.chestId).toBe(mockChests[0].chestId);
+      // And the address was restored with replaceUrl so ?chest= remains in the URL
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // Once busy ends, navigating back closes the chest
+      component.purchasing.set(false);
+      fixture.detectChanges();
+
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()).toBeNull();
+      expect(root().querySelector('.picker-view')).toBeTruthy();
+    });
+  });
+
   it('pages the picker by the size the student picks, from the first page', () => {
     const root = fixture.nativeElement as HTMLElement;
     const cards = (): number => root.querySelectorAll('app-chest-card').length;
     chestsSignal.set(
-      Array.from({ length: 14 }, (_, i) => ({ ...mockChests[0], chestId: 100 + i })),
+      Array.from({ length: 30 }, (_, i) => ({ ...mockChests[0], chestId: 100 + i })),
     );
     fixture.detectChanges();
-    expect(cards()).toBe(6);
+    expect(cards()).toBe(12);
     component.onPageChange(2);
 
-    component.setPageSize(12);
+    component.setPageSize(24);
     fixture.detectChanges();
 
     expect((component as unknown as { page(): number }).page()).toBe(0);
-    expect(cards()).toBe(12);
+    expect(cards()).toBe(24);
+  });
+
+  it('accepts a typed page size like 35 and keeps the size on 0, 101 or 2.5', () => {
+    const paging = component as unknown as { pageSize(): number };
+    component.setPageSize(35);
+    expect(paging.pageSize()).toBe(35);
+
+    for (const bad of [0, 101, 2.5]) component.setPageSize(bad);
+    expect(paging.pageSize()).toBe(35);
   });
 
   it('disables purchase and warns if balance is insufficient', () => {
@@ -434,7 +566,11 @@ describe('CourseChestsStudentPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.spinning()).toBe(false);
-    expect(toastSpy.error).toHaveBeenCalled();
+    // The list loaded fine: the title names the failed opening, not a loading error.
+    expect(toastSpy.error).toHaveBeenCalledWith(
+      'No se pudo abrir el cofre',
+      'No se pudo completar la apertura.',
+    );
     expect(reloadAccountSpy).toHaveBeenCalled();
   });
 
@@ -684,6 +820,96 @@ describe('CourseChestsStudentPageComponent', () => {
 
       expect(component.coinsCreditLate()).toBe(false);
       expect(component.announcement()).not.toContain('todavía no se acreditaron');
+    });
+  });
+
+  describe('an XP prize (DEC-033)', () => {
+    const xp: OrderChestReward = {
+      rewardId: 503,
+      chestId: 10,
+      chestName: 'Cofre Novato',
+      rewardName: '1.500 XP',
+      rarity: 'RARE',
+      rewardKind: 'XP',
+      xpAmount: 1500,
+    };
+
+    /** Opens the first chest and stops the roulette on the XP. */
+    function winXp(): void {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(xp);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('names the XP by its amount and says it reaches the progress in a few seconds', () => {
+      winXp();
+
+      const banner = (fixture.nativeElement as HTMLElement).querySelector('.won-banner')!;
+      expect(banner.textContent).toContain('1.500 XP');
+      expect(banner.querySelector('.won-note')?.textContent).toContain(
+        'El XP se suma a tu progreso en unos segundos.',
+      );
+      expect(component.announcement()).toContain('se suma a tu progreso');
+      expect(component.announcement()).not.toContain('se acreditan');
+    });
+
+    it('does not fly to the wallet, which shows no XP', () => {
+      winXp();
+
+      expect(flySpy).not.toHaveBeenCalled();
+    });
+
+    it('reads the account once for the chest price and does not wait for the XP', () => {
+      vi.useFakeTimers();
+      winXp();
+      const reload = vi.mocked(reloadAccountSpy);
+      const calls = reload.mock.calls.length;
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      expect(reload.mock.calls.length).toBe(calls);
+      expect(component.coinsCreditLate()).toBe(false);
+    });
+  });
+
+  describe('QA fixes (A25, R20, R21)', () => {
+    it('announces the chest reward in Rioplatense voseo (R20)', () => {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      fixture.detectChanges();
+
+      expect(component.announcement()).toContain('¡Obtuviste');
+      expect(component.announcement()).not.toContain('Has obtenido');
+    });
+
+    it('renders the back link without duplicating "Volver a" in aria-label (A25)', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'app-page app-back-link a',
+      );
+      expect(back?.textContent).toContain('Volver a los cofres');
+      expect(back?.getAttribute('aria-label')).toBeNull();
+    });
+
+    it('disables the open button synchronously on the first click before detectChanges (R21)', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      const openButton = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(btn => btn.textContent?.includes('Abrir por 100'))!;
+      expect(openButton.disabled).toBe(false);
+
+      openButton.click();
+
+      // Without calling fixture.detectChanges(), the button is already disabled on the DOM.
+      expect(openButton.disabled).toBe(true);
     });
   });
 });

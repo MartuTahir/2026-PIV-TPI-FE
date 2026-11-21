@@ -16,6 +16,10 @@ const TABS_BACKEND = 'tpi-course@bccb7935:src/main/java/ar/edu/utn/frc/tup/p4/se
 /** Database migrations of the Courses backend, at the same commit. */
 const TABS_MIGRATIONS = 'tpi-course@bccb7935:src/main/resources/db/migration';
 
+/** Courses sources the final academic status help rests on, at the commit they were read from. */
+const FINAL_STATUS_BACKEND = 'tpi-course@159b903:src/main/java/ar/edu/utn/frc/tup/p4/services';
+const FINAL_STATUS_CONTRACT = 'tpi-course@159b903:src/main/resources/swagger.yaml';
+
 /** Screens of this feature that show the concept, checked on the same day. */
 const SCREEN = 'src/app/features/courses';
 
@@ -140,6 +144,13 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${TABS_BACKEND}/invitation/InvitationAlertService.java (L24-30, L77 one email to the professor with the invited students not registered yet)`,
     TABS_OWNER,
   ],
+  finalAcademicStatus: [
+    `${FINAL_STATUS_BACKEND}/courseCohort/CohortArchiveRules.java (assertEveryEnrollmentHasFinalStatus)`,
+    `${FINAL_STATUS_CONTRACT} (setFinalAcademicStatuses, FinalAcademicStatusItem)`,
+    `tpi-course@159b903:src/main/resources/db/migration/V6__add_system_parameters.sql (FINAL_ACADEMIC_STATUS)`,
+    `${SCREEN}/ui/cohort-final-status-card`,
+    'defined by Julieta Abadin Arce (Group 12), 2026-11-15',
+  ],
   archiveCohort: [
     `${TABS_CONTRACT} (L324-333 archive checks, L1621-1622 an archived course holds no valid code)`,
     `${TABS_BACKEND}/courseCohort/CohortArchiveRules.java (L54-100)`,
@@ -250,5 +261,11 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     'tpi-engine-challenge@ff4ec7bc:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/StreakService.java (L371 the minimum challenges gate only the bonus)',
     `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
     'defined by Alexis Cantonati (Courses), 2026-11-04',
+  ],
+  streakTimezone: [
+    'src/app/core/format/platform-time-zone.ts (PLATFORM_TIME_ZONE, the single zone of the platform)',
+    `${SCREEN}/data-access/course-streaks.view.ts (streakSettingsPayload always sends the zone of the platform)`,
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-16',
   ],
 };

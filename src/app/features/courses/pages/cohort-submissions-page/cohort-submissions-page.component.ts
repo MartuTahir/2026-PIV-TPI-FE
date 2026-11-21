@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
@@ -21,7 +28,9 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { foldText } from '../../../../core/utils/fold-text';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -30,13 +39,14 @@ import { challengeSubmissions } from '../../data-access/cohort-grades.view';
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   PendingCorrection,
+  PendingCorrectionsResult,
   PendingCorrectionsService,
   PendingScope,
   pendingReviewCommands,
 } from '../../data-access/pending-corrections.service';
 
-/** Rows the table shows per page: the list standard. */
-const TABLE_PAGE_SIZE = 10;
+/** Deliveries arrive while the page stays open: counts and the pending list are read again this often. */
+const SUBMISSIONS_REFRESH_MS = 30_000;
 
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
@@ -70,7 +80,7 @@ const TABLE_PAGE_SIZE = 10;
       <div class="submissions">
         @switch (state()) {
           @case ('loading') {
-            <generic-skeleton variant="text" [lines]="tablePageSize" />
+            <generic-skeleton variant="text" [lines]="skeletonLines" />
           }
           @case ('error') {
             <app-error-state
@@ -113,7 +123,7 @@ const TABLE_PAGE_SIZE = 10;
               </div>
               @if (showPending()) {
                 @if (pendingList.isLoading() && !pendingResult()) {
-                  <generic-skeleton variant="text" [lines]="tablePageSize" />
+                  <generic-skeleton variant="text" [lines]="skeletonLines" />
                 } @else if (pendingList.error() && !pendingResult()) {
                   <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
                   <app-error-state
@@ -129,7 +139,9 @@ const TABLE_PAGE_SIZE = 10;
                     [columns]="pendingColumns()"
                     [rows]="pendingRows()"
                     rowKey="id"
-                    [pageSize]="tablePageSize"
+                    [(pageSize)]="tablePageSize"
+                    [pageSizeOptions]="pageSizeOptions"
+                    allowCustomPageSize
                     [paginationLabels]="pendingPaginationLabels()"
                     [rangeLabel]="pendingRangeLabel"
                     [emptyMessage]="'courses.submissions.queue.empty' | t"
@@ -139,11 +151,6 @@ const TABLE_PAGE_SIZE = 10;
                     (actionClick)="startQueue($event.row)"
                     (rowClick)="startQueue($event)"
                   />
-                  @if (pendingResult()?.failedChallenges) {
-                    <generic-callout tone="warning" role="status">
-                      {{ 'courses.submissions.queue.partial' | t }}
-                    </generic-callout>
-                  }
                 }
               } @else {
                 <generic-table
@@ -152,7 +159,9 @@ const TABLE_PAGE_SIZE = 10;
                   [columns]="columns()"
                   [rows]="tableRows()"
                   rowKey="id"
-                  [pageSize]="tablePageSize"
+                  [(pageSize)]="tablePageSize"
+                  [pageSizeOptions]="pageSizeOptions"
+                  allowCustomPageSize
                   [paginationLabels]="paginationLabels()"
                   [rangeLabel]="rangeLabel"
                   [emptyMessage]="'courses.submissions.noMatch' | t"
@@ -226,7 +235,9 @@ export class CohortSubmissionsPageComponent {
     return cohortId ? { cohortId } : undefined;
   });
 
-  readonly tablePageSize = TABLE_PAGE_SIZE;
+  readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly skeletonLines = PAGE_SIZE.list;
 
   /** The paginator texts in the current language: the kit defaults are Spanish. */
   readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
@@ -255,10 +266,19 @@ export class CohortSubmissionsPageComponent {
     return cohortId ? '/courses/' + encodeURIComponent(cohortId) + '/grades' : undefined;
   });
 
-  /** A failed load must not throw from `value()`; the error has its own state. */
-  private readonly challenges = computed(() =>
-    this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
-  );
+  /**
+   * A failed load must not throw from `value()`; the error has its own state. A failed background
+   * read keeps the counts already on screen instead of replacing them with the error.
+   */
+  private readonly challenges = linkedSignal<
+    ReturnType<typeof challengeSubmissions> | undefined,
+    ReturnType<typeof challengeSubmissions> | undefined
+  >({
+    source: () =>
+      this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
+    computation: (next, previous) =>
+      next ?? (this.gradebook.status() === 'error' ? previous?.value : undefined),
+  });
 
   readonly state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
     const challenges = this.challenges();
@@ -325,20 +345,21 @@ export class CohortSubmissionsPageComponent {
     (this.challenges() ?? []).reduce((sum, challenge) => sum + challenge.pendingCorrection, 0),
   );
 
-  /** Only the challenges that have something pending are read, and only the students of the course. */
+  /**
+   * The course's challenges and students. Every challenge is in scope, not only those pending at
+   * the last count, so a delivery to another challenge joins the list on the next read.
+   */
   private readonly pendingScope = computed<PendingScope | undefined>(() => {
     const cohortId = this.cohortId();
     const snapshot = this.gradebook.hasValue() ? this.gradebook.value() : undefined;
     if (!cohortId || !snapshot) return undefined;
     return {
       cohortId,
-      challenges: (this.challenges() ?? [])
-        .filter(challenge => challenge.pendingCorrection > 0)
-        .map(challenge => ({
-          challengeId: challenge.challengeId,
-          title: challenge.title,
-          contentType: challenge.contentType,
-        })),
+      challenges: (this.challenges() ?? []).map(challenge => ({
+        challengeId: challenge.challengeId,
+        title: challenge.title,
+        contentType: challenge.contentType,
+      })),
       students: new Map(snapshot.students.map(student => [student.userId, student.fullName])),
     };
   });
@@ -348,8 +369,31 @@ export class CohortSubmissionsPageComponent {
     stream: ({ params }) => (params.scope ? this.pendingService.load(params.scope) : of(undefined)),
   });
 
-  readonly pendingResult = computed(() =>
-    this.pendingList.hasValue() ? this.pendingList.value() : undefined,
+  /** The last list read keeps showing while a background read runs or fails. */
+  readonly pendingResult = linkedSignal<
+    PendingCorrectionsResult | undefined,
+    PendingCorrectionsResult | undefined
+  >({
+    source: () => (this.pendingList.hasValue() ? this.pendingList.value() : undefined),
+    computation: (next, previous) => next ?? (this.showPending() ? previous?.value : undefined),
+  });
+
+  /**
+   * Students deliver while a professor keeps this page open: the counts and the pending list are read
+   * again in the background, keeping what is on screen, and at once when the tab is shown again.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      if (this.showPending()) {
+        this.pendingList.reload();
+      } else {
+        this.gradebook.reload();
+      }
+    },
+    {
+      intervalMs: SUBMISSIONS_REFRESH_MS,
+      isBusy: () => this.gradebook.isLoading() || this.pendingList.isLoading(),
+    },
   );
 
   readonly pendingColumns = computed<GenericTableColumn[]>(() => {

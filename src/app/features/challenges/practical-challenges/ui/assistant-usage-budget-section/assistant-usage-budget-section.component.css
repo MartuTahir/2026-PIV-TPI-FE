@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
+}
+
+.heading h2 {
+  margin: 0;
+}
+
+.intro {
+  margin: var(--space-1, 0.25rem) 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4, 1rem);
+  align-items: start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+}
+
+.field-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.unlimited-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.cost-note {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}

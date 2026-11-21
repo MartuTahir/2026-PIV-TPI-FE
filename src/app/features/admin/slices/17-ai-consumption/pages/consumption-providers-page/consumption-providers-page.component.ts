@@ -23,6 +23,12 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -53,6 +59,7 @@ import {
 } from '../../ui/key-funds-table/key-funds-table.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
@@ -64,6 +71,26 @@ export interface ProviderView extends ProviderBalanceRow {
 type SortDirection = 'asc' | 'desc';
 
 const DEFAULT_SORT = 'name-asc';
+
+/**
+ * Order of the keys table that matches an order of the providers, by field. The fields the keys
+ * do not have (status, % consumed) are left out: with them the keys keep their own order.
+ */
+const KEY_SORT_FIELDS: Readonly<Record<string, string>> = {
+  name: 'key',
+  funded: 'funded',
+  consumed: 'consumed',
+  remaining: 'remaining',
+  periodSpent: 'periodSpent',
+  lastUpdate: 'lastMovement',
+};
+
+/** The order of the keys that matches `sort` of the providers, or null when there is none. */
+function keySortFor(sort: string): string | null {
+  const { field, direction } = parseSort(sort);
+  const keyField = KEY_SORT_FIELDS[field];
+  return keyField ? `${keyField}-${direction}` : null;
+}
 
 /** How long the search waits before it updates the URL and the server-side credential query. */
 export const SEARCH_DEBOUNCE_MS = 350;
@@ -109,7 +136,9 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
  * calls) is shown apart, since it has no balance to come off. "Gasto del período" is what the
  * keys spent between the dates of the filter (the current month by default), per key and summed
  * by provider; the balances do not depend on it. The view (`view=cards`), period (`from`, `to`),
- * search, status and sort filters live in the URL; the search filters the keys too.
+ * search, status and sort filters live in the URL. The search box filters both lists, providers
+ * and keys, and says so; the order picked for the providers also orders the keys, which can then
+ * be reordered on their own column titles.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -306,15 +335,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           </div>
         }
 
-        @if (filteredItems().length > pageSize()) {
+        @if (filteredItems().length > pageSizeOptions[0]) {
           <div class="pagination-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[10, 12, 20]"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.providers.pagination.previous' | t"
               [nextLabel]="'admin.aiConsumption.providers.pagination.next' | t"
@@ -447,7 +478,8 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly today = todayIsoDate();
 
@@ -465,8 +497,7 @@ export class ConsumptionProvidersPageComponent {
 
   readonly keyPage = computed(() => this.nonNegativeQueryInt('keys_page', 0));
   readonly keyPageSize = computed(() => {
-    const size = this.nonNegativeQueryInt('keys_size', 10);
-    return [10, 12, 20].includes(size) ? size : 10;
+    return parsePageSize(this.queryParamMap().get('keys_size'), PAGE_SIZE.dense);
   });
   readonly keySort = computed(() => {
     const sort = this.queryParamMap().get('keys_sort') ?? 'key-asc';
@@ -474,18 +505,29 @@ export class ConsumptionProvidersPageComponent {
       ? sort
       : 'key-asc';
   });
+  /** Search applied to the keys: the one in the URL, written after the typing pause. */
+  private readonly keySearch = computed(() => (this.queryParamMap().get('search') ?? '').trim());
+
+  /**
+   * Query of the keys. It only changes when one of its values does: a URL change that is not about
+   * the keys (view, page or status of the providers) must not ask for them again.
+   */
   readonly credentialsQuery = computed<CredentialsQuery>(() => ({
     ...this.filters(),
     page: this.keyPage(),
     size: this.keyPageSize(),
-    q: (this.queryParamMap().get('search') ?? '').trim(),
+    q: this.keySearch(),
     sort: this.keySort(),
   }));
 
-  /** Table by default; `view=cards` in the URL shows the cards. */
-  readonly viewMode = computed<ViewMode>(() =>
-    this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
-  );
+  /** Table by default; `view=cards` in the URL or user default preference when omitted. */
+  readonly viewMode = computed<ViewMode>(() => {
+    const fromUrl = this.queryParamMap().get('view');
+    if (fromUrl === 'cards' || fromUrl === 'list') {
+      return fromUrl;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
+  });
 
   readonly query = this.service.providersResource(this.filters);
 
@@ -639,8 +681,17 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ status: status !== 'all' ? status : null, page: null });
   }
 
+  /**
+   * Orders the providers and, when the keys have the same field, the keys too: one order picked,
+   * one order on the whole screen. An order only the providers have leaves the keys as they are.
+   */
   onSortChange(sort: string): void {
-    this.navigate({ sort: sort !== DEFAULT_SORT ? sort : null, page: null });
+    const keySort = keySortFor(sort);
+    this.navigate({
+      sort: sort !== DEFAULT_SORT ? sort : null,
+      page: null,
+      ...(keySort ? { keys_sort: keySort === 'key-asc' ? null : keySort, keys_page: null } : {}),
+    });
   }
 
   /** A click on a column title: ascending first, flipped when it already orders the list. */
@@ -664,7 +715,7 @@ export class ConsumptionProvidersPageComponent {
   }
 
   onKeyPageSizeChange(size: number): void {
-    this.navigate({ keys_size: size === 10 ? null : String(size), keys_page: null });
+    this.navigate({ keys_size: size === PAGE_SIZE.dense ? null : String(size), keys_page: null });
   }
 
   onKeySortChange(sort: string): void {

@@ -4,8 +4,17 @@ import { HttpGenericService, SafeResource, safeResource } from '../../../core/ht
 import { failureAnswer } from './calibration.models';
 import { coursePath, QUIET_WIRE } from './course-calibration-api';
 
-/** Why a model is in the list of a course: assigned to it, in use on the platform, or a candidate. */
-export type CalibrationModelSource = 'COURSE_ASSIGNED' | 'PLATFORM_ACTIVE' | 'CANDIDATE';
+/**
+ * Why a model is in the list of a course: assigned to it, in use on the platform, a candidate, or
+ * a model of one of the teacher's own keys (the one that pays "Calibrar con mi key").
+ */
+export type CalibrationModelSource =
+  'COURSE_ASSIGNED' | 'PLATFORM_ACTIVE' | 'CANDIDATE' | 'PERSONAL_KEY';
+
+/** The models of the platform picker: everything but the teacher's own keys. */
+export function isPlatformModel(item: { source?: CalibrationModelSource | null }): boolean {
+  return item.source !== 'PERSONAL_KEY';
+}
 
 /** One model the calibration can be launched with, as the picker shows it. */
 export interface CalibrationModelOption {
@@ -36,6 +45,11 @@ export interface CalibrationModelChoice {
   readonly options: Signal<readonly CalibrationModelOption[]>;
   /** The model used when the choice is not changed; '' when there is none to assume. */
   readonly defaultId: Signal<string>;
+  /**
+   * Models of the teacher's own keys, which can pay the run ("Calibrar con mi key"). Only the
+   * course has them; absent or empty hides that option.
+   */
+  readonly personalOptions?: Signal<readonly CalibrationModelOption[]>;
   readonly loading: Signal<boolean>;
   readonly failed: Signal<boolean>;
   /**
@@ -62,12 +76,26 @@ export function modelOptionLabel(
     model_id?: string | null;
     source?: CalibrationModelSource | null;
   },
-  sourceLabels?: Readonly<Record<CalibrationModelSource, string>>,
+  sourceLabels?: Readonly<Partial<Record<CalibrationModelSource, string>>>,
 ): string {
   const name = [candidate.provider_key, candidate.credential_name].find(value => !!value);
   const base = [name, candidate.model_id].filter(part => !!part).join(' · ') || candidate.id;
   const suffix = candidate.source ? sourceLabels?.[candidate.source] : '';
   return suffix ? `${base} — ${suffix}` : base;
+}
+
+/**
+ * The picker offers only the evaluator candidates (the three places): not the model assigned to
+ * the course or the one in use unless they hold a place. An older back that sends no
+ * `candidate_slot` at all keeps every model, so the picker never empties by accident.
+ *
+ * @param items the models the server lists
+ * @returns the ones that hold a candidate place
+ */
+export function onlyCandidates<T extends { candidate_slot?: number | null }>(
+  items: readonly T[],
+): T[] {
+  return items.filter(item => item.candidate_slot !== null);
 }
 
 /**

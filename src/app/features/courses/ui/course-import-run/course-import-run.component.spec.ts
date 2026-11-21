@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { Observable, Subject, of } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeI18nPort, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -23,7 +24,7 @@ import { CourseImportRunComponent } from './course-import-run.component';
 class OrchestratorStub {
   readonly runs: Subject<CourseImportRunState>[] = [];
   readonly start = vi.fn((_request: unknown) => this.openRun());
-  readonly resume = vi.fn((_importId: string) => this.openRun());
+  readonly resume = vi.fn((_importId: string, _options?: unknown) => this.openRun());
 
   /** The run the component is following now. */
   get current(): Subject<CourseImportRunState> {
@@ -120,6 +121,15 @@ const ELEMENTS_WITH_PENDING: readonly CourseImportElementState[] = [
     errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
   },
   { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'blocked' },
+];
+
+/** The import in its practical publication phase: one practical is waiting for its repository. */
+const ELEMENTS_WAITING_PRACTICAL: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
+  { stepKey: 'practical:p1', ref: 'p1', kind: 'practical', status: 'done', resourceId: '11' },
+  { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'done' },
+  { stepKey: 'publish:p1', ref: 'p1', kind: 'publish', status: 'running' },
 ];
 
 const ALL_DONE: readonly CourseImportElementState[] = [
@@ -253,7 +263,7 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).not.toContain('courses.import.run.pendingTitle');
   });
 
-  it('shows the fatal error with Reintentar, and Reintentar resumes the same import', () => {
+  it('shows the fatal error with Reintentar, and Reintentar resumes the same import when the answer was lost', () => {
     render({ submission: SUBMISSION });
     const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
 
@@ -274,6 +284,53 @@ describe('CourseImportRunComponent', () => {
 
     retry?.click();
 
+    expect(orchestrator.resume).toHaveBeenCalledWith(importId);
+  });
+
+  it('starts a new import when Courses refused the creation, so the retry does not replay it', () => {
+    render({ submission: SUBMISSION });
+    const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
+
+    orchestrator.current.next(
+      stateOf('interrupted', ELEMENTS_RUNNING, {
+        fatalError: { code: 'COURSE_IMPORT_VALIDATION_FAILED', status: 422 },
+      }),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    // The refused creation left no import to resume.
+    api.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(button => button.textContent?.includes('courses.import.run.retry'));
+    retry?.click();
+
+    expect(orchestrator.resume).not.toHaveBeenCalled();
+    expect(orchestrator.start).toHaveBeenCalledTimes(2);
+    const secondId = (orchestrator.start.mock.calls[1]?.[0] as { importId: string }).importId;
+    expect(secondId).not.toBe(importId);
+  });
+
+  it('resumes the same import when a step failed after the course was created', () => {
+    render({ submission: SUBMISSION });
+    const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
+
+    orchestrator.current.next(
+      stateOf('interrupted', ELEMENTS_RUNNING, {
+        fatalError: { code: 'COURSE_IMPORT_STEP_RECORD_FAILED', status: 503 },
+      }),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(button => button.textContent?.includes('courses.import.run.retry'));
+    retry?.click();
+
+    expect(orchestrator.start).toHaveBeenCalledTimes(1);
     expect(orchestrator.resume).toHaveBeenCalledWith(importId);
   });
 
@@ -307,6 +364,99 @@ describe('CourseImportRunComponent', () => {
 
     expect(closed).toHaveBeenCalledTimes(1);
     expect(orchestrator.current.observed).toBe(false);
+  });
+
+  describe('while practical publications wait for their repository', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.practical-wait');
+
+    it('shows the notice only while a practical publish is running', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(notice()).not.toBeNull();
+      expect(textOf()).toContain('courses.import.run.practicalWait.title');
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+    });
+
+    it('counts a practical as ready once its repository is READY, before its publication outcome', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, provisioned: true } : element,
+          ),
+        ),
+      );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.waitingPracticals()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+    });
+
+    it('computes the percent from the resolved steps and never reaches 100 while it runs', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      // 4 of 5 steps are resolved.
+      expect(fixture.componentInstance.progressPercent()).toBe(80);
+      expect(fixture.componentInstance.practicalsTotal()).toBe(1);
+      expect(fixture.componentInstance.practicalsReady()).toBe(0);
+
+      orchestrator.current.next(
+        stateOf(
+          'running',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(99);
+      expect(fixture.componentInstance.practicalsReady()).toBe(1);
+
+      orchestrator.current.next(
+        stateOf(
+          'completed',
+          ELEMENTS_WAITING_PRACTICAL.map(element =>
+            element.kind === 'publish' ? { ...element, status: 'done' as const } : element,
+          ),
+        ),
+      );
+      expect(fixture.componentInstance.progressPercent()).toBe(100);
+    });
+
+    it('warns that leaving leaves the practicals pending, and keeps the usual warning otherwise', () => {
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+      expect(fixture.componentInstance.leaveMessage()).toBe('courses.import.run.leaveMessage');
+
+      orchestrator.current.next(stateOf('running', ELEMENTS_WAITING_PRACTICAL));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.leaveMessage()).toContain(
+        'courses.import.run.leavePracticalsMessage',
+      );
+      fixture.componentInstance.requestClose();
+      expect(fixture.componentInstance.leaveConfirmOpen()).toBe(true);
+    });
   });
 
   it('closes right away once the run has stopped', () => {
@@ -375,6 +525,69 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
   });
 
+  it('links a pending practical the teacher has to finish to its editor', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(
+      stateOf('incomplete', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'challenge:p1',
+          ref: 'p1',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p1',
+        },
+        {
+          stepKey: 'publish:p1',
+          ref: 'p1',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+        },
+        {
+          stepKey: 'challenge:p2',
+          ref: 'p2',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p2',
+        },
+        {
+          stepKey: 'publish:p2',
+          ref: 'p2',
+          kind: 'publish',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_STEP_FAILED',
+        },
+        {
+          stepKey: 'challenge:p3',
+          ref: 'p3',
+          kind: 'challenge',
+          status: 'done',
+          resourceId: 'ch-p3',
+        },
+        {
+          stepKey: 'publish:p3',
+          ref: 'p3',
+          kind: 'publish',
+          status: 'failed',
+          errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
+      link => link.getAttribute('href') ?? '',
+    );
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p1'))).toBe(true);
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p3'))).toBe(true);
+    expect(textOf()).toContain('courses.import.run.links.practicalEditor');
+    // A code the editor cannot fix gets no editor link.
+    expect(hrefs.some(href => href.endsWith('/challenges/practical/edit/ch-p2'))).toBe(false);
+  });
+
   it('lists a practical waiting for its course GitHub in its own group, with a link to the course settings', () => {
     render({ submission: SUBMISSION });
 
@@ -404,7 +617,10 @@ describe('CourseImportRunComponent', () => {
     const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
       link => link.getAttribute('href') ?? '',
     );
-    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings'))).toBe(true);
+    // The link opens the settings with the integrations section expanded.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings#integrations'))).toBe(true);
+    // The course link asks the course to review the recoveries the roadmap queued for it.
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1?recoveryReview=1'))).toBe(true);
     // Its practical waits for GitHub too: it is not reported as a repository that failed.
     expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
     expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');
@@ -431,5 +647,73 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.githubRateLimited');
     expect(textOf()).toContain('courses.import.run.actions.githubRateLimited');
     expect(textOf()).not.toContain('retryAfterSeconds');
+  });
+
+  describe('the pause for GitHub', () => {
+    const interrupted = (code: string): CourseImportRunState =>
+      stateOf('interrupted', ELEMENTS_RUNNING, { fatalError: { code } });
+
+    it('asks, in a confirmation, to link GitHub or to go on without the practicals', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(true);
+      expect(fixture.componentInstance.gitPauseMessage()).toBe(
+        'courses.import.run.gitPause.course',
+      );
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_PROFESSOR'));
+      expect(fixture.componentInstance.gitPauseMessage()).toBe(
+        'courses.import.run.gitPause.professor',
+      );
+    });
+
+    it('does not ask for any other interruption', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_UNREACHABLE'));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(false);
+    });
+
+    it('goes on without the practicals on the second choice', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.continueWithoutPracticals();
+
+      expect(orchestrator.resume).toHaveBeenLastCalledWith(expect.any(String), {
+        continueWithoutPracticals: true,
+      });
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(false);
+    });
+
+    it('sends the teacher to the course settings to link the organization, and closes the report', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      render({ submission: SUBMISSION });
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.linkGit();
+
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings'], {
+        fragment: 'integrations',
+      });
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the teacher to the account tab of the profile to link the account', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_PROFESSOR'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.linkGit();
+
+      expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'account' } });
+    });
   });
 });

@@ -39,6 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -46,6 +47,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -63,10 +65,6 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 /** How long the search waits before it writes the query to the URL. The local filter reacts to
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
-/** Rows per page on first load: 10, the same default as every other Backoffice table. */
-const DEFAULT_PAGE_SIZE = 10;
-/** Choices of the rows-per-page selector of the paginator. */
-const PAGE_SIZES: number[] = [10, 20, 50];
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
@@ -148,9 +146,9 @@ function toValueList(raw: string | undefined, allowed: readonly string[]): strin
   return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
 }
 
-/** Splits and validates the role filter against the platform roles. */
-function roleValues(raw: string | undefined): string[] {
-  return toValueList(raw, ROLES);
+/** Splits and validates the role filter against the roles the select offers. */
+function roleValues(raw: string | undefined, allowed: readonly string[]): string[] {
+  return toValueList(raw, allowed);
 }
 
 /** Splits and validates the status filter against the known account statuses. */
@@ -205,6 +203,7 @@ export class UsersListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so a deep link or a
   // back/forward rebuilds it. A search still waiting on the debounce is not written before the
@@ -240,9 +239,9 @@ export class UsersListPageComponent {
   /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
   protected readonly pageSize = computed(() => {
     const requested = Number(this.size());
-    return PAGE_SIZES.includes(requested) ? requested : DEFAULT_PAGE_SIZE;
+    return parsePageSize(requested, PAGE_SIZE.list);
   });
-  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** One placeholder per row of the page, so the loading state has the height of the real one. */
   protected readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -277,7 +276,9 @@ export class UsersListPageComponent {
 
   protected readonly roleOptions = computed(() => {
     this.i18n.lang();
-    return ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
+    // Only an ADMIN gets administrators in the list: for anyone else that filter is always empty.
+    const roles = this.tokenStore.isAdmin() ? ROLES : ROLES.filter(role => role !== 'ADMIN');
+    return roles.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
   });
 
   /**
@@ -290,7 +291,12 @@ export class UsersListPageComponent {
   private appliedQuery = '';
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly roleFilter = computed(() =>
+    roleValues(
+      this.role(),
+      this.roleOptions().map(option => option.value),
+    ),
+  );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
     () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
@@ -331,7 +337,6 @@ export class UsersListPageComponent {
     const header = (column: string): string => this.i18n.t(`admin.usersList.columns.${column}`);
     return [
       { key: 'name', header: header('user') },
-      { key: 'email', header: header('email'), priority: 'secondary' },
       { key: 'role', header: header('role'), priority: 'secondary', width: '1%' },
       { key: 'status', header: header('status'), width: '1%' },
       { key: 'createdAt', header: header('createdAt'), priority: 'secondary', width: '1%' },
@@ -519,7 +524,7 @@ export class UsersListPageComponent {
     // Both in one navigation: the kit also emits `pageChange(0)`, and two merged navigations
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
-    this.updateParams({ size: size === DEFAULT_PAGE_SIZE ? null : String(size), page: null });
+    this.updateParams({ size: size === PAGE_SIZE.list ? null : String(size), page: null });
   }
 
   protected clearFilters(): void {

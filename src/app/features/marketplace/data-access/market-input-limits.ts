@@ -13,6 +13,17 @@ export const MAX_ITEM_ATTEMPTS = 99;
 export const AI_CREDITS_STEP = 10;
 /** Front-end ceiling of one AI credits package; LLM still checks it against the pool's package. */
 export const MAX_AI_CREDITS_PACKAGE = 10000;
+
+/** The credits typed for one package when they are a valid amount, else `null`. */
+export function aiCreditsPackageOf(text: string): number | null {
+  const value = Number(text.trim() || NaN);
+  return Number.isInteger(value) &&
+    value > 0 &&
+    value % AI_CREDITS_STEP === 0 &&
+    value <= MAX_AI_CREDITS_PACKAGE
+    ? value
+    : null;
+}
 /** Same ceiling as an auction: 14 days. */
 export const MAX_BOOST_DURATION_MINUTES = 20160;
 export const MAX_BOOST_MULTIPLIER = 10;
@@ -22,6 +33,8 @@ export const MAX_CHEST_PURCHASE_LIMIT = 999;
 export const MAX_CHEST_RARITY_WEIGHT = 1000;
 /** Mirrors tpi-market: `ChestLimits.MAX_COIN_PRIZE`, the most coins one coins prize gives (DEC-035 H6). */
 export const MAX_CHEST_COIN_PRIZE = 999_999;
+/** Mirrors tpi-market: `ChestLimits.MAX_XP_PRIZE`, the most XP one XP prize gives (DEC-033). */
+export const MAX_CHEST_XP_PRIZE = 999_999;
 
 /** One character of a whole number, for `appCodeField`. */
 export const DIGIT_CHAR = /[0-9]/;
@@ -47,6 +60,7 @@ export const MARKET_FIELD_LENGTH = {
   chestPurchaseLimit: String(MAX_CHEST_PURCHASE_LIMIT).length,
   chestWeight: String(MAX_CHEST_RARITY_WEIGHT).length,
   chestCoinPrize: String(MAX_CHEST_COIN_PRIZE).length,
+  chestXpPrize: String(MAX_CHEST_XP_PRIZE).length,
 } as const;
 
 /** Whether a multiplier stays under the cap with at most two decimals (float-safe). */

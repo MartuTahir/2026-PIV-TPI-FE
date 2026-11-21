@@ -14,6 +14,10 @@ export const evidenceAiUsageEndpoint = (attemptId: string): string =>
 export const evidenceAiTurnEndpoint = (attemptId: string, turnId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/ai-turns/${turnId}`;
 
+/** The usage profile of one attempt: patterns, feedback and grouped indicators (`aiu-v1`). */
+export const evidenceAiUsageProfileEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/ai-usage/profile`;
+
 /** The four AI policies, lowest first; the attempt freezes one of them. */
 export const AI_POLICIES = ['NONE', 'SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'] as const;
 export type KnownAiPolicy = (typeof AI_POLICIES)[number];
@@ -47,12 +51,30 @@ export interface CodeOriginBreakdown {
   readonly unknownLines?: number | null;
 }
 
+/** Who started a turn; a value this client does not know is shown verbatim. */
+export type AiTurnInitiator = 'STUDENT' | 'AGENT' | (string & {});
+
 /** A turn of the agent, as the usage read lists it. */
 export interface AiTurnSummary {
   readonly turnId: string;
   readonly startedAt?: string | null;
   readonly steps?: number | null;
   readonly reason?: string | null;
+  /** The first 120 characters of the student's question, to tell the turns apart. */
+  readonly questionPreview?: string | null;
+  /** Who started the turn: the student, or the agent continuing on its own. */
+  readonly initiator?: AiTurnInitiator | null;
+}
+
+/**
+ * What the attempt used of the turn budget the teacher set. A `turnsMax` of `null` means unlimited
+ * turns; steps are only a metric and have no maximum. The whole object is absent when the attempt
+ * has no budget.
+ */
+export interface AiBudget {
+  readonly turnsUsed: number;
+  readonly turnsMax: number | null;
+  readonly stepsUsed: number;
 }
 
 /** `GET .../evidence/ai-usage` (contract 09). */
@@ -71,6 +93,8 @@ export interface AiUsage {
   readonly codeOriginBreakdown?: CodeOriginBreakdown | null;
   readonly finalCodeAiSimilarity?: number | null;
   readonly turns?: readonly AiTurnSummary[] | null;
+  /** Turns used against the budget, and steps as a metric of the challenge; absent without a budget. */
+  readonly aiBudget?: AiBudget | null;
 }
 
 /** Classification of the lines an agent edit left in the code (contract 09). */
@@ -98,6 +122,14 @@ export interface AiToolCall {
    * `ACCEPTED`, `REJECTED` or `MODIFIED`. Shown only when the read carries it.
    */
   readonly studentDecision?: string | null;
+  /** READ, LIST, EDIT, COMMAND or OTHER; absent on the turns recorded before the typed tools. */
+  readonly kind?: string | null;
+  /** The command a COMMAND tool ran. */
+  readonly command?: string | null;
+  /** What became of the edit: ACCEPTED, REJECTED or MODIFIED. Wins over `studentDecision`. */
+  readonly resolution?: string | null;
+  /** The `PTY_COMMAND` event that carries the command and its output. */
+  readonly outputEventId?: string | null;
 }
 
 /** One step of an agent turn. */
@@ -106,6 +138,17 @@ export interface AiTurnStep {
   readonly at?: string | null;
   readonly intentLabel?: string | null;
   readonly toolCalls?: readonly AiToolCall[] | null;
+  /** What the agent said in this step, when it said something. */
+  readonly text?: string | null;
+  readonly guardAction?: string | null;
+  readonly latencyMs?: number | null;
+}
+
+/** The file the student had open when asking, and how many neighbours went with it. */
+export interface AiTurnEditorContext {
+  readonly activePath?: string | null;
+  readonly line?: number | null;
+  readonly neighbourFiles?: readonly string[] | null;
 }
 
 /** `GET .../evidence/ai-turns/{turnId}` (contract 09). */
@@ -117,6 +160,17 @@ export interface AiTurn {
   readonly promptTokens?: number | null;
   readonly completionTokens?: number | null;
   readonly steps?: readonly AiTurnStep[] | null;
+  /** The student's question, without the editor block. */
+  readonly question?: string | null;
+  readonly initiator?: AiTurnInitiator | null;
+  /** One intent: the LLM's label wins over the local classifier's. */
+  readonly intent?: string | null;
+  readonly editorContext?: AiTurnEditorContext | null;
+  /** The final text the student saw. */
+  readonly answer?: string | null;
+  readonly guardAction?: string | null;
+  readonly model?: string | null;
+  readonly durationMs?: number | null;
 }
 
 /** The five ways a line of the final code appeared, in display order. */

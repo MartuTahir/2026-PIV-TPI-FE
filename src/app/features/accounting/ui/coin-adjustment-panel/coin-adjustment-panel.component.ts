@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -10,10 +9,10 @@ import {
   model,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -37,8 +36,6 @@ import {
   coinGrantRecipients,
   conceptsFor,
   modesOf,
-  isNonWholeAmountKey,
-  isTypableAmount,
   parseCoinAmount,
   recipientsProblem,
   type CoinAdjustmentDraft,
@@ -66,6 +63,7 @@ export interface SkippedStudent {
   selector: 'app-coin-adjustment-panel',
   imports: [
     AppNumberPipe,
+    GenericAvatar,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -126,6 +124,11 @@ export class CoinAdjustmentPanelComponent {
   protected readonly skippedOpen = linkedSignal({ source: this.skipped, computation: () => false });
   /** Students already picked when the panel opens, e.g. the one whose history it came from. */
   readonly preselected = input<readonly string[]>([]);
+  /**
+   * The adjustment is for the preselected students and nobody else, e.g. the one whose history it
+   * came from: the host passes only them as `students`, shown without a search or a checkbox.
+   */
+  readonly locked = input(false);
 
   readonly mode = model<CoinAdjustmentMode>('credit');
 
@@ -150,6 +153,7 @@ export class CoinAdjustmentPanelComponent {
   /** Code of the chosen concept; empty until one is picked. */
   protected readonly conceptCode = signal('');
   protected readonly description = signal('');
+  protected readonly descriptionTouched = signal(false);
 
   private readonly concepts = computed(() => conceptsFor(this.policy(), this.mode()));
 
@@ -167,30 +171,13 @@ export class CoinAdjustmentPanelComponent {
   // --- Amount ---
 
   protected readonly amountText = signal('');
-  private readonly amountField = viewChild('amountField', { read: GenericInput });
-  private readonly amountHost = viewChild<string, ElementRef<HTMLElement>>('amountField', {
-    read: ElementRef,
-  });
-
-  /** A sign, a decimal or an exponent never reaches the amount: only whole coins are moved. */
-  protected blockNonWholeKey(event: KeyboardEvent): void {
-    if (isNonWholeAmountKey(event.key)) event.preventDefault();
-  }
+  protected readonly amountTouched = signal(false);
 
   /**
-   * What is typed in the amount. Only a whole number over 0 and within the cap of the policy is
-   * taken: anything else (a decimal, a sign, a 0 first, a pasted text) leaves the field with the
-   * last amount allowed, so nobody can write it.
+   * Keeps whatever the person typed so invalid values (decimals, negative numbers, values over the
+   * policy cap) display an inline error message instead of being reverted silently.
    */
   protected typeAmount(text: string): void {
-    const parsed = parseCoinAmount(text, this.maxAmount());
-    if (!isTypableAmount(text) || ('problem' in parsed && parsed.problem === 'tooLarge')) {
-      // The kit field keeps its own value, and the native input shows it: both go back.
-      this.amountField()?.value.set(this.amountText());
-      const input = this.amountHost()?.nativeElement.querySelector<HTMLInputElement>('input');
-      if (input) input.value = this.amountText();
-      return;
-    }
     this.amountText.set(text);
   }
   protected readonly maxAmount = computed(() => this.policy().maxAmount);
@@ -207,7 +194,10 @@ export class CoinAdjustmentPanelComponent {
   protected readonly search = signal('');
   /** A search is on: the list shows its results and "select all" steps aside. */
   protected readonly searching = computed(() => !!foldText(this.search()));
-  /** Starts with the students the host picked (one, from their history); the person changes it. */
+  /**
+   * Starts with the students the host picked (one, from their history); the person changes it,
+   * unless the list is locked.
+   */
   private readonly selected = linkedSignal<ReadonlySet<string>>(() => new Set(this.preselected()));
 
   protected readonly visible = computed(() => {
@@ -220,7 +210,19 @@ export class CoinAdjustmentPanelComponent {
     );
   });
 
-  protected readonly selectedCount = computed(() => this.selected().size);
+  /**
+   * The selected students the adjustment can reach: once the list is read, only those in it. A
+   * preselected student with no active account in the course (their history still lists them) is
+   * never counted or sent, whatever the selection holds.
+   */
+  private readonly picked = computed<ReadonlySet<string>>(() => {
+    const selected = this.selected();
+    if (this.rosterLoading() || this.rosterFailed()) return selected;
+    const ids = new Set(this.students().map(student => student.userId));
+    return new Set([...selected].filter(id => ids.has(id)));
+  });
+
+  protected readonly selectedCount = computed(() => this.picked().size);
 
   protected readonly allSelected = computed(() => {
     const students = this.students();
@@ -271,9 +273,13 @@ export class CoinAdjustmentPanelComponent {
       );
     }
     if (problem === 'tooManyStudents') {
-      return this.i18n.t('accounting.coinAdjustment.students.tooMany', {
-        max: this.policy().maxStudents ?? 0,
-      });
+      const max = this.policy().maxStudents ?? 0;
+      return this.i18n.t(
+        max === 1
+          ? 'accounting.coinAdjustment.students.tooManyOne'
+          : 'accounting.coinAdjustment.students.tooMany',
+        { max },
+      );
     }
     return this.serverFields().includes('students')
       ? this.i18n.t('accounting.coinAdjustment.students.required')
@@ -288,31 +294,55 @@ export class CoinAdjustmentPanelComponent {
 
   protected readonly amountError = computed(() => {
     const parsed = this.parsedAmount();
-    if ('problem' in parsed && parsed.problem !== 'required') {
-      return this.i18n.t(`accounting.coinAdjustment.amount.errors.${parsed.problem}`, {
-        max: this.money(this.maxAmount()),
-      });
+    if ('problem' in parsed) {
+      if (parsed.problem === 'required') {
+        if (this.amountTouched()) {
+          return this.i18n.t('accounting.coinAdjustment.amount.errors.required');
+        }
+      } else {
+        return this.i18n.t(`accounting.coinAdjustment.amount.errors.${parsed.problem}`, {
+          max: this.money(this.maxAmount()),
+        });
+      }
     }
     return this.serverFields().includes('amount')
       ? this.i18n.t('accounting.coinAdjustment.amount.errors.server')
       : '';
   });
 
-  protected readonly descriptionError = computed(() =>
-    this.serverFields().includes('reason')
-      ? this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired')
-      : '',
+  protected readonly descriptionTooLong = computed(
+    () => this.needsDescription() && this.description().length > this.maxReason,
   );
 
-  /** What is still missing to send, in the order of the form; empty when it is complete. */
-  protected readonly missingKey = computed(() => {
-    if (!this.concept()) return 'accounting.coinAdjustment.missing.concept';
-    if (this.needsDescription() && !this.description().trim()) {
-      return 'accounting.coinAdjustment.missing.description';
+  protected readonly descriptionError = computed(() => {
+    if (this.descriptionTooLong()) {
+      return this.i18n.t('accounting.coinAdjustment.reason.descriptionTooLong', {
+        max: this.maxReason,
+      });
     }
-    if (this.amount() === null) return 'accounting.coinAdjustment.missing.amount';
-    if (this.selectedCount() === 0) return 'accounting.coinAdjustment.missing.students';
-    return '';
+    if (this.needsDescription() && this.descriptionTouched() && !this.description().trim()) {
+      return this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired');
+    }
+    return this.serverFields().includes('reason')
+      ? this.i18n.t('accounting.coinAdjustment.reason.descriptionRequired')
+      : '';
+  });
+
+  /**
+   * Everything still missing to send, in the order of the form; empty when it is complete. It is
+   * listed right above the send button, so the person knows what turns it on.
+   */
+  protected readonly missingKeys = computed(() => {
+    const keys: string[] = [];
+    if (!this.concept()) keys.push('concept');
+    if (this.needsDescription()) {
+      if (!this.description().trim()) keys.push('description');
+      else if (this.description().length > this.maxReason) keys.push('descriptionTooLong');
+    }
+    if (this.amount() === null) keys.push('amount');
+    // Locked, nobody can be picked: the list says why its student cannot get the adjustment.
+    if (this.selectedCount() === 0 && !this.locked()) keys.push('students');
+    return keys.map(key => `accounting.coinAdjustment.missing.${key}`);
   });
 
   /** Amount × selected students: the cap is per student, not on this total. */
@@ -322,7 +352,14 @@ export class CoinAdjustmentPanelComponent {
   });
 
   protected readonly canSubmit = computed(
-    () => !this.busy() && !this.missingKey() && !this.recipientsProblem(),
+    () =>
+      !this.busy() &&
+      // Nobody is sent to until the list says who has an active account.
+      !this.rosterLoading() &&
+      !this.rosterFailed() &&
+      this.selectedCount() > 0 &&
+      !this.missingKeys().length &&
+      !this.recipientsProblem(),
   );
 
   constructor() {
@@ -349,19 +386,22 @@ export class CoinAdjustmentPanelComponent {
     this.mode.set(mode);
     this.conceptCode.set('');
     this.description.set('');
+    this.descriptionTouched.set(false);
+    this.amountTouched.set(false);
   }
 
   protected pickConcept(code: string): void {
     this.conceptCode.set(code);
+    this.descriptionTouched.set(false);
   }
 
   protected submit(): void {
     const amount = this.amount();
     const concept = this.concept();
-    if (!this.canSubmit() || amount === null || !concept) return;
+    if (!this.canSubmit() || amount === null || !concept || this.descriptionTooLong()) return;
     this.submitted.emit({
       mode: this.mode(),
-      recipients: coinGrantRecipients(this.selected()),
+      recipients: coinGrantRecipients(this.picked()),
       amount,
       concept,
       ...(concept.requiresReason ? { reason: this.description().trim() } : {}),

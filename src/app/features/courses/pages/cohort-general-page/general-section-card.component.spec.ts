@@ -78,6 +78,8 @@ describe('GeneralSectionCardComponent', () => {
   });
 
   it('shows the title, description and a two-digit position', () => {
+    // The description opens the unit body, so it is only there once the unit is open.
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('generic-disclosure .title-text')).toBe('Unidad 1');
@@ -221,13 +223,13 @@ describe('GeneralSectionCardComponent', () => {
       );
 
     pick({ id: 'add-challenge', label: 'Desafío' });
-    pick({ id: 'add-resource', label: 'Actividad o recurso' });
+    pick({ id: 'add-resource', label: 'Recurso' });
 
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
   });
 
-  it('opens the node dialog on a new reading from «Actividad o recurso» when the section is a roadmap unit', () => {
+  it('opens the node dialog on a new reading from «Recurso» when the section is a roadmap unit', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
@@ -236,7 +238,7 @@ describe('GeneralSectionCardComponent', () => {
 
     fixture.componentInstance.onContentAction(
       SECTION,
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
     );
 
@@ -331,7 +333,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.subsection-card')).toContain('Material teórico');
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-resource', label: 'Recurso' },
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
@@ -630,6 +632,49 @@ describe('GeneralSectionCardComponent', () => {
     });
   }
 
+  it('applies presentation display styles and accent color in studentView', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: '#10b981',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('painted')).toBe(true);
+    expect(studentCard?.classList.contains('has-accent')).toBe(true);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe(
+      '#10b981',
+    );
+  });
+
+  it('keeps section literally without color when accent color is default', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          displayStyle: 'PAINTED',
+          accentColor: DEFAULT_SECTION_SETTINGS_RESPONSE.presentation.accentColor,
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    const studentCard = host().querySelector('.student-section');
+    expect(studentCard?.classList.contains('has-accent')).toBe(false);
+    expect((studentCard as HTMLElement)?.style.getPropertyValue('--section-accent')).toBe('');
+  });
+
   it('hides stats when showActivityCount is false', () => {
     fixture.componentRef.setInput('section', {
       ...SECTION,
@@ -876,7 +921,7 @@ describe('GeneralSectionCardComponent', () => {
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
-        'Actividad o recurso',
+        'Recurso',
         'Repositorio de GitHub',
         'Desafío',
         'Subsección',

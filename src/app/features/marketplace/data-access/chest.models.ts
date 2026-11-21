@@ -28,7 +28,7 @@ export const CHEST_RARITY_ORDER: readonly ChestRarity[] = CHEST_RARITIES;
 /** Period for the optional per-student purchase limit (ChestLimitPeriod). */
 export type ChestLimitPeriod = 'DAY' | 'WEEK' | 'COHORT';
 
-/** Kind of prize a chest can award (ChestRewardKind). `ITEM` and `COINS` (DEC-035 H6); `XP` is still rejected. */
+/** Kind of prize a chest can award (ChestRewardKind): `ITEM`, `COINS` (DEC-034) or `XP` (DEC-033), DEC-035 H6. */
 export type ChestRewardKind = 'ITEM' | 'COINS' | 'XP';
 
 /** Non-blocking warning codes emitted during chest evaluation (ChestWarningCode). */
@@ -76,13 +76,15 @@ export interface ChestWarning {
 /**
  * Prize in a chest creation or update request (ChestPrizeRequestDto).
  * An `ITEM` prize names its `sourceOfferId`; a `COINS` prize carries `coinAmount` (1 to
- * `MAX_CHEST_COIN_PRIZE` of `market-input-limits.ts`) and no offer (DEC-031, DEC-035 H6).
- * `rewardKind` defaults to `ITEM`.
+ * `MAX_CHEST_COIN_PRIZE` of `market-input-limits.ts`) and no offer (DEC-031, DEC-035 H6). An `XP`
+ * prize carries `xpAmount` (1 to `MAX_CHEST_XP_PRIZE`) and a mandatory `rarity`, since it has no
+ * coin value to suggest one (DEC-033). `rewardKind` defaults to `ITEM`.
  */
 export interface ChestPrizeRequest {
   readonly rewardKind?: ChestRewardKind;
   readonly sourceOfferId?: number;
   readonly coinAmount?: number;
+  readonly xpAmount?: number;
   readonly rarity?: ChestRarity;
 }
 
@@ -91,20 +93,25 @@ export interface ChestPrizeRequest {
  * A `COINS` prize has no source offer nor item copy: `coinAmount` carries the amount and
  * `itemValue` repeats it, while `sourceOfferId`, `itemType` and the item fields come as `null` and
  * `name` is a Spanish label built by the backend (screens name it with `chestPrizeLabel`).
- * `sourceOfferId` stays typed as an item's until the forms get their coins branch; check
- * {@link isCoinsPrize} before reading it.
+ * An `XP` prize carries `xpAmount` instead and has no coin value: `itemValue` and
+ * `suggestedRarity` come as `null`. `sourceOfferId` is only an item's; check
+ * {@link isItemPrize} before reading it.
  */
 export interface ChestPrizeResponse {
   readonly prizeId: number;
   readonly rewardKind: ChestRewardKind;
   readonly position: number;
   readonly rarity: ChestRarity;
-  readonly suggestedRarity: ChestRarity;
+  /** Rarity suggested by value and chest price; `null` for an `XP` prize, which has no coin value. */
+  readonly suggestedRarity: ChestRarity | null;
   readonly probability: number;
   readonly sourceOfferId: number;
-  readonly itemValue: number;
-  /** Coins a `COINS` prize gives; `null` for an item prize. */
+  /** Value in coins; `null` for an `XP` prize. */
+  readonly itemValue: number | null;
+  /** Coins a `COINS` prize gives; `null` for the other kinds. */
   readonly coinAmount?: number | null;
+  /** XP an `XP` prize gives; `null` for the other kinds. */
+  readonly xpAmount?: number | null;
   readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
@@ -173,8 +180,8 @@ export interface ChestStudentLimit {
 
 /**
  * Prize in a published chest as seen by a student (ChestStudentPrizeDto).
- * A `COINS` prize carries `coinAmount`, a `null` `itemType` and no `configuration` (see
- * {@link isCoinsPrize}).
+ * A `COINS` prize carries `coinAmount` and an `XP` prize `xpAmount`; both have a `null`
+ * `itemType` and no `configuration` (see {@link isItemPrize}).
  */
 export interface ChestStudentPrize {
   readonly prizeId: number;
@@ -182,8 +189,10 @@ export interface ChestStudentPrize {
   readonly rarity: ChestRarity;
   /** Probability percentage; absent when the professor chose to hide probabilities. */
   readonly probability?: number | null;
-  /** Coins a `COINS` prize gives; `null` for an item prize. */
+  /** Coins a `COINS` prize gives; `null` for the other kinds. */
   readonly coinAmount?: number | null;
+  /** XP an `XP` prize gives; `null` for the other kinds. */
+  readonly xpAmount?: number | null;
   readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
@@ -228,8 +237,8 @@ export interface ChestPurchaseOrderResponse {
 
 /**
  * Prize drawn for a chest purchase order (OrderChestRewardDto). The backend omits null fields, so
- * a `COINS` draw has no `itemType` nor item fields, and draws stored before coins prizes existed
- * have no `rewardKind` and are items (see {@link isCoinsPrize}).
+ * a `COINS` or `XP` draw has no `itemType`, `itemValue` nor item fields, and draws stored before
+ * coins prizes existed have no `rewardKind` and are items (see {@link isItemPrize}).
  */
 export interface OrderChestReward {
   readonly rewardId: number;
@@ -238,10 +247,13 @@ export interface OrderChestReward {
   readonly rewardName: string;
   readonly rarity: ChestRarity;
   readonly rewardKind?: ChestRewardKind;
-  /** Coins of a `COINS` draw; absent for an item. */
+  /** Coins of a `COINS` draw; absent for the other kinds. */
   readonly coinAmount?: number;
+  /** XP of an `XP` draw; absent for the other kinds. */
+  readonly xpAmount?: number;
   readonly itemType?: ItemType;
-  readonly itemValue: number;
+  /** Value in coins; absent for an `XP` draw. */
+  readonly itemValue?: number;
   readonly charges?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
   readonly usableInExams?: boolean | null;
@@ -297,6 +309,22 @@ export interface ChestOrderStatusEvent extends OrderStatusEvent {
  */
 export function isCoinsPrize(prize: { readonly rewardKind?: ChestRewardKind | null }): boolean {
   return prize.rewardKind === 'COINS';
+}
+
+/**
+ * Tells whether a chest prize gives XP, credited by Roadmap after the charge (DEC-031, DEC-033).
+ * An XP prize has no offer and no coin value.
+ */
+export function isXpPrize(prize: { readonly rewardKind?: ChestRewardKind | null }): boolean {
+  return prize.rewardKind === 'XP';
+}
+
+/**
+ * Tells whether a chest prize is an item copied from an offer, the only kind with a source offer
+ * and an item type. A prize without `rewardKind` is an item (see {@link isCoinsPrize}).
+ */
+export function isItemPrize(prize: { readonly rewardKind?: ChestRewardKind | null }): boolean {
+  return !isCoinsPrize(prize) && !isXpPrize(prize);
 }
 
 /**

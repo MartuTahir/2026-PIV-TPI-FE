@@ -71,6 +71,24 @@ export class CourseStudentStatsService {
     () => this.studentXpResource.isLoading() || this.accounting.userAccounting.isLoading(),
   );
 
+  /**
+   * Courses whose enrollment still waits for approval, which the membership-protected services
+   * answer with 403. Known as soon as Course answers the cohorts and the enrollments, without
+   * waiting for the accounts. `undefined` until then, so a screen holds its own per-course reads
+   * instead of asking for a course that may be pending.
+   *
+   * When the balances fail before that (Course does not answer the cohorts), nothing is known to
+   * be pending and every course is read as usual: a pending one may then answer 403 again, which
+   * is better than hiding the validated ones.
+   */
+  readonly pendingCourseIds = computed<ReadonlySet<string> | undefined>(() => {
+    const known = this.accounting.pendingCourseIds();
+    if (known) return known;
+    const balances = this.accounting.userAccounting;
+    if (balances.hasValue()) return new Set(balances.value().pendingCourseIds);
+    return balances.isLoading() ? undefined : new Set<string>();
+  });
+
   /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
   readonly statsByCourse = computed(() => {
     const accountingData = valueOr(this.accounting.userAccounting, undefined);

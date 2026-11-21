@@ -134,12 +134,7 @@ import { ShopReach } from '../../data-access/shop-reach';
           [variant]="hasOffers() ? 'primary' : 'ghost'"
           [routerLink]="['/courses', cohort().id, 'market']"
         >
-          {{
-            (hasOffers()
-              ? 'marketplace.misc.vitrina.shop.enter'
-              : 'marketplace.misc.vitrina.shop.see'
-            ) | t
-          }}
+          {{ 'marketplace.misc.vitrina.shop.enter' | t }}
           <span class="visually-hidden">
             {{ 'marketplace.misc.vitrina.shop.ofCourse' | t: { name: displayName() } }}
           </span>

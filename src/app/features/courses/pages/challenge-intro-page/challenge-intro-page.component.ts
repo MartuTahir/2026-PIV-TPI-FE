@@ -1,31 +1,55 @@
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
+  ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
   signal,
+  viewChild,
+  untracked,
 } from '@angular/core';
 
-import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, map, of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericIcon,
+  GenericProgress,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router, RouterLink, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+} from '../../../accounting/data-access/accounting-error';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import {
+  descriptionToPlain,
+  hasOwnBackground,
+  ownBackgroundColor,
+} from '../../../challenges/utils/challenge-html.util';
+import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
+import { withoutInternalSections } from '../../../challenges/practical-challenges/data-access/statement-internal-sections';
+import { MarkdownViewerComponent } from '../../../challenges/practical-challenges/ui/markdown-viewer/markdown-viewer.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
   AttemptKind,
@@ -37,7 +61,18 @@ import {
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
-import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import {
+  LIVES_POLICIES,
+  LivesPolicy,
+  type Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type {
+  EquipmentSaveRequest,
+  EquipmentSaveResult,
+} from '../../data-access/challenge-intro-equipment';
+import { IntroFact, IntroRules, introFacts } from '../../data-access/challenge-intro-facts';
+import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import {
   attemptsLeftOf,
@@ -47,19 +82,17 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { challengeIntroQueryParams, introNodeOf } from '../../data-access/challenge-intro-route';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
+import { isKeyAuthoredType } from '../../../challenges/practical-challenges/data-access/inline-attempt.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
-
-/** One fact of the rules card, already in words. */
-interface IntroFact {
-  key: string;
-  label: string;
-  value: string;
-}
+/** Keep the kit's one-heart-per-life display compact in the challenge status panel. */
+const MAX_VISIBLE_LIFE_HEARTS = 10;
 
 /**
  * Intermediate screen between the roadmap node and the attempt (row 83 of the pending tasks): the
@@ -71,16 +104,24 @@ interface IntroFact {
   imports: [
     PageComponent,
     ChallengeDescriptionComponent,
+    GenericCallout,
+    MarkdownViewerComponent,
     ChallengeEntryConfirmComponent,
+    ChallengeIntroBackpackComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericProgress,
     GenericSkeleton,
+    NgTemplateOutlet,
     RouterLink,
     TPipe,
   ],
+  // Focused task: the course banner and its tabs step aside (see the course layout); the
+  // breadcrumb and the back link say where the student is and how to leave.
+  host: { 'data-focus-task': '', 'data-flush-top': '', 'data-fit-viewport': '' },
   templateUrl: './challenge-intro-page.component.html',
   styleUrl: './challenge-intro-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,7 +132,31 @@ export class ChallengeIntroPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly accounting = inject(AccountingService);
+
+  /** Lives and level progress of the student in this course. */
+  readonly economy = computed(() => {
+    const id = this.cohortId();
+    const balance = id
+      ? this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id)
+      : undefined;
+    const course = this.courseAccounting.value();
+    // Default XP values are placeholders when roadmap data is unavailable.
+    const hasLevelData = course !== undefined && !course.xpUnavailable;
+    return balance
+      ? {
+          lives: balance.lives,
+          maxLives: balance.maxLives,
+          showLifeHearts: balance.maxLives <= MAX_VISIBLE_LIFE_HEARTS,
+          level: hasLevelData ? course.level : undefined,
+          currentXp: hasLevelData ? course.currentXp : undefined,
+          levelXp: hasLevelData ? course.levelXp : undefined,
+        }
+      : null;
+  });
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -109,6 +174,91 @@ export class ChallengeIntroPageComponent {
   readonly entryBlocked = computed(() =>
     this.entryConfirmation() ? this.attempts.entryConfirmationBlocked() : [],
   );
+  /**
+   * The whole page takes the color of the professor's page while this screen is open: the app
+   * background (layout, breadcrumb row and page header) is repainted and restored on leaving.
+   */
+  private readonly document = inject(DOCUMENT);
+  /**
+   * Color of the text the shell shows over the page, as the browser resolves it: the page color is
+   * only valid if that text stays readable on it. It is read again when <html> changes its
+   * attributes (theme, appearance, vision mode), so it does not depend on one attribute.
+   */
+  private readonly shellText = signal(this.readShellText());
+  private readonly watchShellText = effect(onCleanup => {
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => this.shellText.set(this.readShellText()));
+    observer.observe(this.document.documentElement, { attributes: true });
+    onCleanup(() => observer.disconnect());
+  });
+  private readShellText(): string {
+    const view = this.document.defaultView;
+    return view && this.document.body ? view.getComputedStyle(this.document.body).color : '';
+  }
+  private readonly paintPage = effect(onCleanup => {
+    const color = this.pageColor();
+    if (!color) return;
+    const root = this.document.documentElement;
+    const previous = root.style.getPropertyValue('--bg-app');
+    root.style.setProperty('--bg-app', color);
+    onCleanup(() => {
+      if (previous) root.style.setProperty('--bg-app', previous);
+      else root.style.removeProperty('--bg-app');
+    });
+  });
+
+  /** The statement area; it gets the height that is left from where it starts to the window edge. */
+  private readonly statementScroll = viewChild<ElementRef<HTMLElement>>('statementScroll');
+  private readonly fitStatement = afterRenderEffect(onCleanup => {
+    const el = this.statementScroll()?.nativeElement;
+    if (!el || typeof window === 'undefined') return;
+    const fit = (): void => {
+      // Only where the stylesheet lets the statement scroll on its own (wide and tall enough).
+      if (getComputedStyle(el).overflowY !== 'auto') {
+        el.style.removeProperty('--statement-max-height');
+        return;
+      }
+      // Full page: the professor's page has its own top padding, which would leave its first line
+      // lower than the top of the column of the attempt. The container goes up by the difference,
+      // so both start at the same height.
+      el.style.removeProperty('margin-block-start');
+      const fullPage = el.closest('.full-page');
+      const layout = el.closest('.layout');
+      if (layout && (fullPage || el.classList.contains('framed'))) {
+        const first = el.querySelector<HTMLElement>('.challenge-description-html > :first-child');
+        const side = layout.querySelector<HTMLElement>('.side');
+        // The page's own space above its first line: its padding and the margin it sets on itself
+        // (a `margin: 20px auto` on the root is common), since the scroll container does not let
+        // that margin collapse through it.
+        const firstStyle = first ? getComputedStyle(first) : null;
+        // Framed (a page with its own background but not edge to edge): only the margin counts,
+        // since the page's own box is what has to line up with the card of the attempt.
+        const padding = firstStyle
+          ? (fullPage ? parseFloat(firstStyle.paddingTop) || 0 : 0) +
+            (parseFloat(firstStyle.marginTop) || 0)
+          : 0;
+        const sideOffset = side ? parseFloat(getComputedStyle(side).marginTop) || 0 : 0;
+        const lift = Math.max(0, Math.round(padding - sideOffset));
+        if (lift > 0) el.style.setProperty('margin-block-start', `-${lift}px`);
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const card = el.parentElement ? getComputedStyle(el.parentElement) : null;
+      const below = el.closest('.full-page')
+        ? 0
+        : parseFloat(card?.paddingBottom ?? '0') +
+          parseFloat(card?.borderBottomWidth ?? '0') +
+          parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--shell-pad-bottom') ||
+              '0',
+          );
+      const room = Math.floor(window.innerHeight - top - below);
+      el.style.setProperty('--statement-max-height', `${Math.max(room, 192)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    void document.fonts?.ready.then(fit);
+    onCleanup(() => window.removeEventListener('resize', fit));
+  });
   /** A question left open when the page goes would keep every challenge locked. */
   private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
 
@@ -124,6 +274,9 @@ export class ChallengeIntroPageComponent {
   readonly nodeTimeLimitMinutes = input<string>();
   readonly nodeUsesAi = input<string>();
   readonly nodeAiRoles = input<string>();
+  /** How the node's AI helps (`TUTOR` / `AGENT`) and, for an agent, its level; absent when unset. */
+  readonly nodeAiMode = input<string>();
+  readonly nodeAgentLevel = input<string>();
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
@@ -134,11 +287,114 @@ export class ChallengeIntroPageComponent {
   readonly returnUrl = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
+  readonly courseAccounting = inject(CourseAccountingService).courseAccounting(this.cohortId);
+  readonly backpackOpen = signal(false);
+  readonly backpackPendingCount = signal(0);
+  readonly backpackEquippedCount = signal(0);
+  readonly backpackSaveResult = signal<EquipmentSaveResult | null>(null);
+  /** Address the full inventory sends the student back to; read once, like the page's own route. */
+  readonly backpackReturnTo = computed(() => {
+    this.cohortId();
+    return this.router.url;
+  });
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly backpackTrigger = viewChild<ElementRef<HTMLButtonElement>>('backpackTrigger');
+  private previousBackpackOpen = false;
+  private readonly focusBackpackTransition = effect(() => {
+    const isOpen = this.backpackOpen();
+    if (isOpen !== this.previousBackpackOpen) {
+      this.previousBackpackOpen = isOpen;
+      if (!isOpen) this.backpackTrigger()?.nativeElement.focus({ preventScroll: true });
+    }
+  });
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
+  private readonly audience = inject(ChallengeAudienceService);
+  /** Read for theoretical challenges only: the audience of the Motor applies to them. A failed read blocks nothing. */
+  readonly eligibility = this.audience.getEligibility(() =>
+    this.data()?.type === 'THEORETICAL' ? this.challengeId() : undefined,
+  );
+  /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
+  readonly notEnabled = computed(() => {
+    // A failed read (a missing route, a timeout) does not restrict the start: only a successful
+    // answer saying the student is outside the audience blocks it. Reading `value()` on an errored
+    // resource throws and would abort the entry confirmation before the modal opens.
+    if (this.eligibility.hasValue() && this.eligibility.value()?.eligible === false) return true;
+    const refused = this.attempts.notAvailableFor();
+    return refused !== null && refused.challengeId === this.challengeId();
+  });
   /** The student's own history, read only for the attempts used in this challenge. */
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
   readonly data = computed(() => (this.intro.hasValue() ? (this.intro.value() ?? null) : null));
+
+  /**
+   * The introduction does not say which kind of practical challenge it is, so it reads the
+   * challenge detail (the same read the attempt screens use) to know whether it is solved where
+   * there is no AI: an SQL query in the desktop app's native SQL workspace, or bug hunting and code
+   * completion in the browser's inline workbench. Idle for any other challenge kind.
+   */
+  private readonly practicalKindSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() =>
+    this.data()?.type === 'PRACTICAL' ? this.challengeId() : undefined,
+  );
+
+  /**
+   * Whether the challenge is solved against an answer key (SQL query, bug hunting, code
+   * completion): none of their attempt screens offers a tutor or an assistant.
+   */
+  private readonly offersNoAi = computed(
+    () =>
+      this.practicalKindSource.hasValue() &&
+      isKeyAuthoredType(this.practicalKindSource.value()?.type),
+  );
+
+  /** The Motor's description exactly as stored, or null when it is empty (`<p></p>` counts as empty). */
+  readonly motorStatement = computed<string | null>(() => {
+    const description = this.data()?.description ?? '';
+    return descriptionToPlain(description).trim().length > 0 ? description : null;
+  });
+
+  /**
+   * A practical challenge keeps its statement (the template README) in Practical, not in the
+   * Motor's `description`, which stays empty. The attempt screens read it from there, so the
+   * introduction asks for it too, and only when the Motor has no description to show.
+   */
+  private readonly practicalStatementSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() => {
+    const data = this.data();
+    return data?.type === 'PRACTICAL' && !this.motorStatement() ? this.challengeId() : undefined;
+  });
+
+  /**
+   * The statement Practical keeps, without the sections written for the template maintainers, and
+   * whether it is rendered as Markdown (the same decision as the attempt launch brief). Null when
+   * the Motor has a description, or when there is nothing left to show.
+   */
+  readonly practicalStatement = computed<{ text: string; markdown: boolean } | null>(() => {
+    if (this.motorStatement() || !this.practicalStatementSource.hasValue()) return null;
+    const detail = this.practicalStatementSource.value();
+    const text = withoutInternalSections(detail?.statement ?? '').trim();
+    return text.length > 0 ? { text, markdown: rendersStatementAsMarkdown(detail?.type) } : null;
+  });
+
+  /** Whether the practical statement is still being read, so the empty copy is not shown early. */
+  readonly statementLoading = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatement() &&
+      this.practicalStatementSource.isLoading(),
+  );
+
+  /** The practical statement could not be read: it may exist, so the page does not deny it. */
+  readonly statementFailed = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatementSource.isLoading() &&
+      !!this.practicalStatementSource.error(),
+  );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
     if (this.intro.error()) return 'error';
@@ -154,6 +410,24 @@ export class ChallengeIntroPageComponent {
     // `problem.status`: `httpStatusOf` reads it there, from an HttpErrorResponse or from a cause.
     const status = httpStatusOf(this.intro.error());
     return status !== null && UNAVAILABLE_STATUSES.has(status);
+  });
+
+  /**
+   * The professor's HTML brings its own background (a styled page): it fills the card edge to edge
+   * instead of sitting as a box inside another box. Plain statements keep the card's padding.
+   */
+  readonly framed = computed(() => hasOwnBackground(this.data()?.description));
+  /** Solid color of the professor's page: with it the statement spans the whole page. */
+  readonly pageColor = computed(() =>
+    ownBackgroundColor(this.data()?.description, this.shellText()),
+  );
+
+  /** What the lives policy of the challenge asks of the student, in the catalog's own words. */
+  readonly livesCaption = computed(() => {
+    const policy = this.livesPolicy();
+    return policy && (LIVES_POLICIES as readonly string[]).includes(policy)
+      ? `courses.challengeIntro.livesPolicy.${policy}`
+      : null;
   });
 
   /**
@@ -286,6 +560,65 @@ export class ChallengeIntroPageComponent {
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
 
   /**
+   * Whether the address names the challenge but not its node (a bookmark, a shared or typed link):
+   * the page then looks the node up in the course map instead of only asking to open it from there.
+   */
+  private readonly missingNode = computed(
+    () => !this.nodeId() && !!this.cohortId() && !!this.challengeId(),
+  );
+
+  /**
+   * The course map, read only while the address names no node, so the node can be looked up in
+   * it. The page reads it on its own instead of opening the shared roadmap store, which the course
+   * screens drive. A read that fails (a group to pick first, an error, no map yet) ends the lookup
+   * with no units, so the page never keeps waiting: the student opens the challenge from the map.
+   */
+  private readonly courseMap = rxResource({
+    params: () => {
+      const courseId = this.cohortId();
+      return this.missingNode() && courseId ? { courseId } : undefined;
+    },
+    stream: ({ params }) =>
+      this.roadmapData.getRoadmap(params.courseId, undefined, { quiet: true }).pipe(
+        map(roadmap => roadmap.sections),
+        catchError(() => of<Section[]>([])),
+      ),
+  });
+
+  /** The page is looking the node up in the course map; the button waits and says so. */
+  readonly locatingNode = computed(() => this.missingNode() && this.courseMap.isLoading());
+
+  /**
+   * The only node of the course map that opens this challenge for the student, once the map is
+   * read. Null with no such node or with several: then the student opens it from the map.
+   */
+  private readonly nodeFromMap = computed(() => {
+    const challengeId = this.challengeId();
+    if (!this.missingNode() || !challengeId || !this.courseMap.hasValue()) return null;
+    return introNodeOf(this.courseMap.value(), challengeId);
+  });
+
+  /**
+   * Once the node is found, the address takes its parameters as if the student came from the
+   * course list: the gate is asked for that node, so a refusal (no free lives, attempts used up)
+   * is said in its own words, and the start opens the attempt like the node does.
+   */
+  private readonly adoptNodeFromMap = effect(() => {
+    const found = this.nodeFromMap();
+    if (!found) return;
+    untracked(() => {
+      // Merged into the address: its other parameters (the way back among them) stay, and the
+      // node's own ones replace whatever partial copy of them it carried.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: challengeIntroQueryParams(found.node, found.sectionId),
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  });
+
+  /**
    * The gate's answer for this node, read when the page opens. The list the student came from may
    * hold an older copy of the roadmap (a professor can change a node's lives policy while the page
    * stays open), so the entry decision is asked to the Motor, never taken from the copy.
@@ -338,8 +671,12 @@ export class ChallengeIntroPageComponent {
     const effects = nodeItemEffects(this.itemEffects());
     const override =
       effects.allowedItemEffects === undefined ? null : effects.allowedItemEffects.length > 0;
-    return override ?? this.data()?.itemsAllowed === true;
+    return override ?? this.data()?.itemsAllowed ?? null;
   });
+
+  readonly allowedItemEffects = computed(
+    () => nodeItemEffects(this.itemEffects()).allowedItemEffects ?? null,
+  );
 
   /** Whether the attempt can use the AI assistants, under the same node/challenge precedence. */
   readonly llmAllowed = computed(() => {
@@ -351,11 +688,43 @@ export class ChallengeIntroPageComponent {
     return this.data()?.llmAllowed === true;
   });
 
+  /**
+   * Dictionary key of the AI line the intro shows, or null when the attempt offers no AI. It names
+   * the level the node sets (tutor, assistant or agent) and falls back to the generic line when
+   * the node sets none. An SQL query, bug hunting and code completion have no tutor or assistant in
+   * their attempt, and the line also waits for the kind of challenge, so it never promises an AI
+   * that then disappears.
+   */
+  readonly llmHelperKey = computed<string | null>(() => {
+    if (!this.llmAllowed()) return null;
+    if (this.practicalKindSource.isLoading() || this.offersNoAi()) return null;
+    if (triState(this.nodeUsesAi()) !== true) return 'courses.challengeIntro.llmAllowed';
+    const prefix = 'courses.challengeIntro.llm';
+    if (this.nodeAiMode() !== 'AGENT') return prefix + 'Tutor';
+    return prefix + (this.nodeAgentLevel() === 'AGENTIC' ? 'Agentic' : 'Assisted');
+  });
+
   /** Time limit the node overrides, or the challenge's own one. */
   private readonly effectiveTimeLimitMinutes = computed<number | null>(() => {
     const override = countOrNull(this.nodeTimeLimitMinutes());
     return override ?? this.data()?.timeLimitMinutes ?? null;
   });
+
+  /**
+   * A practical challenge opens the launch wizard, so its boxes are named to morph into it (see
+   * `view-transitions.css`). The theoretical one keeps the plain navigation.
+   */
+  readonly morphs = computed(() => this.data()?.type === 'PRACTICAL');
+
+  private readonly introRules = computed<IntroRules>(() => ({
+    retries: this.effectiveRetries(),
+    timeLimitMinutes: this.effectiveTimeLimitMinutes(),
+    used: this.historyReady() ? this.attemptsUsed() : null,
+    isExam: this.isExam(),
+    livesPolicy: this.livesPolicy() ?? null,
+    itemsAllowed: this.itemsAllowed(),
+    llmAllowed: this.llmAllowed(),
+  }));
 
   /** The rules that decide how the attempt goes, only the ones the challenge defines. */
   readonly facts = computed<IntroFact[]>(() => {
@@ -364,57 +733,13 @@ export class ChallengeIntroPageComponent {
     if (!intro) return [];
     const t = (key: string, params?: I18nParams): string =>
       this.i18n.t('courses.challengeIntro.' + key, params);
-    const facts: IntroFact[] = [];
-    facts.push({
-      key: 'attempts',
-      // A recovery node is about lives, and an exam counts every attempt: only a normal challenge
-      // says how many attempts do not consume a life.
-      label: t(
-        this.livesPolicy() === 'RECOVERY'
-          ? 'facts.lives'
-          : this.isExam()
-            ? 'facts.attempts'
-            : 'facts.freeAttempts',
-      ),
-      value: this.attemptsValue(t),
-    });
-    const minutes = this.effectiveTimeLimitMinutes();
-    facts.push({
-      key: 'time',
-      label: t('facts.time'),
-      value:
-        minutes === null || minutes === 0
-          ? t('facts.noTimeLimit')
-          : t('facts.minutes', { minutes }),
-    });
-    if (intro.approvalThreshold !== null) {
-      facts.push({
-        key: 'threshold',
-        label: t('facts.threshold'),
-        value: t(intro.thresholdInclusive ? 'facts.thresholdFrom' : 'facts.thresholdAbove', {
-          score: intro.approvalThreshold,
-        }),
-      });
-    }
-    if (intro.dueDate) {
-      facts.push({ key: 'due', label: t('facts.due'), value: this.formatDate(intro.dueDate) });
-    }
-    if (intro.xp !== null) {
-      facts.push({
-        key: 'xp',
-        label: t('facts.xp'),
-        value: t('facts.xpValue', { amount: intro.xp }),
-      });
-    }
-    if (intro.coins !== null) {
-      facts.push({
-        key: 'coins',
-        label: t('facts.coins'),
-        value: t('facts.coinsValue', { amount: intro.coins }),
-      });
-    }
-    return facts;
+    return introFacts(intro, t, this.introRules(), value => this.formatDate(value));
   });
+
+  constructor() {
+    // A refusal left by an earlier visit would disable the start button of this one.
+    this.attempts.clearNotAvailable();
+  }
 
   /** Opens (or resumes) the attempt with the same command the roadmap node used to send. */
   start(): void {
@@ -434,6 +759,7 @@ export class ChallengeIntroPageComponent {
     }
     // The gate already refused this node: the Motor would refuse the attempt too, and the notice
     // on screen says why. Nothing to ask the shared service for.
+    if (this.notEnabled()) return;
     if (this.gateRefusal()) return;
     // The service refuses while it reads or asks (open() returns early): overwriting
     // askedEntry there would orphan the question — its command would never match this
@@ -446,8 +772,12 @@ export class ChallengeIntroPageComponent {
       nodeId,
       challengeId,
       nodeType,
+      introRules: this.introRules(),
+      introStatement: this.data()?.description?.trim() ?? undefined,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
+      // The notice on this page says an audience refusal; the service must not repeat it as a toast.
+      silentRefusal: true,
       // The attempt keeps the origin so its way back is this page and not the world.
       ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
@@ -471,40 +801,70 @@ export class ChallengeIntroPageComponent {
     if (this.entryConfirmation()) this.attempts.confirmEntry();
   }
 
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    if (this.entryConfirmation()) this.attempts.enterWithoutItems();
+  }
+
   /** The student does not enter: no attempt is asked for and nothing is reserved. */
   cancelEntry(): void {
     const asked = this.askedEntry();
     if (asked) this.attempts.cancelEntry(asked);
   }
 
-  /**
-   * Attempts in words. A normal challenge shows how many of its attempts do not consume a life;
-   * an exam keeps a hard total and never pays with a life.
-   * @param t translator of the introduction keys
-   * @returns the attempts fact value
-   */
-  private attemptsValue(t: (key: string, params?: I18nParams) => string): string {
-    // A recovery node is offered only without lives and gives one back: its budget is not the
-    // normal free/paid series, so the normal attempt copy would be the opposite of its policy.
-    if (this.livesPolicy() === 'RECOVERY') return t('facts.recoveryAttempts');
-    const free = this.effectiveRetries();
-    if (free === null) return t('facts.unlimited');
-    if (this.isExam()) {
-      const total = free + 1;
-      return this.historyReady()
-        ? t('facts.attemptsOf', { used: this.attemptsUsed(), total })
-        : t('facts.attemptsTotal', { total });
-    }
-    if (free === 0) return t('facts.attemptsFreeNone');
-    if (!this.historyReady()) return t('facts.attemptsFreeTotal', { total: free });
-    const used = this.attemptsUsed();
-    return used < free
-      ? t('facts.attemptsFreeOf', { used, total: free })
-      : t('facts.attemptsFreeUsed');
+  /** Stores the equipment the backpack asked for and tells it how that went. */
+  saveBackpackEquipment(request: EquipmentSaveRequest): void {
+    const { id, courseId } = request;
+    const answer = (accepted: boolean, errorKey: string | null): void =>
+      this.backpackSaveResult.set({ id, courseId, accepted, errorKey });
+    this.accountingApi
+      .replaceMyEquipment(courseId, request.items)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          const current = this.cohortId() === courseId;
+          if (current) this.courseAccounting.applyEquipped(result.items);
+          answer(
+            result.rejected.length === 0,
+            result.rejected.length ? equipmentRejectionKey(result.rejected) : null,
+          );
+        },
+        error: (error: unknown) => {
+          if (this.cohortId() === courseId) this.courseAccounting.reloadItems();
+          answer(false, equipmentSaveErrorKey(error));
+        },
+      });
+  }
+
+  /** Close the backpack with Escape and restore focus to its trigger. */
+  closeBackpack(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.backpackOpen.set(false);
   }
 
   retry(): void {
     this.intro.reload();
+    // The refusal that blocked the start may be gone (a restored life, a prerequisite now met).
+    this.gate.reload();
+  }
+
+  /**
+   * A refusal read when the page opened can be stale: lives are restored, a prerequisite is met, or
+   * the node opens, all on other screens. Coming back to the tab asks the gate again, so a student
+   * who fixed the reason elsewhere can enter without reloading the page.
+   */
+  private readonly refreshGateOnReturn = effect(onCleanup => {
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible' && !this.gate.isLoading()) this.gate.reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    onCleanup(() => document.removeEventListener('visibilitychange', onVisible));
+  });
+
+  /** Reads the practical statement again after it failed. */
+  retryStatement(): void {
+    this.practicalStatementSource.reload();
   }
 
   private formatDate(value: string): string {

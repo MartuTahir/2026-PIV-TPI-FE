@@ -270,3 +270,114 @@
   align-content: start;
   min-width: 0;
 }
+
+/* A switch with its explanation behind the info button, like the pane titles. */
+.switch-help {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* The single layout (side panel): no card, stepper or side preview. The sections stack on one
+   screen and the actions stay pinned at the bottom of the panel while the content scrolls. */
+.editor.is-single {
+  display: block;
+}
+
+/* A column, not a grid: with few things chosen the actions still sit at the foot of the panel
+   (`margin-top: auto`), instead of right under the last field. */
+.is-single .form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: calc(var(--editor-fill, 100dvh - 6rem) - 3.7rem);
+}
+
+.is-single .pane-sub {
+  display: none;
+}
+
+.is-single .pane {
+  gap: var(--space-2);
+}
+
+.is-single .pane + .pane {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.is-single .form > :not(generic-stepper, .actions, .tpi-sr-only) {
+  margin-inline: 0;
+}
+
+.is-single .form > .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--space-2) 0;
+  background: var(--bg-surface);
+}
+
+.single-preview {
+  display: block;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Two fields side by side, as the design lines them up (name and base, closing date and time). */
+.is-single .single-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.is-single .single-row > .full {
+  grid-column: auto;
+}
+
+.is-single .single-row > * {
+  min-width: 0;
+}
+
+.is-single .single-row .duration {
+  grid-column: 1 / -1;
+}
+
+.single-extras {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.single-extras generic-disclosure {
+  display: block;
+}
+
+.extras-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+.mode-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* The mechanics lose their panel in the side panel and use three columns, so they take two rows. */
+.is-single .mechanics-group {
+  margin-top: var(--space-2);
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.is-single .mechanics-group .group-body {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.is-single .mechanics-group .group-title {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}

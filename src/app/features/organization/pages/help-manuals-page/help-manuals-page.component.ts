@@ -15,16 +15,21 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericDrawer,
   GenericDropdown,
+  GenericIcon,
   GenericCard,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
-import type { ViewMode } from '@2026-p4-fe/ui';
+import type { GenericIconName, ViewMode } from '@2026-p4-fe/ui';
 import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -34,14 +39,17 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   HelpManual,
   HelpManualAudience,
+  HelpManualReport,
   HELP_MANUAL_AUDIENCES,
   formatFileSize,
 } from '../../data-access/help-manuals.models';
 import { HelpManualsService } from '../../data-access/help-manuals.service';
+import { HelpManualReportComponent } from '../../ui/help-manuals/help-manual-report/help-manual-report.component';
 import { HelpManualUploadModalComponent } from '../../ui/help-manuals/help-manual-upload-modal.component';
 import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manual-preview-modal.component';
 
@@ -58,6 +66,8 @@ const POLL_MAX_ATTEMPTS = 40;
  * by no organization. Only PLATFORM_SUPER_ADMIN uses it.
  *
  * It always shows the four fixed rows, one per audience, with their version, status and file.
+ * A Markdown manual (built from a Google Docs ZIP) shows its publish report and the date of its
+ * active version, and offers «Download Markdown» instead of the PDF preview.
  * The actions per row are preview, update and delete (only a failed attempt). While some row is
  * indexing, the list is refreshed periodically (with backoff, paused on a hidden tab and with a
  * limit) until it finishes.
@@ -67,20 +77,26 @@ const POLL_MAX_ATTEMPTS = 40;
   selector: 'app-help-manuals-page',
   standalone: true,
   imports: [
+    AppDateTimePipe,
     ErrorStateComponent,
     NgTemplateOutlet,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
+    GenericDrawer,
+    GenericIcon,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericTooltip,
     GenericViewToggle,
     GenericDropdown,
     GenericBadge,
     HelpManualPreviewModalComponent,
+    HelpManualReportComponent,
     HelpManualUploadModalComponent,
+    OverlayFocusDirective,
     PageComponent,
     TPipe,
   ],
@@ -92,6 +108,7 @@ export class HelpManualsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly service = inject(HelpManualsService);
   private readonly toast = inject(ToastService);
+  private readonly exporter = inject(ExportService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Declarative read of the catalog; the screen shows its failures, so it is silent. */
@@ -162,6 +179,51 @@ export class HelpManualsPageComponent {
     this.destroyRef.onDestroy(() => this.stopPolling());
   }
 
+  /** Detail drawer: the load error or the publish report of one audience. */
+  protected readonly detail = signal<{
+    audience: HelpManualAudience;
+    kind: 'error' | 'report';
+  } | null>(null);
+
+  protected readonly detailRow = computed(() => {
+    const detail = this.detail();
+    return detail ? (this.rows().find(row => row['audience'] === detail.audience) ?? null) : null;
+  });
+
+  /** Visible name of the audience whose detail is open. */
+  protected readonly detailName = computed(() => {
+    const detail = this.detail();
+    return detail ? this.audienceName(detail.audience) : '';
+  });
+
+  protected openDetail(row: GenericTableRow, kind: 'error' | 'report'): void {
+    this.detail.set({ audience: row['audience'] as HelpManualAudience, kind });
+  }
+
+  protected onDetailOpenChange(open: boolean): void {
+    if (!open) this.detail.set(null);
+  }
+
+  /** Closes the detail and opens the upload of a new version for that audience. */
+  protected uploadFromDetail(row: GenericTableRow): void {
+    this.detail.set(null);
+    this.openUpload(this.manualForRow(row));
+  }
+
+  /** Decorative icon of the audience strip on each card. */
+  audienceIcon(audience: unknown): GenericIconName {
+    switch (audience) {
+      case 'STUDENT':
+        return 'backpack';
+      case 'PROFESSOR':
+        return 'book';
+      case 'GESTOR':
+        return 'sliders';
+      default:
+        return 'key';
+    }
+  }
+
   /** Visible name of an audience, for cells, menus and notices. */
   audienceName(audience: HelpManualAudience): string {
     return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
@@ -177,6 +239,23 @@ export class HelpManualsPageComponent {
       ofAudience.find(manual => manual.status === 'FAILED') ??
       null
     );
+  }
+
+  /** Publish report of a row: the version that answers, or the one being published right now. */
+  reportFor(row: GenericTableRow): HelpManualReport | null {
+    const audience = row['audience'] as HelpManualAudience;
+    const ofAudience = this.manuals().filter(manual => manual.audience === audience);
+    const shown =
+      ofAudience.find(manual => manual.status === 'ACTIVE') ??
+      ofAudience.find(manual => manual.status === 'INDEXING');
+    return shown?.report ?? null;
+  }
+
+  /** Date the active version of a row became active, or null when the row has none. */
+  activatedAtFor(row: GenericTableRow): string | null {
+    const audience = row['audience'] as HelpManualAudience;
+    const active = this.manuals().find(m => m.audience === audience && m.status === 'ACTIVE');
+    return active?.activatedAt ?? null;
   }
 
   /** The failed attempt of a row: the only manual the backend lets be deleted. */
@@ -196,6 +275,25 @@ export class HelpManualsPageComponent {
   menuItems(row: GenericTableRow): GenericMenuItem[] {
     const disabled = row['indexing'] === true;
     const items: GenericMenuItem[] = [];
+    if (row['hasFile'] && row['isMarkdown']) {
+      items.push({
+        id: 'downloadMarkdown',
+        label: this.i18n.t('organization.helpManuals.actions.downloadMarkdown'),
+        disabled: this.downloading(),
+      });
+    }
+    if (row['failureHint']) {
+      items.push({
+        id: 'viewError',
+        label: this.i18n.t('organization.helpManuals.actions.viewError'),
+      });
+    }
+    if (this.reportFor(row)) {
+      items.push({
+        id: 'viewReport',
+        label: this.i18n.t('organization.helpManuals.actions.viewReport'),
+      });
+    }
     if (this.manualForRow(row)) {
       items.push({
         id: 'update',
@@ -218,7 +316,13 @@ export class HelpManualsPageComponent {
   /** Runs an action chosen in the menu of a row. */
   runMenu(row: GenericTableRow, item: GenericMenuItem): void {
     const manual = this.manualForRow(row);
-    if (item.id === 'update') {
+    if (item.id === 'downloadMarkdown') {
+      this.downloadMarkdown(row);
+    } else if (item.id === 'viewError') {
+      this.openDetail(row, 'error');
+    } else if (item.id === 'viewReport') {
+      this.openDetail(row, 'report');
+    } else if (item.id === 'update') {
       this.openUpload(manual);
     } else if (item.id === 'discard') {
       const failed = this.failedForRow(row);
@@ -280,8 +384,21 @@ export class HelpManualsPageComponent {
       failed: !!failed,
       fileManualId: (active ?? indexing ?? failed)?.id ?? null,
       indexing: !!indexing,
+      isMarkdown: manual?.sourceFormat === 'MARKDOWN',
+      // Only a PDF can be previewed: any other format says so in the tooltip of the button.
+      previewable: (manual?.sourceFormat ?? 'PDF') === 'PDF',
+      formatName: this.i18n.t(
+        `organization.helpManuals.file.formatName.${manual?.sourceFormat ?? 'PDF'}`,
+      ),
       id: manual?.id ?? audience,
     };
+  }
+
+  /** Why the preview of a row is not available, in the words of its format. */
+  previewUnavailableText(row: GenericTableRow): string {
+    return this.i18n.t('organization.helpManuals.actions.previewUnavailable', {
+      format: String(row['formatName']),
+    });
   }
 
   /** Opens the preview of the saved PDF of a row, requesting it from the backend as a blob. */
@@ -315,6 +432,38 @@ export class HelpManualsPageComponent {
     });
   }
 
+  /** `true` while the Markdown of a row downloads, so the button cannot be pressed twice. */
+  protected readonly downloading = signal(false);
+
+  /**
+   * Downloads `manual.md` of a Markdown manual and saves it as `<uploaded name>.md`. It goes
+   * through the HTTP client (it carries the session) and is saved with `ExportService.saveBlob`.
+   */
+  downloadMarkdown(row: GenericTableRow): void {
+    const id = row['fileManualId'] as string | null;
+    if (!id || this.downloading()) return;
+    const fileName = (row['fileName'] as string).replace(/\.[^./\\]+$/, '') + '.md';
+    this.downloading.set(true);
+    this.service.file(id).subscribe({
+      next: blob => {
+        this.downloading.set(false);
+        this.exporter.saveBlob(blob, fileName);
+      },
+      error: error => {
+        this.downloading.set(false);
+        const gone = httpStatusOf(error) === 404;
+        this.toast.error(
+          this.i18n.t(
+            gone
+              ? 'organization.helpManuals.download.notFound'
+              : 'organization.helpManuals.download.error',
+          ),
+        );
+        if (gone) this.manualsResource.reload();
+      },
+    });
+  }
+
   /** Opens the upload dialog with the audience of the row preselected. */
   openUpload(manual: HelpManual | null): void {
     this.uploadAudience.set(manual ? manual.audience : 'STUDENT');
@@ -341,6 +490,8 @@ export class HelpManualsPageComponent {
   protected readonly uploadManual = signal<HelpManual | null>(null);
   protected readonly uploading = signal(false);
   protected readonly uploadError = signal<string | null>(null);
+  /** Percentage of the file sent during the upload; null when none is running. */
+  protected readonly uploadProgress = signal<number | null>(null);
 
   protected readonly discardTitle = computed(() => {
     const manual = this.discardTarget();
@@ -409,24 +560,29 @@ export class HelpManualsPageComponent {
   private upload(request: { file: File; audience: HelpManualAudience }): void {
     this.uploading.set(true);
     this.uploadError.set(null);
-    this.service.upload(request).subscribe({
-      next: () => {
-        this.uploading.set(false);
-        this.uploadOpen.set(false);
-        this.uploadAudience.set('STUDENT');
-        this.uploadManual.set(null);
-        this.toast.success(
-          this.i18n.t('organization.helpManuals.upload.toast.success', {
-            audience: this.audienceName(request.audience),
-          }),
-        );
-        this.manualsResource.reload();
-      },
-      error: error => {
-        this.uploading.set(false);
-        this.uploadError.set(this.mapError(error));
-      },
-    });
+    this.uploadProgress.set(0);
+    this.service
+      .upload(request, percent => this.uploadProgress.set(percent))
+      .subscribe({
+        next: () => {
+          this.uploading.set(false);
+          this.uploadProgress.set(null);
+          this.uploadOpen.set(false);
+          this.uploadAudience.set('STUDENT');
+          this.uploadManual.set(null);
+          this.toast.success(
+            this.i18n.t('organization.helpManuals.upload.toast.success', {
+              audience: this.audienceName(request.audience),
+            }),
+          );
+          this.manualsResource.reload();
+        },
+        error: error => {
+          this.uploading.set(false);
+          this.uploadProgress.set(null);
+          this.uploadError.set(this.mapError(error));
+        },
+      });
   }
 
   /** Previews the chosen file with the screen's viewer (object URL). */
@@ -527,13 +683,20 @@ export class HelpManualsPageComponent {
     }
   }
 
+  /**
+   * The text of a failed upload or discard, always from the dictionary: the backend `detail` is
+   * never shown. The concrete reasons a Docs ZIP is unusable are told by the importer before
+   * anything is sent, so a 400 here gets a general text that sends the operator back to the ZIP.
+   */
   private mapError(error: unknown): string {
     const codeMessage = errorCodeMessage(error, this.i18n);
     if (codeMessage) return codeMessage;
     const status = httpStatusOf(error);
     switch (status) {
       case 400:
-        return this.i18n.t('organization.helpManuals.upload.toast.invalidType');
+        return this.i18n.t('organization.helpManuals.upload.toast.rejected');
+      case 401:
+        return this.i18n.t('organization.helpManuals.upload.toast.sessionExpired');
       case 403:
         return this.i18n.t('organization.helpManuals.upload.toast.forbidden');
       case 409:

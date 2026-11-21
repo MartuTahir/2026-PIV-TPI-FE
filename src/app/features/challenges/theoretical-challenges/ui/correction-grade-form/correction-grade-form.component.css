@@ -41,3 +41,25 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.form-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.feedback-row {
+  position: relative;
+}
+
+/* Sits on the label's line, at its end. */
+.feedback-seen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

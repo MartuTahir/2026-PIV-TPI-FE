@@ -1,13 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { GradingProfilesWire } from '../../data-access/auto-grading.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { ImportRow } from '../../data-access/import/parse-import';
-import { TestCardsSectionComponent } from './test-cards-section.component';
+import { TestCardsSectionComponent, UNDO_NOTICE_DURATION_MS } from './test-cards-section.component';
 
 const PROFILES: GradingProfilesWire = {
   profiles: [
@@ -161,7 +161,7 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(shownNames().length).toBe(3);
   });
 
-  it('opening a test closes the others: one is open at a time', () => {
+  it('opens and closes each test on its own: several can be open at once', () => {
     seed(3);
     const [a, b, c] = store.cards();
     store.toggleCollapsed(a.uid);
@@ -170,23 +170,11 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(store.cards().every(card => card.collapsed)).toBe(true);
 
     component.onToggleCollapsed(a.uid);
-    expect(
-      store
-        .cards()
-        .filter(card => !card.collapsed)
-        .map(card => card.uid),
-    ).toEqual([a.uid]);
-
     component.onToggleCollapsed(b.uid);
-    expect(
-      store
-        .cards()
-        .filter(card => !card.collapsed)
-        .map(card => card.uid),
-    ).toEqual([b.uid]);
+    expect(store.cards().map(card => card.collapsed)).toEqual([false, false, true]);
 
-    component.onToggleCollapsed(b.uid);
-    expect(store.cards().every(card => card.collapsed)).toBe(true);
+    component.onToggleCollapsed(a.uid);
+    expect(store.cards().map(card => card.collapsed)).toEqual([true, false, true]);
   });
 
   describe('asking before a test is removed', () => {
@@ -335,25 +323,114 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(text()).toContain('eliminada.');
     });
 
-    it('puts the ghost close before the undo in the notice', () => {
+    it('the notice only offers to undo, with no close button', () => {
       seed(2);
       component.onRemove(store.cards()[0].uid);
       fixture.detectChanges();
 
       const buttons = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-          '[data-testid="undo-notice"] generic-button',
-        ),
+        host.querySelectorAll<HTMLElement>('[data-testid="undo-notice"] generic-button'),
       );
 
-      expect(buttons.map(button => button.textContent?.trim())).toEqual([
-        'Cerrar aviso',
-        'Deshacer',
-      ]);
-      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
-      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-secondary')).toBe(
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Deshacer']);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-secondary')).toBe(
         true,
       );
+    });
+
+    describe('closing by itself', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const notice = (): HTMLElement | null =>
+        host.querySelector<HTMLElement>('[data-testid="undo-notice"]');
+
+      it('closes after the platform toast duration and then there is nothing to undo', () => {
+        seed(2);
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS - 1);
+        fixture.detectChanges();
+        expect(text()).toContain('eliminada.');
+
+        vi.advanceTimersByTime(1);
+        fixture.detectChanges();
+        expect(notice()).toBeNull();
+        component.undo();
+        expect(names()).toEqual(['Resta']);
+      });
+
+      it('lasts as long as the platform toasts', () => {
+        expect(UNDO_NOTICE_DURATION_MS).toBe(6000);
+      });
+
+      it('waits while the pointer is on the notice', () => {
+        seed(2);
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+
+        notice()?.dispatchEvent(new MouseEvent('mouseenter'));
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS * 2);
+        fixture.detectChanges();
+        expect(text()).toContain('eliminada.');
+
+        notice()?.dispatchEvent(new MouseEvent('mouseleave'));
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS);
+        fixture.detectChanges();
+        expect(notice()).toBeNull();
+      });
+
+      it('waits while the focus is inside the notice', () => {
+        seed(2);
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+
+        notice()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS * 2);
+        fixture.detectChanges();
+        expect(text()).toContain('eliminada.');
+
+        notice()?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS);
+        fixture.detectChanges();
+        expect(notice()).toBeNull();
+      });
+
+      it('keeps waiting while the focus stays inside after the pointer leaves', () => {
+        seed(2);
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+
+        notice()?.dispatchEvent(new MouseEvent('mouseenter'));
+        notice()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        notice()?.dispatchEvent(new MouseEvent('mouseleave'));
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS * 2);
+        fixture.detectChanges();
+
+        expect(text()).toContain('eliminada.');
+      });
+
+      it('a new undoable action starts the countdown again', () => {
+        seed(3);
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS - 1000);
+
+        component.onRemove(store.cards()[0].uid);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(UNDO_NOTICE_DURATION_MS - 1000);
+        fixture.detectChanges();
+
+        expect(text()).toContain('eliminada.');
+        component.undo();
+        expect(names()).toEqual(['Resta', 'Cola']);
+      });
     });
 
     it('the notice can be closed and then there is nothing to undo', () => {
@@ -509,6 +586,33 @@ describe('TestCardsSectionComponent list tools', () => {
       component.undo();
 
       expect(JSON.stringify(store.cards())).toBe(before);
+    });
+  });
+
+  describe('adjust to 100', () => {
+    const adjustButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
+
+    function seedRelativeWeights(): void {
+      seed(3);
+      [3, 2, 1].forEach((points, index) => store.updateCard(store.cards()[index].uid, { points }));
+      fixture.detectChanges();
+    }
+
+    it('rescales the weights keeping the proportions and is undone as one step', () => {
+      seedRelativeWeights();
+
+      adjustButton()?.click();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([50, 33.33, 16.67]);
+      expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+      expect(text()).toContain('Pesos ajustados a 100.');
+
+      component.undo();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([3, 2, 1]);
     });
   });
 });

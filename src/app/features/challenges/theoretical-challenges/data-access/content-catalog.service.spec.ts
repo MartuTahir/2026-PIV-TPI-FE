@@ -52,10 +52,10 @@ describe('ContentCatalogService', () => {
     const historyRequest = httpStub.resource.mock.calls.at(-1)?.[0] as
       (() => { url: string }) | undefined;
     expect(historyRequest?.().url).toBe(`${CONTENTS_PATH}/by-challenge/challenge-1/history`);
-    catalog.restore('challenge-1', 'content-1').subscribe();
+    catalog.restore('challenge-1', 'content-1', 7).subscribe();
     expect(post).toHaveBeenCalledWith(
       `${CONTENTS_PATH}/by-challenge/challenge-1/restore`,
-      { contentId: 'content-1' },
+      { contentId: 'content-1', history_id: 7 },
       expect.anything(),
     );
     catalog.deactivationCheck('challenge-1').subscribe();
@@ -78,9 +78,36 @@ describe('ContentCatalogService', () => {
           navigation: 'FREE',
           levelKind: 'WALKWAY',
           shuffleQuestions: false,
+          showCorrection: true,
         },
         expect.anything(),
       );
+    });
+  });
+
+  describe('show correction', () => {
+    it('sends the correction on when nothing is said', () => {
+      service().compose('challenge-1', ITEMS).subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ showCorrection: true });
+    });
+
+    it('sends the correction off when the professor turned it off', () => {
+      service()
+        .compose(
+          'challenge-1',
+          ITEMS,
+          'CLASSIC',
+          'FREE',
+          'WALKWAY',
+          false,
+          undefined,
+          undefined,
+          false,
+        )
+        .subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ showCorrection: false });
     });
   });
 
@@ -97,6 +124,7 @@ describe('ContentCatalogService', () => {
           navigation: 'FORWARD_ONLY',
           levelKind: 'TOWER',
           shuffleQuestions: false,
+          showCorrection: true,
         },
         expect.anything(),
       );

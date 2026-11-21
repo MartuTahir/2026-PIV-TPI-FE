@@ -18,6 +18,7 @@ import {
   toArray,
 } from 'rxjs';
 
+import { pollUntil } from '../../../../core/http/polling';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import {
   HttpGenericService,
@@ -77,6 +78,7 @@ import {
   BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
+  BackendSyncJobResponse,
   BackendRulesResponse,
   BackendSectionResponse,
   BackendStudentLevel,
@@ -194,6 +196,11 @@ function quietRequest(): RequestOptions {
 
 /** The read of the roadmap a write makes first: its failure is the write's failure. */
 const QUIET_READ: RoadmapReadOptions = { quiet: true };
+
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
+const SYNC_POLL_MS = 1000;
+const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
 function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
@@ -417,20 +424,84 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   override syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The sync is queued: the POST answers 202 with a job and the client polls it. A Gateway
+    // timeout can no longer cut the work, and the unit sync does not block the response.
     return this.http
-      .post<ApiResponse<BackendRoadmapResponse>>(
+      .post<ApiResponse<BackendSyncJobResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync`,
         {},
         // The course status shows a failed sync above the units, with a retry.
         quietRequest(),
       )
       .pipe(
-        // POST /sections/sync returns the whole roadmap, already reconciled.
-        map((response: ApiResponse<BackendRoadmapResponse>) =>
-          backendRoadmapToRoadmap(courseCohortId, response.data),
-        ),
+        map((response: ApiResponse<BackendSyncJobResponse>) => response.data),
+        switchMap((job: BackendSyncJobResponse) => this.awaitSyncJob(courseCohortId, job)),
+        switchMap(() => this.getRoadmap(courseCohortId, undefined, QUIET_READ)),
         this.fail('syncSections'),
       );
+  }
+
+  /**
+   * Polls the sync job until it reaches a terminal state. `DONE` lets the caller read the roadmap;
+   * `FAILED` becomes a `RoadmapApiError` with the job's status and code, so the store explains it
+   * exactly like a synchronous failure.
+   */
+  private awaitSyncJob(
+    courseCohortId: string,
+    job: BackendSyncJobResponse,
+  ): Observable<BackendSyncJobResponse> {
+    if (job.status === 'FAILED') return this.failedSyncJob(job);
+    if (job.status === 'DONE') return of(job);
+    return pollUntil(
+      () =>
+        this.http
+          .get<ApiResponse<BackendSyncJobResponse>>(
+            `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync/${job.id}`,
+            quietRequest(),
+          )
+          .pipe(map((response: ApiResponse<BackendSyncJobResponse>) => response.data)),
+      (current: BackendSyncJobResponse) =>
+        current.status === 'QUEUED' || current.status === 'RUNNING',
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
+    ).pipe(
+      switchMap((current: BackendSyncJobResponse) =>
+        current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
+      ),
+    );
+  }
+
+  /** A failed (or abandoned) job as the same error type the HTTP failures use. */
+  private failedSyncJob(
+    job: BackendSyncJobResponse,
+    timedOut = false,
+  ): Observable<BackendSyncJobResponse> {
+    if (timedOut && (job.status === 'QUEUED' || job.status === 'RUNNING')) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'syncSections',
+            504,
+            'SYNC_TIMEOUT',
+            'The roadmap request could not be completed',
+            {},
+          ),
+      );
+    }
+    return throwError(
+      () =>
+        new RoadmapApiError(
+          'syncSections',
+          job.lastErrorStatus ?? 500,
+          job.lastErrorCode ?? 'INTERNAL_ERROR',
+          'The roadmap request could not be completed',
+          {},
+        ),
+    );
   }
 
   override getRoadmap(
@@ -572,7 +643,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
-        const ordered = [...roadmap.sections].sort((a: Section, b: Section) => a.order - b.order);
+        const allSections = withSubsections(roadmap.sections);
+        const currentSection = allSections.find(section => section.id === sectionId);
+        const siblings = currentSection?.parentSectionId
+          ? (allSections.find(section => section.id === currentSection.parentSectionId)
+              ?.subsections ?? [])
+          : roadmap.sections;
+        const ordered = [...siblings].sort((a: Section, b: Section) => a.order - b.order);
         const index = ordered.findIndex((section: Section) => section.id === sectionId);
         const neighbor = direction === 'up' ? ordered[index - 1] : ordered[index + 1];
         if (index < 0 || !neighbor) {
@@ -725,6 +802,41 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           : of(created),
       ),
       this.fail('addActivity'),
+    );
+  }
+
+  override cloneChallengeActivity(
+    destinationCohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
+    return this.getRoadmap(destinationCohortId, undefined, QUIET_READ).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = withSubsections(roadmap.sections).find(entry => entry.id === sectionId);
+        if (!section) {
+          return throwError(
+            () =>
+              new RoadmapApiError('cloneChallengeActivity', 404, 'section.not-found', sectionId),
+          );
+        }
+        return this.http.post<ApiResponse<BackendNodeResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes/clone`,
+          {
+            source_course_id: sourceCohortId,
+            source_node_id: sourceNodeId,
+            node: toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+          },
+          quietRequest(),
+        );
+      }),
+      map((response: ApiResponse<BackendNodeResponse>) => ({
+        ...backendNodeToActivity(response.data),
+        sectionId: response.data.sectionId ?? sectionId,
+      })),
+      this.fail('cloneChallengeActivity'),
     );
   }
 

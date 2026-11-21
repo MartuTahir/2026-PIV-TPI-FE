@@ -51,6 +51,8 @@ let nextSliderId = 0;
         [attr.aria-disabled]="disabled()"
         [attr.aria-readonly]="disabled() ? 'true' : null"
         [class.track-dragging]="dragging()"
+        [class.track-sm]="size() === 'sm'"
+        [class.track-marked]="!!marker() && !!markerLabel()"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"
         (pointerup)="onPointerEnd($event)"
@@ -63,11 +65,32 @@ let nextSliderId = 0;
             <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
           }
           <span class="fill" [style.width.%]="value()"></span>
+          @if (marker(); as at) {
+            <!-- A reference point on the bar, such as a minimum; the host also says it in the description. -->
+            <span class="marker" aria-hidden="true" [style.left.%]="at">
+              @if (markerLabel()) {
+                <span
+                  class="marker-label"
+                  [class.marker-label-start]="at < 10"
+                  [class.marker-label-end]="at > 90"
+                >
+                  {{ markerLabel() }}
+                </span>
+              }
+            </span>
+          }
           <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
         </div>
       </div>
     </ng-template>
-    @if (layout() === 'field') {
+    @if (layout() === 'track') {
+      <!-- Only the bar: the host lays out the name and the exact number next to it. -->
+      <div class="track-block" [class.weight-disabled]="disabled()">
+        <span class="track-label" [id]="labelId">{{ label() }}</span>
+        <span class="track-label" [id]="descriptionId">{{ description() }}</span>
+        <ng-container [ngTemplateOutlet]="bar" />
+      </div>
+    } @else if (layout() === 'field') {
       <!-- Free weight: the bar moves one point at a time and the box takes the exact number. -->
       <div class="field-block" [class.weight-disabled]="disabled()">
         <span class="field-heading" [id]="labelId">{{ heading() || label() }}</span>
@@ -78,6 +101,7 @@ let nextSliderId = 0;
             type="number"
             inputmode="decimal"
             unit="%"
+            [stepper]="false"
             labelHidden
             [label]="label()"
             [value]="'' + value()"
@@ -165,13 +189,27 @@ export class RubricWeightSliderComponent {
   readonly error = input('');
   /** Shows the selector as read-only. */
   readonly disabled = input(false);
-  /** `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons; `field` is a bar of one-point steps with a box for the exact number. */
-  readonly layout = input<'bar' | 'stepper' | 'field'>('bar');
+  /**
+   * `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons; `field` is a
+   * bar of one-point steps with a box for the exact number; `track` is only the bar of one-point
+   * steps, for a host that shows the name and the number itself.
+   */
+  readonly layout = input<'bar' | 'stepper' | 'field' | 'track'>('bar');
+  /** `sm` draws a thinner rail and a smaller handle, for tight spots such as the review editor. */
+  readonly size = input<'md' | 'sm'>('md');
   /** Small uppercase label above the stepper ("Peso en el resultado"). */
   readonly heading = input('');
   /** Accessible names of the stepper buttons. */
   readonly downLabel = input('');
   readonly upLabel = input('');
+  /**
+   * Optional reference point drawn on the bar, from 0 to 100 (for example a minimum to pass); 0 or null draws
+   * nothing. It does not snap or limit the value; the host repeats it in the description for assistive
+   * technology.
+   */
+  readonly marker = input<number | null>(null);
+  /** Short visible text under the marker ("Mín. 60"); without it only the line is drawn. */
+  readonly markerLabel = input('');
   /** Emits the chosen position. */
   readonly valueChange = output<number>();
 
@@ -189,7 +227,9 @@ export class RubricWeightSliderComponent {
   private readonly railArea = viewChild.required<ElementRef<HTMLElement>>('railArea');
 
   /** Points moved by a click, a drag or an arrow key: the `field` layout is free, the others keep the 5-point grid. */
-  private readonly stepSize = computed(() => (this.layout() === 'field' ? 1 : RUBRIC_WEIGHT_STEP));
+  private readonly stepSize = computed(() =>
+    this.layout() === 'field' || this.layout() === 'track' ? 1 : RUBRIC_WEIGHT_STEP,
+  );
 
   /** One step of the stepper, in the same 5-point grid as the keyboard. */
   nudge(direction: 1 | -1): void {

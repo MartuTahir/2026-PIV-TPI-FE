@@ -18,6 +18,7 @@ import {
   ChallengeOpening,
   ChallengeOpeningMode,
   ChallengeStatus,
+  ChallengeType,
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
@@ -48,6 +49,8 @@ const mockUpdatedChallenge: Challenge = {
 };
 
 class ChallengesServiceStub {
+  /** Challenges whose publication waits for their baseline (#2951). */
+  readonly baselinesWaiting = signal<ReadonlySet<string>>(new Set());
   readonly mockVersions = signal<ChallengeVersion[] | undefined>([
     {
       id: 'version-1',
@@ -135,6 +138,7 @@ class ChallengesServiceStub {
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
   lastUpdateStatusOpening: ChallengeOpeningMode | undefined;
+  lastUpdateStatusType: ChallengeType | undefined;
   shouldFailUpdateStatus = false;
   updateStatusResponse: Observable<Challenge> | undefined;
   updateStatusError: unknown = {
@@ -146,11 +150,14 @@ class ChallengesServiceStub {
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
+    _options?: unknown,
+    type?: ChallengeType,
   ): Observable<Challenge> {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
     this.lastUpdateStatusOpening = opening;
+    this.lastUpdateStatusType = type;
     if (this.updateStatusResponse) {
       return this.updateStatusResponse;
     }
@@ -298,6 +305,8 @@ describe('ChallengeDetailPageComponent', () => {
 
       expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
       expect(serviceStub.lastUpdateStatusOpening).toBeUndefined();
+      // #2431: with the type, the service spares a theoretical challenge the refused freeze.
+      expect(serviceStub.lastUpdateStatusType).toBe('THEORETICAL');
     });
 
     it('asks how to open a challenge whose opening date is still ahead', () => {
@@ -891,6 +900,28 @@ describe('ChallengeDetailPageComponent', () => {
       await fixture.whenStable();
       expect(component.publishing()).toBe(false);
       expect(component.showPublishSection()).toBe(false);
+    });
+
+    // Review of PR 2952: the wait for the baseline reads as a validation here too, not as a hang.
+    it('says the challenge is being validated while its publication waits for the baseline', async () => {
+      const response = new Subject<Challenge>();
+      serviceStub.updateStatusResponse = response;
+      component.onPublishChallenge();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[data-testid="detail-baseline-wait"]')).toBeNull();
+
+      serviceStub.baselinesWaiting.set(new Set([serviceStub.lastUpdateStatusId ?? '']));
+      fixture.detectChanges();
+      const notice = root.querySelector('[data-testid="detail-baseline-wait"]');
+      expect(notice?.getAttribute('tone')).toBe('info');
+      expect(notice?.textContent).toContain('Validando el desafío contra el código original');
+
+      serviceStub.baselinesWaiting.set(new Set());
+      response.next({ ...mockUpdatedChallenge, status: 'PUBLISHED' });
+      response.complete();
+      await fixture.whenStable();
+      expect(root.querySelector('[data-testid="detail-baseline-wait"]')).toBeNull();
     });
 
     it('does not publish while changes are being saved', () => {

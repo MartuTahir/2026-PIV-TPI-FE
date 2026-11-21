@@ -139,7 +139,7 @@ describe('CohortStreakSettingsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(component.settings()).toEqual(savedSettings);
-    expect(editor()!.draft().timezone).toBe('UTC');
+    expect(editor()!.dirty()).toBe(false);
   });
 
   it('sends nothing while there are no changes', () => {
@@ -155,6 +155,8 @@ describe('CohortStreakSettingsPanelComponent', () => {
   });
 
   it('reports an invalid draft and marks its fields', () => {
+    // A number can only be typed into a group that is switched on.
+    editor()!.updateEnabled('dailyGoal', true);
     editor()!.updateNumber('dailyGoal', 'targetChallenges', '');
     expect(component.invalid()).toBe(true);
 

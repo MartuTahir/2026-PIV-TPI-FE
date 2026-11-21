@@ -43,6 +43,7 @@ import { RichContentComponent } from '../../ui/rich-content/rich-content.compone
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { resourceCountOf } from '../../data-access/section-resource-counts';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { sectionBodyContent } from './section-body-content';
@@ -110,6 +111,8 @@ export class GeneralSectionCardComponent {
   readonly isDragging = input(false);
   /** Published resources per section id, read once by the page; null while they load. */
   readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
+  /** Contents of every section read once by the page; see the resources container. */
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>();
   /** Opens or closes all root sections when the overview page requests a bulk action. */
   readonly bulkExpanded = input<boolean | null>(null);
 
@@ -124,6 +127,8 @@ export class GeneralSectionCardComponent {
   readonly action = output<SectionCardAction>();
   /** Student requested toggling the backend-persisted completion of this node. */
   readonly completionRequested = output<SectionResponse>();
+  /** A material changed while the page supplies the contents: the page reads them again. */
+  readonly contentsChanged = output<void>();
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 
@@ -170,9 +175,12 @@ export class GeneralSectionCardComponent {
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => sectionBodyContent(this.section()));
 
+  /** Design the professor picked for the unit; the student sees the same one. */
+  readonly displayStyle = computed(() => this.section().settings.presentation.displayStyle);
+
   /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
   readonly accentColor = computed(() => {
-    const color = this.section().settings.presentation.accentColor;
+    const color = this.section().settings.presentation.accentColor?.trim();
     return !color ||
       color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
       ? null

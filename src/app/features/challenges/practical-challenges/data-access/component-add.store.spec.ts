@@ -104,7 +104,7 @@ describe('ComponentAddStore', () => {
         { ref: 'refs/heads/main', sha: 'a'.repeat(40) },
         { ref: 'refs/heads/tests', sha: ZERO },
       ],
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
     });
     request.flush({
       status: 'PROPOSED',
@@ -212,7 +212,7 @@ describe('ComponentAddStore', () => {
     expect(request.request.body).toEqual({
       expected_refs: [{ ref: 'refs/heads/main', sha: 'a'.repeat(40) }],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
       stack_id: 'java-spring-boot-h2',
       include_examples: true,
     });
@@ -229,10 +229,62 @@ describe('ComponentAddStore', () => {
     expect(body).toEqual({
       expected_refs: [],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: [] },
+      draft: { paths: [], files: [] },
     });
     expect('stack_id' in body).toBe(false);
     expect('include_examples' in body).toBe(false);
     request.flush({ status: 'REJECTED', diagnostics: [] });
+  });
+
+  it('restoreAdded puts back the pending list of the snapshot', async () => {
+    await open('PRESENT', 1);
+    const before = store.addedComponents();
+    store.markAdded({ id: 'web', rootPath: 'web' });
+    store.markAdded({ id: 'worker', rootPath: 'worker' });
+    expect(store.addedComponents().map(item => item.id)).toEqual(['web', 'worker']);
+
+    store.restoreAdded(before);
+    expect(store.addedComponents()).toEqual([]);
+
+    store.restoreAdded([{ id: 'web', rootPath: 'web' }]);
+    expect(store.existing().map(item => item.id)).toContain('web');
+    expect(store.addedComponents()).toEqual([{ id: 'web', rootPath: 'web' }]);
+  });
+
+  it('publishes the component and HTTP service limits and counts the HTTP services, pending ones included', async () => {
+    store.open(ID, 1);
+    await settle();
+    http
+      .expectOne(CAPABILITIES)
+      .flush({ max_components: 4, max_http_services: 2, capabilities: [] });
+    http.expectOne(`${CHALLENGE}/composition`).flush({
+      status: 'PRESENT',
+      components: [
+        {
+          id: 'api',
+          technology_id: 'java',
+          function: 'BACKEND',
+          root: 'api',
+          mode: 'HTTP_SERVICE',
+          stack_id: 'java-spring-boot',
+        },
+        { id: 'web', technology_id: 'angular', function: 'FRONTEND', root: 'web' },
+      ],
+    });
+    await settle();
+
+    expect(store.maxComponents()).toBe(4);
+    expect(store.maxHttpServices()).toBe(2);
+    expect(store.httpServiceCount()).toBe(1);
+
+    store.markAdded({ id: 'svc', rootPath: 'svc', httpService: true });
+    expect(store.httpServiceCount()).toBe(2);
+  });
+
+  it('knows no HTTP services limit while the backend does not publish one', async () => {
+    await open('PRESENT', 1);
+
+    expect(store.maxHttpServices()).toBeNull();
+    expect(store.httpServiceCount()).toBe(0);
   });
 });

@@ -27,10 +27,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
-  AI_DOMAINS,
+  LISTED_DOMAINS,
   AiDomain,
   ConsumptionTimeseries,
   Granularity,
@@ -90,9 +91,6 @@ const GRANULARITIES: readonly Granularity[] = ['day', 'week', 'month'];
  * days), so the slicing is done here.
  */
 export const PERIODS_PER_PAGE = 12;
-
-/** Periods per page of the table: its rows are taller than a column, and it must not scroll. */
-export const TABLE_PERIODS_PER_PAGE = 5;
 
 /** Decimals of the amounts in the chart and the summary: cents, so the column lines up. */
 const SHORT_USD_DIGITS = 2;
@@ -410,7 +408,7 @@ export class AiConsumptionTimeseriesPageComponent {
     this.i18n.lang();
     return [
       { value: '', label: this.i18n.t('admin.aiConsumption.timeseries.allDomains') },
-      ...AI_DOMAINS.map(value => ({ value, label: domainLabel(value, this.i18n) })),
+      ...LISTED_DOMAINS.map(value => ({ value, label: domainLabel(value, this.i18n) })),
     ];
   });
 
@@ -438,13 +436,21 @@ export class AiConsumptionTimeseriesPageComponent {
    * details) while the new one loads.
    */
   readonly page = linkedSignal<unknown, number>({
-    source: () => [this.shown(), this.view()],
+    source: () => [this.shown(), this.view(), this.tablePerPage()],
     computation: () => 0,
   });
 
-  /** Periods on a page: the table fits fewer than the chart. */
+  /** Periods per page chosen for the table; the chart keeps a fixed number of bars. */
+  private readonly tablePerPage = persistedPageSize(PAGE_SIZE.dense);
+
+  /** Periods on a page: the chart draws a fixed number of bars, the table lets the admin choose. */
   readonly perPage = computed(() =>
-    this.view() === 'table' ? TABLE_PERIODS_PER_PAGE : PERIODS_PER_PAGE,
+    this.view() === 'table' ? this.tablePerPage() : PERIODS_PER_PAGE,
+  );
+
+  /** Rows per page offered in the table view; the chart has none, so its pager has no selector. */
+  readonly pageSizeOptions = computed<number[]>(() =>
+    this.view() === 'table' ? PAGE_SIZE_OPTIONS.dense : [],
   );
 
   /** The newest period first, in the chart and in the table, so the latest news is what opens. */
@@ -498,7 +504,11 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   /** The periods do not fit in one page, so the pager is shown. */
-  readonly hasPages = computed(() => this.points().length > this.perPage());
+  readonly hasPages = computed(
+    () =>
+      this.points().length >
+      (this.view() === 'table' ? PAGE_SIZE_OPTIONS.dense[0] : PERIODS_PER_PAGE),
+  );
 
   /**
    * Most expensive period of the whole range, so a bar keeps its length on every page. Read from the
@@ -734,6 +744,11 @@ export class AiConsumptionTimeseriesPageComponent {
     if (this.comparisonFailed()) {
       this.previousTimeseries.reload();
     }
+  }
+
+  /** Changes the periods per page of the table view; the page starts over (see `page`). */
+  setPerPage(size: number): void {
+    this.tablePerPage.set(size);
   }
 
   /**

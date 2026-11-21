@@ -2224,7 +2224,10 @@ describe('ChallengeContentPageComponent', () => {
       expect(host.querySelectorAll('h1, [role="heading"][aria-level="1"]').length).toBe(1);
       expect(nativeText()).toContain('Suma');
       expect(nativeText()).toContain('Main.java');
-      expect(nativeText()).toContain('Definí la respuesta directamente sobre el código.');
+      expect(nativeText()).toContain('Marcá las líneas donde está el bug.');
+      expect(
+        host.querySelector('app-inline-authoring-workbench .head-main generic-stepper'),
+      ).not.toBeNull();
       expect(host.hasAttribute('data-editor-viewport')).toBe(false);
     });
 

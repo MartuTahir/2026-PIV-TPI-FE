@@ -1,14 +1,10 @@
 import { By } from '@angular/platform-browser';
-import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -47,7 +43,6 @@ const COURSES: readonly StudentCourse[] = [
 
 describe('StudentCoursesComponent', () => {
   let fixture: ComponentFixture<StudentCoursesComponent>;
-  const isDesktop = signal(true);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -59,14 +54,8 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    isDesktop.set(true);
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: DesktopViewportService, useValue: { isDesktop } },
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
@@ -156,14 +145,17 @@ describe('StudentCoursesComponent', () => {
     expect(fixture.componentInstance.search()).toBe('program');
   });
 
-  it('switches between grid and list layouts', () => {
+  it('toggles between cards and list view', () => {
     expect(element().querySelector('.courses-grid')).not.toBeNull();
+    expect(element().querySelector('.toolbar generic-view-toggle')).not.toBeNull();
+    expect(element().querySelector('.toolbar generic-select')).not.toBeNull();
 
-    fixture.componentInstance.view.set('list');
+    fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
-    expect(element().querySelector('.courses-rows')).not.toBeNull();
     expect(element().querySelector('.courses-grid')).toBeNull();
+    expect(element().querySelector('.courses-rows')).not.toBeNull();
+    expect(element().querySelectorAll('.student-course-row')).toHaveLength(2);
   });
 
   afterEach(() => {
@@ -179,42 +171,33 @@ describe('StudentCoursesComponent', () => {
     expect(opened).toEqual(['c-1']);
   });
 
-  it('navigates to /harbor when 3D view is selected', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
-    fixture.componentInstance.onViewChange('3d');
-
-    expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
-  });
-
-  it('offers the 3D view on a desktop', () => {
-    const values = fixture.componentInstance.viewOptions().map(option => option.value);
-
-    expect(values).toEqual(['cards', 'list', '3d']);
-  });
-
-  it('does not offer the 3D view outside a desktop, because the harbor is blocked there', () => {
-    isDesktop.set(false);
-
-    const values = fixture.componentInstance.viewOptions().map(option => option.value);
-
-    expect(values).toEqual(['cards', 'list']);
-  });
-
-  it('re-emits the Adventure Mode cohort id', () => {
-    const roadmap: string[] = [];
-    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-    fixture.componentInstance.view.set('list');
+  it('navigates once when clicking the link in list view and exposes accessible level', () => {
+    fixture.componentRef.setInput('courses', [
+      {
+        ...COURSES[0],
+        stats: { level: 3, lives: 3, maxLives: 5, coins: 10 },
+      },
+    ]);
+    fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-    const card = fixture.debugElement.query(By.directive(StudentCourseCardComponent));
-    const instance = card.componentInstance as { openRoadmap: { emit(id: string): void } };
-    instance.openRoadmap.emit('c-1');
 
-    expect(roadmap).toEqual(['c-1']);
+    const row = element().querySelector<HTMLElement>('.student-course-row');
+    expect(row).not.toBeNull();
+    expect(row?.getAttribute('tabindex')).toBeNull();
+    expect(row?.getAttribute('role')).toBeNull();
+
+    const level = element().querySelector<HTMLElement>('.row-level');
+    expect(level).not.toBeNull();
+    expect(level?.getAttribute('aria-hidden')).toBeNull();
+
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
+
+    const link = element().querySelector<HTMLAnchorElement>('.student-course-row .course-link')!;
+    link.click();
+
+    expect(opened).toEqual(['c-1']);
   });
-
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
     fixture.detectChanges();
@@ -222,16 +205,3 @@ describe('StudentCoursesComponent', () => {
     expect(visibleCount()).toBe(2);
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}

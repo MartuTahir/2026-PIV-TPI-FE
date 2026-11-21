@@ -145,7 +145,7 @@
           <generic-button
             variant="secondary"
             size="sm"
-            [disabled]="totalElements() === 0"
+            [disabled]="totalElements() === 0 || isExporting()"
             [ariaLabel]="'courses.participants.exportAria' | t"
             (click)="exportCsv()"
           >
@@ -169,11 +169,6 @@
           </generic-button>
         </generic-callout>
       }
-      @if (rosterCut(); as cut) {
-        <generic-callout tone="warning">
-          {{ 'courses.participants.rosterCut' | t: { shown: cut.shown, total: cut.total } }}
-        </generic-callout>
-      }
 
       @if (initialLoading) {
         <div class="loading-skeleton">
@@ -194,7 +189,7 @@
           [currentUserId]="currentUserId()"
           [currentUserRole]="currentUserRole()"
           [page]="page()"
-          [pageSize]="pageSize()"
+          [(pageSize)]="pageSize"
           [totalPages]="totalPages()"
           [total]="totalElements()"
           [canEdit]="canWrite()"

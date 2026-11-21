@@ -37,11 +37,13 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   canResendInvitation,
   InvitationRosterEntry,
@@ -53,6 +55,7 @@ import {
   invitationSentLabel,
   statusCount,
 } from '../../data-access/cohort-invitations.models';
+import { cohortSearchTerm } from '../../data-access/cohort-participant.models';
 import { CoursesService } from '../../data-access/courses.service';
 
 /** Pause after the last keystroke before the roster is queried. */
@@ -123,7 +126,8 @@ export class CohortInvitationsPageComponent {
   private readonly appliedSearch = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   readonly page = signal(0);
-  readonly pageSize = signal(20);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
@@ -171,7 +175,7 @@ export class CohortInvitationsPageComponent {
     () => !this.summaryResource.isLoading() && this.summaryResource.error() !== undefined,
   );
   readonly hasActiveSearch = computed(
-    () => this.search().trim().length > 0 || this.statusFilter() !== 'ALL',
+    () => cohortSearchTerm(this.search()).trim().length > 0 || this.statusFilter() !== 'ALL',
   );
   readonly isEmpty = computed(
     () => !this.isLoading() && !this.error() && this.entries().length === 0,
@@ -339,9 +343,12 @@ export class CohortInvitationsPageComponent {
 
   onSearchChange(term: string): void {
     this.search.set(term);
-    this.page.set(0);
     clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.appliedSearch.set(term), SEARCH_DEBOUNCE_MS);
+    // Below the minimum the roster is not searched; leaving the term unchanged keeps the page.
+    const applied = cohortSearchTerm(term);
+    if (applied === this.appliedSearch()) return;
+    this.page.set(0);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(applied), SEARCH_DEBOUNCE_MS);
   }
 
   onStatusChange(value: string): void {
@@ -439,6 +446,9 @@ export class CohortInvitationsPageComponent {
     const cohortId = this.effectiveCohortId();
     if (!cohortId || this.isExporting()) return;
 
+    const cohort = this.facade.cohort();
+    const courseName = cohort ? cohortDisplayName(cohort) : undefined;
+
     this.isExporting.set(true);
     this.service
       .exportInvitationReportCsv(cohortId)
@@ -447,10 +457,7 @@ export class CohortInvitationsPageComponent {
         next: blob =>
           this.exportService.saveBlob(
             blob,
-            cohortExportFileName(
-              this.i18n.t('cohort.invitations.exportFileName'),
-              this.facade.cohort()?.courseBaseName,
-            ),
+            cohortExportFileName(this.i18n.t('cohort.invitations.exportFileName'), courseName),
           ),
         error: (error: unknown) => {
           this.toast.error(

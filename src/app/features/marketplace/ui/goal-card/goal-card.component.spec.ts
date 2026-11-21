@@ -165,14 +165,18 @@ describe('GoalCardComponent', () => {
       ?.click();
   }
 
-  it('keeps only cancelling in view on an OPEN goal; seeing and editing go in the menu', () => {
+  it('moves cancelling an OPEN goal to the menu in red; no destructive button stays in view (P8)', () => {
     let cancelledId: number | null = null;
     component.cancelGoal.subscribe(id => (cancelledId = id));
 
-    expect(actionLabels()).toEqual(['Cancelar meta']);
-    expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
+    expect(actionLabels()).toEqual([]);
+    expect(menu()).toEqual([
+      { id: 'viewDetail', label: 'Ver detalle' },
+      { id: 'edit', label: 'Editar' },
+      { id: 'cancel', label: 'Cancelar meta', danger: true },
+    ]);
 
-    clickAction('Cancelar meta');
+    component.pick(menu()[2]);
     expect(cancelledId).toBe(42);
   });
 

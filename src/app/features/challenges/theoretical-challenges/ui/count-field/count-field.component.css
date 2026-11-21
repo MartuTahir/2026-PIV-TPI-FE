@@ -27,6 +27,11 @@ app-count-field .hint {
   color: var(--tpi-text-secondary);
 }
 
+/* «Agregar preguntas» panel: the name column is narrower. */
+.add-ai app-count-field .text {
+  flex: 1 1 8rem;
+}
+
 /* The same width for every name, so the steppers of a line start at the same distance. */
 app-count-field .row.compact {
   flex-wrap: nowrap;
@@ -65,6 +70,11 @@ app-count-field .stepper .tpi-icon-btn {
   color: var(--tpi-text-secondary);
 }
 
+/* «Agregar preguntas» panel: ✕ stays on the row, at its right end. */
+.add-ai app-count-field .row > .tpi-icon-btn {
+  margin-inline-start: auto;
+}
+
 app-count-field .stepper .field {
   width: 44px;
 }
@@ -99,4 +109,39 @@ app-count-field .note {
   text-align: end;
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
+}
+
+/* «Agregar preguntas» panel: no share of the request. */
+.add-ai app-count-field .note {
+  display: none;
+}
+
+/* The notice of a count that was not taken as typed: a line of its own under the stepper. */
+app-count-field .notice {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
+/* «Agregar preguntas» panel: the description of a type is an info icon next to its name, not a line. */
+app-count-field .name-row {
+  display: contents;
+}
+
+app-count-field .hint-info {
+  display: none;
+}
+
+.add-ai app-count-field .name-row {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.add-ai app-count-field .hint-info {
+  display: inline-flex;
+}
+
+.add-ai app-count-field .hint {
+  display: none;
 }

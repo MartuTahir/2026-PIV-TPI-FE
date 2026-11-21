@@ -24,6 +24,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -36,9 +37,6 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /** Attendance of the signed-in student: one row per class with its date, type and mark, read only. */
 @Component({
@@ -153,21 +151,30 @@ const PAGE_SIZE = 10;
             [rows]="pageRows()"
             [caption]="'courses.attendance.mine.title' | t"
             [searchable]="false"
-            [pageSize]="pageSize"
+            [pageSize]="pageSize()"
           >
-            <ng-template genericTableCell="status" let-row>
-              @if (classOf(row.id); as item) {
-                <span class="cell">
+            <ng-template genericTableCell="date" let-row>
+              <span class="date-status">
+                <span>{{ row.date }}</span>
+                @if (classOf(row.id); as item) {
                   <span class="marks" role="img" [attr.aria-label]="cellLabel(item)">
                     @if (baseOf(item.id); as base) {
-                      <app-attendance-status-chip [letter]="base.letter" [color]="base.color" />
+                      <app-attendance-status-chip
+                        [letter]="base.letter"
+                        [color]="base.color"
+                        [name]="base.name"
+                      />
                     }
                     @for (tag of tagsOf(item.id); track tag.id) {
-                      <app-attendance-status-chip [letter]="tag.letter" [color]="tag.color" />
+                      <app-attendance-status-chip
+                        [letter]="tag.letter"
+                        [color]="tag.color"
+                        [name]="tag.name"
+                      />
                     }
                   </span>
-                </span>
-              }
+                }
+              </span>
             </ng-template>
           </generic-table>
 
@@ -175,8 +182,10 @@ const PAGE_SIZE = 10;
             <generic-pagination
               appAnnouncePagination
               [(page)]="page"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [(pageSize)]="pageSize"
+              (pageSizeChange)="page.set(0)"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="rows().length"
               [noun]="'courses.attendance.mine.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -193,6 +202,14 @@ const PAGE_SIZE = 10;
     </section>
   `,
   styles: `
+    .date-status {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
     .loading {
       display: grid;
     }
@@ -338,24 +355,24 @@ export class AttendanceStudentPageComponent {
     this.formatNumber(this.history.value()?.absences ?? 0),
   );
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {
       key: 'date',
       header: this.i18n.t('courses.attendance.mine.columns.date'),
-      width: '10%',
+      width: '40%',
     },
     {
       key: 'method',
       header: this.i18n.t('courses.attendance.mine.columns.method'),
       width: '15%',
     },
-    { key: 'status', header: this.i18n.t('courses.attendance.mine.columns.status'), width: '15%' },
     {
       key: 'observation',
       header: this.i18n.t('courses.attendance.mine.columns.observation'),
-      width: '60%',
+      width: '45%',
     },
   ]);
 
@@ -380,8 +397,8 @@ export class AttendanceStudentPageComponent {
   protected readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
 
   protected classOf(id: unknown): AttendanceClass | undefined {

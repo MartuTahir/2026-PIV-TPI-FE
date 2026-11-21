@@ -23,6 +23,18 @@
     "tags": ["web", "angular", "spring-boot"],
     "visibility": "PRIVATE",
     "aiEnabled": true,
+    "biomes": [
+      "MEADOW",
+      "DESERT",
+      "SNOW",
+      "LAVA",
+      "SPACE",
+      "JAPAN",
+      "ZOMBIE",
+      "CYBERPUNK",
+      "CEMETERY",
+      "PIRATE_ISLAND"
+    ],
     "professors": ["docente@example.edu"]
   },
   "units": [
@@ -62,16 +74,28 @@
                   "ref": "qz1",
                   "text": "¿Qué decorador define un componente en Angular?",
                   "options": [
-                    { "text": "@Component", "correct": true },
-                    { "text": "@Injectable", "correct": false }
+                    {
+                      "text": "@Component",
+                      "correct": true
+                    },
+                    {
+                      "text": "@Injectable",
+                      "correct": false
+                    }
                   ]
                 },
                 {
                   "ref": "qz2",
                   "text": "¿Qué sintaxis de control de flujo usa Angular en las plantillas?",
                   "options": [
-                    { "text": "@if", "correct": true },
-                    { "text": "*ngIf", "correct": false }
+                    {
+                      "text": "@if",
+                      "correct": true
+                    },
+                    {
+                      "text": "*ngIf",
+                      "correct": false
+                    }
                   ]
                 }
               ]
@@ -119,8 +143,14 @@
               "type": "MULTIPLE_CHOICE",
               "statement": "¿Cuál es la forma correcta de mostrar un valor en una plantilla?",
               "options": [
-                { "text": "{{ valor }}", "correct": true },
-                { "text": "[valor]=\"x\"", "correct": false }
+                {
+                  "text": "{{ valor }}",
+                  "correct": true
+                },
+                {
+                  "text": "[valor]=\"x\"",
+                  "correct": false
+                }
               ]
             },
             {

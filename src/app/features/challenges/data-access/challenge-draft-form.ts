@@ -21,7 +21,10 @@ import { TechnologySelectionStore } from '../practical-challenges/data-access/te
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
+  DEFAULT_TUTOR_MODE,
   allowsSingleAttempt,
+  resolveChallengeSettings,
+  withoutRetiredAiCeiling,
   withoutRetryOptions,
 } from '../types/challenge-settings';
 import type {
@@ -80,6 +83,8 @@ export function createChallengeDraftForm() {
   const programmingLanguage = signal<string>(DEFAULT_LANGUAGE);
   const frontendKind = signal<string>(DEFAULT_FRONTEND_KIND);
   const aiEvaluator = signal(false);
+  /** The author asked for the IDE tutorial; only counts for a practical workspace challenge (`ideTutorial`). */
+  const ideTutorialChosen = signal(false);
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   const refused = signal<RefusedValues>({});
@@ -384,16 +389,35 @@ export function createChallengeDraftForm() {
     approvalThreshold: approvalThreshold(),
   });
 
+  /**
+   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved before
+   * `tutor_mode` loads its tutor from the deprecated ceiling, and the retired "no AI" one loads
+   * with the AI off, which is what it meant.
+   */
+  const loadSettings = (loaded: ChallengeSettings | undefined): void => {
+    settings.set(withoutRetiredAiCeiling(resolveChallengeSettings(loaded)));
+  };
+
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
     const chosen: ChallengeSettings = {
       ...settings(),
       llmAllowed,
-      // The ceiling only exists with the AI on.
-      ...(llmAllowed ? {} : { assessmentAiCeiling: null }),
+      // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
+      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
     };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
+
+  /**
+   * Whether the IDE tutorial can be offered: the guided mode opens the IDE, so only a practical workspace
+   * challenge. Theoretical and inline modalities never offer it.
+   */
+  const offersIdeTutorial = computed(
+    () => type() === 'PRACTICAL' && isWorkspaceType(practicalType()),
+  );
+  /** The tutorial mark that is really sent: chosen AND still offered (a type change drops it). */
+  const ideTutorial = computed(() => ideTutorialChosen() && offersIdeTutorial());
 
   /** What the engine receives to create the challenge. */
   const createRequest = (llmAllowed: boolean): CreateChallengeRequest => ({
@@ -404,6 +428,7 @@ export function createChallengeDraftForm() {
     retries: Number(retries().trim()),
     approvalThreshold: Number(approvalThreshold().trim()),
     settings: settingsToSend(llmAllowed),
+    ...(ideTutorial() ? { ideTutorial: true } : {}),
   });
 
   /**
@@ -476,6 +501,9 @@ export function createChallengeDraftForm() {
     programmingLanguage,
     frontendKind,
     aiEvaluator,
+    ideTutorialChosen,
+    offersIdeTutorial,
+    ideTutorial,
     hasSubmitted,
     refused,
     languageCatalog,
@@ -509,6 +537,7 @@ export function createChallengeDraftForm() {
     evaluatorAvailable,
     evaluatorReason,
     sentValues,
+    loadSettings,
     settingsToSend,
     createRequest,
     creationArguments,

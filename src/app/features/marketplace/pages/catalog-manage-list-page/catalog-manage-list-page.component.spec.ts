@@ -64,6 +64,7 @@ describe('CatalogManageListPageComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     mockValue.set(undefined);
     mockIsLoading.set(false);
     mockError.set(undefined);
@@ -106,16 +107,18 @@ describe('CatalogManageListPageComponent', () => {
   it('asks for the size picked in each view, from the first page', () => {
     const page = fixture.componentInstance;
     const sizeNow = (): number => (getMyCohortsResource.mock.calls[0]?.[2] as () => number)();
-    expect(page.pageSizeOptions()).toEqual([10, 20, 40]);
+    expect(page.pageSizeOptions()).toEqual([12, 24, 48]);
+    expect(sizeNow()).toBe(12);
     page.page.set(2);
 
-    page.setPageSize(20);
-    expect(sizeNow()).toBe(20);
+    page.setPageSize(24);
+    expect(sizeNow()).toBe(24);
     expect(page.page()).toBe(0);
 
     page.view.set('list');
+    expect(page.pageSizeOptions()).toEqual([10, 20, 50]);
     expect(sizeNow()).toBe(10);
-    page.view.set('cards');
+    page.setPageSize(20);
     expect(sizeNow()).toBe(20);
   });
 
@@ -251,12 +254,12 @@ describe('CatalogManageListPageComponent', () => {
       expect(catalog).toHaveBeenCalledTimes(2);
     });
 
-    it('titles the page as Economía, without the old market badge', () => {
+    it('titles the page as Tienda, without the old market badge', () => {
       fixture.componentRef.setInput('heading', STUDENT_HEADING);
       fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
       fixture.detectChanges();
 
-      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda');
       expect(element().querySelector('generic-title')).toBeNull();
       expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
@@ -293,9 +296,9 @@ describe('CatalogManageListPageComponent', () => {
       );
 
       mockIsLoading.set(false);
-      mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
+      mockValue.set({ content: [cohort()], totalElements: 13, totalPages: 2 });
       fixture.detectChanges();
-      expect(element().querySelector('generic-pagination')?.textContent).toContain('12 cursos');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('13 cursos');
     });
 
     it('strictly filters out non-active cohorts (drafts, archived) even if returned by the backend', () => {
@@ -370,7 +373,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
-    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(10);
+    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(12);
     expect(element().querySelector('app-shop-course-item')).toBeNull();
   });
 
@@ -467,7 +470,7 @@ describe('CatalogManageListPageComponent', () => {
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
 
     fixture.componentRef.setInput('heading', 'Tienda');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');

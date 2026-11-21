@@ -9,10 +9,11 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, take } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,11 +29,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
 import { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import {
+  COURSE_IMPORT_GIT_LINK_COURSE,
+  COURSE_IMPORT_GIT_LINK_PROFESSOR,
   CourseImportElementState,
   CourseImportElementStatus,
   CourseImportOrchestrator,
@@ -60,6 +64,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  publish: 'challenges',
 };
 
 /**
@@ -109,6 +114,33 @@ const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
 /** Code of a practical whose course has no GitHub organization linked: the professor links it. */
 const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
 
+/**
+ * Section of the course settings that holds the GitHub link. The settings screen opens it from the
+ * fragment of the address.
+ */
+const COURSE_SETTINGS_INTEGRATIONS_FRAGMENT = 'integrations';
+
+/**
+ * Query param the link to the course carries after an import: the course page then reviews the life
+ * recovery jobs the roadmap queued for the new course, wherever the import was started.
+ */
+export const COURSE_IMPORT_RECOVERY_REVIEW_PARAM = 'recoveryReview';
+
+/**
+ * Pending codes of a practical the teacher finishes in its editor: complete or save the template,
+ * link material, see why the repository failed, or publish it once it is ready.
+ */
+const PRACTICAL_EDITOR_CODES: ReadonlySet<string> = new Set([
+  'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+  'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+  'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+  'COURSE_IMPORT_PUBLISH_REFUSED',
+  'COURSE_IMPORT_PRACTICAL_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+]);
+
 /** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
 const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
 
@@ -138,6 +170,7 @@ interface ElementView {
   readonly link?: {
     readonly commands: unknown[];
     readonly queryParams?: Record<string, string>;
+    readonly fragment?: string;
     readonly label: string;
   };
 }
@@ -194,6 +227,7 @@ export class CourseImportRunComponent implements OnInit {
   private readonly api = inject(CourseImportApi);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   /** The document and the reviewed form to create a new course from. */
   readonly submission = input<CourseImportSubmission | null>(null);
@@ -226,6 +260,31 @@ export class CourseImportRunComponent implements OnInit {
     () => this.elements().filter(element => element.status === 'done').length,
   );
   readonly cohortId = computed(() => this.state().cohortId ?? '');
+  /** The course opens its life recovery review: the roadmap may have queued jobs for it. */
+  readonly courseLinkParams: Readonly<Record<string, string>> = {
+    [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: '1',
+  };
+
+  /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
+  readonly gitPause = computed<'course' | 'professor' | null>(() => {
+    const state = this.state();
+    if (state.phase !== 'interrupted') return null;
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_COURSE) return 'course';
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_PROFESSOR) return 'professor';
+    return null;
+  });
+  readonly gitPauseOpen = signal(false);
+
+  /** Where and how to link it, in the words of the confirmation. */
+  readonly gitPauseMessage = computed(() => {
+    this.i18n.lang();
+    const pause = this.gitPause();
+    return pause ? this.i18n.t(`${RUN_KEYS}.gitPause.${pause}`) : '';
+  });
+
+  private readonly openGitPause = effect(() => {
+    if (this.gitPause()) untracked(() => this.gitPauseOpen.set(true));
+  });
 
   /** Progress text, also the polite live announcement while the run goes on. */
   readonly progressText = computed(() => {
@@ -234,6 +293,66 @@ export class CourseImportRunComponent implements OnInit {
       settled: this.settledCount(),
       total: this.total(),
     });
+  });
+
+  /** The publish steps of the practical challenges: the ones that wait for a repository. */
+  private readonly practicalPublishes = computed(() => {
+    const practicalRefs = new Set(
+      this.elements()
+        .filter(element => element.kind === 'practical')
+        .map(element => element.ref),
+    );
+    return this.elements().filter(
+      element => element.kind === 'publish' && practicalRefs.has(element.ref),
+    );
+  });
+
+  /** Practical publications waiting right now for their repository to be ready. */
+  readonly waitingPracticals = computed(
+    () => this.practicalPublishes().filter(element => element.status === 'running').length,
+  );
+  readonly practicalsTotal = computed(() => this.practicalPublishes().length);
+  /**
+   * Practicals counted as ready: their repository is READY, whatever the publication outcome. The
+   * outcome of each publication is reported on its element, not in this count.
+   */
+  readonly practicalsReady = computed(
+    () =>
+      this.practicalPublishes().filter(
+        element => element.provisioned === true || element.status === 'done',
+      ).length,
+  );
+
+  /** The notice is visible only while at least one practical publication is waiting. */
+  readonly showPracticalWait = computed(() => this.running() && this.waitingPracticals() > 0);
+
+  /**
+   * Percent of the import's steps already resolved, practical publications included, so it reaches
+   * 100 only when the last step is. There is no percent from the backend: it is computed from the
+   * steps, and while the run goes on it never rounds up to 100.
+   */
+  readonly progressPercent = computed(() => {
+    const total = this.total();
+    if (total === 0) return 0;
+    const percent = Math.round((this.settledCount() / total) * 100);
+    return this.running() ? Math.min(percent, 99) : percent;
+  });
+
+  readonly practicalWaitText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${RUN_KEYS}.practicalWait.count`, {
+      ready: this.practicalsReady(),
+      total: this.practicalsTotal(),
+    });
+  });
+
+  /** What leaving asks: the common warning, or the one about practicals still being prepared. */
+  readonly leaveMessage = computed(() => {
+    this.i18n.lang();
+    const waiting = this.waitingPracticals();
+    return waiting > 0
+      ? this.i18n.t(`${RUN_KEYS}.leavePracticalsMessage`, { count: waiting })
+      : this.i18n.t(`${RUN_KEYS}.leaveMessage`);
   });
 
   /** Only a completed import with nothing pending may say the course is complete. */
@@ -404,10 +523,57 @@ export class CourseImportRunComponent implements OnInit {
     }
   }
 
-  /** Runs the import again from what Courses recorded, with the same import id. */
+  /**
+   * Runs the import again. A creation refused by Courses left no import behind, so the only safe
+   * restart is the one confirmed by a missing import; anything else resumes the same id, where the
+   * replay is idempotent and never creates a second course or abandons recorded steps.
+   */
   retry(): void {
     if (this.running() || !this.importId) return;
-    this.run(this.orchestrator.resume(this.importId));
+    const submission = this.submission();
+    if (!submission) {
+      this.run(this.orchestrator.resume(this.importId));
+      return;
+    }
+    const importId = this.importId;
+    this.api
+      .get(importId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // error-toast-exempt: resume uses quiet API calls and emits failures as state rendered by run().
+        next: () => this.run(this.orchestrator.resume(importId)),
+        error: (error: unknown) => {
+          if (errorStatus(error) === 404) {
+            this.start(submission);
+          } else {
+            this.run(this.orchestrator.resume(importId));
+          }
+        },
+      });
+  }
+
+  /**
+   * "Link GitHub": closes the report and goes to the screen where it is linked. The import stays
+   * open in Courses, so it is resumed from the course once GitHub is linked.
+   */
+  linkGit(): void {
+    const pause = this.gitPause();
+    this.gitPauseOpen.set(false);
+    this.close();
+    if (pause === 'course') {
+      void this.router.navigate(['/courses', this.cohortId(), 'settings'], {
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
+      });
+    } else if (pause === 'professor') {
+      void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
+    }
+  }
+
+  /** "Continue without the practicals": everything else is created; the practicals stay pending. */
+  continueWithoutPracticals(): void {
+    this.gitPauseOpen.set(false);
+    if (!this.importId) return;
+    this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
   }
 
   /** Closing while the import runs asks first; once it stopped, it closes right away. */
@@ -441,7 +607,7 @@ export class CourseImportRunComponent implements OnInit {
       subject: submission.subject,
       cohort: submission.cohort,
     });
-    this.run(this.orchestrator.start(request));
+    this.run(this.orchestrator.start(request, { publish: submission.publishChallenges ?? true }));
   }
 
   private resume(importId: string): void {
@@ -499,11 +665,27 @@ export class CourseImportRunComponent implements OnInit {
     };
   }
 
-  /** The screen that links GitHub for a practical waiting for it; none for any other element. */
+  /**
+   * The screen that fixes a pending element: the GitHub link for a practical waiting for it, or the
+   * editor of a practical the teacher has to complete or publish; none for any other element.
+   */
   private linkOf(element: CourseImportElementState): ElementView['link'] {
+    if (
+      (element.status === 'pending' || element.status === 'failed') &&
+      PRACTICAL_EDITOR_CODES.has(element.errorCode ?? '')
+    ) {
+      const challengeId = this.challengeIdOf(element.ref);
+      if (challengeId) {
+        return {
+          commands: ['/challenges', 'practical', 'edit', challengeId],
+          label: this.i18n.t(`${RUN_KEYS}.links.practicalEditor`),
+        };
+      }
+    }
     if (element.errorCode === COURSE_GIT_MISSING_CODE) {
       return {
         commands: ['/courses', this.cohortId(), 'settings'],
+        fragment: COURSE_SETTINGS_INTEGRATIONS_FRAGMENT,
         label: this.i18n.t(`${RUN_KEYS}.links.courseGit`),
       };
     }
@@ -515,6 +697,16 @@ export class CourseImportRunComponent implements OnInit {
       };
     }
     return undefined;
+  }
+
+  /**
+   * The Motor id of a challenge, from its `challenge` element: a pending publication or practical
+   * step has no resource of its own yet.
+   */
+  private challengeIdOf(ref: string): string | undefined {
+    return this.state().elements.find(
+      element => element.kind === 'challenge' && element.ref === ref,
+    )?.resourceId;
   }
 
   /** The text of a `COURSE_IMPORT_*` code; a code without a text gets the generic one. */

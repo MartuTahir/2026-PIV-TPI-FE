@@ -31,9 +31,6 @@ describe('TheoryChoiceEditorComponent', () => {
       ],
       modeHelp: 'Choose the scoring rule',
       partial: false,
-      penaltyLabel: 'Apply a penalty',
-      penaltyHelp: 'Subtracts what the question is worth',
-      penalty: false,
       usesWeights: false,
       multipleAnswers: false,
       positiveWeightsSum: 100,
@@ -87,14 +84,15 @@ describe('TheoryChoiceEditorComponent', () => {
     ).toContain(rule);
   });
 
-  it('keeps the penalty checkbox in the rule row, in every mode', () => {
+  it('offers no penalty checkbox: only the partial toggle, and only with several answers', () => {
     const checks = (): number =>
       (fixture.nativeElement as HTMLElement).querySelectorAll('.rule-row generic-checkbox').length;
 
-    expect(checks()).toBe(1);
+    expect(checks()).toBe(0);
 
     setInputs({ kind: 'MULTIPLE', mode: 'ALL_OR_NOTHING', multipleAnswers: true });
-    expect(checks()).toBe(2);
+    expect(checks()).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.penalty-note')).toBeNull();
   });
 
   it('adds options with a compact quiet button, not a dashed block', () => {
@@ -185,15 +183,40 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(component.options()).toEqual(['Java', 'Python', 'TypeScript']);
   });
 
-  it('converts a typed weight into a numeric output for the parent', () => {
+  it('converts a chosen weight into a numeric output for the parent', () => {
     setInputs({ mode: 'WEIGHTED', kind: 'WEIGHTED', usesWeights: true });
     const changed = vi.fn();
     component.weightChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.weight-input-wrapper generic-input'))[1]
+      .queryAll(By.css('.weight-input-wrapper generic-select'))[1]
       .triggerEventHandler('valueChange', '-12.5');
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 1, value: -12.5 });
     expect(component.weights()).toEqual([100, 0, 0]);
+  });
+
+  it('offers the weights of the options as a select, with the even shares and penalties', () => {
+    setInputs({
+      mode: 'WEIGHTED',
+      kind: 'WEIGHTED',
+      usesWeights: true,
+      options: ['A', 'B', 'C'],
+      optionIds: ['o1', 'o2', 'o3'],
+      weights: [33.33, 33.33, 33.34],
+    });
+    const selects = fixture.debugElement.queryAll(By.css('.weight-input-wrapper generic-select'));
+    expect(selects).toHaveLength(3);
+    const options = component.weightOptions(0);
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33 %' })]),
+    );
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '-25', label: '-25 %' })]),
+    );
+    expect(options.find(option => option.value === '0')?.label).toBe('Ninguno');
+    expect(component.weight(2)).toBe('33.34');
+    expect(component.weightOptions(2)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34 %' })]),
+    );
   });
 
   it('HU122: keeps every row the same width, with or without its remove action', () => {
@@ -216,19 +239,15 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(split).toHaveBeenCalledOnce();
   });
 
-  it('forwards partial scoring and penalty choices independently', () => {
+  it('forwards the partial scoring choice', () => {
     setInputs({ kind: 'MULTIPLE', mode: 'ALL_OR_NOTHING', multipleAnswers: true });
     const partial = vi.fn();
-    const penalty = vi.fn();
     component.partialChanged.subscribe(partial);
-    component.penaltyChanged.subscribe(penalty);
-    const checkboxes = fixture.debugElement.queryAll(By.css('generic-checkbox'));
-    checkboxes[0].triggerEventHandler('checkedChange', true);
-    checkboxes[1].triggerEventHandler('checkedChange', true);
+    fixture.debugElement
+      .query(By.css('generic-checkbox'))
+      .triggerEventHandler('checkedChange', true);
     expect(partial).toHaveBeenCalledExactlyOnceWith(true);
-    expect(penalty).toHaveBeenCalledExactlyOnceWith(true);
     expect(component.partial()).toBe(false);
-    expect(component.penalty()).toBe(false);
   });
 
   it('emits add and remove requests with the requested option index', () => {

@@ -28,13 +28,29 @@
   margin-top: auto;
 }
 
+/* The card takes the width of the drawer; its rows draw the borders. */
+.category-results > generic-card {
+  display: block;
+  min-width: 0;
+}
+
+.create {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The input takes the free width and the button sits to its right, in the same row. */
 .create-form,
 .rename-form {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.rename-form {
+  flex-wrap: wrap;
 }
 
 .create-form generic-input,
@@ -43,13 +59,28 @@
   min-width: 0;
 }
 
+/* Level with the field, under its label. */
 .create-form generic-button {
+  flex: 0 0 auto;
   margin-top: var(--space-5);
 }
 
+.create-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.section-heading {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .category-list {
-  display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -60,19 +91,22 @@
   outline-offset: 2px;
 }
 
+/* Name on the left, the count and the menu on the right; forms and notices take the whole row. */
 .category-row {
-  display: flex;
-  flex-wrap: wrap;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-md);
+}
+
+.category-row + .category-row {
+  border-top: 1px solid var(--tpi-border);
 }
 
 /* One line per row, so every row is as tall as the page measured; the full name on hover. */
 .category-name {
-  flex: 1 1 10rem;
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
@@ -80,26 +114,46 @@
   white-space: nowrap;
 }
 
-/* A subcategory hangs under its parent. */
+/* A subcategory hangs under its parent, tinted, with an L-shaped connector. */
 .category-row.is-sub {
-  margin-left: var(--space-5);
+  padding-left: calc(var(--space-3) + var(--space-5));
+  background: var(--tpi-surface-alt);
+}
+
+.category-row.is-sub .category-name {
+  font-weight: 400;
+}
+
+.category-row.is-sub::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 50%;
+  left: calc(var(--space-3) + var(--space-2));
+  width: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+  border-left: 1px solid var(--tpi-border);
 }
 
 .sub-limit {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
 
+.rename-form,
 .sub-form {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .category-count {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .row-actions {

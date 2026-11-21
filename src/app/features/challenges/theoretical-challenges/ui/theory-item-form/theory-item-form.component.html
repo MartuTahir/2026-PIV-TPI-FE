@@ -72,9 +72,6 @@
         [modeOptions]="mcModeOptions()"
         [modeHelp]="mcModeHelp()"
         [partial]="mcPartial()"
-        [penaltyLabel]="mcPenaltyLabel()"
-        [penaltyHelp]="mcPenaltyHelp()"
-        [penalty]="penalty()"
         [usesWeights]="mcUsesWeights()"
         [multipleAnswers]="mcMultipleAnswers()"
         [positiveWeightsSum]="mcPositiveWeightsSum()"
@@ -87,7 +84,6 @@
         [errors]="fieldErrors()"
         (kindChanged)="setMcKind($event)"
         (partialChanged)="setMcPartial($event)"
-        (penaltyChanged)="penalty.set($event)"
         (splitWeights)="splitMcWeightsEvenly()"
         (correctToggled)="toggleMcCorrectOption($event)"
         (optionChanged)="updateMcOption($event.index, $event.value)"
@@ -277,6 +273,7 @@
             class="numeric-value"
             [label]="'theoryForm.expectedNumeric' | t"
             type="number"
+            [stepper]="false"
             [placeholder]="'theoryForm.numericPlaceholder' | t"
             [value]="numExpectedValue()"
             (valueChange)="numExpectedValue.set($event)"
@@ -287,6 +284,7 @@
             class="numeric-tolerance"
             [label]="'theoryForm.toleranceShort' | t"
             type="number"
+            [stepper]="false"
             placeholder="0"
             [value]="numTolerance()"
             (valueChange)="numTolerance.set($event)"
@@ -468,17 +466,17 @@
           }
         </div>
         <!--
-          The criterion is what the AI corrector grades with, so it is shown only when the AI corrects
-          this question. Hidden, its values stay: turning the AI back on shows them again. A new
-          question starts from the default rubric.
+          What the AI looks at and the weighted criteria are for the AI corrector, so they show only
+          while the AI corrects this question (steps 2 and 3). Hidden, their values stay: turning the
+          AI back on shows them again. A new question starts from the default rubric. In a course
+          without AI they show whole only when the saved criteria need fixing before saving.
         -->
-        @if (aiCorrects()) {
-          <!-- Steps 2 and 3: what the AI looks at, then the weighted criteria. -->
+        @if (aiCorrects() || criteriaNeedRepair()) {
           <app-open-answer-criterion
             class="open-field step-ai"
-            [view]="stepIndex() === 2 ? 'criteria' : 'instruction'"
+            [view]="aiCorrects() ? (stepIndex() === 2 ? 'criteria' : 'instruction') : 'all'"
             [statement]="statement()"
-            [applyDefault]="item() === null"
+            [applyDefault]="aiCorrects() && item() === null && !defaultCriterionOffered()"
             [(text)]="openGradingInstructions"
             [(rubricRef)]="openRubricRef"
             (defaultApplied)="onDefaultCriterion()"
@@ -495,9 +493,35 @@
               [(generalInstructions)]="openGradingInstructions"
               [(rubricRef)]="openRubricRef"
               [(savedRubricRef)]="openSavedRubricRef"
+              [otherRows]="effectivePenalties()"
               [errors]="fieldErrors()"
             />
           </app-open-answer-criterion>
+        }
+        <!--
+          Step 4: the penalties take part of the rubric's points off when the answer breaks a rule.
+          With or without weighted criteria, but only while the AI corrects: without it they are not
+          sent. Like the other steps, it stays rendered while another one is in sight.
+        -->
+        @if (aiCorrects()) {
+          <div class="step-penalties">
+            <app-open-answer-criteria-library
+              kind="penalties"
+              [(criteria)]="openPenalties"
+              [(savedRubricRef)]="openSavedPenaltySetRef"
+              [otherRows]="effectiveCriteria()"
+              [errors]="fieldErrors()"
+            />
+            @if (
+              getFieldError('criterion.penalties') ||
+                getFieldError('criterion.saved_penalty_set_ref');
+              as penaltiesError
+            ) {
+              <generic-callout tone="danger" density="compact">
+                <p>{{ penaltiesError }}</p>
+              </generic-callout>
+            }
+          </div>
         }
       </fieldset>
     }

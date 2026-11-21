@@ -10,6 +10,7 @@ const course = (over: Partial<ProfessorCourseOverview>): ProfessorCourseOverview
   active: null,
   enrolled: null,
   pendingChallenges: null,
+  answersContentId: null,
   nextDueAt: null,
   appeals: null,
   requests: null,
@@ -33,6 +34,27 @@ describe('professorTasks', () => {
   it('links each task to its queue', () => {
     const [task] = professorTasks([course({ id: 'x', requests: 2 })]);
     expect(task.link).toEqual(['/courses', 'x', 'pending-requests']);
+  });
+
+  it('opens the answers task on the content to grade first', () => {
+    const [task] = professorTasks([
+      course({ id: 'x', pendingChallenges: 2, answersContentId: 'content-7' }),
+    ]);
+    expect(task.link).toEqual(['/courses', 'x', 'grades', 'corrections']);
+    expect(task.queryParams).toEqual({ content: 'content-7' });
+  });
+
+  it('keeps the plain link when the course has no content to open', () => {
+    const [task] = professorTasks([course({ id: 'x', pendingChallenges: 2 })]);
+    expect(task.link).toEqual(['/courses', 'x', 'grades', 'corrections']);
+    expect(task.queryParams).toBeNull();
+  });
+
+  it('adds no query to the appeals and requests tasks', () => {
+    const tasks = professorTasks([
+      course({ id: 'x', appeals: 1, requests: 1, answersContentId: 'content-7' }),
+    ]);
+    expect(tasks.map(task => task.queryParams)).toEqual([null, null]);
   });
 });
 

@@ -36,6 +36,8 @@ import {
   isInlineType,
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
 import { isSqlUnsupported } from '../../data-access/sql-attempt.models';
 import { writeHttpFailure } from '../../data-access/write-http-error';
@@ -50,7 +52,6 @@ import {
   goToReturnLink,
 } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
-import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
@@ -287,7 +288,7 @@ export class PracticalAttemptPageComponent {
    */
   readonly launchJourney = computed(
     () =>
-      (this.placeholder() || this.beganPending()) &&
+      (this.placeholder() || this.beganPending() || this.launchedHere()) &&
       !this.inlineMode() &&
       !this.view() &&
       !this.sqlUnsupported() &&
@@ -352,6 +353,16 @@ export class PracticalAttemptPageComponent {
     return value?.id === this.attemptId() ? value : undefined;
   });
 
+  private readonly wizardProgress = inject(LaunchWizardProgressService);
+  /**
+   * The attempt comes from the preparing screen, and its challenge is not known to be solved
+   * elsewhere: the wizard is shown at once, without waiting to read how the attempt is solved, so
+   * the student goes from the preparing screen to the attempt without a loading screen in between.
+   * The reads still run, and an attempt that turns out to be solved in the browser takes over.
+   */
+  readonly launchedHere = computed(() =>
+    this.wizardProgress.showsWizardAtOnce(this.handoff.launchedChallengeOf(this.attemptId())),
+  );
   /**
    * Challenge being opened, as the opening names it: the one the preparing screen follows, or
    * the `desafioId` of the route (the Engine id, which is also the id of the base challenge row).

@@ -16,6 +16,7 @@ import { GenericButton, GenericIcon, GenericInput, GenericItemIcon } from '@2026
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import { goalProgressPercentLabel } from '../../data-access/goal-student-display';
 import {
   clampContribution,
   contributionAmountError,
@@ -75,6 +76,7 @@ interface QuickChip {
             <generic-input
               class="amount tpi-num"
               type="number"
+              [stepper]="false"
               inputmode="numeric"
               align="center"
               [unit]="'marketplace.goals.student.contribute.unit' | t"
@@ -276,10 +278,9 @@ export class GoalContributionFormComponent {
     const amount = this.error() ? null : this.amount();
     const goal = this.goal();
     if (amount === null || goal.targetAmount <= 0) return '';
-    const percent = Math.min(
-      100,
-      Math.floor(((goal.confirmedAmount + amount) * 100) / goal.targetAmount),
-    );
+    const after = goal.confirmedAmount + amount;
+    const rawPercent = Math.min(100, Math.floor((after * 100) / goal.targetAmount));
+    const percent = goalProgressPercentLabel(after, goal.targetAmount, rawPercent);
     const available = this.available();
     return available == null
       ? this.i18n.t(`${CONTRIBUTE}.previewGoal`, { percent })

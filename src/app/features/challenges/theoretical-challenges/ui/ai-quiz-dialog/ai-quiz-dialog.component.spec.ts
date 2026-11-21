@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer, GenericModal } from '@2026-p4-fe/ui';
@@ -94,6 +94,57 @@ describe('AiQuizDialogComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   };
+
+  it('starts with the documents the recovery section suggested', () => {
+    fixture.componentRef.setInput('suggestedDocumentIds', ['doc-2', 'not-in-the-course']);
+    openDialog();
+
+    expect(requestForm().value().documents).toEqual([
+      { documentId: 'doc-2', pageFrom: null, pageTo: null },
+    ]);
+  });
+  it('starts the automatic recovery with a random section-scoped preset, without a form', () => {
+    fixture.componentRef.setInput('suggestedDocumentIds', ['doc-2']);
+    fixture.componentRef.setInput('suggestedDocumentNames', []);
+    fixture.componentRef.setInput('autoGenerate', true);
+    openDialog();
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    const payload = generate.mock.calls[0][1];
+    expect(payload.documents).toEqual([{ documentId: 'doc-2' }]);
+    expect(payload.totalQuestions).toBeLessThanOrEqual(3);
+    expect(payload.totalQuestions).toBeGreaterThan(0);
+    expect(payload.typePercent.openAnswer).toBe(0);
+    expect(payload.typePercent.matching).toBeUndefined();
+    expect(fixture.debugElement.query(By.directive(GenerationRequestFormComponent))).toBeNull();
+  });
+
+  it('does not start the automatic recovery when the section has no readable material', () => {
+    fixture.componentRef.setInput('suggestedDocumentIds', ['not-in-the-course']);
+    fixture.componentRef.setInput('autoGenerate', true);
+    openDialog();
+
+    expect(generate).not.toHaveBeenCalled();
+    expect(text()).toContain('Esta sección no tiene material que la IA pueda leer');
+  });
+
+  it('retries with fewer questions when the material of the section runs short', () => {
+    const firstFlow = new Subject<AiQuizDraft>();
+    const secondFlow = new Subject<AiQuizDraft>();
+    generate.mockReturnValueOnce(firstFlow).mockReturnValueOnce(secondFlow);
+    fixture.componentRef.setInput('suggestedDocumentIds', ['doc-1']);
+    fixture.componentRef.setInput('autoGenerate', true);
+    openDialog();
+    const firstTotal = generate.mock.calls[0][1].totalQuestions;
+
+    firstFlow.error(new AiQuizError('generation', 'req-1', 'INSUFFICIENT_MATERIAL'));
+    fixture.detectChanges();
+
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(generate.mock.calls[1][1].totalQuestions).toBeLessThan(firstTotal);
+    expect(generate.mock.calls[1][1].documents).toEqual([{ documentId: 'doc-1' }]);
+  });
+
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const requestForm = (): GenerationRequestFormComponent =>
     fixture.debugElement.query(By.directive(GenerationRequestFormComponent))
@@ -127,31 +178,6 @@ describe('AiQuizDialogComponent', () => {
     expect(drawer.size()).toBe('xl');
     expect(drawer.title()).toBe('Crear cuestionario con IA');
     expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
-  });
-
-  it('links the requests of the course in the generator, in another tab so the quiz is kept', () => {
-    openDialog();
-
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'a.history-link',
-    );
-
-    expect(link?.getAttribute('href')).toBe(
-      '/challenges/theoretical/generator?course=c-1&tab=history',
-    );
-    expect(link?.getAttribute('target')).toBe('_blank');
-    expect(link?.getAttribute('rel')).toBe('noopener');
-    expect(link?.textContent).toContain('Ver tus pedidos en el generador');
-    // The new tab is said in words too, not only by the icon or the behavior.
-    expect(link?.textContent).toContain('(se abre en otra pestaña)');
-  });
-
-  it('hides the link while the quiz is being generated', () => {
-    openDialog();
-    fillForm();
-    submit();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('a.history-link')).toBeNull();
   });
 
   it('reads the material of the course only while it is open', () => {
@@ -359,5 +385,49 @@ describe('AiQuizDialogComponent', () => {
     flow = new Subject<AiQuizDraft>();
     submit();
     expect(generate.mock.calls[1][2]).not.toBe(firstKey);
+  });
+
+  it('retries a retryable failure with the configured backoff and emits the draft', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.componentRef.setInput('retryDelaysMs', [1000]);
+      generate
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValueOnce(of(DRAFT));
+      const exhausted = vi.fn();
+      fixture.componentInstance.retryExhausted.subscribe(exhausted);
+      openDialog();
+      fillForm();
+      submit();
+
+      expect(generate).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1000);
+
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generated).toHaveBeenCalledWith(DRAFT);
+      expect(exhausted).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports exhaustion after the configured retries', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.componentRef.setInput('retryDelaysMs', [1000]);
+      generate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const exhausted = vi.fn();
+      fixture.componentInstance.retryExhausted.subscribe(exhausted);
+      openDialog();
+      fillForm();
+      submit();
+
+      vi.advanceTimersByTime(1000);
+
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(exhausted).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

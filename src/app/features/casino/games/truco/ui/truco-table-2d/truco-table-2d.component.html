@@ -1,0 +1,135 @@
+<div class="table-2d-shell">
+  @if (showFallbackNotice()) {
+    <generic-callout tone="info" density="compact" [live]="false">
+      {{ 'casino.3d.fallbackNotice' | t }}
+    </generic-callout>
+  }
+
+  <div class="felt-arena" [attr.aria-label]="'casino.truco.tableRegion' | t">
+    <div class="opponents-arc">
+      @for (seat of otherSeats(); track seat.seatNo) {
+        <div
+          class="seat-pod"
+          [class.is-occupied]="seat.occupied"
+          [class.is-active]="currentSeat() === seat.seatNo"
+          [class.is-teammate]="seat.isTeammate"
+        >
+          @if (pendingCall(); as call) {
+            @if (call.seatNo === seat.seatNo) {
+              <div class="call-bubble" role="status">{{ callText(call) }}</div>
+            }
+          }
+
+          <div class="seat-meta">
+            <span class="seat-name">{{ seatDisplayName(seat) }}</span>
+            <generic-badge size="sm" [tone]="seat.team === 0 ? 'primary' : 'gold'">
+              {{ 'casino.truco.teamNumber' | t: { team: seat.team + 1 } }}
+            </generic-badge>
+            @if (manoSeat() === seat.seatNo) {
+              <generic-badge size="sm" tone="gold">
+                {{ 'casino.truco.manoBadge' | t }}
+              </generic-badge>
+            }
+            @if (currentSeat() === seat.seatNo) {
+              <generic-badge size="sm" tone="success">
+                {{ 'casino.truco.turnBadge' | t }}
+              </generic-badge>
+            }
+          </div>
+
+          @if (!isWaiting()) {
+            <div class="face-down-fan" aria-hidden="true">
+              @for (idx of remainingCardIndices(seat.seatNo); track idx) {
+                <span class="mini-card-back"></span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="center-tricks">
+      @if (isWaiting()) {
+        <p class="waiting-center-note">{{ 'casino.truco.waiting.tableNote' | t }}</p>
+      } @else if (tricks().length === 0) {
+        <p class="waiting-center-note">{{ 'casino.truco.tableEmpty' | t }}</p>
+      } @else {
+        @for (trick of tricks(); track trick.trick) {
+          <div
+            class="trick-row"
+            [attr.aria-label]="'casino.truco.trickRow' | t: { trick: trick.trick }"
+          >
+            <span class="trick-index">
+              {{ 'casino.truco.trickShort' | t: { trick: trick.trick } }}
+            </span>
+            <div class="trick-cards">
+              @for (item of trick.cards; track item.seatNo + '-' + item.card) {
+                @let info = cardDisplay(item.card);
+                <div
+                  class="played-card"
+                  [class.is-winner]="item.isWinner"
+                  [attr.data-suit]="info.suit"
+                >
+                  <span class="card-rank tpi-num">{{ info.number }}</span>
+                  <span class="card-suit" aria-hidden="true">{{ suitSymbol(info.suit) }}</span>
+                  <span class="card-owner">{{ seatShortName(item.seatNo) }}</span>
+                </div>
+              }
+            </div>
+            @if (trick.complete && trick.isParda) {
+              <generic-badge size="sm" tone="neutral">{{ 'casino.truco.parda' | t }}</generic-badge>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    @if (mySeatInfo(); as me) {
+      <div class="my-seat-zone" [class.is-active]="currentSeat() === me.seatNo">
+        @if (pendingCall(); as call) {
+          @if (call.seatNo === me.seatNo) {
+            <div class="call-bubble" role="status">{{ callText(call) }}</div>
+          }
+        }
+
+        <div class="seat-meta">
+          <span class="seat-name">{{ seatDisplayName(me) }}</span>
+          <generic-badge size="sm" [tone]="me.team === 0 ? 'primary' : 'gold'">
+            {{ 'casino.truco.teamNumber' | t: { team: me.team + 1 } }}
+          </generic-badge>
+          @if (manoSeat() === me.seatNo) {
+            <generic-badge size="sm" tone="gold">{{ 'casino.truco.manoBadge' | t }}</generic-badge>
+          }
+          @if (currentSeat() === me.seatNo) {
+            <generic-badge size="sm" tone="success">
+              {{ 'casino.truco.yourTurnBadge' | t }}
+            </generic-badge>
+          }
+        </div>
+
+        @if (!isWaiting() && myCardViews().length > 0) {
+          <div class="my-hand-fan">
+            @for (card of myCardViews(); track card.code) {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                class="spanish-card-btn"
+                [attr.data-suit]="card.suit"
+                [disabled]="!canPlayCard() || busy()"
+                [attr.aria-label]="
+                  'casino.truco.playCardAria' | t: { card: card.accessibleName, key: card.shortcut }
+                "
+                (click)="play(card.code)"
+              >
+                <span class="card-corner tpi-num">{{ card.number }}</span>
+                <span class="card-emblem" aria-hidden="true">{{ suitSymbol(card.suit) }}</span>
+                <span class="card-suit-name">{{ card.suitName }}</span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

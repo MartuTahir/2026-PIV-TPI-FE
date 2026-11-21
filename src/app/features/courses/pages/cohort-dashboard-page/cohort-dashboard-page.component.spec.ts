@@ -415,7 +415,7 @@ describe('CohortDashboardPageComponent', () => {
     const labels = Array.from(
       el().querySelectorAll('.tab-header-title-row app-help-hint button'),
     ).map(button => button.getAttribute('aria-label'));
-    expect(labels).toEqual(['Ayuda: Resumen de la cohorte']);
+    expect(labels).toEqual(['Ayuda: Resumen del curso']);
     expect(el().querySelector('h2 app-help-hint')).toBeNull();
   });
 
@@ -649,7 +649,7 @@ describe('CohortDashboardPageComponent', () => {
     // THEN
     const block = el().querySelector('app-cohort-community-summary');
     expect(block?.querySelector('app-error-state')).toBeNull();
-    expect(block?.textContent).toContain('La comunidad de esta cohorte todavía no está activa');
+    expect(block?.textContent).toContain('La comunidad de este curso todavía no está activa');
     expect(el().querySelectorAll('app-error-state').length).toBe(0);
     expect(text()).toContain('820,5');
   });
@@ -921,9 +921,9 @@ describe('CohortDashboardPageComponent', () => {
     const options = Array.from(
       el().querySelectorAll<HTMLOptionElement>('app-cohort-dashboard-filters select option'),
     ).map(option => option.textContent?.trim());
-    expect(options).toEqual(['Toda la cohorte', 'Ada Lovelace', 'Alan Turing']);
+    expect(options).toEqual(['Todo el curso', 'Ada Lovelace', 'Alan Turing']);
     expect(text()).toContain(
-      'Matrícula, asistencia de la cohorte y avance son de toda la cohorte. ' +
+      'Matrícula, asistencia del curso y avance son de todo el curso. ' +
         'Cada bloque aclara qué cifras son del período y cuáles son del momento.',
     );
     expect(text()).not.toContain('no dependen del período elegido');
@@ -964,7 +964,7 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('Presente en 1 de 2 clases');
     expect(text()).toContain('XP generada por semana: Ada Lovelace');
     expect(text()).toContain(
-      'Matrícula, asistencia de la cohorte y avance siguen siendo de toda la cohorte, no de Ada Lovelace.',
+      'Matrícula, asistencia del curso y avance siguen siendo de todo el curso, no de Ada Lovelace.',
     );
     expect(text()).toContain('Inscripciones validadas');
     const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
@@ -1093,7 +1093,7 @@ describe('CohortDashboardPageComponent', () => {
     expect(extras?.queryParams).toEqual({ student: null });
     expect(extras?.queryParamsHandling).toBe('merge');
     expect(extras?.replaceUrl).toBe(true);
-    expect(text()).toContain('El alumno del enlace no está en esta cohorte');
+    expect(text()).toContain('El alumno del enlace no está en este curso');
   });
 
   it('page_rosterFailsWithAStudentInTheLink_keepsTheLinkAsItIs', async () => {
@@ -1111,7 +1111,7 @@ describe('CohortDashboardPageComponent', () => {
 
     // THEN: a roster that could not answer cannot say the student is not there
     expect(navigate).not.toHaveBeenCalled();
-    expect(text()).not.toContain('El alumno del enlace no está en esta cohorte');
+    expect(text()).not.toContain('El alumno del enlace no está en este curso');
     expect(text()).toContain('No pudimos cargar los alumnos');
   });
 

@@ -23,6 +23,7 @@ export type CourseImportKey =
   | 'visibility'
   | 'gitOrganization'
   | 'aiEnabled'
+  | 'biomes'
   | 'professors'
   | 'units'
   | 'sections'
@@ -45,6 +46,7 @@ export type CourseImportKey =
   | 'frontend'
   | 'persistence'
   | 'practicalType'
+  | 'livesPolicy'
   | 'questions'
   | 'options'
   | 'text'
@@ -79,6 +81,7 @@ export const COURSE_IMPORT_KEY_ALIASES: Readonly<Record<CourseImportKey, readonl
   visibility: ['visibilidad', 'visibilidade'],
   gitOrganization: ['organizacionGit', 'organizacaoGit'],
   aiEnabled: ['iaHabilitada'],
+  biomes: ['biomas'],
   professors: ['profesores', 'professores'],
   units: ['unidades'],
   sections: ['secciones', 'secoes'],
@@ -101,6 +104,7 @@ export const COURSE_IMPORT_KEY_ALIASES: Readonly<Record<CourseImportKey, readonl
   frontend: [],
   persistence: ['persistencia'],
   practicalType: ['tipoPractico', 'tipoPratico'],
+  livesPolicy: ['politicaVidas', 'politicaDasVidas'],
   questions: ['preguntas', 'perguntas'],
   options: ['opciones', 'opcoes'],
   text: ['texto'],
@@ -149,7 +153,9 @@ export type CourseImportEnumName =
   | 'practicalType'
   | 'language'
   | 'frontend'
-  | 'persistence';
+  | 'persistence'
+  | 'biome'
+  | 'livesPolicy';
 
 /**
  * Canonical enum value -> accepted aliases, stored upper case without accents. The keys are the
@@ -196,8 +202,27 @@ const ENUM_ALIASES: Readonly<
     SQL: [],
     CSHARP: ['C#'],
   },
-  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [], STATIC: [] },
+  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [] },
   persistence: { NONE: [], H2: [] },
+  // Lives policy of a roadmap node (`LivesPolicy` of tpi-roadmap).
+  livesPolicy: {
+    STANDARD: ['ESTANDAR', 'NORMAL', 'COMUN', 'PADRAO'],
+    RECOVERY: ['RECUPERACION', 'RECUPERACAO', 'RECUPERACION DE VIDA', 'RECUPERACAO DE VIDA'],
+    LLM: ['SIN CONSUMO', 'SEM CONSUMO', 'SIN_CONSUMO', 'SEM_CONSUMO'],
+  },
+  // "Nodos" is not a biome of the backend: it stays out, so it is reported as INVALID_ENUM.
+  biome: {
+    MEADOW: ['BOSQUE', 'PRADERA', 'PRADARIA'],
+    DESERT: ['DESIERTO', 'DESERTO'],
+    SNOW: ['NIEVE', 'NEVE'],
+    LAVA: [],
+    SPACE: ['ESPACIO', 'ESPACO'],
+    JAPAN: ['JAPON', 'JAPAO'],
+    ZOMBIE: ['ZOMBI', 'ZUMBI'],
+    CYBERPUNK: [],
+    CEMETERY: ['CEMENTERIO', 'CEMITERIO'],
+    PIRATE_ISLAND: ['ISLA PIRATA', 'ISLA_PIRATA', 'ILHA PIRATA', 'ILHA_PIRATA'],
+  },
 };
 
 /** Stacks the backend provisions for a practical challenge (lower case ids). */
@@ -237,6 +262,8 @@ export const COURSE_IMPORT_ENUM_VALUES: Readonly<Record<CourseImportEnumName, re
     language: Object.keys(ENUM_ALIASES.language),
     frontend: Object.keys(ENUM_ALIASES.frontend),
     persistence: Object.keys(ENUM_ALIASES.persistence),
+    biome: Object.keys(ENUM_ALIASES.biome),
+    livesPolicy: Object.keys(ENUM_ALIASES.livesPolicy),
   };
 
 /**
@@ -244,7 +271,7 @@ export const COURSE_IMPORT_ENUM_VALUES: Readonly<Record<CourseImportEnumName, re
  * come back upper-cased and unchanged, so the validator can report them.
  */
 export function canonicalEnumValue(name: CourseImportEnumName, raw: string): string {
-  const value = raw.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
+  const value = raw.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
   const table = ENUM_ALIASES[name];
   for (const canonical of Object.keys(table)) {
     if (canonical === value || table[canonical].includes(value)) return canonical;

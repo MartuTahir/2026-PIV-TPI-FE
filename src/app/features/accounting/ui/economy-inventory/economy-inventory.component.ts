@@ -25,8 +25,11 @@ import type {
   HorizontalConnectionPos,
 } from '@angular/cdk/overlay';
 
+import { RouterLink } from '@angular/router';
+
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -89,9 +92,10 @@ import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
-import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PickTileDirective } from './pick-tile.directive';
@@ -110,9 +114,6 @@ const MIN_POOL_ROWS = 2;
 
 /** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
 const TILE_HEIGHT = 65;
-
-/** The page size is fixed, so the pager offers no size select. */
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
 const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'];
@@ -151,10 +152,12 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropList,
     CdkDropListGroup,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
     GenericSectionCard,
+    RouterLink,
     AccountingItemSlotComponent,
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
@@ -175,11 +178,20 @@ export class EconomyInventoryComponent {
   readonly saving = input(false);
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
+  /**
+   * Row of the challenge the student came from to equip items (`?row=`): with no slot chosen, an
+   * item goes first to a row that serves that challenge (Todos los desafíos, then that row), so a
+   * general item equipped before a theoretical challenge does not land in Prácticos, where that
+   * challenge does not take it (issue #2436).
+   */
+  readonly preferredRow = input<BagRow | null>(null);
 
   /** Item movements of the ledger beside the list; the map menu does not show it. */
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
+  /** Internal path of the challenge the student came from, kept by "Ver más" of the ledger. */
+  readonly returnTo = input<string | null>(null);
 
   /** Emitted with every instance that must stay EQUIPPED, and its row, after a change of the backpack. */
   readonly selectionChange = output<BackendEquipSelectionItem[]>();
@@ -319,7 +331,18 @@ export class EconomyInventoryComponent {
 
   /** Tiles per page: as many as fit the list, measured as it resizes. */
   protected readonly pageSize = signal(POOL_PAGE_SIZE);
-  protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Size the reader picked in the pager; it replaces the measured one until the list is left. */
+  private readonly pickedPageSize = signal<number | null>(null);
+
+  /** Tiles shown per page: the picked size, or the measured one. */
+  protected readonly activePageSize = computed(() => this.pickedPageSize() ?? this.pageSize());
+
+  /** The pager stays while there are more tiles than the smallest page it can offer. */
+  protected readonly showPager = computed(
+    () => this.shown().length > Math.min(this.activePageSize(), this.pageSizeOptions[0]),
+  );
 
   /**
    * The backpack of the course, kept while its look stays the same: every save refreshes the
@@ -422,6 +445,7 @@ export class EconomyInventoryComponent {
   protected readonly suitcaseStatus = computed(() => {
     const notice = this.notice();
     if (notice) return notice;
+    if (this.nothingToEquip()) return this.i18n.t('accounting.inventory.nothingToEquip');
     const target = this.targetInfo();
     if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
     return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
@@ -430,6 +454,11 @@ export class EconomyInventoryComponent {
   /** Items with units outside the backpack, the ones the list can show. */
   private readonly available = computed(() =>
     [...this.stock().values()].filter(entry => entry.free.length > 0),
+  );
+
+  /** No item to equip nor equipped: the slots are only a glance and the list leads to the store. */
+  protected readonly nothingToEquip = computed(
+    () => this.available().length === 0 && this.placedCount() === 0,
   );
 
   /** Available items left by the filters, in the order the student picked. */
@@ -503,12 +532,12 @@ export class EconomyInventoryComponent {
 
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
+    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.activePageSize()) - 1);
     return Math.min(this.requestedPage(), lastPage);
   });
 
   protected readonly pageEntries = computed(() => {
-    const size = this.pageSize();
+    const size = this.activePageSize();
     const start = this.page() * size;
     return this.shown().slice(start, start + size);
   });
@@ -792,6 +821,12 @@ export class EconomyInventoryComponent {
     this.sort.set(sort);
   }
 
+  /** Another size: the first page again, as the page count changes. */
+  protected setPageSize(size: number): void {
+    this.pickedPageSize.set(size);
+    this.requestedPage.set(0);
+  }
+
   /** Another page: the list takes the focus, so a keyboard or screen reader starts on it. */
   protected changePage(page: number): void {
     this.closePopup();
@@ -863,10 +898,10 @@ export class EconomyInventoryComponent {
   }
 
   /** Where an item goes now: the chosen slot (or the next free one of its row) when there is one,
-   * else the first free slot it fits; `null` when it does not fit. */
+   * else the first free slot it fits, in the preferred row first; `null` when it does not fit. */
   private slotFor(item: ItemFit): BagSlot | null {
     const target = this.targetInfo();
-    if (!target) return firstFreeSlot(this.layout(), item);
+    if (!target) return firstFreeSlot(this.layout(), item, this.preferredRow());
     return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
   }
 

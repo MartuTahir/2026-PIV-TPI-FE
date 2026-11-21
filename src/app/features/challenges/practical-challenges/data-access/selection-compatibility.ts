@@ -9,7 +9,8 @@ import { ExecutionFunction, TechnologyOption, WebStackOption } from './technolog
 export type TechnologyBlockCode = 'STANDS_ALONE' | 'STACK_WITHOUT_DATABASE';
 
 /** Why a web stack cannot be added to the current pick, or null when it can. */
-export type StackBlockCode = 'TECHNOLOGY_REQUIRED' | 'PERSISTENCE_CONFLICT';
+export type StackBlockCode =
+  'TECHNOLOGY_REQUIRED' | 'PERSISTENCE_CONFLICT' | 'CHALLENGE_TYPE_UNSUPPORTED';
 
 /** What the rules read: the catalog, the pick and the stack already chosen. */
 export interface CompatibilityInput {
@@ -23,6 +24,8 @@ export interface CompatibilityInput {
    * is read instead of assumed.
    */
   readonly standaloneFrontends: ReadonlySet<string>;
+  /** Challenge type the screen is authoring, null when it is not chosen yet. */
+  readonly challengeType?: string | null;
 }
 
 /** Catalog language of the technology that never joins another one (C#). */
@@ -30,6 +33,52 @@ export const STANDALONE_LANGUAGE = 'CSHARP';
 
 /** Persistence a stack declares when it carries the in-process H2 the catalog offers. */
 const H2_STACK_PERSISTENCE = 'jpa_h2';
+
+/** Persistence a stack declares when it carries the in-process SQLite of ASP.NET Core. */
+const SQLITE_STACK_PERSISTENCE = 'efcore_sqlite';
+
+/** Database a stack ships inside itself, so the screen can pin the row that stands for it. */
+export type StackDatabase = 'h2' | 'sqlite';
+
+/** Challenge type whose authoring contract does not accept the in-memory Spring stack. */
+const REFACTORING_TYPE = 'REFACTORING';
+
+/** Challenge types that cannot author a C# web stack (ASP.NET Core takes no console-scope challenge). */
+const CSHARP_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(['BUG_FIXING', 'REFACTORING']);
+
+/** Technology id of the C# stacks (`aspnet-core`, `aspnet-core-efcore-sqlite`). */
+const CSHARP_STACK_TECHNOLOGY = 'csharp';
+
+/** Normalized wire code of a stack persistence, independent of dash/underscore spelling. */
+const persistenceCode = (value: string | null | undefined): string =>
+  (value ?? '').trim().toLowerCase().replaceAll('-', '_');
+
+/**
+ * Whether the challenge type cannot author the stack, whatever the current pick says. The backend
+ * publishes the types each stack refuses; when it does not (an older backend) the fixed rules stand
+ * in: the in-memory Spring stack is refused by refactoring and the C# stacks by bug fixing and
+ * refactoring.
+ * @param stack the stack being offered
+ * @param challengeType the challenge type being authored
+ * @returns true for a stack the type must refuse
+ */
+export function stackUnsupportedForType(
+  stack: WebStackOption,
+  challengeType: string | null | undefined,
+): boolean {
+  const type = (challengeType ?? '').trim().toUpperCase();
+  if (!type) return false;
+  if (stack.unsupportedChallengeTypes != null) {
+    return stack.unsupportedChallengeTypes.some(refused => refused.trim().toUpperCase() === type);
+  }
+  if (type === REFACTORING_TYPE && persistenceCode(stack.persistence) === H2_STACK_PERSISTENCE) {
+    return true;
+  }
+  return (
+    stack.technologyId.trim().toLowerCase() === CSHARP_STACK_TECHNOLOGY &&
+    CSHARP_UNSUPPORTED_TYPES.has(type)
+  );
+}
 
 /**
  * Frontend kind a catalog entry offers, as the deployment names it: the framework it runs or, for a
@@ -60,6 +109,20 @@ export function persistenceOption(
  */
 function standaloneOption(options: readonly TechnologyOption[]): TechnologyOption | undefined {
   return options.find(option => option.language === STANDALONE_LANGUAGE);
+}
+
+/**
+ * The database a stack carries inside itself, as the platform publishes it. The row that stands for
+ * that database stays ticked while the stack is chosen: the stack is what brings it.
+ * @param stack the stack the author chose, or null when none was
+ * @returns `h2` or `sqlite`, null when the stack carries no database of its own
+ */
+export function stackCarriedDatabase(
+  stack: WebStackOption | null | undefined,
+): StackDatabase | null {
+  const code = persistenceCode(stack?.persistence);
+  if (code === H2_STACK_PERSISTENCE) return 'h2';
+  return code === SQLITE_STACK_PERSISTENCE ? 'sqlite' : null;
 }
 
 /**
@@ -107,6 +170,7 @@ export function stackBlockCode(
   stack: WebStackOption,
   input: CompatibilityInput,
 ): StackBlockCode | null {
+  if (stackUnsupportedForType(stack, input.challengeType)) return 'CHALLENGE_TYPE_UNSUPPORTED';
   if (input.chosenStack?.id === stack.id) return null;
   if (input.selection.length === 0) return null;
   if (!input.selection.includes(stack.technologyId)) return 'TECHNOLOGY_REQUIRED';

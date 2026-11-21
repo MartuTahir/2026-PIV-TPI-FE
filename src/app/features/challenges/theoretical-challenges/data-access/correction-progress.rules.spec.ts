@@ -87,6 +87,21 @@ describe('correctionProgress', () => {
     }
   });
 
+  it('stays ready while a new AI analysis runs: the answer already has its suggestion', () => {
+    const reanalyzing = answer({
+      status: 'SUGGESTED',
+      reanalysis: {
+        status: 'REQUESTED',
+        count: 1,
+        max: 3,
+        available: false,
+        unavailableReason: 'IN_PROGRESS',
+      },
+    });
+
+    expect(correctionProgress({ status: 'PENDING_MANUAL' }, [reanalyzing])).toBe('ready');
+  });
+
   it('is in progress while a delivered attempt has no answers in the queue yet', () => {
     expect(correctionProgress({ status: 'SUBMITTED' }, [])).toBe('inProgress');
     expect(correctionProgress({ status: 'EVALUATING' }, [])).toBe('inProgress');

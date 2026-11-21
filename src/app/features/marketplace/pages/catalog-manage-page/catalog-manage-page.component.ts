@@ -10,21 +10,22 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericInput,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
   GenericFilterChipOption,
-  GenericSelect,
-  GenericSelectOption,
+  GenericFilterChips,
   GenericSkeleton,
   GenericViewToggle,
   ViewMode,
@@ -32,6 +33,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -41,6 +43,7 @@ import {
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import {
   CatalogManageService,
   ManageCatalogSort,
@@ -48,8 +51,15 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
+import { MAX_AI_CREDITS_PACKAGES, aiCreditsPackagesOf } from '../../data-access/ai-credits-reserve';
+import {
+  AiCreditsPackagesNeeded,
+  AiCreditsPublishError,
+  AiCreditsPublishService,
+  aiCreditsReserveMessage,
+} from '../../data-access/ai-credits-publish.service';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
@@ -57,16 +67,31 @@ import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
+import {
+  MarketOverviewComponent,
+  MarketOverviewGoal,
+} from '../../ui/market-overview/market-overview.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 10;
-/** The offers grid: 18rem tracks; the columns that fit set the page size (5 until measured). */
-const OFFERS_GRID: MarketGridTrack = { minTrackRem: 18, gap: '--space-3', columns: 5 };
+const WEEK_DAYS = 7;
+
+/** `yyyy-MM-dd` of a date, in local time: the day the professor sees on the calendar. */
+function dayOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** The last seven days up to today, as the days the sales summary is asked for. */
+function lastWeek(today: Date): { from: string; to: string } {
+  const from = new Date(today);
+  from.setDate(from.getDate() - WEEK_DAYS);
+  return { from: dayOf(from), to: dayOf(today) };
+}
 const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
@@ -116,6 +141,16 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
  */
+type PublishKind = 'item' | 'chest' | 'auction' | 'goal';
+
+/** The things the store publishes, in the order of the panel's chips, with the route of each form. */
+const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[] }[] = [
+  { id: 'item', labelKey: 'marketplace.manage.startItem', path: ['publish'] },
+  { id: 'chest', labelKey: 'marketplace.manage.startChest', path: ['publish', 'chest'] },
+  { id: 'auction', labelKey: 'marketplace.manage.startAuction', path: ['publish', 'auction'] },
+  { id: 'goal', labelKey: 'marketplace.manage.startGoal', path: ['publish', 'goal'] },
+];
+
 @Component({
   selector: 'app-catalog-manage-page',
   standalone: true,
@@ -126,15 +161,19 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
     GenericButtonStyle,
     GenericConfirmModal,
     GenericCallout,
+    GenericDrawer,
+    GenericFilterChips,
+    OverlayFocusDirective,
     GenericEmptyState,
     GenericIcon,
+    GenericInput,
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericViewToggle,
     RouterLink,
+    RouterOutlet,
     TPipe,
     CatalogOfferComponent,
     CourseClosedNoticeComponent,
@@ -142,6 +181,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
     ManageMarketNavComponent,
+    MarketOverviewComponent,
   ],
   template: `
     @if (forbidden()) {
@@ -168,6 +208,16 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
+        }
+
+        @if (!errorMessage()) {
+          <app-market-overview
+            [published]="publishedTotal()"
+            [paused]="pausedTotal()"
+            [purchases]="weeklyOrders()"
+            [purchaseCoins]="weeklyCoins()"
+            [goal]="overviewGoal()"
+          />
         }
 
         @if (loadingFirstTime()) {
@@ -197,9 +247,22 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
           >
             <generic-item-icon icon kind="chest" [size]="56" />
             @if (!readOnly()) {
-              <a action genericButton variant="primary" size="sm" [routerLink]="publishLink()">
-                {{ 'marketplace.manage.publishFirst' | t }}
-              </a>
+              <div action class="start">
+                <a genericButton variant="primary" size="sm" [routerLink]="publishLink()">
+                  <generic-icon name="plus" [size]="18" />
+                  {{ 'marketplace.manage.publishFirst' | t }}
+                </a>
+                <p class="start-label">{{ 'marketplace.manage.emptyStartWith' | t }}</p>
+                <ul class="start-types">
+                  @for (type of startTypes(); track type.id) {
+                    <li>
+                      <a genericButton variant="secondary" size="sm" [routerLink]="type.link">
+                        {{ type.label }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              </div>
             }
           </generic-empty-state>
         } @else {
@@ -230,17 +293,16 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                 [value]="statusFilter()"
                 (valueChange)="statusFilter.set($event)"
               />
-            </ng-container>
-
-            <ng-container toolbar>
-              <p class="count" role="status">{{ resultsStatus() }}</p>
-              <generic-select
-                class="sort"
-                [ariaLabel]="'marketplace.professor.store.sortLabel' | t"
+              <app-manage-market-filter
+                [label]="'marketplace.professor.store.sortGroupLabel' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
               />
+            </ng-container>
+
+            <ng-container toolbar>
+              <p class="count" role="status">{{ resultsStatus() }}</p>
               <generic-view-toggle
                 class="view-toggle"
                 size="control"
@@ -259,6 +321,35 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                 </a>
               }
             </ng-container>
+
+            @if (finishPrompt(); as prompt) {
+              <generic-callout
+                class="finish-prompt"
+                tone="info"
+                [title]="'marketplace.manage.aiCreditsPublish.finishTitle' | t"
+              >
+                <p>
+                  {{ 'marketplace.manage.aiCreditsPublish.finishHint' | t: { name: prompt.name } }}
+                </p>
+                <generic-input
+                  [label]="'marketplace.offerForm.packagesLabel' | t"
+                  type="text"
+                  inputmode="numeric"
+                  [required]="true"
+                  [value]="finishPackages()"
+                  (valueChange)="finishPackages.set($event)"
+                  [error]="finishPackagesError()"
+                />
+                <div class="finish-actions">
+                  <generic-button variant="primary" size="sm" (click)="confirmFinishPackages()">
+                    {{ 'marketplace.manage.aiCreditsPublish.finishConfirm' | t }}
+                  </generic-button>
+                  <generic-button variant="ghost" size="sm" (click)="finishPrompt.set(null)">
+                    {{ 'marketplace.manage.cancel' | t }}
+                  </generic-button>
+                </div>
+              </generic-callout>
+            }
 
             @if (offers().length === 0) {
               <generic-empty-state
@@ -279,6 +370,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                     [readOnly]="readOnly()"
                     [busy]="toggling().has(offer.id)"
                     (toggleActive)="toggleOffer($event)"
+                    (finishPublish)="finishPublish($event)"
                     (edit)="editOffer($event)"
                   />
                 }
@@ -293,6 +385,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [total]="total()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -322,6 +415,31 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
         />
       }
     }
+
+    <!-- Publishing and editing an offer open over the catalog: the child routes render here. The
+         outlet is always present so the route can activate; the panel shows only while one does. -->
+    <generic-drawer
+      confirmClose
+      [open]="editorOpen()"
+      [title]="editorTitle()"
+      [closeLabel]="'common.actions.close' | t"
+      width="min(48rem, 100vw)"
+      [style.--editor-fill]="editorFill()"
+      (closeRequested)="closeEditor()"
+    >
+      @if (editorKind(); as kind) {
+        <generic-filter-chips
+          class="kind-chips"
+          appearance="pill"
+          [label]="'marketplace.manage.publishKindAria' | t"
+          [multiple]="false"
+          [options]="kindOptions()"
+          [value]="[kind]"
+          (valueChange)="onKindChange($event)"
+        />
+      }
+      <router-outlet (activate)="onEditorActivate()" (deactivate)="onEditorDeactivate()" />
+    </generic-drawer>
   `,
   styleUrl: './catalog-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -329,10 +447,74 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
 export class CatalogManagePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
+  private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly goalsService = inject(CourseGoalsManageService);
+  private readonly route = inject(ActivatedRoute);
+
+  /** The publish or edit panel is open: a child route of the catalog is active. */
+  protected readonly editorOpen = signal(false);
+  /** Title of the panel: the active child route names it (`data.editorTitleKey`). */
+  protected readonly editorTitle = signal('');
+
+  /** What the open panel publishes (item, chest, auction, goal); unset while editing. */
+  protected readonly editorKind = signal<PublishKind | undefined>(undefined);
+
+  /**
+   * Height the form in the panel takes to leave no scroll behind it: the screen minus the panel's
+   * header and padding, and the type chips when there are some. The form pins its buttons to the
+   * bottom of that height.
+   */
+  protected readonly editorFill = computed(() =>
+    this.editorKind() ? 'calc(100dvh - 7.6rem)' : 'calc(100dvh - 4.8rem)',
+  );
+
+  protected readonly kindOptions = computed((): GenericFilterChipOption[] => {
+    this.i18n.lang();
+    return PUBLISH_KINDS.map(kind => ({
+      value: kind.id,
+      label: this.i18n.t(kind.labelKey),
+    }));
+  });
+
+  /** The chips move between the things that can be published; the form guards unsaved work. */
+  protected onKindChange(values: string[]): void {
+    const kind = PUBLISH_KINDS.find(candidate => candidate.id === values[0]);
+    if (!kind || kind.id === this.editorKind()) return;
+    void this.router.navigate(this.link(this.courseId(), ...kind.path));
+  }
+
+  protected onEditorActivate(): void {
+    const data = this.route.firstChild?.snapshot.data ?? {};
+    const kind: unknown = data['editorKind'];
+    this.editorKind.set(PUBLISH_KINDS.find(candidate => candidate.id === kind)?.id);
+    const key: unknown = data['editorTitleKey'];
+    this.editorTitle.set(typeof key === 'string' ? this.i18n.t(key) : '');
+    this.editorOpen.set(true);
+  }
+
+  protected onEditorDeactivate(): void {
+    this.editorOpen.set(false);
+    this.editorKind.set(undefined);
+    // The catalog stays mounted under the panel: what was published or edited shows up now.
+    this.catalog.reload();
+    this.statusTotals.forEach(total => total.reload());
+    this.typeTotals.forEach(total => total.reload());
+    this.publishedResource.reload();
+    this.pausedResource.reload();
+    this.weekSales.reload();
+  }
+
+  /**
+   * The panel asked to close (X, Escape, the backdrop): go back to the catalog. The form guards
+   * its own unsaved work, so a dirty form asks first and the panel stays until it answers.
+   */
+  protected closeEditor(): void {
+    void this.router.navigate(this.link(this.courseId()));
+  }
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   protected readonly link = injectManageMarketLink();
@@ -434,6 +616,52 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
+  /** Offers on sale and offers paused, whatever the filters say: they feed the overview strip. */
+  private readonly publishedResource = this.manageService.catalogTotalResource({
+    courseId: this.editableCourseId,
+    status: () => 'ACTIVE',
+  });
+  private readonly pausedResource = this.manageService.catalogTotalResource({
+    courseId: this.editableCourseId,
+    status: () => 'INACTIVE',
+  });
+  /** What the store sold in the last seven days. */
+  private readonly weekSales = this.manageService.salesSummaryResource(() => {
+    const courseId = this.editableCourseId();
+    return courseId ? { courseId, ...lastWeek(new Date()) } : undefined;
+  });
+  /** The goal that is open now, if any: one page of one. */
+  private readonly openGoals = this.goalsService.list(
+    this.editableCourseId,
+    () => 'OPEN',
+    () => 0,
+    () => 1,
+  );
+
+  protected readonly publishedTotal = computed(() =>
+    this.publishedResource.hasValue() ? this.publishedResource.value().page.totalElements : null,
+  );
+  protected readonly pausedTotal = computed(() =>
+    this.pausedResource.hasValue() ? this.pausedResource.value().page.totalElements : null,
+  );
+  protected readonly weeklyOrders = computed(() =>
+    this.weekSales.hasValue() ? this.weekSales.value().confirmedOrders : null,
+  );
+  protected readonly weeklyCoins = computed(() =>
+    this.weekSales.hasValue() ? this.weekSales.value().totalCoinsSpent : null,
+  );
+  protected readonly overviewGoal = computed((): MarketOverviewGoal | null | undefined => {
+    if (!this.openGoals.hasValue()) return undefined;
+    const goal = this.openGoals.value().content[0];
+    return goal
+      ? {
+          percent: goal.progressPercent,
+          confirmed: goal.confirmedAmount,
+          target: goal.targetAmount,
+        }
+      : null;
+  });
+
   /** Offers of each type whatever the other filters say: a page-of-one request per option. */
   private readonly typeTotals = CATEGORY_IDS.map(value =>
     this.manageService.catalogTotalResource({
@@ -467,17 +695,18 @@ export class CatalogManagePageComponent {
     });
   });
 
-  readonly sortOptions = computed((): GenericSelectOption[] => {
+  readonly sortOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return SORT_VALUES.map(value => ({
       value,
       label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
-  /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, OFFERS_GRID);
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = computed(() =>
@@ -508,6 +737,30 @@ export class CatalogManagePageComponent {
 
   readonly publishLink = computed(() => this.link(this.courseId(), 'publish'));
 
+  /** The four things the empty store can start with, each one's own publish screen. */
+  protected readonly startTypes = computed(() => {
+    this.i18n.lang();
+    const courseId = this.courseId();
+    return [
+      { id: 'item', label: this.i18n.t('marketplace.manage.startItem'), link: this.publishLink() },
+      {
+        id: 'chest',
+        label: this.i18n.t('marketplace.manage.startChest'),
+        link: this.link(courseId, 'publish', 'chest'),
+      },
+      {
+        id: 'auction',
+        label: this.i18n.t('marketplace.manage.startAuction'),
+        link: this.link(courseId, 'publish', 'auction'),
+      },
+      {
+        id: 'goal',
+        label: this.i18n.t('marketplace.manage.startGoal'),
+        link: this.link(courseId, 'publish', 'goal'),
+      },
+    ];
+  });
+
   /** Status filter with how many offers of the chosen type each one holds. */
   readonly statusOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
@@ -519,18 +772,13 @@ export class CatalogManagePageComponent {
   });
 
   /**
-   * Page the user asked for: the first one again whenever a filter, the search or the order
-   * changes. A new column count (the window was resized) keeps the first offer in view instead.
+   * Page the user asked for: the first one again whenever a filter, the search, the order, the
+   * view or the page size changes.
    */
-  readonly requestedPage = linkedSignal<{ key: string; size: number }, number>({
-    source: () => ({
-      key: `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
-      size: this.pageSize(),
-    }),
-    computation: (source, previous) =>
-      previous?.source.key === source.key
-        ? Math.floor((previous.value * previous.source.size) / source.size)
-        : 0,
+  readonly requestedPage = linkedSignal<string, number>({
+    source: () =>
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
+    computation: () => 0,
   });
 
   /** The page shown; it is pulled back to the last one when the server reports fewer offers. */
@@ -567,9 +815,8 @@ export class CatalogManagePageComponent {
   }
 
   setPageSize(size: number): void {
-    if (!this.sizing.pick(size)) return;
-    // A chosen size starts again from the first page; a resize keeps the first offer in view.
-    this.requestedPage.set(0);
+    // The page goes back to the first one by itself: the size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {
@@ -635,6 +882,8 @@ export class CatalogManagePageComponent {
         this.setToggling(offerId, false);
         this.catalog.reload();
         this.statusTotals.forEach(total => total.reload());
+        this.publishedResource.reload();
+        this.pausedResource.reload();
         if (active) {
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
@@ -652,6 +901,90 @@ export class CatalogManagePageComponent {
         );
       },
     });
+  }
+
+  /** The paused AI credits offer whose packages must be typed again: this browser lost them. */
+  readonly finishPrompt = signal<{
+    readonly offer: CourseCatalogManageOffer;
+    readonly name: string;
+  } | null>(null);
+  readonly finishPackages = signal('');
+  private readonly finishPackagesChecked = signal(false);
+
+  readonly finishPackagesError = computed(() => {
+    this.i18n.lang();
+    return this.finishPackagesChecked() && aiCreditsPackagesOf(this.finishPackages()) === null
+      ? this.i18n.t('marketplace.offerForm.error.packagesInvalid', { max: MAX_AI_CREDITS_PACKAGES })
+      : '';
+  });
+
+  /**
+   * "Terminar de publicar": asks LLM for the quotas of the course first, so a quota that exists is
+   * never reserved twice, and then activates the offer. The packages come from this browser; when
+   * they are lost and a quota must be reserved, the professor types them.
+   */
+  finishPublish(offerId: number): void {
+    const offer = this.offers().find(candidate => candidate.id === offerId);
+    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+      return;
+    }
+    this.runFinish(offer, this.aiPublish.rememberedPackages(this.courseId(), offerId));
+  }
+
+  confirmFinishPackages(): void {
+    const prompt = this.finishPrompt();
+    const packages = aiCreditsPackagesOf(this.finishPackages());
+    if (!prompt) return;
+    this.finishPackagesChecked.set(true);
+    if (packages === null) return;
+    this.finishPrompt.set(null);
+    this.runFinish(prompt.offer, packages);
+  }
+
+  private runFinish(offer: CourseCatalogManageOffer, packages: number | undefined): void {
+    if (offer.configuration.itemType !== 'AI_CREDITS') return;
+    this.setToggling(offer.id, true);
+    this.aiPublish
+      .resume(this.courseId(), {
+        offerId: offer.id,
+        packageCredits: offer.configuration.creditsQuantity,
+        packages,
+      })
+      .subscribe({
+        next: () => {
+          this.awaitingReload.update(current => new Set(current).add(offer.id));
+          this.setToggling(offer.id, false);
+          this.catalog.reload();
+          this.statusTotals.forEach(total => total.reload());
+          this.publishedResource.reload();
+          this.pausedResource.reload();
+          this.toast.success(
+            this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
+          );
+        },
+        error: (error: unknown) => {
+          this.setToggling(offer.id, false);
+          if (
+            error instanceof AiCreditsPublishError &&
+            error.cause instanceof AiCreditsPackagesNeeded
+          ) {
+            this.finishPackages.set('');
+            this.finishPackagesChecked.set(false);
+            this.finishPrompt.set({ offer, name: offer.customName });
+            return;
+          }
+          const cause = error instanceof AiCreditsPublishError ? error.cause : error;
+          const reserved = error instanceof AiCreditsPublishError && error.stage === 'reserve';
+          this.toast.error(
+            (reserved ? aiCreditsReserveMessage(this.i18n, cause) : '') ||
+              marketErrorMessage(
+                this.i18n,
+                cause,
+                this.i18n.t('marketplace.manage.publishFallback'),
+              ),
+          );
+        },
+      });
   }
 
   clearFilters(): void {

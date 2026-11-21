@@ -39,12 +39,12 @@
         [disabled]="busy()"
         [value]="description()"
         (valueChange)="description.set($event)"
+        (focusout)="descriptionTouched.set(true)"
       />
     }
 
     <generic-input
-      #amountField
-      type="number"
+      type="text"
       inputmode="numeric"
       autocomplete="off"
       [label]="'accounting.coinAdjustment.amount.label' | t"
@@ -55,8 +55,8 @@
       [required]="true"
       [disabled]="busy()"
       [value]="amountText()"
-      (keydown)="blockNonWholeKey($event)"
       (valueChange)="typeAmount($event)"
+      (focusout)="amountTouched.set(true)"
     />
   </div>
 
@@ -84,7 +84,36 @@
         <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else if (!students().length) {
-      <p class="muted">{{ 'accounting.coinAdjustment.students.empty' | t }}</p>
+      <!-- Locked to a student with no active account (their history still lists them): it says so,
+           and the adjustment cannot be sent. -->
+      <p class="muted" [attr.role]="locked() ? 'status' : null">
+        {{
+          (locked()
+            ? 'accounting.coinAdjustment.students.lockedEmpty'
+            : 'accounting.coinAdjustment.students.empty'
+          ) | t
+        }}
+      </p>
+    } @else if (locked()) {
+      <!-- From the history of one student: the adjustment is for them, and nobody else is offered. -->
+      <ul class="list locked">
+        @for (student of students(); track student.userId) {
+          <li class="locked-student">
+            <generic-avatar aria-hidden="true" size="sm" [name]="student.name ?? ''" />
+            <span class="locked-text">
+              <strong>{{ student.name ?? ('accounting.staffEconomy.unknownStudent' | t) }}</strong>
+              @if (student.studentNumber) {
+                <span class="muted">
+                  {{
+                    'accounting.coinAdjustment.students.number'
+                      | t: { number: student.studentNumber }
+                  }}
+                </span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
     } @else {
       <generic-search-field
         [label]="'accounting.coinAdjustment.students.search' | t"
@@ -152,7 +181,12 @@
       <generic-callout
         tone="warning"
         density="compact"
-        [title]="'accounting.coinAdjustment.skipped.title' | t: { count: shownSkipped().length }"
+        [title]="
+          (shownSkipped().length === 1
+            ? 'accounting.coinAdjustment.skipped.titleOne'
+            : 'accounting.coinAdjustment.skipped.title'
+          ) | t: { count: shownSkipped().length }
+        "
       >
         <!-- Closed at first: the arrow opens who was left out and why. -->
         <ul class="skipped" id="coin-adjustment-skipped" [hidden]="!skippedOpen()">
@@ -187,17 +221,38 @@
 
   <footer class="footer">
     <p class="summary" aria-live="polite">
-      {{ 'accounting.coinAdjustment.summary.selected' | t: { count: selectedCount() } }}
+      {{
+        (selectedCount() === 1
+          ? 'accounting.coinAdjustment.summary.selectedOne'
+          : 'accounting.coinAdjustment.summary.selected'
+        ) | t: { count: selectedCount() }
+      }}
       @if (total() !== null && selectedCount()) {
         ·
         {{
           'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.0-0') }
         }}
       }
-      @if (missingKey()) {
-        <span class="missing">{{ missingKey() | t }}</span>
-      }
     </p>
+    <!-- Right above the send button, while it is off: everything still missing to turn it on. -->
+    @if (missingKeys().length) {
+      <generic-callout
+        id="coin-adjustment-missing"
+        class="missing"
+        tone="info"
+        density="compact"
+        [title]="
+          'accounting.coinAdjustment.missing.title'
+            | t: { action: ('accounting.coinAdjustment.submit.' + mode() | t) }
+        "
+      >
+        <ul class="missing-list">
+          @for (key of missingKeys(); track key) {
+            <li>{{ key | t }}</li>
+          }
+        </ul>
+      </generic-callout>
+    }
     <div class="actions">
       <generic-button variant="ghost" [disabled]="busy()" (click)="cancelled.emit()">
         {{ 'common.actions.cancel' | t }}
@@ -205,6 +260,7 @@
       <generic-button
         [variant]="mode() === 'debit' ? 'danger' : 'primary'"
         [disabled]="!canSubmit()"
+        [ariaDescribedBy]="missingKeys().length ? 'coin-adjustment-missing' : null"
         (click)="submit()"
       >
         {{
