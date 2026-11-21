@@ -87,6 +87,13 @@ describe('roulette-board.model', () => {
     expect(deriveChipDenominations(3, 4)).toEqual([3]);
   });
 
+  it('always offers a chip of the room minBet first, even off the standard ladder', () => {
+    const chips = deriveChipDenominations(3, 100);
+    expect(chips[0]).toBe(3);
+    expect(chips.length).toBeLessThanOrEqual(5);
+    expect(chips.every(d => d >= 3 && d <= 100)).toBe(true);
+  });
+
   it('maps denominations to standard European clay-chip color tiers', () => {
     expect(chipColorTier(1)).toBe('white');
     expect(chipColorTier(5)).toBe('red');

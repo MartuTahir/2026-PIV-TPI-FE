@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { casinoNow } from '../../data-access/casino-clock';
 import { enumKey, roomOpenStatus } from '../../data-access/casino-room-display';
 import { CasinoRoom, CasinoRoomStatus } from '../../data-access/casino.models';
 
@@ -43,8 +44,10 @@ export class CasinoRoomBadgesComponent {
   protected readonly key = enumKey;
   protected readonly gameKey = computed(() => enumKey(this.room().game));
   protected readonly statusTone = computed(() => STATUS_TONE[this.room().status ?? 'DRAFT']);
+  private readonly now = casinoNow();
+
   protected readonly openStatus = computed(() => {
     this.i18n.lang();
-    return roomOpenStatus(this.room(), this.i18n);
+    return roomOpenStatus(this.room(), this.i18n, this.now());
   });
 }

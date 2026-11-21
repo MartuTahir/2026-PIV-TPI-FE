@@ -93,8 +93,11 @@ describe('CasinoPlayPageComponent', () => {
   let fixture: ComponentFixture<CasinoPlayPageComponent>;
   let http: HttpTestingController;
 
+  const refreshWallet = vi.fn();
+
   /** `walletCoins`: the course balance the topbar reads; null while it is unknown. */
   function mount(walletCoins: number | null = null): HTMLElement {
+    refreshWallet.mockClear();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -104,6 +107,7 @@ describe('CasinoPlayPageComponent', () => {
               hasValue: (): boolean => walletCoins !== null,
               value: (): unknown => ({ courses: [{ courseId: 'COURSE_1', coins: walletCoins }] }),
             },
+            refresh: refreshWallet,
           },
         },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -188,6 +192,8 @@ describe('CasinoPlayPageComponent', () => {
 
     expect(host.textContent).toContain('Mesa de Ruleta en preparación');
     expect(host.textContent).toContain('Retirarme');
+    // The buy-in debit settled: the wallet is read again.
+    expect(refreshWallet).toHaveBeenCalledTimes(1);
 
     // Cash out via HUD confirm modal
     clickButton('Retirarme');
@@ -224,6 +230,8 @@ describe('CasinoPlayPageComponent', () => {
     expect(host.textContent).toContain('Monedas acreditadas');
     expect(host.textContent).toContain('20 monedas');
     expect(host.textContent).toContain('35 monedas');
+    // The cash-out credit settled: the wallet is read again.
+    expect(refreshWallet).toHaveBeenCalledTimes(2);
   });
 
   it('resumes an existing ACTIVE session for the room without showing the lobby', async () => {
@@ -332,6 +340,7 @@ describe('CasinoPlayPageComponent', () => {
     clickButton('Probar con otro monto');
     fixture.detectChanges();
     expect(host.textContent).toContain('Comprá tus fichas para empezar');
+    expect(refreshWallet).toHaveBeenCalledTimes(1);
   });
 
   async function openLobby(walletCoins: number | null = null): Promise<HTMLElement> {

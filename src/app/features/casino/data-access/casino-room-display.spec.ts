@@ -110,7 +110,8 @@ describe('casino room display', () => {
   it('computes open/closed status text with opening time when closed', () => {
     const arg2000 = new Date('2026-11-20T23:00:00Z');
 
-    expect(roomOpenStatus({ ...ROULETTE, openNow: true }, i18n, arg2000)).toEqual({
+    const arg1200 = new Date('2026-11-20T15:00:00Z');
+    expect(roomOpenStatus({ ...ROULETTE, openNow: true }, i18n, arg1200)).toEqual({
       open: true,
       label: 'Abierta',
     });
@@ -133,6 +134,16 @@ describe('casino room display', () => {
     expect(isRoomOpenNow({ ...ROULETTE, status: 'PAUSED' }, arg2000)).toBe(false);
     expect(isRoomOpenNow({ ...ROULETTE, status: 'PUBLISHED' }, arg2000)).toBe(false);
     expect(isRoomOpenNow({ ...BLACKJACK, status: 'PUBLISHED' }, arg2000)).toBe(true);
+  });
+
+  it('follows the schedule over a stale openNow read before the room opened or closed', () => {
+    const arg2000 = new Date('2026-11-20T23:00:00Z');
+    const opensAt2000 = { ...ROULETTE, opensAt: '20:00:00', closesAt: '23:00:00' };
+
+    expect(isRoomOpenNow({ ...opensAt2000, openNow: false }, arg2000)).toBe(true);
+    expect(isRoomOpenNow({ ...ROULETTE, openNow: true }, arg2000)).toBe(false);
+    // Without a schedule the backend flag still decides.
+    expect(isRoomOpenNow({ ...BLACKJACK, openNow: false }, arg2000)).toBe(false);
   });
 
   it('returns the two key facts per game for the visual room cards', () => {
