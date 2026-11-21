@@ -199,7 +199,6 @@ import {
   adjacentFittingCount,
   clampDrawCount,
   nearestFittingCount,
-  excludedPositions,
   poolPointsFit,
   poolRules,
   poolShareCents,
@@ -1207,12 +1206,6 @@ export class ComposeQuizPageComponent {
   readonly drawShareLabel = computed(() =>
     formatCents(poolShareCents(this.fullScore(), this.drawAmount()), this.i18n.locale()),
   );
-  /** Positions of the open questions, which the draw cannot hold; empty while it is off. */
-  readonly drawExcluded = computed(() =>
-    this.randomDraw()
-      ? excludedPositions(this.selected().map(selection => this.typeOf(selection)))
-      : [],
-  );
   /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
    * and the walkway, the only level the game builds, always goes.
@@ -1479,7 +1472,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
-      excludedFromDraw: this.drawExcluded().includes(index + 1),
       pendingBankWrite: selection.kind === 'bank' && !!selection.request,
       categories:
         selection.kind === 'bank' ? (selection.item.categories ?? []).map(({ name }) => name) : [],
@@ -1584,20 +1576,10 @@ export class ComposeQuizPageComponent {
   });
 
   /**
-   * What is wrong with a quiz where each student gets some of the questions: an open one, which the
-   * professor grades and the draw cannot hold, or an amount whose equal split does not add up to the
-   * full score. Same messages as the backend (`content.draw_rule.*`, `points_total_mismatch`).
+   * What is wrong with a quiz where each student gets some of the questions: an amount whose equal
+   * split does not add up to the full score.
    */
   private drawProblem(): { text: string; position: number | null } | null {
-    const [firstOpen] = this.drawExcluded();
-    if (firstOpen !== undefined) {
-      return {
-        text: this.i18n.t('myQuiz.draw.openNotAllowed', {
-          positions: this.drawExcluded().join(', '),
-        }),
-        position: firstOpen,
-      };
-    }
     if (!poolPointsFit(this.drawAmount(), this.fullScore(), this.gradeScale())) {
       return {
         text: this.i18n.t('myQuiz.draw.splitDoesNotFit', { count: this.drawAmount() }),
@@ -2185,13 +2167,6 @@ export class ComposeQuizPageComponent {
     if (next !== null) this.onDrawCountChange(next);
   }
 
-  /** Takes the open questions out of the quiz: the draw cannot hold them. */
-  removeOpenQuestions(): void {
-    this.updateSelections(list =>
-      list.filter(selection => this.typeOf(selection) !== 'OPEN_ANSWER'),
-    );
-    this.drawCount.set(this.drawAmount());
-  }
   // ── Editor drawer ───────────────────────────────────────────────────
 
   /** Opens the editor for a new question; the professor picks its type first. */
