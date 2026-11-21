@@ -27,6 +27,7 @@ export interface StudentKeysModelView {
   readonly needsAcceptance: boolean; // admin y retentionClass != FORCED_NO_STORE y !accepted: el switch va bloqueado
   readonly probeMode: StudentKeysProbeMode | null; // admin y no Codex; null en el resto
   readonly position: number | null; // profesor: 1..n entre los habilitados; deshabilitados y admin: null
+  readonly removable?: boolean; // profesor: el modelo es del catálogo del curso (se puede quitar)
   readonly lastEnabled: boolean; // profesor con el curso prendido: es el único modelo habilitado del curso
 }
 
@@ -46,6 +47,35 @@ export interface StudentKeysStaleModelView {
   readonly providerLabel: string; // label known for the provider, else the provider id
 }
 
+/** A provider the organization offers to pick from when adding to the catalog. */
+export interface StudentKeysKnownProvider {
+  readonly knownId: string;
+  readonly label: string;
+  readonly baseUrl: string;
+}
+export interface StudentKeysCatalogProvider {
+  readonly id: string;
+  readonly provider: string;
+  readonly label: string;
+  readonly baseUrl: string;
+  readonly knownId?: string | null;
+  readonly models: number;
+  readonly scope: 'ORGANIZATION' | 'COURSE';
+  readonly removable: boolean;
+}
+export interface StudentKeysCatalogView {
+  readonly canAdd: boolean; // admin: true; teacher: teachers_can_add
+  readonly known: readonly StudentKeysKnownProvider[];
+  readonly providers: readonly StudentKeysCatalogProvider[];
+}
+export type StudentKeysProviderDraft =
+  { readonly knownId: string } | { readonly label: string; readonly baseUrl: string };
+export interface StudentKeysModelDraft {
+  readonly provider: string;
+  readonly modelId: string;
+  readonly acceptRetention: boolean;
+}
+
 export interface StudentKeysPanelView {
   readonly role: StudentKeysRole;
   readonly main: StudentKeysMainState;
@@ -59,6 +89,8 @@ export interface StudentKeysPanelView {
   readonly addError: string | null; // falla del alta en el catálogo (409/422), ya traducida
   readonly providerOffConfirm?: StudentKeysProviderOffConfirm | null; // profesor: confirmación pendiente
   readonly staleModels?: readonly StudentKeysStaleModelView[]; // teacher only; absent or empty = none
+  readonly catalog?: StudentKeysCatalogView; // absent = no catalog section
+  readonly teachersCanAdd?: boolean; // admin: the organization switch
 }
 
 export interface StudentKeysModelToggle {
