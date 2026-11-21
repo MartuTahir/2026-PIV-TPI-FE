@@ -41,6 +41,13 @@ const ramp = (x: number): number => Math.max(0, Math.min(2, 2 - x));
 const bentStairs = (x: number, z: number): number => (z >= 2 ? ramp(x) : x <= 0 ? 2 : 0);
 
 describe('ground pet follows the map terrain and the player trail', () => {
+  it('leaves comfortable space around the player', async () => {
+    const { pet, player, advance } = await world(() => 0);
+    advance(0, 0);
+    expect(pet.position.distanceTo(player.position)).toBeGreaterThan(0.85);
+    expect(pet.position.distanceTo(player.position)).toBeLessThan(1.3);
+  });
+
   it('stays on the upper landing until its own position reaches the descent', async () => {
     const { pet, player, advance } = await world(ramp);
     advance(-1, 0);
@@ -89,7 +96,7 @@ describe('ground pet follows the map terrain and the player trail', () => {
   it('returns uphill along the same stairs without jumping to the player elevation', async () => {
     const { pet, advance } = await world(ramp);
     advance(3, 0);
-    for (let x = 2.9; x >= -1; x -= 0.1) {
+    for (let x = 2.9; x >= -1.3; x -= 0.1) {
       const before = pet.position.y;
       advance(x, 0);
       expect(pet.position.y).toBeCloseTo(ramp(pet.position.x));
@@ -105,8 +112,8 @@ describe('ground pet follows the map terrain and the player trail', () => {
     const { pet, player, advance } = await world(() => 1);
     advance(0, 0);
     advance(x, z);
-    expect(pet.position.distanceTo(player.position)).toBeLessThan(1);
-    expect(pet.position.z).toBeCloseTo(z - 0.6);
+    expect(pet.position.distanceTo(player.position)).toBeLessThan(1.3);
+    expect(pet.position.z).toBeCloseTo(z - 1);
     expect(pet.position.y).toBe(1);
     advance(x + 0.1, z);
     expect(pet.position.x).toBeGreaterThan(x - 1);

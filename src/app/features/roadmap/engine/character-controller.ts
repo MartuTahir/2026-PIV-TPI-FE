@@ -62,7 +62,7 @@ export class CharacterController {
     private readonly onFootstep?: (running: boolean) => void,
   ) {
     this.groundPetFollower = new GroundPetFollower(
-      sx * 0.3,
+      sx * 0.5,
       sx * SPEED_BASE,
       (x, z) => this.terrainHeight(x, z),
       (x, z) =>
