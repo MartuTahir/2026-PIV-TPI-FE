@@ -219,6 +219,67 @@ export async function buildHexTerrain(
       mesh.receiveShadow = true;
       surface.add(mesh);
     }
+    if (terrain.entrances?.length) {
+      // Street pieces end at the hex border. Continue their stripe beneath the doorway,
+      // without replacing the building's grass tile or adding its lot to navigation roads.
+      const vertices: number[] = [],
+        indices: number[] = [];
+      const segments = 8,
+        halfWidth = sx * 0.1;
+      for (const { from, to, via = [] } of terrain.entrances) {
+        const points = [from, ...via, to].map(
+          p => new THREE.Vector2(sx * (p.q + p.r / 2), sz * p.r),
+        );
+        points[0].lerp(points[1], 0.45);
+        const sides = points.map((p, i) => {
+          const before = p
+            .clone()
+            .sub(points[Math.max(0, i - 1)])
+            .normalize();
+          const after = points[Math.min(points.length - 1, i + 1)].clone().sub(p).normalize();
+          if (!i) before.copy(after);
+          if (i === points.length - 1) after.copy(before);
+          const n0 = new THREE.Vector2(-before.y, before.x),
+            n1 = new THREE.Vector2(-after.y, after.x);
+          const side = n0.clone().add(n1).normalize();
+          return side.multiplyScalar(halfWidth / Math.max(0.5, side.dot(n0)));
+        });
+        for (let segment = 0; segment < points.length - 1; segment++) {
+          const start = vertices.length / 3;
+          for (let step = 0; step <= segments; step++) {
+            const t = step / segments;
+            const p = points[segment].clone().lerp(points[segment + 1], t);
+            const offset = sides[segment].clone().lerp(sides[segment + 1], t);
+            for (const side of [1, -1]) {
+              const wx = p.x + offset.x * side,
+                wz = p.y + offset.y * side;
+              vertices.push(wx, organicGroundHeight(layout, wx, wz, sx, sz) + 0.015, wz);
+            }
+            if (step < segments) {
+              const i = start + step * 2;
+              indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+            }
+          }
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({
+        color: HEX_TERRAIN_PALETTES[terrain.style].path,
+        roughness: 1,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'organic-building-approaches';
+      mesh.receiveShadow = true;
+      surface.add(mesh);
+      ownedGeometries.add(geometry);
+      ownedMaterials.add(material);
+    }
     const stepGeometry = new THREE.BoxGeometry(1, 1, 1),
       stepMaterial = new THREE.MeshStandardMaterial({
         color: HEX_TERRAIN_PALETTES[terrain.style].path,

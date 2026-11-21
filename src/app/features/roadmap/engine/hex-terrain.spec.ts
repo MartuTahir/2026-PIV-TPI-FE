@@ -45,6 +45,16 @@ describe('original hex terrain renderer', () => {
     );
     expect(result.group.getObjectByName('city-walkable-surface')).toBeDefined();
     expect(result.group.getObjectByName('organic-hex-stairs')).toBeDefined();
+    const approaches = result.group.getObjectByName('organic-building-approaches') as THREE.Mesh;
+    expect(approaches).toBeInstanceOf(THREE.Mesh);
+    const entrance = layout.terrain!.entrances![0];
+    const q = entrance.to.q * 0.95 + entrance.from.q * 0.05;
+    const r = entrance.to.r * 0.95 + entrance.from.r * 0.05;
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(2 * (q + r / 2), 20, Math.sqrt(3) * r),
+      new THREE.Vector3(0, -1, 0),
+    );
+    expect(ray.intersectObject(approaches).length).toBeGreaterThan(0);
     expect(new THREE.Box3().setFromObject(result.group).isEmpty()).toBe(false);
     const tile = layout.tiles[0],
       x = 2 * (tile.q + tile.r / 2),

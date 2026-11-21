@@ -12,6 +12,7 @@ import {
 } from './zombie-assets';
 import type { Section } from './world-types';
 import type { HexTerrainCell, HexTerrainData, OrganicBiome } from './hex-terrain-data';
+import { hexTerrainCanStep } from './hex-terrain-data';
 
 interface ScenePattern {
   kind: string;
@@ -482,6 +483,8 @@ export function genOrganicSectionWorld(
       })
       .sort((a, b) => dd(a, p) - dd(b, p) || a.q - b.q || a.r - b.r)[0];
   const destinations = [...modules, castle, ...hqs, ...(portals ?? []), ...attachments];
+  const entrances: NonNullable<HexTerrainData['entrances']> = [];
+  const doorSockets = new Map<string, Set<string>>();
   for (const item of destinations) {
     const street = nearestRoad(item);
     const door = NB.map(([q, r]) => ({ q: item.q + q, r: item.r + r }))
@@ -490,6 +493,11 @@ export function genOrganicSectionWorld(
     if (!door) throw new Error('No clear organic doorway');
     connect(street, door);
     item.rotY = faceDoor(item.q, item.r, door.q, door.r);
+    entrances.push({ from: { q: door.q, r: door.r }, to: { q: item.q, r: item.r } });
+    const socketKey = key(door.q, door.r);
+    const sockets = doorSockets.get(socketKey) ?? new Set<string>();
+    sockets.add(key(item.q, item.r));
+    doorSockets.set(socketKey, sockets);
   }
   for (const scene of scenes) {
     if (hash(`${seed}:${scene.id}:loop`) % 3 === 0) {
@@ -612,15 +620,23 @@ export function genOrganicSectionWorld(
     cells: cells.filter(c => c.surface === 'water' || reached.has(key(c.q, c.r))),
     scenes,
     stairs: [],
+    entrances,
   };
-  const roads: Placed[] = [...graph].map(([k, edges]) => {
+  const roadInfo = (q: number, r: number): ReturnType<typeof getRoadModelAndRot> => {
+    const k = key(q, r),
+      edges = graph.get(k)!;
+    return getRoadModelAndRot(
+      NB.flatMap(([dq, dr], i) =>
+        edges.has(key(q + dq, r + dr)) || doorSockets.get(k)?.has(key(q + dq, r + dr)) ? [i] : [],
+      ),
+    );
+  };
+  const roads: Placed[] = [...graph].map(([k]) => {
     const [q, r] = k.split(',').map(Number);
     return {
       q,
       r,
-      ...getRoadModelAndRot(
-        NB.flatMap(([dq, dr], i) => (edges.has(key(q + dq, r + dr)) ? [i] : [])),
-      ),
+      ...roadInfo(q, r),
       ox: 0,
       oz: 0,
       group: '__start',
@@ -634,6 +650,25 @@ export function genOrganicSectionWorld(
       if (Math.abs(a.elevation - b.elevation) > 0.05)
         terrain.stairs.push({ from: { q: a.q, r: a.r }, to: { q: b.q, r: b.r } });
     }
+  const accessSteps = (path: TileRef[]): void => {
+    for (let i = 1; i < path.length; i++) {
+      const from = path[i - 1],
+        to = path[i];
+      const a = cellIndex.get(key(from.q, from.r))!,
+        b = cellIndex.get(key(to.q, to.r))!;
+      if (
+        Math.abs(a.elevation - b.elevation) > 0.05 &&
+        !terrain.stairs.some(
+          e =>
+            (dd(e.from, from) === 0 && dd(e.to, to) === 0) ||
+            (dd(e.from, to) === 0 && dd(e.to, from) === 0),
+        )
+      ) {
+        terrain.stairs.push({ from, to });
+      }
+    }
+  };
+  for (const entrance of entrances) accessSteps([entrance.from, entrance.to]);
   const reserved = new Set(
     [...rewardChestArea.tiles, ...rewardChestArea.connection].map(p => key(p.q, p.r)),
   );
@@ -752,6 +787,38 @@ export function genOrganicSectionWorld(
     decor.push(...lamps);
   }
   if (biome === 'japan') {
+    const houseAccess = (house: TileRef, avoidProps: boolean): TileRef[] | null => {
+      const start = key(house.q, house.r);
+      const blockedProps = new Set(decor.map(p => key(p.q, p.r)));
+      const queue = [house],
+        came = new Map<string, TileRef | null>([[start, null]]);
+      for (const p of queue) {
+        const k = key(p.q, p.r);
+        if (graph.has(k)) {
+          const path = [p];
+          let previous = came.get(k);
+          while (previous) {
+            path.push(previous);
+            previous = came.get(key(previous.q, previous.r));
+          }
+          return path;
+        }
+        for (const [q, r] of NB) {
+          const next = { q: p.q + q, r: p.r + r },
+            nk = key(next.q, next.r);
+          if (
+            came.has(nk) ||
+            occupied.has(nk) ||
+            (avoidProps && blockedProps.has(nk)) ||
+            !hexTerrainCanStep(terrain, p, next)
+          )
+            continue;
+          came.set(nk, p);
+          queue.push(next);
+        }
+      }
+      return null;
+    };
     for (const scene of scenes) {
       const p = terrain.cells.find(
         c =>
@@ -761,14 +828,34 @@ export function genOrganicSectionWorld(
           !decor.some(d => dd(d, c) < 1) &&
           c.surface !== 'water',
       );
-      if (p)
+      if (p) {
+        const path = houseAccess(p, true) ?? houseAccess(p, false);
+        if (!path || path.length < 2) continue;
+        const from = path[0],
+          doorstep = path[path.length - 2];
+        const accessKeys = new Set(path.slice(1).map(t => key(t.q, t.r)));
+        // If a plot was boxed in by scenery, clear only the narrow access corridor.
+        for (let i = decor.length - 1; i >= 0; i--)
+          if (accessKeys.has(key(decor[i].q, decor[i].r))) decor.splice(i, 1);
         decor.push({
           ...p,
           model: JAPAN_KIT.house,
           ox: 0,
           oz: 0,
-          rotY: (Math.PI / 3) * (hash(scene.id) % 6),
+          rotY: faceDoor(p.q, p.r, doorstep.q, doorstep.r),
         });
+        occupied.add(key(p.q, p.r));
+        entrances.push({ from, to: { q: p.q, r: p.r }, via: path.slice(1, -1) });
+        const k = key(from.q, from.r),
+          sockets = doorSockets.get(k) ?? new Set<string>();
+        sockets.add(key(path[1].q, path[1].r));
+        doorSockets.set(k, sockets);
+        Object.assign(
+          roads.find(r => r.q === from.q && r.r === from.r)!,
+          roadInfo(from.q, from.r),
+        );
+        accessSteps(path);
+      }
     }
     for (const m of modules.filter(m => !m.moduleId.startsWith('__'))) {
       const door = roads.filter(p => dd(p, m) === 1).sort((a, b) => a.q - b.q || a.r - b.r)[0];

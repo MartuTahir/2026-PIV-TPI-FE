@@ -11,6 +11,8 @@ export interface HexTerrainData {
   style: OrganicBiome;
   cells: HexTerrainCell[];
   stairs: { from: TileRef; to: TileRef }[];
+  /** Visual access from a street socket to a building lot; lots stay outside the street graph. */
+  entrances?: { from: TileRef; to: TileRef; via?: TileRef[] }[];
   scenes: { id: string; kind: string; center: TileRef; radius: number }[];
 }
 
