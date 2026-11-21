@@ -903,7 +903,7 @@ export class EvidencePanelPageComponent {
   readonly groupSelections = signal<readonly EvidenceGroup[]>([]);
   /**
    * Every type the attempt recorded, from its full snapshot, so the filters do not shrink with a filtered
-   * page. A range-wide projection may still replace it (`onRecordedTypesChanged`).
+   * page.
    */
   readonly recordedTypes = linkedSignal<readonly string[] | null>(() => {
     const items = this.snapshot.items();
@@ -1309,27 +1309,6 @@ export class EvidencePanelPageComponent {
       ...(this.typeSelections().length ? { types: this.typeSelections() } : {}),
       confidence: this.confidenceFilter(),
     });
-  }
-
-  /** Keep options stable across filtered pages; only a new range-wide projection can replace them. */
-  onRecordedTypesChanged(types: readonly string[] | null): void {
-    this.recordedTypes.set(types);
-    if (!types) return;
-    const groups = this.groupSelections().filter(group =>
-      types.some(type => evidenceEventGroup(type) === group),
-    );
-    const selectedTypes = this.typeSelections().filter(type => types.includes(type));
-    if (
-      groups.length !== this.groupSelections().length ||
-      selectedTypes.length !== this.typeSelections().length
-    ) {
-      this.onFiltersChanged({
-        groups,
-        types: selectedTypes,
-        type: selectedTypes.length === 1 ? selectedTypes[0] : null,
-        confidence: this.confidenceFilter(),
-      });
-    }
   }
 
   onRangeChanged(range: EvidenceTelemetryRange): void {
