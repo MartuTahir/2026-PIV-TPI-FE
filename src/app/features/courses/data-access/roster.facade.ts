@@ -127,6 +127,16 @@ export class RosterFacade {
   }
 
   /**
+   * Updates the page size and resets to the first page.
+   */
+  setPageSize(size: number): void {
+    if (size > 0 && this.pageSize() !== size) {
+      this.pageSize.set(size);
+      this.page.set(0);
+    }
+  }
+
+  /**
    * Reloads the underlying reactive HTTP resource.
    */
   reload(): void {

@@ -22320,8 +22320,8 @@
       "searchPlaceholder": "Pesquisar curso ou disciplina...",
       "searchClear": "Limpar pesquisa",
       "sortAria": "Classificar cursos",
-      "sortRecent": "Ordenar por último acesso",
-      "sortName": "Classificar por nome",
+      "sortRecent": "Último acesso",
+      "sortName": "Nome (A-Z)",
       "view": {
         "group": "Modo de exibição",
         "cards": "Cartão",
@@ -29960,11 +29960,11 @@
     },
     "material": {
       "FILE": "Arquivo",
+      "video": "Vídeo",
       "other": "Material suplementar",
       "LINK": "Link",
       "GITHUB_REPO": "Repositório GitHub",
-      "QUIZ": "Questionário",
-      "video": "Vídeo"
+      "QUIZ": "Questionário"
     }
   },
   "studentNodeStatus": {

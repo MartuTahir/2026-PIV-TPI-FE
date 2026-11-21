@@ -7,6 +7,7 @@
     [class.compact]="displayStyle() === 'COMPACT'"
     [class.banner]="displayStyle() === 'BANNER'"
     [class.painted]="displayStyle() === 'PAINTED'"
+    [class.has-accent]="!!accentColor()"
     [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
     <generic-disclosure
@@ -78,6 +79,7 @@
     [class.compact]="displayStyle() === 'COMPACT'"
     [class.banner]="displayStyle() === 'BANNER'"
     [class.painted]="displayStyle() === 'PAINTED'"
+    [class.has-accent]="!!accentColor()"
     [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
     <!-- ui-kit#397: Forward the Alt+Arrow reorder shortcut metadata to the focusable toggle. -->

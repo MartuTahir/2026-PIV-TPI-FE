@@ -54,8 +54,8 @@
   min-width: 0;
   max-width: 100%;
 
-  /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
-  --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
+  /* Without a chosen color the open content stays on the background of the theme, light or dark. */
+  --body-tint: transparent;
 
   position: relative;
   padding: 0;
@@ -69,8 +69,8 @@
 
 /* The painted unit carries the color everywhere: the header (the background shows through the
    flush disclosure), the sheet of the content and the rows of its nodes. */
-.section-card.painted,
-.student-section.painted {
+.section-card.has-accent.painted,
+.student-section.has-accent.painted {
   --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 
@@ -299,8 +299,8 @@ app-section-resources-container {
 }
 
 /* The node rows paint themselves with the surface token: the painted section tints it. */
-.section-card.painted app-section-resources-container,
-.student-section.painted app-section-resources-container {
+.section-card.has-accent.painted app-section-resources-container,
+.student-section.has-accent.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
 }
 
