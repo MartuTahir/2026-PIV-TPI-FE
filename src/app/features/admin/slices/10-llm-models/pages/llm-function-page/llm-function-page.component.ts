@@ -760,7 +760,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.modelPanel()?.saveModel();
   }
   onModelSaved(saved: boolean): void {
-    if (!this.awaitingModelSave) return;
+    if (!this.awaitingModelSave) {
+      // Saved from the models drawer itself; a failure is already told by the card and the panel.
+      if (saved) this.notice.set(this.i18n.t('admin.llm.functionPage.savedSettings'));
+      return;
+    }
     this.awaitingModelSave = false;
     this.reviewSaving.set(false);
     if (!saved) {

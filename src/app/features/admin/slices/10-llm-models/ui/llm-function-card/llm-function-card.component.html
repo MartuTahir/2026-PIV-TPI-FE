@@ -1187,8 +1187,8 @@
       </generic-button>
       @if (editable() && !readOnly()) {
         @if (showModelSummary()) {
-          <generic-button variant="primary" size="sm" [disabled]="!canApply()" (click)="apply()">
-            {{ 'admin.llm.functionPage.applyConfirm' | t }}
+          <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+            {{ (saving() ? 'common.actions.saving' : 'admin.llm.functionPage.applyConfirm') | t }}
           </generic-button>
         } @else {
           <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">

@@ -2619,10 +2619,11 @@ describe('LlmFunctionPageComponent with real model panel', () => {
     expect(root.querySelector('generic-drawer')).toBeNull();
   });
 
-  it('after Aplicar in the drawer the save bar appears, and Descartar reverts the draft', async () => {
+  it('Aplicar in the models drawer saves the model with no save bar, and the notice shows on success', async () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor');
     harness.detectChanges();
     const root = harness.routeNativeElement!;
+    const page = harness.routeDebugElement!.componentInstance as LlmFunctionPageComponent;
     expect(root.querySelector('.save-bar')).toBeNull();
 
     root.querySelector<HTMLButtonElement>('.summary-edit-btn button')!.click();
@@ -2642,22 +2643,12 @@ describe('LlmFunctionPageComponent with real model panel', () => {
     applyButton!.click();
     harness.detectChanges();
 
-    expect(
-      root.querySelector('app-llm-function-card .summary-principal')?.textContent?.trim(),
-    ).toContain('meta-llama/llama-guard-4-12b');
-    const saveBar = root.querySelector('.save-bar');
-    expect(saveBar).toBeTruthy();
-    expect(saveBar?.textContent).toContain('1 cambio sin guardar: Modelo principal');
-
-    const discardButton = Array.from(
-      saveBar!.querySelectorAll<HTMLButtonElement>('.save-bar-actions button'),
-    ).find(button => button.textContent?.trim() === 'Descartar');
-    discardButton!.click();
-    harness.detectChanges();
-
+    expect(TestBed.inject(FunctionModelsService).saveTutor).toHaveBeenCalledTimes(1);
     expect(root.querySelector('.save-bar')).toBeNull();
-    expect(
-      root.querySelector('app-llm-function-card .summary-principal')?.textContent?.trim(),
-    ).toContain('llama-3.3-70b-versatile');
+
+    page.onModelSaved(true);
+    harness.detectChanges();
+    expect(page.notice()).toContain('Se guardaron los cambios.');
+    expect(root.querySelector('.save-bar')).toBeNull();
   });
 });

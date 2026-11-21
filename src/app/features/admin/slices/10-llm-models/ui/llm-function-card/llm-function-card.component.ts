@@ -584,16 +584,6 @@ export class LlmFunctionCardComponent {
   readonly policyDirty = computed(() => this.policyForm()?.dirty() ?? false);
   /** Either the model or the policy has a change: the drawer asks before it closes. */
   readonly hasChanges = computed(() => this.dirty() || this.policyDirty());
-  /** Summary drawer: Aplicar stages the draft once it changed and has no validation problem. */
-  readonly canApply = computed(
-    () =>
-      this.drawerDraftChanged() &&
-      !this.busy() &&
-      !this.loading() &&
-      !this.saving() &&
-      !this.policySaving() &&
-      this.problem() === null,
-  );
   /** The one Save of the drawer: the policy first, then the model. */
   readonly canSave = computed(
     () =>
@@ -1100,17 +1090,6 @@ export class LlmFunctionCardComponent {
     } else {
       this.discard();
     }
-    this.drawerOpen.set(false);
-  }
-
-  /** Summary drawer: stages the edited draft on the card and closes without saving. */
-  apply(): void {
-    if (!this.canApply()) {
-      return;
-    }
-    this.stagedDraft.set(cloneDraft(this.draft()));
-    this.endChat();
-    this.chatTrigger = null;
     this.drawerOpen.set(false);
   }
 

@@ -1752,59 +1752,66 @@ describe('LlmFunctionCardComponent', () => {
         button => button.textContent?.trim() === label,
       );
 
-    it('stagesDraftOnApplyWithoutSaving_andShowsUpdatedDraftInSummaryLines', () => {
-      const host = render('TUTOR', {
-        modelSummary: true,
-        saved: {
-          principal: 'p1|llama-3.3-70b-versatile',
-          backups: ['p2|claude-haiku-5-5'],
-        },
+    const savedModel = {
+      principal: 'p1|llama-3.3-70b-versatile',
+      backups: ['p2|claude-haiku-5-5'],
+    };
+    const editedDraft = { principal: 'p2|claude-haiku-5-5', backups: ['p1|llama-3.1-8b-instant'] };
+
+    const editInDrawer = (host: HTMLElement): void => {
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+      card.pick(1, 'p1|llama-3.1-8b-instant');
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+    };
+
+    it('aplicarSavesFromTheDrawer_showsSavingAndStaysDisabled', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const requested: FunctionDraft[] = [];
+      card.saveRequested.subscribe(draft => {
+        requested.push(draft);
+        fixture.componentRef.setInput('busy', true);
       });
-      const saved: FunctionDraft[] = [];
-      card.saveRequested.subscribe(draft => saved.push(draft));
 
       host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
       fixture.detectChanges();
-
       expect(footerButton(host, 'Guardar')).toBeUndefined();
       expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
 
-      // Invalid chain (same provider or empty slot) keeps Aplicar disabled.
+      // Invalid chain keeps Aplicar disabled.
       card.pick(1, 'p1|llama-3.1-8b-instant');
       fixture.detectChanges();
       expect(card.problem()).toBe('sameProvider');
       expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
 
-      // Valid edit enables Aplicar; clicking it stages the draft and closes without saving.
       card.pick(0, 'p2|claude-haiku-5-5');
       fixture.detectChanges();
       expect(card.problem()).toBeNull();
-      const applyBtn = footerButton(host, 'Aplicar');
-      expect(applyBtn?.disabled).toBe(false);
-      applyBtn?.click();
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(false);
+      footerButton(host, 'Aplicar')?.click();
       fixture.detectChanges();
 
-      expect(card.drawerOpen()).toBe(false);
-      expect(card.dirty()).toBe(true);
-      expect(saved).toEqual([]);
-      expect(card.draft()).toEqual({
-        principal: 'p2|claude-haiku-5-5',
-        backups: ['p1|llama-3.1-8b-instant'],
-      });
-      expect(card.modelChanges()).toEqual([
-        {
-          label: 'Modelo principal',
-          before: 'Groq · llama-3.3-70b-versatile',
-          after: 'Anthropic · claude-haiku-5-5',
-        },
-        {
-          label: 'Modelo de respaldo 1',
-          before: 'Anthropic · claude-haiku-5-5',
-          after: 'Groq · llama-3.1-8b-instant',
-        },
-      ]);
+      expect(requested).toEqual([editedDraft]);
+      expect(card.drawerOpen()).toBe(true);
+      expect(footerButton(host, 'Guardando…')?.disabled).toBe(true);
+    });
 
-      // Summary lines show the staged draft immediately after Aplicar.
+    it('closesTheDrawerAndShowsTheSavedModelWhenTheSavedInputMatches', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const results: boolean[] = [];
+      card.modelSaved.subscribe(ok => results.push(ok));
+      card.saveRequested.subscribe(() => fixture.componentRef.setInput('busy', true));
+      editInDrawer(host);
+      footerButton(host, 'Aplicar')?.click();
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('saved', editedDraft);
+      fixture.detectChanges();
+
+      expect(results).toEqual([true]);
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.dirty()).toBe(false);
       expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
         'Anthropic · claude-haiku-5-5',
       );
@@ -1813,43 +1820,29 @@ describe('LlmFunctionCardComponent', () => {
           line.textContent?.replace(/\s+/g, ' ').trim(),
         ),
       ).toEqual(['↳ Groq · llama-3.1-8b-instant']);
-
-      // The page's save flow still saves the staged draft when confirmed.
-      card.save();
-      expect(saved).toEqual([
-        { principal: 'p2|claude-haiku-5-5', backups: ['p1|llama-3.1-8b-instant'] },
-      ]);
     });
 
-    it('restoresDraftAtOpenOnCancelXAndEscape_confirmingOnlyWhenChangedSinceOpening', () => {
-      const host = render('TUTOR', {
-        modelSummary: true,
-        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
-      });
+    it('keepsTheDrawerOpenWhenTheSaveFails', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const results: boolean[] = [];
+      card.modelSaved.subscribe(ok => results.push(ok));
+      card.saveRequested.subscribe(() => fixture.componentRef.setInput('busy', true));
+      editInDrawer(host);
 
-      // Stage a first change via Aplicar.
-      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
-      card.pick(0, 'p2|claude-haiku-5-5');
-      fixture.detectChanges();
       footerButton(host, 'Aplicar')?.click();
       fixture.detectChanges();
-      expect(card.dirty()).toBe(true);
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
 
-      // Reopen with no further edits: Cancelar closes at once without confirm and keeps the staged draft.
-      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
-      fixture.detectChanges();
-      expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
-      footerButton(host, 'Cancelar')?.click();
-      fixture.detectChanges();
-      expect(card.confirmingDiscard()).toBe(false);
-      expect(card.drawerOpen()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p2|claude-haiku-5-5', backups: [] });
-      expect(card.dirty()).toBe(true);
+      expect(results).toEqual([false]);
+      expect(card.drawerOpen()).toBe(true);
+      expect(card.draft()).toEqual(editedDraft);
+    });
 
-      // Reopen, edit the draft, and click Cancelar: asks discard confirm, and keeps edits on "Seguir editando".
-      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
-      card.pick(0, 'p1|llama-3.1-8b-instant');
-      fixture.detectChanges();
+    it('cancelWithChangesAsksToDiscard_andConfirmingRestoresTheSavedModel', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      editInDrawer(host);
+
       footerButton(host, 'Cancelar')?.click();
       fixture.detectChanges();
       expect(card.confirmingDiscard()).toBe(true);
@@ -1858,69 +1851,54 @@ describe('LlmFunctionCardComponent', () => {
       confirmDialogButton(host, 'Seguir editando')?.click();
       fixture.detectChanges();
       expect(card.confirmingDiscard()).toBe(false);
-      expect(card.drawerOpen()).toBe(true);
-      expect(card.draft().principal).toBe('p1|llama-3.1-8b-instant');
+      expect(card.draft()).toEqual(editedDraft);
 
-      // Confirming discard restores what was staged when the drawer opened (not the saved model).
       footerButton(host, 'Cancelar')?.click();
       fixture.detectChanges();
       confirmDialogButton(host, 'Descartar')?.click();
       fixture.detectChanges();
       expect(card.drawerOpen()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p2|claude-haiku-5-5', backups: [] });
-      expect(card.dirty()).toBe(true);
+      expect(card.draft()).toEqual(savedModel);
+      expect(card.dirty()).toBe(false);
       expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
-        'Anthropic · claude-haiku-5-5',
+        'Groq · llama-3.3-70b-versatile',
       );
+    });
 
-      // Closing with X after editing asks discard confirm and restores the draft at open.
+    it('closesAtOnceOnCancelAndEscapeWithoutChanges_andAsksOnXAndEscapeWithChanges', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+
       host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
-      card.addBackup();
-      card.pick(1, 'p1|llama-3.1-8b-instant');
       fixture.detectChanges();
-      host.querySelector<HTMLButtonElement>('generic-drawer button[aria-label="Cerrar"]')?.click();
+      footerButton(host, 'Cancelar')?.click();
       fixture.detectChanges();
-      expect(card.confirmingDiscard()).toBe(true);
-      expect(card.drawerOpen()).toBe(true);
-
-      confirmDialogButton(host, 'Descartar')?.click();
-      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
       expect(card.drawerOpen()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p2|claude-haiku-5-5', backups: [] });
-      expect(host.querySelector('.summary-backups')).toBeNull();
 
-      // Closing with Escape after editing asks discard confirm and restores the draft at open.
-      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
-      card.pick(0, 'p1|llama-3.1-8b-instant');
-      fixture.detectChanges();
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
-      expect(card.confirmingDiscard()).toBe(true);
-      expect(card.drawerOpen()).toBe(true);
-
-      confirmDialogButton(host, 'Descartar')?.click();
-      fixture.detectChanges();
-      expect(card.drawerOpen()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p2|claude-haiku-5-5', backups: [] });
-      expect(card.dirty()).toBe(true);
-
-      // Closing with Escape when unchanged closes at once without confirm and keeps the staged draft.
       host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
       fixture.detectChanges();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
       expect(card.confirmingDiscard()).toBe(false);
       expect(card.drawerOpen()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p2|claude-haiku-5-5', backups: [] });
 
-      // Calling discard() (from the page save bar) reverts to the saved model.
-      card.discard();
+      editInDrawer(host);
+      host.querySelector<HTMLButtonElement>('generic-drawer button[aria-label="Cerrar"]')?.click();
       fixture.detectChanges();
-      expect(card.dirty()).toBe(false);
-      expect(card.draft()).toEqual({ principal: 'p1|llama-3.3-70b-versatile', backups: [] });
-      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
-        'Groq · llama-3.3-70b-versatile',
-      );
+      expect(card.confirmingDiscard()).toBe(true);
+      confirmDialogButton(host, 'Descartar')?.click();
+      fixture.detectChanges();
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.draft()).toEqual(savedModel);
+
+      editInDrawer(host);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(true);
+      confirmDialogButton(host, 'Descartar')?.click();
+      fixture.detectChanges();
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.draft()).toEqual(savedModel);
     });
 
     it('keepsOverviewDrawerSavingDirectlyWhenModelSummaryIsFalse', () => {
