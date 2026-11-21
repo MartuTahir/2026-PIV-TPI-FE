@@ -19,7 +19,7 @@
 /* The order select and its menu below follow the Sober design of the Figma, so they are Sober only:
    Arcade keeps the kit's own select, as the panel of the filters does (styles.css). */
 
-/* TODO(ui-kit): the order select of the design is lighter than the kit control: the fill is the
+/* TODO(ui-kit#597): the order select of the design is lighter than the kit control: the fill is the
    surface of the theme and the text is 13px semibold. It keeps the 38px of the search and the
    filters button next to it. The border stays the kit's control border: the softer one of the
    design reads only 1.6:1 against the fill, under the 3:1 a control border needs (WCAG 1.4.11). */
@@ -29,7 +29,7 @@
   background: var(--tpi-surface);
 }
 
-/* TODO(ui-kit): the menu of the order select (listbox) is not the one of the design. The design has
+/* TODO(ui-kit#597): the menu of the order select (listbox) is not the one of the design. The design has
    a white menu (the theme surface on dark) with 12px corners, 8px of air and 4px between options;
    each option is 14px with 12px of padding, and the chosen one is semibold on a tint of the
    primary colour with its check on the right, in the primary colour. */
@@ -64,7 +64,7 @@
   color: var(--tpi-primary);
 }
 
-/* TODO(ui-kit): GenericFilter with showLabel does not look like the "Filtros" button of the design.
+/* TODO(ui-kit#588): GenericFilter with showLabel does not look like the "Filtros" button of the design.
    It sizes itself with --control-height, --control-padding-x and --control-bg, which the kit only
    defines inside its form controls, so out here it would be 24px tall, with no padding. It also
    fills the button (the design leaves it clear), draws no arrow and uses a thinner icon. They get
@@ -107,7 +107,7 @@
   margin-inline-start: calc(var(--count-size) + var(--space-2));
 }
 
-/* TODO(ui-kit): with filters on, the kit floats a red 16px badge on the corner of the button. The
+/* TODO(ui-kit#588): with filters on, the kit floats a red 16px badge on the corner of the button. The
    design puts the number inside it, in a 20px circle of the primary colour between the label and
    the arrow (Figma FilterButton, "activos"). */
 .filter ::ng-deep .trigger.has-label .count {

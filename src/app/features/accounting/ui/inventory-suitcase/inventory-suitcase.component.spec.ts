@@ -47,6 +47,17 @@ const ROWS: SuitcaseRow[] = [
   },
 ];
 
+/**
+ * The styles the component put in the document, as text and without the attributes of its view
+ * encapsulation and the `::ng-deep` marks, in one line: for the rules a test environment cannot compute, like `var()` or a media query.
+ */
+const css = (): string =>
+  Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ');
+
 describe('InventorySuitcaseComponent', () => {
   let fixture: ComponentFixture<InventorySuitcaseComponent>;
   let host: HTMLElement;
@@ -176,5 +187,21 @@ describe('InventorySuitcaseComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.target')?.textContent).toContain('Elegiste un espacio');
+  });
+
+  describe('the dashed border of a free slot', () => {
+    it('is drawn on the read-only slots too, which are not buttons', () => {
+      // A backpack with nothing to equip draws its free slots as a div, so the pattern cannot ask for a button.
+      expect(css()).toContain('.drop .tpi-slot:not(.tpi-filled)::before');
+      expect(css()).not.toMatch(/ button\.tpi-slot::before \{/);
+    });
+
+    it('keeps its colour in forced colours, where a background is repainted', () => {
+      const forced = /@media \(forced-colors: active\) \{(.*?)\} \}/.exec(css())?.[1] ?? '';
+
+      expect(forced).toContain('forced-color-adjust: none');
+      expect(forced).toContain('CanvasText');
+      expect(forced).toContain('Highlight');
+    });
   });
 });

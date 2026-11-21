@@ -847,7 +847,7 @@ body.student-tour-open [role='tooltip'] {
   pointer-events: none;
 }
 
-/* TODO(ui-kit): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any
+/* TODO(ui-kit#593): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any
    component, so it is set here. Sober only: arcade keeps the kit's own look. The design has a
    deeper shadow, quiet 12px group titles, and 18px boxes with a 2px muted border that sit on rows
    of 4px of air. It leaves the colour of the panel alone, which Figma draws as plain white and the
