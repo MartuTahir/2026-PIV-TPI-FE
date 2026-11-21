@@ -1518,6 +1518,40 @@ describe('QuestionEditorPageComponent', () => {
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
+    it('N-08: saves a bank question only the copies use without the panel, and says they keep their version', () => {
+      previewImpact.mockReturnValue(
+        of({
+          ...RECALCULATION,
+          estimatedSubmissions: 0,
+          affectedContents: [],
+          recalculates: false,
+        }),
+      );
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      // The backend still asks the confirmation of every recalculation (CI-66).
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(toastSuccess).toHaveBeenCalledWith(
+        'Pregunta guardada como v2. Los cuestionarios que ya la usan conservan su versión.',
+      );
+    });
+
+    it('N-08: still asks when the backend says the edit recalculates, even with no estimate yet', () => {
+      previewImpact.mockReturnValue(
+        of({ ...RECALCULATION, estimatedSubmissions: 0, recalculates: true }),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       render('7');
@@ -1526,7 +1560,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).not.toBeNull();
       expect(dialog()!.textContent).toContain(
-        'Esto recalcula 20 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 20 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
     });
@@ -1555,7 +1589,7 @@ describe('QuestionEditorPageComponent', () => {
 
       const callout = query('generic-callout', dialog()!);
       expect(callout.getAttribute('tone')).toBe('warning');
-      expect(callout.textContent).toContain('Algunas notas pueden bajar');
+      expect(callout.textContent).toContain('Algunas notas pueden cambiar');
     });
 
     it('confirming saves the edit with the confirmation and the reason', () => {

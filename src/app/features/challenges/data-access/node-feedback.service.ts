@@ -46,6 +46,13 @@ export interface AttemptFeedbackSummary {
 export interface AttemptFeedbackResult {
   /** `PASSED` or `FAILED` once graded. */
   verdict?: string | null;
+  /**
+   * The official grade, on 100 and already rounded the way the challenge says; null while the
+   * correction is pending or the score is hidden.
+   */
+  score?: number | null;
+  /** Top of the scale `score` is on; 100 when Motor does not send it. */
+  maxScore?: number | null;
   reservedItems?:
     readonly { itemInstanceId: string; itemEffect: string; multiplier?: number | null }[] | null;
   consumedItemIds?: readonly string[] | null;
@@ -62,6 +69,19 @@ export interface AttemptFeedbackResult {
         }[]
       | null;
   } | null;
+}
+
+/**
+ * The official grade of an attempt, as Motor keeps it (rounded as the challenge says), on 100.
+ * Only a score on 100 is taken: on another scale the front could not compare it with its own.
+ * @param result the result in Motor's summary
+ * @returns the grade on 100, or null when Motor has none to give
+ */
+export function officialScoreOf(result: AttemptFeedbackResult | null | undefined): number | null {
+  const score = result?.score;
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null;
+  const top = result?.maxScore;
+  return top == null || top === 100 ? score : null;
 }
 
 /** The fields of `GET /engine-challenge/attempts/me` read to tell a delivered or settled attempt. */
@@ -197,6 +217,19 @@ export class NodeFeedbackService {
         headers,
         ...(options?.quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : {}),
       },
+    );
+  }
+
+  /**
+   * The official grade of an attempt (N-05): the one Motor keeps, rounded as the challenge says.
+   * Quiet and never failing: without it the screen keeps the grade it already had.
+   * @param attemptId the attempt
+   * @returns the grade on 100, or null when Motor could not give it
+   */
+  officialScore(attemptId: string): Observable<number | null> {
+    return this.summary(attemptId, { quiet: true }).pipe(
+      map(summary => officialScoreOf(summary.result)),
+      catchError(() => of(null)),
     );
   }
 

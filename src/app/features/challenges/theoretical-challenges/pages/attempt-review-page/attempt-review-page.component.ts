@@ -55,6 +55,8 @@ import {
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
+import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
+import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -465,6 +467,7 @@ export class AttemptReviewPageComponent {
   private readonly appealService = inject(StudentAppealService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly nodeFeedback = inject(NodeFeedbackService);
 
   /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
   private readonly crumbCourse = rxResource({
@@ -577,6 +580,22 @@ export class AttemptReviewPageComponent {
    */
   protected readonly appealsClosedNotice = signal<string | null>(null);
 
+  /**
+   * N-05: the official grade Motor keeps for a graded attempt, rounded as the challenge says. The
+   * sum of the points can carry decimals the rounding took away (83,34 against 83).
+   */
+  readonly officialScore = rxResource({
+    params: () => {
+      const result = this.source()?.result;
+      return result?.status === 'GRADED' &&
+        result.attemptId === this.attemptId() &&
+        !isDevAttempt(this.attemptId())
+        ? result.attemptId
+        : undefined;
+    },
+    stream: ({ params }) => this.nodeFeedback.officialScore(params),
+  });
+
   /** The review in the language of the interface; it is built again when the language changes. */
   readonly review = computed(() => {
     const source = this.source();
@@ -584,7 +603,15 @@ export class AttemptReviewPageComponent {
       return null;
     }
     this.i18n.lang();
-    return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
+    const review = buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
+    const official = this.officialScore.hasValue() ? this.officialScore.value() : null;
+    // The header shows the grade that counts; the points of each question keep their decimals.
+    return review.grade !== null && official !== null && official !== undefined
+      ? {
+          ...review,
+          grade: formatInScale(official, gradeScaleOf(review.scale), this.i18n.locale()),
+        }
+      : review;
   });
 
   /**

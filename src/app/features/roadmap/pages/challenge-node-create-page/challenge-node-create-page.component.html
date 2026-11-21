@@ -432,6 +432,7 @@
                   [retriesError]="form.retriesError()"
                   [timeLimitMax]="timeLimitMax"
                   [livesLabel]="livesLabel()"
+                  [noLives]="livesPolicy() === 'LLM'"
                   [aiShown]="!aiHidden()"
                   [disabled]="saving() || challengeLocked()"
                   (itemsAllowedChange)="setItemsAllowed($event ? 'on' : 'off')"

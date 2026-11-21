@@ -132,13 +132,31 @@ describe('ChallengeAudienceService', () => {
     expect([...restricted()]).toEqual(['c-1']);
   });
 
-  it('blocks nothing when the batch read fails', () => {
+  it('asks each challenge by itself when the batch read fails', () => {
+    httpStub.post.mockReturnValueOnce(throwError(() => new Error('405')));
+    // The ids are asked in order: c-1, then c-2.
+    httpStub.get
+      .mockReturnValueOnce(of({ eligible: false, reason: 'NOT_IN_AUDIENCE' }))
+      .mockReturnValueOnce(of({ eligible: true, reason: null }));
+    const svc = service();
+    const restricted = TestBed.runInInjectionContext(() =>
+      svc.restrictedChallenges(() => ['c-1', 'c-2']),
+    );
+    TestBed.flushEffects();
+
+    expect(httpStub.post).toHaveBeenCalledTimes(1);
+    expect(httpStub.get).toHaveBeenCalledTimes(2);
+    expect(httpStub.get.mock.calls[0][0]).toBe(ELIGIBILITY_PATH);
+    expect([...restricted()]).toEqual(['c-1']);
+  });
+
+  it('leaves open a challenge whose own read also fails', () => {
     httpStub.post.mockReturnValueOnce(throwError(() => new Error('down')));
+    httpStub.get.mockReturnValueOnce(throwError(() => new Error('down')));
     const svc = service();
     const restricted = TestBed.runInInjectionContext(() => svc.restrictedChallenges(() => ['c-1']));
     TestBed.flushEffects();
 
-    expect(httpStub.post).toHaveBeenCalledTimes(1);
     expect(restricted().size).toBe(0);
   });
 

@@ -11,8 +11,22 @@ import {
   NodeFeedbackService,
   itemWasUsed,
   itemRecapItems,
+  officialScoreOf,
   type AttemptFeedbackSummary,
 } from './node-feedback.service';
+
+describe('officialScoreOf', () => {
+  it('takes the grade Motor kept on 100, or with no scale said', () => {
+    expect(officialScoreOf({ score: 83, maxScore: 100 })).toBe(83);
+    expect(officialScoreOf({ score: 83 })).toBe(83);
+  });
+
+  it('gives none while the grade is hidden or on another scale', () => {
+    expect(officialScoreOf({ score: null })).toBeNull();
+    expect(officialScoreOf(null)).toBeNull();
+    expect(officialScoreOf({ score: 8, maxScore: 10 })).toBeNull();
+  });
+});
 
 describe('itemWasUsed', () => {
   const shield = { itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' };

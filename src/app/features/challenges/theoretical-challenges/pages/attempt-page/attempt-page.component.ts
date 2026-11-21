@@ -529,7 +529,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [subtitle]="title()"
             [backLink]="returnLink?.target ?? attemptsLink()"
             [backQueryParams]="returnLink ? null : attemptsQuery()"
-            [backLabel]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
+            [backLabel]="pageBackNameKey | t"
           >
             <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
           </app-page>
@@ -1833,6 +1833,20 @@ export class AttemptPageComponent {
    * Name of that place. The student reads «Volver al roadmap» when the world opened the attempt and
    * «Volver al curso» when the list did: the same button never sends them to the other view.
    */
+  /**
+   * O-4: the name of where the page's back link goes («Mis intentos», «Curso»). The page reads it
+   * as «Volver a {name}»; passing «Volver a mis intentos» announced «Volver a Volver a mis intentos».
+   */
+  get pageBackNameKey(): string {
+    if (this.returnLink) {
+      return this.returnLink.kind === 'course'
+        ? 'challengeForm.courseCrumb'
+        : 'navbar.items.roadmap';
+    }
+    if (!this.practice()) return 'myAttempts.title';
+    return this.courseLink() ? 'challengeForm.courseCrumb' : 'navbar.items.dashboard';
+  }
+
   get backLabelKey(): string {
     return this.returnLink?.kind === 'course'
       ? 'theoretical.attempt.header.backToCourse'
@@ -2110,7 +2124,11 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
+    // N-05: the grade Motor kept (rounded as the challenge says) once the settlement brings it.
+    const step = this.reward();
+    const official =
+      step && 'facts' in step && step.facts ? (step.facts.officialScore ?? null) : null;
+    return `${formatInScale(official ?? result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**

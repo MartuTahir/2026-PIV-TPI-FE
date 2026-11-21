@@ -89,6 +89,7 @@ import { SectionLoadTracker } from './section-load-tracker';
 import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import {
+  isEditableActivity,
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -944,7 +945,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   readonly contentSummary = computed<string>(() => {
     this.i18n.lang();
     const units = this.cardSections().length;
-    const nodes = this.roadmapStore.sections().flatMap(section => section.activities);
+    // Only real activities: the start/end boundaries («Bienvenidos», «Felicitaciones») of each
+    // section are not something the teacher added.
+    const nodes = this.roadmapStore
+      .sections()
+      .flatMap(section => section.activities)
+      .filter(isEditableActivity);
     const readings = this.isNonPrimaryRoadmap()
       ? 0
       : nodes.filter(node => node.type === 'theory').length;

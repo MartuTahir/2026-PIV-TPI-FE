@@ -102,16 +102,18 @@
         <div class="field">
           <ng-content select="[rulesLives]" />
         </div>
-        <div class="field">
-          <generic-select
-            [label]="'challengeNodeCreate.rulesStep.retriesLabel' | t"
-            [options]="retryOptions()"
-            [value]="retries()"
-            [error]="retriesError()"
-            [disabled]="disabled()"
-            (valueChange)="setRetries($event)"
-          />
-        </div>
+        @if (!noLives()) {
+          <div class="field">
+            <generic-select
+              [label]="'challengeNodeCreate.rulesStep.retriesLabel' | t"
+              [options]="retryOptions()"
+              [value]="retries()"
+              [error]="retriesError()"
+              [disabled]="disabled()"
+              (valueChange)="setRetries($event)"
+            />
+          </div>
+        }
         <div class="field">
           <generic-select
             [label]="'challengeCreate.rules.timeLimitLabel' | t"

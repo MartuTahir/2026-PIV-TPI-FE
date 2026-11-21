@@ -766,7 +766,7 @@ describe('AttemptPageComponent', () => {
           .componentInstance as PageComponent;
         const router = TestBed.inject(Router);
         expect(router.serializeUrl(page.backLink() as UrlTree)).toBe(returnUrl);
-        expect(page.backLabel()).toBe('theoretical.attempt.header.backToRoadmap');
+        expect(page.backLabel()).toBe('navbar.items.roadmap');
       });
 
       it('keeps the attempts list as the fallback when the origin is unknown', () => {
@@ -780,7 +780,7 @@ describe('AttemptPageComponent', () => {
           .componentInstance as PageComponent;
         expect(page.backLink()).toBe('/attempts');
         expect(page.backQueryParams()).toBeNull();
-        expect(page.backLabel()).toBe('theoretical.attempt.review.backToAttempts');
+        expect(page.backLabel()).toBe('Mis intentos');
       });
     });
   });
@@ -2633,8 +2633,8 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('theoretical.attempt.practice.backHome');
-      expect(host.textContent).not.toContain('theoretical.attempt.review.backToAttempts');
+      expect(host.textContent).toContain('navbar.items.dashboard');
+      expect(host.textContent).not.toContain('Mis intentos');
     });
 
     describe('Enter', () => {
@@ -2758,8 +2758,8 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('theoretical.attempt.practice.backCourse');
-      expect(host.textContent).not.toContain('theoretical.attempt.practice.backHome');
+      expect(host.textContent).toContain('challengeForm.courseCrumb');
+      expect(host.textContent).not.toContain('navbar.items.dashboard');
       // `?courseId=` would offer the roadmap's world on a real attempt; the practice has none.
       expect(host.textContent).not.toContain('theoretical.attempt.header.backToRoadmap');
     });
