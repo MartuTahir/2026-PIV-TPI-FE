@@ -62,12 +62,19 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
             @if (auction().description; as desc) {
               <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
             }
-            <p class="lot-meta" [attr.title]="lotMetaTitle()">
-              {{ auction().typeLabel }}
-              @if (auction().lotSummary) {
-                · {{ auction().lotSummary }}
-              }
-            </p>
+            @if (auction().typeLabel || auction().lotSummary) {
+              <p class="lot-meta" [attr.title]="lotMetaTitle()">
+                {{ auction().typeLabel }}
+                @if (auction().typeLabel && auction().lotSummary) {
+                  ·
+                }
+                {{ auction().lotSummary }}
+              </p>
+            } @else if (preview()) {
+              <p class="lot-meta">
+                {{ 'marketplace.professor.auctions.form.previewEmptyMeta' | t }}
+              </p>
+            }
           </div>
           @if (!preview()) {
             <!-- The "more" menu in the top right corner, as on every card of the market. -->

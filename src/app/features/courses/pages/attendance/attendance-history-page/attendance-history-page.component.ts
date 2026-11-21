@@ -13,7 +13,6 @@ import {
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericSearchField,
@@ -50,6 +49,7 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
+import { AttendanceMarkMenuComponent } from '../../../ui/attendance/attendance-mark-menu/attendance-mark-menu.component';
 import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
@@ -76,7 +76,6 @@ interface SelectedCell {
   standalone: true,
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericSearchField,
@@ -86,6 +85,7 @@ interface SelectedCell {
     GenericTableCell,
     AttendanceHelpComponent,
     AttendanceInlineNoteComponent,
+    AttendanceMarkMenuComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
     HelpHintComponent,
@@ -251,29 +251,46 @@ interface SelectedCell {
                     @for (item of classes(); track item.id) {
                       <ng-template [genericTableCell]="columnKey(item.id)" let-row>
                         <span class="cell-wrap">
-                          <button
-                            genericButton
-                            variant="quiet"
-                            type="button"
-                            class="cell-btn"
-                            [class.selected]="isSelected(row['id'], item.id)"
-                            [attr.aria-pressed]="isSelected(row['id'], item.id)"
-                            [attr.aria-label]="cellLabel(row['name'], item, row['id'])"
-                            (click)="selectCell(row['id'], item.id)"
-                          >
-                            @if (baseOf(row['id'], item.id); as base) {
-                              <app-attendance-status-chip
-                                [letter]="base.letter"
-                                [color]="base.color"
-                              />
-                            }
-                            @for (tag of tagsOf(row['id'], item.id); track tag.id) {
-                              <app-attendance-status-chip
-                                [letter]="tag.letter"
-                                [color]="tag.color"
-                              />
-                            }
-                          </button>
+                          @let present = groups().present;
+                          @let absent = groups().absent;
+                          <!-- A click opens the window of the cell: present or absent, and the tags. -->
+                          @if (canWrite() && present && absent) {
+                            <app-attendance-mark-menu
+                              [mark]="markAt(row['id'], item.id)"
+                              [present]="present"
+                              [absent]="absent"
+                              [tags]="groups().tags"
+                              [label]="cellLabel(row['name'], item, row['id'])"
+                              (markChange)="changeMarkAt(row['id'], item.id, $event)"
+                              [active]="isChosen(row['id'], item.id)"
+                              (opened)="selectCell(row['id'], item.id)"
+                            >
+                              <span
+                                class="cell-btn"
+                                [class.selected]="isSelected(row['id'], item.id)"
+                              >
+                                @for (chip of chipsOf(row['id'], item.id); track chip.id) {
+                                  <app-attendance-status-chip
+                                    [letter]="chip.letter"
+                                    [color]="chip.color"
+                                  />
+                                }
+                              </span>
+                            </app-attendance-mark-menu>
+                          } @else {
+                            <span
+                              class="cell-btn read-only"
+                              role="img"
+                              [attr.aria-label]="cellLabel(row['name'], item, row['id'])"
+                            >
+                              @for (chip of chipsOf(row['id'], item.id); track chip.id) {
+                                <app-attendance-status-chip
+                                  [letter]="chip.letter"
+                                  [color]="chip.color"
+                                />
+                              }
+                            </span>
+                          }
                           <!-- The note opens in its own window, like the student sees it; a cell without one offers it once it is chosen. -->
                           @if (
                             markAt(row['id'], item.id).observation ||
@@ -511,12 +528,17 @@ interface SelectedCell {
       cursor: pointer;
     }
 
-    .cell-btn:hover:not(:disabled) {
+    .cell-btn:hover {
       border-color: var(--border-subtle);
     }
 
-    .cell-btn:disabled {
+    /* A professor who can only read sees the marks, with nothing to open. */
+    .cell-btn.read-only {
       cursor: default;
+    }
+
+    .cell-btn.read-only:hover {
+      border-color: transparent;
     }
 
     /* The mark the keys will change. */
@@ -524,11 +546,6 @@ interface SelectedCell {
       border-color: var(--accent-primary);
       background: var(--bg-surface-alt);
       box-shadow: 0 0 0 3px var(--focus-glow, transparent);
-    }
-
-    .cell-btn:focus-visible {
-      outline: 2px solid var(--accent-primary);
-      outline-offset: 2px;
     }
   `,
 })
@@ -772,15 +789,12 @@ export class AttendanceHistoryPageComponent {
     );
   }
 
-  /** The present or absent status that tells how the student got the class. */
-  protected baseOf(studentId: unknown, classId: string): AttendanceStatus | undefined {
-    return this.markAt(studentId, classId).present ? this.groups().present : this.groups().absent;
-  }
-
-  protected tagsOf(studentId: unknown, classId: string): AttendanceStatus[] {
-    return this.markAt(studentId, classId)
-      .tagIds.map(id => this.statusById().get(id))
-      .filter((tag): tag is AttendanceStatus => !!tag);
+  /** What a cell shows: present or absent first, then its tags. */
+  protected chipsOf(studentId: unknown, classId: string): AttendanceStatus[] {
+    const mark = this.markAt(studentId, classId);
+    const base = mark.present ? this.groups().present : this.groups().absent;
+    const tags = mark.tagIds.map(id => this.statusById().get(id));
+    return [base, ...tags].filter((status): status is AttendanceStatus => !!status);
   }
 
   protected cellLabel(studentName: unknown, item: AttendanceClass, studentId: unknown): string {
@@ -795,10 +809,16 @@ export class AttendanceHistoryPageComponent {
       : label;
   }
 
+  /** The clicked cell is the one the keys change while its window is closed. */
   protected selectCell(studentId: unknown, classId: string): void {
     this.armed.set(this.canWrite());
     this.selected.set({ studentId: String(studentId), classId });
     this.afterSelectionChange();
+  }
+
+  /** The professor changed the mark of a cell in its window. */
+  protected changeMarkAt(studentId: unknown, classId: string, mark: AttendanceMark): void {
+    this.changeMark({ studentId: String(studentId), classId }, mark);
   }
 
   /** The professor saved the note of a cell in its window. */
@@ -822,12 +842,17 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected onDocumentClick(event: MouseEvent): void {
-    if (!this.host.nativeElement.contains(event.target as Node | null)) this.armed.set(false);
+    const target = event.target as Element | null;
+    // The window of a cell lives in the overlay of the page, outside this element.
+    if (target?.closest?.('.cdk-overlay-container')) return;
+    if (!this.host.nativeElement.contains(target)) this.armed.set(false);
   }
 
   /** Tabbing away from the page content hands the keyboard back to the next control. */
   protected onFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
+    const next = event.relatedTarget as Element | null;
+    // The window of a cell takes the focus from the overlay of the page: the keys stay with the cell.
+    if (next?.closest?.('.cdk-overlay-container')) return;
     if (next && !this.host.nativeElement.contains(next)) this.armed.set(false);
   }
 
@@ -939,10 +964,12 @@ export class AttendanceHistoryPageComponent {
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
-        const selected = root.querySelector<HTMLElement>('.cell-btn.selected');
-        if (!selected) return;
+        const mark = root.querySelector<HTMLElement>('.cell-btn.selected');
+        if (!mark) return;
+        // The focus lives on the button of the cell window, around the marks.
+        const selected = mark.closest<HTMLElement>('button') ?? mark;
         const active = root.ownerDocument.activeElement;
-        if (active?.classList.contains('cell-btn') && active !== selected) {
+        if (active?.querySelector('.cell-btn') && active !== selected) {
           selected.focus({ preventScroll: true });
         }
         selected.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });

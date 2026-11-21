@@ -75,19 +75,21 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
       </generic-button>
     </ng-template>
 
-    <!-- The status line: the lives message when the lives cap applies, else the stock. -->
+    <!-- The status line: the lives message only when the lives cap is the blocking reason, else the stock. -->
     <ng-template #stockNotice>
-      @if (maxLivesReached()) {
+      @if (blocked() === 'maxLivesBlocked') {
         <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-      } @else if (livesRoom(); as count) {
-        <p class="info">
-          {{
-            (count === 1
-              ? 'marketplace.shop.livesRoomNoticeOne'
-              : 'marketplace.shop.livesRoomNoticeMany'
-            ) | t: { count }
-          }}
-        </p>
+      } @else if (blocked() === 'livesExceedBlocked') {
+        @if (livesRoom(); as count) {
+          <p class="info">
+            {{
+              (count === 1
+                ? 'marketplace.shop.livesRoomNoticeOne'
+                : 'marketplace.shop.livesRoomNoticeMany'
+              ) | t: { count }
+            }}
+          </p>
+        }
       } @else {
         <p class="info">{{ offer().stock.text }}</p>
       }

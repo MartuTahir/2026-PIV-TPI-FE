@@ -16,6 +16,7 @@ import {
 } from '../../courses/data-access/cohort-dashboard.service';
 import type { RoadmapCohortProgressWire } from '../../courses/data-access/cohort-progress.models';
 import type { CourseCohortItem } from '../../courses/data-access/course-cohort.models';
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { ProfessorCourseOverview } from './professor-overview.models';
 
 /** A read slower than this shows as "no data": it cannot hold the to-do list back. */
@@ -89,7 +90,7 @@ export class ProfessorOverviewService {
           .sort();
         return {
           id,
-          name: cohort.courseBaseName,
+          name: cohortDisplayName(cohort),
           active: wire?.activeLast7Days ?? wire?.activeLast_7Days ?? null,
           enrolled: wire?.totalEnrolled ?? null,
           // One row per challenge: the home counts challenges with something to grade, not answers.

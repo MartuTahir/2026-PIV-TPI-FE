@@ -159,6 +159,18 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
       expect(detail).not.toContain('Obtenida');
     });
 
+    it('opens the detail from a click anywhere on a row of the list, not only on the name', async () => {
+      const { fixture, el } = await render();
+      fixture.componentRef.setInput('view', 'list');
+      fixture.detectChanges();
+
+      const cell = el.querySelector<HTMLElement>('generic-table td:last-child')!;
+      cell.click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.detail')).not.toBeNull();
+    });
+
     it('shows nothing of a detail until a card is clicked', async () => {
       const { el } = await render();
 

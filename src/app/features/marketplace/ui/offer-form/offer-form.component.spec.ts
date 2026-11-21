@@ -465,6 +465,35 @@ describe('OfferFormComponent', () => {
 
         expect(component.publicationDays()).toBe('4');
       });
+
+      it('drops the expiry when its date or time is cleared, keeping the fields open and empty', () => {
+        component.toggleExpiry(true);
+        const [date] = component.publicationUntil().split('T');
+
+        component.onUntilPartsChange(date, '');
+
+        expect(component.publicationUntil()).toBe('');
+        expect(component.expiryOn()).toBe(true);
+        expect(component.untilTime()).toBe('');
+        expect(component.untilDate()).toBe(date);
+      });
+
+      it('rejects a time already past today and blocks moving on until it is fixed', () => {
+        component.toggleExpiry(true);
+        const [date, time] = local(new Date(Date.now() - 5 * 60000)).split('T');
+
+        component.onUntilPartsChange(date, time);
+
+        expect(component.publicationUntil()).toBe('');
+        expect(component.untilCleared()).toBe(true);
+        component.onNext(new Event('submit'));
+        expect(component.durationSubmitError()).toBe(true);
+
+        const [later, laterTime] = local(new Date(Date.now() + 3 * 3600000)).split('T');
+        component.onUntilPartsChange(later, laterTime);
+        expect(component.untilCleared()).toBe(false);
+        expect(component.publicationUntil()).toBe(`${later}T${laterTime}`);
+      });
     });
   });
 
@@ -2043,12 +2072,15 @@ describe('OfferFormComponent', () => {
       expect(submit()).toEqual([]);
     });
 
-    it('caps typing and paste at 50 through the native maxlength', () => {
+    it('caps typing and paste at 50 through the native maxlength and onNameChange (P5)', () => {
       seedCreate('Escudo');
 
       const input = nameInput();
       expect(input.getAttribute('maxlength')).toBe('50');
       expect(input.maxLength).toBe(50);
+
+      component.onNameChange('X'.repeat(65));
+      expect(component.customName()).toBe('X'.repeat(50));
     });
 
     describe('edit mode', () => {

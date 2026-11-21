@@ -13,6 +13,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { CohortParticipantsService } from '../../../courses/data-access/cohort-participants.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
@@ -49,6 +50,19 @@ describe('EditGoalPageComponent', () => {
         { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
+        // The enrolled count only feeds an advisory warning; the goal-form spec covers it.
+        {
+          provide: CohortParticipantsService,
+          useValue: {
+            getCohortParticipantsResource: (): {
+              value: () => undefined;
+              error: () => undefined;
+            } => ({
+              value: (): undefined => undefined,
+              error: (): undefined => undefined,
+            }),
+          },
+        },
         courseMarketContextDouble(courseClosed, {
           name: courseName,
           readOnly: readOnlyProfessor,
@@ -168,6 +182,8 @@ describe('EditGoalPageComponent', () => {
       committedAmount: 0,
       contributorsCount: 0,
       hasContributions: false,
+      // Relative to now: a fixed date turns into a past closing and blocks publishing.
+      closesAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     };
     const goalUrl = '/api/market/courses/C1/goals/10';
     const changes = { title: 'Meta lista', targetAmount: 400 };

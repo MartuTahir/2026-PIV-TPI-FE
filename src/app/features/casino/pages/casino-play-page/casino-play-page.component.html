@@ -1,4 +1,75 @@
-@if (room(); as room) {
+@if (gameMode() && room() && currentSession()) {
+  @let gameRoom = room()!;
+  @let session = currentSession()!;
+  <section class="game-mode" [attr.aria-label]="gameRoom.name">
+    <div class="game-band">
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="detailLink()"
+        [attr.aria-label]="'casino.play.roomDetailLabel' | t"
+      >
+        <generic-icon name="arrow-left" [size]="16" />
+        <span class="band-back-text">{{ 'casino.play.roomDetailLabel' | t }}</span>
+      </a>
+      <generic-title [level]="1" class="band-title">{{ gameRoom.name }}</generic-title>
+      <generic-badge class="band-badge" size="sm" tone="primary">
+        {{ 'casino.game.' + gameKey() | t }}
+      </generic-badge>
+      <app-casino-play-hud
+        class="game-hud"
+        [room]="gameRoom"
+        [chips]="session.chips"
+        [lastDelta]="lastDelta()"
+        [cashingOut]="cashingOut()"
+        [courseName]="courseName()"
+        [showIdentity]="false"
+        (cashOut)="cashOut()"
+        (dialogOpenChange)="tableInterrupted.set($event)"
+      />
+    </div>
+
+    @if (actionError(); as message) {
+      <generic-callout class="game-error" tone="danger" density="compact" [live]="true">
+        {{ message }}
+      </generic-callout>
+    }
+
+    <div class="game-host">
+      @switch (gameRoom.game) {
+        @case ('ROULETTE') {
+          <app-roulette-game
+            [courseId]="courseId()"
+            [room]="gameRoom"
+            [session]="session"
+            [interrupted]="tableInterrupted()"
+            (chipsChange)="onChipsChange($event)"
+            (sessionChange)="onSessionChange($event)"
+          />
+        }
+        @case ('BLACKJACK') {
+          <app-blackjack-game
+            [courseId]="courseId()"
+            [room]="gameRoom"
+            [session]="session"
+            (chipsChange)="onChipsChange($event)"
+            (sessionChange)="onSessionChange($event)"
+          />
+        }
+        @case ('TRUCO') {
+          <app-truco-game
+            [courseId]="courseId()"
+            [room]="gameRoom"
+            [session]="session"
+            (chipsChange)="onChipsChange($event)"
+            (sessionChange)="onSessionChange($event)"
+          />
+        }
+      }
+    </div>
+  </section>
+} @else if (room(); as room) {
   <app-page
     [title]="room.name"
     [subtitle]="courseName()"
@@ -27,6 +98,12 @@
                   {{ 'casino.play.lobby.title' | t }}
                 </generic-title>
                 <p class="lobby-copy">{{ 'casino.play.lobby.chipsExplain' | t }}</p>
+                @if (walletText()) {
+                  <p class="lobby-wallet tpi-num">
+                    <generic-item-icon kind="coin" [size]="18" />
+                    {{ walletText() }}
+                  </p>
+                }
               </div>
 
               @if (sessionsError()) {
@@ -49,12 +126,18 @@
                 </generic-callout>
               }
 
+              @if (insufficientBalance() && !roomClosed()) {
+                <generic-callout tone="warning" [live]="true">
+                  {{ insufficientText() }}
+                </generic-callout>
+              }
+
               @if (isTruco()) {
                 <div class="fixed-stake">
                   <span class="stake-label">{{ 'casino.play.lobby.fixedStakeLabel' | t }}</span>
                   <span class="stake-value tpi-num">
                     <generic-item-icon kind="coin" [size]="20" />
-                    {{ buyInChipsLabel() }}
+                    {{ buyInCoinsLabel() }}
                   </span>
                   <p class="stake-hint">{{ 'casino.play.lobby.fixedStakeHint' | t }}</p>
                 </div>
@@ -65,9 +148,9 @@
                     [min]="minBuyIn()"
                     [max]="maxBuyIn()"
                     [step]="1"
-                    [disabled]="opening() || roomClosed()"
+                    [disabled]="opening() || roomClosed() || insufficientBalance()"
                     [showValue]="true"
-                    [valueText]="buyInChipsLabel()"
+                    [valueText]="buyInCoinsLabel()"
                     [(value)]="buyIn"
                   />
                   <div class="buy-in-input-row">
@@ -76,8 +159,8 @@
                       inputmode="numeric"
                       [label]="'casino.play.lobby.buyInExactLabel' | t"
                       [unit]="'casino.form.unit.coins' | t"
-                      [hint]="'casino.play.lobby.buyInRangeHint' | t: { range: buyInRangeLabel() }"
-                      [disabled]="opening() || roomClosed()"
+                      [hint]="buyInHint()"
+                      [disabled]="opening() || roomClosed() || insufficientBalance()"
                       [(value)]="buyInInput"
                       (valueChange)="onBuyInInputChange($event)"
                       (touch)="syncBuyInInput()"
@@ -87,9 +170,6 @@
               }
 
               <div class="lobby-actions">
-                <a genericButton variant="ghost" [routerLink]="roomsLink()">
-                  {{ 'casino.play.backToRooms' | t }}
-                </a>
                 <generic-button
                   type="button"
                   variant="primary"
@@ -162,54 +242,6 @@
           </generic-card>
         }
 
-        @case ('active') {
-          @if (currentSession(); as session) {
-            <div class="play-stage">
-              <app-casino-play-hud
-                [room]="room"
-                [chips]="session.chips"
-                [lastDelta]="lastDelta()"
-                [cashingOut]="cashingOut()"
-                [courseName]="courseName()"
-                [showIdentity]="false"
-                (cashOut)="cashOut()"
-              />
-
-              <div class="game-host">
-                @switch (room.game) {
-                  @case ('ROULETTE') {
-                    <app-roulette-game
-                      [courseId]="courseId()"
-                      [room]="room"
-                      [session]="session"
-                      (chipsChange)="onChipsChange($event)"
-                      (sessionChange)="onSessionChange($event)"
-                    />
-                  }
-                  @case ('BLACKJACK') {
-                    <app-blackjack-game
-                      [courseId]="courseId()"
-                      [room]="room"
-                      [session]="session"
-                      (chipsChange)="onChipsChange($event)"
-                      (sessionChange)="onSessionChange($event)"
-                    />
-                  }
-                  @case ('TRUCO') {
-                    <app-truco-game
-                      [courseId]="courseId()"
-                      [room]="room"
-                      [session]="session"
-                      (chipsChange)="onChipsChange($event)"
-                      (sessionChange)="onSessionChange($event)"
-                    />
-                  }
-                }
-              </div>
-            </div>
-          }
-        }
-
         @case ('summary') {
           @if (currentSession(); as session) {
             <generic-card>
@@ -264,9 +296,6 @@
                 <div class="summary-actions">
                   <a genericButton variant="secondary" [routerLink]="roomsLink()">
                     {{ 'casino.play.backToRooms' | t }}
-                  </a>
-                  <a genericButton variant="ghost" [routerLink]="detailLink()">
-                    {{ 'casino.play.backToRoom' | t }}
                   </a>
                   @if (session.status === 'CLOSED' && !roomClosed()) {
                     <generic-button type="button" variant="primary" (click)="backToLobby()">

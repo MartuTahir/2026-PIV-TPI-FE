@@ -89,13 +89,15 @@ describe('ShopCourseItemComponent', () => {
     fixture.detectChanges();
   });
 
-  it('opens the course market from both card and list views', () => {
+  it('opens the course market from a focusable CTA link in both card and list views', () => {
     for (const view of ['cards', 'list']) {
       fixture.componentRef.setInput('view', view);
       fixture.detectChanges();
 
-      const link = (fixture.nativeElement as HTMLElement).querySelector('.vit-name a');
+      const link = (fixture.nativeElement as HTMLElement).querySelector('.vit-foot a, .vit-action');
       expect(link?.getAttribute('href')).toBe('/courses/c-1/market');
+      expect(link?.getAttribute('tabindex')).toBeNull();
+      expect(link?.textContent).toContain('Entrar a la tienda');
     }
   });
   it('asks only the offer count of its own course, once', () => {
@@ -108,16 +110,17 @@ describe('ShopCourseItemComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.vit-stock')?.textContent?.trim(),
     ).toBe('');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.wallet-line')).toBeNull();
+    expect(text('.vit-wallet')).toBe('');
   });
 
-  it('shows the course offer count instead of purchasing power', () => {
+  it('shows the course offer count and the student coin balance for that course', () => {
     catalogValue.set(catalogPage([offer(1, 50)], { total: 2, size: 1 }));
     accountingValue.set(accounting({ 'c-1': 120, 'c-2': 9999 }));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.summary()?.activeOffers).toBe(2);
-    expect(text('.wallet-line')).toBe('');
+    expect(text('.vit-wallet')).toContain('120 monedas');
+    expect(text('.vit-wallet')).not.toContain('9.999');
   });
 
   it('keeps the market entry available when the catalog fails', () => {
@@ -126,7 +129,7 @@ describe('ShopCourseItemComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.summary()).toBeNull();
-    expect(text('.wallet-line')).toBe('');
+    expect(text('.vit-wallet')).toContain('120 monedas');
     expect(text('.vit-foot')).toContain('Entrar a la tienda');
   });
 
@@ -135,24 +138,24 @@ describe('ShopCourseItemComponent', () => {
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
-    expect(text('.wallet-line')).toBe('');
+    expect(text('.vit-wallet')).toContain('—');
     // The catalog loaded fine, so its line still says what is on sale.
     expect(fixture.componentInstance.summary()?.activeOffers).toBe(1);
 
     accountingError.set(undefined);
-    accountingValue.set(accounting({ 'c-2': 10 }));
+    accountingValue.set(accounting({ 'c-1': 0, 'c-2': 10 }));
     fixture.detectChanges();
 
-    expect(text('.wallet-line')).toBe('');
+    expect(text('.vit-wallet')).toContain('0 monedas');
   });
 
-  it('says the vitrina is empty even without a balance', () => {
+  it('uses "Entrar a la tienda" consistently even when the course has no offers', () => {
     catalogValue.set(catalogPage([], { size: 1 }));
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.summary()?.activeOffers).toBe(0);
-    expect(text('.vit-foot')).toContain('Ver tienda');
+    expect(text('.vit-foot')).toContain('Entrar a la tienda');
   });
 
   it('tells the student the course has no offers, not that they did not publish any', () => {

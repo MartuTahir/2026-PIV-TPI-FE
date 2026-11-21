@@ -1,5 +1,11 @@
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { isTintableKind, itemSpriteMarkup, parsePixelRuns, tintRamp } from './item-sprite';
+import {
+  isTintableKind,
+  itemSpriteMarkup,
+  parsePixelRuns,
+  readableTint,
+  tintRamp,
+} from './item-sprite';
 
 describe('item sprite colours', () => {
   it('reads a stored free tint in lower case and drops anything else to default', () => {
@@ -47,5 +53,20 @@ describe('AI token in a free tint', () => {
     expect(tinted).not.toBe(plain);
     expect(tinted).toContain('#ffffff');
     expect(tinted.replace(/#[0-9a-f]{6}/gi, '')).toBe(plain.replace(/#[0-9a-f]{6}/gi, ''));
+  });
+});
+
+describe('near-black free tint', () => {
+  const luminance = (hex: string): number =>
+    [1, 3, 5].reduce((sum, index) => sum + parseInt(hex.slice(index, index + 2), 16), 0);
+
+  it('lifts a black tint so the chest is not drawn as a black silhouette', () => {
+    const colours = itemSpriteMarkup('chest', 1, '#000000')?.match(/#[0-9a-f]{6}/gi) ?? [];
+    expect(Math.max(...colours.map(luminance))).toBeGreaterThan(150);
+  });
+
+  it('keeps a tint that is already bright enough', () => {
+    expect(readableTint('#e03131')).toBe('#e03131');
+    expect(readableTint('#000000')).not.toBe('#000000');
   });
 });

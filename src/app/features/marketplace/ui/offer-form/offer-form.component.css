@@ -271,6 +271,23 @@ app-template-picker {
   gap: var(--space-2);
 }
 
+.until-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.until-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
 /* Floated so the legend sits inside the panel padding instead of on its border. */
 .duration-heading {
   float: left;

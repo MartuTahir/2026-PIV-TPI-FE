@@ -17,6 +17,7 @@ import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericCallout,
   GenericCard,
   GenericCoinDelta,
@@ -110,6 +111,7 @@ const FALLBACK_CONFIG: RouletteConfig = {
     CasinoCanvasComponent,
     CasinoSavedPlaysComponent,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericCard,
     GenericCoinDelta,
@@ -132,6 +134,8 @@ export class RouletteGameComponent {
   readonly courseId = input.required<string>();
   readonly room = input.required<CasinoRoom>();
   readonly session = input.required<CasinoSession>();
+  /** A page dialog (rules, cash-out) covers the table: hold the window and keep the result. */
+  readonly interrupted = input(false);
 
   readonly chipsChange = output<number>();
   readonly sessionChange = output<CasinoSession>();
@@ -156,6 +160,15 @@ export class RouletteGameComponent {
   protected readonly notice = signal<RouletteNotice | null>(null);
   protected readonly liveAnnouncement = signal('');
 
+  /** Betting board dock below the wheel; collapsing it gives the 3D table the whole stage. */
+  protected readonly boardOpen = signal(true);
+  /** "Mis jugadas" panel: a side column on wide screens, a sheet over the stage on narrow ones. */
+  protected readonly savedPlaysOpen = signal(
+    typeof matchMedia === 'function' && matchMedia('(width > 1040px)').matches,
+  );
+  /** Result announcement held while a dialog covered the table; re-announced on close (R15). */
+  private heldResult: string | null = null;
+
   /** 2D wheel animation state. */
   protected readonly wheel2dNumber = signal<number | null>(null);
   protected readonly wheel2dColor = signal<RouletteColor | null>(null);
@@ -165,6 +178,7 @@ export class RouletteGameComponent {
   protected readonly savedPlaysLoading = this.savedPlaysStore.loading;
   protected readonly savedPlaysBusy = this.savedPlaysStore.busy;
   protected readonly savedPlaysError = this.savedPlaysStore.error;
+  protected readonly savedPlaysUnavailable = this.savedPlaysStore.unavailable;
 
   protected readonly config = computed<RouletteConfig>(() => {
     const current = this.room();
@@ -186,7 +200,7 @@ export class RouletteGameComponent {
   );
 
   protected readonly timerPaused = computed(
-    () => this.phase() !== 'betting' || this.session().status !== 'ACTIVE',
+    () => this.phase() !== 'betting' || this.session().status !== 'ACTIVE' || this.interrupted(),
   );
 
   protected readonly canSpin = computed(() => !this.locked() && this.boardFit().ok);
@@ -243,6 +257,12 @@ export class RouletteGameComponent {
       const id = this.courseId();
       if (!id) return;
       untracked(() => this.savedPlaysStore.bind(id, 'ROULETTE'));
+    });
+
+    // Dialog closed after a spin landed behind it: show and announce that result now.
+    effect(() => {
+      if (this.interrupted()) return;
+      untracked(() => this.releaseHeldResult());
     });
 
     effect(() => {
@@ -353,6 +373,14 @@ export class RouletteGameComponent {
     this.notice.set(null);
     this.wheelScene?.syncBets(result.bets);
     this.announce(this.i18n.t('casino.roulette.announcements.boardDoubled'));
+  }
+
+  protected toggleBoard(): void {
+    this.boardOpen.update(open => !open);
+  }
+
+  protected toggleSavedPlays(): void {
+    this.savedPlaysOpen.update(open => !open);
   }
 
   protected onSpinRequested(): void {
@@ -510,7 +538,8 @@ export class RouletteGameComponent {
       void this.wheelScene.settleBets(result.number, result.bets);
     }
 
-    this.announceResult(result.number, result.color, net);
+    const resultText = this.resultMessage(result.number, result.color, net);
+    this.announce(resultText);
     this.chipsChange.emit(result.chips);
 
     const currentSession = this.session();
@@ -528,6 +557,24 @@ export class RouletteGameComponent {
       return;
     }
 
+    if (this.interrupted()) {
+      // The outcome stays on the table until the dialog closes; then it is announced again.
+      this.heldResult = resultText;
+      return;
+    }
+    this.scheduleNextRound();
+  }
+
+  private releaseHeldResult(): void {
+    const held = this.heldResult;
+    if (held === null) return;
+    this.heldResult = null;
+    if (this.destroyed || this.phase() !== 'result') return;
+    this.announce(held);
+    this.scheduleNextRound();
+  }
+
+  private scheduleNextRound(): void {
     const holdMs = this.isReducedMotion() ? 800 : 2400;
     this.nextRoundTimer = setTimeout(() => {
       this.nextRoundTimer = null;
@@ -566,7 +613,7 @@ export class RouletteGameComponent {
     this.countdownRef()?.restart();
   }
 
-  private announceResult(number: number, color: RouletteColor, net: number): void {
+  private resultMessage(number: number, color: RouletteColor, net: number): string {
     const colorText = this.colorLabel(color).toLowerCase();
     let message: string;
     if (net > 0) {
@@ -587,7 +634,7 @@ export class RouletteGameComponent {
         color: colorText,
       });
     }
-    this.announce(message);
+    return message;
   }
 
   private showBlockedReason(reason: RouletteFitReason | 'maxBetsReached' | undefined): void {

@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
 
 import { AssessmentSessionStatus, PairingCode } from './assessment-pairing.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
@@ -49,23 +50,29 @@ export class AssessmentPairingError extends WriteHttpError {
 @Injectable({ providedIn: 'root' })
 export class AssessmentPairingService {
   private readonly httpService = inject(HttpGenericService);
+  /** Optional so a screen without i18n still pairs; the backend then answers in English. */
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   /**
    * Requests a new pairing code for the attempt. A new code invalidates the previous one. Its
    * failure is not toasted: the launch page explains it in its own callout (with the wait of a
    * rate limit).
+   * The one-line commands it answers carry the active language, so the launcher and the installer
+   * speak the language of the page.
    * @param attemptId attempt identifier
    * @returns the code, its expiry and the launch link
    */
   requestCode(attemptId: string, runtime?: 'container' | 'vm'): Observable<PairingCode> {
     const path = pairingCodesEndpoint(attemptId);
+    const lang = this.i18n?.lang();
+    const params = { ...(runtime ? { runtime } : {}), ...(lang ? { lang } : {}) };
     return this.httpService
       .post<PairingCode>(
         path,
         {},
         {
           context: skipErrorToast(),
-          ...(runtime ? { params: { runtime } } : {}),
+          ...(Object.keys(params).length > 0 ? { params } : {}),
         },
       )
       .pipe(

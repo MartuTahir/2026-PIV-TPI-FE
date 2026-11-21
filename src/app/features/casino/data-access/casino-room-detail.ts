@@ -1,5 +1,5 @@
 import { I18nPort } from '../../../core/i18n';
-import { durationText, enumKey, plainNumber, unitAmount } from './casino-room-display';
+import { coinAmount, durationText, enumKey, plainNumber, unitAmount } from './casino-room-display';
 import { ROULETTE_BET_TYPES, maxRoundPayout, roomFormFrom } from './casino-room-form';
 import { CasinoBank, CasinoRoom, RouletteBetType } from './casino.models';
 
@@ -88,7 +88,7 @@ export function roomStats(
   if (room.game === 'TRUCO') {
     const config = room.config;
     return [
-      { label: t(i18n, 'config.stake'), value: num(config.stake), coin: true },
+      { label: t(i18n, 'config.stake'), value: coinAmount(i18n, config.stake), coin: true },
       {
         label: t(i18n, 'detail.commission'),
         value: t(i18n, 'value.percent', { n: config.commissionPercent }),
@@ -115,7 +115,7 @@ export function roomStats(
   const stats: RoomStat[] = [
     {
       label: t(i18n, 'config.buyIn'),
-      value: t(i18n, 'detail.range', { min: num(config.minBuyIn), max: num(config.maxBuyIn) }),
+      value: t(i18n, 'detail.coinRange', { min: num(config.minBuyIn), max: num(config.maxBuyIn) }),
       coin: true,
     },
     {
@@ -123,12 +123,12 @@ export function roomStats(
       value: t(i18n, 'value.chipRange', { min: num(config.minBet), max: num(maxBet) }),
       coin: false,
     },
-    { label: t(i18n, 'detail.maxCashOut'), value: num(config.maxCashOut), coin: true },
+    { label: t(i18n, 'detail.maxCashOut'), value: coinAmount(i18n, config.maxCashOut), coin: true },
   ];
   if (coverage) {
     stats.push({
       label: t(i18n, roulette ? 'detail.maxPayoutSpin' : 'detail.maxPayoutRound'),
-      value: num(coverage.need),
+      value: coinAmount(i18n, coverage.need),
       coin: true,
       hint: t(i18n, 'detail.ofBudget', {
         percent: coverage.budget > 0 ? Math.round((coverage.need / coverage.budget) * 100) : 100,
@@ -167,14 +167,23 @@ export function roomFacts(room: CasinoRoom, i18n: I18nPort, staff: boolean): Roo
           note: t(i18n, 'detail.argentineTime'),
         }
       : { label: t(i18n, 'config.schedule'), value: t(i18n, 'value.allDay') };
+  const sessionsValue = (): string => {
+    if (room.sessionsPerDay == null) return t(i18n, 'value.noLimit');
+    const one = room.sessionsPerDay === 1;
+    const key = staff
+      ? one
+        ? 'detail.sessionsStaffOne'
+        : 'detail.sessionsStaffOther'
+      : one
+        ? 'detail.sessionsStudentOne'
+        : 'detail.sessionsStudentOther';
+    return t(i18n, key, { n: plainNumber(i18n, room.sessionsPerDay) });
+  };
   const facts: RoomDetailFact[] = [
     schedule,
     {
       label: t(i18n, 'detail.sessionsPerDay'),
-      value:
-        room.sessionsPerDay == null
-          ? t(i18n, 'value.noLimit')
-          : t(i18n, 'detail.sessionsValue', { n: plainNumber(i18n, room.sessionsPerDay) }),
+      value: sessionsValue(),
     },
     {
       label: t(i18n, 'config.idleTimeout'),
@@ -217,8 +226,18 @@ export function roomRuleGroups(room: CasinoRoom, i18n: I18nPort): RoomRuleGroup[
         {
           title: t(i18n, 'groups.table'),
           facts: [
-            fact('config.seats', plainNumber(i18n, config.seats)),
-            fact('config.decks', plainNumber(i18n, config.decks)),
+            fact(
+              'config.seats',
+              t(i18n, config.seats === 1 ? 'detail.seatsOne' : 'detail.seatsOther', {
+                n: plainNumber(i18n, config.seats),
+              }),
+            ),
+            fact(
+              'config.decks',
+              t(i18n, config.decks === 1 ? 'detail.decksOne' : 'detail.decksOther', {
+                n: plainNumber(i18n, config.decks),
+              }),
+            ),
             fact('config.blackjackPayout', t(i18n, `payout.${enumKey(config.blackjackPayout)}`)),
           ],
         },
