@@ -2657,6 +2657,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
   private readonly progress = signal<Progress>(NOTHING_SAVED);
+  /**
+   * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
+   * review says it is being validated, so the pause does not read as a hang or as a failure.
+   */
+  readonly validatingBaseline = computed(() => {
+    const waitingFor = this.challenges.baselineWaitFor();
+    return waitingFor !== null && waitingFor === this.progress().challenge?.id;
+  });
   /** Which step an attempt to continue marked, so its errors show only after the teacher tried. */
   readonly triedStep = signal<ChallengeNodeStep | null>(null);
   readonly submitLabelKey = computed(() => {

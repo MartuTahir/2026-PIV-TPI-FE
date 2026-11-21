@@ -7,6 +7,7 @@ import {
 } from '../../../core/models/problem-details.model';
 
 import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
+import { PublicationBaselineUnusableError } from './publication-baseline-wait';
 import { challengeErrorStatus } from './challenge-error-message';
 
 const GIT_AUTHORING_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -61,18 +62,31 @@ export function challengeLoadErrorKey(error: unknown, namespace: string): string
   return `${namespace}.errors.${reason}`;
 }
 
+/**
+ * Text of each freeze diagnostic the practical service sends, in the order they are told: content the teacher
+ * must fix first, then a stale read, then a run that only needs waiting.
+ */
+const FREEZE_DIAGNOSTIC_KEYS: readonly (readonly [string, string])[] = [
+  ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],
+  ['STATEMENT_EMPTY', 'teacherCatalog.publication.statementEmpty'],
+  ['BASELINE_STALE', 'teacherCatalog.publication.baselineStale'],
+  ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],
+];
+
 /** Publication refusals name the missing content only when the response confirms that cause. */
 export function challengePublicationErrorKey(error: unknown): string {
+  // The baseline the publication waited for ended in a state only a change of the content fixes.
+  if (error instanceof PublicationBaselineUnusableError) {
+    return error.baselineStatus === 'INVALID'
+      ? 'teacherCatalog.publication.baselineInvalid'
+      : 'teacherCatalog.publication.baselineFailed';
+  }
   if (error instanceof PublicationFreezeRejectedError) {
     // Each key tells the teacher what to do next: only the generic one asks to save again, because saving
-    // relaunches the baseline run that a not-ready refusal is waiting for.
-    if (error.diagnostics.includes('BASELINE_NOT_READY')) {
-      return 'teacherCatalog.publication.baselineNotReady';
-    }
-    if (error.diagnostics.includes('COMPOSITION_NOT_PUBLISHABLE')) {
-      return 'teacherCatalog.publication.compositionNotPublishable';
-    }
-    return 'teacherCatalog.publication.freezeRejected';
+    // relaunches the baseline run that a not-ready refusal is waiting for. What the teacher must fix comes
+    // before what only needs waiting, so a refusal with both never asks to wait for nothing.
+    const key = FREEZE_DIAGNOSTIC_KEYS.find(([code]) => error.diagnostics.includes(code))?.[1];
+    return key ?? 'teacherCatalog.publication.freezeRejected';
   }
   const slug =
     error instanceof ApiError

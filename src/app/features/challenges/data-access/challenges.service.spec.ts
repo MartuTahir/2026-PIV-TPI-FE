@@ -30,6 +30,8 @@ import {
 } from '../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { ChallengesService, publicationNeedsFreeze } from './challenges.service';
+import { PublicationBaselineUnusableError } from './publication-baseline-wait';
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
 
 describe('ChallengesService · wire format through caseConverterInterceptor', () => {
   let service: ChallengesService;
@@ -165,6 +167,82 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    // #2951: saving a bug-fixing or refactoring challenge starts its baseline; publishing waits for it.
+    describe('while the baseline of the content is running', () => {
+      const BASELINE = '/api/practical-challenge/challenges/c1/bug-fix-baseline';
+      const REFACTORING_BASELINE = '/api/practical-challenge/challenges/c1/refactoring-baseline';
+      const notReady = {
+        status: 'REJECTED',
+        diagnostics: [
+          'BASELINE_NOT_READY: The baseline has not been validated for the current template',
+        ],
+      };
+      const refuse = (request: ReturnType<HttpTestingController['expectOne']>): void =>
+        request.flush(notReady, { status: 409, statusText: 'Conflict' });
+
+      it('asks a new freeze until the baseline is ready, says it is waiting, then publishes', () => {
+        vi.useFakeTimers();
+        try {
+          let published = false;
+          service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+          const first = httpTesting.expectOne(FREEZE);
+          const firstId = (first.request.body as { operation_id: string }).operation_id;
+          refuse(first);
+          const read = httpTesting.expectOne(BASELINE);
+          expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+          read.flush({ status: 'PENDING' });
+          expect(service.baselineWaitFor()).toBe('c1');
+          httpTesting.expectNone(STATUS);
+
+          vi.advanceTimersByTime(4000);
+          const second = httpTesting.expectOne(FREEZE);
+          // A new operation: the engine would replay the stored refusal of a repeated one.
+          expect((second.request.body as { operation_id: string }).operation_id).not.toBe(firstId);
+          second.flush({ status: 'CONFIRMED' });
+
+          httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+          expect(published).toBe(true);
+          expect(service.baselineWaitFor()).toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stops without publishing when the refactoring baseline ended INVALID', () => {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED')
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        refuse(httpTesting.expectOne(FREEZE));
+        // Not a bug-fixing challenge: its refactoring baseline is read instead.
+        httpTesting
+          .expectOne(BASELINE)
+          .flush({ code: 'NOT_BUG_FIXING' }, { status: 409, statusText: 'Conflict' });
+        httpTesting.expectOne(REFACTORING_BASELINE).flush({ status: 'INVALID' });
+
+        httpTesting.expectNone(STATUS);
+        expect(failure).toBeInstanceOf(PublicationBaselineUnusableError);
+        expect(service.baselineWaitFor()).toBeNull();
+      });
+
+      it('does not wait when the caller handles a not-ready baseline itself (course import)', () => {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, undefined, false)
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        refuse(httpTesting.expectOne(FREEZE));
+
+        httpTesting.expectNone(BASELINE);
+        expect(failure).toBeInstanceOf(PublicationFreezeRejectedError);
+        expect((failure as PublicationFreezeRejectedError).diagnostics).toEqual([
+          'BASELINE_NOT_READY',
+        ]);
+      });
     });
 
     it('does not freeze anything when the status is not PUBLISHED', () => {

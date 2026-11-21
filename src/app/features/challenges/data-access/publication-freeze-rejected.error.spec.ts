@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { challengePublicationErrorKey } from './challenge-page-errors';
 import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
+import { PublicationBaselineUnusableError } from './publication-baseline-wait';
 
 describe('PublicationFreezeRejectedError', () => {
   const refused = (body: unknown, status = 409) => new HttpErrorResponse({ status, error: body });
@@ -38,7 +39,72 @@ describe('PublicationFreezeRejectedError', () => {
   });
 });
 
+// #2950: the engine relays each practical diagnostic as "CODE: message" or "CODE (component): message", and the
+// practical service sends objects; only the code is kept, so callers compare codes and never show the message.
+describe('PublicationFreezeRejectedError with the diagnostics as they arrive', () => {
+  const refused = (diagnostics: unknown[]): PublicationFreezeRejectedError | null =>
+    PublicationFreezeRejectedError.from(
+      new HttpErrorResponse({ status: 409, error: { status: 'REJECTED', diagnostics } }),
+    );
+
+  it('keeps the code of the engine "CODE: message" and "CODE (component): message" strings', () => {
+    expect(
+      refused([
+        'BASELINE_NOT_READY: The baseline has not been validated for the current template; wait.',
+        'COMPOSITION_NOT_PUBLISHABLE (web): The component cannot be published: it has no stack.',
+      ])?.diagnostics,
+    ).toEqual(['BASELINE_NOT_READY', 'COMPOSITION_NOT_PUBLISHABLE']);
+  });
+
+  it('keeps the code of a practical {code, component_id, message} object and of a bare code', () => {
+    expect(
+      refused([{ code: 'STATEMENT_EMPTY', component_id: null, message: 'x' }, 'BASELINE_STALE'])
+        ?.diagnostics,
+    ).toEqual(['STATEMENT_EMPTY', 'BASELINE_STALE']);
+  });
+
+  it('drops entries that carry no code, so no backend sentence is kept', () => {
+    expect(
+      refused(['The baseline is not ready', { message: 'no code' }, null, 7, ''])?.diagnostics,
+    ).toEqual([]);
+  });
+
+  it('shows the specific text for the real wire format', () => {
+    expect(
+      challengePublicationErrorKey(
+        refused([
+          'BASELINE_NOT_READY: The baseline has not been validated for the current template',
+        ]),
+      ),
+    ).toBe('teacherCatalog.publication.baselineNotReady');
+  });
+});
+
 describe('challengePublicationErrorKey for a refused freeze', () => {
+  it.each<[string, string]>([
+    ['STATEMENT_EMPTY', 'teacherCatalog.publication.statementEmpty'],
+    ['BASELINE_STALE', 'teacherCatalog.publication.baselineStale'],
+  ])('maps the new diagnostic %s', (code, key) => {
+    expect(
+      challengePublicationErrorKey(new PublicationFreezeRejectedError('REJECTED', [code])),
+    ).toBe(key);
+  });
+
+  it('tells what the teacher must fix before what only needs waiting', () => {
+    expect(
+      challengePublicationErrorKey(
+        new PublicationFreezeRejectedError('REJECTED', ['BASELINE_NOT_READY', 'STATEMENT_EMPTY']),
+      ),
+    ).toBe('teacherCatalog.publication.statementEmpty');
+  });
+
+  it.each<['INVALID' | 'FAILED', string]>([
+    ['INVALID', 'teacherCatalog.publication.baselineInvalid'],
+    ['FAILED', 'teacherCatalog.publication.baselineFailed'],
+  ])('tells a baseline that ended %s with its own text', (status, key) => {
+    expect(challengePublicationErrorKey(new PublicationBaselineUnusableError(status))).toBe(key);
+  });
+
   it.each<[string, string]>([
     ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],
     ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],

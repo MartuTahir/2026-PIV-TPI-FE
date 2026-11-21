@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  signal,
 } from '@angular/core';
 
 import { Observable, catchError, defer, map, of, retry, switchMap, throwError, timer } from 'rxjs';
@@ -35,6 +36,18 @@ import {
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
 import { withWritableSettings } from '../types/challenge-settings';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+} from '../practical-challenges/data-access/bug-fix-baseline-notice';
+import {
+  bugFixBaselineEndpoint,
+  refactoringBaselineEndpoint,
+} from '../practical-challenges/data-access/challenge-authoring.service';
+import { PublicationBaselineStatus, freezeWhenBaselineReady } from './publication-baseline-wait';
+
+/** States a baseline read may report; anything else is read as unknown. */
+const BASELINE_STATUSES: ReadonlySet<string> = new Set(['PENDING', 'READY', 'INVALID', 'FAILED']);
 
 /** Answer of the engine to a publication freeze; only the status is read. */
 interface PublicationFreezeResponse {
@@ -115,6 +128,13 @@ interface ChallengeCatalogResource {
 export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
+  private readonly waitingBaseline = signal<string | null>(null);
+
+  /**
+   * Id of the challenge whose publication is waiting for its bug-fixing or refactoring baseline to finish,
+   * null otherwise. A page shows it so the wait reads as a validation, not as a hang (#2951).
+   */
+  readonly baselineWaitFor: Signal<string | null> = this.waitingBaseline.asReadonly();
 
   /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
@@ -495,6 +515,8 @@ export class ChallengesService {
    * @param options Extra request options for the status change.
    * @param type The type of the challenge, when the caller knows it: a theoretical one is published
    *   without asking for a freeze the engine would refuse.
+   * @param waitForBaseline When publishing, wait for a bug-fixing or refactoring baseline still running
+   *   instead of failing (#2951). A caller with its own not-ready handling (the course import) passes false.
    */
   updateChallengeStatus(
     id: string,
@@ -502,6 +524,7 @@ export class ChallengesService {
     opening?: ChallengeOpeningMode,
     options?: RequestOptions,
     type?: ChallengeType,
+    waitForBaseline = true,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
@@ -511,9 +534,39 @@ export class ChallengesService {
         ...options,
       }),
     );
-    return status === 'PUBLISHED' && publicationNeedsFreeze(type)
-      ? this.freezePublication(id).pipe(switchMap(() => patch$))
-      : patch$;
+    if (status !== 'PUBLISHED' || !publicationNeedsFreeze(type)) return patch$;
+    const freeze$ = waitForBaseline
+      ? freezeWhenBaselineReady(
+          () => this.freezePublication(id),
+          () => this.latestBaselineStatus(id),
+          { pollMs: BUG_FIX_BASELINE_POLL_MS, timeoutMs: BUG_FIX_BASELINE_TIMEOUT_MS },
+          waiting => this.waitingBaseline.set(waiting ? id : null),
+        )
+      : this.freezePublication(id);
+    return freeze$.pipe(switchMap(() => patch$));
+  }
+
+  /**
+   * State of the last baseline run of a practical challenge: the bug-fixing one, or the refactoring one when
+   * the challenge is not bug fixing. Null when neither can be read, which only keeps the wait going.
+   * @param id the challenge UUID
+   * @returns the state, or null when it cannot be told
+   */
+  private latestBaselineStatus(id: string): Observable<PublicationBaselineStatus | null> {
+    const read = (url: string): Observable<PublicationBaselineStatus | null> =>
+      // error-toast-exempt: a baseline that cannot be read only keeps the publication waiting.
+      this.httpService.get<{ status?: unknown } | null>(url, { context: skipErrorToast() }).pipe(
+        map(baseline => {
+          const value = baseline?.status;
+          return typeof value === 'string' && BASELINE_STATUSES.has(value)
+            ? (value as PublicationBaselineStatus)
+            : null;
+        }),
+      );
+    return read(bugFixBaselineEndpoint(id)).pipe(
+      catchError(() => read(refactoringBaselineEndpoint(id))),
+      catchError(() => of(null)),
+    );
   }
 
   /**
