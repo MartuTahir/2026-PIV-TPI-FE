@@ -49,6 +49,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
@@ -248,6 +249,8 @@ export class LlmFunctionCardComponent {
   readonly removalReason = signal('');
   readonly confirmingCourseExceptionRemoval = signal(false);
   readonly removalFailure = signal(false);
+  /** A removal got a 409: the next try reads the row again from the reloaded list. */
+  private readonly staleRemoval = signal(false);
   readonly removalEffectiveAt = signal('');
   readonly removalChoice = signal<'now' | 'default' | 'scheduled'>('default');
   readonly acknowledgeRemovalDependents = signal(false);
@@ -355,7 +358,7 @@ export class LlmFunctionCardComponent {
   }
 
   removeCourseException(): void {
-    const item = this.removingCourseException();
+    const item = this.staleRemoval() ? this.freshRemoval() : this.removingCourseException();
     const reason = this.removalReason().trim();
     if (!item || !reason) return;
     const effectiveAt = this.removalNeedsDate()
@@ -386,8 +389,37 @@ export class LlmFunctionCardComponent {
           this.acknowledgeRemovalDependents.set(false);
           this.courseExceptions.reload();
         },
-        error: () => this.removalFailure.set(true),
+        error: (error: unknown) => {
+          this.removalFailure.set(true);
+          // A stale version (the worker applied the change meanwhile): the list comes again, so
+          // the row shows what rules now and the next try sends the version just read.
+          if (errorStatus(error) === 409) {
+            this.staleRemoval.set(true);
+            this.courseExceptions.reload();
+          }
+        },
       });
+  }
+
+  /**
+   * After a 409, the row as the reloaded list shows it: the confirmed version is only replaced
+   * by one read after the conflict, never by a background reload. Null while the list is still
+   * loading; a row that is already gone closes the dialog instead of failing again.
+   */
+  private freshRemoval(): CourseFunctionPolicy | null {
+    const item = this.removingCourseException();
+    if (!item || this.courseExceptions.isLoading() || !this.courseExceptions.hasValue()) {
+      return null;
+    }
+    this.staleRemoval.set(false);
+    const fresh = this.courseExceptions.value().find(entry => entry.courseId === item.courseId);
+    if (!fresh) {
+      this.removalFailure.set(false);
+      this.removingCourseException.set(null);
+      return null;
+    }
+    this.removingCourseException.set(fresh);
+    return fresh;
   }
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);

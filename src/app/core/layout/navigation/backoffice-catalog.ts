@@ -114,6 +114,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/llm/base-guide',
         capability: 'viewAiCalibration',
       },
+      {
+        id: 'student-keys',
+        labelKey: `${NAV}.studentKeys`,
+        route: '/admin/llm/student-keys',
+        capability: 'viewAiModels',
+      },
     ],
   },
   {

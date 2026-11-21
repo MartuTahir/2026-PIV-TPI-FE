@@ -52,13 +52,15 @@ import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-lau
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
 import { LaunchBriefChip } from '../../data-access/launch-brief';
 import { LaunchShellOption } from '../../data-access/launch-brief';
-import { LaunchWizardGuideStepComponent } from './launch-wizard-guide-step.component';
-import { LaunchWizardStepsComponent } from './launch-wizard-steps.component';
-import { LaunchWizardWaitingComponent } from './launch-wizard-waiting.component';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
+import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs } from '../launch-short-command/launch-short-command.component';
+import { LaunchComputerStageComponent } from '../launch-computer-stage/launch-computer-stage.component';
+import { LaunchDownloadStageComponent } from '../launch-download-stage/launch-download-stage.component';
+import { LaunchLevelsComponent } from '../launch-levels/launch-levels.component';
+import { LaunchPixelsComponent } from '../launch-pixels/launch-pixels.component';
+import { LaunchSummaryComponent } from '../launch-summary/launch-summary.component';
 
-const LEVELS = [1, 2, 3] as const;
 const LAST_STAGE = 3;
 const OS_IDS: readonly LaunchOs[] = ['windows', 'macos', 'linux'];
 const TICK_MS = 250;
@@ -79,6 +81,7 @@ const SPIN_MS = 900;
   selector: 'app-launch-wizard',
   imports: [
     AttemptLaunchBriefComponent,
+    BugGuardComponent,
     ChallengeDescriptionComponent,
     GenericBadge,
     GenericButton,
@@ -93,10 +96,12 @@ const SPIN_MS = 900;
     GenericSegmented,
     GenericSkeleton,
     GenericSpinner,
+    LaunchComputerStageComponent,
+    LaunchDownloadStageComponent,
     LaunchHelpComponent,
-    LaunchWizardGuideStepComponent,
-    LaunchWizardStepsComponent,
-    LaunchWizardWaitingComponent,
+    LaunchLevelsComponent,
+    LaunchPixelsComponent,
+    LaunchSummaryComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -156,14 +161,12 @@ const SPIN_MS = 900;
 
       <generic-card class="wz-main" padding="none" fill>
         <div class="wz-inner">
-          <nav class="wz-steps" [attr.aria-label]="'attemptLaunch.wizard.levels' | t">
-            <app-launch-wizard-steps
-              [levels]="levels"
-              [stage]="stage()"
-              [spinning]="spinning()"
-              (levelSelected)="goTo($event)"
-            />
-          </nav>
+          <app-launch-levels
+            class="wz-steps"
+            [stage]="stage()"
+            [spinning]="spinning()"
+            (pick)="goTo($event)"
+          />
           @if (forgeVisible()) {
             <generic-progress
               class="forge"
@@ -243,20 +246,13 @@ const SPIN_MS = 900;
                   }
                 }
                 @case (1) {
-                  <app-launch-wizard-guide-step
-                    [level]="1"
-                    [guide]="guide()"
-                    [os]="os()"
-                    (helpRequested)="openDrawer('help')"
-                  />
+                  <app-launch-computer-stage [guide]="guide()" (openHelp)="openDrawer('help')" />
                 }
                 @case (2) {
-                  <app-launch-wizard-guide-step
-                    [level]="2"
-                    [guide]="guide()"
+                  <app-launch-download-stage
                     [os]="os()"
-                    [downloadCommand]="downloadCommand()"
-                    [terminalSample]="terminalSample()"
+                    [guide]="guide()"
+                    [command]="downloadCommand()"
                   />
                 }
                 @default {
@@ -265,10 +261,11 @@ const SPIN_MS = 900;
                       @if (pendingFailed()) {
                         <ng-content select="[wizardPending]" />
                       } @else {
-                        <app-launch-wizard-waiting
-                          [title]="'attemptPreparing.statusTitle' | t"
-                          [body]="'attemptPreparing.statusBody' | t"
-                        />
+                        <div class="waiting" role="status" data-testid="link-pending">
+                          <app-launch-pixels />
+                          <p class="retro">{{ 'attemptPreparing.statusTitle' | t }}</p>
+                          <p class="small">{{ 'attemptPreparing.statusBody' | t }}</p>
+                        </div>
                       }
                     </div>
                   } @else {
@@ -523,11 +520,20 @@ const SPIN_MS = 900;
                       } @else if (
                         state() === 'empty' || state() === 'live' || state() === 'preparing'
                       ) {
-                        <app-launch-wizard-waiting
-                          [game]="true"
-                          [title]="'attemptLaunch.wizard.link.waiting' | t"
-                          [body]="'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t"
-                        />
+                        <div class="waiting waiting--game" data-testid="waiting">
+                          <div
+                            class="waiting-head"
+                            role="status"
+                            aria-describedby="waiting-game-foot"
+                          >
+                            <app-launch-pixels />
+                            <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
+                          </div>
+                          <app-bug-guard class="bug-guard" ratio="16 / 9" />
+                          <p id="waiting-game-foot" class="small waiting-foot">
+                            {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
+                          </p>
+                        </div>
                       }
                     </div>
                   }
@@ -539,136 +545,28 @@ const SPIN_MS = 900;
       </generic-card>
 
       <generic-card class="wz-side" padding="none" fill>
-        <aside class="side" aria-labelledby="wizard-summary-title">
-          <div class="side-head">
-            <h2 id="wizard-summary-title" class="eyebrow">
-              {{ 'attemptLaunch.wizard.summary' | t }}
-            </h2>
-            @if (deadlineLeft(); as left) {
-              <div class="dl-mini" [attr.title]="'attemptLaunch.wizard.deadlineHint' | t">
-                <span class="dl-row">
-                  <generic-icon name="clock" [size]="14" />
-                  <b data-testid="deadline">{{ left }}</b>
-                </span>
-                @if (deadlineClose(); as close) {
-                  <small data-testid="deadline-close">
-                    {{ 'attemptLaunch.wizard.closes' | t: { date: close } }}
-                  </small>
-                }
-              </div>
-            }
-          </div>
-          @if (opening()) {
-            <!-- Waiting messages go in the summary: the stages never give way to a loading screen. -->
-            <div class="side-wait" role="status" data-testid="wizard-waiting">
-              <ng-content select="[wizardOpening]" />
-            </div>
-          }
-          <dl class="facts">
-            @if (phase() === 'attempt') {
-              <div>
-                <dt>{{ 'attemptLaunch.wizard.app' | t }}</dt>
-                <dd><ng-content select="[launchStatus]" /></dd>
-              </div>
-            }
-            @if (repoReady() || creating()) {
-              <div>
-                <dt>{{ 'attemptLaunch.wizard.repo' | t }}</dt>
-                <dd>
-                  <generic-badge [tone]="repoReady() ? 'success' : 'gold'" data-testid="repo-chip">
-                    {{
-                      (repoReady()
-                        ? 'attemptLaunch.wizard.repoState.ready'
-                        : 'attemptLaunch.wizard.repoState.creating'
-                      ) | t
-                    }}
-                  </generic-badge>
-                </dd>
-              </div>
-            }
-          </dl>
-          @if (phraseVisible()) {
-            <p
-              class="repo-phrase"
-              [class.slow]="forgeSlow()"
-              [class.done]="repoReady()"
-              role="status"
-              aria-live="polite"
-              data-testid="forge-phrase"
-            >
-              {{ forgeText() }}
-            </p>
-          }
-          <hr class="sep" />
-          <div
-            class="side-scroll"
-            tabindex="0"
-            [attr.aria-label]="'attemptLaunch.wizard.details' | t"
-          >
-            <dl class="facts">
-              @if (language(); as value) {
-                <div data-fact="language">
-                  <dt>{{ 'attemptLaunch.wizard.language' | t }}</dt>
-                  <dd>
-                    <generic-badge appearance="outline">{{ value }}</generic-badge>
-                  </dd>
-                </div>
-              }
-              @if (modality(); as value) {
-                <div data-fact="modality">
-                  <dt>{{ 'attemptLaunch.wizard.modality' | t }}</dt>
-                  <dd>{{ value }}</dd>
-                </div>
-              }
-              @for (fact of facts(); track fact.key) {
-                <div [attr.data-fact]="fact.key">
-                  <dt>{{ fact.label }}</dt>
-                  <dd>{{ fact.value }}</dd>
-                </div>
-              }
-            </dl>
-            @if (helpers().length > 0) {
-              <ul class="helpers">
-                @for (helper of helpers(); track helper) {
-                  <li>{{ helper }}</li>
-                }
-              </ul>
-            }
-          </div>
-          <div class="side-foot">
-            <div class="wz-nav">
-              <generic-button
-                variant="ghost"
-                [disabled]="stage() === 0"
-                (click)="back()"
-                data-testid="wizard-back"
-              >
-                <generic-icon name="arrow-left" [size]="16" />
-                {{ 'attemptLaunch.wizard.back' | t }}
-              </generic-button>
-              <generic-button
-                variant="primary"
-                [disabled]="stage() === lastStage"
-                (click)="next()"
-                data-testid="wizard-next"
-              >
-                {{
-                  (stage() === 0 ? 'attemptLaunch.wizard.start' : 'attemptLaunch.wizard.next') | t
-                }}
-                <generic-icon name="arrow-right" [size]="16" />
-              </generic-button>
-            </div>
-            <generic-button
-              variant="link"
-              size="sm"
-              [disabled]="stage() === lastStage"
-              (click)="goTo(lastStage)"
-              data-testid="wizard-skip"
-            >
-              {{ 'attemptLaunch.wizard.skip' | t }}
-            </generic-button>
-          </div>
-        </aside>
+        <app-launch-summary
+          [deadlineLeft]="deadlineLeft()"
+          [deadlineClose]="deadlineClose()"
+          [opening]="opening()"
+          [showApp]="phase() === 'attempt'"
+          [creating]="creating()"
+          [repoReady]="repoReady()"
+          [phrase]="phraseVisible() ? forgeText() : null"
+          [phraseSlow]="forgeSlow()"
+          [language]="language()"
+          [modality]="modality()"
+          [facts]="facts()"
+          [helpers]="helpers()"
+          [isFirst]="stage() === 0"
+          [isLast]="stage() === lastStage"
+          (back)="back()"
+          (next)="next()"
+          (skip)="goTo(lastStage)"
+        >
+          <ng-content select="[wizardOpening]" ngProjectAs="[wizardOpening]" />
+          <ng-content select="[launchStatus]" ngProjectAs="[launchStatus]" />
+        </app-launch-summary>
       </generic-card>
 
       <generic-drawer
@@ -821,7 +719,6 @@ export class LaunchWizardComponent {
   protected readonly modality = computed(
     () => this.chips().find(chip => chip.kind === 'modality')?.label ?? null,
   );
-  protected readonly levels = LEVELS;
   protected readonly lastStage = LAST_STAGE;
   /** Stage shown: 0 is the statement, 1 to 3 the levels. */
   protected readonly stage = signal(0);
@@ -843,10 +740,6 @@ export class LaunchWizardComponent {
   protected readonly downloadCommand = computed(() =>
     this.guide().launch === 'app' ? this.macosInstallCommand() : this.pullCommand(),
   );
-  protected readonly terminalSample = computed(() => {
-    this.i18n.lang();
-    return `${this.osText('term')}\n${this.guide().prompt} ▌`;
-  });
   protected readonly liveCode = computed(() => (this.state() === 'live' ? this.code() : null));
   /** Short command with the code for the terminal of the picked system, when the backend sends it. */
   protected readonly shortCommand = computed(() => {

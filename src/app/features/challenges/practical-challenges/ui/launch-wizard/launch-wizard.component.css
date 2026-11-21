@@ -130,12 +130,11 @@
   color: var(--accent-primary);
 }
 
-/* ---------- Levels: hexagons with a segment between them ---------- */
+/* ---------- Levels: the strip that holds them, folded on the statement ---------- */
 .wz-steps {
-  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex: none;
   padding: 12px 26px 8px;
   overflow: hidden;
   max-height: 72px;
@@ -400,6 +399,61 @@
   gap: 10px;
 }
 
+.waiting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(100%, 420px));
+  align-items: center;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 240px;
+  padding: 22px;
+  border: 2px dashed var(--border-subtle);
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 10px,
+    color-mix(in srgb, var(--accent-primary) 3%, transparent) 10px 20px
+  );
+  text-align: center;
+}
+
+.waiting .small {
+  max-width: 34ch;
+  margin: 0 auto;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto) auto;
+  justify-items: center;
+  padding-block: 14px;
+}
+
+.waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game .retro {
+  white-space: nowrap;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
+.waiting--game .small {
+  max-width: 60ch;
+}
+
+.waiting-head app-launch-pixels {
+  flex: none;
+  margin: 0;
+}
+
 .linked-panel {
   display: flex;
   flex-direction: column;
@@ -443,119 +497,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Summary ---------- */
-.side {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
-}
-
-.side-head {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.dl-mini {
-  line-height: 1.3;
-  text-align: right;
-}
-
-.dl-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-body);
-  font-size: var(--wz-fs-tiny);
-  color: var(--text-muted);
-}
-
-.dl-row generic-icon {
-  color: var(--accent-gold);
-}
-
-.dl-row b {
-  font-family: var(--font-ui);
-  font-size: var(--fs-body);
-  color: var(--text-primary);
-}
-
-.dl-mini small {
-  display: block;
-  font-family: var(--font-body);
-  font-size: var(--wz-fs-tiny);
-  color: var(--text-muted);
-}
-
-.facts {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-}
-
-.facts div {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.facts dt {
-  flex: none;
-  padding-top: 3px;
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.facts dd {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-align: right;
-}
-
-.repo-phrase {
-  flex: none;
-  min-height: 34px;
-  margin: -2px 0 0;
-  font: 13px/1.3 var(--font-body);
-  color: var(--accent-gold);
-}
-
-.repo-phrase.slow {
-  color: var(--badge-warning-text);
-}
-
-.repo-phrase.done {
-  color: var(--badge-success-text);
-}
-
-.sep {
-  flex: none;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.side-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -566,58 +507,13 @@
   list-style: none;
 }
 
-.helpers {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.side-foot {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.wz-nav {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 8px;
-}
-
-.side-foot > generic-button {
-  align-self: center;
-}
-
 .drawer-help {
   display: grid;
   gap: 16px;
 }
 
-/* Waiting messages live in the summary column, never over the stages. */
-.side-wait {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-small);
-  color: var(--text-secondary);
-}
-
 /* While the attempt opens on another screen there are no levels to walk. */
-.wz.opening .wz-steps,
-.wz.opening .wz-nav,
-.wz.opening [data-testid='wizard-skip'] {
+.wz.opening .wz-steps {
   display: none;
 }
 
@@ -643,24 +539,14 @@
   }
 }
 
-@media (height <= 820px) {
-  .repo-phrase {
-    display: none;
-  }
-
-  .dl-mini small {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wz-steps {
     transition: none;
   }
 }
 
-/* Terminal commands in the download stage must wrap inside the card instead of creating a
-   horizontal scrollbar (notably the long Docker pull commands on Windows and Linux). */
+/* Terminal commands in the link stage must wrap inside the card instead of creating a
+   horizontal scrollbar (notably the long Docker run commands with the code). */
 .wp-body generic-code-block {
   display: block;
   width: 100%;
@@ -672,4 +558,17 @@
   overflow-x: hidden;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.bug-guard {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  justify-self: center;
+}
+
+@media (width <= 760px) {
+  .waiting {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

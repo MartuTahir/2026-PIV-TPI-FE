@@ -57,6 +57,12 @@ const RULES = {
    */
   viewPersonalGitCredentials: ['PROFESSOR'],
   /**
+   * "Acceso para agentes (MCP)": the professor's personal access tokens for AI agents
+   * (users-service `/auth/agent-tokens`). The backend asks for the PROFESSOR role in code and an
+   * organization; there is no permission code, so the role table decides.
+   */
+  manageAgentAccess: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -70,6 +76,12 @@ const RULES = {
    * backend's edit rule then decides per challenge row, as for the variants.
    */
   recalculateGrades: ['PROFESSOR'],
+  /**
+   * The turn and step budget of the assistant per challenge (`GET|PUT /challenges/{id}/assistant-usage-budget`,
+   * `practical-challenge.rubric.read` and `.write`, legacy PROFESSOR), the same codes as the token caps beside it.
+   */
+  readAssistantUsageBudget: ['PROFESSOR'],
+  editAssistantUsageBudget: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -321,22 +333,25 @@ const RULES = {
    * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
    * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
    * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
-   * pack holding the code reads it.
+   * pack holding the code reads it. The panel is a screen of the course staff: an account carrying
+   * the ADMIN role never enters it (`openTeacherPanel` is closed to it) and reads its courses from
+   * the academic summary instead.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
    * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
-   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
-   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
-   * enters any course of its organization as a read-only professor and holds the code too.
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN is
+   * left out of the tab (`NOT_FOR_ADMIN_ROLE`), as of every other door to the panel: it enters any
+   * course of its organization as a read-only professor and holds the code too.
    */
   viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
    * only ever sees their own courses; the GESTOR pack holds the code but develop gives the
-   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   * organization-wide report scope to ADMIN only, so the role must hold as well. An ADMIN no longer
+   * reaches it: the entry to the panel (`openTeacherPanel`) is closed to that role.
    */
   viewPlatformTeacherPanel: ['ADMIN'],
   /**
@@ -344,8 +359,9 @@ const RULES = {
    * panel of one course (`viewTeacherPanel`) or the one of every course together
    * (`viewPlatformTeacherPanel`). Never decided on its own: `can()` asks those two, so the code and
    * the role of each stay the single source and an ADMIN that only holds the aggregate code is not
-   * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
-   * `viewTeacherPanel`. This role table is only their union.
+   * left without the panel it can read. A course (`reports/teacher/:courseId`) asks this entry and
+   * `viewTeacherPanel` too. This role table is only their union. Closed to the ADMIN role
+   * (`NOT_FOR_ADMIN_ROLE`): the panel is a screen of the PROFESSOR and the GESTOR.
    */
   openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
@@ -435,6 +451,7 @@ const RULES = {
    * none of these codes (CRS-AUTHZ3), so those tabs would only show 403s.
    */
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
+  publishInteractiveHtml: ['PROFESSOR', 'GESTOR'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
@@ -582,13 +599,19 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
 
 /**
  * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
- * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
- * is decided by the permission snapshot, as everywhere else.
+ * the staff of a course (the PROFESSOR and the GESTOR), and an ADMIN reads its courses from the
+ * academic summary. It covers both doors to the teacher panel: the course tab and the entry of the
+ * Backoffice (`openTeacherPanel`, checked before its delegates, which the routes of the panel ask).
+ * The capabilities the panel reads inside stay as they are. A role-less account is decided by the
+ * permission snapshot, as everywhere else.
  */
-const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel', 'openTeacherPanel'];
 
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
-const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = [
+  'manageInstitutionalGoldenSet',
+  'publishInteractiveHtml',
+];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
@@ -613,6 +636,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
+  readAssistantUsageBudget: ['practical-challenge.rubric.read'],
+  editAssistantUsageBudget: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
@@ -696,6 +721,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
   readCourseContent: ['course.content.read'],
+  publishInteractiveHtml: ['course.interactive-html.write'],
   readCourseAttendance: ['course.attendances.read'],
   configureCohortParameters: ['course.cohort.configure'],
   listOwnCohorts: ['course.cohort.read'],
@@ -781,6 +807,9 @@ export class PermissionsService {
     if (capability === 'viewAcademicSummary') {
       return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
+      return false;
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];
@@ -795,9 +824,6 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
-      return false;
-    }
-    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

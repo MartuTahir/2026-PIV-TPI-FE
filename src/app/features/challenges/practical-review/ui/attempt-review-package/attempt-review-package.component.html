@@ -7,6 +7,12 @@
   flush
 >
   <div class="package-body">
+    <app-review-session-bar
+      [status]="sessionStatus()"
+      [now]="sessionNow()"
+      [extending]="extendingSession()"
+      (extend)="extendSession.emit()"
+    />
     @if (loading()) {
       <div class="package-loading" aria-busy="true">
         <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
@@ -24,13 +30,6 @@
       </generic-callout>
     } @else if (reviewPackage(); as reviewPackage) {
       @if (reviewPackage.submittedSha) {
-        <generic-data-list
-          [items]="items()"
-          [emptyText]="'practicalReview.package.notAvailable' | t"
-          [columns]="2"
-        />
-        <p class="tests-note">{{ 'practicalReview.package.testsNote' | t }}</p>
-
         @if (showsDesktop()) {
           <section class="desktop" aria-labelledby="attempt-review-desktop-title">
             <generic-title id="attempt-review-desktop-title" [level]="3">

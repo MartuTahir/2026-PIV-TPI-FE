@@ -3,7 +3,7 @@ import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { beforeEach, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,6 +11,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
@@ -25,6 +26,8 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 class CoursesServiceStub {
+  /** The course page asks for its cohort when it has an id: nothing comes back here. */
+  readonly getCohortByIdProgressively = (): Observable<never> => EMPTY;
   readonly getMyActiveCohortsResource = (): {
     value: () => undefined;
     isLoading: () => boolean;
@@ -105,6 +108,7 @@ describe('CohortLayoutPageComponent', () => {
   let balancesFailed = false;
   const balances = { userId: 'prof-1', courses: [] };
   const accountingStub = {
+    refresh: vi.fn(),
     userAccounting: {
       hasValue: (): boolean => !balancesFailed,
       // Like a resource in error, `value()` throws when the balances failed.
@@ -230,6 +234,19 @@ describe('CohortLayoutPageComponent', () => {
     expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
     expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
     expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
+  });
+
+  it('tells the student tour which course opened, so it goes on only there', async () => {
+    const resumeIn = vi
+      .spyOn(TestBed.inject(StudentTourState), 'resumeIn')
+      .mockImplementation(() => undefined);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    facade.cohort.set(mockCohort);
+    fixture.autoDetectChanges(true);
+    await fixture.whenStable();
+
+    expect(resumeIn).toHaveBeenCalledTimes(1);
+    expect(resumeIn).toHaveBeenCalledWith('cohort-1');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {

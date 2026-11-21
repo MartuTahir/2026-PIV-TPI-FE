@@ -5,9 +5,7 @@
   --walk-night: #12161a;
   --walk-gold: #ffd166;
   --walk-neon: #3ee6c1;
-}
-
-/* * The scene keeps the 16:9 of the art and takes the whole width, up to * what fits on screen. Sizes inside are in cqh, so the art scales with * the scene: 100cqh is the 324 px height of the background. */
+} /* * The scene keeps the 16:9 of the art and takes the whole width, up to * what fits on screen. Sizes inside are in cqh, so the art scales with * the scene: 100cqh is the 324 px height of the background. */
 .scene {
   position: relative;
   container-type: size;
@@ -60,64 +58,9 @@
   margin: 0;
 }
 
-.dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  justify-self: end;
-}
-
-.review-bar {
-  justify-self: stretch;
-  justify-content: flex-end;
-}
-
-/* "Cerrar" on the left, the two arrows together on the right. */
-.review-bar .review-close {
-  margin-right: auto;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* The correction: the picked option reads light blue, a wrong pick red, the right one green. */
-
-/* The correction is read-only: no hover, no pointer, nothing to press. */
-.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice {
-  pointer-events: none;
-}
-
-/* A disabled radio ignores accent-color and turns gray: the picked one is drawn by hand. */
-.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice input:checked {
-  appearance: none;
-  border: 2px solid #5ec8f2; /* ui-kit#321 */
-  border-radius: 50%;
-  background: radial-gradient(circle, #5ec8f2 0 45%, transparent 50%); /* ui-kit#321 */
-  opacity: 1;
-}
-
-.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.incorrect {
-  border-color: #e0483f; /* ui-kit#321 */
-  background: color-mix(in srgb, #e0483f 28%, #12161a); /* ui-kit#321 */
-}
-
-.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.correct {
-  border-color: #4caf50; /* ui-kit#321 */
-  background: color-mix(in srgb, #4caf50 22%, #12161a);
-}
-
 .scene:focus-visible {
   box-shadow: 0 0 0 3px var(--walk-neon);
-}
-
-/* * The layers and the world move with transform, on their own GPU layer: * the art is painted once and the camera only slides it. */
+} /* * The layers and the world move with transform, on their own GPU layer: * the art is painted once and the camera only slides it. */
 .layer {
   /* Reaches left of the start, so the camera can look there once the attempt is delivered. */
   position: absolute;
@@ -142,9 +85,7 @@
   inset: 0 auto 0 0;
   will-change: transform, translate;
   transition: translate 0.45s ease-out;
-}
-
-/* Square frames; each scene sets their size and the floor height. */
+} /* Square frames; each scene sets their size and the floor height. */
 .door {
   position: absolute;
   bottom: var(--floor);
@@ -179,9 +120,7 @@
   color: var(--walk-gold);
   background: var(--walk-night);
   white-space: nowrap;
-}
-
-/* The doors of a question: smaller than the exit, with a letter instead of a sign. */
+} /* The doors of a question: smaller than the exit, with a letter instead of a sign. */
 .platform-top {
   position: absolute;
   inset: 0 0 auto;
@@ -250,9 +189,7 @@
     transform: translateY(0) scale(0.35);
     opacity: 0;
   }
-}
-
-/* * RPG dialog box over the trees, so the characters on the path stay in * sight: the portrait on the left, the question and its options on the right. */
+} /* * RPG dialog box over the trees, so the characters on the path stay in * sight: the portrait on the left, the question and its options on the right. */
 .dialog {
   position: absolute;
 
@@ -304,53 +241,234 @@
   justify-items: start;
 }
 
-.dialog-body app-theory-question-answer {
-  justify-self: stretch;
+/* A narrow scene (a phone) has no room for the portrait: the question takes all the width. */
+
+.pixel-button {
+  font-family: var(--font-retro, monospace);
+  font-size: 0.8rem; /* ui-kit#322 */
+  padding: 0.45rem 0.8rem;
+  color: var(--walk-night);
+  background: var(--walk-gold);
+  border: 3px solid var(--walk-night);
+  cursor: pointer;
 }
 
-/*
- * The question panel takes the height the scene has under its controls and above the HUD, so a
- * long statement and long options are read in the same panel instead of in a short box. Short
- * questions stay compact: the height is the content's. Only the question scrolls, and "Seguir
- * caminando" stays in sight under it.
- */
-.question-dialog {
-  /* Lower than the other panels: the ribbon of the sign sticks out over its top edge. */
-  top: max(8cqh, 7rem);
-  max-height: calc(100cqh - max(8cqh, 7rem) - 4rem);
-
-  /* Only the body scrolls, so the ribbon is not cut. */
-  overflow: visible;
-  align-items: stretch;
-  border-color: var(--sign-edge, var(--walk-ink));
-
-  /* On a wide scene the lines stay at a width that is easy to read, and the panel stays centered. */
-  max-width: 64rem;
-  margin-inline: auto;
-
-  /* The body takes the panel's height, not its content's, so it is the body that scrolls. */
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+.pixel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-/* A long question or one with code: about half of the screen, as the design allows. */
-.question-dialog.wide {
-  max-width: 82rem;
+.pixel-button:focus-visible {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 2px;
 }
 
-.question-dialog .dialog-portrait {
-  align-self: start;
-  width: clamp(3rem, 14cqh, 6rem);
-  border-color: var(--sign-edge, var(--walk-night));
+.scene[data-scene='CYBERPUNK'] {
+  --sign-button-edge: transparent;
 }
 
-/* The scene's own art: the frame of its sign (no fill, so the reading surface stays flat). */
-.question-dialog.art {
-  background-clip: padding-box;
-  border: calc(var(--px) * 4.5) solid transparent;
+@media (prefers-reduced-motion: reduce) {
+  .world,
+  .layer {
+    transition: none;
+  }
+}
 
-  /* The frame at 3/8 of the sign's size (each art pixel is 3/8 of a scene pixel). */
-  border-image: var(--sign-art-board) 12 / calc(var(--px) * 4.5) round;
-  box-shadow: none;
+.scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,
+.scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .layer {
+  animation: snow-quake 0.18s steps(2) 3;
+}
+
+@keyframes snow-quake {
+  0%,
+  100% {
+    margin-left: 0;
+  }
+
+  33% {
+    margin-left: -2px;
+  }
+
+  66% {
+    margin-left: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,
+  .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .layer {
+    animation: none;
+  }
+}
+
+/* The machine's overlay: the question on top, the pad below, in the dialog box. It gets most of
+ * the scene's height so the pad (the lectern's parchment scales to it) fits without cutting its
+ * seal. */
+
+/* The box of a machine is narrower and taller, so the scene shows behind it on both sides and the
+ * machine can be drawn bigger: what the student types has to be readable. The scale of the
+ * machines grows with the height of the scene, and each step also needs the width where the
+ * 336 px typewriter, zoomed, still fits in the box (76 % of the scene, less its padding). */
+.machine-dialog {
+  left: 12%;
+  right: 12%;
+  height: 92cqh;
+  max-height: 92cqh;
+
+  --tw-zoom: 1;
+  --calc-zoom: 1;
+  --parch-max: 672px;
+  --parch-room: 92cqh;
+}
+
+@container (min-height: 560px) and (min-width: 580px) {
+  .machine-dialog {
+    --tw-zoom: 1.2;
+    --calc-zoom: 1;
+    --parch-max: 672px;
+  }
+}
+
+@container (min-height: 640px) and (min-width: 710px) {
+  .machine-dialog {
+    --tw-zoom: 1.5;
+    --calc-zoom: 1.25;
+    --parch-max: 800px;
+  }
+}
+
+@container (min-height: 720px) and (min-width: 840px) {
+  .machine-dialog {
+    --tw-zoom: 1.8;
+    --calc-zoom: 1.45;
+    --parch-max: 800px;
+  }
+}
+
+@container (min-height: 800px) and (min-width: 930px) {
+  .machine-dialog {
+    --tw-zoom: 2;
+    --calc-zoom: 1.7;
+    --parch-max: 960px;
+  }
+}
+
+@container (min-height: 900px) and (min-width: 1060px) {
+  .machine-dialog {
+    --tw-zoom: 2.3;
+    --calc-zoom: 1.95;
+    --parch-max: 960px;
+  }
+}
+
+@container (min-height: 1000px) and (min-width: 1200px) {
+  .machine-dialog {
+    --tw-zoom: 2.6;
+    --calc-zoom: 2.2;
+    --parch-max: 1120px;
+  }
+}
+
+.machine-dialog .dialog-body {
+  justify-items: stretch;
+}
+
+.machine-statement {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: var(--fs-body);
+}
+
+.machine-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+} /* * Forced colors (high contrast) drop box-shadow and drop-shadow: the focus of the scene and of * the buttons would vanish. A real outline in a system color stays visible. */
+
+@media (forced-colors: active) {
+  .scene:focus-visible,
+  .pixel-button:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* The curtain covers scene UI; its existing skip action remains reachable above it. */
+.scene[data-scene='LAVA'] .rescue-skip {
+  z-index: 1001;
+}
+
+/* Lunar regolith follows the world and meets the existing collision floor. */
+.lunar-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--floor);
+  background: url('/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png') left
+    top / auto 20cqh repeat-x;
   image-rendering: pixelated;
+}
+
+.lava-ground {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  height: var(--floor);
+  background-image:
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-top.png'),
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-fill.png');
+  background-position: left top;
+  background-repeat: repeat-x, repeat;
+  background-size: auto 26.7cqh;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.lava-floor-layer {
+  visibility: hidden;
+}
+
+.lava-finale-sea {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  background: url('/assets/theoretical-challenges/arcade/lava/background/layer-3.png') left bottom /
+    auto 100% repeat-x;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.japan-checkpoint {
+  position: absolute;
+  width: 38cqh;
+  height: 38cqh;
+
+  /* The torii artwork has transparent padding below its stone feet. */
+  transform: translate(-50%, 1.2cqh);
+  pointer-events: none;
+}
+
+.cyberpunk-checkpoint {
+  position: absolute;
+  width: 32cqh;
+  height: 30cqh;
+  transform: translate(-50%, 1.8cqh);
+  pointer-events: none;
+}
+
+.snow-checkpoint {
+  position: absolute;
+  width: 31cqh;
+  height: 38cqh;
+  transform: translate(-50%, 0.8cqh);
+  pointer-events: none;
+}
+
+.lava-checkpoint {
+  position: absolute;
+  width: 46cqh;
+  height: 35cqh;
+  transform: translate(-50%, 7.6cqh);
+  pointer-events: none;
 }

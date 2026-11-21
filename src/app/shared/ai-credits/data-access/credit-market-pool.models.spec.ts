@@ -61,7 +61,7 @@ function failure(status: number, code?: string): HttpErrorResponse {
 }
 
 describe('Market pools contract (credit-economy 0.9.0)', () => {
-  it('reads a page only with the shape it expects, so a changed contract stays pending', () => {
+  it('reads a page only with the shape it expects, so a changed contract can be retried', () => {
     expect(isMarketPoolPage({ items: [POOL], total: 1, limit: 10, offset: 0 })).toBe(true);
     expect(isMarketPoolPage({ items: [], total: 0, limit: 10, offset: 0 })).toBe(true);
     // The provisioning answer (no credit states) is not a page of pools.
@@ -85,6 +85,16 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
       }),
     ).toBe(false);
     expect(isMarketPoolPage([POOL])).toBe(false);
+    // A replenishment needs the version and the cards need the committed capacity.
+    const { version: _version, ...withoutVersion } = POOL;
+    const { allocatedCredits: _allocated, ...withoutAllocated } = POOL;
+    for (const pool of [withoutVersion, withoutAllocated]) {
+      const value = { items: [POOL, pool], total: 2, limit: 10, offset: 0 };
+      expect(isMarketPoolPage(value)).toBe(false);
+      expect(creditMarketPoolDetailOf({ value, error: undefined, loading: false }).kind).toBe(
+        'failed',
+      );
+    }
   });
 
   it('turns each figure into text as sent, without adding or deriving any balance', () => {
@@ -99,6 +109,8 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
       reserved: '5000',
       restricted: '0',
       delivered: '15000',
+      allocated: '25000',
+      version: 3,
       replenishable: true,
     });
     expect(toCreditMarketPoolRow({ ...POOL, packageCredits: null }).packageCredits).toBeNull();
@@ -127,7 +139,7 @@ describe('Market pools contract (credit-economy 0.9.0)', () => {
     expect(
       creditMarketPoolDetailOf({ value: { unexpected: true }, error: undefined, loading: false })
         .kind,
-    ).toBe('pending');
+    ).toBe('failed');
   });
 });
 

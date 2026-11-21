@@ -3,50 +3,64 @@ import { Subject, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EvidenceStudentService } from '../../challenges/practical-challenges/evidence/data-access/evidence-student.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../core/services/toast.service';
+import type { StudentKeyAvailableModel } from './student-key-policy.models';
+import { StudentKeyPolicy, StudentKeyPolicyRequest } from './student-key-policy.models';
 import { StudentKeyPolicyFacade } from './student-key-policy.facade';
-import {
-  StudentKeyPolicy,
-  StudentKeyProviderImpact,
-  StudentKeysReport,
-} from './student-key-policy.models';
 import { StudentKeyPolicyService } from './student-key-policy.service';
 
-const COURSE_A = 'cohort-a';
-const COURSE_B = 'cohort-b';
-
-function policy(courseId: string, overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
+function available(
+  deploymentId: string,
+  provider = 'openai',
+  overrides: Partial<StudentKeyAvailableModel> = {},
+): StudentKeyAvailableModel {
   return {
-    courseId,
-    configured: true,
-    practiceMode: 'STUDENT_THEN_SYSTEM',
-    assessmentMode: 'SYSTEM_ONLY',
-    models: [],
-    availableModels: [
-      {
-        provider: 'openai',
-        function: 'tutor',
-        deploymentId: 'dep-t',
-        modelId: 'm-t',
-        displayName: 'T',
-      },
-    ],
-    admittedProviders: ['openai'],
-    updatedAt: null,
-    updatedBy: null,
-    effective: [],
+    provider,
+    function: 'code_agent',
+    deploymentId,
+    modelId: deploymentId,
+    displayName: deploymentId,
+    providerLabel: provider === 'openai' ? 'OpenAI' : 'Gemini',
+    retentionClass: 'FORCED_NO_STORE',
+    acceptedForAssistedLevels: true,
+    assistedAllowed: true,
     ...overrides,
   };
 }
 
-function report(courseId: string, studentId: string): StudentKeysReport {
+function courseModel(
+  deploymentId: string,
+  provider = 'openai',
+): {
+  provider: string;
+  function: 'code_agent';
+  deploymentId: string;
+  modelId: string;
+} {
   return {
-    courseId,
+    provider,
+    function: 'code_agent' as const,
+    deploymentId,
+    modelId: deploymentId,
+  };
+}
+
+function policy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
+  return {
+    courseId: 'c1',
+    configured: true,
     practiceMode: 'STUDENT_THEN_SYSTEM',
-    students: [{ studentId, status: 'CONFIGURED', providers: ['openai'] }],
-    total: 1,
-    withoutKey: 0,
-    failing: 0,
+    assessmentMode: 'SYSTEM_ONLY',
+    models: [],
+    availableModels: [],
+    admittedProviders: ['openai'],
+    updatedAt: null,
+    updatedBy: null,
+    organizationEnabled: true,
+    organizationLockedReason: null,
+    effective: [],
+    ...overrides,
   };
 }
 
@@ -55,256 +69,465 @@ describe('StudentKeyPolicyFacade', () => {
   let service: {
     policy: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
-    reset: ReturnType<typeof vi.fn>;
     providerImpact: ReturnType<typeof vi.fn>;
-    studentKeys: ReturnType<typeof vi.fn>;
   };
+  let toast: { success: ReturnType<typeof vi.fn> };
 
-  beforeEach(() => {
+  function setup(initial: StudentKeyPolicy): void {
     service = {
-      policy: vi.fn(),
-      save: vi.fn(),
-      reset: vi.fn(),
-      providerImpact: vi.fn(),
-      studentKeys: vi.fn(),
+      policy: vi.fn(() => of(initial)),
+      providerImpact: vi.fn(() =>
+        of({ courseId: 'c1', provider: 'openai', primaryCount: 0, backupCount: 0 }),
+      ),
+      save: vi.fn((_courseId: string, request: StudentKeyPolicyRequest) =>
+        of(
+          policy({
+            practiceMode: request.practiceMode,
+            models: request.models.map(model => ({
+              provider: model.provider,
+              function: 'code_agent',
+              deploymentId: model.deploymentId,
+              modelId: model.deploymentId,
+            })),
+          }),
+        ),
+      ),
     };
+    toast = { success: vi.fn() };
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         StudentKeyPolicyFacade,
         { provide: StudentKeyPolicyService, useValue: service },
-        {
-          provide: EvidenceStudentService,
-          useValue: { roster: vi.fn().mockReturnValue(of(new Map<string, string>())) },
-        },
+        { provide: ToastService, useValue: toast },
       ],
     });
     facade = TestBed.inject(StudentKeyPolicyFacade);
+    facade.load('c1');
+  }
+
+  function setupWithPendingSave(initial: StudentKeyPolicy): Subject<StudentKeyPolicy> {
+    const pending = new Subject<StudentKeyPolicy>();
+    service = {
+      policy: vi.fn(() => of(initial)),
+      providerImpact: vi.fn(),
+      save: vi.fn(() => pending),
+    };
+    toast = { success: vi.fn() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        StudentKeyPolicyFacade,
+        { provide: StudentKeyPolicyService, useValue: service },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    facade = TestBed.inject(StudentKeyPolicyFacade);
+    facade.load('c1');
+    return pending;
+  }
+
+  function savedRequest(call = 0): StudentKeyPolicyRequest {
+    return service.save.mock.calls[call][1] as StudentKeyPolicyRequest;
+  }
+
+  beforeEach((): void => {
+    vi.clearAllMocks();
   });
 
-  describe('why saving is blocked', () => {
-    function load(overrides: Partial<StudentKeyPolicy>): void {
-      service.policy.mockReturnValue(of(policy(COURSE_A, overrides)));
-      service.studentKeys.mockReturnValue(of(report(COURSE_A, 's1')));
-      facade.load(COURSE_A);
-    }
+  it('T1: builds the view with the course models first, then the rest of the provider', () => {
+    setup(
+      policy({
+        models: [courseModel('d1')],
+        availableModels: [available('d1'), available('d2'), available('g1', 'gemini')],
+      }),
+    );
 
-    it('says the admin enabled no model when none is on offer and a student mode is chosen', () => {
-      load({ availableModels: [], models: [] });
+    const view = facade.view();
+    expect(view.role).toBe('teacher');
+    expect(view.main).toBe('on');
+    expect(view.notice).toBeNull();
+    expect(view.fallback).toBe('STUDENT_THEN_SYSTEM');
+    expect(view.providers).toEqual([
+      {
+        id: 'openai',
+        label: 'OpenAI',
+        auth: 'apiKey',
+        enabled: true,
+        modelsTotal: 2,
+        modelsEnabled: 1,
+      },
+      {
+        id: 'gemini',
+        label: 'Gemini',
+        auth: 'apiKey',
+        enabled: false,
+        modelsTotal: 1,
+        modelsEnabled: 0,
+      },
+    ]);
+    expect(view.selectedProvider).toBe('openai');
+    expect(view.models.map(model => [model.deploymentId, model.enabled, model.position])).toEqual([
+      ['d1', true, 1],
+      ['d2', false, null],
+    ]);
+  });
 
-      expect(facade.noModelsAvailable()).toBe(true);
-      expect(facade.saveBlock()).toBe('noModels');
-      expect(facade.canSave()).toBe(false);
-    });
+  it('T2: locked by the code agent or by the organization', () => {
+    setup(
+      policy({
+        organizationEnabled: false,
+        organizationLockedReason: 'CODE_AGENT_OFF',
+      }),
+    );
+    expect(facade.view().main).toBe('lockedByAgent');
+    expect(facade.view().notice).toBe('agentOff');
 
-    it('asks to pick a model when some are on offer but none is picked', () => {
-      load({ models: [] });
+    setup(policy({ organizationEnabled: false }));
+    expect(facade.view().main).toBe('lockedByOrg');
+    expect(facade.view().notice).toBe('orgOff');
+  });
 
-      expect(facade.saveBlock()).toBe('pickModel');
-      expect(facade.canSave()).toBe(false);
-    });
-
-    it('does not block a platform-key-only policy even without models', () => {
-      load({ availableModels: [], models: [], practiceMode: 'SYSTEM_ONLY' });
-
-      expect(facade.saveBlock()).toBeNull();
-      expect(facade.canSave()).toBe(true);
-    });
-
-    it('flags a picked model the admin no longer enables', () => {
-      load({
-        availableModels: [],
-        models: [
-          {
-            provider: 'openai',
-            function: 'tutor',
-            deploymentId: 'dep-gone',
-            modelId: 'gone',
-            valid: false,
-          },
+  it('T3: turning the course on without models sends every available model', () => {
+    setup(
+      policy({
+        models: [],
+        availableModels: [
+          available('d1'),
+          available('g1', 'gemini'),
+          available('d3', 'openai', { assistedAllowed: false }),
         ],
+      }),
+    );
+
+    facade.mainToggled(true);
+
+    expect(savedRequest().practiceMode).toBe('STUDENT_THEN_SYSTEM');
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'g1']);
+  });
+
+  it('T4: turning the course off keeps the same models and sends SYSTEM_ONLY', () => {
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('g1', 'gemini')],
+      }),
+    );
+
+    facade.mainToggled(false);
+
+    expect(savedRequest().practiceMode).toBe('SYSTEM_ONLY');
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'g1']);
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('T5: the fallback only changes the practice mode', () => {
+    setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+
+    facade.fallbackChanged('STUDENT_ONLY');
+
+    expect(savedRequest().practiceMode).toBe('STUDENT_ONLY');
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1']);
+  });
+
+  it('T6: turning a provider off removes all its models', () => {
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('g1', 'gemini')],
+      }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: false });
+
+    expect(savedRequest().models).toEqual([
+      { provider: 'gemini', function: 'code_agent', deploymentId: 'g1' },
+    ]);
+  });
+
+  it('T7: turning a provider on appends every available model of it', () => {
+    setup(
+      policy({
+        models: [courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('d2'), available('g1', 'gemini')],
+      }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: true });
+
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['g1', 'd1', 'd2']);
+  });
+
+  it('T8: a model toggles on after its provider and off from the list', () => {
+    setup(
+      policy({
+        models: [courseModel('d1')],
+        availableModels: [available('d1'), available('d2'), available('g1', 'gemini')],
+      }),
+    );
+
+    facade.modelToggled({ deploymentId: 'g1', enabled: true });
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'g1']);
+
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('d2')],
+        availableModels: [available('d1'), available('d2')],
+      }),
+    );
+    facade.modelToggled({ deploymentId: 'd1', enabled: false });
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d2']);
+  });
+
+  it('T9: moving a model swaps it with the enabled neighbour of its provider', () => {
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('d2'), courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('d2'), available('g1', 'gemini')],
+      }),
+    );
+
+    facade.modelMoved({ deploymentId: 'd2', direction: -1 });
+
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d2', 'd1', 'g1']);
+  });
+
+  it('T10: the only model of the course is marked as the last one while the course is on', () => {
+    setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+    expect(facade.view().models[0].lastEnabled).toBe(true);
+
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('d2')],
+        availableModels: [available('d1'), available('d2')],
+      }),
+    );
+    expect(facade.view().models.every(model => !model.lastEnabled)).toBe(true);
+  });
+
+  it('T11: while a save is pending the view is busy and later actions are dropped', () => {
+    const initial = policy({ models: [courseModel('d1')], availableModels: [available('d1')] });
+    const pending = setupWithPendingSave(initial);
+
+    facade.mainToggled(false);
+
+    expect(facade.busy()).toBe(true);
+    expect(facade.view().busy).toBe(true);
+
+    facade.fallbackChanged('STUDENT_ONLY');
+    facade.modelToggled({ deploymentId: 'd1', enabled: false });
+    expect(service.save).toHaveBeenCalledTimes(1);
+
+    pending.next(
+      policy({
+        practiceMode: 'SYSTEM_ONLY',
+        models: [courseModel('d1')],
+        availableModels: [available('d1')],
+      }),
+    );
+    pending.complete();
+
+    expect(facade.busy()).toBe(false);
+    expect(facade.view().busy).toBe(false);
+  });
+
+  it('always sends function code_agent', () => {
+    setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+
+    facade.mainToggled(false);
+    facade.providerToggled({ provider: 'openai', enabled: false });
+    facade.modelToggled({ deploymentId: 'd1', enabled: true });
+    facade.fallbackChanged('STUDENT_ONLY');
+
+    for (const call of service.save.mock.calls) {
+      const request = call[1] as StudentKeyPolicyRequest;
+      expect(request.models.every(model => model.function === 'code_agent')).toBe(true);
+    }
+  });
+
+  it('keeps the function of every model it resends', () => {
+    const other = {
+      ...courseModel('d1'),
+      function: 'tutor',
+    } as unknown as StudentKeyPolicy['models'][number];
+    setup(
+      policy({
+        models: [other, courseModel('d2')],
+        availableModels: [available('d1'), available('d2'), available('d3')],
+      }),
+    );
+
+    facade.modelToggled({ deploymentId: 'd3', enabled: true });
+
+    expect(savedRequest().models.map(model => model.function)).toEqual([
+      'tutor',
+      'code_agent',
+      'code_agent',
+    ]);
+  });
+
+  it('asks before removing a provider that students use, and removes it on confirm', () => {
+    setup(
+      policy({
+        models: [courseModel('d1'), courseModel('g1', 'gemini')],
+        availableModels: [available('d1'), available('g1', 'gemini')],
+      }),
+    );
+    service.providerImpact.mockReturnValue(
+      of({ courseId: 'c1', provider: 'openai', primaryCount: 3, backupCount: 1 }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: false });
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().providerOffConfirm).toMatchObject({
+      provider: 'openai',
+      primary: 3,
+      backup: 1,
+    });
+
+    facade.confirmProviderOff();
+
+    expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['g1']);
+    expect(facade.view().providerOffConfirm).toBeNull();
+  });
+
+  it('cancelling the provider removal sends nothing', () => {
+    setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
+    service.providerImpact.mockReturnValue(
+      of({ courseId: 'c1', provider: 'openai', primaryCount: 1, backupCount: 0 }),
+    );
+
+    facade.providerToggled({ provider: 'openai', enabled: false });
+    facade.cancelProviderOff();
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().providerOffConfirm).toBeNull();
+  });
+
+  it('says why nothing happened when the last model would go away', () => {
+    setup(
+      policy({
+        models: [courseModel('d1')],
+        availableModels: [available('d1'), available('d2')],
+      }),
+    );
+
+    facade.modelToggled({ deploymentId: 'd1', enabled: false });
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().error).toContain('al menos un modelo');
+  });
+
+  it('does not turn the course on when there is no model to offer', () => {
+    setup(policy({ practiceMode: 'SYSTEM_ONLY', models: [], availableModels: [] }));
+
+    facade.mainToggled(true);
+
+    expect(service.save).not.toHaveBeenCalled();
+    expect(facade.view().error).toContain('no tiene modelos');
+  });
+
+  it('reads a missing organizationEnabled as on', () => {
+    setup(
+      policy({
+        organizationEnabled: undefined as unknown as boolean,
+        models: [courseModel('d1')],
+        availableModels: [available('d1')],
+      }),
+    );
+
+    expect(facade.view().main).toBe('on');
+  });
+
+  describe('stale models', () => {
+    const stale = { ...courseModel('old', 'groq'), valid: false };
+    const withStale = (): StudentKeyPolicy =>
+      policy({
+        models: [courseModel('d1'), courseModel('d2'), stale],
+        availableModels: [available('d1'), available('d2'), available('d3')],
       });
 
-      expect(facade.saveBlock()).toBe('invalidModel');
-      expect(facade.canSave()).toBe(false);
+    it('lists the pinned models that lost the organization mark, with the provider label', () => {
+      setup(withStale());
+
+      expect(facade.view().staleModels).toEqual([
+        { deploymentId: 'old', modelId: 'old', provider: 'groq', providerLabel: 'groq' },
+      ]);
     });
 
-    it('allows saving once a model is picked', () => {
-      load({});
-      facade.selectModel('openai', 'tutor', 'dep-t');
-
-      expect(facade.saveBlock()).toBeNull();
-      expect(facade.canSave()).toBe(true);
-    });
-  });
-
-  it('ignores a policy read that answers after the course changed', () => {
-    const slowA = new Subject<StudentKeyPolicy>();
-    service.policy.mockImplementation((courseId: string) =>
-      courseId === COURSE_A ? slowA : of(policy(COURSE_B, { practiceMode: 'SYSTEM_ONLY' })),
-    );
-
-    facade.load(COURSE_A);
-    facade.load(COURSE_B);
-    slowA.next(policy(COURSE_A));
-
-    expect(facade.policy()?.courseId).toBe(COURSE_B);
-    expect(facade.mode()).toBe('SYSTEM_ONLY');
-  });
-
-  it('ignores a key status read that answers after a newer one', () => {
-    const slowA = new Subject<StudentKeysReport>();
-    service.policy.mockImplementation((courseId: string) => of(policy(courseId)));
-    service.studentKeys.mockImplementation((courseId: string) =>
-      courseId === COURSE_A ? slowA : of(report(COURSE_B, 'student-b')),
-    );
-
-    facade.load(COURSE_A);
-    facade.load(COURSE_B);
-    slowA.next(report(COURSE_A, 'student-a'));
-    slowA.complete();
-
-    expect(facade.rows().map(row => row.studentId)).toEqual(['student-b']);
-    expect(facade.statusState()).toBe('ready');
-  });
-
-  it('keeps the saved policy when an older policy read answers later', () => {
-    const slowRead = new Subject<StudentKeyPolicy>();
-    service.policy.mockReturnValue(slowRead);
-    service.studentKeys.mockReturnValue(of(report(COURSE_A, 'student-a')));
-    service.save.mockReturnValue(of(policy(COURSE_A, { practiceMode: 'STUDENT_ONLY' })));
-    facade.load(COURSE_A);
-    slowRead.next(policy(COURSE_A, { practiceMode: 'SYSTEM_ONLY' }));
-
-    // A second read is still in flight when the save answers.
-    facade.load(COURSE_A);
-    facade.setMode('STUDENT_ONLY');
-    facade.selectModel('openai', 'tutor', 'dep-t');
-    facade.save(COURSE_A);
-    slowRead.next(policy(COURSE_A, { practiceMode: 'SYSTEM_ONLY' }));
-
-    expect(facade.mode()).toBe('STUDENT_ONLY');
-  });
-
-  describe('removal impact', () => {
-    const saved = policy(COURSE_A, {
-      practiceMode: 'SYSTEM_ONLY',
-      models: [{ provider: 'openai', function: 'tutor', deploymentId: 'dep-t', modelId: 'm-t' }],
-    });
-    const impact: StudentKeyProviderImpact = {
-      courseId: COURSE_A,
-      provider: 'openai',
-      primaryCount: 3,
-      backupCount: 0,
-    };
-    let slowImpact: Subject<StudentKeyProviderImpact>;
-
-    beforeEach(() => {
-      slowImpact = new Subject<StudentKeyProviderImpact>();
-      service.policy.mockReturnValue(of(saved));
-      service.providerImpact.mockReturnValue(slowImpact);
-      facade.load(COURSE_A);
-      facade.selectModel('openai', 'tutor', '');
-      facade.save(COURSE_A);
-    });
-
-    it('asks the impact before removing a saved provider', () => {
-      expect(facade.busy()).toBe('impact');
-      slowImpact.next(impact);
-      slowImpact.complete();
-
-      expect(facade.pendingRemoval()).toEqual([impact]);
-      expect(facade.busy()).toBeNull();
-    });
-
-    it('does not reopen the confirmation when the impact answers after a cancel', () => {
-      facade.cancelRemoval();
-      slowImpact.next(impact);
-      slowImpact.complete();
-
-      expect(facade.pendingRemoval()).toBeNull();
-      expect(facade.busy()).toBeNull();
-    });
-
-    it('drops the impact when another course is loaded', () => {
-      facade.load(COURSE_B);
-      slowImpact.next(impact);
-      slowImpact.complete();
-
-      expect(facade.pendingRemoval()).toBeNull();
-      expect(facade.busy()).toBeNull();
-    });
-  });
-
-  describe('dynamic providers', () => {
-    function loadGroq(): void {
-      service.policy.mockReturnValue(
-        of(
-          policy(COURSE_A, {
-            admittedProviders: ['api-groq-com'],
-            availableModels: [
-              {
-                provider: 'api-groq-com',
-                function: 'tutor',
-                deploymentId: 'dep-t',
-                modelId: 'llama',
-                displayName: 'llama',
-                providerLabel: 'Groq',
-                retentionClass: 'OWNER_VISIBLE_POSSIBLE',
-                acceptedForAssistedLevels: false,
-                assistedAllowed: false,
-              },
-              {
-                provider: 'api-groq-com',
-                function: 'code_agent',
-                deploymentId: 'dep-c',
-                modelId: 'llama',
-                displayName: 'llama',
-                providerLabel: 'Groq',
-                retentionClass: 'NOT_VISIBLE_TO_OWNER',
-                acceptedForAssistedLevels: false,
-                assistedAllowed: false,
-              },
-            ],
-          }),
-        ),
+    it('uses the label of the provider when an available model knows it', () => {
+      setup(
+        policy({
+          models: [courseModel('d1'), { ...courseModel('old'), valid: false }],
+          availableModels: [available('d1')],
+        }),
       );
-      service.studentKeys.mockReturnValue(of(report(COURSE_A, 's1')));
-      facade.load(COURSE_A);
-    }
 
-    it('names a provider with the backend label and falls back to its id', () => {
-      loadGroq();
-
-      expect(facade.providerLabelOf('api-groq-com')).toBe('Groq');
-      expect(facade.providerLabelOf('api-other-com')).toBe('api-other-com');
+      expect(facade.view().staleModels?.[0].providerLabel).toBe('OpenAI');
     });
 
-    it('reads the least favorable retention among the models of a provider', () => {
-      loadGroq();
+    it('has no stale models when every pinned one is valid', () => {
+      setup(policy({ models: [courseModel('d1')], availableModels: [available('d1')] }));
 
-      expect(facade.retentionOf('api-groq-com')).toBe('OWNER_VISIBLE_POSSIBLE');
-      expect(facade.retentionOf('api-other-com')).toBeNull();
+      expect(facade.view().staleModels).toEqual([]);
     });
 
-    it('flags a picked Ask/Agent model that is not allowed for the assisted levels', () => {
-      loadGroq();
-      expect(facade.hasAssistedBlocked()).toBe(false);
+    it('removing one saves the course without it and keeps the others', () => {
+      setup(withStale());
 
-      facade.selectModel('api-groq-com', 'tutor', 'dep-t');
-      expect(facade.isAssistedBlocked('api-groq-com', 'tutor')).toBe(false);
-      expect(facade.hasAssistedBlocked()).toBe(false);
+      facade.staleModelRemoved('old');
 
-      facade.selectModel('api-groq-com', 'code_agent', 'dep-c');
-      expect(facade.isAssistedBlocked('api-groq-com', 'code_agent')).toBe(true);
-      expect(facade.hasAssistedBlocked()).toBe(true);
+      expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'd2']);
+      expect(savedRequest().practiceMode).toBe('STUDENT_THEN_SYSTEM');
     });
 
-    it('does not block saving a model limited to the tutor', () => {
-      loadGroq();
-      facade.setMode('STUDENT_THEN_SYSTEM');
-      facade.selectModel('api-groq-com', 'code_agent', 'dep-c');
+    it('removing the only model of a student mode says one is needed and does not save', () => {
+      setup(policy({ models: [stale], availableModels: [available('d1')] }));
 
-      expect(facade.canSave()).toBe(true);
+      facade.staleModelRemoved('old');
+
+      expect(service.save).not.toHaveBeenCalled();
+      expect(facade.view().error).toContain('al menos un modelo');
+    });
+
+    it('removing the last model is allowed in SYSTEM_ONLY', () => {
+      setup(
+        policy({
+          practiceMode: 'SYSTEM_ONLY',
+          models: [stale],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      facade.staleModelRemoved('old');
+
+      expect(savedRequest().models).toEqual([]);
+    });
+
+    it('every other save keeps resending the stale pinned model', () => {
+      const saves = [
+        (): void => facade.providerToggled({ provider: 'openai', enabled: true }),
+        (): void => facade.modelToggled({ deploymentId: 'd3', enabled: true }),
+        (): void => facade.modelMoved({ deploymentId: 'd1', direction: 1 }),
+        (): void => facade.fallbackChanged('STUDENT_ONLY'),
+        (): void => facade.mainToggled(false),
+      ];
+      for (const save of saves) {
+        setup(withStale());
+        save();
+        expect(savedRequest().models.map(model => model.deploymentId)).toContain('old');
+      }
+    });
+
+    it('turning the provider of the stale model off removes it, as before', () => {
+      setup(withStale());
+
+      facade.providerToggled({ provider: 'groq', enabled: false });
+
+      expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'd2']);
     });
   });
 });

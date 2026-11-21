@@ -1,3 +1,4 @@
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChangeDetectionStrategy,
@@ -12,12 +13,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericConfirmModal,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -28,6 +24,13 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
+import { AiCreditsPoolRead, aiCreditsPoolView } from '../../data-access/ai-credits-reserve';
+import {
+  AiCreditsPublishError,
+  AiCreditsPublishService,
+  aiCreditsReserveMessage,
+} from '../../data-access/ai-credits-publish.service';
 import { AutoDismiss } from '../../data-access/auto-dismiss';
 import {
   AI_CREDITS_MOCK_ENABLED,
@@ -44,10 +47,10 @@ import {
 import {
   isCourseClosedError,
   isMarketForbidden,
-  extractMarketCode,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
 import {
+  AiCreditsPublishSubmit,
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
 } from '../../data-access/catalog-manage.models';
@@ -66,7 +69,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   imports: [
     GenericCallout,
     GenericButton,
-    GenericSkeleton,
+    FormSkeletonComponent,
     GenericConfirmModal,
     OfferEditorHeadComponent,
     OfferFormComponent,
@@ -80,6 +83,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
+          [embedded]="true"
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
           [helpTopic]="helpTopics.manageOffers"
@@ -123,17 +127,16 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (!canMutate() || templates.isLoading()) {
-          <div class="loading" aria-busy="true">
-            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
-            <p class="tpi-sr-only" role="status">
-              {{
-                (canMutate()
-                  ? 'marketplace.manage.loadingTemplates'
-                  : 'marketplace.manage.loadingCohort'
-                ) | t
-              }}
-            </p>
-          </div>
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="
+              (canMutate()
+                ? 'marketplace.manage.loadingTemplates'
+                : 'marketplace.manage.loadingCohort'
+              ) | t
+            "
+          />
         } @else if (templatesError(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
             <p>{{ message }}</p>
@@ -143,14 +146,17 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </generic-callout>
         } @else {
           <app-offer-form
+            layout="single"
             mode="create"
             [templates]="formTemplates()"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
             [aiCreditsSimulated]="aiCreditsSimulated()"
+            [aiCreditsPool]="aiCreditsPool()"
             [cohortEndDate]="cohortEndDate()"
             [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
+            (aiCreditsPublish)="onAiCreditsPublish($event)"
             (cancelled)="goBack()"
           />
         }
@@ -176,6 +182,8 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
+  private readonly aiPublish = inject(AiCreditsPublishService);
+  private readonly credits = inject(CourseAiCreditsService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
@@ -235,6 +243,22 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
     aiCreditsMockListed(this.templates.value() ?? [], this.aiCreditsMockEnabled),
   );
 
+  /**
+   * What the course pool lets an AI credits package reserve. The pool endpoint is keyed by the
+   * cohort alone; the shared scope type also asks for a subject, which is never sent.
+   * A read that fails or lacks a field leaves it unknown, and unknown blocks nothing.
+   */
+  private readonly pool = this.credits.poolResource(() => {
+    const cohortId = this.courseId();
+    return this.canEdit() && cohortId ? { subjectId: cohortId, cohortId } : undefined;
+  });
+
+  readonly aiCreditsPool = computed(() =>
+    aiCreditsPoolView(
+      this.pool.hasValue() ? (this.pool.value() as unknown as AiCreditsPoolRead) : undefined,
+    ),
+  );
+
   /** Set when the publish submission itself comes back 403, not just the load. */
   private readonly submitForbidden = signal(false);
 
@@ -285,6 +309,7 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
         this.errorDetail.set(undefined);
         this.fieldErrors.set({});
         this.lastPayload = undefined;
+        this.aiPlan = undefined;
       });
     });
   }
@@ -324,10 +349,92 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
 
   /** Sends the last request again; the notice goes away, so the focus moves to the page heading. */
   retry(): void {
-    if (this.lastPayload && !this.isSubmitting()) {
+    if (this.isSubmitting()) return;
+    if (this.aiPlan) {
+      this.sendAiCredits();
+      this.head()?.focusTitle();
+    } else if (this.lastPayload) {
       this.sendPublish(this.lastPayload);
       this.head()?.focusTitle();
     }
+  }
+
+  /** The AI credits package being published: once its offer exists, a retry only finishes it. */
+  private aiPlan: { submit: AiCreditsPublishSubmit; offerId?: number } | undefined;
+
+  /**
+   * Publishes an AI credits package: the offer is saved paused, LLM reserves its quota and the offer
+   * is activated. When an earlier attempt already saved the offer, this finishes that one instead
+   * of creating another.
+   */
+  onAiCreditsPublish(submit: AiCreditsPublishSubmit): void {
+    if (this.isSubmitting() || !this.canMutate()) return;
+    this.aiPlan = {
+      submit: this.aiPlan?.offerId === undefined ? submit : this.aiPlan.submit,
+      offerId: this.aiPlan?.offerId,
+    };
+    this.sendAiCredits();
+  }
+
+  private sendAiCredits(): void {
+    const plan = this.aiPlan;
+    if (!plan) return;
+    this.isSubmitting.set(true);
+    this.errorDetail.set(undefined);
+    this.fieldErrors.set({});
+    const sentCourseId = this.courseId();
+    const sentCohort = this.inCohort();
+    const { request, packages } = plan.submit;
+    const run =
+      plan.offerId === undefined
+        ? this.aiPublish.publish(sentCourseId, request, packages)
+        : this.aiPublish.resume(sentCourseId, {
+            offerId: plan.offerId,
+            packageCredits:
+              request.configuration.itemType === 'AI_CREDITS'
+                ? request.configuration.creditsQuantity
+                : 0,
+            packages,
+          });
+    run.subscribe({
+      next: offer => {
+        this.isSubmitting.set(false);
+        this.aiPlan = undefined;
+        this.toast.success(
+          this.i18n.t('marketplace.manage.published', {
+            name: offer.customName,
+            cohort: sentCohort,
+          }),
+        );
+        if (this.courseId() !== sentCourseId) return;
+        this.form()?.markSaved();
+        this.leave.leaveAfterSave(this.link(sentCourseId));
+      },
+      error: (error: unknown) => {
+        if (!(error instanceof AiCreditsPublishError)) {
+          this.failPublish(error, sentCourseId);
+          return;
+        }
+        if (error.stage === 'create') {
+          this.failPublish(error.cause, sentCourseId);
+          return;
+        }
+        // The offer exists, paused: the retry finishes it, never publishes a second one.
+        if (this.aiPlan) this.aiPlan.offerId = error.offerId;
+        this.isSubmitting.set(false);
+        if (this.courseId() !== sentCourseId) return;
+        const reason =
+          (error.stage === 'reserve' ? aiCreditsReserveMessage(this.i18n, error.cause) : '') ||
+          marketErrorMessage(
+            this.i18n,
+            error.cause,
+            this.i18n.t('marketplace.manage.publishFallback'),
+          );
+        this.errorDetail.set(
+          `${reason} ${this.i18n.t('marketplace.manage.aiCreditsPublish.savedPaused')}`,
+        );
+      },
+    });
   }
 
   private inCohort(): string {
@@ -361,59 +468,31 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
         this.form()?.markSaved();
         this.leave.leaveAfterSave(this.link(sentCourseId));
       },
-      error: (error: unknown) => {
-        if (isAiCreditsSavedPaused(payload, error)) {
-          // tpi-market saved the offer, paused, because LLM has not opened the course's AI credits
-          // pool yet: a retry would publish it twice, so the form leaves as after a save.
-          this.isSubmitting.set(false);
-          this.toast.warning(
-            this.i18n.t('marketplace.manage.aiCreditsPausedTitle', {
-              name: payload.customName,
-              cohort: sentCohort,
-            }),
-            this.i18n.t('marketplace.manage.aiCreditsPausedDetail'),
-          );
-          if (this.courseId() !== sentCourseId) return;
-          this.form()?.markSaved();
-          this.leave.leaveAfterSave(this.link(sentCourseId));
-          return;
-        }
-        if (this.courseId() !== sentCourseId) {
-          // The form on screen belongs to another course: tell the failure with a toast instead.
-          this.isSubmitting.set(false);
-          this.toast.error(
-            this.i18n.t('marketplace.manage.publishFailedTitle'),
-            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
-          );
-          return;
-        }
-        if (isCourseClosedError(error)) {
-          this.closedByServer.set(true);
-        } else if (isMarketForbidden(error)) {
-          this.submitForbidden.set(true);
-        } else {
-          this.errorDetail.set(
-            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
-          );
-          this.fieldErrors.set(mapApiError(error).fieldErrors);
-        }
-        this.isSubmitting.set(false);
-      },
+      error: (error: unknown) => this.failPublish(error, sentCourseId),
     });
   }
-}
 
-/**
- * Whether an AI credits publication was refused after it was saved: tpi-market stores the offer,
- * asks LLM for the course's pool and, when there is none yet, pauses it and answers
- * `409 MARKET_OFFER_INACTIVE` (`CourseCatalogManageServiceImpl.linkAiCreditPool`).
- * @param payload the publication that was sent
- * @param error what tpi-market answered
- * @returns true when the offer exists, paused
- */
-export function isAiCreditsSavedPaused(
-  payload: CatalogOfferPublishRequest,
-  error: unknown,
-): boolean {
-  return payload.itemType === 'AI_CREDITS' && extractMarketCode(error) === 'MARKET_OFFER_INACTIVE';
+  /** Tells why the offer could not be saved: on the form, as a closed or forbidden course, or a toast. */
+  private failPublish(error: unknown, sentCourseId: string): void {
+    if (this.courseId() !== sentCourseId) {
+      // The form on screen belongs to another course: tell the failure with a toast instead.
+      this.isSubmitting.set(false);
+      this.toast.error(
+        this.i18n.t('marketplace.manage.publishFailedTitle'),
+        marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
+      );
+      return;
+    }
+    if (isCourseClosedError(error)) {
+      this.closedByServer.set(true);
+    } else if (isMarketForbidden(error)) {
+      this.submitForbidden.set(true);
+    } else {
+      this.errorDetail.set(
+        marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
+      );
+      this.fieldErrors.set(mapApiError(error).fieldErrors);
+    }
+    this.isSubmitting.set(false);
+  }
 }

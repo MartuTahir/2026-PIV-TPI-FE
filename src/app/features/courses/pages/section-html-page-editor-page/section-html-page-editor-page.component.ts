@@ -21,7 +21,6 @@ import {
   GenericFileModal,
   GenericIcon,
   GenericInput,
-  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
@@ -29,6 +28,7 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
@@ -78,6 +78,7 @@ function workspaceHeightPx(): number {
   selector: 'app-section-html-page-editor-page',
   standalone: true,
   imports: [
+    FormSkeletonComponent,
     BackLinkComponent,
     EditorComponent,
     FormsModule,
@@ -88,7 +89,6 @@ function workspaceHeightPx(): number {
     GenericFileModal,
     GenericIcon,
     GenericInput,
-    GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
     GenericTitle,

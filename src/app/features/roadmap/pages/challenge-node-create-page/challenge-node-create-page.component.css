@@ -171,39 +171,21 @@ app-challenge-node-create-page {
     min-height: 0;
   }
 
-  /*
-   * The title is the challenge's name, typed in the first step: it takes the room the steps leave and
-   * ends in an ellipsis, so typing it never moves the steps, which keep their place at the right.
-   */
-  .head > .title-row {
-    flex-wrap: nowrap;
-  }
-
-  .title-row > .titles {
-    flex: 1 1 0;
+  /* Full-width stepper bar under the header and above the wizard: numbered buttons spread with a
+     connector line that grows to fill between them and lights up once a step is behind. */
+  .cn-steps {
+    width: 100%;
     min-width: 0;
+    padding: var(--space-4) var(--space-5);
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--radius-card);
+    background: var(--tpi-surface);
   }
 
-  .title-row generic-title {
-    min-width: 0;
-  }
-
-  .title-row generic-title .tpi-t-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .title-row > .actions {
-    flex: none;
-  }
-
-  /* Steps beside the title: a numbered button per step, its name as caption, a line between them
-     that fills once the step is behind. */
   .cn-steps ol {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -211,6 +193,7 @@ app-challenge-node-create-page {
 
   .cn-step-item {
     display: flex;
+    flex: none;
     align-items: center;
     gap: var(--space-2);
   }
@@ -227,7 +210,8 @@ app-challenge-node-create-page {
   }
 
   .cn-step-line {
-    width: var(--space-6);
+    flex: 1 1 0;
+    min-width: var(--space-3);
     height: 2px;
     border-radius: 1px;
     background: var(--tpi-border);
@@ -235,6 +219,73 @@ app-challenge-node-create-page {
 
   .cn-step-item.is-done + .cn-step-line {
     background: var(--tpi-primary);
+  }
+
+  /* Creating step 1 before choosing an existing challenge: hint, error, and node icon row. */
+  .cn-chosen-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .cn-chosen-error {
+    margin: 0;
+    color: var(--tpi-danger);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  .cn-chosen-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-chosen-field-label {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    color: var(--tpi-text);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  .cn-icon-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .cn-icon-preview {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .cn-icon-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 4.5rem;
+    height: 4.5rem;
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-bg);
+  }
+
+  .cn-icon-name {
+    min-width: 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-ui);
+    overflow-wrap: anywhere;
   }
 
   /* First step: a narrow column for the node (source, icon, preview) and the form beside it. */
@@ -356,11 +407,1120 @@ app-challenge-node-create-page {
   .create-page.cn-cards.cn-practical-setup {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   /* Once generated, the setup stays in place, dimmed: the challenge keeps what it was created with. */
   .cn-practical-setup[inert] {
     opacity: 0.6;
+  }
+
+  /* The modality select at a field's width, and what it asks of the teacher beside it. */
+  .cn-modality-row {
+    display: grid;
+    grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+  }
+
+  .cn-field-hint {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: var(--tpi-text-secondary);
+  }
+
+  @media (width <= 40rem) {
+    .cn-modality-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Air above the technologies, so they do not sit against the card title. */
+  .field.cn-tech-field {
+    margin-top: var(--space-4);
+  }
+
+  /* The state of the pick at the end of the technologies label. */
+  .lbl.cn-tech-head {
+    align-self: stretch;
+  }
+
+  .cn-tech-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--tpi-text-secondary);
+  }
+
+  /* One row per technology in a framed list: the pick, what it runs as, and the web stacks of the
+     technology once it is picked, in three columns of the same width on every row so the
+     checkboxes and badges line up. A row without stacks leaves its last column empty on purpose:
+     it is the room the chips take when the technology is picked, so the rows never jump. */
+  .cn-tech-rows {
+    display: grid;
+    border: 1px solid var(--tpi-border);
+    border-radius: 8px;
+  }
+
+  .cn-tech-row {
+    display: grid;
+    grid-template-columns: 12rem 10.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  /* The brand icon sits with the pick, so the row reads technology → what it runs as → its stacks. */
+  .cn-tech-pick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-tech-pick[tabindex]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
+  }
+
+  .cn-tech-pick generic-checkbox,
+  .cn-tech-pick generic-radio-group {
+    min-width: 0;
+  }
+
+  .cn-tech-row + .cn-tech-row {
+    border-top: 1px solid var(--tpi-border);
+  }
+
+  .cn-tech-kind {
+    display: flex;
+    align-items: center;
+  }
+
+  .cn-tech-stacks {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .cn-tech-stack-notice {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: var(--tpi-warning);
+  }
+
+  /* Why the last row the user reached cannot be picked, never only by colour or a disabled control. */
+  .cn-tech-feedback {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: var(--tpi-warning);
+  }
+
+  .cn-tech-feedback:empty {
+    display: none;
+  }
+
+  @media (width <= 40rem) {
+    .cn-tech-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-2);
+    }
+
+    .cn-tech-stacks {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .cn-tech-answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* The wizard (Figma 2.10a–c): the technologies as cards that fill the row, wrapping when narrow. */
+  .cn-tech-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* Each card grows to share the row, so the cards always fill the width of the container. */
+  .cn-tech-card {
+    flex: 1 1 11rem;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-surface);
+  }
+
+  .cn-tech-card.is-picked {
+    border-color: var(--accent-primary-fill);
+    background: color-mix(in srgb, var(--accent-primary-fill) 8%, var(--tpi-surface));
+  }
+
+  .cn-tech-card.is-invalid {
+    border-color: var(--tpi-danger);
+  }
+
+  .cn-tech-card-body {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  /* Why a technology cannot be picked: a small inline error, as under an input. */
+  .cn-tech-reason {
+    margin: 0;
+    font-size: var(--fs-micro);
+    line-height: 1.3;
+    color: var(--tpi-danger);
+  }
+
+  .cn-field-error {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--tpi-danger);
+  }
+
+  /* Modality, backend stack and how it runs, side by side; one under the other when narrow. */
+  .cn-practical-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+  }
+
+  /* The selector brings a top margin of its own (for under the stack cards); in this row it is a column. */
+  .cn-practical-row app-web-stack-selector {
+    margin-top: 0;
+  }
+
+  @media (width <= 56rem) {
+    .cn-practical-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .cn-runs {
+    display: grid;
+    gap: var(--space-1);
+    margin-top: var(--space-4);
+  }
+
+  /* What the stack decides, as a plain list: the mark, the technology and what it runs as. */
+  .cn-runs-card {
+    display: grid;
+    padding: var(--space-1) var(--space-4);
+    border: var(--border-width, 1px) solid var(--tpi-border);
+    border-radius: var(--tpi-radius-md);
+    background: var(--tpi-surface);
+  }
+
+  .cn-runs-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    padding-block: var(--space-2);
+  }
+
+  .cn-runs-row + .cn-runs-row {
+    border-top: var(--border-width, 1px) solid var(--tpi-border);
+  }
+
+  .cn-runs-tech {
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--tpi-text);
+    overflow-wrap: anywhere;
+  }
+
+  /*
+   * The titles of the row (Modalidad, Stack) and the one of «Cómo se ejecuta» come from different
+   * components: they share one size, weight and line height, and the gap to what is under them.
+   */
+  .cn-practical-row .tpi-field > label,
+  .cn-practical-row .pick-title {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--tpi-text);
+  }
+
+  /* «Cómo se ejecuta» is a section of its own: its title is as big as «Cómo se arma el práctico». */
+  .cn-runs-label {
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--tpi-text);
+  }
+
+  .cn-practical-row .tpi-field,
+  .cn-practical-row .pick {
+    gap: var(--space-1);
+  }
+
+  /* The catalog notice only takes room when it has something to say. */
+  .cn-catalog-notice:not(:has(*)) {
+    display: none;
+  }
+
+  /* Generating: its state and, at the end, the action. */
+  .cn-generate {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* The summary beside the generation: one row per technology with its role, then how it is left.
+     The rows take the card's width instead of one joined line, and wrap their text on narrow ones. */
+  .cn-generate-summary {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .cn-summary-block {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-summary-label {
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--tpi-text-secondary);
+  }
+
+  .cn-summary-tech {
+    display: grid;
+
+    /* ui-review: UI-003; the 1px gap is the hairline between rows, drawn by the list's border colour. */
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-border);
+    overflow: hidden;
+  }
+
+  .cn-summary-tech li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    background: var(--tpi-surface-2, var(--tpi-surface));
+  }
+
+  .cn-summary-name {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .cn-summary-empty {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+  }
+
+  @media (width <= 30rem) {
+    .cn-summary-tech li {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .cn-summary-tech li generic-badge {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+
+  .cn-generate-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--tpi-danger);
+  }
+
+  /* The review: the banner across the top, then what the challenge and the node keep side by side. */
+  .cn-grid.cn-grid-review {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    margin-top: var(--space-4);
+  }
+
+  @media (width <= 56rem) {
+    .cn-grid.cn-grid-review {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* The banner: one low band in columns (the node and its content, the quiz, what saving does), so
+     the review uses the width instead of the height. Each column after the first is set off by a
+     rule; on a narrow screen they wrap under each other. */
+  .cn-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .cn-banner-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-banner-col + .cn-banner-col {
+    padding-inline-start: var(--space-5);
+    border-inline-start: 1px solid var(--tpi-border);
+  }
+
+  .cn-banner-main {
+    flex: 1 1 18rem;
+  }
+
+  .cn-banner-quiz {
+    flex: 1 1 16rem;
+  }
+
+  /* The figures of the content, beside its chip. */
+  .cn-content-detail {
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-banner-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .cn-question-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cn-quiz-mode {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* The node's icon in the review banner, small enough to keep the band low. */
+  .cn-hero-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      var(--tpi-surface-2, var(--tpi-surface)) 0%,
+      transparent 70%
+    );
+  }
+
+  .cn-hero-name {
+    margin: 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-title-3, var(--fs-body));
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .cn-badges,
+  .cn-review-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+
+  .cn-review-chips {
+    justify-content: flex-start;
+  }
+
+  /* In the review banner the badges start at the left, under the node's columns. */
+  .cn-banner .cn-badges {
+    justify-content: flex-start;
+  }
+
+  /* The chosen existing challenge: its name, type and difficulty, and that it keeps its rules. It
+     takes the rest of the card, centred, so the card has no empty block under the search; before a
+     choice it is a dashed frame with what to do. */
+  .cn-existing {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-surface-2, var(--tpi-surface));
+    text-align: center;
+  }
+
+  .cn-existing.is-empty {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .cn-existing-name {
+    margin: 0;
+    color: var(--tpi-text);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .cn-existing-note {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* «Contenido» of a practical challenge: the hint of what it takes, on one line. */
+  .cn-content-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .cn-content-hint {
+    flex: 1;
+    min-width: 12rem;
+    margin: 0;
+    color: var(--tpi-text-secondary);
+  }
+
+  /* The quiz composer takes the step's free height; its own list scrolls inside it. */
+  .cn-quiz {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /*
+   * The quiz's own list does not scroll inside a box here: the page does, so the questions get the
+   * whole window. Its score bar stays at the window's foot, right over the wizard bar.
+   */
+  .cn-quiz .quiz-list-frame {
+    flex: none;
+    overflow-y: visible;
+  }
+
+  @media (width > 820px) {
+    .cn-quiz app-quiz-score-footer {
+      position: sticky;
+
+      /* The wizard bar's height: a control and its padding, plus its top border. The kit only sets
+         --control-height inside its components, so its 38px stands in here. */
+      bottom: calc(var(--control-height, 38px) + 2 * var(--space-3) + var(--border-width, 1px));
+      z-index: 1;
+
+      /* Fills the bar's rounded corners, so the questions pass under it unseen. */
+      background: var(--tpi-surface);
+      border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
+    }
+  }
+
+  .cn-quiz.is-hidden {
+    display: none;
+  }
+
+  /* Some air under the card's description, so the figures and the first values do not touch it. */
+  .cn-review-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    margin-top: var(--space-2);
+  }
+
+  /* Two values per row even in a narrow card: the review keeps the height of the other steps. */
+  .cn-review-body .data-list {
+    --data-list-min: 9rem;
+  }
+
+  /* The three figures in a row between two rules, each after the first set off by a line of its
+     own; on a phone they stack, the rules then between them. */
+  .cn-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--tpi-border);
+  }
+
+  .cn-stats > generic-stat {
+    padding-inline: var(--space-4);
+  }
+
+  .cn-stats > generic-stat + generic-stat {
+    border-inline-start: 1px solid var(--tpi-border);
+  }
+
+  .cn-stats > generic-stat:first-child {
+    padding-inline-start: 0;
+  }
+
+  @media (width <= 40rem) {
+    .cn-stats {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    .cn-stats > generic-stat {
+      padding-inline: 0;
+    }
+
+    .cn-stats > generic-stat + generic-stat {
+      padding-top: var(--space-3);
+      border-inline-start: 0;
+      border-top: 1px solid var(--tpi-border);
+    }
+  }
+
+  /* The coins it pays, highlighted on a line of their own: name on the left, the counter large. */
+  .cn-reward {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-control);
+    background: var(--tpi-surface-2, var(--tpi-surface));
+  }
+
+  .cn-reward-label {
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  .cn-review-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: 600;
+  }
+
+  /* The store items (three at most: the engine has three effects) spread over three equal columns,
+     lined up under the three figures above; fewer keep their columns from the left. */
+  .cn-review-items {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cn-review-items > .cn-review-item + .cn-review-item {
+    padding-inline-start: var(--space-4);
+  }
+
+  @media (width <= 40rem) {
+    .cn-review-items {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+
+    .cn-review-items > .cn-review-item + .cn-review-item {
+      padding-inline-start: 0;
+    }
+  }
+
+  .cn-review-note {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+  }
+
+  .cn-stack {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .cn-stack > generic-button {
+    justify-self: start;
+  }
+
+  .cn-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  /* The course card holds the most controls of any step: a tighter rhythm keeps it in the window. */
+  .cn-stack.cn-course {
+    gap: var(--space-2);
+  }
+
+  /* Dates switched off: still in place, dimmed, so turning them on does not move anything. */
+  .cn-pair.is-off {
+    opacity: 0.5;
+  }
+
+  /* The course outline can be long: it takes the card's free height and scrolls inside it, so the
+     page itself does not and no room is left empty under a short one. */
+  .cn-stack.cn-fill {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* The rule as it will be saved: it takes the card's free height and scrolls inside it. Its own
+     length does not size the row (the availability card does), so a long rule never adds scroll. */
+  .cn-rule {
+    flex: 1 1 0;
+    min-height: 5rem;
+    padding: var(--space-3);
+    border: 1px dashed var(--tpi-border);
+    border-radius: var(--radius-control);
+    overflow-y: auto;
+    contain: size;
+  }
+
+  .cn-rule-empty,
+  .cn-rule-title {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-rule-title {
+    margin-bottom: var(--space-2);
+  }
+
+  /* An exam without time per attempt: why the step cannot go on, with the way back to «Reglas». */
+  .cn-rule-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    margin: 0 0 var(--space-2);
+    color: var(--tpi-danger);
+    font-size: var(--fs-small);
+  }
+
+  /* The «all / any» choice and the exam switch share one row under the rule. */
+  .cn-prereq-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .cn-prereq-foot .cn-exam-switch,
+  .cn-exam-row .cn-exam-switch {
+    width: auto;
+  }
+
+  .cn-exam-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  /* «Tiene que completar» beside two equal buttons, about 16rem in all (Figma 2.7b). */
+  .cn-prereq-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .cn-prereq-mode-label {
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-prereq-mode-options {
+    width: 16rem;
+    max-width: 100%;
+  }
+
+  /* Figma 2.7a: dates, prerequisite and the checks in one row, the prerequisites folded below. */
+  .cn-course-step {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+  }
+
+  .cn-course-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+  }
+
+  .cn-course-checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    padding-top: var(--space-5);
+  }
+
+  @media (width >= 80rem) {
+    .cn-course-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.4fr);
+    }
+  }
+
+  .cn-prereq-box.is-off {
+    opacity: 0.6;
+  }
+
+  .cn-prereq-line {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-rule-list {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cn-rule-list li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .cn-rule-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--tpi-text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-rule-kind {
+    flex: none;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* The nodes or units that unlock the challenge: side by side, wrapping, each one with its mark. */
+  .cn-unlock-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cn-unlock-list li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  .cn-unlock-list li::before {
+    flex: none;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: var(--tpi-text-secondary);
+    content: '';
+  }
+
+  /* A label over a control that only names itself to readers (the lives switch). */
+  .cn-field {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .cn-field-label {
+    color: var(--tpi-text);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+
+  /* Eight compact choices: two rows beside the definition, instead of a column of large tiles. */
+  .cn-icons {
+    display: block;
+
+    --icon-picker-size: 48px;
+  }
+
+  /* The highlighted frame already marks the chosen icon: no tick over the small tile. */
+  .cn-icons .check {
+    display: none;
+  }
+
+  /* What saving does, the last column of the banner. */
+  .cn-next {
+    flex: 0 1 16rem;
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* Cancel alone on the far left; hint, back (from step 2), and primary action on the right. The
+     bar stays at the bottom of the window, so on a short screen the way on never scrolls out of view. */
+  .cn-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--tpi-border);
+
+    /* Same background as the page and its sticky header: the top border alone separates the bar
+       from the content scrolling under it. */
+    background: var(--bg-surface);
+  }
+
+  .cn-actions .cn-next-hint {
+    align-self: center;
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  .cn-actions .cn-next-hint.cn-next-hint-danger {
+    color: var(--tpi-danger);
+    font-weight: 600;
+  }
+
+  .cn-actions .cn-cancel {
+    margin-inline-end: auto;
+  }
+
+  /* With the quiz on screen the score bar touches the wizard bar, stuck or not: it never moves
+     when the page reaches its top or its end. */
+  .cn-wizard:has(.cn-quiz:not(.is-hidden)) > .cn-actions {
+    margin-top: calc(-1 * var(--space-4));
+  }
+
+  /* The bar is the end of the page: the shell's bottom padding is not added under it, so it closes
+     the window with its own padding only. The phone keeps it, for the bottom navigation. */
+  @media (width > 820px) {
+    .cn-wizard {
+      /* The margin is drawn at the step's zoom: dividing by it cancels the whole padding. */
+      margin-bottom: calc(-1 * var(--shell-pad-bottom) / var(--cn-zoom, 1));
+    }
+  }
+
+  /* At the shell's mobile breakpoint the app's bottom navigation covers the window's bottom edge:
+     the bar sits right above it (the shell keeps 1.5rem of its bottom padding as air). */
+  @media (width <= 820px) {
+    .cn-actions {
+      bottom: calc(var(--shell-pad-bottom) - 1.5rem);
+    }
+  }
+
+  @media (width <= 40rem) {
+    .cn-grid-items,
+    .cn-grid.cn-grid-side,
+    .cn-grid-even,
+    .cn-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* On a phone only the active step keeps its label so the bar fits without wrapping. */
+    .cn-steps {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .cn-step-item:not(.is-active) .cn-step-label {
+      display: none;
+    }
+
+    .cn-step-line {
+      min-width: var(--space-2);
+    }
+
+    .create-page.cn-cards app-challenge-definition-card .card > .grid2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .create-page.cn-cards app-challenge-definition-card .grid2 > *,
+    .create-page.cn-cards app-challenge-definition-card .grid2 > .practical-only {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .cn-scope-callout {
+    position: sticky;
+    z-index: 2;
+    top: var(--tpi-space-2, 0.5rem);
+  }
+
+  .cn-scope-node {
+    border-inline-start: 0.25rem solid var(--tpi-primary);
+  }
+
+  .cn-scope-challenge {
+    border-inline-start: 0.25rem solid var(--tpi-warning);
+  }
+
+  /* The scope switch and the reset action sit on one row, apart. */
+  .cn-rule-scope-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* The wizard's review (Figma 2.9a–d): the banners, then the map preview beside the four blocks. */
+  .cn-rv {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .cn-rv-layout {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.2fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .cn-rv-heading {
+    margin: 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-small);
+    font-weight: 700;
+  }
+
+  .cn-rv-map {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .cn-rv-icon {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 1;
+    border: 1px solid var(--tpi-border);
+    border-radius: var(--radius-card);
+    background: var(--tpi-surface);
+  }
+
+  .cn-rv-name {
+    margin: var(--space-2) 0 0;
+    color: var(--tpi-text);
+    font-size: var(--fs-title-3, var(--fs-body));
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .cn-rv-meta {
+    margin: 0;
+    color: var(--tpi-text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* Two blocks per row, split by a rule, as the steps go: Desafío and Curso, then Reglas and Contenido. */
+  .cn-rv-blocks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    gap: var(--space-4) var(--space-5);
+  }
+
+  .cn-rv-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .cn-rv-block:nth-child(even) {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--tpi-border);
+  }
+
+  .cn-rv-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .cn-rv-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  .cn-rv-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--space-3);
+    font-size: var(--fs-small);
+  }
+
+  .cn-rv-row dt {
+    color: var(--tpi-text-secondary);
+  }
+
+  .cn-rv-row dd {
+    margin: 0;
+    color: var(--tpi-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width <= 56rem) {
+    .cn-rv-layout,
+    .cn-rv-blocks {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-flow: row;
+      grid-template-rows: none;
+    }
+  }
+
+  /* The actions row of the recovery confirmation modals. */
+  .recovery-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
   }
 }

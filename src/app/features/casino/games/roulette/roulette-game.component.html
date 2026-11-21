@@ -1,0 +1,127 @@
+<div class="roulette-layout">
+  <div class="roulette-main">
+    <generic-card>
+      <div class="table-stage">
+        <div class="wheel-viewport">
+          @if (use2dFallback()) {
+            <app-roulette-wheel-2d
+              [winningNumber]="wheel2dNumber()"
+              [winningColor]="wheel2dColor()"
+              [spinning]="phase() === 'spinning'"
+              [spinGeneration]="wheel2dGeneration()"
+            />
+          } @else {
+            <app-casino-canvas
+              [stageOptions]="stageOptions"
+              (ready)="onStageReady($event)"
+              (unavailable)="onStageUnavailable()"
+            />
+          }
+        </div>
+
+        <div class="stage-footer">
+          <div class="history-strip" [attr.aria-label]="'casino.roulette.history.label' | t">
+            <span class="history-title">{{ 'casino.roulette.history.title' | t }}</span>
+            @if (history().length === 0) {
+              <span class="history-empty">{{ 'casino.roulette.history.empty' | t }}</span>
+            } @else {
+              <ol class="history-list">
+                @for (item of history(); track item.roundId) {
+                  <li
+                    class="history-chip tpi-num"
+                    [class.is-green]="item.color === 'GREEN'"
+                    [class.is-red]="item.color === 'RED'"
+                    [class.is-black]="item.color === 'BLACK'"
+                    [attr.aria-label]="historyAriaLabel(item)"
+                  >
+                    {{ item.number }}
+                  </li>
+                }
+              </ol>
+            }
+          </div>
+
+          @if (roundOutcome(); as outcome) {
+            <div class="outcome-strip">
+              <span
+                class="outcome-number tpi-num"
+                [class.is-green]="outcome.color === 'GREEN'"
+                [class.is-red]="outcome.color === 'RED'"
+                [class.is-black]="outcome.color === 'BLACK'"
+              >
+                {{ outcome.number }}
+              </span>
+              <span class="outcome-color">{{ colorLabel(outcome.color) }}</span>
+              <generic-coin-delta [amount]="outcome.net" [unit]="'casino.play.hud.chipsUnit' | t" />
+            </div>
+          }
+        </div>
+      </div>
+    </generic-card>
+
+    @if (notice(); as alert) {
+      <generic-callout [tone]="alert.tone" density="compact" [live]="true">
+        {{ alert.text }}
+      </generic-callout>
+    }
+
+    <generic-card>
+      <app-roulette-board
+        [config]="config()"
+        [chips]="session().chips"
+        [bets]="bets()"
+        [denominations]="denominations()"
+        [selectedChip]="selectedChip()"
+        [boardMode]="boardMode()"
+        [locked]="locked()"
+        [spinning]="phase() === 'spinning'"
+        [canSpin]="canSpin()"
+        [canRepeat]="canRepeat()"
+        [canDouble]="canDouble()"
+        [winningNumber]="roundOutcome()?.number ?? null"
+        [settledResults]="roundOutcome()?.bets ?? []"
+        (spotInteract)="onSpotInteract($event)"
+        (selectedChipChange)="selectedChip.set($event)"
+        (boardModeChange)="boardMode.set($event)"
+        (spinClick)="onSpinRequested()"
+        (clearClick)="onClearBoard()"
+        (repeatClick)="onRepeatLast()"
+        (doubleClick)="onDoubleBoard()"
+      >
+        <div boardWindowStatus class="croupier-status" [class.is-urgent]="windowUrgent()">
+          <generic-badge size="md" [tone]="croupierTone()">
+            {{ croupierKey() | t }}
+          </generic-badge>
+          <generic-countdown-timer
+            [durationSeconds]="windowSeconds"
+            [autoStart]="true"
+            [showPauseControl]="false"
+            [paused]="timerPaused()"
+            format="clock"
+            size="md"
+            [label]="'casino.roulette.window.timerLabel' | t"
+            [expiredLabel]="'casino.3d.rouletteNoMoreBets' | t"
+            (tick)="onWindowTick($event)"
+            (expired)="onWindowExpired()"
+          />
+        </div>
+      </app-roulette-board>
+    </generic-card>
+  </div>
+
+  <aside class="roulette-aside" [attr.aria-label]="'casino.play.savedPlays.title' | t">
+    <app-casino-saved-plays
+      [plays]="savedPlays()"
+      [canSave]="canSavePlay()"
+      [busy]="savedPlaysBusy()"
+      [loading]="savedPlaysLoading()"
+      [error]="savedPlaysError()"
+      (save)="onSavePlay($event)"
+      (apply)="onApplySavedPlay($event)"
+      (rename)="onRenameSavedPlay($event)"
+      (remove)="onRemoveSavedPlay($event)"
+    />
+  </aside>
+
+  <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</p>
+</div>

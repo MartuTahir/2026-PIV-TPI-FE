@@ -17,18 +17,6 @@ section {
   min-width: 0;
 }
 
-/* Each tab panel stacks its sections like the page did; a hidden panel stays mounted. */
-.tab-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--page-gap);
-  min-width: 0;
-}
-
-.tab-panel[hidden] {
-  display: none;
-}
-
 section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -58,36 +46,6 @@ p {
   margin: 0;
 }
 
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.balance-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--space-3);
-}
-
-.updated {
-  margin: 0;
-}
-
-.stat-help {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.stat-help > app-credit-amount {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .search {
   width: 100%;
   max-width: 30em;
@@ -111,6 +69,20 @@ p {
 }
 
 .student-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.pool {
+  min-width: 0;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }

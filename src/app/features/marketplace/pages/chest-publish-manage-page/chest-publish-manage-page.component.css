@@ -23,6 +23,7 @@
   font-size: var(--fs-small);
 }
 
-.loading-state {
-  padding: var(--space-4) 0;
+/* In the side panel: the panel pads its body already, so give part of it back. */
+:host(.is-embedded) {
+  margin-block: calc(-1 * var(--space-4));
 }

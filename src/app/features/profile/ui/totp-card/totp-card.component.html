@@ -1,73 +1,76 @@
-<generic-card>
-  <div class="stack">
-    <div class="title-row">
-      <div class="title-group">
-        <h2>{{ 'profile.totp.title' | t }}</h2>
-        @if (status(); as current) {
-          @if (current.enabled) {
-            <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
-          } @else {
-            <generic-badge tone="gold">{{ 'profile.totp.off' | t }}</generic-badge>
-          }
-        }
-      </div>
-      <app-help-hint [topic]="help.totp" />
-    </div>
+<div class="srow">
+  <div class="srow-label">
+    <h3>{{ 'profile.totp.title' | t }}</h3>
+    <app-help-hint [topic]="help.totp" />
+  </div>
 
-    @if (loadFailed() && !status()) {
+  @if (loadFailed() && !status()) {
+    <div class="srow-body">
       <generic-callout tone="danger" density="compact">
         {{ 'profile.totp.loadErrorText' | t }}
       </generic-callout>
-      <generic-button [block]="true" variant="ghost" size="md" (click)="retry.emit()">
+    </div>
+    <div class="srow-actions">
+      <generic-button [block]="true" variant="secondary" size="sm" (click)="retry.emit()">
         {{ 'profile.totp.retry' | t }}
       </generic-button>
-    } @else if (!status()) {
+    </div>
+  } @else if (!status()) {
+    <div class="srow-body">
       <generic-spinner size="sm" [label]="'profile.totp.loading' | t" />
-    } @else if (status()?.enabled) {
-      <p class="codes">
-        <span>
-          {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
-        </span>
-        @if (lowOnCodes()) {
-          <generic-badge tone="gold">{{ 'profile.totp.lowBadge' | t }}</generic-badge>
-        }
-      </p>
-      <div class="actions">
-        <generic-button
-          [block]="true"
-          variant="secondary"
-          size="md"
-          [disabled]="busy()"
-          (click)="openRegenerate()"
-        >
-          <generic-icon name="key" [size]="16" />
-          {{ 'profile.totp.regenerate' | t }}
-        </generic-button>
-        <generic-button
-          [block]="true"
-          variant="danger"
-          size="md"
-          [disabled]="busy()"
-          (click)="openDisable()"
-        >
-          <generic-icon name="lock" [size]="16" />
-          {{ 'profile.totp.disable' | t }}
-        </generic-button>
-      </div>
-    } @else {
+    </div>
+    <div class="srow-actions"></div>
+  } @else if (status()?.enabled) {
+    <!-- The detail first and its status after it, like the Google and backup e-mail rows. "Low"
+         sits right after the code count it qualifies, before the status of the authenticator. -->
+    <div class="srow-body">
+      <span>
+        {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
+      </span>
+      @if (lowOnCodes()) {
+        <generic-badge tone="gold">{{ 'profile.totp.lowBadge' | t }}</generic-badge>
+      }
+      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
+    </div>
+    <div class="srow-actions">
       <generic-button
         [block]="true"
         variant="primary"
-        size="md"
+        size="sm"
+        [disabled]="busy()"
+        (click)="openRegenerate()"
+      >
+        <generic-icon name="key" [size]="16" />
+        {{ 'profile.totp.regenerate' | t }}
+      </generic-button>
+      <generic-button
+        [block]="true"
+        variant="danger"
+        size="sm"
+        [disabled]="busy()"
+        (click)="openDisable()"
+      >
+        <generic-icon name="lock" [size]="16" />
+        {{ 'profile.totp.disable' | t }}
+      </generic-button>
+    </div>
+  } @else {
+    <div class="srow-body">
+      <generic-badge tone="gold">{{ 'profile.totp.off' | t }}</generic-badge>
+    </div>
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="primary"
+        size="sm"
         [disabled]="busy()"
         (click)="openEnable()"
       >
-        <generic-icon name="lock" [size]="16" />
         {{ 'profile.totp.enable' | t }}
       </generic-button>
-    }
-  </div>
-</generic-card>
+    </div>
+  }
+</div>
 
 <generic-drawer
   [open]="drawerOpen()"

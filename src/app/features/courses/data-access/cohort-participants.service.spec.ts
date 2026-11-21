@@ -5,7 +5,11 @@ import { of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { CohortParticipantsService } from './cohort-participants.service';
+import { CohortParticipantsQuery } from './cohort-participant.models';
+import {
+  CohortParticipantsService,
+  IncompleteParticipantsReadError,
+} from './cohort-participants.service';
 
 class HttpGenericServiceStub {
   patchEndpoint = '';
@@ -114,6 +118,149 @@ describe('CohortParticipantsService', () => {
       TestBed.tick();
 
       expect(httpStub.getEndpoints).toEqual([]);
+    });
+  });
+
+  describe('getCohortParticipantsPageResource', () => {
+    const query: CohortParticipantsQuery = {
+      cohortId: 'cohort/9',
+      search: ' ana lópez ',
+      role: 'STUDENT',
+      statuses: ['PENDING', 'VALIDATED'],
+      groupId: 'g-1',
+      withoutGroup: false,
+      sort: 'NAME',
+    };
+
+    it('sends the search, filters, order and page to Courses, which applies them before counting', () => {
+      service.getCohortParticipantsPageResource(
+        () => query,
+        () => 2,
+        () => 20,
+      );
+
+      const [path, params] = httpStub.resourceEndpoint.split('?');
+      expect(path).toBe('/course/course-cohorts/cohort%2F9/participants');
+      const sent = new URLSearchParams(params);
+      expect(sent.get('page')).toBe('2');
+      expect(sent.get('size')).toBe('20');
+      expect(sent.get('sort')).toBe('NAME');
+      expect(sent.get('search')).toBe('ana lópez');
+      expect(sent.get('role')).toBe('STUDENT');
+      expect(sent.get('status')).toBe('PENDING,VALIDATED');
+      expect(sent.get('group_id')).toBe('g-1');
+      expect(sent.has('without_group')).toBe(false);
+    });
+
+    it('asks for the participants without a group and leaves out the empty filters', () => {
+      service.getCohortParticipantsPageResource(
+        () => ({
+          ...query,
+          search: '  ',
+          role: '',
+          statuses: [],
+          groupId: null,
+          withoutGroup: true,
+        }),
+        () => 0,
+        () => 10,
+      );
+
+      const sent = new URLSearchParams(httpStub.resourceEndpoint.split('?')[1]);
+      expect(sent.get('without_group')).toBe('true');
+      for (const absent of ['search', 'role', 'status', 'group_id']) {
+        expect(sent.has(absent)).toBe(false);
+      }
+    });
+
+    it('asks nothing without a query', () => {
+      service.getCohortParticipantsPageResource(
+        () => undefined,
+        () => 0,
+        () => 10,
+      );
+
+      expect(httpStub.resourceEndpoint).toBe('');
+    });
+  });
+
+  describe('readCohortParticipants', () => {
+    const exportQuery: CohortParticipantsQuery = {
+      cohortId: 'cohort-9',
+      search: '',
+      role: '',
+      statuses: [],
+      groupId: null,
+      withoutGroup: false,
+      sort: 'NAME',
+    };
+
+    it('reads every page of the filtered list in its order, for the export', () => {
+      const rows = (from: number, count: number): { id: string }[] =>
+        Array.from({ length: count }, (_, index) => ({ id: `p-${from + index}` }));
+      httpStub.pages = [
+        { content: rows(0, 100), page: 0, totalPages: 2, totalElements: 130 },
+        { content: rows(100, 30), page: 1, totalPages: 2, totalElements: 130 },
+      ];
+      let read: { id: string }[] = [];
+
+      service
+        .readCohortParticipants({
+          cohortId: 'cohort-9',
+          search: '',
+          role: 'STUDENT',
+          statuses: ['WITHDRAWN'],
+          groupId: null,
+          withoutGroup: false,
+          sort: 'OLDEST_CONNECTION',
+        })
+        .subscribe(participants => (read = participants));
+
+      expect(read.length).toBe(130);
+      expect(httpStub.getEndpoints.length).toBe(2);
+      const second = new URLSearchParams(httpStub.getEndpoints[1].split('?')[1]);
+      expect(second.get('page')).toBe('1');
+      expect(second.get('size')).toBe('100');
+      expect(second.get('sort')).toBe('OLDEST_CONNECTION');
+      expect(second.get('status')).toBe('WITHDRAWN');
+      expect(second.get('role')).toBe('STUDENT');
+    });
+
+    it('reads past the usual cap of 10 pages, so a list over 1000 rows is exported whole', () => {
+      const pageCount = 11;
+      httpStub.pages = Array.from({ length: pageCount }, (_, page) => ({
+        content: Array.from({ length: 100 }, (_, index) => ({ id: `p-${page * 100 + index}` })),
+        page,
+        totalPages: pageCount,
+        totalElements: pageCount * 100,
+      }));
+      let read: { id: string }[] = [];
+
+      service.readCohortParticipants(exportQuery).subscribe(participants => (read = participants));
+
+      expect(read.length).toBe(1100);
+      expect(read[1099].id).toBe('p-1099');
+      expect(httpStub.getEndpoints.length).toBe(pageCount);
+    });
+
+    it('fails instead of handing over fewer rows than Courses counted', () => {
+      httpStub.pages = [
+        { content: [{ id: 'p-0' }, { id: 'p-1' }], page: 0, totalPages: 2, totalElements: 4 },
+        // A row shifted between the reads: page 1 repeats the last row of page 0.
+        { content: [{ id: 'p-1' }, { id: 'p-2' }], page: 1, totalPages: 2, totalElements: 4 },
+      ];
+      let read: unknown;
+      let failure: unknown;
+
+      service.readCohortParticipants(exportQuery).subscribe({
+        next: participants => (read = participants),
+        error: (error: unknown) => (failure = error),
+      });
+
+      expect(read).toBeUndefined();
+      expect(failure).toBeInstanceOf(IncompleteParticipantsReadError);
+      expect((failure as IncompleteParticipantsReadError).read).toBe(3);
+      expect((failure as IncompleteParticipantsReadError).expected).toBe(4);
     });
   });
 

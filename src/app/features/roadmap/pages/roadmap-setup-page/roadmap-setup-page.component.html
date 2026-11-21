@@ -21,8 +21,20 @@
       [retryLabel]="'common.actions.retry' | t"
       (retry)="retryLoad()"
     />
-  } @else if (!list.hasValue() || !groups.hasValue()) {
+  } @else if (!ready()) {
     <div aria-busy="true"><generic-spinner size="sm" [label]="'common.states.loading' | t" /></div>
+  } @else if (creationBlocked()) {
+    <generic-callout tone="warning" [title]="'roadmapSetup.multipleBlockedTitle' | t">
+      <p>{{ 'courseRoadmaps.errors.multipleNotAllowed' | t }}</p>
+      <a
+        action
+        genericButton
+        variant="secondary"
+        [routerLink]="['/roadmap/teacher/course', id(), 'roadmaps']"
+      >
+        {{ 'roadmapSetup.settingsLink' | t }}
+      </a>
+    </generic-callout>
   } @else {
     @if (groupList().length === 0) {
       <generic-empty-state
@@ -77,9 +89,11 @@
               </generic-button>
             }
             @if (i === drafts().length - 1) {
-              <generic-button variant="secondary" (click)="add()">
-                {{ 'roadmapSetup.add' | t }}
-              </generic-button>
+              @if (canAdd()) {
+                <generic-button variant="secondary" [disabled]="saving()" (click)="add()">
+                  {{ 'roadmapSetup.add' | t }}
+                </generic-button>
+              }
               <generic-button
                 variant="primary"
                 [disabled]="saving() || uncovered().length > 0"

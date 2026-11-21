@@ -69,7 +69,7 @@ const APP_CONTAINER_HARDENING: readonly (readonly string[])[] = [
     '--tmpfs=/home/tpi:rw,nosuid,nodev,noexec,size=64m,uid=1000,gid=1000,mode=0700',
   ],
   ['--shm-size=64m'],
-  ['--memory=1536m', '--memory-swap=1536m', '--pids-limit=1024'],
+  ['--memory-reservation=512m', '--memory=2g', '--memory-swap=2g', '--pids-limit=1024'],
   ['--stop-timeout=20'],
 ];
 

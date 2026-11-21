@@ -16,36 +16,33 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { timeout } from 'rxjs';
+import { catchError, of, switchMap, timeout } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
   GenericDataItem,
   GenericDataList,
-  GenericDataValue,
-  GenericDisclosure,
   GenericEmptyState,
   GenericSectionCard,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../../../core/format';
+import { errorCodeMessage, errorStatus } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
-import {
-  formatCreditDecimal,
-  hasCreditFraction,
-  hasCreditValue,
-} from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
-import type { CreditAmount } from '../../../../../../shared/ai-credits/data-access/ai-credit.models';
+import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import { marketCredits } from '../../../../../../shared/ai-credits/data-access/credit-distribution';
+import { isTeacherFunded } from '../../../../../../shared/ai-credits/data-access/credit-economy-presentation';
+import { CreditEconomyV2Service } from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import { CreditFundingV2Service } from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
 import type {
   AdminCourseBudgetSnapshot,
@@ -55,12 +52,13 @@ import type {
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import {
-  courseBudgetChanged,
-  courseBudgetReadsMatch,
-  normalizeCourseBudgetUsd,
-} from '../../data-access/course-budget-edit';
+  courseCreditsTotalError,
+  creditsToUsd,
+  minimumCourseCredits,
+  usdToCredits,
+} from '../../data-access/course-budget-credits';
+import { courseBudgetChanged, courseBudgetReadsMatch } from '../../data-access/course-budget-edit';
 import { formatUsd, sameUsdAmount } from '../../data-access/decimal-usd';
-import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CourseBudgetEditorComponent } from '../../ui/course-budget-editor/course-budget-editor.component';
 
 /** `409` of a total change in a course whose teachers contribute; nothing was written. */
@@ -113,35 +111,35 @@ interface BudgetRead {
 }
 
 /**
- * The student credit budget of one course: its absolute USD total, the credit pool it gives and
- * the safe way to configure or replace it. The same component serves Backoffice → Consumo de IA →
- * Créditos and Curso → IA → Créditos, so both routes write the budget the same way.
+ * "Créditos del curso" for the ADMIN (G03 LF2), in Backoffice → Consumo de IA → Créditos and in
+ * Curso → IA → Créditos, so both routes write the same way:
  *
- * - The total replaces the current one; it is never added to it.
- * - A change is reviewed against a fresh read, confirmed, and checked again when its answer is
- *   lost (timeout, network, 5xx): it is never sent twice blindly.
- * - Only `manageCourseAiBudget` writes; the cohort's own write membership plays no part.
- * - In MANAGED the legacy total still writes (llm-service turns a raise into an institutional
- *   source and a cut into a withdrawal of free capacity). It is refused (409
- *   `economic_contract_upgrade_required`) only once a teacher contribution is approved: the editor
- *   is not offered when that is known (`teacherFunded`) or after the service said so.
+ * - "Este curso tiene N créditos…" and four figures: credits of the course, given out, in Market
+ *   (open and closing pools) and available, each as llm-service sends it.
+ * - The total is typed in credits, with "≈ US$" beside it; llm-service still receives the exact
+ *   USD total (1 USD = 100 000 credits). It replaces the current total, is checked live against
+ *   what the course already committed, reviewed against a fresh read, confirmed, and checked again
+ *   when its answer is lost: it is never sent twice blindly.
+ * - "Habilitar venta en Mercado", once, with a confirmation that says it cannot be undone.
+ *
+ * Only `manageCourseAiBudget` writes the total and only `manageCourseCreditEconomy` enables the
+ * sale; the cohort's own write membership plays no part. Versions, audit data and the economy V2
+ * vocabulary are not shown.
  */
 @Component({
   selector: 'app-course-budget-manager',
   imports: [
     TPipe,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
-    GenericDataValue,
-    GenericDisclosure,
     GenericEmptyState,
     GenericSectionCard,
     GenericSkeleton,
     GenericStat,
     ErrorStateComponent,
-    HelpHintComponent,
     CourseBudgetEditorComponent,
   ],
   templateUrl: './course-budget-manager.component.html',
@@ -153,42 +151,59 @@ export class CourseBudgetManagerComponent {
   readonly cohortId = input('');
   /** Name of the course as the confirmation says it; writing waits until it is known. */
   readonly courseLabel = input('');
-  /** The course economy reads MANAGED: the editor stays, with a note on what a change does. */
-  readonly managed = input(false);
-  /**
-   * MANAGED with an approved teacher contribution, as the funding sources say: the total is then
-   * managed by contributions, so the editor is not offered. Unknown counts as false.
-   */
-  readonly teacherFunded = input(false);
   /** Cohort whose total change the service refused because teachers fund it. */
   private readonly refusedCohort = signal<string | null>(null);
-  /** The total is managed by contributions here: known from the sources or from the service. */
-  readonly lockedByContributions = computed(
-    () => this.teacherFunded() || this.refusedCohort() === this.cohortId(),
-  );
   /** A change was applied (saved or found applied after a lost answer). */
   readonly saved = output<void>();
 
   protected readonly i18n = inject(I18nPort);
-  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AdminAiCreditsService);
   private readonly commands = inject(AiConsumptionService);
+  private readonly economy = inject(CreditEconomyV2Service);
+  private readonly funding = inject(CreditFundingV2Service);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
-
   private readonly budget = this.service.budgetResource(() => this.cohortId());
   private readonly pool = this.service.poolResource(() => this.cohortId());
+  /** Every Market pool of the course, for "En Mercado" and the minimum total. */
+  private readonly allPools = this.economy.allMarketPoolsResource(() =>
+    this.cohortId() ? { cohortId: this.cohortId() } : undefined,
+  );
+  private readonly contributionScope = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.canManage() && this.permissions.can('readCourseCreditFunding')
+      ? { cohortId }
+      : undefined;
+  });
+  // These optional reads inform the editor; only a known approved contribution locks it.
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingEconomy = this.economy.fundingEconomyResource(this.contributionScope);
+  private readonly fundingMode = computed(() =>
+    this.fundingEconomy.hasValue() ? this.fundingEconomy.value()?.mode : undefined,
+  );
+  // error-toast-exempt: unknown contribution data leaves the editor available.
+  private readonly fundingSources = this.economy.fundingSourcesResource(() =>
+    this.fundingMode() === 'MANAGED' ? this.contributionScope() : undefined,
+  );
+  readonly lockedByContributions = computed(
+    () =>
+      this.refusedCohort() === this.cohortId() ||
+      isTeacherFunded(
+        this.fundingMode(),
+        this.fundingSources.hasValue() ? this.fundingSources.value() : undefined,
+      ),
+  );
+
   readonly budgetPhase = signal<BudgetPhase>('idle');
   readonly budgetEditorOpen = signal(false);
   readonly budgetDirty = signal(false);
   /** A draft or a reviewed change the admin would lose: the one condition every leave check uses. */
   readonly dirty = computed(() => this.budgetDirty() || !!this.budgetChange());
-  readonly budgetInitialTotal = signal('0.0000');
+  readonly budgetInitialCredits = signal('0');
   readonly budgetNotice = signal('');
   readonly budgetMinimum = signal<string | null>(null);
   readonly budgetChange = signal<CourseBudgetChange | null>(null);
@@ -228,79 +243,46 @@ export class CourseBudgetManagerComponent {
   readonly budgetWritable = computed(
     () => this.canManage() && !!this.courseLabel() && !this.lockedByContributions(),
   );
-  readonly budgetTotalText = computed(() => {
-    this.i18n.lang();
-    const value = this.budgetData();
-    return value ? formatUsd(value.totalUsd, this.i18n.locale()) : '—';
-  });
-  readonly budgetTotalCredits = computed(() => {
-    this.i18n.lang();
-    const value = this.budgetPool();
-    return value
-      ? this.i18n.t('admin.aiConsumption.credits.budget.credits', {
-          amount: formatCreditDecimal(value.total.credits, this.i18n.locale()),
-        })
-      : '';
-  });
-  /** Version of the total and when it was set, as the service sent them; the author stays out. */
-  readonly budgetRevision = computed(() => {
-    this.i18n.lang();
-    const value = this.budgetData();
-    return value?.updatedAt && value.version > 0
-      ? this.i18n.t('admin.aiConsumption.credits.budget.revision', {
-          version: value.version,
-          date: this.format.dateTime(value.updatedAt),
-        })
-      : '';
-  });
-  readonly budgetDistributable = computed(() => {
-    this.i18n.lang();
-    return formatCreditDecimal(this.budgetPool()?.distributableCredits ?? '', this.i18n.locale());
-  });
-  readonly budgetNegative = computed(
-    () => this.budgetReady() && (this.budgetPool()?.available.exactCredits ?? '').startsWith('-'),
+
+  /** Credits committed in Market; null while unknown, shown as "—". */
+  readonly marketTotal = computed(() =>
+    this.allPools.hasValue() && !this.allPools.error()
+      ? marketCredits(this.allPools.value() ?? [])
+      : null,
   );
-  /** Configured on purpose at zero: unlike "no budget", the course has one, with nothing to share. */
-  readonly budgetZero = computed(() => {
+  /** The least total the editor accepts: given out plus Market (only given out if unknown). */
+  readonly minimumCredits = computed(() =>
+    minimumCourseCredits(this.budgetPool()?.allocated.credits ?? null, this.marketTotal()),
+  );
+  /** "Este curso tiene N créditos…", or none yet. */
+  readonly lead = computed(() => {
+    this.i18n.lang();
     const pool = this.budgetPool();
-    return this.budgetReady() && !!pool?.configured && !hasCreditValue(pool.total.exactCredits);
+    return pool?.configured
+      ? this.i18n.t('admin.aiConsumption.credits.budget.lead', {
+          credits: formatCreditDecimal(pool.total.credits, this.i18n.locale()),
+        })
+      : '';
   });
-  /** The pool as the service sent it; the available amount may be negative and is never rebuilt. */
-  readonly budgetPoolDetail = computed<GenericDataItem[]>(() => {
+  /** Créditos del curso · Repartidos · En Mercado · Disponibles, each as sent. */
+  readonly figures = computed(() => {
     this.i18n.lang();
     const pool = this.budgetPool();
     if (!pool) return [];
     const locale = this.i18n.locale();
-    const key = (name: string): string =>
-      this.i18n.t(`admin.aiConsumption.credits.budget.pool.${name}`);
-    const amount = (value: CreditAmount): string => {
-      const shown = formatCreditDecimal(value.credits, locale);
-      return hasCreditFraction(value.exactCredits)
-        ? this.i18n.t('admin.aiConsumption.credits.budget.pool.exact', {
-            value: shown,
-            exact: formatCreditDecimal(value.exactCredits, locale),
-          })
-        : shown;
-    };
+    const value = (credits: string | null): string =>
+      credits === null ? '—' : formatCreditDecimal(credits, locale);
+    const label = (key: string): string =>
+      this.i18n.t('admin.aiConsumption.credits.budget.figures.' + key);
     return [
-      { label: key('allocated'), value: amount(pool.allocated) },
+      { key: 'total', label: label('total'), value: value(pool.total.credits) },
+      { key: 'allocated', label: label('allocated'), value: value(pool.allocated.credits) },
+      { key: 'market', label: label('market'), value: value(this.marketTotal()) },
       {
-        key: 'committed',
-        label: key('committed'),
-        value: amount(pool.committedOutsideAllocations),
+        key: 'distributable',
+        label: label('distributable'),
+        value: value(pool.distributableCredits),
       },
-      { key: 'available', label: key('available'), value: amount(pool.available), wide: true },
-    ];
-  });
-  readonly budgetAuditDetail = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const pool = this.budgetPool();
-    if (!pool) return [];
-    const key = (name: string): string =>
-      this.i18n.t(`admin.aiConsumption.credits.budget.pool.${name}`);
-    return [
-      { label: key('version'), value: String(pool.version) },
-      { label: key('asOf'), value: this.format.dateTime(pool.asOf) },
     ];
   });
   readonly budgetConfirmation = computed<GenericDataItem[]>(() => {
@@ -315,25 +297,39 @@ export class CourseBudgetManagerComponent {
         value:
           change.previousVersion === 0
             ? this.i18n.t(prefix + 'notConfigured')
-            : formatUsd(change.previousTotalUsd, this.i18n.locale()),
+            : this.creditsWithUsd(change.previousTotalUsd),
       },
-      {
-        label: this.i18n.t(prefix + 'newTotal'),
-        value: formatUsd(change.totalUsd, this.i18n.locale()),
-      },
+      { label: this.i18n.t(prefix + 'newTotal'), value: this.creditsWithUsd(change.totalUsd) },
       { label: this.i18n.t(prefix + 'reason'), value: change.reason },
     ];
   });
+
+  // Market sale ------------------------------------------------------------------------------
+
+  /** Who decides the credit economy of the course (ADMIN) can enable the sale. */
+  readonly canEnableSales = computed(() => this.permissions.can('manageCourseCreditEconomy'));
+  /** Market can sell credits of this course; undefined on an older llm-service. */
+  readonly salesEnabled = computed(() => this.budgetPool()?.marketSalesEnabled);
+  readonly salesConfirmOpen = signal(false);
+  readonly salesBusy = signal(false);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.leaveDecision?.(false));
     effect(() => {
       this.cohortId();
-      untracked(() => this.resetBudgetEditor());
+      untracked(() => {
+        this.resetBudgetEditor();
+        this.salesConfirmOpen.set(false);
+      });
     });
     effect(() => {
       const read = this.budgetRead();
       if (read?.course !== this.cohortId() || this.budgetLoading()) return;
+      if (
+        read.purpose === 'opening' &&
+        (this.fundingEconomy.isLoading() || this.fundingSources.isLoading())
+      )
+        return;
       const budgetError = this.budget.error();
       const poolError = this.pool.error();
       const failed =
@@ -354,29 +350,30 @@ export class CourseBudgetManagerComponent {
   }
 
   /**
-   * Teachers top up while the admin looks at the course: the budget and the pool are read again,
-   * keeping what is on screen meanwhile, by the polling or when the host knows something changed.
-   * Nothing is read while the budget is being edited or a write is being checked, so a draft or a
-   * confirmation never moves under the admin; a denial stops asking.
+   * Teachers give credits while the admin looks at the course: the budget, the pool and the Market
+   * pools are read again, keeping what is on screen meanwhile. Nothing is read while the budget is
+   * being edited or a write is being checked, so a draft never moves under the admin.
    */
   refresh(): void {
     if (
       this.cohortId() &&
       this.budgetPhase() === 'idle' &&
       !this.budgetEditorOpen() &&
+      !this.salesBusy() &&
       !deniedRead(this.budget.error()) &&
       !deniedRead(this.pool.error())
     ) {
       this.budget.reload();
       this.pool.reload();
+      this.allPools.reload();
+      this.fundingEconomy.reload();
+      this.fundingSources.reload();
     }
   }
 
   /**
    * Whether the host may switch to another course now. A write in flight blocks it (and says so);
    * a draft or a reviewed change asks first.
-   *
-   * @returns false while a write or a check is running; otherwise the answer of `canLeave`.
    */
   confirmSwitch(): Promise<boolean> {
     if (this.budgetBusy()) {
@@ -392,7 +389,7 @@ export class CourseBudgetManagerComponent {
    * most the draft is offered for discarding.
    */
   canLeave(): Promise<boolean> {
-    if (this.budgetPhase() === 'saving') {
+    if (this.budgetPhase() === 'saving' || this.salesBusy()) {
       this.budgetNotice.set('leaveBlocked');
       return Promise.resolve(false);
     }
@@ -438,10 +435,12 @@ export class CourseBudgetManagerComponent {
     } else {
       this.budget.reload();
       this.pool.reload();
+      this.allPools.reload();
     }
   }
 
-  reviewBudget(draft: { totalUsd: string; reason: string }): void {
+  /** Takes the reviewed total in credits; the command carries its exact USD. */
+  reviewBudget(draft: { totalCredits: string; reason: string }): void {
     const baseline = this.budgetBaseline();
     if (
       !baseline ||
@@ -451,13 +450,15 @@ export class CourseBudgetManagerComponent {
     )
       return;
     // Revalidate the event too: the server remains the final authority.
-    const totalUsd = normalizeCourseBudgetUsd(
-      draft.totalUsd,
-      true,
-      this.i18n.locale().startsWith('en'),
-    );
+    const totalUsd = creditsToUsd(draft.totalCredits);
     const reason = draft.reason.trim();
-    if (totalUsd === null || !reason || reason.length > 500) return;
+    if (
+      totalUsd === null ||
+      courseCreditsTotalError(draft.totalCredits, this.minimumCredits()) !== null ||
+      !reason ||
+      reason.length > 500
+    )
+      return;
     this.budgetChange.set(
       Object.freeze({
         courseCohortId: baseline.courseCohortId,
@@ -512,8 +513,8 @@ export class CourseBudgetManagerComponent {
           if (this.budgetChange() !== change || this.cohortId() !== change.courseCohortId) return;
           const problem = toConsumptionProblem(error);
           if (problem.status === 409 && problemCode(error) === CONTRIBUTIONS_MANAGED) {
-            // Teachers fund this course: its total is managed by contributions, so a retry
-            // with another amount cannot succeed and the editor closes.
+            // Teachers fund this course: its total is managed elsewhere, so a retry with another
+            // amount cannot succeed and the editor closes.
             this.resetBudgetEditor(true);
             this.refusedCohort.set(change.courseCohortId);
             this.budgetNotice.set('contributionsManaged');
@@ -541,13 +542,84 @@ export class CourseBudgetManagerComponent {
 
   budgetMessage(): string {
     const notice = this.budgetNotice();
+    const minimum = this.budgetMinimum();
     return notice
       ? this.i18n.t('admin.aiConsumption.credits.budget.' + notice, {
-          amount: this.budgetMinimum()
-            ? formatUsd(this.budgetMinimum() ?? '', this.i18n.locale())
-            : '',
+          amount: minimum ? this.creditsWithUsd(minimum) : '',
         })
       : '';
+  }
+
+  /**
+   * "Habilitar venta" in the confirmation: turns the course to MANAGED once. The confirmation stays
+   * open with both buttons disabled while the activation and fresh pool read are in flight.
+   * The server's pool flag decides whether sales are enabled.
+   */
+  enableSales(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || !this.canEnableSales() || this.salesBusy()) return;
+    this.salesBusy.set(true);
+    this.funding
+      .enableMarketSales(cohortId)
+      .pipe(
+        switchMap(() =>
+          // error-toast-exempt: an unreadable flag is reported by the verification warning below.
+          this.service.readPool(cohortId).pipe(
+            timeout(30_000),
+            catchError(() => of(null)),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: pool => {
+          this.salesBusy.set(false);
+          this.salesConfirmOpen.set(false);
+          if (this.cohortId() !== cohortId) return;
+          const key = 'admin.aiConsumption.credits.sales.';
+          if (pool?.courseCohortId !== cohortId) {
+            this.toast.warning(this.i18n.t(key + 'verificationFailed'));
+            this.pool.reload();
+          } else {
+            this.pool.set(pool);
+            if (pool.marketSalesEnabled === false)
+              this.toast.warning(this.i18n.t(key + 'serverDisabled'));
+            else this.toast.success(this.i18n.t(key + 'enabledToast'));
+          }
+          this.saved.emit();
+        },
+        error: (error: unknown) => {
+          this.salesBusy.set(false);
+          this.salesConfirmOpen.set(false);
+          if (this.cohortId() !== cohortId) return;
+          this.toast.error(this.salesError(error));
+          this.pool.reload();
+        },
+      });
+  }
+
+  /** What a failed activation says: the code's own text, or one per status, never the detail. */
+  private salesError(error: unknown): string {
+    const prefix = 'admin.aiConsumption.credits.sales.errors.';
+    const byCode = errorCodeMessage(error, this.i18n);
+    if (byCode) return byCode;
+    const status = errorStatus(error);
+    if (status === 401 || status === 403) return this.i18n.t(prefix + 'denied');
+    if (status === 404) return this.i18n.t(prefix + 'unavailable');
+    if (status === 409 || status === 422) return this.i18n.t(prefix + 'conditions');
+    return this.i18n.t(prefix + 'unknown');
+  }
+
+  /** "200.000 créditos (≈ US$ 2,00)" from an exact USD total. */
+  private creditsWithUsd(usd: string): string {
+    const credits = usdToCredits(usd);
+    const locale = this.i18n.locale();
+    return credits === null
+      ? formatUsd(usd, locale)
+      : this.i18n.t('admin.aiConsumption.credits.budget.creditsWithUsd', {
+          credits: formatCreditDecimal(credits, locale),
+          usd: formatUsd(usd, locale),
+        });
   }
 
   private beginBudgetRead(purpose: BudgetRead['purpose']): void {
@@ -604,8 +676,14 @@ export class CourseBudgetManagerComponent {
       this.budgetPhase.set('editing');
       this.budgetNotice.set('differentResult');
     } else if (read.purpose === 'opening') {
+      if (this.lockedByContributions()) {
+        this.resetBudgetEditor();
+        return;
+      }
       this.budgetBaseline.set(current);
-      this.budgetInitialTotal.set(current.totalUsd);
+      // A course without credits starts empty, so the admin types the first total.
+      const credits = usdToCredits(current.totalUsd);
+      this.budgetInitialCredits.set(credits && credits !== '0' ? credits : '');
       this.budgetEditorOpen.set(true);
       this.budgetPhase.set('editing');
     } else {

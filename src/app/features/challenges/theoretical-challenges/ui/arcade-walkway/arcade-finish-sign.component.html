@@ -7,7 +7,12 @@
 @if (pirate()) {
   <app-arcade-pirate-frame />
 }
-<h3 id="finish-sign-title" class="finish-title" [class.empty-submission]="emptySubmission()">
+<h3
+  arcadeSignTitle
+  id="finish-sign-title"
+  class="finish-title"
+  [class.empty-submission]="emptySubmission()"
+>
   {{
     (emptySubmission()
       ? 'arcadeWalkway.finishEmptyTitle'
@@ -125,6 +130,7 @@
   <!-- The way out comes first, as the secondary action before the main one. -->
   @if (themedActions()) {
     <button
+      arcadeSignButton
       type="button"
       genericButton
       variant="secondary"
@@ -139,6 +145,7 @@
     </button>
     @if (correctionVisible()) {
       <button
+        arcadeSignButton
         type="button"
         genericButton
         variant="primary"
@@ -155,6 +162,7 @@
   } @else {
     <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
     <button
+      arcadeSignButton
       type="button"
       genericButton
       variant="secondary"
@@ -170,6 +178,7 @@
     <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
     @if (correctionVisible()) {
       <button
+        arcadeSignButton
         genericButton
         type="button"
         class="pixel-button finish-detail"

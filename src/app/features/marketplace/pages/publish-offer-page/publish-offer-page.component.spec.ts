@@ -26,8 +26,17 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { courseMarketContextDoubleWithEndDate as courseMarketContextDouble } from '../../data-access/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
-import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
+import {
+  AiCreditsPublishSubmit,
+  BaseTemplate,
+  CatalogOfferPublishRequest,
+} from '../../data-access/catalog-manage.models';
 import { AI_CREDITS_MOCK_ENABLED } from '../../data-access/ai-credits-mock.flag';
+import {
+  AiCreditsPublishError,
+  AiCreditsPublishService,
+} from '../../data-access/ai-credits-publish.service';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
@@ -50,6 +59,18 @@ function apiError(
   } as ProblemDetails;
   return new ApiError(problem, problemTypeSlug(problem));
 }
+
+const AI_SUBMIT: AiCreditsPublishSubmit = {
+  request: {
+    templateId: 'tpl-ai-credits',
+    itemType: 'AI_CREDITS',
+    customName: 'Créditos x5000',
+    coinPrice: 250,
+    totalStock: null,
+    configuration: { itemType: 'AI_CREDITS', creditsQuantity: 5000 },
+  },
+  packages: 40,
+};
 
 const PAYLOAD: CatalogOfferPublishRequest = {
   templateId: 'tpl-boost-xp',
@@ -100,6 +121,36 @@ class CatalogManageServiceStub {
   }
 }
 
+/** The course pool read: `pool` is what `GET .../ai-budget/credits` answered, once it did. */
+class CourseAiCreditsServiceStub {
+  readonly pool = signal<unknown>(undefined);
+
+  poolResource(): HttpResourceRef<unknown> {
+    return {
+      hasValue: () => this.pool() !== undefined,
+      value: () => this.pool(),
+    } as unknown as HttpResourceRef<unknown>;
+  }
+}
+
+/** The three-step publication of an AI credits package, answered by the test. */
+class AiCreditsPublishServiceStub {
+  publishResult: Observable<unknown> = throwError(() => new Error('not set'));
+  resumeResult: Observable<unknown> = throwError(() => new Error('not set'));
+  publishCalls: unknown[][] = [];
+  resumeCalls: unknown[][] = [];
+
+  publish(...args: unknown[]): Observable<unknown> {
+    this.publishCalls.push(args);
+    return this.publishResult;
+  }
+
+  resume(...args: unknown[]): Observable<unknown> {
+    this.resumeCalls.push(args);
+    return this.resumeResult;
+  }
+}
+
 describe('PublishOfferPageComponent', () => {
   let fixture: ComponentFixture<PublishOfferPageComponent>;
   let host: HTMLElement;
@@ -116,6 +167,8 @@ describe('PublishOfferPageComponent', () => {
         { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
+        { provide: CourseAiCreditsService, useValue: new CourseAiCreditsServiceStub() },
+        { provide: AiCreditsPublishService, useValue: new AiCreditsPublishServiceStub() },
         courseMarketContextDouble(courseClosed),
       ],
     }).compileComponents();
@@ -250,6 +303,14 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
     return textOf(fixture);
   }
 
+  /** Answers the course pool reads the page makes for a professor. */
+  function answerPool(): void {
+    http
+      .match(request => request.url.endsWith('/ai-budget/credits'))
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({ distributable_credits: '0' }));
+  }
+
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
@@ -273,6 +334,8 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
 
   afterEach(() => {
     try {
+      // The page also reads the course credit pool for a professor; these specs are about the rest.
+      http.match(request => request.url.endsWith('/ai-budget/credits'));
       http.verify();
     } finally {
       TestBed.resetTestingModule();
@@ -295,6 +358,7 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
         { status: 403, detail: 'No estás asignado a esta cohorte.' },
         { status: 403, statusText: 'Forbidden' },
       );
+    answerPool();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -351,6 +415,7 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
     // new request is made here — this navigation alone must reset the forbidden state.
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
+    answerPool();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -362,6 +427,8 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
 describe('PublishOfferPageComponent · redesigned editor shell', () => {
   let fixture: ComponentFixture<PublishOfferPageComponent>;
   let service: CatalogManageServiceStub;
+  let aiCredits: CourseAiCreditsServiceStub;
+  let aiPublish: AiCreditsPublishServiceStub;
   let router: Router;
   let toast: ToastService;
   const closed = signal(false);
@@ -382,6 +449,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     retried = 0;
     name.set('Cohorte 2026');
     service = new CatalogManageServiceStub();
+    aiCredits = new CourseAiCreditsServiceStub();
+    aiPublish = new AiCreditsPublishServiceStub();
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
       providers: [
@@ -389,6 +458,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
         { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
+        { provide: CourseAiCreditsService, useValue: aiCredits },
+        { provide: AiCreditsPublishService, useValue: aiPublish },
         courseMarketContextDouble(closed, {
           name,
           readOnly,
@@ -410,9 +481,9 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a way back to the catalog, the title and the subtitle', () => {
-    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver al catálogo');
-    expect(host().querySelector('h1')?.textContent).toBe('Publicar ítem');
+  it('opens in the side panel of the catalog: the panel carries the title and the way out, only a line for assistive technology stays', () => {
+    expect(host().querySelector('app-back-link')).toBeNull();
+    expect(host().querySelector('h1')).toBeNull();
     expect(text()).toContain('Sumá una oferta nueva a la vitrina de Cohorte 2026.');
   });
 
@@ -483,7 +554,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
     });
 
-    it('moves the focus to the page heading when Close removes the notice', () => {
+    it('moves the focus to the form heading when Close removes the notice', () => {
       failSave();
       noticeButton(1).focus();
 
@@ -491,10 +562,12 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
-      expect(document.activeElement).toBe(host().querySelector('h1'));
+      expect(document.activeElement).toBe(
+        host().querySelector('app-offer-editor-head p[tabindex]'),
+      );
     });
 
-    it('moves the focus to the page heading when Retry removes the notice', () => {
+    it('moves the focus to the form heading when Retry removes the notice', () => {
       failSave();
       service.publishResult = new Subject<unknown>();
       noticeButton(0).focus();
@@ -503,7 +576,9 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('generic-callout.publish-error')).toBeNull();
-      expect(document.activeElement).toBe(host().querySelector('h1'));
+      expect(document.activeElement).toBe(
+        host().querySelector('app-offer-editor-head p[tabindex]'),
+      );
     });
   });
 
@@ -611,27 +686,19 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(fixture.componentInstance.isSubmitting()).toBe(false);
     });
 
-    it('names the cohort it was sent for when the answer is a saved, paused AI credits offer', () => {
-      const warning = vi.spyOn(toast, 'warning');
+    it('names the cohort it was sent for when an AI credits package is published meanwhile', () => {
       const pending = new Subject<unknown>();
-      service.publishResult = pending;
-      fixture.componentInstance.onSubmit({
-        templateId: 'tpl-credits-live',
-        itemType: 'AI_CREDITS',
-        customName: 'Créditos x50',
-        coinPrice: 250,
-        configuration: { itemType: 'AI_CREDITS', creditsQuantity: 50 },
-      });
+      aiPublish.publishResult = pending;
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
       fixture.componentRef.setInput('courseId', 'COURSE_B');
       name.set('Cohorte B');
       fixture.detectChanges();
 
-      pending.error(
-        new HttpErrorResponse({ status: 409, error: { code: 'MARKET_OFFER_INACTIVE' } }),
-      );
+      pending.next({ id: 123, customName: 'Créditos x5000' });
 
-      expect(warning).toHaveBeenCalledTimes(1);
-      expect(warning.mock.calls[0][0]).toContain('Cohorte 2026');
+      expect(toast.success).toHaveBeenCalledWith(
+        '"Créditos x5000" ya está en la vitrina de Cohorte 2026.',
+      );
       expect(router.navigate).not.toHaveBeenCalled();
     });
 
@@ -688,6 +755,129 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(service.lastPublishPayload?.active).toBe(false);
       expect(service.lastPublishPayload?.publicationDurationMinutes).toBe(90);
       expect(service.updateCalls).toEqual([]);
+    });
+  });
+
+  describe('publishing an AI credits package', () => {
+    function form(): OfferFormComponent {
+      return fixture.debugElement.query(By.directive(OfferFormComponent))
+        .componentInstance as OfferFormComponent;
+    }
+
+    it('gives the form what the course pool says, and nothing while it is not known', () => {
+      expect(fixture.componentInstance.aiCreditsPool()).toEqual({
+        distributable: null,
+        salesEnabled: undefined,
+      });
+
+      aiCredits.pool.set({ distributableCredits: '500000', marketSalesEnabled: true });
+      fixture.detectChanges();
+
+      expect(form().aiCreditsPool()).toEqual({ distributable: 500000, salesEnabled: true });
+
+      aiCredits.pool.set({ distributableCredits: '500000', marketSalesEnabled: false });
+      fixture.detectChanges();
+
+      expect(form().aiCreditsPool()?.salesEnabled).toBe(false);
+    });
+
+    it('publishes through the three steps, not through the usual publish', () => {
+      aiPublish.publishResult = of({ id: 123, customName: 'Créditos x5000' });
+
+      form().aiCreditsPublish.emit(AI_SUBMIT);
+
+      expect(aiPublish.publishCalls).toEqual([['COURSE_PROG4_2026', AI_SUBMIT.request, 40]]);
+      expect(service.publishCalls).toBe(0);
+      expect(toast.success).toHaveBeenCalledWith(
+        '"Créditos x5000" ya está en la vitrina de Cohorte 2026.',
+      );
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
+    });
+
+    it('says the quota could not be reserved, keeps the form, and says the offer stays paused', () => {
+      aiPublish.publishResult = throwError(
+        () =>
+          new AiCreditsPublishError(
+            'reserve',
+            new HttpErrorResponse({ status: 409, error: { code: 'credit_state_conflict' } }),
+            123,
+          ),
+      );
+
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
+      fixture.detectChanges();
+
+      expect(text()).toContain(
+        'No se pudo reservar el cupo. Revisá que el curso tenga créditos disponibles y la venta habilitada.',
+      );
+      expect(text()).toContain('La oferta quedó guardada, pausada.');
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(host().querySelector('app-offer-form')).not.toBeNull();
+    });
+
+    it('retries by finishing the saved offer, never by publishing a second one', () => {
+      aiPublish.publishResult = throwError(
+        () =>
+          new AiCreditsPublishError(
+            'reserve',
+            new HttpErrorResponse({ status: 503, error: { code: 'credit_store_unavailable' } }),
+            123,
+          ),
+      );
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
+      aiPublish.resumeResult = of({ id: 123, customName: 'Créditos x5000' });
+
+      fixture.componentInstance.retry();
+
+      expect(aiPublish.publishCalls.length).toBe(1);
+      expect(aiPublish.resumeCalls).toEqual([
+        ['COURSE_PROG4_2026', { offerId: 123, packageCredits: 5000, packages: 40 }],
+      ]);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
+    });
+
+    it('finishes the saved offer even if the form is sent again, with another size', () => {
+      aiPublish.publishResult = throwError(
+        () => new AiCreditsPublishError('activate', new HttpErrorResponse({ status: 500 }), 123),
+      );
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
+      aiPublish.resumeResult = of({ id: 123, customName: 'Créditos x5000' });
+
+      fixture.componentInstance.onAiCreditsPublish({ ...AI_SUBMIT, packages: 99 });
+
+      expect(aiPublish.publishCalls.length).toBe(1);
+      expect(aiPublish.resumeCalls[0][1]).toEqual({
+        offerId: 123,
+        packageCredits: 5000,
+        packages: 40,
+      });
+    });
+
+    it('treats a refusal of the offer itself like any other publication', () => {
+      aiPublish.publishResult = throwError(
+        () => new AiCreditsPublishError('create', new HttpErrorResponse({ status: 504 })),
+      );
+
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
+      aiPublish.publishResult = of({ id: 123, customName: 'Créditos x5000' });
+      fixture.componentInstance.retry();
+
+      expect(fixture.componentInstance.errorDetail()).toBeUndefined();
+      expect(aiPublish.publishCalls.length).toBe(2);
+      expect(aiPublish.resumeCalls).toEqual([]);
+    });
+
+    it('forgets the package in progress when the course changes', () => {
+      aiPublish.publishResult = throwError(
+        () => new AiCreditsPublishError('reserve', new HttpErrorResponse({ status: 500 }), 123),
+      );
+      fixture.componentInstance.onAiCreditsPublish(AI_SUBMIT);
+
+      fixture.componentRef.setInput('courseId', 'COURSE_B');
+      fixture.detectChanges();
+      fixture.componentInstance.retry();
+
+      expect(aiPublish.resumeCalls).toEqual([]);
     });
   });
 

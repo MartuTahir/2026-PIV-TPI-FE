@@ -70,22 +70,27 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
   selector: 'app-question-type-counts',
   imports: [CountFieldComponent, GenericButton, GenericDropdown, GenericSegmented, TPipe],
   template: `
-    <div class="actions">
-      @if (addable().length > 0) {
-        <generic-dropdown
-          [label]="'theoretical.generator.form.addType' | t"
-          [items]="addable()"
-          (itemSelect)="add($event)"
-        />
+    <div class="head">
+      @if (hint()) {
+        <p [id]="hintId()" class="hint">{{ hint() }}</p>
       }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled() || shown().length < 2 || total() === 0"
-        (click)="spreadEvenly()"
-      >
-        {{ 'theoretical.generator.form.spreadEvenly' | t }}
-      </generic-button>
+      <div class="actions">
+        @if (addable().length > 0) {
+          <generic-dropdown
+            [label]="'theoretical.generator.form.addType' | t"
+            [items]="addable()"
+            (itemSelect)="add($event)"
+          />
+        }
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="disabled() || shown().length < 2 || total() === 0"
+          (click)="spreadEvenly()"
+        >
+          {{ 'theoretical.generator.form.spreadEvenly' | t }}
+        </generic-button>
+      </div>
     </div>
 
     @if (shown().length === 0) {
@@ -138,6 +143,10 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestionTypeCountsComponent {
+  /** A line that sits at the left of the actions, in the same row (e.g. the limit of a request). */
+  readonly hint = input('');
+  /** Id of that line, for the group it describes. */
+  readonly hintId = input<string | null>(null);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -184,10 +193,10 @@ export class QuestionTypeCountsComponent {
   /** The share of each type in percent: the same whole numbers E1 carries. */
   protected readonly percent = computed(() => toTypePercent(this.counts()));
 
-  /** The ways a type can spread; Media is reached only through the custom split. */
+  /** The ways a type can spread. */
   protected readonly modes = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return (['RANDOM', 'EASY', 'HARD', 'CUSTOM'] as const).map(value => ({
+    return (['RANDOM', 'EASY', 'MEDIUM', 'HARD', 'CUSTOM'] as const).map(value => ({
       value,
       label: this.i18n.t(`theoretical.generator.mode.${value}`),
       disabled: this.disabled(),

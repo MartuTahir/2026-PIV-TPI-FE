@@ -42,7 +42,6 @@ const WIRE_GRADING_FEEDBACK = {
   },
   draft: null,
 };
-const REGRADES = '/api/practical-challenge/assessment/attempts/a1/regrades';
 const GRADES = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
 
 /** Wire shape: snake_case, as the backend answers it. */
@@ -178,54 +177,6 @@ describe('CodeReviewService', () => {
     TestBed.tick();
 
     http.expectNone(PUBLISHED);
-  });
-
-  it('reads the re-corrections in camelCase, without the toast', async () => {
-    const resource = TestBed.runInInjectionContext(() => service.regrades(() => 'a1'));
-    TestBed.tick();
-
-    const request = http.expectOne(`${REGRADES}`);
-    expect(request.request.method).toBe('GET');
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({
-      regrades: [
-        {
-          regrade_id: 'g1',
-          attempt_id: 'a1',
-          code_review_id: 'r1',
-          status: 'COMPLETED',
-          quality: '72.50',
-          regrade_snapshot_sha: 'c'.repeat(40),
-          completed_at: '2026-10-20T10:05:00Z',
-        },
-      ],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(resource.value()?.regrades[0]?.codeReviewId).toBe('r1');
-    expect(resource.value()?.regrades[0]?.regradeSnapshotSha).toBe('c'.repeat(40));
-  });
-
-  it('asks for a re-correction of a published round with snake_case and no toast', () => {
-    let regrade: unknown;
-    service.requestRegrade('a1', 'r1').subscribe(value => (regrade = value));
-
-    const request = http.expectOne(REGRADES);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ code_review_id: 'r1' });
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({ regrade_id: 'g1', status: 'PENDING' }, { status: 202, statusText: 'Accepted' });
-
-    expect(regrade).toMatchObject({ regradeId: 'g1', status: 'PENDING' });
-  });
-
-  it('maps the refusal of a re-correction to a conflict of that action', () => {
-    let error: unknown;
-    service.requestRegrade('a1', 'r1').subscribe({ error: (value: unknown) => (error = value) });
-
-    http.expectOne(REGRADES).flush(null, { status: 409, statusText: 'Conflict' });
-
-    expect(error).toEqual({ action: 'regrade', kind: 'conflict', fields: [] });
   });
 
   it('calls the retry endpoint and confirms it', () => {
@@ -643,6 +594,300 @@ describe('CodeReviewService', () => {
         action: 'publish',
         kind: 'serviceDown',
         fields: [],
+      });
+    });
+  });
+
+  describe('criterion and dimension grade rectifications', () => {
+    it('sends criterion rectification in snake_case without quality or dimensions, and stays silent', () => {
+      let adjustment: unknown;
+      service
+        .adjustGrade('a1', {
+          reason: 'Edge cases covered.',
+          expectedRevision: 1,
+          criteria: [{ criterionId: 'crit_a', score: 85 }],
+          codeReviewId: null,
+        })
+        .subscribe(value => (adjustment = value));
+
+      const request = http.expectOne(GRADES);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(request.request.body).toEqual({
+        reason: 'Edge cases covered.',
+        expected_revision: 1,
+        criteria: [{ criterion_id: 'crit_a', score: 85 }],
+        code_review_id: null,
+      });
+      expect('quality' in request.request.body).toBe(false);
+      expect('dimensions' in request.request.body).toBe(false);
+
+      request.flush(
+        {
+          adjustment_id: 'j2',
+          grade_revision: 2,
+          criteria_revision: true,
+          required_minimums_met: true,
+        },
+        { status: 201, statusText: 'Created' },
+      );
+
+      expect(adjustment).toMatchObject({
+        adjustmentId: 'j2',
+        gradeRevision: 2,
+        criteriaRevision: true,
+        requiredMinimumsMet: true,
+      });
+    });
+
+    it('sends dimension rectification in snake_case without quality or criteria', () => {
+      service
+        .adjustGrade('a1', {
+          reason: 'Correctness below threshold.',
+          expectedRevision: 2,
+          minimumsWaived: true,
+          dimensions: [{ dimension: 'CORRECTNESS', score: 49 }],
+          codeReviewId: 'r1',
+        })
+        .subscribe();
+
+      const request = http.expectOne(GRADES);
+      expect(request.request.body).toEqual({
+        reason: 'Correctness below threshold.',
+        expected_revision: 2,
+        minimums_waived: true,
+        dimensions: [{ dimension: 'CORRECTNESS', score: 49 }],
+        code_review_id: 'r1',
+      });
+      expect('quality' in request.request.body).toBe(false);
+      expect('criteria' in request.request.body).toBe(false);
+
+      request.flush(
+        { adjustment_id: 'j3', grade_revision: 3 },
+        { status: 201, statusText: 'Created' },
+      );
+    });
+
+    it('reads criterion and dimension snapshots from grade adjustment history in camelCase', async () => {
+      const resource = TestBed.runInInjectionContext(() => service.gradeAdjustments(() => 'a1'));
+      TestBed.tick();
+
+      http.expectOne(GRADES).flush({
+        attempt_id: 'a1',
+        current_revision: 3,
+        current_quality: 39.2,
+        required_minimums_met: false,
+        adjustments: [
+          {
+            adjustment_id: 'j3',
+            attempt_id: 'a1',
+            grade_revision: 3,
+            previous_quality: 68,
+            quality: 39.2,
+            reason: 'Capped style.',
+            performed_by_user_id: 'prof-1',
+            confirmed_at: '2026-11-18T12:00:00Z',
+            correction_id: 'corr-1',
+            code_review_id: null,
+            minimums_waived: false,
+            origin: 'MANUAL',
+            required_minimums_met: null,
+            criteria_revision: true,
+            criteria: [
+              {
+                kind: 'DIMENSION',
+                criterion_id: 'CORRECTNESS',
+                label: 'Correctness',
+                weight: 80,
+                effective_weight: 80,
+                score: 49,
+                contribution: 39.2,
+                not_applicable: false,
+                edited: true,
+                source: 'DETERMINISTIC',
+                capped: false,
+              },
+              {
+                kind: 'DIMENSION',
+                criterion_id: 'STYLE',
+                label: 'Style',
+                weight: 20,
+                effective_weight: 20,
+                score: 100,
+                contribution: 0,
+                not_applicable: false,
+                edited: false,
+                source: 'DETERMINISTIC',
+                capped: true,
+              },
+            ],
+          },
+        ],
+      });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const adj = resource.value()?.adjustments[0];
+      expect(adj?.criteriaRevision).toBe(true);
+      expect(adj?.criteria).toEqual([
+        {
+          kind: 'DIMENSION',
+          criterionId: 'CORRECTNESS',
+          label: 'Correctness',
+          weight: 80,
+          effectiveWeight: 80,
+          score: 49,
+          contribution: 39.2,
+          notApplicable: false,
+          edited: true,
+          source: 'DETERMINISTIC',
+          capped: false,
+        },
+        {
+          kind: 'DIMENSION',
+          criterionId: 'STYLE',
+          label: 'Style',
+          weight: 20,
+          effectiveWeight: 20,
+          score: 100,
+          contribution: 0,
+          notApplicable: false,
+          edited: false,
+          source: 'DETERMINISTIC',
+          capped: true,
+        },
+      ]);
+    });
+
+    it.each([
+      ['GRADE_ADJUSTMENT_CRITERION_UNKNOWN', 'criterionUnknown', 'criteria[0].criterion_id'],
+      [
+        'GRADE_ADJUSTMENT_CRITERION_NOT_EDITABLE',
+        'criterionNotEditable',
+        'criteria[0].criterion_id',
+      ],
+      [
+        'GRADE_ADJUSTMENT_DIMENSION_NOT_EDITABLE',
+        'dimensionNotEditable',
+        'dimensions[0].dimension',
+      ],
+      ['GRADE_ADJUSTMENT_SCORE_OUT_OF_RANGE', 'scoreOutOfRange', 'criteria[0].score'],
+      ['GRADE_ADJUSTMENT_SCORE_PRECISION', 'scorePrecision', 'dimensions[0].score'],
+    ] as const)(
+      'maps 400 nested field code %s to %s while preserving fields and item params',
+      (code, expectedKind, field) => {
+        let error: unknown;
+        service
+          .adjustGrade('a1', {
+            reason: 'Fix',
+            expectedRevision: 1,
+            criteria: [{ criterionId: 'x', score: 120 }],
+            codeReviewId: null,
+          })
+          .subscribe({ error: (value: unknown) => (error = value) });
+
+        http.expectOne(GRADES).flush(
+          {
+            type: 'https://api.practical.local/errors/grade-adjustment-invalid',
+            status: 400,
+            code: 'VALIDATION_ERROR',
+            errors: [{ field, code, params: { max: 100 } }],
+          },
+          { status: 400, statusText: 'Bad Request' },
+        );
+
+        expect(error).toEqual({
+          action: 'adjust',
+          kind: expectedKind,
+          fields: [field],
+          code,
+          params: { max: 100 },
+        });
+      },
+    );
+
+    it('maps 409 GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE and preserves fields', () => {
+      const failure = new ApiError(
+        problemBody(409, 'grade-adjustment-criteria-unavailable', {
+          code: 'GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE',
+          errors: [
+            { field: 'criteria', code: 'GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE', params: {} },
+          ],
+        }),
+        null,
+      );
+
+      expect(toReviewError('adjust', failure)).toEqual({
+        action: 'adjust',
+        kind: 'criteriaUnavailable',
+        fields: ['criteria'],
+        code: 'GRADE_ADJUSTMENT_CRITERIA_UNAVAILABLE',
+      });
+    });
+
+    it('maps 409 GRADE_ADJUSTMENT_STALE_REVISION and preserves current_revision or currentRevision', () => {
+      const snakeFailure = new ApiError(
+        problemBody(409, 'grade-adjustment-stale-revision', {
+          code: 'GRADE_ADJUSTMENT_STALE_REVISION',
+          params: { current_revision: 4 },
+          errors: [
+            {
+              field: 'expected_revision',
+              code: 'GRADE_ADJUSTMENT_STALE_REVISION',
+              params: { current_revision: 4 },
+            },
+          ],
+        }),
+        null,
+      );
+      const camelFailure = new ApiError(
+        problemBody(409, 'grade-adjustment-stale-revision', {
+          code: 'GRADE_ADJUSTMENT_STALE_REVISION',
+          params: { currentRevision: 5 },
+        }),
+        null,
+      );
+
+      expect(toReviewError('adjust', snakeFailure)).toEqual({
+        action: 'adjust',
+        kind: 'staleRevision',
+        fields: ['expected_revision'],
+        code: 'GRADE_ADJUSTMENT_STALE_REVISION',
+        params: { current_revision: 4 },
+      });
+      expect(toReviewError('adjust', camelFailure)).toEqual({
+        action: 'adjust',
+        kind: 'staleRevision',
+        fields: [],
+        code: 'GRADE_ADJUSTMENT_STALE_REVISION',
+        params: { currentRevision: 5 },
+      });
+    });
+
+    it('maps 503 GRADE_ADJUSTMENT_CRITERIA_DISABLED to criteriaDisabled', () => {
+      let error: unknown;
+      service
+        .adjustGrade('a1', {
+          reason: 'Fix',
+          expectedRevision: 1,
+          criteria: [{ criterionId: 'c1', score: 80 }],
+          codeReviewId: null,
+        })
+        .subscribe({ error: (value: unknown) => (error = value) });
+
+      http.expectOne(GRADES).flush(
+        {
+          type: 'https://api.practical.local/errors/grade-adjustment-criteria-disabled',
+          status: 503,
+          code: 'GRADE_ADJUSTMENT_CRITERIA_DISABLED',
+        },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+      expect(error).toEqual({
+        action: 'adjust',
+        kind: 'criteriaDisabled',
+        fields: [],
+        code: 'GRADE_ADJUSTMENT_CRITERIA_DISABLED',
       });
     });
   });

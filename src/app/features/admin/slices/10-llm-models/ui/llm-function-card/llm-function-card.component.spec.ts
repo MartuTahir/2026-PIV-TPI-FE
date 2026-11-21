@@ -8,6 +8,7 @@ import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { expect, type Mock, vi } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
@@ -337,6 +338,103 @@ describe('LlmFunctionCardComponent', () => {
     fixture.detectChanges();
     expect(card.removalFailure()).toBe(true);
     expect(text(host)).toContain('No se pudo volver a la configuración general');
+  });
+
+  it('reloadsTheExceptionsOnAStaleVersionAndRetriesWithTheVersionJustRead', () => {
+    testData.courseExceptions = [
+      {
+        function: 'AGENT',
+        courseId: 'course-1',
+        courseName: 'Curso uno',
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        pendingRemoval: false,
+        version: 1,
+        updatedAt: '2026-11-19T12:00:00Z',
+      },
+    ];
+    render('AGENT', {
+      policy: {
+        function: 'AGENT',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-19T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const stale = testData.courseExceptions[0];
+    removeCoursePolicy.mockReturnValueOnce(
+      throwError(() => new ApiError({ status: 409, code: 'CONFLICT' } as ProblemDetails, null)),
+    );
+    card.startRemovingCourseException(stale);
+    card.removalReason.set('Volver a la general');
+    card.removeCourseException();
+    expect(card.removalFailure()).toBe(true);
+    expect(card.courseExceptions.reload).toHaveBeenCalled();
+
+    // The worker applied the change meanwhile: the reload brings version 2.
+    testData.courseExceptions = [{ ...stale, version: 2 }];
+    removeCoursePolicy.mockReturnValueOnce(of({ ...stale, version: 3 }));
+    card.removeCourseException();
+    expect(removeCoursePolicy.mock.calls.at(-1)?.[2]).toMatchObject({ version: 2 });
+  });
+
+  it('closesTheRemovalWhenTheReloadAfterAConflictNoLongerListsTheException', () => {
+    const stale: CourseFunctionPolicy = {
+      function: 'AGENT',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: true,
+      version: 1,
+      updatedAt: '2026-11-19T12:00:00Z',
+    };
+    testData.courseExceptions = [stale];
+    render('AGENT');
+    removeCoursePolicy.mockReturnValueOnce(
+      throwError(() => new ApiError({ status: 409, code: 'CONFLICT' } as ProblemDetails, null)),
+    );
+    card.startRemovingCourseException(stale);
+    card.removalReason.set('Volver a la general');
+    card.removeCourseException();
+    const calls = removeCoursePolicy.mock.calls.length;
+
+    // The worker removed it meanwhile: the reload no longer lists it.
+    testData.courseExceptions = [];
+    card.removeCourseException();
+    expect(removeCoursePolicy.mock.calls.length).toBe(calls);
+    expect(card.removingCourseException()).toBeNull();
+    expect(card.removalFailure()).toBe(false);
+  });
+
+  it('keepsTheConfirmedVersionWhenTheListReloadsWithoutAConflict', () => {
+    const confirmed: CourseFunctionPolicy = {
+      function: 'AGENT',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: false,
+      version: 1,
+      updatedAt: '2026-11-19T12:00:00Z',
+    };
+    testData.courseExceptions = [confirmed];
+    render('AGENT');
+    card.startRemovingCourseException(confirmed);
+    card.removalReason.set('Volver a la general');
+    // Another administrator changed it: the background reload shows version 2.
+    testData.courseExceptions = [{ ...confirmed, version: 2 }];
+    removeCoursePolicy.mockReturnValueOnce(of({ ...confirmed, version: 2 }));
+    card.removeCourseException();
+    expect(removeCoursePolicy.mock.calls.at(-1)?.[2]).toMatchObject({ version: 1 });
   });
 
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {

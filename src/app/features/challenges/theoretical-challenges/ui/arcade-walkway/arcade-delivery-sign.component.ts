@@ -5,6 +5,9 @@ import { TPipe } from '../../../../../core/i18n';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { ArcadeSignButtonComponent } from './arcade-sign-button.component';
+import { isPlaqueScene } from './arcade-sign-scene';
+import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { SentCheckComponent } from '../sent-check/sent-check.component';
 
 /** The steps of a delivery the sign goes through: asking, on its way, done. */
@@ -24,24 +27,24 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
     ArcadeSpaceFrameComponent,
+    ArcadeSignButtonComponent,
+    ArcadeSignTitleComponent,
   ],
   templateUrl: './arcade-delivery-sign.component.html',
-  styleUrls: [
-    './arcade-space-panel.css',
-    './arcade-meadow-panel.css',
-    './arcade-delivery-sign.component.css',
-    './arcade-delivery-sign.scenes.css',
-    './arcade-delivery-sign.scenes-japan.css',
-  ],
+  styleUrl: './arcade-delivery-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.role]': "phase() === 'confirm' ? 'alertdialog' : 'status'",
     '[class.sent]': "phase() === 'sent'",
+    '[attr.data-scene]': 'scene()',
+    '[class.plaque]': 'plaque()',
     'aria-labelledby': 'delivery-sign-title',
   },
 })
 export class ArcadeDeliverySignComponent {
   readonly themedActions = input(false);
+  /** The key of the scene, which the skins of the board, its title and its buttons follow. */
+  readonly scene = input<string | null>(null);
   readonly pirate = input(false);
   readonly meadow = input(false);
   readonly space = input(false);
@@ -53,6 +56,9 @@ export class ArcadeDeliverySignComponent {
   readonly dismissed = output<void>();
   readonly confirm = output<void>();
   readonly seeResult = output<void>();
+
+  /** The desert, the city, the cemetery and the snow hang a plaque instead of a board. */
+  protected readonly plaque = computed(() => isPlaqueScene(this.scene()));
 
   protected readonly titleKey = computed(() => {
     switch (this.phase()) {

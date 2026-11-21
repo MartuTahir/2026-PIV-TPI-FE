@@ -81,6 +81,8 @@ import {
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
+import { TourPracticeUnitComponent } from '../../../student-tour/ui/tour-practice-unit/tour-practice-unit.component';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
@@ -107,7 +109,10 @@ import {
   buildExpectedSteps,
   documentOfPayload,
 } from '../../data-access/course-import/course-import.mapper';
-import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
+import {
+  COURSE_IMPORT_RECOVERY_REVIEW_PARAM,
+  CourseImportRunComponent,
+} from '../../ui/course-import-run/course-import-run.component';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -142,6 +147,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    TourPracticeUnitComponent,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
@@ -284,6 +290,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
+        }
+        <!-- The practice unit of the student tour: drawn only while it runs, saved nowhere. -->
+        @if (isStudent() && tourState.practiceUnit() && cohortId(); as courseId) {
+          <app-tour-practice-unit [courseId]="courseId" />
         }
         @if (hasNoVisibleRoadmaps()) {
           <generic-empty-state
@@ -549,6 +559,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
 })
 export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
+  protected readonly tourState = inject(StudentTourState);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1072,7 +1083,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
     effect(() => {
       if (!this.recoveryQueuePending() || !this.canWrite()) return;
-      if (this.recoveryStore.loading()) return;
+      // Wait for the first read of the cohort's jobs: before it the list is empty or another
+      // cohort's, and the one-shot review would be dropped or open the wrong jobs.
+      if (this.recoveryStore.loading() || !this.recoveryStore.jobsSettled()) return;
       const pending = this.recoveryStore
         .jobs()
         .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');
@@ -1137,6 +1150,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       this.assistantOpen.set(true);
       // The action is a one-shot intent. Left in the URL, it reopens the assistant on the next
       // visit to the same address: a reload, the history, or the redirect back from sign-in.
+      this.clearIntentParams();
+    }
+    // Coming from an import report (started here or from the course list): the recovery jobs the
+    // roadmap queued for the course are reviewed one after another. One-shot too.
+    if (qp.get(COURSE_IMPORT_RECOVERY_REVIEW_PARAM) === '1') {
+      this.recoveryQueuePending.set(true);
       this.clearIntentParams();
     }
 
@@ -1594,7 +1613,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private clearIntentParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { action: null, sectionId: null },
+      queryParams: { action: null, sectionId: null, [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

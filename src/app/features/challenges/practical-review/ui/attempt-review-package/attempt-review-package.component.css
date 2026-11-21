@@ -14,12 +14,6 @@
   min-width: 0;
 }
 
-.tests-note {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-}
-
 .desktop {
   display: flex;
   flex-direction: column;

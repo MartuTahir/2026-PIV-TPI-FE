@@ -34,11 +34,16 @@ import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { QuestionOutcome } from './question-outcome';
 import {
+  DialogAction,
+  dialogActionLabelOf,
+  dialogActionsOf,
+  isDialogActionOff,
+} from './question-dialog-actions';
+import {
   clozeBlankResponse,
   responseField,
   withClozeBlank,
 } from '../theory-question-answer/theory-question-answer.models';
-import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-question-answer.component';
 import {
   ClozePayloadView,
   ClozeSegment,
@@ -114,9 +119,7 @@ import {
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { AttemptItemsView } from '../../data-access/attempt-summary';
-import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
-import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
-import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { ArcadeQuestionDialogComponent } from './arcade-question-dialog.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
 import { readingSurface } from './scene-reading';
@@ -329,11 +332,6 @@ const TOUR_PAUSES_MS = 6000;
 /** How long the gold of a chest takes to spill, in ms: the CSS animation lasts the same. */
 const GOLD_MS = 1400;
 
-/** A button under the question board: "Entregar" when asking, these three when reviewing it. */
-type DialogAction = 'deliver' | 'previous' | 'next' | 'close';
-const DELIVER_ACTIONS: readonly DialogAction[] = ['deliver'];
-const REVIEW_ACTIONS: readonly DialogAction[] = ['close', 'previous', 'next'];
-
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
   correct: '✓',
@@ -394,15 +392,12 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     GenericModal,
     GenericRadioGroup,
     OverlayFocusDirective,
-    TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
     ArcadeCoinRainComponent,
     ArcadeDeliverySignComponent,
-    ArcadePirateFrameComponent,
-    ArcadeMeadowFrameComponent,
-    ArcadeSpaceFrameComponent,
+    ArcadeQuestionDialogComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -431,15 +426,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
-  styleUrls: [
-    './arcade-space-panel.css',
-    './arcade-meadow-panel.css',
-    './arcade-walkway.component.css',
-    './arcade-walkway.dialog-desert-cyberpunk.css',
-    './arcade-walkway.dialog-pirate-snow-cemetery.css',
-    './arcade-walkway.dialog-japan.css',
-    './arcade-walkway.dialog-japan-compact.css',
-  ],
+  styleUrl: './arcade-walkway.component.css',
   host: { '(document:keydown)': 'onDocumentKeyDown($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -455,7 +442,10 @@ export class ArcadeWalkwayComponent {
   private readonly injector = inject(Injector);
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
-  private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
+  // `read: ElementRef`: #dialogBox sits on the arcadeQuestionDialog component.
+  private readonly dialogBox = viewChild<unknown, ElementRef<HTMLElement>>('dialogBox', {
+    read: ElementRef,
+  });
   // `read: ElementRef`: #exitBox sits on the arcadeDeliverySign component, whose instance has no nativeElement.
   private readonly exitBox = viewChild<unknown, ElementRef<HTMLElement>>('exitBox', {
     read: ElementRef,
@@ -1606,20 +1596,17 @@ export class ArcadeWalkwayComponent {
 
   /** What the buttons under the question board do: deliver it, or walk the review. */
   dialogActions(review: boolean): readonly DialogAction[] {
-    return review ? REVIEW_ACTIONS : DELIVER_ACTIONS;
+    return dialogActionsOf(review);
   }
 
   /** Whether a button of the board is off: the review stops at its first and last question. */
   dialogActionOff(action: DialogAction, index: number): boolean {
-    return (
-      (action === 'previous' && index === 0) ||
-      (action === 'next' && index === this.questions().length - 1)
-    );
+    return isDialogActionOff(action, index, this.questions().length);
   }
 
   /** The i18n key of the label of a button of the board. */
   dialogActionLabel(action: DialogAction): string {
-    return action === 'deliver' ? 'theoretical.arcade.walkway.deliver' : `common.actions.${action}`;
+    return dialogActionLabelOf(action);
   }
 
   /** Runs a button of the board. */

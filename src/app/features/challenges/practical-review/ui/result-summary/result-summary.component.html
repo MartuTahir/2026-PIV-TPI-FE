@@ -217,24 +217,75 @@
             }
           </div>
           @if (!compact()) {
-            <app-result-xp-labels
-              [segments]="experienceSegments()"
-              [active]="activeXpLabel()"
-              [activePosition]="activeXpLabelPosition()"
-            />
+            <div class="xp-journey-labels">
+              @for (segment of experienceSegments(); track segment.id) {
+                <span
+                  class="xp-journey-label"
+                  aria-hidden="true"
+                  [style.left.%]="segment.center"
+                  [style.animation-delay.ms]="segment.delay"
+                >
+                  {{ segment.label }} · +{{ segment.xpText }}
+                  {{ 'practicalReview.resultSummary.xpUnit' | t }}
+                </span>
+              }
+              @if (activeXpLabel(); as label) {
+                <div
+                  class="xp-active-label"
+                  aria-live="polite"
+                  [style.--xp-label-left.%]="activeXpLabelPosition()"
+                  [style.--segment-color]="label.color"
+                >
+                  <span class="xp-active-name">{{ label.name }}</span>
+                  <strong class="xp-active-value" [style.color]="label.color">
+                    {{ label.xp }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
+                  </strong>
+                  <span class="xp-active-detail">{{ label.detail }}</span>
+                </div>
+              }
+            </div>
           }
         </div>
       } @else if (segments().length > 0) {
-        <app-result-criteria-bar
-          [segments]="barSegments()"
-          [label]="barLabel()"
-          [interactive]="!compact() && criteriaInteractive()"
-          [selectedCriterionId]="selectedCriterionId()"
-          [gateFlag]="gateFlag()"
-          [thresholdLabel]="thresholdLabel()"
-          [thresholdPosition]="thresholdPosition()"
-          (criterionSelected)="criterionSelected.emit($event)"
-        />
+        <!-- ui-kit#269: GenericStackedBar does not exist yet; this bar is the temporary stand-in. -->
+        <div class="bar-track" role="group" [attr.aria-label]="barLabel()">
+          @for (segment of segments(); track segment.id) {
+            @if (!compact() && criteriaInteractive()) {
+              <!-- ui-kit#269: GenericStackedBar does not yet expose interactive segments. -->
+              <button
+                type="button"
+                class="seg"
+                [class.pending]="segment.pending"
+                [class.gate-fail]="segment.failed"
+                [class.is-selected]="selectedCriterionId() === segment.id"
+                [attr.aria-label]="barSegmentAriaLabel(segment)"
+                [attr.aria-pressed]="selectedCriterionId() === segment.id"
+                [style.width.%]="segment.width"
+                [style.--segment-color]="segment.color"
+                (click)="criterionSelected.emit(segment.id)"
+              ></button>
+            } @else {
+              <span
+                class="seg"
+                aria-hidden="true"
+                [class.pending]="segment.pending"
+                [class.gate-fail]="segment.failed"
+                [style.width.%]="segment.width"
+                [style.--segment-color]="segment.color"
+              ></span>
+            }
+          }
+          @if (gateFlag(); as flag) {
+            <span class="gate-flag" aria-hidden="true" [style.left.%]="flag.left">
+              {{ flag.text }}
+            </span>
+          }
+          @if (thresholdLabel(); as label) {
+            <span class="threshold" aria-hidden="true" [style.left.%]="thresholdPosition()">
+              <span class="threshold-label">{{ label }}</span>
+            </span>
+          }
+        </div>
       }
     </div>
   }

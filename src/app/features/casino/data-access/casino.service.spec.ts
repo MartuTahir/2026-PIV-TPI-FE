@@ -187,6 +187,17 @@ describe('CasinoService', () => {
     expect(summary.value()?.sessionCount).toBe(12);
   });
 
+  it('tells a course with the casino off apart from a denied course', () => {
+    const problem = (slug: string): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status: 403,
+        error: { type: `https://tpi/problems/${slug}`, status: 403 },
+      });
+
+    expect(casinoErrorKind(problem('casino-disabled-for-course'))).toBe('disabled');
+    expect(casinoErrorKind(problem('course-access-denied'))).toBe('forbidden');
+  });
+
   it('tells a denied course, a missing room and a bank without setup apart', () => {
     const failed = (status: number): HttpErrorResponse => new HttpErrorResponse({ status });
 

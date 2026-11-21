@@ -98,6 +98,19 @@ describe('ContentNodeCreatePageComponent', () => {
     // outruns the 20 s default of the hook, as in the other page specs.
   }, 45_000);
 
+  it('shows the steps and the form skeletons while the roadmap loads', () => {
+    store.roadmapStatus.set('loading');
+    try {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-form-steps-skeleton')).not.toBeNull();
+      expect(host.querySelector('app-form-skeleton')).not.toBeNull();
+    } finally {
+      store.roadmapStatus.set('ready');
+    }
+  });
+
   it('loads an existing node, opens the editor in edit mode and returns with its selection', () => {
     const node = {
       id: 'node-1',

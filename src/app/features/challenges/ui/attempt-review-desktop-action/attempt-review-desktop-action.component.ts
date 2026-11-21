@@ -123,20 +123,39 @@ export type ReviewSessionState = 'idle' | 'preparing' | 'ready' | 'expired' | 'e
               </generic-button>
             </div>
 
-            @if (launchHelpVisible()) {
+            @if (current.windowsLaunchCommand || current.unixLaunchCommand) {
               <generic-callout
                 tone="info"
                 [title]="'practicalReview.package.desktop.helpTitle' | t"
               >
-                @if (current.windowsLaunchCommand || current.unixLaunchCommand) {
-                  <p>{{ 'practicalReview.package.desktop.helpHint' | t }}</p>
-                  <app-launch-short-command
-                    [windowsCommand]="current.windowsLaunchCommand"
-                    [unixCommand]="current.unixLaunchCommand"
-                  />
-                } @else {
-                  <p>{{ 'practicalReview.package.desktop.helpUnavailable' | t }}</p>
+                <p>{{ 'practicalReview.package.desktop.helpHint' | t }}</p>
+                @if (current.ticket; as ticket) {
+                  <div class="code-row">
+                    <span class="code-label" id="review-session-ticket-label">
+                      {{ 'practicalReview.package.desktop.ticketLabel' | t }}
+                    </span>
+                    <code class="code code-ticket" aria-labelledby="review-session-ticket-label">
+                      {{ ticket }}
+                    </code>
+                    <generic-copy-button
+                      [value]="ticket"
+                      [label]="'practicalReview.package.desktop.copy' | t"
+                      [copiedLabel]="'practicalReview.package.desktop.copied' | t"
+                      [errorLabel]="'practicalReview.package.desktop.copyFailed' | t"
+                    />
+                  </div>
                 }
+                <app-launch-short-command
+                  [windowsCommand]="current.windowsLaunchCommand"
+                  [unixCommand]="current.unixLaunchCommand"
+                />
+              </generic-callout>
+            } @else if (launchHelpVisible()) {
+              <generic-callout
+                tone="info"
+                [title]="'practicalReview.package.desktop.helpTitle' | t"
+              >
+                <p>{{ 'practicalReview.package.desktop.helpUnavailable' | t }}</p>
               </generic-callout>
             }
           </div>
@@ -204,8 +223,9 @@ export class AttemptReviewDesktopActionComponent {
   /** Localized failure of the request, or null when there is none to tell. */
   readonly errorMessage = input<string | null>(null);
   /**
-   * Whether the launch help is shown. The page sets it when the deep link did not take the focus
-   * after a short grace period; a browser cannot detect a protocol handler directly.
+   * Whether the page waited the launch grace period without the app taking focus. The launch
+   * commands are always shown while a code is ready; this flag only adds the notice for a backend
+   * that advertises no command yet.
    */
   readonly launchHelpVisible = input(false);
 

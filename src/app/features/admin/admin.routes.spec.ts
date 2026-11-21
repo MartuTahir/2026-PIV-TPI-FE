@@ -7,6 +7,7 @@ import {
   PartialMatchRouteSnapshot,
   Route,
   Router,
+  UrlSegment,
   UrlTree,
   provideRouter,
 } from '@angular/router';
@@ -32,6 +33,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
+import { StudentKeysPageComponent } from './slices/10-llm-models/pages/student-keys-page/student-keys-page.component';
 import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { CalibrationHubPageComponent } from '../course-calibration/pages/calibration-hub-page/calibration-hub-page.component';
 import { LaunchCalibrationPageComponent } from '../course-calibration/pages/launch-calibration-page/launch-calibration-page.component';
@@ -65,6 +67,7 @@ const REAL_ROUTE_PATHS = [
   'llm/providers',
   'llm/models',
   'llm/base-guide',
+  'llm/student-keys',
   'llm/golden-set',
   'llm/golden-set/launch',
   'ai-consumption/timeseries',
@@ -177,6 +180,7 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['alerts', AlertsPageComponent],
+    ['llm/student-keys', StudentKeysPageComponent],
     ['llm/golden-set', CalibrationHubPageComponent],
     ['llm/golden-set/launch', LaunchCalibrationPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
@@ -270,6 +274,7 @@ describe('ADMIN_ROUTES', () => {
       'llm/providers',
       'llm/models',
       'llm/base-guide',
+      'llm/student-keys',
       'llm/golden-set',
       'llm/golden-set/launch',
       'reports/kpis',
@@ -341,6 +346,11 @@ describe('ADMIN_ROUTES', () => {
     }
 
     afterEach(() => TestBed.resetTestingModule());
+
+    /** What the router does with a route of several guards: the first that does not let it in. */
+    function decision(path: string): MaybeAsync<GuardResult> {
+      return runCanMatch(path).find(result => result !== true) ?? true;
+    }
 
     for (const path of ADMIN_ONLY_PATHS) {
       it(`lets an ADMIN into "${path}"`, () => {
@@ -487,45 +497,65 @@ describe('ADMIN_ROUTES', () => {
     });
 
     // The panel checks the same reports permission as its endpoint; T02 handles cohort membership.
+    // It is a screen of the PROFESSOR and the GESTOR: an ADMIN reads the academic summary instead.
     for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
-      it(`lets an ADMIN into "${path}"`, () => {
+      it(`takes an ADMIN from "${path}" to the academic summary, not the dashboard`, () => {
         signIn(['ADMIN']);
 
-        expect(runCanMatch(path)).toEqual([true]);
+        const result = decision(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/admin/reports/academic-summary');
       });
 
       it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
         signIn(['GESTOR']);
 
-        const [result] = runCanMatch(path);
+        const result = decision(path);
 
         expect(result).toBeInstanceOf(UrlTree);
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
 
-    // #1716: the aggregate code opens the panel of the whole organization, not a course.
-    it('lets an ADMIN with only the organization-wide report code into the teacher panel, not into a course', () => {
-      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+    it('takes an ADMIN from an old link to the panel of a course to the summary of that course', () => {
+      signIn(['ADMIN']);
+      const route = findRoute('reports/teacher/:courseId');
+      const guard = (route.canMatch ?? [])[0] as CanMatchFn;
+      const segments = ['reports', 'teacher', 'CURS-1'].map(path => new UrlSegment(path, {}));
 
-      expect(runCanMatch('reports/teacher')).toEqual([true]);
-      const [course] = runCanMatch('reports/teacher/:courseId');
-      expect(course).toBeInstanceOf(UrlTree);
-      expect((course as UrlTree).toString()).toBe('/dashboard');
+      const result = TestBed.runInInjectionContext(() =>
+        guard(route, segments, {} as PartialMatchRouteSnapshot),
+      );
+
+      expect((result as UrlTree).toString()).toBe(
+        '/admin/reports/academic-summary?courseId=CURS-1',
+      );
+    });
+
+    // #1716: the aggregate code opens the panel of the whole organization, not a course.
+    it('keeps an ADMIN with the report codes out of the teacher panel and out of a course', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.reports.read', 'backoffice.org-reports.read']);
+
+      for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
+        const result = decision(path);
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      }
     });
 
     it('lets an account with only the course report code into the panel and into a course', () => {
       signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
 
-      expect(runCanMatch('reports/teacher')).toEqual([true]);
-      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+      expect(decision('reports/teacher')).toBe(true);
+      expect(decision('reports/teacher/:courseId')).toBe(true);
     });
 
     it('sends an ADMIN holding neither report code away from both teacher-panel routes', () => {
       signInWithPermissions(['ADMIN'], ['backoffice.alerts.read']);
 
       for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
-        const [result] = runCanMatch(path);
+        const result = decision(path);
         expect(result).toBeInstanceOf(UrlTree);
         expect((result as UrlTree).toString()).toBe('/dashboard');
       }
@@ -534,20 +564,19 @@ describe('ADMIN_ROUTES', () => {
     it('keeps the organization-wide report code of a GESTOR out of the teacher panel', () => {
       signInWithPermissions(['GESTOR'], ['backoffice.org-reports.read']);
 
-      const [result] = runCanMatch('reports/teacher');
-      expect(result).toBeInstanceOf(UrlTree);
+      expect(decision('reports/teacher')).toBeInstanceOf(UrlTree);
     });
 
     it('lets a PROFESSOR with backoffice.reports.read reach the teacher-panel route', () => {
       signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
 
-      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+      expect(decision('reports/teacher/:courseId')).toBe(true);
     });
 
     it('lets a GESTOR with backoffice.reports.read reach the teacher-panel route', () => {
       signInWithPermissions(['GESTOR'], ['backoffice.reports.read']);
 
-      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+      expect(decision('reports/teacher/:courseId')).toBe(true);
     });
 
     it('keeps other ADMIN-only screens closed to a professor with reports access', () => {

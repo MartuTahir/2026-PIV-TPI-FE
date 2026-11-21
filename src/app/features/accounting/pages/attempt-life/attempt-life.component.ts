@@ -38,11 +38,28 @@ interface OutcomeQuery {
   template: `
     @if (summary() && life(); as outcome) {
       @if (inline()) {
-        <!-- One line for the result card: heart, lives now, and what this attempt did to them. -->
+        <!-- One line for the summary: the balance after the attempt and what happened to it. -->
         <span class="life-inline">
           <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
-          <strong class="life-inline-value">{{ currentLives() }}</strong>
-          <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
+          <strong class="life-inline-value">
+            {{
+              inlineBalance()
+                ? balanceWithoutMax()
+                  ? currentLivesOnly()
+                  : currentLives()
+                : outcome === 'lost'
+                  ? summaryLostValue()
+                  : outcome === 'kept'
+                    ? '+1'
+                    : '—'
+            }}
+          </strong>
+          @if (inlineBalance()) {
+            <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
+          } @else {
+            <!-- The sentence stays for screen readers: the "Vidas" label and the figure say it. -->
+            <span class="life-inline-hint is-sr">{{ summaryHintKey() | t }}</span>
+          }
           @if (accountError()) {
             <generic-button variant="quiet" size="sm" (click)="retryAccount()">
               {{ 'common.actions.retry' | t }}
@@ -140,6 +157,10 @@ export class AttemptLifeComponent {
   readonly summary = input(false);
   /** With `summary`, draws the lives in one line instead of the boxed block. */
   readonly inline = input(false);
+  /** With `summary` and `inline`, shows the current course balance and the outcome instead of the delta. */
+  readonly inlineBalance = input(false);
+  /** With inlineBalance, shows only the current lives, without "/ max". */
+  readonly balanceWithoutMax = input(false);
   /** Retained for template compatibility; never used to infer life confirmation. */
   readonly startedAt = input<string | null>(null);
   /** Retained for template compatibility; never used to infer life confirmation. */
@@ -173,9 +194,16 @@ export class AttemptLifeComponent {
   private readonly activeAccount = computed(() =>
     this.staffView() ? this.studentAccount : this.account,
   );
-  protected readonly currentLives = computed(() => {
+  private readonly resolvedAccount = computed(() => {
     const resource = this.activeAccount();
-    const account = this.accountNow() ?? (resource.hasValue() ? resource.value() : null);
+    return this.accountNow() ?? (resource.hasValue() ? resource.value() : null);
+  });
+  protected readonly currentLivesOnly = computed(() => {
+    const account = this.resolvedAccount();
+    return account?.currentLives == null ? '—' : String(account.currentLives);
+  });
+  protected readonly currentLives = computed(() => {
+    const account = this.resolvedAccount();
     if (account?.currentLives == null) return '—';
     return account.maxLives == null
       ? `${account.currentLives}`
@@ -231,17 +259,31 @@ export class AttemptLifeComponent {
       : 'attemptRewards.lifeLoading';
   });
 
+  protected readonly lifeGain = computed(() => {
+    const outcome = this.resolvedOutcome();
+    return (
+      outcome?.kind === 'confirmed' &&
+      outcome.outcome === 'no-loss' &&
+      outcome.lifeDelta !== null &&
+      outcome.lifeDelta > 0
+    );
+  });
+
   protected readonly summaryHintKey = computed(() => {
     const outcome = this.life();
+    const gained = this.lifeGain();
     if (this.staffView()) {
-      return outcome === 'lost'
-        ? 'attemptRewards.staffLifeLost'
-        : outcome === 'kept'
-          ? 'attemptRewards.staffLifeKept'
-          : 'attemptRewards.staffLifeUnknown';
+      if (outcome === 'lost') return 'attemptRewards.staffLifeLost';
+      if (outcome === 'kept') {
+        return gained ? 'attemptRewards.staffLifeGained' : 'attemptRewards.staffLifeKept';
+      }
+      return 'attemptRewards.staffLifeUnknown';
     }
     if (outcome === 'lost') return this.lostHintKey();
-    return outcome === 'kept' ? 'attemptRewards.lifeKept' : 'attemptRewards.lifeUnknown';
+    if (outcome === 'kept') {
+      return gained ? 'attemptRewards.lifeGained' : 'attemptRewards.lifeKept';
+    }
+    return 'attemptRewards.lifeUnknown';
   });
 
   protected readonly lostHintKey = computed(() => {

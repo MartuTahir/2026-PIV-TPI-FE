@@ -12,8 +12,12 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericIcon,
   GenericItemIcon,
+  GenericMenuItem,
+  GenericOfferCard,
+  GenericOfferFact,
   Tone,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -22,7 +26,6 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
-import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
@@ -50,23 +53,24 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
     NgTemplateOutlet,
     GenericBadge,
     GenericButton,
+    GenericDropdown,
     GenericIcon,
     GenericItemIcon,
+    GenericOfferCard,
     ItemIcon3dComponent,
     MarketItemCardComponent,
-    ShopCardComponent,
     TPipe,
     ItemArtComponent,
   ],
   template: `
-    <ng-template #art>
+    <ng-template #art let-size="size">
       @if (art3d) {
         <app-item-icon-3d
           class="art-icon"
           [kind]="offer().kind"
           [tier]="offer().tier"
           [variant]="offer().variant"
-          [size]="36"
+          [size]="size ?? 36"
         />
       } @else {
         <app-item-art
@@ -74,7 +78,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           [kind]="offer().kind"
           [tier]="offer().tier"
           [color]="offer().variant"
-          [size]="36"
+          [size]="size ?? 36"
         />
       }
     </ng-template>
@@ -91,7 +95,12 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         } @else if (soldOut()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
-            {{ 'marketplace.shop.soldOut' | t }}
+            {{
+              (offer().kind === 'ai-token'
+                ? 'marketplace.shop.aiCreditsSoldOut'
+                : 'marketplace.shop.soldOut'
+              ) | t
+            }}
           </generic-button>
         } @else if (unavailable()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">
@@ -117,15 +126,17 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           </generic-button>
         }
       } @else if (!readOnly()) {
-        @if (canToggle()) {
+        @if (offer().awaitingPool) {
           <generic-button
-            variant="ghost"
+            variant="primary"
             size="sm"
             [disabled]="busy()"
-            [ariaLabel]="toggleLabel()"
-            (click)="onToggle()"
+            [ariaLabel]="finishLabel()"
+            (click)="finishPublish.emit(offer().id)"
           >
-            {{ toggleText() | t }}
+            {{
+              (busy() ? 'marketplace.shop.finishingPublish' : 'marketplace.shop.finishPublish') | t
+            }}
           </generic-button>
         }
         <generic-button
@@ -138,10 +149,44 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
           <generic-icon name="edit" [size]="16" />
           {{ 'marketplace.shop.edit' | t }}
         </generic-button>
+        @if (!offer().awaitingPool && canToggle()) {
+          <generic-dropdown
+            iconOnly
+            variant="ghost"
+            size="sm"
+            align="right"
+            [disabled]="busy()"
+            [label]="'marketplace.shop.moreActionsAria' | t: { name: offer().name }"
+            [items]="menuItems()"
+            (itemSelect)="onToggle()"
+          />
+        }
       }
     </ng-template>
 
-    @if (view() === 'list') {
+    @if (!shop()) {
+      <!-- The professor's catalog: the kit's offer card, in cards or list, with the offer's facts and
+           the manage actions (edit, and a menu for pause/activate). -->
+      <generic-offer-card
+        [view]="view()"
+        [name]="offer().name"
+        [typeLabel]="offer().typeLabel"
+        [effect]="offer().effect"
+        [price]="offer().price"
+        [tone]="offer().tone"
+        [paused]="offer().paused"
+        [status]="offer().statusLabel"
+        [facts]="manageFacts()"
+        [priceTerm]="'marketplace.shop.priceTerm' | t"
+        [factTerm]="'marketplace.shop.stockSalesTerm' | t"
+      >
+        <span art>
+          <ng-container [ngTemplateOutlet]="art" [ngTemplateOutletContext]="{ size: 44 }" />
+        </span>
+        <span coin><ng-container [ngTemplateOutlet]="coin" /></span>
+        <div actions class="manage-actions"><ng-container [ngTemplateOutlet]="actions" /></div>
+      </generic-offer-card>
+    } @else if (view() === 'list') {
       <article
         class="row tpi-card tpi-studs"
         [class.is-paused]="offer().paused"
@@ -196,12 +241,6 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
         </dl>
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
-    } @else if (!shop()) {
-      <!-- The professor's card is the student's shop card, with the publication facts and the
-           manage actions where the buy button would be. -->
-      <app-shop-card [manage]="true" [shop]="manageCard()">
-        <ng-container actions [ngTemplateOutlet]="actions" />
-      </app-shop-card>
     } @else {
       <app-market-item-card
         [name]="offer().name"
@@ -295,19 +334,15 @@ export class CatalogOfferComponent {
     this.toggleActive.emit(this.offer().id);
   }
 
+  /** An AI credits offer paused without its quota: the professor wants to finish publishing it. */
+  readonly finishPublish = output<number>();
+
   /** Open the offer in the editor. */
   readonly edit = output<number>();
 
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  /** The professor's card: the offer as the student's shop card draws it, with nothing to buy. */
-  protected readonly manageCard = computed(() => ({
-    view: this.offer(),
-    lack: 0,
-    soldOut: false,
-    unavailable: false,
-  }));
   /** Price grouped by thousands with the system number locale, as the student's shop card does. */
   protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
@@ -321,6 +356,11 @@ export class CatalogOfferComponent {
       this.offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate',
     );
     return this.i18n.t('marketplace.shop.toggleAria', { action, name: this.offer().name });
+  });
+  /** Names the "finish publishing" button after its offer, so every card's button is distinct. */
+  protected readonly finishLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.shop.finishPublishAria', { name: this.offer().name });
   });
   /**
    * Names the buy button after its offer and, while disabled for lack of coins,
@@ -346,6 +386,20 @@ export class CatalogOfferComponent {
   });
 
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
+
+  /** The pause/activate entry of the ⋮ menu, named for what pressing it does right now. */
+  protected readonly menuItems = computed((): GenericMenuItem[] => {
+    this.i18n.lang();
+    return [{ id: 'toggle', label: this.i18n.t(this.toggleText()) }];
+  });
+
+  /** Stock and sales as one line under the price, urgent when the stock is. */
+  protected readonly manageFacts = computed((): GenericOfferFact[] => [
+    {
+      text: `${this.offer().stock.text} · ${this.offer().sold}`,
+      urgent: this.offer().stock.urgent,
+    },
+  ]);
 
   protected onBuy(): void {
     if (this.soldOut() || this.unavailable() || this.courseClosed() || this.lack() > 0) {

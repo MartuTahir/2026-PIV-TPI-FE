@@ -43,7 +43,6 @@ import {
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
-import { ByokModelsService } from '../../data-access/byok-models.service';
 import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
@@ -79,7 +78,6 @@ describe('LlmFunctionsPanelComponent', () => {
   let panel: LlmFunctionsPanelComponent;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
-  let byokApi: Record<string, ReturnType<typeof vi.fn>>;
   let toast: {
     success: ReturnType<typeof vi.fn>;
     warning: ReturnType<typeof vi.fn>;
@@ -141,19 +139,6 @@ describe('LlmFunctionsPanelComponent', () => {
           codeAgentEnabled: false,
         },
       ]),
-    };
-    byokApi = {
-      resource: vi.fn(() => resources['byok']),
-      save: vi.fn((request: { models: unknown[] }) =>
-        of(
-          (request.models as { deploymentId: string }[]).map(m => ({
-            ...m,
-            provider: 'openai',
-            modelId: 'gpt-x',
-            displayName: 'GPT X',
-          })),
-        ),
-      ),
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
@@ -232,7 +217,6 @@ describe('LlmFunctionsPanelComponent', () => {
           provide: AdminCourseCatalogService,
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
-        { provide: ByokModelsService, useValue: byokApi },
         {
           provide: EvaluationTeamService,
           useValue: {
@@ -2389,7 +2373,6 @@ describe('LlmFunctionsPanelComponent', () => {
 
       expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
       expect(host.querySelector('app-byok-model-row')).toBeNull();
-      expect(byokApi['resource']).not.toHaveBeenCalled();
     });
 
     it('givenTheTutorScreen_whenItLoads_thenTheStudentKeyModelsAreNotShown', () => {
@@ -2398,7 +2381,6 @@ describe('LlmFunctionsPanelComponent', () => {
       fixture.detectChanges();
 
       expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
-      expect(byokApi['resource']).not.toHaveBeenCalled();
     });
 
     it('theByokSectionIsNotShownInACourse', () => {

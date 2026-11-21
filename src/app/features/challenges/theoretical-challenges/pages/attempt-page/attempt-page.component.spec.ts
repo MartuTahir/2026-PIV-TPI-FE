@@ -50,6 +50,7 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -58,6 +59,7 @@ import { AccountingApiService } from '../../../../accounting/data-access/account
 import { AccountingService } from '../../../../accounting/data-access/accounting.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { StudentTourState } from '../../../../student-tour/student-tour.state';
 import {
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
@@ -494,6 +496,34 @@ describe('AttemptPageComponent', () => {
       expect(document.activeElement).toBe(marked);
     });
 
+    it('starts with the focused option when Enter is pressed on it', async () => {
+      localStorage.setItem('tc.preferred-mode', 'ARCADE');
+      const page = render(false);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const marked = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '.mode-modal input[type="radio"]:checked',
+      )!;
+      marked.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(true);
+    });
+
+    it('leaves Enter to the buttons of the picker, which do what they say', () => {
+      const page = render(false);
+
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.mode-modal button',
+      )!;
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(true);
+    });
+
     it('leaves the picker for the page once "Empezar" is pressed', () => {
       const page = render(false);
 
@@ -715,6 +745,43 @@ describe('AttemptPageComponent', () => {
       const page = render(false);
 
       expect(page.needsModeChoice()).toBe(false);
+    });
+
+    describe('the back link of a closed attempt', () => {
+      beforeAll(() => (arcadeEnabled = false));
+      afterAll(() => (arcadeEnabled = true));
+
+      it('returns to the roadmap that opened it, keeping the selected roadmap', () => {
+        const returnUrl = '/roadmap/play/c1/s1?roadmap=map-2';
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: routeWith({ returnUrl }),
+        });
+        service.result.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 80 }),
+        );
+
+        render(false);
+
+        const page = fixture.debugElement.query(By.directive(PageComponent))
+          .componentInstance as PageComponent;
+        const router = TestBed.inject(Router);
+        expect(router.serializeUrl(page.backLink() as UrlTree)).toBe(returnUrl);
+        expect(page.backLabel()).toBe('theoretical.attempt.header.backToRoadmap');
+      });
+
+      it('keeps the attempts list as the fallback when the origin is unknown', () => {
+        service.result.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 80 }),
+        );
+
+        render(false);
+
+        const page = fixture.debugElement.query(By.directive(PageComponent))
+          .componentInstance as PageComponent;
+        expect(page.backLink()).toBe('/attempts');
+        expect(page.backQueryParams()).toBeNull();
+        expect(page.backLabel()).toBe('theoretical.attempt.review.backToAttempts');
+      });
     });
   });
 
@@ -2421,10 +2488,6 @@ describe('AttemptPageComponent', () => {
       return fixture.componentInstance;
     };
 
-    /** The notice of the practice quiz, in any view. */
-    const notice = (): Element | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('.practice-notice');
-
     beforeEach(() => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
     });
@@ -2490,26 +2553,38 @@ describe('AttemptPageComponent', () => {
       expect(integrity.start).not.toHaveBeenCalled();
     });
 
-    it('shows the practice notice over the classic view and not in a real attempt (c)', async () => {
-      await openPractice('CLASSIC');
-      expect(notice()).not.toBeNull();
-      expect(notice()?.textContent).toContain('theoretical.attempt.practice.banner');
-
-      render();
-      expect(notice()).toBeNull();
+    it('says it is practice in its title, with no banner over the questions (c)', async () => {
+      const classic = await openPractice('CLASSIC');
+      expect(classic.title()).toBe('theoretical.attempt.practice.title');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.practice-notice')).toBeNull();
     });
 
-    it('shows the practice notice over the arcade scene too (e)', async () => {
-      const page = await openPractice('ARCADE');
-      fixture.detectChanges();
+    it('names itself on the left and shows no time, which a real attempt does (c)', async () => {
+      await openPractice('CLASSIC');
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.attempt-header.practice')).not.toBeNull();
+      expect(host.querySelector('.slot-time')).toBeNull();
 
-      expect(page.arcade()).toBe(true);
+      render();
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-arcade-walkway'),
-      ).not.toBeNull();
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('.practice-float .practice-notice'),
-      ).not.toBeNull();
+        (fixture.nativeElement as HTMLElement).querySelector('.attempt-header.practice'),
+      ).toBeNull();
+    });
+
+    it('delivers with the primary colour, in the button and in the confirmation (c)', async () => {
+      const page = await openPractice('CLASSIC');
+      for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+      for (let step = 1; step < RIGHT_ANSWERS.length; step++) page.next();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.slot-submit button')?.classList).toContain('tpi-btn-primary');
+
+      page.askToSubmit();
+      fixture.detectChanges();
+      const modal = host.querySelector('generic-confirm-modal');
+      expect(modal?.querySelector('.tpi-btn-danger')).toBeNull();
+      expect(modal?.querySelector('.tpi-btn-primary')).not.toBeNull();
     });
 
     it('grades every right answer as 100 without sending it (d)', async () => {
@@ -2537,7 +2612,7 @@ describe('AttemptPageComponent', () => {
       expect(host.querySelector('.practice-result-note')?.textContent).toContain(
         'theoretical.attempt.practice.resultNote',
       );
-      expect(notice()).toBeNull();
+      expect(host.querySelector('.practice-notice')).toBeNull();
       expect(host.textContent).toContain('theoretical.attempt.practice.restart');
       expect(host.textContent).not.toContain('theoretical.attempt.dev.restart');
     });
@@ -2560,6 +2635,133 @@ describe('AttemptPageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(host.textContent).toContain('theoretical.attempt.practice.backHome');
       expect(host.textContent).not.toContain('theoretical.attempt.review.backToAttempts');
+    });
+
+    describe('Enter', () => {
+      const pressEnter = (on: EventTarget = document): void => {
+        on.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        fixture.detectChanges();
+      };
+
+      it('goes to the next question, as «Siguiente» does', async () => {
+        const page = await openPractice('CLASSIC');
+        expect(page.currentIndex()).toBe(0);
+
+        pressEnter();
+
+        expect(page.currentIndex()).toBe(1);
+      });
+
+      it('asks to deliver on the last question, as «Entregar» does', async () => {
+        const page = await openPractice('CLASSIC');
+        for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+        for (let step = 1; step < RIGHT_ANSWERS.length; step++) page.next();
+        fixture.detectChanges();
+        expect(page.canDeliver()).toBe(true);
+
+        pressEnter();
+
+        expect(page.delivery()).toBe('confirm');
+      });
+
+      it('does not move on over the arcade scene, which has no stepper', async () => {
+        const page = await openPractice('ARCADE');
+        expect(page.arcade()).toBe(true);
+
+        pressEnter();
+
+        expect(page.currentIndex()).toBe(0);
+        expect(page.delivery()).toBe('idle');
+      });
+
+      it('leaves Enter to an option outside the question', async () => {
+        const page = await openPractice('CLASSIC');
+        const radio = document.body.appendChild(document.createElement('input'));
+        radio.type = 'radio';
+
+        pressEnter(radio);
+        radio.remove();
+
+        expect(page.currentIndex()).toBe(0);
+      });
+
+      it('leaves Enter to a button, which does what it says', async () => {
+        const page = await openPractice('CLASSIC');
+        const button = document.body.appendChild(document.createElement('button'));
+
+        pressEnter(button);
+        button.remove();
+
+        expect(page.currentIndex()).toBe(0);
+      });
+
+      it('does not move on while the view picker is open', async () => {
+        const page = await openPractice(null);
+        expect(page.needsModeChoice()).toBe(true);
+
+        pressEnter();
+
+        expect(page.currentIndex()).toBe(0);
+      });
+    });
+
+    describe('opened by the onboarding tour', () => {
+      const announce = vi.fn();
+
+      /** Opens the practice quiz with these query params, answers it all and delivers it. */
+      const finish = async (query: Record<string, string>): Promise<void> => {
+        announce.mockClear();
+        vi.spyOn(TestBed.inject(StudentTourState), 'announce').mockImplementation(announce);
+        const route = TestBed.inject(ActivatedRoute);
+        const { snapshot, queryParamMap } = routeWith(query);
+        Object.defineProperty(route, 'queryParamMap', { value: queryParamMap, configurable: true });
+        Object.defineProperty(route.snapshot, 'queryParamMap', {
+          value: snapshot.queryParamMap,
+          configurable: true,
+        });
+        const page = await openPractice('CLASSIC');
+        for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+        page.submit();
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(ANIMATION_MS);
+      };
+
+      it('announces its end to the tour, with the course it came from', async () => {
+        await finish({ courseId: 'c1', tour: '1' });
+
+        await vi.waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+        expect(announce).toHaveBeenCalledWith('theoryDone', 'c1');
+      });
+
+      it('says nothing to the tour when the tour did not open it', async () => {
+        await finish({ courseId: 'c1' });
+        await vi.advanceTimersByTimeAsync(ANIMATION_MS);
+
+        expect(announce).not.toHaveBeenCalled();
+      });
+    });
+
+    it('leads back to the course it was opened from, as the onboarding tour does', async () => {
+      const route = TestBed.inject(ActivatedRoute);
+      const { snapshot, queryParamMap } = routeWith({ courseId: 'c1' });
+      Object.defineProperty(route, 'queryParamMap', { value: queryParamMap, configurable: true });
+      Object.defineProperty(route.snapshot, 'queryParamMap', {
+        value: snapshot.queryParamMap,
+        configurable: true,
+      });
+      const page = await openPractice('CLASSIC');
+
+      for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+      page.submit();
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('theoretical.attempt.practice.backCourse');
+      expect(host.textContent).not.toContain('theoretical.attempt.practice.backHome');
+      // `?courseId=` would offer the roadmap's world on a real attempt; the practice has none.
+      expect(host.textContent).not.toContain('theoretical.attempt.header.backToRoadmap');
     });
   });
 

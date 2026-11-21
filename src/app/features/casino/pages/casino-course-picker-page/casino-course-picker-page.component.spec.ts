@@ -40,8 +40,13 @@ describe('CasinoCoursePickerPageComponent', () => {
     error.set(undefined);
     value.set({
       content: [
-        { id: 'COURSE_1', courseBaseName: 'Programación IV' },
-        { id: 'COURSE_2', courseBaseName: 'Laboratorio', settings: { displayName: 'Lab 2026' } },
+        { id: 'COURSE_1', courseBaseName: 'Programación IV', casinoEnabled: true },
+        {
+          id: 'COURSE_2',
+          courseBaseName: 'Laboratorio',
+          settings: { displayName: 'Lab 2026' },
+          casinoEnabled: true,
+        },
       ],
     });
     const host = mount();
@@ -53,6 +58,33 @@ describe('CasinoCoursePickerPageComponent', () => {
       '/game-rooms/COURSE_2',
     ]);
     expect(links[0].getAttribute('aria-label')).toBe('Ver las salas de Programación IV');
+  });
+
+  it('lists only the courses with the game room enabled', () => {
+    error.set(undefined);
+    value.set({
+      content: [
+        { id: 'a', courseBaseName: 'Con sala', casinoEnabled: true },
+        { id: 'b', courseBaseName: 'Sin sala', casinoEnabled: false },
+        { id: 'c', courseBaseName: 'Sin dato' },
+      ],
+    });
+    const host = mount();
+
+    const links = Array.from(host.querySelectorAll('ul a'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/game-rooms/a']);
+  });
+
+  it('explains that no course has the game room enabled', () => {
+    error.set(undefined);
+    value.set({ content: [{ id: 'b', courseBaseName: 'Sin sala', casinoEnabled: false }] });
+    const host = mount();
+
+    expect(host.textContent).toContain('Ningún curso tiene la Sala de Juegos habilitada');
+    expect(host.textContent).toContain(
+      'El equipo docente puede habilitarla en la configuración del curso.',
+    );
+    expect(host.textContent).not.toContain('No tenés cursos activos');
   });
 
   it('shows placeholders while the courses load', () => {

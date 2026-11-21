@@ -13,11 +13,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericStepper,
   GenericStep,
 } from '@2026-p4-fe/ui';
@@ -30,6 +32,7 @@ import {
   ChestPrizeValues,
   addChestEditorCoinsPrize,
   addChestEditorPrize,
+  addChestEditorXpPrize,
   chestEditorActions,
   chestEditorChangedFields,
   chestEditorFieldStep,
@@ -39,6 +42,7 @@ import {
   emptyChestEditorForm,
   isChestDataStepValid,
   isChestEditorDirty,
+  isChestEditorItemPrize,
   removeChestEditorOffer,
   removeChestEditorPrize,
   resuggestChestRarities,
@@ -60,10 +64,12 @@ import {
 import { chestEditorWarnings } from '../../data-access/chest-editor-warnings';
 import { ChestEditorAction } from '../../data-access/chest-manage-display';
 import { chestWarningTexts } from '../../data-access/chest-warning.text';
-import { toChestOfferOptions } from '../../data-access/chest-prize-offers';
+import { toChestOfferOption } from '../../data-access/chest-prize-offers';
 import { ChestResponse } from '../../data-access/chest.models';
+import { OfferPicker } from '../../data-access/offer-picker';
 import { publicationState } from '../../data-access/offer-publication';
 import { toCatalogOfferView } from '../catalog-offer/catalog-offer-view';
+import { chestPrizeCountText } from '../../data-access/chest-count.text';
 import { ChestPreviewComponent } from './chest-preview/chest-preview.component';
 import { ChestStepDataComponent } from './steps/chest-step-data/chest-step-data.component';
 import {
@@ -107,7 +113,9 @@ const ACTION_KEYS: Readonly<Record<ChestEditorAction, { idle: string; busy: stri
   imports: [
     GenericButton,
     GenericCard,
+    GenericDisclosure,
     GenericStepper,
+    NgTemplateOutlet,
     ChestPreviewComponent,
     ChestStepDataComponent,
     ChestStepPrizesComponent,
@@ -129,8 +137,11 @@ export class ChestEditorComponent {
   readonly initialChest = input<ChestResponse | null>(null);
   readonly serverErrors = input<ApiFieldErrors>({});
   readonly isFrozen = input(false);
-  /** Every offer of the course catalog, as `CatalogManageService.catalogResource` loads them. */
-  readonly catalog = input<readonly ChestCatalogOffer[]>([]);
+  /**
+   * The offers that can be a prize, one server page at a time (`purpose=CHEST_PRIZE`,
+   * tpi-market#353). The page owns the request; the prizes step binds its search, type and page.
+   */
+  readonly prizePicker = input<OfferPicker | null>(null);
   /** Where the professor creates an offer when the course has none to give as a prize. */
   readonly createOfferLink = input<readonly (string | number)[] | null>(null);
 
@@ -140,6 +151,36 @@ export class ChestEditorComponent {
   readonly saveError = input<ChestEditorSaveError | null>(null);
   /** The chest was read again after a conflict, so the changes of the professor are gone. */
   readonly reloaded = input(false);
+
+  /**
+   * `steps` is the four-step wizard; `single` puts the sections on one screen, for the side panel:
+   * the data, then the prizes and the rarities folded under their own summary, the warnings and
+   * the preview, with the actions of the status always in view.
+   */
+  readonly layout = input<'steps' | 'single'>('steps');
+  readonly single = computed(() => this.layout() === 'single');
+
+  /** The folded sections of the single layout; a section with something to fix opens. */
+  readonly prizesOpen = signal(false);
+  readonly raritiesOpen = signal(false);
+  readonly previewOpen = signal(false);
+
+  readonly prizesSummary = computed(() => {
+    this.i18n.lang();
+    const count = this.value().prizes.length;
+    return count === 0
+      ? this.i18n.t('marketplace.chests.editor.noPrizesYet')
+      : chestPrizeCountText(count, this.i18n);
+  });
+
+  readonly raritiesSummary = computed(() => {
+    this.i18n.lang();
+    const groups = this.raritiesView().summary?.groups.length ?? 0;
+    if (groups === 0) return '';
+    return groups === 1
+      ? this.i18n.t('marketplace.chests.manage.detail.groups.raritiesOne')
+      : this.i18n.t('marketplace.chests.manage.detail.groups.raritiesMany', { count: groups });
+  });
 
   readonly cancelled = output<void>();
 
@@ -173,30 +214,40 @@ export class ChestEditorComponent {
   readonly prizesStepTouched = signal<boolean>(false);
   readonly raritiesStepTouched = signal<boolean>(false);
 
-  /** The course offers of the prize grid: the prize rule (#14146) and the catalog card. */
+  /** The visible page of the prize grid, as the server sent it. */
+  private readonly pageOffers = computed<readonly ChestCatalogOffer[]>(
+    () => this.prizePicker()?.offers() ?? [],
+  );
+
+  /**
+   * The offers picked in this editor, as they were when picked: the grid shows one page at a
+   * time, so a picked offer may not be on it anymore. Starts over in another course.
+   */
+  private readonly pickedOffers = linkedSignal<string, ReadonlyMap<number, ChestCatalogOffer>>({
+    source: () => this.courseId(),
+    computation: () => new Map(),
+  });
+
+  /** The course offers of the prize grid, with their catalog card. */
   readonly pickerOffers = computed<readonly ChestPickerOffer[]>(() => {
     const now = new Date();
-    const views = new Map(
-      this.catalog().map(raw => {
-        // An offer without configuration is shown, and refused as INCOMPLETE, instead of breaking
-        // the whole grid (`toChestOfferOptions` reads it the same way).
-        const offer = mapOffer({ ...raw, configuration: raw.configuration ?? {} });
-        return [offer.id, toCatalogOfferView(this.i18n, offer, publicationState(offer, now))];
-      }),
-    );
-    return toChestOfferOptions(this.catalog(), now).flatMap(option => {
-      const view = views.get(option.id);
-      return view ? [{ option, view }] : [];
-    });
+    return this.pageOffers().map(raw => this.pickerOfferOf(raw, now));
+  });
+
+  /** Every offer the editor can name a prize by: the picked ones, as the visible page shows them. */
+  private readonly knownOffers = computed<readonly ChestPickerOffer[]>(() => {
+    const byId = new Map(this.pickedOffers());
+    for (const raw of this.pageOffers()) byId.set(raw.id, raw);
+    const now = new Date();
+    return [...byId.values()].map(raw => this.pickerOfferOf(raw, now));
   });
 
   private readonly offerInfos = computed<readonly ChestEditorOfferInfo[]>(() =>
-    this.pickerOffers().map(({ option, view }) => ({
+    this.knownOffers().map(({ option, view }) => ({
       id: option.id,
       name: option.name,
       itemType: option.itemType,
       icon: { shape: view.tier, variant: view.variant },
-      blockedReason: option.blockedReason,
     })),
   );
 
@@ -204,7 +255,7 @@ export class ChestEditorComponent {
   readonly prizeValues = computed<ChestPrizeValues>(() =>
     chestPrizeValues(
       this.initialChest()?.prizes ?? [],
-      this.pickerOffers().map(({ option }) => option),
+      this.knownOffers().map(({ option }) => option),
     ),
   );
 
@@ -223,21 +274,6 @@ export class ChestEditorComponent {
     chestRaritiesView(this.value(), this.prizeItems(), this.prizeValues()),
   );
 
-  /**
-   * Offers whose saved prize keeps a valid copy: tpi-market keeps the copy of a saved prize
-   * whose offer is sent again (DEC-032), even when the offer could not be picked anew today.
-   */
-  readonly keptOfferIds = computed<ReadonlySet<number>>(() => {
-    const saved = new Set((this.initialChest()?.prizes ?? []).map(prize => prize.sourceOfferId));
-    return new Set(
-      this.prizeItems()
-        .filter(item => item.blockedReason == null)
-        .flatMap(item =>
-          item.sourceOfferId != null && saved.has(item.sourceOfferId) ? [item.sourceOfferId] : [],
-        ),
-    );
-  });
-
   /** Names of the prizes that cannot stay in the chest, for the step error. */
   readonly blockedPrizeNames = computed<readonly string[]>(() =>
     this.prizeItems()
@@ -249,7 +285,7 @@ export class ChestEditorComponent {
   private readonly soldOutOfferIds = computed<ReadonlySet<number>>(
     () =>
       new Set(
-        this.pickerOffers()
+        this.knownOffers()
           .filter(({ option }) => option.soldOut)
           .map(({ option }) => option.id),
       ),
@@ -335,6 +371,7 @@ export class ChestEditorComponent {
       const target = Math.min(...fields.map(chestEditorFieldStep));
       untracked(() => {
         this.step.set(target);
+        this.revealSingle(target);
         this.focusStep();
       });
     });
@@ -358,14 +395,16 @@ export class ChestEditorComponent {
 
   /**
    * Runs an action of the review step. Every step is checked first, and the first invalid one
-   * opens. Publishing does not ask again here: the professor already went through the review step,
-   * and only the card and the row of the chest list confirm it (CA2, US-14145 #14228).
+   * opens. Publishing does not ask again here: the stepped editor already had a review step, the
+   * single layout (the side panel) publishes with one click from its footer, and only the card
+   * and the row of the chest list confirm it (CA2, US-14145 #14228).
    */
   act(action: ChestEditorAction): void {
     if (this.isBusy()) return;
     for (let index = 0; index < REVIEW_STEP; index++) {
       if (!this.canLeave(index)) {
         this.step.set(index);
+        this.revealSingle(index);
         this.focusStep();
         return;
       }
@@ -394,7 +433,7 @@ export class ChestEditorComponent {
     const prizeNames = this.prizeItems()
       .filter((_, index) => {
         const prize = form.prizes[index];
-        return prize.kind === 'COINS' || prize.sourceOfferId != null;
+        return !isChestEditorItemPrize(prize) || prize.sourceOfferId != null;
       })
       .map(item => item.name);
     this.submitted.emit({
@@ -423,6 +462,9 @@ export class ChestEditorComponent {
   /** Adds the offer as a prize, or takes it out when it already is one. */
   toggleOffer(offerId: number): void {
     if (this.frozen()) return;
+    // Kept so the prize keeps its name, icon, value and stock once the grid shows another page.
+    const picked = this.pageOffers().find(offer => offer.id === offerId);
+    if (picked) this.pickedOffers.update(offers => new Map(offers).set(offerId, picked));
     this.change(current =>
       current.prizes.some(prize => prize.sourceOfferId === offerId)
         ? removeChestEditorOffer(current, offerId)
@@ -436,9 +478,25 @@ export class ChestEditorComponent {
     this.change(current => addChestEditorCoinsPrize(current, amount));
   }
 
+  /** Adds an XP prize of the typed amount (DEC-033). */
+  addXpPrize(amount: number): void {
+    if (this.frozen()) return;
+    this.change(current => addChestEditorXpPrize(current, amount));
+  }
+
   removePrize(prizeId: number): void {
     if (this.frozen()) return;
     this.change(current => removeChestEditorPrize(current, prizeId));
+  }
+
+  /** The option and the catalog card of one offer the server listed for the grid. */
+  private pickerOfferOf(raw: ChestCatalogOffer, now: Date): ChestPickerOffer {
+    // An offer without configuration still gets its card instead of breaking the whole grid.
+    const offer = mapOffer({ ...raw, configuration: raw.configuration ?? {} });
+    return {
+      option: toChestOfferOption(raw, now),
+      view: toCatalogOfferView(this.i18n, offer, publicationState(offer, now)),
+    };
   }
 
   /** Changes the form and drops the refusal of every field that changed. */
@@ -510,9 +568,22 @@ export class ChestEditorComponent {
     return true;
   }
 
+  /** In the single layout the section that holds the problem opens. */
+  private revealSingle(index: number): void {
+    if (!this.single()) return;
+    if (index === PRIZES_STEP) this.prizesOpen.set(true);
+    if (index === RARITIES_STEP) this.raritiesOpen.set(true);
+  }
+
   private focusStep(): void {
     afterNextRender(
       () => {
+        if (this.single()) {
+          this.host.nativeElement
+            .querySelector<HTMLElement>('[aria-invalid="true"], [data-step-error]')
+            ?.focus();
+          return;
+        }
         const pane = this.host.nativeElement.querySelector<HTMLElement>('.pane');
         const target =
           pane?.querySelector<HTMLElement>('[aria-invalid="true"], [data-step-error]') ?? pane;

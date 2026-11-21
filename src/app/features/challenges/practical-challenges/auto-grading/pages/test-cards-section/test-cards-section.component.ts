@@ -53,7 +53,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
+import { MAX_TESTS } from '../../data-access/totals/grading-totals';
 import {
   UndoEntry,
   captureSnapshot,
@@ -95,6 +95,9 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
 
 /** Card type the by-class and import flows create: a test of chosen methods of one class. */
 const METHODS_CARD_TYPE = 'methods';
+
+/** Card type ids the front names itself through i18n (`autoGrading.cardTypes.<id>`). */
+const KNOWN_CARD_TYPE_IDS: ReadonlySet<string> = new Set(['class', 'methods']);
 
 /**
  * Container of the "Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
@@ -192,16 +195,30 @@ export class TestCardsSectionComponent {
 
   readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
-  readonly typeLabels = computed(
-    () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
-  );
+  /**
+   * Name of each card type: the front names the known ids in the active language, with class or
+   * file wording like the rest of the section; an unknown id keeps the label of the backend.
+   */
+  readonly typeLabels = computed(() => {
+    this.i18n.lang();
+    // The language decides it, not the test tree: a Java class typed by hand is still a class.
+    const wording = this.selectorKind() === 'vitest' ? 'files' : 'classes';
+    return new Map(
+      this.cardTypes().map(cardType => [
+        cardType.id,
+        KNOWN_CARD_TYPE_IDS.has(cardType.id)
+          ? this.i18n.t(`autoGrading.cardTypes.${cardType.id}.${wording}`)
+          : cardType.label,
+      ]),
+    );
+  });
 
   readonly addItems = computed<GenericMenuItem[]>(() =>
-    this.cardTypes().map(cardType => ({ id: cardType.id, label: cardType.label })),
+    this.cardTypes().map(cardType => ({
+      id: cardType.id,
+      label: this.typeLabels().get(cardType.id) ?? cardType.label,
+    })),
   );
-
-  /** Sum of the weights of the cards: each test shows what share of it is its own. */
-  readonly totalWeight = computed(() => computeTotals(this.store.cards()).points);
 
   /** Why a card cannot be added, or an empty string when it can. */
   readonly addDisabledReason = computed(() => {
@@ -481,18 +498,13 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Opens or closes a card. Opening one closes the others, so a single test is open at a time.
+   * Opens or closes a card. The other cards keep their state, so several tests can be open at once.
    * @param uid card whose header was pressed
    */
   onToggleCollapsed(uid: string): void {
-    const card = this.store.cards().find(item => item.uid === uid);
-    if (card === undefined) {
-      return;
+    if (this.store.cards().some(item => item.uid === uid)) {
+      this.store.toggleCollapsed(uid);
     }
-    if (card.collapsed) {
-      this.collapseAllExcept(uid);
-    }
-    this.store.toggleCollapsed(uid);
   }
 
   /** Appends a card of the only card type of the profile. */
@@ -588,6 +600,16 @@ export class TestCardsSectionComponent {
    */
   onSplit(points: readonly number[]): void {
     this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.split'));
+    this.store.setPoints(points);
+    this.markUndoBaseline();
+  }
+
+  /**
+   * Rescales the weights to add up to 100 keeping their proportions, as one undoable step.
+   * @param points weight of each card in order
+   */
+  onAdjust(points: readonly number[]): void {
+    this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.adjust'));
     this.store.setPoints(points);
     this.markUndoBaseline();
   }
