@@ -60,6 +60,7 @@
   min-width: 0;
 }
 
+.catalog,
 .providers {
   display: grid;
   gap: var(--space-3, 0.75rem);

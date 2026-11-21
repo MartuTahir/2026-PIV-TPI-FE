@@ -40,9 +40,7 @@
 .meta {
   margin: 0;
   line-height: normal;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .name {
