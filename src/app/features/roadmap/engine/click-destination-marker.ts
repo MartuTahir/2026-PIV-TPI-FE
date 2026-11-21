@@ -1,13 +1,78 @@
 import * as THREE from 'three';
 
-const LIFETIME = 0.55;
+const LIFETIME = 0.7;
 
-/** Thin luminous arrows lean into a movement click; one reusable mesh and two draw calls. */
+/** Cross-sections keep the arrowhead sharp while giving the long face enough segments to bend. */
+function arrowRibbon(): THREE.BufferGeometry {
+  const sections = [
+    [0.1, 0.002],
+    [0.15, 0.033],
+    [0.2, 0.066],
+    [0.25, 0.1],
+    [0.3, 0.133],
+    [0.35, 0.167],
+    [0.38, 0.19],
+    [0.381, 0.065],
+    [0.43, 0.065],
+    [0.48, 0.065],
+    [0.53, 0.065],
+    [0.58, 0.065],
+    [0.63, 0.065],
+    [0.68, 0.065],
+  ];
+  const vertices: number[] = [];
+  type Point = [number, number, number];
+  const quad = (a: Point, b: Point, c: Point, d: Point): void => {
+    vertices.push(...a, ...b, ...c, ...c, ...b, ...d);
+  };
+  const geometry = new THREE.BufferGeometry();
+  const halfThickness = 0.009;
+  for (let material = 0; material < 2; material++) {
+    const start = vertices.length / 3;
+    for (let i = 1; i < sections.length; i++) {
+      const [z0, w0] = sections[i - 1],
+        [z1, w1] = sections[i];
+      const h = halfThickness;
+      if (material === 0) {
+        quad([-w0, h, z0], [-w1, h, z1], [w0, h, z0], [w1, h, z1]);
+        quad([-w0, -h, z0], [w0, -h, z0], [-w1, -h, z1], [w1, -h, z1]);
+      } else {
+        quad([-w0, -h, z0], [-w1, -h, z1], [-w0, h, z0], [-w1, h, z1]);
+        quad([w0, -h, z0], [w0, h, z0], [w1, -h, z1], [w1, h, z1]);
+      }
+    }
+    if (material === 1) {
+      const [front, frontWidth] = sections[0],
+        [back, backWidth] = sections[sections.length - 1];
+      const h = halfThickness;
+      quad(
+        [-frontWidth, -h, front],
+        [-frontWidth, h, front],
+        [frontWidth, -h, front],
+        [frontWidth, h, front],
+      );
+      quad(
+        [-backWidth, -h, back],
+        [backWidth, -h, back],
+        [-backWidth, h, back],
+        [backWidth, h, back],
+      );
+    }
+    geometry.addGroup(start, vertices.length / 3 - start, material);
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Curved ribbons curl down into a movement click; one reusable mesh and two draw calls. */
 export class ClickDestinationMarker {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
   private readonly positions: THREE.Float32BufferAttribute;
   private readonly base: Float32Array;
   private readonly directions: Float32Array;
+  private readonly normals: THREE.Float32BufferAttribute;
+  private readonly baseNormals: Float32Array;
   private started = 0;
   private active = false;
   private disposed = false;
@@ -16,44 +81,14 @@ export class ClickDestinationMarker {
     scene: THREE.Scene,
     private readonly ground: (x: number, z: number) => number,
   ) {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -0.1);
-    for (const [x, z] of [
-      [-0.18, 0.4],
-      [-0.065, 0.36],
-      [-0.065, 0.68],
-      [0.065, 0.68],
-      [0.065, 0.36],
-      [0.18, 0.4],
-    ])
-      shape.lineTo(x, -z);
-    shape.closePath();
-    const arrowGeometry = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.018,
-      steps: 1,
-      bevelEnabled: true,
-      bevelSegments: 1,
-      bevelSize: 0.006,
-      bevelThickness: 0.006,
-    });
-    arrowGeometry.rotateX(-Math.PI / 2);
+    const arrowGeometry = arrowRibbon();
     const source = arrowGeometry.getAttribute('position'),
       normal = arrowGeometry.getAttribute('normal');
-    // Raised tails and low tips read as an effect aimed at the ground, clear of the path.
-    const tilt = 0.7;
-    for (let i = 0; i < source.count; i++) {
-      source.setY(i, source.getY(i) + (source.getZ(i) - 0.1) * tilt);
-      const nx = normal.getX(i),
-        ny = normal.getY(i),
-        nz = normal.getZ(i) - normal.getY(i) * tilt;
-      const length = Math.hypot(nx, ny, nz);
-      normal.setXYZ(i, nx / length, ny / length, nz / length);
-    }
     const vertices: number[] = [],
       normals: number[] = [],
       directions: number[] = [];
     const geometry = new THREE.BufferGeometry();
-    // Batch all red faces together, then all darker sides, retaining the bevel normals.
+    // Batch the bright ribbon faces and their darker thin edges into two draw calls.
     for (let material = 0; material < 2; material++) {
       const start = vertices.length / 3;
       for (let arrow = 0; arrow < 4; arrow++) {
@@ -81,9 +116,11 @@ export class ClickDestinationMarker {
     arrowGeometry.dispose();
     this.base = new Float32Array(vertices);
     this.directions = new Float32Array(directions);
+    this.baseNormals = new Float32Array(normals);
     this.positions = new THREE.Float32BufferAttribute(this.base.slice(), 3);
+    this.normals = new THREE.Float32BufferAttribute(this.baseNormals.slice(), 3);
     geometry.setAttribute('position', this.positions);
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('normal', this.normals);
     const materials = [0xff3030, 0x8e101e].map(
       (color, i) =>
         new THREE.MeshStandardMaterial({
@@ -114,7 +151,7 @@ export class ClickDestinationMarker {
     this.mesh.material.forEach(m => {
       m.opacity = 1;
     });
-    this.paint(0.18, 0.075);
+    this.paint(0);
   }
 
   update(t: number, animate: boolean): void {
@@ -127,24 +164,53 @@ export class ClickDestinationMarker {
     }
     if (animate) {
       const inward = 1 - Math.pow(1 - progress, 3);
-      this.paint(0.18 - 0.23 * inward, 0.075 - 0.04 * inward);
+      this.paint(inward);
       this.mesh.material.forEach(m => {
         m.opacity = 1 - Math.max(0, progress - 0.5) * 2;
       });
     }
   }
 
-  private paint(offset: number, lift: number): void {
+  private paint(inward: number): void {
+    const radius = 0.95 - 0.57 * inward,
+      height = 0.72 - 0.32 * inward;
+    const bend = 1.1 + 0.4 * inward,
+      tip = 0.18 - 0.165 * inward;
     for (let i = 0; i < this.positions.count; i++) {
-      const x = this.base[i * 3] + this.directions[i * 2] * offset;
-      const z = this.base[i * 3 + 2] + this.directions[i * 2 + 1] * offset;
+      const dx = this.directions[i * 2],
+        dz = this.directions[i * 2 + 1];
+      const across = this.base[i * 3] * dz - this.base[i * 3 + 2] * dx;
+      const along = this.base[i * 3] * dx + this.base[i * 3 + 2] * dz;
+      const angle = bend * Math.max(0, Math.min(1, (along - 0.1) / 0.58));
+      const sin = Math.sin(angle),
+        cos = Math.cos(angle);
+      const radial = tip + radius * (1 - cos);
+      const x = across * dz + radial * dx,
+        z = -across * dx + radial * dz;
       const y =
         this.base[i * 3 + 1] +
+        height * sin +
         this.ground(this.mesh.position.x + x, this.mesh.position.z + z) +
-        lift;
+        0.045;
       this.positions.setXYZ(i, x, y, z);
+      // Transform the normals with the changing arc, so highlights follow the bend too.
+      const nx = this.baseNormals[i * 3],
+        ny = this.baseNormals[i * 3 + 1],
+        nz = this.baseNormals[i * 3 + 2];
+      const acrossNormal = nx * dz - nz * dx;
+      const radialNormal =
+        (nx * dx + nz * dz - (ny * height * bend * cos) / 0.58) /
+        Math.max(0.02, (radius * bend * sin) / 0.58);
+      const length = Math.hypot(acrossNormal, ny, radialNormal);
+      this.normals.setXYZ(
+        i,
+        (acrossNormal * dz + radialNormal * dx) / length,
+        ny / length,
+        (-acrossNormal * dx + radialNormal * dz) / length,
+      );
     }
     this.positions.needsUpdate = true;
+    this.normals.needsUpdate = true;
     this.mesh.geometry.computeBoundingSphere();
   }
 

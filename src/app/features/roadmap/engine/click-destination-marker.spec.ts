@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { ClickDestinationMarker } from './click-destination-marker';
 
 describe('volumetric movement click marker', () => {
+  it('has a continuous curved face and bends further as it is pulled into the click', () => {
+    const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
+    marker.show(0, 0, 0);
+    const geometry = marker.mesh.geometry;
+    const normal = geometry.getAttribute('normal');
+    const count = geometry.groups[0].count / 4;
+    const slopes = new Set(Array.from({ length: count }, (_, i) => normal.getY(i).toFixed(2)));
+    expect(slopes.size).toBeGreaterThan(6);
+    const before = normal.array.slice();
+    marker.update(0.3, true);
+    expect(Array.from(normal.array).some((n, i) => Math.abs(n - before[i]) > 0.03)).toBe(true);
+    marker.dispose();
+  });
+
   it('uses thin tilted arrows whose raised tails point down into the clicked ground', () => {
     const marker = new ClickDestinationMarker(new THREE.Scene(), () => 0);
     marker.show(0, 0, 0);
