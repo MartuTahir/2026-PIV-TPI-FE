@@ -46566,7 +46566,19 @@
       "netIssuance": "Emissão líquida (retiradas menos entradas)",
       "sessions": "Sessões de jogo",
       "rounds": "Rodadas jogadas",
-      "loadFailed": "Não foi possível carregar o resumo. Tente de novo."
+      "loadFailed": "Não foi possível carregar o resumo. Tente de novo.",
+      "period": {
+        "today": "Hoje",
+        "week": "Esta semana",
+        "course": "Em todo o curso"
+      },
+      "sentence": {
+        "created": "{{ when }}, os alunos levaram {{ coins }} a mais do que colocaram: o cassino criou essas moedas.",
+        "removed": "{{ when }}, os alunos colocaram {{ coins }} a mais do que levaram: o cassino tirou essas moedas de circulação.",
+        "even": "{{ when }}, os alunos levaram o mesmo que colocaram."
+      },
+      "coinOne": "1 moeda",
+      "coinMany": "{{ count }} moedas"
     },
     "groups": {
       "general": "Dados gerais",
@@ -47450,6 +47462,61 @@
       "announcements": {
         "call": "{{ player }} cantou {{ call }}",
         "newHand": "Nova mão {{ hand }} distribuída."
+      }
+    },
+    "bankTab": {
+      "notSetUp": "Não configurada",
+      "refillsMondays": "Recarrega às segundas",
+      "noRefill": "Sem recarga automática",
+      "availableNote": "disponíveis para pagar apostas",
+      "available": "Disponível",
+      "reserved": "Reservado em jogo",
+      "budget": "Orçamento",
+      "balance": "Saldo da banca",
+      "lastRefill": "{{ weekly }} · última: {{ last }}",
+      "capsTitle": "Limite por aluno",
+      "caps": {
+        "both": "Ganhar até {{ day }} por dia e {{ week }} por semana",
+        "day": "Ganhar até {{ day }} por dia",
+        "week": "Ganhar até {{ week }} por semana",
+        "none": "Sem limite de ganho"
+      },
+      "configure": "Configurar",
+      "missingDescription": "Sem banca não é possível publicar nenhuma sala de roleta nem de blackjack. As de truco não precisam dela.",
+      "movementTitle": "Movimento",
+      "periodLabel": "Período do resumo",
+      "periods": {
+        "today": "Hoje",
+        "week": "Esta semana",
+        "course": "Todo o curso"
+      },
+      "chartCaption": "Saldo da banca {{ when }}: de {{ first }} a {{ last }}",
+      "budgetLine": "A linha tracejada é o orçamento.",
+      "noMovements": "A banca não teve movimentos neste período.",
+      "chartFailed": "Não conseguimos carregar o saldo da banca ao longo do tempo.",
+      "chartLoading": "Carregando o saldo da banca",
+      "stats": {
+        "in": "Entraram",
+        "inHint": "moedas convertidas em fichas",
+        "out": "Saíram",
+        "outHint": "fichas convertidas em moedas",
+        "result": "Resultado dos alunos",
+        "resultWon": "ganharam no total",
+        "resultLost": "perderam no total",
+        "sessions": "Sessões",
+        "roundsPerSession": "{{ count }} rodadas por sessão"
+      },
+      "studentsTitle": "Alunos",
+      "wonMost": "Ganharam mais",
+      "lostMost": "Perderam mais",
+      "nobodyWon": "Ninguém ganhou neste período.",
+      "nobodyLost": "Ninguém perdeu neste período.",
+      "unnamedStudent": "Aluno sem nome",
+      "chips": "fichas",
+      "when": {
+        "today": "hoje",
+        "week": "esta semana",
+        "course": "em todo o curso"
       }
     }
   },
