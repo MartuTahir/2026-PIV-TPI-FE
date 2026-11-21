@@ -27,6 +27,7 @@ import { Level, LEVELS } from '../../data-access/calibration.models';
 import {
   adjustWeights,
   criteriaPayload,
+  criteriaShares,
   criteriaTotal,
   CriterionDraft,
   FieldErrors,
@@ -34,6 +35,7 @@ import {
   saveFailure,
   serverFieldErrors,
   validateCriteria,
+  weightsWereAdjusted,
 } from '../../data-access/review-edit';
 import { EditSession } from '../../data-access/review-edit-session';
 import { AutoGrowDirective } from './auto-grow.directive';
@@ -120,6 +122,10 @@ export class ReviewCriteriaEditorComponent {
     () => this.valid() && !this.otherBusy() && this.revision() !== null,
   );
   protected readonly total = computed(() => criteriaTotal(this.drafts()));
+  /** How much each criterion counts, in percent, as the copilot shows it. */
+  protected readonly shares = computed(() => criteriaShares(this.drafts()));
+  /** A note from the last save, as an i18n key: the server adjusted the weights to add up to 100. */
+  protected readonly notice = signal<string | null>(null);
   protected readonly editedCriterion = computed(() => {
     const index = this.editing();
     return index === null ? null : (this.drafts()[index] ?? null);
@@ -170,6 +176,7 @@ export class ReviewCriteriaEditorComponent {
   }
 
   protected adjust(): void {
+    this.notice.set(null);
     this.session.edit(adjustWeights(this.drafts()), 'adjustWeights', null);
   }
 
@@ -184,12 +191,15 @@ export class ReviewCriteriaEditorComponent {
     const sent = this.drafts();
     this.session.saving();
     this.problem.set(null);
+    this.notice.set(null);
     this.api
       .saveRubric(this.courseId(), this.draftId(), revision, criteriaPayload(sent))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: answer => {
           this.session.succeeded(sent);
+          if (weightsWereAdjusted(answer.warnings))
+            this.notice.set('calibrationFlow.edit.criteria.weightsAdjusted');
           this.saved.emit(answer.revision);
         },
         error: (failure: unknown) => {
@@ -234,6 +244,7 @@ export class ReviewCriteriaEditorComponent {
   }
 
   private update(index: number, change: Partial<CriterionDraft>, label: string): void {
+    this.notice.set(null);
     this.session.edit(
       this.drafts().map((item, at) => (at === index ? { ...item, ...change } : item)),
       label,

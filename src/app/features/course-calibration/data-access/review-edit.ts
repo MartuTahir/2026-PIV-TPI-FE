@@ -113,6 +113,24 @@ export function criteriaTotal(drafts: readonly CriterionDraft[]): {
   return { total, missing: Math.round((REVIEW_LIMITS.weightTotal - total) * 100) / 100 };
 }
 
+/**
+ * @returns how much each criterion counts, in percent of the total of the weights (rounded, as the
+ *   copilot shows it), or null for a criterion without a valid weight
+ */
+export function criteriaShares(drafts: readonly CriterionDraft[]): (number | null)[] {
+  const total = criteriaTotal(drafts).total;
+  return drafts.map(item =>
+    total > 0 && item.weight !== null && item.weight > 0
+      ? Math.round((item.weight * 100) / total)
+      : null,
+  );
+}
+
+/** @returns whether the server adjusted the weights to add up to 100 when it saved them */
+export function weightsWereAdjusted(warnings: readonly { code?: unknown }[] | undefined): boolean {
+  return (warnings ?? []).some(warning => warning.code === 'WEIGHTS_NORMALIZED');
+}
+
 /** "Ajustar a 100": scales the weights proportionally to whole numbers that add up to 100. */
 export function adjustWeights(drafts: readonly CriterionDraft[]): CriterionDraft[] {
   const adjusted = adjustToWholeTotal(drafts.map(item => item.weight));
@@ -128,9 +146,10 @@ function blank(value: string): boolean {
 }
 
 /**
- * @returns the errors of the criteria by field, with the same rules as the file's validation:
- *   name, description and the text of each level are required and bounded; the weights are above
- *   0, up to 100 and add up to 100; the scores of the levels go low < medium < high
+ * @returns the errors of the criteria by field, with the same rules as the server's save: name,
+ *   description and the text of each level are required and bounded; the weights are above 0 with
+ *   at most 2 decimals (they do not have to add up to 100: the server scales them when saved); the
+ *   scores of the levels go low < medium < high
  */
 export function validateCriteria(drafts: readonly CriterionDraft[]): FieldErrors {
   const errors: Record<string, FieldError> = {};
@@ -140,11 +159,7 @@ export function validateCriteria(drafts: readonly CriterionDraft[]): FieldErrors
     textRule(errors, `${at}/description`, item.description, REVIEW_LIMITS.description);
     const weight = item.weight;
     if (weight === null || Number.isNaN(weight)) errors[`${at}/weight`] = { key: `${E}.required` };
-    else if (weight <= 0 || weight > REVIEW_LIMITS.weightTotal)
-      errors[`${at}/weight`] = {
-        key: `${E}.weightRange`,
-        params: { max: REVIEW_LIMITS.weightTotal },
-      };
+    else if (weight <= 0) errors[`${at}/weight`] = { key: `${E}.weightRange` };
     else if (Math.round(weight * 100) / 100 !== weight)
       errors[`${at}/weight`] = { key: `${E}.weightDecimals` };
     for (const level of LEVELS) {
@@ -157,11 +172,6 @@ export function validateCriteria(drafts: readonly CriterionDraft[]): FieldErrors
     if (isScore(low) && isScore(medium) && isScore(high) && !(low < medium && medium < high))
       errors[`${at}/levels`] = { key: `${E}.levelsOrder` };
   });
-  if (drafts.length > 0 && criteriaTotal(drafts).missing !== 0)
-    errors['/dimensions'] = {
-      key: `${E}.weightTotal`,
-      params: { total: criteriaTotal(drafts).total },
-    };
   return errors;
 }
 

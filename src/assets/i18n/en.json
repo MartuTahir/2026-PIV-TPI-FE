@@ -43676,13 +43676,14 @@
       },
       "criteria": {
         "title": "Edit the criteria",
-        "help": "Change the name, the description and the weight. The weights must add up to 100.",
+        "help": "Change the name, the description and the weight. The weight is relative: when saved, the weights are adjusted to add up to 100.",
         "name": "Criterion name",
         "weight": "Weight",
         "description": "What this criterion evaluates",
         "totalOk": "The weights add up to 100.",
-        "totalMissing": "The weights add up to {{ total }}: {{ diff }} short of 100.",
-        "totalOver": "The weights add up to {{ total }}: {{ diff }} over 100.",
+        "totalAdjusts": "The weights add up to {{ total }}. When saved, they are adjusted to add up to 100.",
+        "share": "{{ percent }} % of the total",
+        "weightsAdjusted": "The weights were adjusted to add up to 100.",
         "adjust": "Adjust to 100"
       },
       "levels": {
@@ -43728,7 +43729,7 @@
       "error": {
         "required": "Fill in this field.",
         "tooLong": "It is too long: the maximum is {{ max }} characters.",
-        "weightRange": "The weight must be above 0 and not over {{ max }}.",
+        "weightRange": "The weight must be above 0.",
         "weightDecimals": "Use up to 2 decimals.",
         "levelsOrder": "The low level's score must be lower than the medium's, and that one lower than the high's.",
         "weightTotal": "The weights must add up to 100 (they add up to {{ total }} now).",

@@ -22,25 +22,22 @@
     @if (total().missing === 0) {
       {{ 'calibrationFlow.edit.criteria.totalOk' | t }}
     } @else {
-      {{
-        (total().missing > 0
-          ? 'calibrationFlow.edit.criteria.totalMissing'
-          : 'calibrationFlow.edit.criteria.totalOver'
-        )
-          | t
-            : {
-                total: total().total,
-                diff: total().missing < 0 ? -total().missing : total().missing,
-              }
-      }}
+      {{ 'calibrationFlow.edit.criteria.totalAdjusts' | t: { total: total().total } }}
       <generic-button variant="ghost" size="sm" [disabled]="!canWrite()" (click)="adjust()">
         {{ 'calibrationFlow.edit.criteria.adjust' | t }}
       </generic-button>
     }
   </p>
 
+  @if (notice(); as key) {
+    <generic-callout tone="success" [live]="true">
+      {{ key | t }}
+    </generic-callout>
+  }
+
   <ul class="list">
     @for (item of drafts(); track item.key; let index = $index) {
+      @let share = shares()[index];
       <li>
         <generic-card padding="md">
           <div class="fields">
@@ -52,16 +49,23 @@
               [error]="message('/dimensions/' + index + '/name')"
               (valueChange)="setText(index, 'name', $event)"
             />
-            <generic-input
-              class="weight"
-              type="number"
-              unit="%"
-              [label]="'calibrationFlow.edit.criteria.weight' | t"
-              [value]="item.weight === null ? '' : '' + item.weight"
-              [disabled]="!canWrite()"
-              [error]="message('/dimensions/' + index + '/weight')"
-              (valueChange)="setWeight(index, $event)"
-            />
+            <div class="weight-cell">
+              <generic-input
+                class="weight"
+                type="number"
+                unit="%"
+                [label]="'calibrationFlow.edit.criteria.weight' | t"
+                [value]="item.weight === null ? '' : '' + item.weight"
+                [disabled]="!canWrite()"
+                [error]="message('/dimensions/' + index + '/weight')"
+                (valueChange)="setWeight(index, $event)"
+              />
+              @if (share !== null) {
+                <p class="share" data-testid="criterion-share">
+                  {{ 'calibrationFlow.edit.criteria.share' | t: { percent: share } }}
+                </p>
+              }
+            </div>
           </div>
           <generic-textarea
             [appAutoGrow]="item.description"

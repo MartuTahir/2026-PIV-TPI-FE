@@ -10,6 +10,7 @@ import {
   casePayload,
   criteriaFromRubric,
   criteriaPayload,
+  criteriaShares,
   criteriaTotal,
   CriterionDraft,
   levelOfScore,
@@ -21,6 +22,7 @@ import {
   serverFieldErrors,
   validateCase,
   validateCriteria,
+  weightsWereAdjusted,
 } from './review-edit';
 
 function criterion(overrides: Partial<CriterionDraft> = {}): CriterionDraft {
@@ -62,14 +64,33 @@ describe('review criteria', () => {
     expect(criteriaTotal(TWO)).toEqual({ total: 100, missing: 0 });
   });
 
-  it('marks the weights that do not add up to 100 at the list, and how much is missing', () => {
+  it('does not ask for weights that add up to 100: the server adjusts them when saved', () => {
     const errors = validateCriteria([
       criterion({ weight: 50 }),
       criterion({ key: 'b', weight: 30 }),
     ]);
-    expect(errors['/dimensions']?.key).toContain('weightTotal');
-    expect(errors['/dimensions']?.params).toEqual({ total: 80 });
+    expect(errors).toEqual({});
     expect(criteriaTotal([criterion({ weight: 50 }), criterion({ weight: 30 })]).missing).toBe(20);
+  });
+
+  it('shows how much each criterion counts in percent, as the copilot does', () => {
+    expect(
+      criteriaShares([criterion({ weight: 60 }), criterion({ key: 'b', weight: 40 })]),
+    ).toEqual([60, 40]);
+    expect(
+      criteriaShares([
+        criterion({ weight: 1 }),
+        criterion({ key: 'b', weight: 1 }),
+        criterion({ key: 'c', weight: 2 }),
+      ]),
+    ).toEqual([25, 25, 50]);
+    expect(criteriaShares([criterion({ weight: null })])).toEqual([null]);
+  });
+
+  it('knows when the server adjusted the weights from the warnings of a save', () => {
+    expect(weightsWereAdjusted([{ code: 'WEIGHTS_NORMALIZED' }])).toBe(true);
+    expect(weightsWereAdjusted([{ code: 'OTHER' }])).toBe(false);
+    expect(weightsWereAdjusted(undefined)).toBe(false);
   });
 
   it('adjusts the weights to whole numbers that add up to 100', () => {
@@ -99,12 +120,13 @@ describe('review criteria', () => {
     expect(errors['/dimensions/0/levels/low/example']?.key).toContain('required');
   });
 
-  it('validates the weight of each criterion: above 0, up to 100 and 2 decimals', () => {
-    const at = (weight: number | null) =>
+  it('validates the weight of each criterion: above 0 and 2 decimals, with no cap at 100', () => {
+    const at = (weight: number | null): string =>
       validateCriteria([criterion({ weight })])['/dimensions/0/weight']?.key ?? '';
     expect(at(null)).toContain('required');
     expect(at(0)).toContain('weightRange');
-    expect(at(101)).toContain('weightRange');
+    expect(at(-5)).toContain('weightRange');
+    expect(at(150)).toBe('');
     expect(at(33.333)).toContain('weightDecimals');
     expect(at(100)).toBe('');
   });

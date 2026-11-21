@@ -130,16 +130,49 @@ describe('ReviewCriteriaEditorComponent', () => {
     expect(api.saveRubric).toHaveBeenCalledTimes(1);
   });
 
-  it('does not save weights that do not add up to 100, says how much is missing and why', () => {
+  it('shows what each criterion counts in percent of the total', () => {
+    mount();
+    const shares = [...host().querySelectorAll('[data-testid="criterion-share"]')].map(node =>
+      node.textContent?.trim(),
+    );
+    expect(shares).toEqual(['60 % del total', '40 % del total']);
+  });
+
+  it('saves weights that do not add up to 100: says they will be adjusted, and reports the server adjustment', () => {
+    api.saveRubric.mockReturnValue(
+      of({
+        revision: 5,
+        warnings: [
+          {
+            path: '/dimensions',
+            code: 'WEIGHTS_NORMALIZED',
+            message: 'Los pesos se ajustaron para sumar 100',
+          },
+        ],
+      }),
+    );
     mount();
     type(weightInput(0), '50');
-    expect(text()).toContain('Los pesos suman 90: faltan 10 para llegar a 100.');
-    expect(text()).toContain('revisá los campos marcados');
-    expect(button('Guardar')!.disabled).toBe(true);
-    button('Ajustar a 100')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('Los pesos suman 100.');
+    expect(text()).toContain('Los pesos suman 90. Al guardar se ajustan para sumar 100.');
     expect(button('Guardar')!.disabled).toBe(false);
+
+    button('Guardar')!.click();
+    fixture.detectChanges();
+
+    expect(api.saveRubric.mock.calls[0][3]).toMatchObject([
+      { key: 'autonomia', weight: 50 },
+      { weight: 40 },
+    ]);
+    expect(saved).toEqual([5]);
+    expect(text()).toContain('Los pesos se ajustaron para sumar 100.');
+  });
+
+  it('does not show the adjustment note when the save did not adjust anything', () => {
+    mount();
+    type(nameInput(0), 'Otro nombre');
+    button('Guardar')!.click();
+    fixture.detectChanges();
+    expect(text()).not.toContain('Los pesos se ajustaron para sumar 100.');
   });
 
   it('keeps the text within its limit: the count shows and a longer one is marked', () => {

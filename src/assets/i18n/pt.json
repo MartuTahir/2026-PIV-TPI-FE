@@ -43676,13 +43676,14 @@
       },
       "criteria": {
         "title": "Corrigir os critérios",
-        "help": "Mude o nome, a descrição e o peso. Os pesos precisam somar 100.",
+        "help": "Mude o nome, a descrição e o peso. O peso é relativo: ao salvar, os pesos são ajustados para somar 100.",
         "name": "Nome do critério",
         "weight": "Peso",
         "description": "O que este critério avalia",
         "totalOk": "Os pesos somam 100.",
-        "totalMissing": "Os pesos somam {{ total }}: faltam {{ diff }} para chegar a 100.",
-        "totalOver": "Os pesos somam {{ total }}: passam {{ diff }} de 100.",
+        "totalAdjusts": "Os pesos somam {{ total }}. Ao salvar, são ajustados para somar 100.",
+        "share": "{{ percent }} % do total",
+        "weightsAdjusted": "Os pesos foram ajustados para somar 100.",
         "adjust": "Ajustar para 100"
       },
       "levels": {
@@ -43728,7 +43729,7 @@
       "error": {
         "required": "Preencha este campo.",
         "tooLong": "Está longo demais: o máximo é {{ max }} caracteres.",
-        "weightRange": "O peso precisa ser maior que 0 e não passar de {{ max }}.",
+        "weightRange": "O peso precisa ser maior que 0.",
         "weightDecimals": "Use até 2 casas decimais.",
         "levelsOrder": "A nota do nível baixo precisa ser menor que a do médio, e esta menor que a do alto.",
         "weightTotal": "Os pesos precisam somar 100 (agora somam {{ total }}).",
