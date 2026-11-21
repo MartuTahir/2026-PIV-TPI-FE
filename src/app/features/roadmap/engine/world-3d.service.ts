@@ -3,6 +3,7 @@ import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
+import { ClickDestinationMarker } from './click-destination-marker';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -953,6 +954,7 @@ export class World3dService {
     until: number;
   } | null = null;
   private talkingNpc: NpcController | ProfessorNpcController | null = null;
+  private clickMarker: ClickDestinationMarker | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -1676,11 +1678,27 @@ export class World3dService {
     g.position.set(x, 0, z);
   }
 
-  /** Left click / tap → character destination (raycast to the y=0 plane). */
+  /** Right click / tap → ground destination and a short-lived confirmation marker. */
   private moveToScreenPoint(cx: number, cy: number, canvas: HTMLCanvasElement): void {
     const cam = this.camController?.camera;
     const ch = this.charController;
-    if (!cam || !ch || !this.layout) return;
+    if (
+      !cam ||
+      !ch ||
+      !this.layout ||
+      this.controlsBlocked ||
+      this.camController?.mode !== 'follow'
+    )
+      return;
+    const move = (x: number, z: number): void => {
+      if (!this.walk.has(ch.hexAt(x, z)) || insideAny({ x, z }, this.colliders, this.charPad()))
+        return;
+      if (this.layout?.city) this.walkTo(x, z);
+      else ch.setTarget(x, z);
+      if (!ch.hasTarget()) return;
+      this.clickMarker ??= new ClickDestinationMarker(this.scene, (px, pz) => this.groundY(px, pz));
+      this.clickMarker.show(x, z, this.clock.elapsedTime);
+    };
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
     const ndc = new THREE.Vector2(
@@ -1692,7 +1710,7 @@ export class World3dService {
     if (this.layout.city) {
       const surface = this.cityTerrain?.getObjectByName('city-walkable-surface');
       const point = surface ? ray.intersectObject(surface)[0]?.point : null;
-      if (point) this.walkTo(point.x, point.z);
+      if (point) move(point.x, point.z);
       return;
     }
     const dy = ray.ray.direction.y;
@@ -1700,7 +1718,7 @@ export class World3dService {
     const t = -ray.ray.origin.y / dy;
     if (!isFinite(t) || t < 0) return;
     const p = ray.ray.origin.clone().add(ray.ray.direction.clone().multiplyScalar(t));
-    ch.setTarget(p.x, p.z);
+    move(p.x, p.z);
   }
 
   /** Biome effects (snowfall / tumbleweeds / smoke, volcanoes, fauna and embers): visible or not. */
@@ -4195,6 +4213,7 @@ export class World3dService {
     this.camController.startDialogue(char, n);
     this.talkingNpc = npc.ctl;
     this.nearNpc = null;
+    this.ngZone.run(() => this.callbacks?.onNearNpc?.(null));
     return npc.spot;
   }
 
@@ -4674,6 +4693,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      this.clickMarker?.update(t, this.effectsOn && !this.reducedMotion);
       this.updateRewardChest(dt);
 
       const char = this.charController?.char;
@@ -7687,6 +7707,8 @@ export class World3dService {
     }
     this.nearNpc = null;
     this.talkingNpc = null;
+    this.clickMarker?.dispose();
+    this.clickMarker = null;
 
     this.scene.clear();
     this.tabletopBg?.dispose();

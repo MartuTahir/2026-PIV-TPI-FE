@@ -1510,10 +1510,22 @@ describe('PlayComponent', () => {
     profSpot.dialogues = profCharacter.dialogues;
 
     mockWorld3d.startDialogue.mockReturnValue(profSpot);
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const tower = layout.modules.find(m => !m.moduleId.startsWith('__'))!;
+    fixture.componentInstance.nearTower.set(tower);
+    fixture.componentInstance.nearMarket.set(
+      layout.modules.find(m => m.moduleId.startsWith('__market'))!,
+    );
     callbacks.onNearNpc(profSpot);
     fixture.detectChanges();
 
     expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
+
+    callbacks.onNearNpc(null);
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-prompt')).toBeNull();
+    callbacks.onNearNpc(profSpot);
+    fixture.detectChanges();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();

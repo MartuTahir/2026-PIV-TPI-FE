@@ -363,7 +363,7 @@
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
       />
-    } @else if (atCastle()) {
+    } @else if (interactionTarget()?.kind === 'castle') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
           <p class="hud-icon hud-icon-bounce">🏆</p>
@@ -577,7 +577,7 @@
           {{ 'hexWorld.keepExploring' | t }}
         </generic-button>
       </aside>
-    } @else if (shownAnnex(); as annex) {
+    } @else if (interactionTarget()?.kind === 'attachment' ? shownAnnex() : null; as annex) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">{{ emoji(annex.type) }}</p>
         @if (isContentNode(annex.attachmentId)) {
@@ -669,7 +669,7 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearTower()) {
+    } @else if (interactionTarget()?.kind === 'tower') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
           @if (
@@ -879,7 +879,7 @@
           </div>
         }
       </aside>
-    } @else if (nearNpc(); as npc) {
+    } @else if (interactionTarget()?.kind === 'npc' ? nearNpc() : null; as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
         [characterName]="
@@ -889,7 +889,7 @@
         "
         (talk)="openTalk()"
       />
-    } @else if (nearRewardChest() && isStudentSession()) {
+    } @else if (interactionTarget()?.kind === 'chest') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (chestStatus() && chestStatus()!.enabled === false) {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
@@ -914,9 +914,9 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearMarket()) {
+    } @else if (interactionTarget()?.kind === 'market') {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
-    } @else if (nearPortal(); as portal) {
+    } @else if (interactionTarget()?.kind === 'portal' ? nearPortal() : null; as portal) {
       <!-- The portal to a zone of the unit (HU-58): its small island, or what it still waits for -->
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">🌀</p>

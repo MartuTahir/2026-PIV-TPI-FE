@@ -1,4 +1,5 @@
 import { genOrganicSectionWorld } from '../../domain/world-gen/organic-world';
+import type { WorldInteractionTarget } from '../../domain/world-interaction';
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
 import type { AnimationClip } from 'three';
@@ -654,6 +655,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly inShop = signal(false);
   protected readonly nearRewardChest = signal(false);
   protected readonly chestCourseId = signal<string | null>(null);
+  /** A nearby person must remain approachable even when standing beside a building. */
+  protected readonly interactionTarget = computed<WorldInteractionTarget | null>(() => {
+    const handed = this.handedAnnex();
+    if (handed) return { kind: 'attachment', id: handed.annex.attachmentId };
+    const npc = this.nearNpc();
+    if (npc) return { kind: 'npc', id: npc.moduleId };
+    if (this.atCastle()) return { kind: 'castle', id: 'castle' };
+    const annex = this.near();
+    if (annex) return { kind: 'attachment', id: annex.attachmentId };
+    const tower = this.nearTower();
+    if (tower) return { kind: 'tower', id: tower.moduleId };
+    if (this.nearRewardChest() && this.isStudentSession()) return { kind: 'chest', id: 'chest' };
+    const market = this.nearMarket();
+    if (market) return { kind: 'market', id: market.moduleId };
+    const portal = this.nearPortal();
+    return portal ? { kind: 'portal', id: portal.zoneId } : null;
+  });
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
@@ -2010,6 +2028,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       !e.ctrlKey &&
       !e.metaKey &&
       (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
+      this.interactionTarget()?.kind === 'chest' &&
       this.chestOpenable() &&
       !this.inShop() &&
       !this.reading() &&
@@ -2067,6 +2086,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.key === 'Enter' &&
       !onControl &&
       portal &&
+      this.interactionTarget()?.kind === 'portal' &&
       !this.inShop() &&
       !this.reading() &&
       !this.challenge()
@@ -2081,7 +2101,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.key === 'Enter' &&
       !onControl &&
       !this.inShop() &&
-      this.nearMarket() &&
+      this.interactionTarget()?.kind === 'market' &&
       !this.reading() &&
       !this.challenge()
     ) {
@@ -2098,7 +2118,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     if (
       (e.key === 'e' || e.key === 'E') &&
-      this.nearNpc() &&
+      !onControl &&
+      !e.repeat &&
+      !(e.ctrlKey || e.metaKey || e.altKey) &&
+      this.interactionTarget()?.kind === 'npc' &&
       !this.inShop() &&
       !this.reading() &&
       !this.challenge()
@@ -2121,7 +2144,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       } else if (
         (e.key === 'e' || e.key === 'E') &&
         !this.inShop() &&
-        this.nearMarket() &&
+        this.interactionTarget()?.kind === 'market' &&
         !this.reading() &&
         !this.challenge()
       ) {
