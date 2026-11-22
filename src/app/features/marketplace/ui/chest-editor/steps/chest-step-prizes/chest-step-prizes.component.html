@@ -57,6 +57,40 @@
             </generic-button>
           </form>
         </section>
+        @if (coinPrizes().length > 0) {
+          <ul
+            class="added-prizes coins-added-prizes"
+            [attr.aria-label]="'marketplace.chests.editor.preview.prizesTitle' | t"
+          >
+            @for (prize of coinPrizes(); track prize.id) {
+              <li class="added-prize-row">
+                <generic-item-icon kind="coin" [size]="20" aria-hidden="true" />
+                <span class="prize-name tpi-num">{{ prize.name }}</span>
+                <generic-badge
+                  size="sm"
+                  appearance="soft"
+                  [tone]="rarityTone(prize.rarity)"
+                  [style]="rarityBadgeStyle(prize.rarity)"
+                >
+                  {{ rarityLabel(prize.rarity) }}
+                </generic-badge>
+                <generic-button
+                  class="prize-remove"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  destructive
+                  [ariaLabel]="
+                    'marketplace.chests.editor.preview.removeAria' | t: { name: prize.name }
+                  "
+                  (click)="removePrize(prize.id, 'COINS')"
+                >
+                  <generic-icon name="close" [size]="16" />
+                </generic-button>
+              </li>
+            }
+          </ul>
+        }
       </generic-card>
     }
 
@@ -97,6 +131,40 @@
             </generic-button>
           </form>
         </section>
+        @if (xpPrizes().length > 0) {
+          <ul
+            class="added-prizes xp-added-prizes"
+            [attr.aria-label]="'marketplace.chests.editor.preview.prizesTitle' | t"
+          >
+            @for (prize of xpPrizes(); track prize.id) {
+              <li class="added-prize-row">
+                <generic-item-icon kind="xp" [size]="20" aria-hidden="true" />
+                <span class="prize-name tpi-num">{{ prize.name }}</span>
+                <generic-badge
+                  size="sm"
+                  appearance="soft"
+                  [tone]="rarityTone(prize.rarity)"
+                  [style]="rarityBadgeStyle(prize.rarity)"
+                >
+                  {{ rarityLabel(prize.rarity) }}
+                </generic-badge>
+                <generic-button
+                  class="prize-remove"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  destructive
+                  [ariaLabel]="
+                    'marketplace.chests.editor.preview.removeAria' | t: { name: prize.name }
+                  "
+                  (click)="removePrize(prize.id, 'XP')"
+                >
+                  <generic-icon name="close" [size]="16" />
+                </generic-button>
+              </li>
+            }
+          </ul>
+        }
       </generic-card>
     }
 
