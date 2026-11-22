@@ -24,6 +24,9 @@ export const environment = {
   variantsEnabled: true,
   courseJsonImportEnabled: true,
   surveyCommentsEnabled: true,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
   // Virtual peer code review (VPCR). On in previews, as in environment.ts.
   vpcrEnabled: true,
 };
