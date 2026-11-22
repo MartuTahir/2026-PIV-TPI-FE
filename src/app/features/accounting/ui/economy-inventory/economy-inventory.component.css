@@ -218,6 +218,17 @@
   }
 }
 
+/* On short desktop displays, gaps tighten so the layout fits comfortably without vertical scroll. */
+@media (width >= 900px) and (height < 920px) {
+  .inventory {
+    gap: var(--space-3);
+  }
+
+  .catalog {
+    gap: var(--space-3);
+  }
+}
+
 /* Under 900px the panel goes under the list, across the whole width and without the rule. */
 @media (width < 900px) {
   .inventory {

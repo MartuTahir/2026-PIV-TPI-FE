@@ -8,6 +8,16 @@
   gap: var(--page-gap);
 }
 
+@media (height < 920px) {
+  .page {
+    gap: var(--space-2);
+  }
+
+  .page-header {
+    padding-block: var(--space-1) 0;
+  }
+}
+
 /* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
 generic-page-loading {
   display: grid;
@@ -70,6 +80,12 @@ generic-page-loading {
   min-width: 0;
 }
 
+.title-heading-row generic-title {
+  display: inline-flex;
+  align-items: center;
+}
+
+.title-heading-row ::ng-deep .tpi-t-title,
 .title-heading-row ::ng-deep .tpi-title,
 .title-heading-row ::ng-deep h1 {
   margin: 0;

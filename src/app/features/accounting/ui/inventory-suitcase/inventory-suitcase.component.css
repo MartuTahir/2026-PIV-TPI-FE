@@ -134,6 +134,51 @@
   touch-action: pan-y;
 }
 
+/* Every equipped unit glows in the colour of its scope, as the available items of the inventory
+   do. The gold/danger/success tones are the ones the kit gives each scope. */
+.drag[data-glow='general'] {
+  --glow-color: var(--accent-gold-fill);
+}
+
+.drag[data-glow='practice'] {
+  --glow-color: var(--accent-danger-fill);
+}
+
+.drag[data-glow='theory'] {
+  --glow-color: var(--accent-success-fill);
+}
+
+.drag.glow {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-control);
+}
+
+.drag.glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 2px var(--glow-color),
+    0 0 8px 1px color-mix(in srgb, var(--glow-color) 55%, transparent);
+  pointer-events: none;
+  content: '';
+  animation: scope-glow 2s ease-in-out infinite;
+}
+
+@keyframes scope-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag.glow::after {
+    animation: none;
+  }
+}
+
 .cdk-drag-preview {
   opacity: 0.9;
 }
@@ -224,8 +269,8 @@
   /* The backpack gives way down to its readable floor: the 3D viewer has no content width of its
      own to stop it. The gaps and paddings are the ones of the full screen rules below. */
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 13rem;
-    width: clamp(13rem, calc(100dvh - 28rem), 16rem);
+    min-width: 12rem;
+    width: clamp(12rem, calc(100dvh - 33rem), 14.5rem);
   }
 }
 
@@ -506,7 +551,7 @@
   cursor: pointer;
 }
 
-/* Short desktop windows (e.g. 1360x768): the slots scale down to ~56px and gaps tighten so all 3
+/* Short desktop windows (e.g. 1360x768): the slots scale down to ~54px and gaps tighten so all 3
    compartment rows fit on screen without vertical scroll, while keeping the backpack prominent. */
 @media (width >= 900px) and (height < 920px) {
   .suitcase-body:not(.horizontal) {
@@ -518,18 +563,23 @@
   }
 
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 13rem;
-    width: clamp(13rem, calc(100dvh - 30rem), 16rem);
+    min-width: 12rem;
+    width: clamp(12rem, calc(100dvh - 33rem), 14.5rem);
+    max-width: 15rem;
     margin-top: calc(-1 * var(--space-5));
     margin-bottom: calc(-1 * var(--space-2));
   }
 
+  .suitcase-body:not(.horizontal) .slot-status-row {
+    margin-top: calc(-1 * var(--space-1));
+  }
+
   .suitcase-body:not(.horizontal) .compartments {
-    gap: var(--space-1);
+    gap: 2px;
   }
 
   .suitcase-body:not(.horizontal) .compartment {
-    gap: var(--space-1);
+    gap: 2px;
   }
 
   .suitcase-body:not(.horizontal) .comp-label {
@@ -539,6 +589,7 @@
 
   .suitcase-body:not(.horizontal) .comp-name {
     font-size: var(--fs-ui);
+    line-height: 1.1;
   }
 
   .suitcase-body:not(.horizontal) .comp-label small {
@@ -550,6 +601,11 @@
   }
 
   .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.78;
+    zoom: 0.75;
+  }
+
+  .suitcase-body:not(.horizontal) .target {
+    min-height: 0;
+    font-size: var(--fs-micro);
   }
 }

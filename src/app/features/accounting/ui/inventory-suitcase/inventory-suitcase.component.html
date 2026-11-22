@@ -86,6 +86,8 @@
                   <div
                     class="drag"
                     [class.large-tile]="!horizontal()"
+                    [class.glow]="true"
+                    [attr.data-glow]="glowScope(cell.item.scope)"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{

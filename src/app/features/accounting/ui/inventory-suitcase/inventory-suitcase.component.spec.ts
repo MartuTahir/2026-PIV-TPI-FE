@@ -97,6 +97,9 @@ describe('InventorySuitcaseComponent', () => {
       host.querySelector('.drag.large-tile app-accounting-item-slot generic-item-tile'),
     ).not.toBeNull();
     expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+    const equipped = host.querySelector<HTMLElement>('.compartment .drag');
+    expect(equipped?.classList).toContain('glow');
+    expect(equipped?.dataset['glow']).toBe('practice');
   });
 
   it('keeps the look it had in the map menu: the title with its help beside the meter, badges for the rows and the kit tile', () => {
