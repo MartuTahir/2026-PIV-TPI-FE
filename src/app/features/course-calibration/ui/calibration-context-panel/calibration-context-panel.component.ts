@@ -86,9 +86,7 @@ export class CalibrationContextPanelComponent {
   private readonly savedKeys = computed(
     () =>
       new Set(
-        this.sortedSkills()
-          .filter(skill => skill.is_active)
-          .map(skill => skill.skill_key),
+        (this.skills.value() ?? []).filter(skill => skill.is_active).map(skill => skill.skill_key),
       ),
   );
   /** The skills that are checked, each with the version it would run. */
@@ -167,8 +165,16 @@ export class CalibrationContextPanelComponent {
     }
     this.saving.set(true);
     this.saveError.set(null);
+    const byKey = new Map((this.skills.value() ?? []).map(skill => [skill.skill_key, skill]));
+    const attached = (this.skills.value() ?? []).filter(
+      skill => skill.is_active && this.selected().has(skill.skill_key),
+    );
+    const chosen = [...this.selected()].flatMap(key => {
+      const skill = byKey.get(key);
+      return skill && !skill.is_active ? [skill] : [];
+    });
     this.skillsApi
-      .saveCourseSkills(this.courseId(), this.selectedSkills())
+      .saveCourseSkills(this.courseId(), [...attached, ...chosen])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

@@ -89,8 +89,14 @@ describe('versioned skills rules', () => {
   it('keeps a skill the course has on even when the catalog no longer lists it', () => {
     const merged = withCourseState(latestSkills([entry('b', 1)]), [attachedVersion('gone', 4)]);
 
-    expect(merged.map(skill => skill.skill_key)).toEqual(['b', 'gone']);
-    expect(merged[1]).toMatchObject({ is_active: true, skill_version_id: 'gone-4' });
+    expect(merged.map(skill => skill.skill_key)).toEqual(['gone', 'b']);
+    expect(merged[0]).toMatchObject({ is_active: true, skill_version_id: 'gone-4' });
+  });
+
+  it('keeps the server order of attached skills', () => {
+    const catalog = latestSkills([entry('a', 1), entry('b', 1), entry('c', 1)]);
+    const merged = withCourseState(catalog, [attachedVersion('b', 1), attachedVersion('a', 1)]);
+    expect(merged.map(skill => skill.skill_key)).toEqual(['b', 'a', 'c']);
   });
 });
 

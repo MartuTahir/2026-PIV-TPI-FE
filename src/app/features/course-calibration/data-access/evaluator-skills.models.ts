@@ -119,7 +119,11 @@ export function withCourseState(
       version: version.version,
       state: version.state,
     }));
-  return [...merged, ...orphans];
+  const byKey = new Map([...merged, ...orphans].map(skill => [skill.skill_key, skill]));
+  return [
+    ...attached.map(version => byKey.get(version.skill_key)!),
+    ...merged.filter(skill => !skill.is_active),
+  ];
 }
 
 /** Tokens the evaluator context would take, per component and in total. */

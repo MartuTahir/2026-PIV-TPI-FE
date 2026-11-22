@@ -202,10 +202,20 @@ describe('CalibrationContextPanelComponent', () => {
 
     const [courseId, saved] = api.saveCourseSkills.mock.calls[0] as [string, EvaluatorSkill[]];
     expect(courseId).toBe('c1');
-    expect(saved.map(item => item.skill_version_id)).toEqual(['version-ayuda', 'version-rigor']);
+    expect(saved.map(item => item.skill_version_id)).toEqual(['version-rigor', 'version-ayuda']);
     expect(toast.success).toHaveBeenCalledWith('courses.calibration.context.skills.saved');
     expect(skills.reload).toHaveBeenCalled();
     expect(component.saving()).toBe(false);
+  });
+
+  it('preserves attached order and appends newly selected skills in selection order', () => {
+    render('', [skill('b', 'Beta', true), skill('a', 'Alpha', true), skill('c', 'Charlie', false)]);
+    component.toggle('b', false);
+    component.toggle('b', true);
+    component.toggle('c', true);
+    component.save();
+    const saved = api.saveCourseSkills.mock.calls[0][1] as EvaluatorSkill[];
+    expect(saved.map(item => item.skill_key)).toEqual(['b', 'a', 'c']);
   });
 
   it.each([404, 409])('explainsASkillVersionThatIsGoneOrCannotBeUsed (%i)', status => {
