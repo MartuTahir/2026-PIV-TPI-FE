@@ -109,6 +109,8 @@ describe('RetestBatchComponent', () => {
 
     expect(text).not.toContain('Confirmar y aplicar las notas');
     expect(text).not.toContain('Dejar afuera');
+    // Nothing left to follow: the page says once what the confirmation did, the steps are not repeated.
+    expect(text).not.toContain('Se corren los tests');
   });
 
   it('says "Sin nota nueva" when the proposed grade arrived missing instead of null', () => {

@@ -43,6 +43,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -140,9 +141,11 @@ type FailureKey =
       [backLabel]="'challengeRetest.back' | t"
       [focusTitle]="true"
     >
-      <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
-        {{ 'challengeRetest.intro.body' | t }}
-      </generic-callout>
+      @if (!batch()?.confirmedAt) {
+        <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
+          {{ 'challengeRetest.intro.body' | t }}
+        </generic-callout>
+      }
 
       <p class="tpi-sr-only" role="status" aria-live="polite">{{ liveStatus() }}</p>
 
@@ -176,7 +179,7 @@ type FailureKey =
             {{ 'challengeRetest.batch.heading' | t }}
           </h2>
           @if (current.confirmedAt) {
-            <generic-callout [tone]="confirmResultTone()">
+            <generic-callout [tone]="confirmResultTone()" [title]="confirmedTitle()">
               {{ confirmResult() }}
             </generic-callout>
           }
@@ -280,6 +283,7 @@ export class ChallengeRetestPageComponent {
   private readonly service = inject(ChallengeRetestService);
   private readonly rosterService = inject(CohortRosterService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -440,6 +444,17 @@ export class ChallengeRetestPageComponent {
       parts.push(this.i18n.t('challengeRetest.confirm.result.revised'));
     }
     return parts.join(' ');
+  });
+
+  /** When the open batch was confirmed, as the title of what the confirmation did; empty while it is open. */
+  protected readonly confirmedTitle = computed(() => {
+    this.i18n.lang();
+    const confirmedAt = this.batch()?.confirmedAt;
+    return confirmedAt == null
+      ? ''
+      : this.i18n.t('challengeRetest.batch.confirmedTitle', {
+          date: this.format.dateTime(confirmedAt),
+        });
   });
 
   /** Tone of the confirmation result: celebrating only when a grade was actually applied. */

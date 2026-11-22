@@ -43649,6 +43649,7 @@
       "retryOneAttempt": "Executar de novo a tentativa de {{ student }}, {{ attempt }}",
       "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
+      "confirmedTitle": "Lote confirmado em {{ date }}",
       "summary": {
         "total": "Tentativas",
         "ready": "Com nota nova",

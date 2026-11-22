@@ -100,26 +100,33 @@ const PHASE_TONES: Readonly<Record<RetestBatchPhase, 'info' | 'success' | 'warni
     TPipe,
   ],
   template: `
-    <div class="retest-batch__status">
-      <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" [readonly]="true" />
-      <generic-status-label [label]="phaseLabel()" [tone]="phaseTone()" [detail]="phaseDetail()" />
-      @if (showProgress()) {
-        <generic-progress
-          [value]="progress().done"
-          [max]="progress().total"
-          [label]="'challengeRetest.batch.progress.label' | t"
-          [valueText]="progressText()"
-          [showValue]="true"
+    <!-- A confirmed batch has nothing left to follow: the page says once what the confirmation did. -->
+    @if (phase() !== 'CONFIRMED') {
+      <div class="retest-batch__status">
+        <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" [readonly]="true" />
+        <generic-status-label
+          [label]="phaseLabel()"
+          [tone]="phaseTone()"
+          [detail]="phaseDetail()"
         />
-      }
-      @if (pollFailed()) {
-        <generic-callout tone="warning">
-          {{ 'challengeRetest.batch.updateFailed' | t }}
-        </generic-callout>
-      } @else if (updatedText()) {
-        <p class="retest-batch__updated">{{ updatedText() }}</p>
-      }
-    </div>
+        @if (showProgress()) {
+          <generic-progress
+            [value]="progress().done"
+            [max]="progress().total"
+            [label]="'challengeRetest.batch.progress.label' | t"
+            [valueText]="progressText()"
+            [showValue]="true"
+          />
+        }
+        @if (pollFailed()) {
+          <generic-callout tone="warning">
+            {{ 'challengeRetest.batch.updateFailed' | t }}
+          </generic-callout>
+        } @else if (updatedText()) {
+          <p class="retest-batch__updated">{{ updatedText() }}</p>
+        }
+      </div>
+    }
 
     @if (summary(); as counts) {
       <div

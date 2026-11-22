@@ -43649,6 +43649,7 @@
       "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
+      "confirmedTitle": "Batch confirmed on {{ date }}",
       "summary": {
         "total": "Attempts",
         "ready": "With a new grade",

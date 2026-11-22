@@ -43649,6 +43649,7 @@
       "retryOneAttempt": "Volver a correr el intento de {{ student }}, {{ attempt }}",
       "retryFailed": "No pudimos volver a encolar el intento.",
       "confirmedBy": "Confirmado el {{ date }}.",
+      "confirmedTitle": "Lote confirmado el {{ date }}",
       "summary": {
         "total": "Intentos",
         "ready": "Con nota nueva",
