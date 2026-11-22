@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import es from '../../../../../assets/i18n/es.json';
 import en from '../../../../../assets/i18n/en.json';
+import es from '../../../../../assets/i18n/es.json';
 import pt from '../../../../../assets/i18n/pt.json';
+import { englishI18n, portugueseI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 
-import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
-import { WriteHttpError } from './write-http-error';
 import {
+  bugFixAuthoringReadProblem,
+  bugFixAuthoringRequestProblem,
   bugFixBaselineNotice,
+  bugFixExecutionIncompleteMissing,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
   bugFixPreviewRequestProblem,
@@ -15,10 +17,11 @@ import {
   bugFixRequestProblemParams,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
-  bugFixAuthoringReadProblem,
-  bugFixAuthoringRequestProblem,
   bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
+import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
+import { WorkspaceFileDto } from './practical-challenges.models';
+import { WriteHttpError } from './write-http-error';
 
 const run = (
   status: BugFixBaselineStatus,
@@ -868,6 +871,150 @@ describe('grading suite and unselected component refusals in the preview', () =>
     expect(bugFixRequestProblemParams(failure)).toBeUndefined();
     for (const dictionary of [es, en, pt]) {
       expect(translationOf(dictionary, `${NS}.hiddenTestsUnselectedUnnamed`)).not.toContain('{{');
+    }
+  });
+});
+
+describe('missing grading selectors on BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE', () => {
+  const NS = 'practicalAuthoringV2.bugFixBaseline';
+  const FILES: readonly WorkspaceFileDto[] = [
+    {
+      path: 'tests/src/test/java/ar/edu/utn/CalcTest.java',
+      content: 'class CalcTest { @Test void adds() {} }',
+    },
+    {
+      path: 'tests/grading.yml',
+      content: [
+        'schemaVersion: 1',
+        'profile: java21-junit',
+        'suites:',
+        '  - id: core',
+        '    points: 100',
+        '    scoring: proportional',
+        '    select:',
+        '      classes:',
+        '        - ar.edu.utn.CalcTest',
+        '      methods:',
+        '        - adds',
+        '        - localGhostMethod',
+        '',
+      ].join('\n'),
+    },
+  ];
+  const incompleteError = (missingSelectors?: readonly string[]): WriteHttpError =>
+    new WriteHttpError(409, 'Raw backend message', {
+      code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+      type: undefined,
+      title: undefined,
+      detail: 'Raw backend message',
+      retryAfter: undefined,
+      missingSelectors,
+    });
+
+  it('prefers backend missingSelectors over local scanning when both exist', () => {
+    const failure = incompleteError(['ar.edu.utn.CalcTest#backendReported']);
+
+    expect(bugFixExecutionIncompleteMissing(failure, FILES)).toEqual([
+      'ar.edu.utn.CalcTest#backendReported',
+    ]);
+    expect(bugFixSaveRequestProblem(failure, FILES)).toBe(
+      `${NS}.errors.executionIncompleteMissingSelectors`,
+    );
+    expect(bugFixPreviewRequestProblem(failure, FILES)).toBe(
+      `${NS}.errors.executionIncompleteMissingSelectors`,
+    );
+    expect(bugFixRequestProblemParams(failure, FILES)).toEqual({
+      selectors: 'ar.edu.utn.CalcTest#backendReported',
+    });
+  });
+
+  it('falls back to findMissingGradingSelectors(files) when backend omits missingSelectors', () => {
+    const failure = incompleteError();
+
+    expect(bugFixExecutionIncompleteMissing(failure, FILES)).toEqual([
+      'ar.edu.utn.CalcTest#localGhostMethod',
+    ]);
+    expect(bugFixSaveRequestProblem(failure, FILES)).toBe(
+      `${NS}.errors.executionIncompleteMissingSelectors`,
+    );
+    expect(bugFixPreviewRequestProblem(failure, FILES)).toBe(
+      `${NS}.errors.executionIncompleteMissingSelectors`,
+    );
+    expect(bugFixAuthoringRequestProblem(failure, 'fallback', FILES)).toBe(
+      `${NS}.errors.executionIncompleteMissingSelectors`,
+    );
+    expect(bugFixRequestProblemParams(failure, FILES)).toEqual({
+      selectors: 'ar.edu.utn.CalcTest#localGhostMethod',
+    });
+  });
+
+  it('keeps generic executionIncomplete when neither backend nor draft files report missing selectors', () => {
+    const matchingFiles: readonly WorkspaceFileDto[] = [
+      FILES[0],
+      {
+        path: 'tests/grading.yml',
+        content: FILES[1].content.replace('        - localGhostMethod\n', ''),
+      },
+    ];
+    const failure = incompleteError();
+
+    expect(bugFixExecutionIncompleteMissing(failure, matchingFiles)).toEqual([]);
+    expect(bugFixSaveRequestProblem(failure, matchingFiles)).toBe(
+      `${NS}.errors.executionIncomplete`,
+    );
+    expect(bugFixPreviewRequestProblem(failure, matchingFiles)).toBe(
+      `${NS}.errors.executionIncomplete`,
+    );
+    expect(bugFixRequestProblemParams(failure, matchingFiles)).toBeUndefined();
+  });
+
+  it('ignores files for unrelated error codes', () => {
+    const unrelated = new WriteHttpError(409, 'Timeout', {
+      code: 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT',
+      type: undefined,
+      title: undefined,
+      detail: 'Timeout',
+      retryAfter: undefined,
+      missingSelectors: ['ShouldBeIgnored#m'],
+    });
+
+    expect(bugFixExecutionIncompleteMissing(unrelated, FILES)).toEqual([]);
+    expect(bugFixSaveRequestProblem(unrelated, FILES)).toBe(`${NS}.errors.timeout`);
+    expect(bugFixRequestProblemParams(unrelated, FILES)).toBeUndefined();
+  });
+
+  it('supports executionIncompleteMissingSelectors in preview/baseline notices when files are given', () => {
+    const previewFailure: BugFixPreview = {
+      previewId: 'p-incomplete',
+      status: 'FAILED',
+      failingTests: [],
+      passingTests: [],
+      reason: null,
+      errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+      requestedAt: '2026-10-21T12:00:00Z',
+      completedAt: '2026-10-21T12:00:05Z',
+    };
+    const notice = bugFixPreviewNotice(previewFailure, FILES);
+    const baseline = bugFixBaselineNotice(
+      run('FAILED', { errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE' }),
+      false,
+      FILES,
+    );
+
+    expect(notice?.detailKey).toBe(`${NS}.errors.executionIncompleteMissingSelectors`);
+    expect(notice?.params).toEqual({ selectors: 'ar.edu.utn.CalcTest#localGhostMethod' });
+    expect(baseline?.detailKey).toBe(`${NS}.errors.executionIncompleteMissingSelectors`);
+    expect(baseline?.params).toEqual({ selectors: 'ar.edu.utn.CalcTest#localGhostMethod' });
+  });
+
+  it('interpolates {{ selectors }} cleanly in es, en and pt without exposing raw placeholders', () => {
+    const key = `${NS}.errors.executionIncompleteMissingSelectors`;
+    const params = { selectors: 'ar.edu.utn.CalcTest#localGhostMethod' };
+
+    for (const port of [spanishI18n(), englishI18n(), portugueseI18n()]) {
+      const rendered = port.t(key, params);
+      expect(rendered).toContain('ar.edu.utn.CalcTest#localGhostMethod');
+      expect(rendered).not.toContain('{{');
     }
   });
 });

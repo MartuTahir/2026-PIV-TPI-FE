@@ -34346,6 +34346,7 @@
       "errors": {
         "noTests": "La ejecución no devolvió ningún test. Revisá las suites y los selectores de tests/grading.yml y volvé a validar.",
         "executionIncomplete": "La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.",
+        "executionIncompleteMissingSelectors": "No se encontraron los tests indicados en tests/grading.yml: {{ selectors }}. Revisá los nombres de las suites o métodos y volvé a validar.",
         "timeout": "Se agotó el tiempo de espera de la validación. Tus cambios siguen en el editor. Consultá el estado antes de reintentar; la ejecución podría seguir en curso.",
         "executionUnavailable": "Sandbox no pudo iniciar la ejecución. Tus cambios siguen en el editor. Reintentá cuando el servicio esté disponible.",
         "tooLarge": "La solicitud supera el tamaño permitido. Probar borrador admite hasta 100 archivos y 512 KiB; los guardados también están sujetos al límite del servidor. Reducí el contenido y reintentá.",
@@ -34691,6 +34692,10 @@
     "fileName": "Nombre del archivo",
     "folderName": "Ruta de la carpeta",
     "createIn": "Crear en {{ directory }}",
+    "creationInDirectory": "Se creará en {{ dir }}/",
+    "creationInRoot": "Se creará en la raíz del proyecto.",
+    "creationPathPreview": "Ruta a crear: {{ path }}",
+    "creationUseRoot": "Usar raíz",
     "contextActions": "Acciones del explorador",
     "resizeExplorer": "Redimensionar explorador de archivos",
     "collapseExplorer": "Contraer explorador de archivos",

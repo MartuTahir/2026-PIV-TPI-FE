@@ -3290,6 +3290,120 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
+
+    describe('missing grading.yml selectors on execution incomplete', () => {
+      const gradingDraft = (methods: readonly string[]): { path: string; content: string }[] => [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/CalcTest.java',
+          content: 'class CalcTest { @Test void adds() {} }',
+        },
+        {
+          path: 'tests/grading.yml',
+          content: [
+            'schemaVersion: 1',
+            'profile: java21-junit',
+            'suites:',
+            '  - id: core',
+            '    points: 100',
+            '    scoring: proportional',
+            '    select:',
+            '      classes:',
+            '        - ar.edu.utn.hidden.CalcTest',
+            '      methods:',
+            ...methods.map(method => `        - ${method}`),
+            '',
+          ].join('\n'),
+        },
+      ];
+
+      const executionIncompleteError = (): ChallengeAuthoringWriteError =>
+        new ChallengeAuthoringWriteError(409, 'Raw execution incomplete', {
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          type: undefined,
+          title: undefined,
+          detail: 'Raw execution incomplete',
+          retryAfter: undefined,
+        });
+
+      it('names missing grading.yml selectors in saveError() on 409 execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(fixture.componentInstance.saveError()).not.toContain('Raw execution incomplete');
+        expect(fixture.componentInstance.saveError()).not.toContain('{{');
+        expect(text('generic-callout[role="alert"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('keeps generic executionIncomplete in saveError() when grading.yml selectors match', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toBe(
+          'La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.',
+        );
+      });
+
+      it('names missing grading.yml selectors on synchronous preview failure', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        fixture.componentInstance.rerunBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+
+      it('names missing grading.yml selectors when async preview fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenPreview({
+          status: 'FAILED',
+          errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+        });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(String(toast.show.mock.lastCall?.[2])).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('names missing grading.yml selectors when retrying stored baseline fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'FAILED' });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.retryStoredBugFixBaseline.mockReturnValueOnce(
+          throwError(() => executionIncompleteError()),
+        );
+
+        fixture.componentInstance.retryStoredBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+    });
   });
 
   describe('refactoring baseline (starter validation)', () => {
@@ -4450,6 +4564,161 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.createEntry();
       expect(page.creationError()).not.toBe('');
       expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'original' }]);
+    }
+  });
+
+  it('shows the destination folder and "Usar raíz" button when a folder is selected and resets to root on click', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.selectFile('tests/grading.yml');
+    host
+      .querySelector<HTMLButtonElement>('.explorer-actions button[aria-label="Crear archivo"]')!
+      .click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Se creará en tests/',
+    );
+    const useRootButton = host.querySelector<HTMLButtonElement>(
+      '[data-testid="creation-use-root"] button',
+    );
+    expect(useRootButton?.textContent?.trim()).toBe('Usar raíz');
+
+    page.newName.set('helper.ts');
+    fixture.detectChanges();
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Ruta a crear: tests/helper.ts',
+    );
+
+    useRootButton!.click();
+    fixture.detectChanges();
+
+    expect(page.creationDirectory()).toBe('');
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Ruta a crear: helper.ts',
+    );
+    expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('.creation-form input'));
+  });
+
+  it('creates a plain filename without a slash inside the selected directory', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'tests/grading.yml', content: 'profile: node22-vitest' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.selectFile('tests/grading.yml');
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set('helper.ts');
+      fixture.detectChanges();
+
+      expect(page.effectiveCreationDirectory()).toBe('tests');
+      expect(page.resolvedCreationPath()).toBe('tests/helper.ts');
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: tests/helper.ts',
+      );
+
+      page.createEntry();
+      expect(page.selectedPath()).toBe('tests/helper.ts');
+      expect(page.draftFiles().some(file => file.path === 'tests/helper.ts')).toBe(true);
+    } finally {
+      challenge.language = 'JAVA';
+    }
+  });
+
+  it('treats file and folder names containing a slash as root-relative even when a folder is selected', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'tests/grading.yml', content: 'profile: node22-vitest' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.selectFile('tests/grading.yml');
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set('src/index.ts');
+      fixture.detectChanges();
+
+      expect(page.effectiveCreationDirectory()).toBe('');
+      expect(page.resolvedCreationPath()).toBe('src/index.ts');
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: src/index.ts',
+      );
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+
+      page.createEntry();
+      expect(page.selectedPath()).toBe('src/index.ts');
+      expect(page.draftFiles().some(file => file.path === 'tests/src/index.ts')).toBe(false);
+
+      page.beginCreation('file', 'tests');
+      page.newName.set('tests/hidden/leak.test.ts');
+      page.createEntry();
+      expect(page.selectedPath()).toBe('tests/hidden/leak.test.ts');
+
+      page.beginCreation('folder', 'tests');
+      page.newName.set('helpers/');
+      fixture.detectChanges();
+      expect(page.resolvedCreationPath()).toBe('tests/helpers');
+      expect(host.querySelector('[data-testid="creation-use-root"]')).not.toBeNull();
+      page.createEntry();
+      expect(page.draftFiles().some(file => file.path === 'tests/helpers/.gitkeep')).toBe(true);
+
+      page.beginCreation('folder', 'tests');
+      page.newName.set('src/utils/');
+      fixture.detectChanges();
+      expect(page.resolvedCreationPath()).toBe('src/utils');
+      page.createEntry();
+      expect(page.draftFiles().some(file => file.path === 'src/utils/.gitkeep')).toBe(true);
+    } finally {
+      challenge.language = 'JAVA';
+    }
+  });
+
+  it('keeps rejecting traversal and leading-slash paths when a folder is selected', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    const page = fixture.componentInstance;
+    page.selectFile('tests/grading.yml');
+
+    for (const invalidPath of ['../../etc/evil.ts', '/root.ts']) {
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set(invalidPath);
+      page.createEntry();
+      expect(page.creationError()).not.toBe('');
+      expect(page.draftFiles()).toEqual([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    }
+  });
+
+  it('previews fixed template paths without "Usar raíz" and hides creation hints while renaming', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'src/index.ts', content: '' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.beginCreation('template', 'src');
+      page.chooseTemplate('private-test');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: tests/hidden/index.test.ts',
+      );
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+
+      page.beginRename({ path: 'src/index.ts', isFolder: false });
+      fixture.detectChanges();
+
+      expect(page.creationHint()).toBe('');
+      expect(host.querySelector('.creation-form .tpi-hint')).toBeNull();
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+    } finally {
+      challenge.language = 'JAVA';
     }
   });
 

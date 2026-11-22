@@ -34526,6 +34526,7 @@
       "errors": {
         "noTests": "A execução não retornou nenhum teste. Revise as suítes e os seletores de tests/grading.yml e valide novamente.",
         "executionIncomplete": "A execução não concluiu todos os testes ou alguma suíte. Revise os limites de tempo e os resultados antes de validar novamente.",
+        "executionIncompleteMissingSelectors": "Não foram encontrados os testes indicados em tests/grading.yml: {{ selectors }}. Revise os nomes das suítes ou métodos e valide novamente.",
         "timeout": "O tempo de espera da validação esgotou. Suas alterações continuam no editor. Consulte o estado antes de tentar novamente; a execução pode continuar em andamento.",
         "executionUnavailable": "O Sandbox não conseguiu iniciar a execução. Suas alterações continuam no editor. Tente novamente quando o serviço estiver disponível.",
         "tooLarge": "A solicitação excede o tamanho permitido. Testar o rascunho admite até 100 arquivos e 512 KiB; os salvamentos também estão sujeitos ao limite do servidor. Reduza o conteúdo e tente novamente.",
@@ -34821,6 +34822,10 @@
     "fileName": "Nome do arquivo",
     "folderName": "Caminho da pasta",
     "createIn": "Criar em {{ directory }}",
+    "creationInDirectory": "Será criado em {{ dir }}/",
+    "creationInRoot": "Será criado na raiz do projeto.",
+    "creationPathPreview": "Caminho a criar: {{ path }}",
+    "creationUseRoot": "Usar raiz",
     "contextActions": "Ações do explorador",
     "resizeExplorer": "Redimensionar o explorador de arquivos",
     "resizeCopilot": "Redimensionar o painel do copiloto de autoria",
