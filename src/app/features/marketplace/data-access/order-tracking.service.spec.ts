@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import {
   OrderTrackingService,
+  ORDER_FAST_READS_MS,
   ORDER_POLL_INTERVAL_MS,
   ORDER_POLL_LIMIT,
 } from './order-tracking.service';
@@ -57,8 +58,10 @@ describe('OrderTrackingService', () => {
     stream.next(initial);
     expect(stream.observed).toBe(false);
     stream.complete();
-    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
     expect(reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT);
     expect(tracker.interrupted()).toBe(true);
     const calls = reload.mock.calls.length;
@@ -132,19 +135,19 @@ describe('OrderTrackingService', () => {
     TestBed.tick();
     expect(tracker.event()?.aiCreditsDelivery).toBe('PENDING');
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
 
     detail.set({ ...order, aiCredits: { creditsQuantity: 50, deliveryStatus: 'DELIVERED' } });
     TestBed.tick();
     expect(tracker.event()?.aiCreditsDelivery).toBe('DELIVERED');
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 3);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
   });
   it('keeps knowing an order buys AI credits when the stream does not say it', () => {
     tracker.start({ ...initial, awaitsAiCredits: true });
     stream.next({ ...initial, status: 'CONFIRMED' });
     expect(tracker.event()?.awaitsAiCredits).toBe(true);
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
   });
 });

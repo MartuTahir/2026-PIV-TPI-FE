@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 
 import { Subscription, take } from 'rxjs';
@@ -11,6 +12,11 @@ import { toOrderStatusEvent } from './student-orders.models';
 
 export const ORDER_POLL_INTERVAL_MS = 3000;
 export const ORDER_POLL_LIMIT = 60;
+/**
+ * Early reads, in ms after tracking starts: Mercado settles most orders in under 1 s, so waiting
+ * for the first regular tick would show the result up to {@link ORDER_POLL_INTERVAL_MS} late.
+ */
+export const ORDER_FAST_READS_MS: readonly number[] = [250, 500, 1000];
 
 /**
  * Component-scoped tracker: bounded GET fallback also covers one-shot SSE servers. An AI credits
@@ -22,10 +28,12 @@ export class OrderTrackingService {
   private readonly streams = inject(OrderStatusStreamService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly orderId = signal<string | undefined>(undefined);
   private readonly detail = this.queries.detail(this.orderId);
   private stream?: Subscription;
   private stopPolling?: () => void;
+  private fastReads: ReturnType<typeof setTimeout>[] = [];
   private attempts = 0;
   readonly event = signal<OrderStatusEvent | null>(null);
   readonly interrupted = signal(false);
@@ -67,6 +75,12 @@ export class OrderTrackingService {
         error: () => this.detail.reload(),
       });
     if (isSettledOrder(this.event() ?? initial)) return;
+    this.fastReads = ORDER_FAST_READS_MS.map(ms =>
+      setTimeout(() => {
+        if (this.document.visibilityState !== 'hidden' && !this.detail.isLoading())
+          this.detail.reload();
+      }, ms),
+    );
     // Paused while the tab is hidden, and a tick is skipped while the previous read is pending,
     // so only reads that actually ran count towards the limit.
     this.stopPolling = pollEvery(
@@ -113,6 +127,8 @@ export class OrderTrackingService {
     this.stream?.unsubscribe();
     this.stopPolling?.();
     this.stopPolling = undefined;
+    this.fastReads.forEach(clearTimeout);
+    this.fastReads = [];
     this.orderId.set(undefined);
     this.attempts = 0;
   }

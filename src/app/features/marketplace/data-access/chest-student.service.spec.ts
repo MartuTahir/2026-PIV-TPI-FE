@@ -386,7 +386,8 @@ describe('ChestStudentService', () => {
         });
         http.expectNone('/api/market/orders/42');
 
-        vi.advanceTimersByTime(1000);
+        // The first early read, well before the 1 s interval.
+        vi.advanceTimersByTime(250);
         http.expectOne('/api/market/orders/42').flush({
           order_id: 42,
           course_id: 'COURSE_1',
