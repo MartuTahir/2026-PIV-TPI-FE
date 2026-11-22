@@ -27498,7 +27498,14 @@
         "none": "No quedan pendientes",
         "previous": "Pendiente anterior",
         "next": "Pendiente siguiente",
-        "leave": "Salir de los pendientes"
+        "leave": "Salir de los pendientes",
+        "refine": "La búsqueda coincide con demasiados alumnos. Escribí más del nombre para acotarla.",
+        "noMatch": "Ningún intento pendiente coincide con la búsqueda",
+        "sort": {
+          "label": "Orden de los pendientes",
+          "oldest": "Entregas más antiguas primero",
+          "newest": "Entregas más recientes primero"
+        }
       },
       "columns": {
         "challenge": "Desafío",
@@ -27519,6 +27526,9 @@
       "error": {
         "title": "No se pudieron cargar las entregas",
         "description": "Probá de nuevo en unos instantes."
+      },
+      "filters": {
+        "bar": "Filtros de entregas"
       }
     },
     "term": {

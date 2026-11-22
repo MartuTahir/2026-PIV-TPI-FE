@@ -27498,7 +27498,14 @@
         "none": "Não restam pendentes",
         "previous": "Pendente anterior",
         "next": "Próximo pendente",
-        "leave": "Sair dos pendentes"
+        "leave": "Sair dos pendentes",
+        "refine": "A busca corresponde a muitos alunos. Digite mais do nome para restringi-la.",
+        "noMatch": "Nenhuma tentativa pendente corresponde à busca",
+        "sort": {
+          "label": "Ordem das pendentes",
+          "oldest": "Entregas mais antigas primeiro",
+          "newest": "Entregas mais recentes primeiro"
+        }
       },
       "columns": {
         "challenge": "Desafio",
@@ -27519,6 +27526,9 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "filters": {
+        "bar": "Filtros de entregas"
       }
     },
     "term": {

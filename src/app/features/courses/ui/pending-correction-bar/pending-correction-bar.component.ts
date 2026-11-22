@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -8,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
@@ -40,9 +42,9 @@ import {
             size="sm"
             iconOnly
             type="button"
-            [attr.aria-disabled]="previous() ? null : 'true'"
+            [attr.aria-disabled]="canGoPrevious() ? null : 'true'"
             [attr.aria-label]="'courses.submissions.queue.previous' | t"
-            (click)="open(previous())"
+            (click)="goPrevious()"
           >
             <generic-icon class="previous-icon" name="chevron" [size]="16" label="" />
           </button>
@@ -61,9 +63,9 @@ import {
             size="sm"
             iconOnly
             type="button"
-            [attr.aria-disabled]="next() ? null : 'true'"
+            [attr.aria-disabled]="canGoNext() ? null : 'true'"
             [attr.aria-label]="'courses.submissions.queue.next' | t"
-            (click)="open(next())"
+            (click)="goNext()"
           >
             <generic-icon name="chevron" [size]="16" label="" />
           </button>
@@ -79,17 +81,19 @@ import {
 export class PendingCorrectionBarComponent {
   private readonly queue = inject(PendingCorrectionQueue);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The attempt the review screen shows. */
   readonly attemptId = input<string | null | undefined>();
 
   readonly visible = computed(() => this.queue.isMember(this.attemptId()));
-  readonly total = computed(() => this.queue.items().length);
+  /** Attempts of the whole queue, not only of the page the walk is on. */
+  readonly total = this.queue.total;
   private readonly index = computed(() =>
     this.queue.items().findIndex(item => item.attemptId === this.attemptId()),
   );
   readonly isPending = computed(() => this.index() >= 0);
-  readonly position = computed(() => this.index() + 1);
+  readonly position = computed(() => this.queue.offset() + this.index() + 1);
 
   /** Last place the attempt held in the list: where its neighbours are once it is corrected. */
   private readonly lastIndex = signal(0);
@@ -106,6 +110,10 @@ export class PendingCorrectionBarComponent {
     return (this.isPending() ? items[this.index() + 1] : items[this.lastIndex()]) ?? null;
   });
 
+  /** A neighbour in the page on screen, or in the page before it. */
+  readonly canGoPrevious = computed(() => !!this.previous() || this.queue.hasPreviousPage());
+  readonly canGoNext = computed(() => !!this.next() || this.queue.hasNextPage());
+
   constructor() {
     // Each attempt of the walk re-reads what is pending, so the ones corrected meanwhile drop out.
     effect(() => {
@@ -118,6 +126,38 @@ export class PendingCorrectionBarComponent {
       const index = this.index();
       if (index >= 0) this.lastIndex.set(index);
     });
+  }
+
+  /** Opens the attempt before this one, reading the previous page of the queue when it is the first. */
+  goPrevious(): void {
+    const neighbour = this.previous();
+    if (neighbour) {
+      this.open(neighbour);
+    } else if (this.queue.hasPreviousPage()) {
+      this.queue
+        .previous()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: item => this.open(item),
+          error: () => undefined, // error-toast-exempt: the bar stays where it was
+        });
+    }
+  }
+
+  /** Opens the attempt after this one, reading the next page of the queue when it is the last. */
+  goNext(): void {
+    const neighbour = this.next();
+    if (neighbour) {
+      this.open(neighbour);
+    } else if (this.queue.hasNextPage()) {
+      this.queue
+        .next()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: item => this.open(item),
+          error: () => undefined, // error-toast-exempt: the bar stays where it was
+        });
+    }
   }
 
   open(item: PendingCorrection | null): void {

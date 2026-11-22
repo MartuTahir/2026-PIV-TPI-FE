@@ -27408,7 +27408,14 @@
         "none": "No pending corrections left",
         "previous": "Previous pending attempt",
         "next": "Next pending attempt",
-        "leave": "Leave the pending list"
+        "leave": "Leave the pending list",
+        "refine": "The search matches too many students. Type more of the name to narrow it down.",
+        "noMatch": "No pending attempt matches the search",
+        "sort": {
+          "label": "Order of the pending attempts",
+          "oldest": "Oldest submissions first",
+          "newest": "Newest submissions first"
+        }
       },
       "columns": {
         "challenge": "Challenge",
@@ -27429,6 +27436,9 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "filters": {
+        "bar": "Submission filters"
       }
     },
     "reviewQueue": {

@@ -1,10 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -16,7 +20,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -26,45 +33,72 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  lastPageIndex,
+  persistedPageSize,
+} from '../../../../core/pagination';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
+import { debouncedSearch } from '../../../../core/utils/debounced-search';
 import { foldText } from '../../../../core/utils/fold-text';
-import { pollEvery } from '../../../../core/utils/poll-every';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { challengeSubmissions } from '../../data-access/cohort-grades.view';
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
-  PendingCorrection,
-  PendingCorrectionsResult,
+  MIN_STUDENT_SEARCH_LENGTH,
   PendingCorrectionsService,
+  PendingQueuePage,
+  PendingQueueQuery,
+  PendingQueueSort,
   PendingScope,
   pendingReviewCommands,
 } from '../../data-access/pending-corrections.service';
 
-/** Deliveries arrive while the page stays open: counts and the pending list are read again this often. */
-const SUBMISSIONS_REFRESH_MS = 30_000;
+/** What the search text means for the pending queue, once it is resolved against the course. */
+type PendingFilter =
+  | {
+      kind: 'ready';
+      challengeIds: string[];
+      studentIds: string[];
+      matchAny: boolean;
+    }
+  | { kind: 'refine' }
+  | { kind: 'none' };
+
+const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | undefined): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
  * a correction, the most pending first, and the way into the submission tracking of each one. The
- * counts come from the same gradebook the grades tab reads, so they always agree with it.
+ * counts come from the same gradebook the grades tab reads, so they always agree with it. The
+ * pending view lists the attempts that wait for a correction one server page at a time, and both
+ * views read again when the engine says the course's attempts changed.
  */
 @Component({
   selector: 'app-cohort-submissions-page',
   imports: [
+    AnnouncePaginationDirective,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    ListFilterBarComponent,
     PageComponent,
     TPipe,
   ],
@@ -97,18 +131,35 @@ const SUBMISSIONS_REFRESH_MS = 30_000;
             />
           }
           @default {
-            <!-- The kit search field in the table's own size and place, with the pending button beside it. -->
             <div class="table-area">
-              <div class="toolbar-row">
+              <app-list-filter-bar
+                [label]="'courses.submissions.filters.bar' | t"
+                [activeCount]="search().trim() ? 1 : 0"
+                [total]="barTotal()"
+                (cleared)="clearSearch()"
+              >
                 <generic-search-field
-                  class="search"
+                  search
                   size="sm"
                   [(value)]="search"
                   [placeholder]="searchLabel()"
                   [label]="searchLabel()"
                   [clearLabel]="'courses.submissions.clearSearch' | t"
+                  (keydown.enter)="applySearchNow()"
                 />
+                @if (showPending()) {
+                  <generic-select
+                    end
+                    class="sort"
+                    variant="listbox"
+                    [ariaLabel]="'courses.submissions.queue.sort.label' | t"
+                    [options]="sortOptions()"
+                    [value]="pendingSort()"
+                    (valueChange)="setPendingSort($event)"
+                  />
+                }
                 <generic-button
+                  end
                   variant="secondary"
                   size="sm"
                   [disabled]="!showPending() && pendingTotal() === 0"
@@ -120,37 +171,82 @@ const SUBMISSIONS_REFRESH_MS = 30_000;
                       : ('courses.submissions.queue.show' | t: { count: pendingTotal() })
                   }}
                 </generic-button>
-              </div>
+              </app-list-filter-bar>
               @if (showPending()) {
-                @if (pendingList.isLoading() && !pendingResult()) {
-                  <generic-skeleton variant="text" [lines]="skeletonLines" />
-                } @else if (pendingList.error() && !pendingResult()) {
-                  <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
-                  <app-error-state
+                @if (isPendingPageError()) {
+                  <generic-callout
+                    tone="danger"
                     [title]="'courses.submissions.queue.error.title' | t"
-                    [description]="'courses.submissions.queue.error.description' | t"
-                    [retryLabel]="'common.actions.retry' | t"
-                    (retry)="pendingList.reload()"
-                  />
-                } @else {
-                  <generic-table
-                    [caption]="'courses.submissions.queue.caption' | t"
-                    [searchable]="false"
-                    [columns]="pendingColumns()"
-                    [rows]="pendingRows()"
-                    rowKey="id"
-                    [(pageSize)]="tablePageSize"
-                    [pageSizeOptions]="pageSizeOptions"
-                    allowCustomPageSize
-                    [paginationLabels]="pendingPaginationLabels()"
-                    [rangeLabel]="pendingRangeLabel"
-                    [emptyMessage]="'courses.submissions.queue.empty' | t"
-                    [actions]="pendingActions()"
-                    [actionsHeader]="'courses.submissions.actions' | t"
-                    actionsMode="buttons"
-                    (actionClick)="startQueue($event.row)"
-                    (rowClick)="startQueue($event)"
-                  />
+                  >
+                    <p>{{ 'courses.submissions.queue.error.description' | t }}</p>
+                    <generic-button variant="secondary" size="sm" (click)="pendingList.reload()">
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                <div
+                  class="results"
+                  #results
+                  tabindex="-1"
+                  [attr.aria-busy]="isPendingRefreshing()"
+                >
+                  @switch (pendingState()) {
+                    @case ('refine') {
+                      <generic-callout tone="info">
+                        <p>{{ 'courses.submissions.queue.refine' | t }}</p>
+                      </generic-callout>
+                    }
+                    @case ('loading') {
+                      <generic-skeleton variant="text" [lines]="skeletonLines" />
+                    }
+                    @case ('error') {
+                      <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
+                      <app-error-state
+                        [title]="'courses.submissions.queue.error.title' | t"
+                        [description]="'courses.submissions.queue.error.description' | t"
+                        [retryLabel]="'common.actions.retry' | t"
+                        (retry)="pendingList.reload()"
+                      />
+                    }
+                    @default {
+                      <generic-table
+                        [caption]="'courses.submissions.queue.caption' | t"
+                        [searchable]="false"
+                        [columns]="pendingColumns()"
+                        [rows]="pendingRows()"
+                        rowKey="id"
+                        [pageSize]="pendingRows().length || 1"
+                        [emptyMessage]="pendingEmptyMessage()"
+                        [actions]="pendingActions()"
+                        [actionsHeader]="'courses.submissions.actions' | t"
+                        actionsMode="buttons"
+                        (actionClick)="startQueue($event.row)"
+                        (rowClick)="startQueue($event)"
+                      />
+                    }
+                  }
+                </div>
+                @if (pendingShownTotal() > pageSizeOptions[0]) {
+                  <div class="pagination">
+                    <generic-pagination
+                      appAnnouncePagination
+                      [page]="pendingPage()"
+                      [pageSize]="tablePageSize()"
+                      [pageSizeOptions]="pageSizeOptions"
+                      allowCustomPageSize
+                      [total]="pendingShownTotal()"
+                      [noun]="'courses.submissions.queue.noun' | t"
+                      [showingLabel]="'common.pagination.showing' | t"
+                      [ofLabel]="'common.pagination.of' | t"
+                      [pageSizeLabel]="'common.pagination.pageSize' | t"
+                      [navLabel]="'common.pagination.nav' | t"
+                      [previousLabel]="'common.pagination.previous' | t"
+                      [nextLabel]="'common.pagination.next' | t"
+                      [pageLabel]="'common.pagination.page' | t"
+                      (pageChange)="onPendingPageChange($event)"
+                      (pageSizeChange)="onPendingPageSizeChange($event)"
+                    />
+                  </div>
                 }
               } @else {
                 <generic-table
@@ -211,16 +307,15 @@ const SUBMISSIONS_REFRESH_MS = 30_000;
       flex-direction: column;
       gap: var(--space-3);
     }
-    .toolbar-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-3);
+    .results {
+      min-width: 0;
     }
-    /* Same width as the search bar of the kit table: it grows from 240px up to 360px. */
-    .search {
-      flex: 1 1 15rem;
-      max-width: 22.5rem;
+    .pagination {
+      display: block;
+      width: 100%;
+    }
+    .sort {
+      min-width: 12rem;
     }
   `,
 })
@@ -305,8 +400,14 @@ export class CohortSubmissionsPageComponent {
     return [{ id: 'tracking', label: this.i18n.t('courses.submissions.tracking') }];
   });
 
+  /**
+   * Search of the page: it narrows the challenges at once, and the pending queue on the server once
+   * the typing pauses (or Enter is pressed).
+   */
+  private readonly searchBox = debouncedSearch();
+
   /** Text of the search field: it narrows the challenges, or the pending attempts, whichever is shown. */
-  readonly search = signal('');
+  readonly search = this.searchBox.text;
 
   private readonly searchTerm = computed(() => foldText(this.search()));
 
@@ -337,73 +438,226 @@ export class CohortSubmissionsPageComponent {
   private readonly pendingService = inject(PendingCorrectionsService);
   private readonly queue = inject(PendingCorrectionQueue);
   private readonly regional = inject(RegionalFormatService);
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
   /** Whether the table lists the attempts waiting for a correction instead of the challenges. */
   readonly showPending = signal(false);
 
-  readonly pendingTotal = computed(() =>
-    (this.challenges() ?? []).reduce((sum, challenge) => sum + challenge.pendingCorrection, 0),
-  );
+  readonly pendingSort = signal<PendingQueueSort>('submitted_at_asc');
+
+  /** Zero-based page of the queue; a new search, sort, page size or list starts over at the first. */
+  readonly pendingPage = linkedSignal<unknown, number>({
+    source: () => ({
+      term: this.searchBox.applied(),
+      sort: this.pendingSort(),
+      size: this.tablePageSize(),
+      cohortId: this.cohortId(),
+      shown: this.showPending(),
+    }),
+    computation: () => 0,
+  });
+
+  /** How many attempts wait in the whole course: the pending button and the empty view read it. */
+  readonly pendingCount = rxResource({
+    params: () => ({ cohortId: this.cohortId() }),
+    stream: ({ params }) =>
+      params.cohortId ? this.pendingService.count(params.cohortId) : of(undefined),
+  });
+
+  /** The last count read keeps showing while a background read runs or fails. */
+  readonly pendingTotal = linkedSignal<number | undefined, number>({
+    source: () => (this.pendingCount.hasValue() ? this.pendingCount.value() : undefined),
+    computation: (next, previous) => next ?? previous?.value ?? 0,
+  });
+
+  /** The students a search of three or more characters matches; shorter texts never look for people. */
+  private readonly studentLookup = rxResource({
+    params: () => {
+      const cohortId = this.cohortId();
+      const term = this.searchBox.applied();
+      return this.showPending() && cohortId && term.length >= MIN_STUDENT_SEARCH_LENGTH
+        ? { cohortId, term }
+        : undefined;
+    },
+    stream: ({ params }) =>
+      params ? this.pendingService.searchStudents(params.cohortId, params.term) : of(undefined),
+  });
+
+  /** Names of the students of the course, already read with the gradebook or by the search. */
+  private readonly knownNames = computed<ReadonlyMap<string, string>>(() => {
+    const names = new Map<string, string>();
+    if (this.gradebook.hasValue()) {
+      for (const student of this.gradebook.value()?.students ?? []) {
+        names.set(student.userId, student.fullName);
+      }
+    }
+    if (this.studentLookup.hasValue()) {
+      for (const [id, name] of this.studentLookup.value()?.students ?? []) names.set(id, name);
+    }
+    return names;
+  });
 
   /**
-   * The course's challenges and students. Every challenge is in scope, not only those pending at
-   * the last count, so a delivery to another challenge joins the list on the next read.
+   * The course's challenges and the names known. Every challenge is in scope, not only those pending
+   * at the last count, so a delivery to another challenge joins the list on the next read.
    */
   private readonly pendingScope = computed<PendingScope | undefined>(() => {
     const cohortId = this.cohortId();
-    const snapshot = this.gradebook.hasValue() ? this.gradebook.value() : undefined;
-    if (!cohortId || !snapshot) return undefined;
+    const challenges = this.challenges();
+    if (!cohortId || !challenges) return undefined;
     return {
       cohortId,
-      challenges: (this.challenges() ?? []).map(challenge => ({
+      challenges: challenges.map(challenge => ({
         challengeId: challenge.challengeId,
         title: challenge.title,
         contentType: challenge.contentType,
       })),
-      students: new Map(snapshot.students.map(student => [student.userId, student.fullName])),
+      students: this.knownNames(),
     };
   });
 
-  readonly pendingList = rxResource({
-    params: () => ({ scope: this.showPending() ? this.pendingScope() : undefined }),
-    stream: ({ params }) => (params.scope ? this.pendingService.load(params.scope) : of(undefined)),
+  /**
+   * What the search text asks of the queue. Text that matches a challenge title narrows by those
+   * challenges; text of three or more characters also narrows by the students it matches (the server
+   * keeps the attempts that match either). More than a hundred students asks to refine the search
+   * and sends nothing.
+   */
+  private readonly pendingFilter = computed<PendingFilter>(() => {
+    const term = this.searchBox.applied();
+    if (!term) return { kind: 'ready', challengeIds: [], studentIds: [], matchAny: false };
+    const folded = foldText(term);
+    const challengeIds = (this.challenges() ?? [])
+      .filter(challenge => foldText(challenge.title).includes(folded))
+      .map(challenge => challenge.challengeId);
+    let studentIds: string[] = [];
+    if (term.length >= MIN_STUDENT_SEARCH_LENGTH) {
+      const found = this.studentLookup.hasValue() ? this.studentLookup.value() : undefined;
+      if (found?.tooBroad) return { kind: 'refine' };
+      studentIds = found ? [...found.students.keys()] : [];
+    }
+    if (!challengeIds.length && !studentIds.length) return { kind: 'none' };
+    return {
+      kind: 'ready',
+      challengeIds,
+      studentIds,
+      matchAny: challengeIds.length > 0 && studentIds.length > 0,
+    };
   });
 
-  /** The last list read keeps showing while a background read runs or fails. */
-  readonly pendingResult = linkedSignal<
-    PendingCorrectionsResult | undefined,
-    PendingCorrectionsResult | undefined
-  >({
-    source: () => (this.pendingList.hasValue() ? this.pendingList.value() : undefined),
-    computation: (next, previous) => next ?? (this.showPending() ? previous?.value : undefined),
+  /** The page of the queue to read; undefined while the view is hidden or nothing is to be asked. */
+  private readonly pendingQuery = computed<PendingQueueQuery | undefined>(
+    () => {
+      const cohortId = this.cohortId();
+      const filter = this.pendingFilter();
+      if (!this.showPending() || !cohortId || !this.pendingScope() || filter.kind !== 'ready') {
+        return undefined;
+      }
+      // A search that looks for students waits for them: asking earlier would read the wrong page.
+      if (this.studentLookup.isLoading()) return undefined;
+      return {
+        cohortId,
+        page: this.pendingPage(),
+        size: this.tablePageSize(),
+        sort: this.pendingSort(),
+        challengeIds: filter.challengeIds,
+        studentIds: filter.studentIds,
+        matchAny: filter.matchAny,
+      };
+    },
+    { equal: sameQuery },
+  );
+
+  readonly pendingList = rxResource({
+    params: () => ({ query: this.pendingQuery() }),
+    stream: ({ params }) => {
+      const scope = this.pendingScope();
+      return params.query && scope ? this.pendingService.page(params.query, scope) : of(undefined);
+    },
+  });
+
+  /** The last page read keeps showing while a background read runs or fails. */
+  readonly pendingResult = linkedSignal<PendingQueuePage | undefined, PendingQueuePage | undefined>(
+    {
+      source: () => (this.pendingList.hasValue() ? this.pendingList.value() : undefined),
+      computation: (next, previous) => next ?? (this.showPending() ? previous?.value : undefined),
+    },
+  );
+
+  /** The page on screen: none while the search asks nothing of the queue. */
+  private readonly pendingShown = computed(() =>
+    this.pendingFilter().kind === 'ready' ? this.pendingResult() : undefined,
+  );
+
+  /** Attempts of the queue under the search, for the paginator and the result count. */
+  readonly pendingShownTotal = computed(() => this.pendingShown()?.total ?? 0);
+
+  /** Result count of the filter bar; unknown (hidden) while the first page loads. */
+  readonly barTotal = computed<number | null>(() => {
+    if (!this.showPending()) return null;
+    const kind = this.pendingFilter().kind;
+    if (kind === 'refine') return null;
+    if (kind === 'none') return 0;
+    return this.pendingShown()?.total ?? null;
+  });
+
+  readonly pendingState = computed<'refine' | 'loading' | 'error' | 'ready'>(() => {
+    const kind = this.pendingFilter().kind;
+    if (kind === 'refine') return 'refine';
+    if (kind === 'none') return 'ready';
+    if (this.pendingShown()) return 'ready';
+    return this.pendingList.status() === 'error' ? 'error' : 'loading';
   });
 
   /**
-   * Students deliver while a professor keeps this page open: the counts and the pending list are read
-   * again in the background, keeping what is on screen, and at once when the tab is shown again.
+   * A read nobody asked for: the push of the engine, or a reconnection. It must not mark the results
+   * busy (a screen reader would announce it) nor flash an error over the page on screen.
    */
-  private readonly keepFresh = pollEvery(
-    () => {
-      if (this.showPending()) {
-        this.pendingList.reload();
-      } else {
-        this.gradebook.reload();
+  private readonly backgroundRead = signal(false);
+  private readonly silentFailure = signal(false);
+  private readonly shouldFocusResultsAfterLoad = signal(false);
+
+  private readonly endBackgroundRead = effect(() => {
+    const loading = this.pendingList.isLoading();
+    const failed = this.pendingList.status() === 'error';
+    untracked(() => {
+      if (loading) {
+        if (!this.backgroundRead()) this.silentFailure.set(false);
+        return;
       }
+      this.silentFailure.set(failed && this.backgroundRead());
+      this.backgroundRead.set(false);
+    });
+  });
+
+  readonly isPendingRefreshing = computed(
+    () => this.pendingList.isLoading() && !!this.pendingShown() && !this.backgroundRead(),
+  );
+
+  readonly isPendingPageError = computed(
+    () => this.pendingList.status() === 'error' && !!this.pendingShown() && !this.silentFailure(),
+  );
+
+  /**
+   * Starts the walk of the page and reads again when the engine reports a change in the course:
+   * the same page, with the same search and sort, since they live in signals.
+   */
+  private readonly watching = inject(ResourceInvalidationService).watch(
+    'course-attempts',
+    () => {
+      const courseId = this.cohortId();
+      return courseId ? { courseId } : null;
     },
-    {
-      intervalMs: SUBMISSIONS_REFRESH_MS,
-      isBusy: () => this.gradebook.isLoading() || this.pendingList.isLoading(),
-    },
+    () => this.reloadAfterChange(),
   );
 
   readonly pendingColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`courses.submissions.queue.columns.${key}`);
     return [
-      { key: 'student', header: header('student'), sortable: true },
-      { key: 'challenge', header: header('challenge'), sortable: true },
-      { key: 'type', header: header('type'), sortable: true, priority: 'secondary' },
-      { key: 'delivered', header: header('delivered'), sortable: true, align: 'right' },
+      { key: 'student', header: header('student') },
+      { key: 'challenge', header: header('challenge') },
+      { key: 'type', header: header('type'), priority: 'secondary' },
+      { key: 'delivered', header: header('delivered'), align: 'right' },
     ];
   });
 
@@ -412,24 +666,26 @@ export class CohortSubmissionsPageComponent {
     return [{ id: 'correct', label: this.i18n.t('courses.submissions.queue.correct') }];
   });
 
-  readonly pendingPaginationLabels = computed<GenericTablePaginationLabels>(() => ({
-    ...this.paginationLabels(),
-    noun: this.i18n.t('courses.submissions.queue.noun'),
-  }));
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'submitted_at_asc', label: this.i18n.t('courses.submissions.queue.sort.oldest') },
+      { value: 'submitted_at_desc', label: this.i18n.t('courses.submissions.queue.sort.newest') },
+    ];
+  });
 
-  readonly pendingRangeLabel = (range: { from: number; to: number; total: number }): string =>
-    this.i18n.t('courses.submissions.queue.range', range);
+  readonly pendingEmptyMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.searchBox.applied()
+        ? 'courses.submissions.queue.noMatch'
+        : 'courses.submissions.queue.empty',
+    );
+  });
 
   readonly pendingRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const term = this.searchTerm();
-    const items = (this.pendingResult()?.items ?? []).filter(
-      item =>
-        !term ||
-        foldText(item.studentName).includes(term) ||
-        foldText(item.challengeTitle).includes(term),
-    );
-    return items.map(item => {
+    return (this.pendingShown()?.items ?? []).map(item => {
       const date = item.submittedAt ? new Date(item.submittedAt) : null;
       return {
         id: item.attemptId,
@@ -441,21 +697,78 @@ export class CohortSubmissionsPageComponent {
     });
   });
 
+  constructor() {
+    // The page that was asked for may be gone by the time the answer arrives (attempts corrected
+    // meanwhile): an empty page of a queue that still has attempts moves to the last one.
+    effect(() => {
+      const result = this.pendingList.hasValue() ? this.pendingList.value() : undefined;
+      if (!result) return;
+      untracked(() => {
+        const page = this.pendingPage();
+        if (result.items.length === 0 && result.total > 0 && page > 0) {
+          this.pendingPage.set(lastPageIndex(result.total, this.tablePageSize()));
+          return;
+        }
+        if (this.shouldFocusResultsAfterLoad()) {
+          this.shouldFocusResultsAfterLoad.set(false);
+          this.results()?.nativeElement.focus();
+        }
+      });
+    });
+  }
+
   togglePending(): void {
-    this.search.set('');
+    this.searchBox.clear();
     this.showPending.update(on => !on);
   }
 
+  clearSearch(): void {
+    this.searchBox.clear();
+  }
+
+  /** Enter applies the search without waiting for the typing to pause. */
+  applySearchNow(): void {
+    this.searchBox.applyNow();
+  }
+
+  setPendingSort(value: string): void {
+    if (value === 'submitted_at_asc' || value === 'submitted_at_desc') {
+      this.pendingSort.set(value);
+    }
+  }
+
+  onPendingPageChange(page: number): void {
+    this.shouldFocusResultsAfterLoad.set(true);
+    this.pendingPage.set(page);
+  }
+
+  onPendingPageSizeChange(size: number): void {
+    this.shouldFocusResultsAfterLoad.set(true);
+    this.tablePageSize.set(size);
+  }
+
+  /** Reads the lists again keeping what is on screen: the engine reported a change in the course. */
+  private reloadAfterChange(): void {
+    this.pendingCount.reload();
+    if (this.showPending()) {
+      this.backgroundRead.set(true);
+      this.pendingList.reload();
+    } else {
+      this.gradebook.reload();
+    }
+  }
+
   /**
-   * Opens the attempt to correct and keeps the whole list as the queue, so the review screen can
-   * move to the previous and next pending ones.
+   * Opens the attempt to correct and keeps the page of the queue it belongs to as the walk, so the
+   * review screen can move to the previous and next pending ones, across pages.
    */
   startQueue(row: GenericTableRow): void {
     const scope = this.pendingScope();
-    const items: readonly PendingCorrection[] = this.pendingResult()?.items ?? [];
-    const chosen = items.find(item => item.attemptId === String(row['id']));
-    if (!scope || !chosen) return;
-    this.queue.start(scope, items);
+    const query = this.pendingQuery();
+    const page = this.pendingShown();
+    const chosen = page?.items.find(item => item.attemptId === String(row['id']));
+    if (!scope || !query || !page || !chosen) return;
+    this.queue.start(scope, query, page.items, page.total);
     void this.router.navigate(pendingReviewCommands(chosen), {
       queryParams: { cohortId: scope.cohortId },
       state: { studentName: chosen.studentName },

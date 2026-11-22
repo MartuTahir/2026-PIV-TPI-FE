@@ -3,17 +3,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { of } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   PendingCorrection,
-  PendingCorrectionsResult,
   PendingCorrectionsService,
+  PendingQueuePage,
+  PendingQueueQuery,
+  StudentSearchResult,
 } from '../../data-access/pending-corrections.service';
 import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
 
@@ -86,8 +89,18 @@ describe('CohortSubmissionsPageComponent', () => {
   const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
-  const pendingResult = signal<PendingCorrectionsResult>({ items: [] });
-  const load = vi.fn((_scope: unknown) => of(pendingResult()));
+  const pendingResult = signal<PendingQueuePage>({ items: [], total: 0 });
+  const page = vi.fn((_query: PendingQueueQuery, _scope: unknown) => of(pendingResult()));
+  const count = vi.fn((_cohortId: string) => of(1));
+  const students = signal<StudentSearchResult>({ students: new Map(), tooBroad: false });
+  const searchStudents = vi.fn((_cohortId: string, _term: string) => of(students()));
+  let watched: { scope: () => unknown; onChange: () => void } | undefined;
+  const watch = vi.fn(
+    (_resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
+      watched = { scope, onChange };
+      return () => undefined;
+    },
+  );
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -95,15 +108,21 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
-    load.mockClear();
-    pendingResult.set({ items: [pendingAttempt()] });
+    page.mockClear();
+    count.mockClear();
+    searchStudents.mockClear();
+    watch.mockClear();
+    watched = undefined;
+    students.set({ students: new Map(), tooBroad: false });
+    pendingResult.set({ items: [pendingAttempt()], total: 1 });
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
-        { provide: PendingCorrectionsService, useValue: { load } },
+        { provide: PendingCorrectionsService, useValue: { page, count, searchStudents } },
+        { provide: ResourceInvalidationService, useValue: { watch } },
         {
           provide: CohortGradesService,
           useValue: {
@@ -234,42 +253,81 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   describe('pending corrections', () => {
+    const settle = async (): Promise<void> => {
+      for (let round = 0; round < 3; round++) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+      }
+    };
     const open = async (): Promise<void> => {
       value.set(snapshot());
       status.set('resolved');
       fixture.detectChanges();
       fixture.componentInstance.togglePending();
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await settle();
     };
-    const button = (): HTMLButtonElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('.toolbar-row button');
+    const search = async (term: string): Promise<void> => {
+      fixture.componentInstance.search.set(term);
+      fixture.detectChanges();
+      fixture.componentInstance.applySearchNow();
+      await settle();
+    };
+    const lastQuery = (): PendingQueueQuery => page.mock.lastCall![0];
+    const button = (): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        candidate =>
+          /pendientes de corrección|todos los desafíos/.test(candidate.textContent ?? ''),
+      );
 
-    it('counts in the button the same pending corrections the table shows', () => {
+    it('pendingButtonCountComesFromTheServerTotal', async () => {
+      count.mockReturnValue(of(7));
       value.set(snapshot());
       status.set('resolved');
-      fixture.detectChanges();
+      await settle();
 
-      const inTable = fixture.componentInstance
-        .tableRows()
-        .reduce((sum, row) => sum + Number(row['pending']), 0);
-      expect(fixture.componentInstance.pendingTotal()).toBe(inTable);
-      expect(button()?.textContent).toContain('Ver pendientes de corrección (1)');
+      expect(count).toHaveBeenCalledWith('cohort-1');
+      expect(fixture.componentInstance.pendingTotal()).toBe(7);
+      expect(button()?.textContent).toContain('Ver pendientes de corrección (7)');
     });
 
-    it('disables the button when nothing is waiting for a correction', () => {
+    it('disables the button when nothing is waiting for a correction', async () => {
+      count.mockReturnValue(of(0));
       value.set({ ...snapshot(), matrix: null });
       status.set('resolved');
-      fixture.detectChanges();
+      await settle();
 
       expect(button()?.disabled).toBe(true);
     });
 
-    it('lists the pending attempts of every student across every challenge of the course', async () => {
+    it('pendingListShowsOnePageWithServerTotal', async () => {
+      pendingResult.set({ items: [pendingAttempt()], total: 45 });
       await open();
 
-      const scope = load.mock.calls[0][0] as {
+      expect(page).toHaveBeenCalledTimes(1);
+      expect(lastQuery()).toEqual({
+        cohortId: 'cohort-1',
+        page: 0,
+        size: 20,
+        sort: 'submitted_at_asc',
+        challengeIds: [],
+        studentIds: [],
+        matchAny: false,
+      });
+      const rows = fixture.componentInstance.pendingRows();
+      expect(rows.map(row => [row['id'], row['student'], row['challenge']])).toEqual([
+        ['att-1', 'Ana', 'Theory quiz'],
+      ]);
+      expect(fixture.componentInstance.pendingShownTotal()).toBe(45);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-pagination')).not.toBeNull();
+      expect(host.querySelector('[role="status"]')?.textContent).toContain('45');
+      expect(button()?.textContent).toContain('Ver todos los desafíos');
+    });
+
+    it('names the students the course already knows and passes the course challenges', async () => {
+      await open();
+
+      const scope = page.mock.lastCall![1] as {
         cohortId: string;
         challenges: { challengeId: string }[];
         students: Map<string, string>;
@@ -278,31 +336,150 @@ describe('CohortSubmissionsPageComponent', () => {
       // Every column, not only the pending ones: a new delivery joins the list on the next read.
       expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2', 'c1']);
       expect([...scope.students.values()]).toEqual(['Ana', 'Beto']);
-      const rows = fixture.componentInstance.pendingRows();
-      expect(rows.map(row => [row['id'], row['student'], row['challenge']])).toEqual([
-        ['att-1', 'Ana', 'Theory quiz'],
-      ]);
-      expect(button()?.textContent).toContain('Ver todos los desafíos');
     });
 
-    it('narrows the pending list by student or by challenge, ignoring accents and case', async () => {
-      pendingResult.set({
-        items: [
-          pendingAttempt(),
-          pendingAttempt({
-            attemptId: 'att-2',
-            studentId: 'b',
-            studentName: 'Beto',
-            challengeTitle: 'Árboles',
-          }),
-        ],
-      });
+    it('searchByChallengeTitleSendsChallengeIds', async () => {
       await open();
 
-      fixture.componentInstance.search.set('ANA');
-      expect(fixture.componentInstance.pendingRows().map(row => row['id'])).toEqual(['att-1']);
-      fixture.componentInstance.search.set('arboles');
-      expect(fixture.componentInstance.pendingRows().map(row => row['id'])).toEqual(['att-2']);
+      await search('LOOPS');
+
+      expect(lastQuery()).toMatchObject({ challengeIds: ['c1'], studentIds: [], matchAny: false });
+    });
+
+    it('searchByStudentSendsStudentIds', async () => {
+      students.set({ students: new Map([['b', 'Beto']]), tooBroad: false });
+      await open();
+
+      await search('bet');
+
+      expect(searchStudents).toHaveBeenCalledWith('cohort-1', 'bet');
+      expect(lastQuery()).toMatchObject({ challengeIds: [], studentIds: ['b'], matchAny: false });
+    });
+
+    it('does not look for students with fewer than three characters', async () => {
+      await open();
+
+      await search('lo');
+
+      expect(searchStudents).not.toHaveBeenCalled();
+      expect(lastQuery()).toMatchObject({ challengeIds: ['c1'], studentIds: [] });
+    });
+
+    it('searchMatchingBothUsesMatchAny', async () => {
+      students.set({ students: new Map([['b', 'Beto Theory']]), tooBroad: false });
+      await open();
+
+      await search('theory');
+
+      expect(lastQuery()).toMatchObject({
+        challengeIds: ['c2'],
+        studentIds: ['b'],
+        matchAny: true,
+      });
+    });
+
+    it('tooBroadStudentSearchAsksToRefine', async () => {
+      students.set({ students: new Map(), tooBroad: true });
+      await open();
+      page.mockClear();
+
+      await search('mar');
+
+      expect(page).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.pendingState()).toBe('refine');
+      expect(text()).toContain('coincide con demasiados alumnos');
+    });
+
+    it('says nothing matches when the text is neither a challenge nor a student', async () => {
+      await open();
+      page.mockClear();
+
+      await search('zzzz');
+
+      expect(page).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.pendingRows()).toEqual([]);
+      expect(text()).toContain('Ningún intento pendiente coincide con la búsqueda');
+    });
+
+    it('sortSelectSendsSubmittedAtDesc', async () => {
+      await open();
+
+      fixture.componentInstance.setPendingSort('submitted_at_desc');
+      await settle();
+
+      expect(lastQuery()).toMatchObject({ sort: 'submitted_at_desc', page: 0 });
+    });
+
+    it('goes back to the first page when the search, the sort or the size changes', async () => {
+      pendingResult.set({ items: [pendingAttempt()], total: 200 });
+      await open();
+      fixture.componentInstance.onPendingPageChange(3);
+      await settle();
+      expect(lastQuery().page).toBe(3);
+
+      fixture.componentInstance.setPendingSort('submitted_at_desc');
+      await settle();
+      expect(lastQuery().page).toBe(0);
+
+      fixture.componentInstance.onPendingPageChange(2);
+      await settle();
+      fixture.componentInstance.onPendingPageSizeChange(50);
+      await settle();
+      expect(lastQuery()).toMatchObject({ page: 0, size: 50 });
+    });
+
+    it('moves to the last page when the page asked for is empty and the queue is not', async () => {
+      pendingResult.set({ items: [pendingAttempt()], total: 45 });
+      await open();
+      fixture.componentInstance.onPendingPageChange(4);
+      pendingResult.set({ items: [], total: 45 });
+      await settle();
+
+      expect(lastQuery().page).toBe(2);
+    });
+
+    it('reloadsTheSamePageOnInvalidation', async () => {
+      pendingResult.set({ items: [pendingAttempt()], total: 200 });
+      await open();
+      await search('loops');
+      fixture.componentInstance.onPendingPageChange(2);
+      await settle();
+      page.mockClear();
+      count.mockClear();
+
+      expect(watch).toHaveBeenCalledWith(
+        'course-attempts',
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(watched?.scope()).toEqual({ courseId: 'cohort-1' });
+      watched?.onChange();
+      await settle();
+
+      expect(page).toHaveBeenCalledTimes(1);
+      expect(lastQuery()).toMatchObject({ page: 2, challengeIds: ['c1'] });
+      expect(count).toHaveBeenCalledTimes(1);
+      // The page on screen stays while it is read again: no skeleton in its place.
+      expect(fixture.componentInstance.pendingRows().length).toBe(1);
+    });
+
+    it('reloads the challenge counts on invalidation while the challenges are shown', () => {
+      value.set(snapshot());
+      status.set('resolved');
+      fixture.detectChanges();
+
+      watched?.onChange();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('noPollingTimerIsRegistered', async () => {
+      const interval = vi.spyOn(globalThis, 'setInterval');
+      await open();
+      await search('loops');
+
+      expect(interval).not.toHaveBeenCalled();
+      interval.mockRestore();
     });
 
     it('narrows the challenges by title and clears the search when the view changes', () => {
@@ -318,28 +495,29 @@ describe('CohortSubmissionsPageComponent', () => {
 
     it('keeps one search in the pending list too', async () => {
       await open();
-      fixture.detectChanges();
 
       expect(fixture.componentInstance.showPending()).toBe(true);
       const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('generic-search-field').length).toBe(1);
       expect(host.querySelector('generic-table input')).toBeNull();
     });
 
     it('goes back to the challenges table', async () => {
       await open();
       fixture.componentInstance.togglePending();
-      fixture.detectChanges();
+      await settle();
 
       expect(fixture.componentInstance.showPending()).toBe(false);
       expect(text()).toContain('Loops TP');
     });
 
-    it('starts the queue with the whole list and opens the review of the chosen attempt', async () => {
+    it('starts the queue with the page on screen and opens the review of the chosen attempt', async () => {
       pendingResult.set({
         items: [
           pendingAttempt(),
           pendingAttempt({ attemptId: 'att-2', challengeId: 'c1', contentType: 'PRACTICAL' }),
         ],
+        total: 30,
       });
       await open();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -348,6 +526,8 @@ describe('CohortSubmissionsPageComponent', () => {
       fixture.componentInstance.startQueue({ id: 'att-2' });
 
       expect(queue.items().map(item => item.attemptId)).toEqual(['att-1', 'att-2']);
+      expect(queue.total()).toBe(30);
+      expect(queue.hasNextPage()).toBe(true);
       expect(queue.isMember('att-1')).toBe(true);
       expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2', 'review'], {
         queryParams: { cohortId: 'cohort-1' },
