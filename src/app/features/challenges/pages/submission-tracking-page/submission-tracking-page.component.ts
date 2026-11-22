@@ -334,7 +334,19 @@ export class SubmissionTrackingPageComponent {
       (!this.lastPage() && this.pageResource.status() === 'error'),
   );
 
-  readonly rows = computed<TrackingRow[]>(() => this.lastPage()?.rows ?? []);
+  /**
+   * Whether a row belongs to the tracking. Every student does here; a challenge that only some
+   * students may start leaves the others out of the page on screen (server totals stay global).
+   * @param _row the row of one student
+   * @returns true to show it
+   */
+  protected isTracked(_row: TrackingRow): boolean {
+    return true;
+  }
+
+  readonly rows = computed<TrackingRow[]>(() =>
+    (this.lastPage()?.rows ?? []).filter(row => this.isTracked(row)),
+  );
   readonly totalRows = computed<number>(() => this.lastPage()?.total ?? 0);
   readonly isTooBroadSearch = computed<boolean>(() => this.lastPage()?.tooBroad === true);
   readonly activeFilterCount = computed(

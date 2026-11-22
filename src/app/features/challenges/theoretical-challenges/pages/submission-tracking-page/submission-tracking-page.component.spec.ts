@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericTooltip } from '@2026-p4-fe/ui';
 
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ResourceInvalidationService } from '../../../../../core/realtime/resource-invalidation.service';
 import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
@@ -318,6 +319,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     countReload.mockReset();
     namesOf.mockClear();
 
+    storedAudience.set(undefined);
+    audienceError.set(undefined);
     headerValue.set(defaultHeader);
     headerLoading.set(false);
     headerStatus.set('resolved');
@@ -657,10 +660,16 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(namesOf).not.toHaveBeenCalled();
   });
 
-  it('no cuenta como sin empezar a quien la audiencia deja afuera, pero sí a quien ya tiene un intento (QA H-07)', () => {
-    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
-    const admitted = { ...data.enrollments[0], id: 'e3', studentId: 's3', studentNumber: '003' };
-    response.set({ ...data, enrollments: [...data.enrollments, outside, admitted] });
+  const rowsOf = (...ids: string[]): TrackingPage =>
+    defaultPage({
+      rows: [
+        studentRow({ studentId: 's1', id: 's1', attempt: attempt({ status: 'SUBMITTED' }) }),
+        ...ids.map(id => studentRow({ studentId: id, id, attempt: null, attemptCount: 0 })),
+      ],
+    });
+
+  it('deja afuera de la pagina a quien la audiencia no admite, pero no a quien ya tiene un intento (QA H-07)', () => {
+    pageValue.set(rowsOf('s2', 's3'));
     storedAudience.set({
       mode: 'RESTRICTED',
       groups: [{ id: 'g-1', name: 'Grupo C' }],
@@ -669,17 +678,14 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       updatedAt: null,
       admittedStudentIds: ['s3'],
     });
-    const fixture = render();
-    const page = fixture.componentInstance;
+    const page = render().componentInstance;
 
-    expect(page.rows().map(row => row.studentId)).toEqual(expect.arrayContaining(['s1', 's3']));
-    expect(page.rows().map(row => row.studentId)).not.toContain('s2');
+    expect(page.rows().map(row => row.studentId)).toEqual(['s1', 's3']);
     storedAudience.set(undefined);
   });
 
-  it('cuenta a todos mientras no se sabe quién está en la audiencia', () => {
-    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
-    response.set({ ...data, enrollments: [...data.enrollments, outside] });
+  it('muestra a todos mientras no se sabe quien esta en la audiencia', () => {
+    pageValue.set(rowsOf('s2'));
     storedAudience.set({
       mode: 'RESTRICTED',
       groups: [{ id: 'g-1', name: 'Grupo C' }],
@@ -701,56 +707,24 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     const GROUP = 'c4a0c0de-0000-4000-8000-00000000000a';
     const TEACHER = 'c4a0c0de-0000-4000-8000-000000000021';
 
-    /**
-     * The exact body the back answers for a restricted audience (ChallengeAudienceIntegrationTest,
-     * `theBodyTheFrontReadsCarriesTheAdmittedIds`, minus `updated_at`), with the key conversion the
-     * HTTP client applies on the way in.
-     * @param json the body as the back writes it
-     * @returns the audience as the page reads it
-     */
     const fromBack = (json: string): ChallengeAudience =>
       transformKeys(JSON.parse(json), snakeToCamel) as ChallengeAudience;
 
     const withRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":"Grupo A"}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}","${IN_GROUP}"]}`;
     const withoutRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":null}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}"]}`;
 
-    /** s1 has an attempt; the three others have none, and only two of them are admitted. */
-    const seed = (): void => {
-      const student = (id: string, number: string): (typeof data.enrollments)[number] => ({
-        ...data.enrollments[0],
-        id: `e-${number}`,
-        studentId: id,
-        studentNumber: number,
-      });
-      response.set({
-        ...data,
-        enrollments: [
-          ...data.enrollments,
-          student(LOOSE, '012'),
-          student(IN_GROUP, '011'),
-          student(OUTSIDE, '013'),
-        ],
-      });
-    };
-
-    it('con roster: los admitidos sin intentos aparecen como sin empezar y el que no entra no aparece', () => {
-      seed();
+    it('con roster: los admitidos sin intentos aparecen y el que no entra no aparece', () => {
+      pageValue.set(rowsOf(LOOSE, IN_GROUP, OUTSIDE));
       storedAudience.set(fromBack(withRoster));
-      const fixture = render();
-      const page = fixture.componentInstance;
+      const page = render().componentInstance;
 
       const ids = page.rows().map(row => row.studentId);
       expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE, IN_GROUP]));
       expect(ids).not.toContain(OUTSIDE);
-      expect(page.summary()).toMatchObject({ total: 3, solving: 1, notStarted: 2 });
-      const stats = (fixture.nativeElement as HTMLElement).querySelectorAll('.stats generic-stat');
-      expect(stats[0].textContent).toContain('3');
-      expect(stats[4].textContent).toContain('Sin empezar');
-      expect(stats[4].textContent).toContain('2');
     });
 
     it('sin roster: entran solo los alumnos sueltos, y el de un grupo sin intentos queda afuera', () => {
-      seed();
+      pageValue.set(rowsOf(LOOSE, IN_GROUP, OUTSIDE));
       storedAudience.set(fromBack(withoutRoster));
       const page = render().componentInstance;
 
@@ -758,7 +732,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE]));
       expect(ids).not.toContain(IN_GROUP);
       expect(ids).not.toContain(OUTSIDE);
-      expect(page.summary()).toMatchObject({ total: 2, notStarted: 1 });
     });
   });
 
@@ -1135,8 +1108,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     });
 
     it('si no se pudo leer la audiencia, la página se ve igual con todos y el panel avisa el error', () => {
-      const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
-      response.set({ ...data, enrollments: [...data.enrollments, outside] });
+      pageValue.set(rowsOf('s2'));
       audienceError.set(new Error('audience read failed'));
       const fixture = render();
       const page = fixture.componentInstance;
