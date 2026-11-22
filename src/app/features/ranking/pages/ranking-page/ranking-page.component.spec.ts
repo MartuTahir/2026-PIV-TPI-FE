@@ -2306,7 +2306,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       const { fixture, getRanking } = createWithFilter({ groups: GROUPS });
       const page = internals(fixture.componentInstance);
       const searches = (): unknown[] =>
-        getRanking.mock.calls.map((call: [string, string | null, { q?: string }?]) => call[2]?.q);
+        getRanking.mock.calls.map(call => (call as [string, string | null, { q?: string }?])[2]?.q);
       getRanking.mockClear();
 
       for (const typed of ['g', 'ga', 'gar']) {
