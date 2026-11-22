@@ -486,7 +486,8 @@ app-challenge-node-create-page {
    * whole window. Its score bar stays at the window's foot, right over the wizard bar.
    */
   .cn-quiz .quiz-list-frame {
-    flex: none;
+    /* It grows but never shrinks: the score and «Cómo se responde» close the card at its foot. */
+    flex: 1 0 auto;
     overflow-y: visible;
   }
 

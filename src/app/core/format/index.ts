@@ -5,6 +5,7 @@ export {
   datePartOf,
   dayKeyOf,
   formatAmount,
+  formatCompactAmount,
   formatInstant,
   formatPlatformNumber,
   numberSeparators,
@@ -35,4 +36,10 @@ export { formatInstantDay, formatIsoDay } from './day-format';
 export { PLATFORM_TIME_ZONE } from './platform-time-zone';
 export { RegionalFormatService } from './regional-format.service';
 export { DEFAULT_COMPARE_LOCALE, compareText, textCollator } from './text-compare';
-export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';
+export {
+  AppCompactNumberPipe,
+  AppDatePipe,
+  AppDateTimePipe,
+  AppNumberPipe,
+  AppTimePipe,
+} from './regional-format.pipes';

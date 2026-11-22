@@ -409,21 +409,21 @@ describe('AttendanceManualTableComponent', () => {
       );
     }
 
-    it('renders a present box and one box per tag for each student, and none for absent', () => {
+    it('renders present, absent and tag boxes for each student', () => {
       render({ entryMode: 'CHECKS' });
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-      expect(checkboxes().length).toBe(students.length * 2);
+      expect(checkboxes().length).toBe(students.length * 3);
       expect(text).toContain('Presente');
       expect(text).toContain('Llegó tarde');
-      expect(text).not.toContain('Ausente');
+      expect(text).toContain('Ausente');
       expect(zone().getAttribute('tabindex')).toBeNull();
     });
 
     it('is the default way to mark', () => {
       render();
 
-      expect(checkboxes().length).toBe(students.length * 2);
+      expect(checkboxes().length).toBe(students.length * 3);
     });
 
     it('does not react to letters', () => {
@@ -454,7 +454,7 @@ describe('AttendanceManualTableComponent', () => {
     it('adds a tag to the mark without touching present', () => {
       render({ entryMode: 'CHECKS', marks: { s1: mark({ present: true }) } });
 
-      checkboxes()[1].click();
+      checkboxes()[2].click();
 
       expect(changes).toEqual([
         { studentId: 's1', mark: mark({ present: true, tagIds: ['late'] }) },

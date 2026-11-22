@@ -19,6 +19,7 @@ const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   authoring: 'authoring',
   open_answer_grader: 'openAnswerGrader',
   practical_grader: 'practicalGrader',
+  calibration_copilot: 'calibrationCopilot',
   assistant: 'assistant',
   platform: 'platform',
   unattributed: 'unattributed',

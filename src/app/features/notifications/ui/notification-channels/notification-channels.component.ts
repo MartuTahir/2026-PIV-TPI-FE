@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -17,12 +18,14 @@ import {
   GenericConfirmModal,
   GenericIcon,
   GenericPageLoading,
+  GenericSlider,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ALL_NOTIFICATION_CATEGORIES,
@@ -38,6 +41,9 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
 import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 type Channel = 'telegram';
+
+/** Pause after the last slider move before the sample plays, so a drag does not chime per step. */
+export const VOLUME_PREVIEW_DELAY_MS = 300;
 
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
@@ -57,6 +63,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericConfirmModal,
     GenericIcon,
     GenericPageLoading,
+    GenericSlider,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,
@@ -76,6 +83,15 @@ export class NotificationChannelsComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  private readonly soundEngine = inject(NotificationSoundEngineService);
+  private volumePreviewTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Master volume of every notification and chat sound, kept on this device. */
+  readonly volume = this.soundEngine.volume;
+  readonly volumeText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('notifications.preferences.sound.volumeValue', { value: this.volume() });
+  });
 
   /** Personal channels and their categories, as the backend has them. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
@@ -128,6 +144,7 @@ export class NotificationChannelsComponent {
   readonly webPreferencesFailed = signal(false);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.cancelVolumePreview());
     this.loadWebPreferences();
     effect(() => {
       const data = this.preferences();
@@ -181,6 +198,26 @@ export class NotificationChannelsComponent {
         this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
       },
     });
+  }
+
+  /**
+   * Applies the volume at once and saves it on this device; the sample plays once the slider
+   * rests, so the person hears the level picked without a chime per step.
+   */
+  setVolume(volume: number): void {
+    this.soundEngine.setVolume(volume);
+    this.cancelVolumePreview();
+    this.volumePreviewTimer = setTimeout(() => {
+      this.volumePreviewTimer = null;
+      this.soundEngine.previewVolume();
+    }, VOLUME_PREVIEW_DELAY_MS);
+  }
+
+  private cancelVolumePreview(): void {
+    if (this.volumePreviewTimer !== null) {
+      clearTimeout(this.volumePreviewTimer);
+      this.volumePreviewTimer = null;
+    }
   }
 
   isSelected(channel: Channel, category: NotificationCategory): boolean {

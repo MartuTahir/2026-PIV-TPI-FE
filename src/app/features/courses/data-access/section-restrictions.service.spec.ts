@@ -42,13 +42,24 @@ describe('SectionRestrictionsService', () => {
     service = TestBed.inject(SectionRestrictionsService);
   });
 
-  it('builds the section list query from the cohort id signal', () => {
-    service.listSections(() => 'cohort-1');
-    const requestFactory = http.resource.mock.calls[0][0];
-    const request = requestFactory() as unknown as QuietRequest;
+  it('reads every page of the sections of the cohort, quietly', async () => {
+    http.get.mockImplementation((endpoint: string) =>
+      of({
+        content: [{ id: endpoint.includes('page=0') ? 'first' : 'second' }],
+        totalPages: 2,
+      }),
+    );
 
-    expect(request.url).toBe('/course/course-cohorts/cohort-1/sections?page=0&size=50');
-    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    const sections = TestBed.runInInjectionContext(() => service.listSections(() => 'cohort-1'));
+    await vi.waitFor(() => expect(sections.hasValue()).toBe(true));
+
+    const calls = http.get.mock.calls as unknown as [string, QuietRequest][];
+    expect(calls.map(([endpoint]) => endpoint)).toEqual([
+      '/course/course-cohorts/cohort-1/sections?page=0&size=50',
+      '/course/course-cohorts/cohort-1/sections?page=1&size=50',
+    ]);
+    expect(calls[0][1].context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(sections.value()?.content.map(section => section.id)).toEqual(['first', 'second']);
   });
 
   it('builds the restriction query from the section id signal', () => {

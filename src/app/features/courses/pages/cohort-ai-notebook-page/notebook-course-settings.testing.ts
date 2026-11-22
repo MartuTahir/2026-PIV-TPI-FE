@@ -3,6 +3,7 @@ import type { NotebookCourseSettings } from '../../data-access/notebook-course-s
 const INSTITUTION = {
   maxFileMb: 20,
   maxFiles: 10,
+  maxLinksAndNotes: 10,
   interactionLimit: 200,
   interactionPeriod: 'WEEKLY' as const,
   resetDay: 1,
@@ -19,6 +20,7 @@ export function settingsFixture(
   return {
     maxFileMb: null,
     maxFiles: null,
+    maxLinksAndNotes: null,
     interactionLimit: null,
     interactionPeriod: null,
     resetDay: null,
@@ -31,6 +33,7 @@ export function settingsFixture(
     ceilings: {
       maxFileMb: 24,
       maxFiles: 50,
+      maxLinksAndNotes: 30,
       interactionLimit: 1000,
       interactionLimits: { DAILY: 200, WEEKLY: 1000, MONTHLY: 3000 },
     },

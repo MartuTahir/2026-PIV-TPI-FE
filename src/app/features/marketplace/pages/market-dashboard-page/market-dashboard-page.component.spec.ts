@@ -21,6 +21,7 @@ import { GoalPageResponse } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MarketDashboardPageComponent } from './market-dashboard-page.component';
 
@@ -104,10 +105,17 @@ describe('MarketDashboardPageComponent', () => {
     error: () => unknown,
     isLoading: () => boolean,
     reload: () => void,
-  ): { value: () => T; error: () => unknown; isLoading: () => boolean; reload: () => void } => ({
+  ): {
+    value: () => T;
+    error: () => unknown;
+    isLoading: () => boolean;
+    hasValue: () => boolean;
+    reload: () => void;
+  } => ({
     value,
     error,
     isLoading,
+    hasValue: () => !error() && value() !== undefined,
     reload,
   });
 
@@ -555,6 +563,92 @@ describe('MarketDashboardPageComponent', () => {
       const [goalCard] = Array.from(element().querySelectorAll('.mini-grid generic-card'));
       expect(goalCard.querySelector('h3')?.textContent?.trim()).toBe('Meta por completarse');
       expect(goalCard.querySelector('generic-progress')).toBeNull();
+    });
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<MarketDashboardPageComponent> {
+      const page = TestBed.createComponent(MarketDashboardPageComponent);
+      page.componentRef.setInput('courseId', 'c-1');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads auctions, goals, chests and storefront on every tick, and skips while any read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      reloadAuctions.mockClear();
+      reloadGoals.mockClear();
+      reloadChests.mockClear();
+      reloadStorefront.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(1);
+      expect(reloadGoals).toHaveBeenCalledTimes(1);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+      expect(reloadStorefront).toHaveBeenCalledTimes(1);
+
+      // Busy while any is loading (e.g. auctionsLoading)
+      auctionsLoading.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(1);
+      expect(reloadGoals).toHaveBeenCalledTimes(1);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+      expect(reloadStorefront).toHaveBeenCalledTimes(1);
+
+      auctionsLoading.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(2);
+      expect(reloadGoals).toHaveBeenCalledTimes(2);
+      expect(reloadChests).toHaveBeenCalledTimes(2);
+      expect(reloadStorefront).toHaveBeenCalledTimes(2);
+    });
+
+    const loadingAnnouncements = (): number =>
+      Array.from(element().querySelectorAll('.tpi-sr-only[role="status"]')).filter(
+        node => node.textContent?.trim() === 'Cargando…',
+      ).length;
+    const setAllLoading = (value: boolean): void => {
+      for (const flag of [auctionsLoading, goalsLoading, chestsLoading, storefrontLoading]) {
+        flag.set(value);
+      }
+    };
+
+    it('keeps the slides and announces nothing while a background read runs', () => {
+      auctionsValue.set([AUCTION]);
+      storefrontValue.set(OFFER_PAGE);
+      goalsValue.set(GOAL);
+      chestsValue.set(CHESTS);
+      fixture.detectChanges();
+      expect(count()).toBe('1 / 4');
+
+      setAllLoading(true);
+      fixture.detectChanges();
+
+      expect(count()).toBe('1 / 4');
+      expect(text('.hero h2')).toBe('Escudo raro');
+      expect(loadingAnnouncements()).toBe(0);
+    });
+
+    it('keeps the empty state, without a skeleton or teaser slides, while a background read runs', () => {
+      auctionsValue.set([]);
+      storefrontValue.set({ content: [] });
+      goalsValue.set({ content: [] } as unknown as GoalPageResponse);
+      chestsValue.set([]);
+      fixture.detectChanges();
+      expect(element().querySelector('.hero-carousel generic-empty-state')).not.toBeNull();
+
+      setAllLoading(true);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.hero')).toBeNull();
+      expect(element().querySelector('.hero-carousel generic-skeleton')).toBeNull();
+      expect(element().querySelector('.hero-carousel generic-empty-state')).not.toBeNull();
+      expect(loadingAnnouncements()).toBe(0);
     });
   });
 });

@@ -88,4 +88,28 @@ describe('PrerequisiteFinderComponent', () => {
     expect(finder.visibleCount()).toBe(4);
     expect(host.querySelector('app-prerequisite-picker')).not.toBeNull();
   });
+
+  it('keeps a section the teacher opened through a search that matches nothing', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const foldOf = (name: string): HTMLElement =>
+      Array.from(host.querySelectorAll<HTMLElement>('[data-prerequisite-fold]')).find(fold =>
+        fold.closest('.row')?.textContent?.includes(name),
+      )!;
+    foldOf('Angular').click();
+    fixture.detectChanges();
+    expect(foldOf('Angular').getAttribute('aria-expanded')).toBe('true');
+
+    finder.search.set('nada que ver');
+    fixture.detectChanges();
+    const tree = host.querySelector<HTMLElement>('.tree')!;
+    expect(tree.hidden).toBe(true);
+    expect(host.textContent).toContain('coincide con la búsqueda');
+
+    finder.clearFilters();
+    fixture.detectChanges();
+
+    expect(tree.hidden).toBe(false);
+    expect(foldOf('Angular').getAttribute('aria-expanded')).toBe('true');
+    expect(foldOf('Docker').getAttribute('aria-expanded')).toBe('false');
+  });
 });

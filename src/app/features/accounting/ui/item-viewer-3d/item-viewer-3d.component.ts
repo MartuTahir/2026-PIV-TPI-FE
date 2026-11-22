@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 
+import type { ItemArt } from '../../data-access/item-art';
 import { ItemStage } from './item-stage';
 import type { StageColors, StageTheme, StashDirection } from './item-stage';
 
@@ -23,6 +24,7 @@ export type ItemModelBuilder = (theme: StageTheme) => THREE.Object3D;
 /** One item going into the model or out of it; a new object each time, so each one plays. */
 export interface StashMove {
   readonly direction: StashDirection;
+  readonly art?: ItemArt | null;
 }
 
 /** Theme tokens the platform rings take their colors from, from the outer ring in. */
@@ -111,7 +113,7 @@ export class ItemViewer3dComponent {
       const move = this.stashMove();
       const text = this.plateText();
       untracked(() => {
-        if (move && move !== lastMove) this.stage?.stash(move.direction);
+        if (move && move !== lastMove) this.stage?.stash(move.direction, move.art);
         lastMove = move;
         this.stage?.setPlateText(text);
       });

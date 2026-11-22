@@ -1,22 +1,26 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 
 import { errorCode } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { catalogErrorMessage } from '../../../../../shared/student-keys/ui/student-keys-panel/student-keys-catalog-error';
 import type {
   StudentKeysAcceptance,
   StudentKeysModelMove,
+  StudentKeysModelDraft,
   StudentKeysModelToggle,
   StudentKeysPanelView,
+  StudentKeysProviderDraft,
   StudentKeysProbeChange,
   StudentKeysProviderToggle,
 } from '../../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
 import {
   StudentKeysAdminModel,
+  StudentKeysByokProvidersResponse,
   StudentKeysProviderEntry,
   StudentKeysSettings,
 } from './student-keys-admin.models';
@@ -41,6 +45,7 @@ export class StudentKeysAdminFacade {
   private readonly settings = signal<StudentKeysSettings | null>(null);
   private readonly providers = signal<readonly StudentKeysProviderEntry[]>([]);
   private readonly models = signal<readonly StudentKeysAdminModel[]>([]);
+  private readonly byok = signal<StudentKeysByokProvidersResponse>({ known: [], providers: [] });
   private readonly selected = signal<string | null>(null);
 
   readonly busy = signal(false);
@@ -63,6 +68,21 @@ export class StudentKeysAdminFacade {
       busy: this.busy(),
       error: this.error(),
       addError: this.addError(),
+      catalog: {
+        canAdd: true,
+        known: this.byok().known,
+        providers: this.byok().providers.map(provider => ({
+          id: provider.id,
+          provider: provider.provider,
+          label: provider.label,
+          baseUrl: provider.baseUrl,
+          knownId: provider.knownId,
+          models: provider.models,
+          scope: 'ORGANIZATION' as const,
+          removable: true,
+        })),
+      },
+      teachersCanAdd: settings.teachersCanAdd,
     };
   });
 
@@ -73,14 +93,16 @@ export class StudentKeysAdminFacade {
       settings: this.service.settings(),
       providers: this.service.providers(),
       models: this.service.models(),
+      byok: this.service.byokProviders(),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ settings, providers, models }) => {
+        next: ({ settings, providers, models, byok }) => {
           this.loading.set(false);
           this.settings.set(settings);
           this.providers.set(providers);
           this.models.set(models);
+          this.byok.set(byok);
           this.selectInitialProvider(providers);
         },
         error: (error: unknown) => {
@@ -205,6 +227,59 @@ export class StudentKeysAdminFacade {
       });
   }
 
+  providerAdded(draft: StudentKeysProviderDraft): void {
+    this.addToCatalog(
+      () => this.service.addByokProvider(draft),
+      'studentKeys.toast.providerAdded',
+      'provider',
+    );
+  }
+
+  modelAdded(draft: StudentKeysModelDraft): void {
+    this.addToCatalog(
+      () => this.service.addProviderModel(draft),
+      'studentKeys.toast.modelAdded',
+      'model',
+    );
+  }
+
+  providerRemoved(id: string): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    this.busy.set(true);
+    this.service
+      .removeByokProvider(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reloadAfterCatalog('studentKeys.toast.providerRemoved', undefined),
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.fail(error, true);
+        },
+      });
+  }
+
+  teachersCanAddChanged(value: boolean): void {
+    const enabled = this.settings()?.enabled;
+    if (this.busy() || enabled === undefined) return;
+    this.error.set(null);
+    this.busy.set(true);
+    this.service
+      .saveSettings(enabled, value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => {
+          this.settings.set(settings);
+          this.busy.set(false);
+          this.toast.success(this.i18n.t('studentKeys.toast.saved'));
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.fail(error, true);
+        },
+      });
+  }
+
   catalogRemove(deploymentId: string): void {
     if (this.busy()) return;
     const modelId = this.models().find(model => model.deploymentId === deploymentId)?.modelId;
@@ -218,6 +293,27 @@ export class StudentKeysAdminFacade {
         error: (error: unknown) => {
           this.busy.set(false);
           this.fail(error, true);
+        },
+      });
+  }
+
+  private addToCatalog(
+    request: () => Observable<unknown>,
+    toastKey: string,
+    kind: 'provider' | 'model',
+  ): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    this.addError.set(null);
+    this.busy.set(true);
+    request()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reloadAfterCatalog(toastKey, undefined),
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.addError.set(catalogErrorMessage(error, this.i18n, kind) ?? this.messageOf(error));
+          this.reloadSettingsWhenLocked(error);
         },
       });
   }
@@ -270,12 +366,18 @@ export class StudentKeysAdminFacade {
   }
 
   private reloadAfterCatalog(toastKey: string, model: string | undefined): void {
-    forkJoin({ models: this.service.models(), providers: this.service.providers() })
+    forkJoin({
+      models: this.service.models(),
+      providers: this.service.providers(),
+      byok: this.service.byokProviders(),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ models, providers }) => {
+        next: ({ models, providers, byok }) => {
           this.models.set(models);
           this.providers.set(providers);
+          this.byok.set(byok);
+          this.selectInitialProvider(providers);
           this.busy.set(false);
           this.addError.set(null);
           this.toast.success(this.i18n.t(toastKey, { model: model ?? '' }));

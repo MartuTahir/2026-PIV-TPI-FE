@@ -787,7 +787,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2465,7 +2464,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2490,7 +2488,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3191,7 +3188,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
@@ -3227,7 +3223,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3364,7 +3359,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3538,6 +3532,28 @@ describe('ComposeQuizPageComponent', () => {
     beforeEach(() => courseCategories.set([sql, theory, java]));
     afterEach(() => courseCategories.set([]));
 
+    it('offers the subcategories of the category picked in the panel and keeps the parent shown', async () => {
+      await start();
+
+      page.setStagedCategory('9');
+      expect(page.stagedSubcategoryOptions()).toEqual([]);
+
+      page.setStagedCategory('7');
+      expect(page.stagedSubcategoryOptions().map(option => option.label)).toEqual([
+        'Sin subcategoría',
+        'Teoría',
+      ]);
+
+      page.setStagedSubcategory('8');
+      expect(page.bankCategoryIds()).toEqual([8]);
+      expect(page.stagedCategory()).toBe('7');
+      expect(page.stagedSubcategory()).toBe('8');
+
+      page.setStagedSubcategory('');
+      expect(page.bankCategoryIds()).toEqual([7]);
+      expect(page.stagedSubcategory()).toBe('');
+    });
+
     it("asks the bank for the course with the category: the categories are the course's", async () => {
       await start();
 
@@ -3655,7 +3671,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
   });
@@ -3678,7 +3693,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3702,31 +3716,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(field?.querySelector('generic-badge')).toBeNull();
     });
 
-    it('shows the correction by default and composes with it off when the switch is turned off', async () => {
+    it('has no correction switch: the challenge settings decide when the correction shows', async () => {
       await start();
       page.addItem(firstQuestion);
       fixture.detectChanges();
-      expect(page.showCorrection()).toBe(true);
 
-      const toggle = element.querySelector<HTMLInputElement>(
-        'app-quiz-score-footer .show-correction-field input[role="switch"]',
-      );
-      expect(toggle?.checked).toBe(true);
-      toggle?.click();
-      fixture.detectChanges();
-      page.save();
-
-      expect(compose).toHaveBeenCalledWith(
-        challengeId,
-        [{ itemVersionId: 10, order: 1, points: 100 }],
-        'CLASSIC',
-        'FREE',
-        'WALKWAY',
-        false,
-        courseCohortId,
-        undefined,
-        false,
-      );
+      expect(element.querySelector('app-quiz-score-footer .show-correction-field')).toBeNull();
     });
   });
 
@@ -3774,7 +3769,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         [{ rule: 1, drawCount: 2 }],
-        true,
       );
     });
 
@@ -3805,7 +3799,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['50,00', '50,00', '50,00']);
     });
 
-    it('does not let an open question into the draw and offers to take it out', async () => {
+    it('lets an open question into the draw, with the same rule and points as the rest', async () => {
       await start();
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
@@ -3813,17 +3807,25 @@ describe('ComposeQuizPageComponent', () => {
       page.onRandomDrawChange(true);
       fixture.detectChanges();
 
-      expect(page.drawExcluded()).toEqual([2]);
-      expect(page.canSave()).toBe(false);
-      expect(page.contentProblem()?.text).toContain('abiertas');
-      expect(page.contentProblem()?.position).toBe(2);
-      expect(element.textContent).toContain('Quitala para poder sortear');
-
-      page.removeOpenQuestions();
-
-      expect(page.selected()).toHaveLength(1);
-      expect(page.drawExcluded()).toEqual([]);
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(page.contentProblem()).toBeNull();
       expect(page.canSave()).toBe(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          expect.objectContaining({ itemVersionId: 10, order: 1, points: 50, drawRule: 1 }),
+          expect.objectContaining({ order: 2, points: 50, drawRule: 1 }),
+        ],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        courseCohortId,
+        [{ rule: 1, drawCount: 2 }],
+        true,
+      );
     });
 
     it('accepts an open question while the draw is off', async () => {
@@ -3831,7 +3833,6 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
 
-      expect(page.drawExcluded()).toEqual([]);
       expect(page.canSave()).toBe(true);
     });
 
@@ -3896,7 +3897,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -4081,8 +4081,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['6,00', '4,00']);
       expect(page.navigation()).toBe('FORWARD_ONLY');
       expect(page.randomOrder()).toBe(true);
-      // A saved quiz without the field (a backend older than the switch) keeps the correction on.
-      expect(page.showCorrection()).toBe(true);
       expect(element.textContent).toContain('Editar cuestionario');
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
@@ -4115,21 +4113,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(options).toEqual(expect.arrayContaining(['0,50', '3,33', '6,00']));
       expect(options).not.toContain('6,50');
       expect(options.at(-1)).toBe('6,00');
-    });
-
-    it('restores the correction switch of the saved quiz, on when it does not say', async () => {
-      loadForEdit.mockReturnValue(
-        of({
-          challengeId,
-          openAttempts: 0,
-          submittedAttempts: 0,
-          content: { ...savedQuiz, showCorrection: false },
-        }),
-      );
-
-      await startEditing();
-
-      expect(page.showCorrection()).toBe(false);
     });
 
     it('opens a quiz that already has attempts and says they keep their version', async () => {
@@ -4204,7 +4187,6 @@ describe('ComposeQuizPageComponent', () => {
           navigation: 'FORWARD_ONLY',
           levelKind: 'TOWER',
           shuffleQuestions: true,
-          showCorrection: true,
           gradeScale: 10,
           quizMode: 'WIZARD',
           courseCohortId,

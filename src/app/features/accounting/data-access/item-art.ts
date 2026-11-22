@@ -20,6 +20,8 @@ const ITEM_TYPE_KINDS: Readonly<Record<string, ItemKind>> = {
   BOOST_COINS: 'coins-boost',
   STREAK_FREEZE: 'fire',
   LOOT_CHEST: 'chest',
+  // Never an Accounting item: only the detail of a Mercado purchase of AI credits draws it.
+  AI_CREDITS: 'ai-token',
 };
 
 /** Sprite of an item whose type this screen does not know yet. */

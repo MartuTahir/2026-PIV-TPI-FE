@@ -116,19 +116,19 @@ function primaries(items: readonly TimelineItem[]): Map<string, TimelineItem> {
  * - The file change an accepted edit wrote (same path, within {@link EDIT_FILE_CHANGE_WINDOW_MS} of the
  *   resolution) goes into the same row.
  * - The reads one after the other within a turn become one row.
- * - The rows of a turn hang from its request; a turn not in `expandedTurns` shows only that row, with
- *   what the turn did.
+ * - A turn is one row: its request, with what the turn did. Its conversation opens in the detail of that
+ *   row, so the other events of the turn are not listed under it.
+ * - A request without a turn (the web tutor) and the answers that follow it, up to the next request, are
+ *   one row too.
  *
  * `reveal` (a flag's evidence) is never folded and its turn is shown open, so a jump to it always finds a
  * row.
  * @param items the loaded events, in chronological order
- * @param expandedTurns the turns the professor opened
  * @param reveal an event that must keep its own visible row, or null
  * @returns the rows, in chronological order
  */
 export function groupTimeline(
   items: readonly TimelineItem[],
-  expandedTurns: ReadonlySet<string>,
   reveal: string | null = null,
 ): TimelineEntry[] {
   const byCall = primaries(items);
@@ -151,6 +151,15 @@ export function groupTimeline(
     const change = writtenChange(items, resolved, foldedInto);
     const primary = byCall.get(call);
     if (change && primary) fold(primary, change);
+  }
+  // A request without a turn keeps the answers that follow it until another request starts.
+  let openRequest: TimelineItem | null = null;
+  for (const item of items) {
+    if (item.type === 'AI_REQUEST') {
+      openRequest = item.preview?.turnId ? null : item;
+    } else if (item.type === 'AI_RESPONSE' && !item.preview?.turnId && openRequest) {
+      fold(openRequest, item);
+    }
   }
 
   const entries: MutableEntry[] = [];
@@ -175,7 +184,7 @@ export function groupTimeline(
     entries.push(entry);
     if (turnId) lastByTurn.set(turnId, entry);
   }
-  return withTurns(entries, items, expandedTurns, foldedInto, reveal);
+  return withTurns(entries, items, foldedInto, reveal);
 }
 
 /** The file change an accepted edit wrote: same path, closest to its resolution, not taken yet. */
@@ -201,7 +210,6 @@ function writtenChange(
 function withTurns(
   entries: readonly MutableEntry[],
   items: readonly TimelineItem[],
-  expandedTurns: ReadonlySet<string>,
   foldedInto: ReadonlyMap<string, string>,
   reveal: string | null,
 ): TimelineEntry[] {
@@ -223,7 +231,7 @@ function withTurns(
       rows.push({ ...base, turn: null, depth: 0 });
       continue;
     }
-    const expanded = expandedTurns.has(entry.turnId) || revealedTurn === entry.turnId;
+    const expanded = revealedTurn === entry.turnId;
     if (header === entry) {
       const members = byTurn.get(entry.turnId) ?? [];
       rows.push({ ...base, turn: summary(entry.turnId, expanded, members), depth: 0 });

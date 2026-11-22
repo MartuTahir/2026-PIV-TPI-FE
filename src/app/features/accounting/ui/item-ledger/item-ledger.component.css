@@ -3,26 +3,27 @@
 }
 
 .list {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Same row as the latest movements of the wallet (accounting-page .recent-row). */
+/* A row of the panel: the sprite of the item in a control container, what happened and the change. */
 .row {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  display: flex;
   align-items: center;
-  padding: var(--space-2) 0;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: var(--border-width) solid var(--tpi-border);
 }
 
-.row + .row {
-  border-top: var(--border-width) solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+.row:last-child {
+  border-block-end: 0;
 }
 
 .ico {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 2.25rem;
@@ -30,46 +31,75 @@
   background: color-mix(in srgb, var(--cf) 16%, transparent);
   border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
   border-radius: var(--radius-control);
-
-  --cf: var(--accent-primary-fill);
 }
 
-/* Gold for a purchase, as the coins it cost; every other movement in the primary colour. */
-.ico.purchase {
+.ico.coins {
   --cf: var(--accent-gold-fill);
 }
 
+.ico.lives {
+  --cf: var(--accent-danger-fill);
+}
+
+/* The XP is Roadmap's, and its row reads with the same accent as the XP card. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
+}
+
+.ico.items {
+  --cf: var(--accent-primary-fill);
+}
+
 .main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .name,
 .meta {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: normal;
+  overflow-wrap: anywhere;
 }
 
 .name {
-  color: var(--text-primary);
+  color: var(--tpi-text);
   font-size: var(--fs-ui);
   font-weight: 600;
 }
 
 .meta {
-  color: var(--text-muted);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
+  font-weight: 500;
 }
 
+/* One line per resource the transaction moved, right-aligned like the full list. */
 .amount {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
   white-space: nowrap;
 }
 
-.see-more {
+.amount .part {
   display: flex;
-  width: fit-content;
-  margin: var(--space-2) 0 0 auto;
+  justify-content: flex-end;
+}
+
+.unchanged {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
 }
 
 .state {
@@ -78,48 +108,6 @@
 
 .empty {
   margin: var(--space-3) 0 0;
-  color: var(--text-muted);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-/* Beside the equipment the card is as tall as the suitcase, whatever it lists. It shows the
-   latest ten movements in ten slots of the same height, so it neither scrolls nor grows, and a
-   row sits in the same place with one movement or with ten. */
-@media (width >= 1200px) {
-  :host,
-  .ledger {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
-     ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  .ledger ::ng-deep generic-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
-  .ledger ::ng-deep .tpi-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .list {
-    display: grid;
-    flex: 1 1 0;
-    grid-template-rows: repeat(10, minmax(0, 1fr));
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .row {
-    min-height: 0;
-    padding: 0;
-  }
 }

@@ -1,12 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import {
   GenericBadge,
@@ -193,6 +186,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-evidence-event-detail',
   imports: [
+    NgTemplateOutlet,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -258,90 +252,106 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           <generic-spinner size="sm" [label]="'evidencePanel.detail.states.loading' | t" />
         }
         @case ('ready') {
-          @if (detail(); as d) {
-            @switch (d.kind) {
-              @case ('file-change') {
-                <dl class="detail__fields">
-                  @if (d.path) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('path') }}</dt>
-                      <dd class="detail__mono">{{ d.path }}</dd>
-                    </div>
-                  }
-                  @if (d.op) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('op') }}</dt>
-                      <dd>{{ valueLabel('op', d.op) }}</dd>
-                    </div>
-                  }
-                  @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('linesAdded') }}</dt>
-                      <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.diff; as diff) {
-                  <generic-code-block [code]="diff" language="diff" [filename]="d.path ?? ''" />
-                }
-              }
-              @case ('file-snapshot') {
-                <dl class="detail__fields">
-                  @if (d.path) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('path') }}</dt>
-                      <dd class="detail__mono">{{ d.path }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.content; as content) {
-                  <generic-code-block [code]="content" [filename]="d.path ?? ''" />
-                }
-              }
-              @case ('terminal-command') {
-                @if (d.launchedBy; as launcher) {
-                  <p class="detail__launcher">
-                    <generic-badge
-                      [tone]="launcher === 'AGENT' ? 'gold' : 'neutral'"
-                      size="sm"
-                      data-testid="command-launcher"
-                    >
-                      {{ launcherBadge(launcher) }}
-                    </generic-badge>
-                  </p>
-                }
-                <dl class="detail__fields">
-                  @if (d.cwd) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('cwd') }}</dt>
-                      <dd class="detail__mono">{{ d.cwd }}</dd>
-                    </div>
-                  }
-                  @if (d.startedAt) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('startedAt') }}</dt>
-                      <dd>{{ timestamp(d.startedAt) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.command; as command) {
-                  @if (attemptId(); as attempt) {
-                    <app-evidence-command-output
-                      [attemptId]="attempt"
-                      [commandEventId]="item().eventId"
-                      [command]="command"
-                      [candidateIds]="outputCandidates()"
-                    />
-                  } @else {
-                    <generic-code-block [code]="terminalText(command)" />
+          @if (attemptId() && turnId()) {
+            <app-evidence-ai-turn
+              [attemptId]="attemptId() ?? ''"
+              [turnId]="turnId() ?? ''"
+              (eventSelected)="outputRequested.emit($event)"
+            />
+            <generic-disclosure
+              density="compact"
+              [title]="'evidencePanel.detail.turnRequest.title' | t"
+              [summary]="'evidencePanel.detail.turnRequest.summary' | t"
+            >
+              <ng-container [ngTemplateOutlet]="readyContent" />
+            </generic-disclosure>
+          } @else {
+            <ng-container [ngTemplateOutlet]="readyContent" />
+          }
+          <ng-template #readyContent>
+            @if (detail(); as d) {
+              @switch (d.kind) {
+                @case ('file-change') {
+                  <dl class="detail__fields">
+                    @if (d.path) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('path') }}</dt>
+                        <dd class="detail__mono">{{ d.path }}</dd>
+                      </div>
+                    }
+                    @if (d.op) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('op') }}</dt>
+                        <dd>{{ valueLabel('op', d.op) }}</dd>
+                      </div>
+                    }
+                    @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('linesAdded') }}</dt>
+                        <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.diff; as diff) {
+                    <generic-code-block [code]="diff" language="diff" [filename]="d.path ?? ''" />
                   }
                 }
-              }
-              @case ('terminal-output') {
-                @if (d.commandEventId; as commandId) {
-                  @if (hasItem(commandId)) {
+                @case ('file-snapshot') {
+                  <dl class="detail__fields">
+                    @if (d.path) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('path') }}</dt>
+                        <dd class="detail__mono">{{ d.path }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.content; as content) {
+                    <generic-code-block [code]="content" [filename]="d.path ?? ''" />
+                  }
+                }
+                @case ('terminal-command') {
+                  @if (d.launchedBy; as launcher) {
+                    <p class="detail__launcher">
+                      <generic-badge
+                        [tone]="launcher === 'AGENT' ? 'gold' : 'neutral'"
+                        size="sm"
+                        data-testid="command-launcher"
+                      >
+                        {{ launcherBadge(launcher) }}
+                      </generic-badge>
+                    </p>
+                  }
+                  <dl class="detail__fields">
+                    @if (d.cwd) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('cwd') }}</dt>
+                        <dd class="detail__mono">{{ d.cwd }}</dd>
+                      </div>
+                    }
+                    @if (d.startedAt) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('startedAt') }}</dt>
+                        <dd>{{ timestamp(d.startedAt) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.command; as command) {
+                    @if (attemptId(); as attempt) {
+                      <app-evidence-command-output
+                        [attemptId]="attempt"
+                        [commandEventId]="item().eventId"
+                        [command]="command"
+                        [candidateIds]="outputCandidates()"
+                      />
+                    } @else {
+                      <generic-code-block [code]="terminalText(command)" />
+                    }
+                  }
+                }
+                @case ('terminal-output') {
+                  @if (d.commandEventId; as commandId) {
                     <generic-button
-                      variant="link"
+                      variant="secondary"
                       size="sm"
                       data-testid="view-command"
                       (click)="eventSelected.emit(commandId)"
@@ -349,599 +359,599 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       {{ 'evidencePanel.detail.families.terminalOutput.viewCommand' | t }}
                     </generic-button>
                   }
-                }
-                @if (d.chunk; as chunk) {
-                  <generic-code-block [code]="terminalText(chunk)" />
-                }
-                @if (d.truncated) {
-                  <p class="detail__note" role="note">
-                    {{ 'evidencePanel.detail.families.terminalOutput.truncatedNote' | t }}
-                  </p>
-                }
-              }
-              @case ('run-started') {
-                <dl class="detail__fields">
-                  @if (d.runKind) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('kind') }}</dt>
-                      <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
-                    </div>
+                  @if (d.chunk; as chunk) {
+                    <generic-code-block [code]="terminalText(chunk)" />
                   }
-                  @if (d.launchedBy) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('launchedBy') }}</dt>
-                      <dd>{{ launcherLabel(d.launchedBy) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.command; as command) {
-                  <generic-code-block [code]="terminalText(command)" />
-                }
-              }
-              @case ('run-finished') {
-                <dl class="detail__fields">
-                  @if (d.runKind) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('kind') }}</dt>
-                      <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
-                    </div>
-                  }
-                  @if (d.exitCode !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('exitCode') }}</dt>
-                      <dd>{{ d.exitCode }}</dd>
-                    </div>
-                  }
-                  @if (d.durationMs !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('durationMs') }}</dt>
-                      <dd>{{ durationLabel(d.durationMs) }}</dd>
-                    </div>
-                  }
-                  @if (d.terminatedBy) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('terminatedBy') }}</dt>
-                      <dd>{{ valueLabel('terminatedBy', d.terminatedBy) }}</dd>
-                    </div>
-                  }
-                  @if (d.testSummary; as summary) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('testSummary') }}</dt>
-                      <dd class="detail__counts">
-                        @if (summary.passed !== undefined) {
-                          <span>
-                            {{ 'evidencePanel.detail.families.run.testsPassed' | t }}:
-                            {{ summary.passed }}
-                          </span>
-                        }
-                        @if (summary.failed !== undefined) {
-                          <span>
-                            {{ 'evidencePanel.detail.families.run.testsFailed' | t }}:
-                            {{ summary.failed }}
-                          </span>
-                        }
-                        @if (summary.skipped !== undefined) {
-                          <span>
-                            {{ 'evidencePanel.detail.families.run.testsSkipped' | t }}:
-                            {{ summary.skipped }}
-                          </span>
-                        }
-                      </dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.command; as command) {
-                  <generic-code-block [code]="terminalText(command)" />
-                }
-              }
-              @case ('ai-request') {
-                @if (d.continuation) {
-                  <p class="detail__note" role="note">
-                    {{ 'evidencePanel.detail.families.ai.continuationNote' | t }}
-                  </p>
-                } @else if (d.message; as message) {
-                  <generic-chat
-                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
-                    [status]="'evidencePanel.detail.families.ai.question' | t"
-                    [messages]="[{ text: message, from: 'me' }]"
-                  />
-                }
-                <dl class="detail__fields">
-                  @if (d.aiPolicy) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('aiPolicy') }}</dt>
-                      <dd>{{ policyLabel(d.aiPolicy) }}</dd>
-                    </div>
-                  }
-                  @if (d.attemptMode) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('attemptMode') }}</dt>
-                      <dd>{{ attemptModeLabel(d.attemptMode) }}</dd>
-                    </div>
-                  }
-                  @if (d.hintStep !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('hintStep') }}</dt>
-                      <dd>{{ d.hintStep }}</dd>
-                    </div>
-                  }
-                  @if (d.intentLabel) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('intentLabel') }}</dt>
-                      <dd>{{ d.intentLabel }}</dd>
-                    </div>
-                  }
-                  @if (d.client) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('client') }}</dt>
-                      <dd>{{ d.client }}</dd>
-                    </div>
-                  }
-                  @if (d.initiator) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('initiator') }}</dt>
-                      <dd>{{ d.initiator }}</dd>
-                    </div>
-                  }
-                  @if (d.contextFiles?.length) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('contextFiles') }}</dt>
-                      <dd class="detail__mono">{{ d.contextFiles?.join(', ') }}</dd>
-                    </div>
-                  }
-                </dl>
-              }
-              @case ('ai-tool-call') {
-                <dl class="detail__fields">
-                  @if (d.toolName) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('toolName') }}</dt>
-                      <dd class="detail__mono">{{ d.toolName }}</dd>
-                    </div>
-                  }
-                  @if (d.path) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('path') }}</dt>
-                      <dd class="detail__mono">{{ d.path }}</dd>
-                    </div>
-                  }
-                  @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('linesAdded') }}</dt>
-                      <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.patch; as patch) {
-                  <generic-code-block [code]="patch" language="diff" [filename]="d.path ?? ''" />
-                  @if (d.patchTruncated) {
+                  @if (d.truncated) {
                     <p class="detail__note" role="note">
-                      {{ 'evidencePanel.detail.families.ai.toolCall.truncatedNote' | t }}
+                      {{ 'evidencePanel.detail.families.terminalOutput.truncatedNote' | t }}
                     </p>
                   }
                 }
-                @if (d.command; as command) {
-                  <generic-code-block [code]="terminalText(command)" />
+                @case ('run-started') {
+                  <dl class="detail__fields">
+                    @if (d.runKind) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('kind') }}</dt>
+                        <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
+                      </div>
+                    }
+                    @if (d.launchedBy) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('launchedBy') }}</dt>
+                        <dd>{{ launcherLabel(d.launchedBy) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.command; as command) {
+                    <generic-code-block [code]="terminalText(command)" />
+                  }
                 }
-              }
-              @case ('ai-response') {
-                @if (d.message; as message) {
-                  <generic-chat
-                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
-                    [status]="'evidencePanel.detail.families.ai.answer' | t"
-                    [messages]="[{ text: message, from: 'them' }]"
-                  />
+                @case ('run-finished') {
+                  <dl class="detail__fields">
+                    @if (d.runKind) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('kind') }}</dt>
+                        <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
+                      </div>
+                    }
+                    @if (d.exitCode !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('exitCode') }}</dt>
+                        <dd>{{ d.exitCode }}</dd>
+                      </div>
+                    }
+                    @if (d.durationMs !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('durationMs') }}</dt>
+                        <dd>{{ durationLabel(d.durationMs) }}</dd>
+                      </div>
+                    }
+                    @if (d.terminatedBy) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('terminatedBy') }}</dt>
+                        <dd>{{ valueLabel('terminatedBy', d.terminatedBy) }}</dd>
+                      </div>
+                    }
+                    @if (d.testSummary; as summary) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('testSummary') }}</dt>
+                        <dd class="detail__counts">
+                          @if (summary.passed !== undefined) {
+                            <span>
+                              {{ 'evidencePanel.detail.families.run.testsPassed' | t }}:
+                              {{ summary.passed }}
+                            </span>
+                          }
+                          @if (summary.failed !== undefined) {
+                            <span>
+                              {{ 'evidencePanel.detail.families.run.testsFailed' | t }}:
+                              {{ summary.failed }}
+                            </span>
+                          }
+                          @if (summary.skipped !== undefined) {
+                            <span>
+                              {{ 'evidencePanel.detail.families.run.testsSkipped' | t }}:
+                              {{ summary.skipped }}
+                            </span>
+                          }
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.command; as command) {
+                    <generic-code-block [code]="terminalText(command)" />
+                  }
                 }
-                <dl class="detail__fields">
-                  @if (d.aiState) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('state') }}</dt>
-                      <dd>{{ valueLabel('aiState', d.aiState) }}</dd>
-                    </div>
+                @case ('ai-request') {
+                  @if (d.continuation) {
+                    <p class="detail__note" role="note">
+                      {{ 'evidencePanel.detail.families.ai.continuationNote' | t }}
+                    </p>
+                  } @else if (d.message; as message) {
+                    <generic-chat
+                      [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                      [status]="'evidencePanel.detail.families.ai.question' | t"
+                      [messages]="[{ text: message, from: 'me' }]"
+                    />
                   }
-                  @if (d.latencyMs !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('latencyMs') }}</dt>
-                      <dd>{{ durationLabel(d.latencyMs) }}</dd>
-                    </div>
+                  <dl class="detail__fields">
+                    @if (d.aiPolicy) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('aiPolicy') }}</dt>
+                        <dd>{{ policyLabel(d.aiPolicy) }}</dd>
+                      </div>
+                    }
+                    @if (d.attemptMode) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('attemptMode') }}</dt>
+                        <dd>{{ attemptModeLabel(d.attemptMode) }}</dd>
+                      </div>
+                    }
+                    @if (d.hintStep !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('hintStep') }}</dt>
+                        <dd>{{ d.hintStep }}</dd>
+                      </div>
+                    }
+                    @if (d.intentLabel) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('intentLabel') }}</dt>
+                        <dd>{{ d.intentLabel }}</dd>
+                      </div>
+                    }
+                    @if (d.client) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('client') }}</dt>
+                        <dd>{{ d.client }}</dd>
+                      </div>
+                    }
+                    @if (d.initiator) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('initiator') }}</dt>
+                        <dd>{{ d.initiator }}</dd>
+                      </div>
+                    }
+                    @if (d.contextFiles?.length) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('contextFiles') }}</dt>
+                        <dd class="detail__mono">{{ d.contextFiles?.join(', ') }}</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+                @case ('ai-tool-call') {
+                  <dl class="detail__fields">
+                    @if (d.toolName) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('toolName') }}</dt>
+                        <dd class="detail__mono">{{ d.toolName }}</dd>
+                      </div>
+                    }
+                    @if (d.path) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('path') }}</dt>
+                        <dd class="detail__mono">{{ d.path }}</dd>
+                      </div>
+                    }
+                    @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('linesAdded') }}</dt>
+                        <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.patch; as patch) {
+                    <generic-code-block [code]="patch" language="diff" [filename]="d.path ?? ''" />
+                    @if (d.patchTruncated) {
+                      <p class="detail__note" role="note">
+                        {{ 'evidencePanel.detail.families.ai.toolCall.truncatedNote' | t }}
+                      </p>
+                    }
                   }
-                  @if (d.provider) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('provider') }}</dt>
-                      <dd>{{ d.provider }}</dd>
-                    </div>
+                  @if (d.command; as command) {
+                    <generic-code-block [code]="terminalText(command)" />
                   }
-                  @if (d.model) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('model') }}</dt>
-                      <dd>{{ d.model }}</dd>
-                    </div>
+                }
+                @case ('ai-response') {
+                  @if (d.message; as message) {
+                    <generic-chat
+                      [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                      [status]="'evidencePanel.detail.families.ai.answer' | t"
+                      [messages]="[{ text: message, from: 'them' }]"
+                    />
                   }
-                  @if (credentialLabel(d.credentialScope); as credential) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('credentialScope') }}</dt>
-                      <dd>{{ credential }}</dd>
-                    </div>
+                  <dl class="detail__fields">
+                    @if (d.aiState) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('state') }}</dt>
+                        <dd>{{ valueLabel('aiState', d.aiState) }}</dd>
+                      </div>
+                    }
+                    @if (d.latencyMs !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('latencyMs') }}</dt>
+                        <dd>{{ durationLabel(d.latencyMs) }}</dd>
+                      </div>
+                    }
+                    @if (d.provider) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('provider') }}</dt>
+                        <dd>{{ d.provider }}</dd>
+                      </div>
+                    }
+                    @if (d.model) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('model') }}</dt>
+                        <dd>{{ d.model }}</dd>
+                      </div>
+                    }
+                    @if (credentialLabel(d.credentialScope); as credential) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('credentialScope') }}</dt>
+                        <dd>{{ credential }}</dd>
+                      </div>
+                    }
+                    @if (d.tokens !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('tokens') }}</dt>
+                        <dd>{{ d.tokens }}</dd>
+                      </div>
+                    }
+                    @if (d.guardAction) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('guardAction') }}</dt>
+                        <dd>{{ d.guardAction }}</dd>
+                      </div>
+                    }
+                    @if (classifierLabel(d.classifierStatus); as classifier) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                        <dd>{{ classifier }}</dd>
+                      </div>
+                    }
+                    @for (skipped of d.skippedKeys ?? []; track $index) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('skippedKeys') }}</dt>
+                        <dd>{{ skippedKeyLabel(skipped) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+                @case ('ai-policy-denied') {
+                  <dl class="detail__fields">
+                    @if (d.reason) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('deniedReason') }}</dt>
+                        <dd>{{ blockReasonLabel(d.reason) }}</dd>
+                      </div>
+                    }
+                    @if (d.aiPolicy) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('deniedPolicy') }}</dt>
+                        <dd>{{ policyLabel(d.aiPolicy) }}</dd>
+                      </div>
+                    }
+                    @if (d.assistance) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('deniedLevel') }}</dt>
+                        <dd>{{ assistanceLabel(d.assistance) }}</dd>
+                      </div>
+                    }
+                    @if (d.tokenCap; as cap) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('usedTokens') }}</dt>
+                        <dd>{{ cap.usedTokens }}</dd>
+                      </div>
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('capTokens') }}</dt>
+                        <dd>{{ cap.capTokens }}</dd>
+                      </div>
+                    }
+                    @if (classifierLabel(d.classifierStatus); as classifier) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                        <dd>{{ classifier }}</dd>
+                      </div>
+                    }
+                    @if (d.client) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('deniedClient') }}</dt>
+                        <dd>{{ d.client }}</dd>
+                      </div>
+                    }
+                    @if (d.toolName) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('deniedTool') }}</dt>
+                        <dd class="detail__mono">{{ d.toolName }}</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+                @case ('push-accepted') {
+                  <dl class="detail__fields">
+                    @if (d.ref) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('ref') }}</dt>
+                        <dd class="detail__mono">{{ d.ref }}</dd>
+                      </div>
+                    }
+                    @if (d.commitCount !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('commitCount') }}</dt>
+                        <dd>{{ d.commitCount }}</dd>
+                      </div>
+                    }
+                    @if (d.addedLines !== undefined || d.removedLines !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('addedLines') }}</dt>
+                        <dd>{{ lineCounts(d.addedLines, d.removedLines) }}</dd>
+                      </div>
+                    }
+                    @if (d.clientTrigger) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('clientTrigger') }}</dt>
+                        <dd>{{ valueLabel('clientTrigger', d.clientTrigger) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.changedFiles; as files) {
+                    @if (files.length > 0) {
+                      <p class="detail__label">{{ fieldLabel('changedFiles') }}</p>
+                      <ul class="detail__files">
+                        @for (file of files; track file) {
+                          <li class="detail__mono">{{ file }}</li>
+                        }
+                      </ul>
+                    }
                   }
-                  @if (d.tokens !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('tokens') }}</dt>
-                      <dd>{{ d.tokens }}</dd>
-                    </div>
+                }
+                @case ('push-rejected') {
+                  <dl class="detail__fields">
+                    @if (d.ref) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('ref') }}</dt>
+                        <dd class="detail__mono">{{ d.ref }}</dd>
+                      </div>
+                    }
+                    @if (d.pushReason) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('reasonCode') }}</dt>
+                        <dd>{{ valueLabel('pushReason', d.pushReason) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                }
+                @case ('editor-copy') {
+                  <dl class="detail__fields">
+                    @if (d.file) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('file') }}</dt>
+                        <dd class="detail__mono">{{ d.file }}</dd>
+                      </div>
+                    }
+                    @if (d.lines !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('clipboardLines') }}</dt>
+                        <dd>{{ d.lines }}</dd>
+                      </div>
+                    }
+                    @if (d.characters !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('clipboardCharacters') }}</dt>
+                        <dd>{{ d.characters }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.clipboard.copyNote' | t }}
+                  </p>
+                }
+                @case ('editor-paste') {
+                  <dl class="detail__fields">
+                    @if (d.file) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('file') }}</dt>
+                        <dd class="detail__mono">{{ d.file }}</dd>
+                      </div>
+                    }
+                    @if (d.applied !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('applied') }}</dt>
+                        <dd>{{ appliedLabel(d.applied) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.content; as content) {
+                    <generic-code-block [code]="content" [filename]="d.file ?? ''" />
                   }
-                  @if (d.guardAction) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('guardAction') }}</dt>
-                      <dd>{{ d.guardAction }}</dd>
-                    </div>
+                  @if (d.truncated) {
+                    <p class="detail__note" role="note">
+                      {{ 'evidencePanel.detail.families.clipboard.truncatedNote' | t }}
+                    </p>
                   }
-                  @if (classifierLabel(d.classifierStatus); as classifier) {
+                }
+                @case ('egress-blocked') {
+                  <dl class="detail__fields">
+                    @if (d.destinationHost) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.destination' | t }}</dt>
+                        <dd class="detail__mono">
+                          {{ d.destinationHost
+                          }}{{ d.destinationPort ? ':' + d.destinationPort : '' }}
+                        </dd>
+                      </div>
+                    }
+                    @if (d.protocol) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.protocol' | t }}</dt>
+                        <dd class="detail__mono">{{ d.protocol }}</dd>
+                      </div>
+                    }
+                    @if (d.count !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.attempts' | t }}</dt>
+                        <dd>{{ d.count }}</dd>
+                      </div>
+                    }
+                    @if (d.origin === 'PREVIEW') {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.surface' | t }}</dt>
+                        <dd>{{ 'evidencePanel.detail.families.preview.surfacePreview' | t }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.egressNote' | t }}
+                  </p>
+                }
+                @case ('preview-window') {
+                  <dl class="detail__fields">
                     <div class="detail__field">
-                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
-                      <dd>{{ classifier }}</dd>
+                      <dt>{{ 'evidencePanel.detail.families.preview.window' | t }}</dt>
+                      <dd>
+                        {{
+                          (d.opened
+                            ? 'evidencePanel.detail.families.preview.windowOpen'
+                            : 'evidencePanel.detail.families.preview.windowClosed'
+                          ) | t
+                        }}
+                      </dd>
                     </div>
-                  }
-                  @for (skipped of d.skippedKeys ?? []; track $index) {
+                    @if (d.port !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.port' | t }}</dt>
+                        <dd class="detail__mono">{{ d.port }}</dd>
+                      </div>
+                    }
+                    @if (d.durationMs !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('durationMs') }}</dt>
+                        <dd>{{ durationLabel(d.durationMs) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.windowNote' | t }}
+                  </p>
+                }
+                @case ('devtools') {
+                  <dl class="detail__fields">
                     <div class="detail__field">
-                      <dt>{{ fieldLabel('skippedKeys') }}</dt>
-                      <dd>{{ skippedKeyLabel(skipped) }}</dd>
+                      <dt>{{ 'evidencePanel.detail.families.preview.devtools' | t }}</dt>
+                      <dd>
+                        {{
+                          (d.opened
+                            ? 'evidencePanel.detail.families.preview.devtoolsOpen'
+                            : 'evidencePanel.detail.families.preview.devtoolsClosed'
+                          ) | t
+                        }}
+                      </dd>
                     </div>
-                  }
-                </dl>
-              }
-              @case ('ai-policy-denied') {
-                <dl class="detail__fields">
-                  @if (d.reason) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('deniedReason') }}</dt>
-                      <dd>{{ blockReasonLabel(d.reason) }}</dd>
-                    </div>
-                  }
-                  @if (d.aiPolicy) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('deniedPolicy') }}</dt>
-                      <dd>{{ policyLabel(d.aiPolicy) }}</dd>
-                    </div>
-                  }
-                  @if (d.assistance) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('deniedLevel') }}</dt>
-                      <dd>{{ assistanceLabel(d.assistance) }}</dd>
-                    </div>
-                  }
-                  @if (d.tokenCap; as cap) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('usedTokens') }}</dt>
-                      <dd>{{ cap.usedTokens }}</dd>
-                    </div>
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('capTokens') }}</dt>
-                      <dd>{{ cap.capTokens }}</dd>
-                    </div>
-                  }
-                  @if (classifierLabel(d.classifierStatus); as classifier) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
-                      <dd>{{ classifier }}</dd>
-                    </div>
-                  }
-                  @if (d.client) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('deniedClient') }}</dt>
-                      <dd>{{ d.client }}</dd>
-                    </div>
-                  }
-                  @if (d.toolName) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('deniedTool') }}</dt>
-                      <dd class="detail__mono">{{ d.toolName }}</dd>
-                    </div>
-                  }
-                </dl>
-              }
-              @case ('push-accepted') {
-                <dl class="detail__fields">
-                  @if (d.ref) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('ref') }}</dt>
-                      <dd class="detail__mono">{{ d.ref }}</dd>
-                    </div>
-                  }
-                  @if (d.commitCount !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('commitCount') }}</dt>
-                      <dd>{{ d.commitCount }}</dd>
-                    </div>
-                  }
-                  @if (d.addedLines !== undefined || d.removedLines !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('addedLines') }}</dt>
-                      <dd>{{ lineCounts(d.addedLines, d.removedLines) }}</dd>
-                    </div>
-                  }
-                  @if (d.clientTrigger) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('clientTrigger') }}</dt>
-                      <dd>{{ valueLabel('clientTrigger', d.clientTrigger) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.changedFiles; as files) {
-                  @if (files.length > 0) {
-                    <p class="detail__label">{{ fieldLabel('changedFiles') }}</p>
+                    @if (d.durationMs !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ fieldLabel('durationMs') }}</dt>
+                        <dd>{{ durationLabel(d.durationMs) }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.devtoolsNote' | t }}
+                  </p>
+                }
+                @case ('console-summary') {
+                  <dl class="detail__fields">
+                    @if (d.errorCount !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.errors' | t }}</dt>
+                        <dd>{{ d.errorCount }}</dd>
+                      </div>
+                    }
+                    @if (d.warningCount !== undefined) {
+                      <div class="detail__field">
+                        <dt>{{ 'evidencePanel.detail.families.preview.warnings' | t }}</dt>
+                        <dd>{{ d.warningCount }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (d.errors.length > 0) {
+                    <p class="detail__label">
+                      {{ 'evidencePanel.detail.families.preview.mostFrequent' | t }}
+                    </p>
                     <ul class="detail__files">
-                      @for (file of files; track file) {
-                        <li class="detail__mono">{{ file }}</li>
+                      @for (error of d.errors; track $index) {
+                        <li class="detail__mono">
+                          {{ error.message }}{{ error.count ? ' (×' + error.count + ')' : '' }}
+                        </li>
                       }
                     </ul>
                   }
                 }
-              }
-              @case ('push-rejected') {
-                <dl class="detail__fields">
-                  @if (d.ref) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('ref') }}</dt>
-                      <dd class="detail__mono">{{ d.ref }}</dd>
-                    </div>
-                  }
-                  @if (d.pushReason) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('reasonCode') }}</dt>
-                      <dd>{{ valueLabel('pushReason', d.pushReason) }}</dd>
-                    </div>
-                  }
-                </dl>
-              }
-              @case ('editor-copy') {
-                <dl class="detail__fields">
-                  @if (d.file) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('file') }}</dt>
-                      <dd class="detail__mono">{{ d.file }}</dd>
-                    </div>
-                  }
-                  @if (d.lines !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('clipboardLines') }}</dt>
-                      <dd>{{ d.lines }}</dd>
-                    </div>
-                  }
-                  @if (d.characters !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('clipboardCharacters') }}</dt>
-                      <dd>{{ d.characters }}</dd>
-                    </div>
-                  }
-                </dl>
-                <p class="detail__note" role="note">
-                  {{ 'evidencePanel.detail.families.clipboard.copyNote' | t }}
-                </p>
-              }
-              @case ('editor-paste') {
-                <dl class="detail__fields">
-                  @if (d.file) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('file') }}</dt>
-                      <dd class="detail__mono">{{ d.file }}</dd>
-                    </div>
-                  }
-                  @if (d.applied !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('applied') }}</dt>
-                      <dd>{{ appliedLabel(d.applied) }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.content; as content) {
-                  <generic-code-block [code]="content" [filename]="d.file ?? ''" />
-                }
-                @if (d.truncated) {
-                  <p class="detail__note" role="note">
-                    {{ 'evidencePanel.detail.families.clipboard.truncatedNote' | t }}
-                  </p>
-                }
-              }
-              @case ('egress-blocked') {
-                <dl class="detail__fields">
-                  @if (d.destinationHost) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.destination' | t }}</dt>
-                      <dd class="detail__mono">
-                        {{ d.destinationHost
-                        }}{{ d.destinationPort ? ':' + d.destinationPort : '' }}
-                      </dd>
-                    </div>
-                  }
-                  @if (d.protocol) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.protocol' | t }}</dt>
-                      <dd class="detail__mono">{{ d.protocol }}</dd>
-                    </div>
-                  }
-                  @if (d.count !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.attempts' | t }}</dt>
-                      <dd>{{ d.count }}</dd>
-                    </div>
-                  }
-                  @if (d.origin === 'PREVIEW') {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.surface' | t }}</dt>
-                      <dd>{{ 'evidencePanel.detail.families.preview.surfacePreview' | t }}</dd>
-                    </div>
-                  }
-                </dl>
-                <p class="detail__note" role="note">
-                  {{ 'evidencePanel.detail.families.preview.egressNote' | t }}
-                </p>
-              }
-              @case ('preview-window') {
-                <dl class="detail__fields">
-                  <div class="detail__field">
-                    <dt>{{ 'evidencePanel.detail.families.preview.window' | t }}</dt>
-                    <dd>
-                      {{
-                        (d.opened
-                          ? 'evidencePanel.detail.families.preview.windowOpen'
-                          : 'evidencePanel.detail.families.preview.windowClosed'
-                        ) | t
-                      }}
-                    </dd>
-                  </div>
-                  @if (d.port !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.port' | t }}</dt>
-                      <dd class="detail__mono">{{ d.port }}</dd>
-                    </div>
-                  }
-                  @if (d.durationMs !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('durationMs') }}</dt>
-                      <dd>{{ durationLabel(d.durationMs) }}</dd>
-                    </div>
-                  }
-                </dl>
-                <p class="detail__note" role="note">
-                  {{ 'evidencePanel.detail.families.preview.windowNote' | t }}
-                </p>
-              }
-              @case ('devtools') {
-                <dl class="detail__fields">
-                  <div class="detail__field">
-                    <dt>{{ 'evidencePanel.detail.families.preview.devtools' | t }}</dt>
-                    <dd>
-                      {{
-                        (d.opened
-                          ? 'evidencePanel.detail.families.preview.devtoolsOpen'
-                          : 'evidencePanel.detail.families.preview.devtoolsClosed'
-                        ) | t
-                      }}
-                    </dd>
-                  </div>
-                  @if (d.durationMs !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('durationMs') }}</dt>
-                      <dd>{{ durationLabel(d.durationMs) }}</dd>
-                    </div>
-                  }
-                </dl>
-                <p class="detail__note" role="note">
-                  {{ 'evidencePanel.detail.families.preview.devtoolsNote' | t }}
-                </p>
-              }
-              @case ('console-summary') {
-                <dl class="detail__fields">
-                  @if (d.errorCount !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.errors' | t }}</dt>
-                      <dd>{{ d.errorCount }}</dd>
-                    </div>
-                  }
-                  @if (d.warningCount !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ 'evidencePanel.detail.families.preview.warnings' | t }}</dt>
-                      <dd>{{ d.warningCount }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (d.errors.length > 0) {
-                  <p class="detail__label">
-                    {{ 'evidencePanel.detail.families.preview.mostFrequent' | t }}
-                  </p>
-                  <ul class="detail__files">
-                    @for (error of d.errors; track $index) {
-                      <li class="detail__mono">
-                        {{ error.message }}{{ error.count ? ' (×' + error.count + ')' : '' }}
-                      </li>
-                    }
-                  </ul>
-                }
-              }
-              @case ('devtools-command') {
-                <generic-code-block
-                  [code]="devtoolsText(d)"
-                  [filename]="'evidencePanel.detail.families.preview.devtoolsTitle' | t"
-                />
-                @if (d.truncated) {
-                  <p class="detail__note" role="note">
-                    {{ 'evidencePanel.detail.families.preview.devtoolsTruncated' | t }}
-                  </p>
-                }
-                @if (d.droppedBefore > 0) {
-                  <p class="detail__note" role="note">
-                    {{
-                      'evidencePanel.detail.families.preview.devtoolsDropped'
-                        | t: { count: d.droppedBefore }
-                    }}
-                  </p>
-                }
-              }
-              @case ('console-log') {
-                @if (d.entries.length > 0) {
+                @case ('devtools-command') {
                   <generic-code-block
-                    [code]="consoleText(d.entries)"
-                    [filename]="'evidencePanel.detail.families.preview.logTitle' | t"
+                    [code]="devtoolsText(d)"
+                    [filename]="'evidencePanel.detail.families.preview.devtoolsTitle' | t"
                   />
-                  <generic-disclosure
-                    density="compact"
-                    [title]="'evidencePanel.detail.families.preview.viewAsTable' | t"
-                    [summary]="'evidencePanel.detail.families.preview.viewAsTableSummary' | t"
-                  >
-                    <generic-table
-                      [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
-                      [columns]="logColumns()"
-                      [rows]="logRows(d.entries)"
-                      rowKey="id"
-                      [compact]="true"
-                      [searchable]="false"
-                      [pageSize]="10"
-                      [rowTone]="logRowTone"
+                  @if (d.truncated) {
+                    <p class="detail__note" role="note">
+                      {{ 'evidencePanel.detail.families.preview.devtoolsTruncated' | t }}
+                    </p>
+                  }
+                  @if (d.droppedBefore > 0) {
+                    <p class="detail__note" role="note">
+                      {{
+                        'evidencePanel.detail.families.preview.devtoolsDropped'
+                          | t: { count: d.droppedBefore }
+                      }}
+                    </p>
+                  }
+                }
+                @case ('console-log') {
+                  @if (d.entries.length > 0) {
+                    <generic-code-block
+                      [code]="consoleText(d.entries)"
+                      [filename]="'evidencePanel.detail.families.preview.logTitle' | t"
                     />
-                  </generic-disclosure>
-                }
-                @if (d.dropped > 0) {
-                  <p class="detail__note" role="note">
-                    {{
-                      'evidencePanel.detail.families.preview.logDropped' | t: { count: d.dropped }
-                    }}
-                  </p>
-                }
-                <p class="detail__note" role="note">
-                  {{ 'evidencePanel.detail.families.preview.logNote' | t }}
-                </p>
-              }
-              @case ('fields') {
-                <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
-              }
-              @default {
-                @if (facts(); as view) {
-                  @if (view.rows.length > 0) {
-                    <dl class="detail__fields">
-                      @for (row of view.rows; track $index) {
-                        <div class="detail__field">
-                          <dt>{{ row.label }}</dt>
-                          <dd [class.detail__mono]="row.mono">{{ row.value }}</dd>
-                        </div>
-                      }
-                    </dl>
-                  }
-                  @if (view.note; as note) {
-                    <p class="detail__note" role="note">{{ note }}</p>
-                  }
-                  @if (view.technical.length > 0) {
                     <generic-disclosure
                       density="compact"
-                      [title]="'evidencePanel.detail.technical.title' | t"
-                      [summary]="'evidencePanel.detail.technical.summary' | t"
+                      [title]="'evidencePanel.detail.families.preview.viewAsTable' | t"
+                      [summary]="'evidencePanel.detail.families.preview.viewAsTableSummary' | t"
                     >
-                      <generic-data-list [items]="view.technical" [dense]="true" />
+                      <generic-table
+                        [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
+                        [columns]="logColumns()"
+                        [rows]="logRows(d.entries)"
+                        rowKey="id"
+                        [compact]="true"
+                        [searchable]="false"
+                        [pageSize]="10"
+                        [rowTone]="logRowTone"
+                      />
                     </generic-disclosure>
+                  }
+                  @if (d.dropped > 0) {
+                    <p class="detail__note" role="note">
+                      {{
+                        'evidencePanel.detail.families.preview.logDropped' | t: { count: d.dropped }
+                      }}
+                    </p>
+                  }
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.logNote' | t }}
+                  </p>
+                }
+                @case ('fields') {
+                  <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
+                }
+                @default {
+                  @if (facts(); as view) {
+                    @if (view.rows.length > 0) {
+                      <dl class="detail__fields">
+                        @for (row of view.rows; track $index) {
+                          <div class="detail__field">
+                            <dt>{{ row.label }}</dt>
+                            <dd [class.detail__mono]="row.mono">{{ row.value }}</dd>
+                          </div>
+                        }
+                      </dl>
+                    }
+                    @if (view.note; as note) {
+                      <p class="detail__note" role="note">{{ note }}</p>
+                    }
+                    @if (view.technical.length > 0) {
+                      <generic-disclosure
+                        density="compact"
+                        [title]="'evidencePanel.detail.technical.title' | t"
+                        [summary]="'evidencePanel.detail.technical.summary' | t"
+                      >
+                        <generic-data-list [items]="view.technical" [dense]="true" />
+                      </generic-disclosure>
+                    }
                   }
                 }
               }
             }
-          }
+          </ng-template>
         }
         @case ('erased') {
           <section class="detail__erased" aria-labelledby="evidence-detail-erased-title">
@@ -1003,25 +1013,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               {{ 'evidencePanel.retry' | t }}
             </generic-button>
           </generic-callout>
-        }
-      }
-
-      @if (state() === 'ready' && attemptId() && turnId()) {
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [attr.aria-expanded]="turnOpen()"
-          (click)="turnOpen.set(!turnOpen())"
-        >
-          {{
-            (turnOpen()
-              ? 'evidencePanel.detail.families.facts.hideTurn'
-              : 'evidencePanel.detail.families.facts.viewTurn'
-            ) | t
-          }}
-        </generic-button>
-        @if (turnOpen()) {
-          <app-evidence-ai-turn [attemptId]="attemptId() ?? ''" [turnId]="turnId() ?? ''" />
         }
       }
 
@@ -1257,18 +1248,14 @@ export class EvidenceEventDetailComponent {
   /** Emitted with the event a link of the detail points at (the command of an output chunk). */
   readonly eventSelected = output<string>();
 
+  /** Emitted with a command of the turn whose output the professor asked to see. */
+  readonly outputRequested = output<string>();
+
   /** The `PTY_OUTPUT` events of the loaded page that can belong to the open command. */
   protected readonly outputCandidates = computed(() =>
     commandOutputCandidates(this.timelineItems(), this.item().eventId),
   );
 
-  /** Whether an event is in the loaded timeline, so a link to it can open it. */
-  protected hasItem(eventId: string): boolean {
-    return this.timelineItems().some(entry => entry.eventId === eventId);
-  }
-
-  /** Whether the conversation of the agent turn is open under the detail. */
-  protected readonly turnOpen = signal(false);
   readonly inDrawer = input(false);
   readonly embedded = input(false);
   readonly contextual = computed(() => this.inDrawer() || this.embedded());
@@ -1278,6 +1265,11 @@ export class EvidenceEventDetailComponent {
 
   /** The payload read, or undefined while it is loading or failed. */
   readonly payload = input<unknown>(undefined);
+  /**
+   * Whether the request shows the conversation of its turn: true for the row of a turn. A request listed on
+   * its own (a filter of the tutor narrowed to its requests) shows only what it carries.
+   */
+  readonly showTurn = input(true);
 
   /** The columns of the table of console messages, with their translated headers. */
   protected readonly logColumns = computed<GenericTableColumn[]>(() => {
@@ -1323,7 +1315,7 @@ export class EvidenceEventDetailComponent {
    * other event of the turn is part of that same conversation, so offering it again on each one repeats it.
    */
   protected readonly turnId = computed(() => {
-    if (this.item().type !== 'AI_REQUEST') return undefined;
+    if (!this.showTurn() || this.item().type !== 'AI_REQUEST') return undefined;
     const d = this.detail();
     // A continuation is a further step of the turn, not the question that opened it.
     if ('continuation' in d && d.continuation) return undefined;

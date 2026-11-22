@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   OnDestroy,
@@ -12,26 +13,37 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericDrawer,
-  GenericDropdown,
-  GenericEditView,
   GenericEmptyState,
-  GenericMenuItem,
+  GenericIcon,
   GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../../../core/http';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { AssistantUsageBudgetRequest } from '../../../data-access/assistant-usage-budget.models';
+import {
+  AssistantUsageBudgetService,
+  AssistantUsageBudgetWriteError,
+} from '../../../data-access/assistant-usage-budget.service';
+import { AssistantUsageBudgetSectionComponent } from '../../../ui/assistant-usage-budget-section/assistant-usage-budget-section.component';
 import { languageDefinition } from '../../../data-access/language-registry';
 import {
   COMPOSITION_EVALUATION_PATH,
@@ -80,14 +92,6 @@ let nextPageId = 0;
 
 const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
 
-/** Profile and limits of the form at the moment it was opened. */
-interface LimitsSnapshot {
-  readonly target: string;
-  readonly profileId: string | null;
-  readonly timeoutSec: number | null;
-  readonly memoryMb: number | null;
-}
-
 /**
  * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1, HU-8.3, E6).
  *
@@ -99,12 +103,14 @@ interface LimitsSnapshot {
   selector: 'app-auto-grading-page',
   standalone: true,
   imports: [
+    AssistantUsageBudgetSectionComponent,
+    GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericDrawer,
-    GenericDropdown,
-    GenericEditView,
     GenericEmptyState,
+    GenericIcon,
     GenericSkeleton,
     GenericTitle,
     ExecutionLimitsFormComponent,
@@ -162,12 +168,93 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   /** Embedded in a screen that owns the save bar: the bottom bar would duplicate its actions. */
   readonly showSaveBar = input(true);
 
+  // --- Turn budget of the assistant: a limit of the challenge, saved on its own ---
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly budgetService = inject(AssistantUsageBudgetService);
+  private readonly budgetSection = viewChild(AssistantUsageBudgetSectionComponent);
+
+  /** The viewer may read and may change the turn budget (rubric read and write). */
+  readonly canReadBudget = computed(() => this.permissions.can('readAssistantUsageBudget'));
+  readonly canEditBudget = computed(() => this.permissions.can('editAssistantUsageBudget'));
+
+  /** Turn budget of the challenge; read once the challenge has an id and the viewer may read it. */
+  protected readonly budget = this.budgetService.budget(() =>
+    this.canReadBudget() ? (this.challengeId() ?? undefined) : undefined,
+  );
+
+  /** The stored budget, or nothing while it loads or failed. */
+  readonly storedBudget = computed(() =>
+    this.budget.hasValue() ? this.budget.value() : undefined,
+  );
+
+  /** HTTP status of a failed budget read (403, 404), or null. */
+  readonly budgetErrorStatus = computed(() => {
+    const error = this.budget.error();
+    return error ? errorStatus(error) : null;
+  });
+
+  /** A budget save is in flight. */
+  readonly budgetSaving = signal(false);
+
+  protected readonly budgetTitleId = `${this.titleId}-budget`;
+
+  /** The teacher changed the budget in its card and has not saved it yet. */
+  readonly budgetDirty = computed(() => !!this.budgetSection()?.dirty());
+
+  /** Save stays off while the value is invalid or a save is in flight. */
+  readonly budgetSaveDisabled = computed(() => !this.budgetSection()?.canSave());
+
+  /** The stored budget and the one in the card, as "sin límite → 20 turnos". */
+  readonly budgetChangeText = computed(() => {
+    this.i18n.lang();
+    const pending = this.budgetSection()?.pendingTurns();
+    return this.i18n.t('assistantUsageBudget.bar.change', {
+      from: this.turnsText(this.storedBudget()?.maxTurns ?? null),
+      to:
+        pending === undefined
+          ? this.i18n.t('assistantUsageBudget.bar.invalid')
+          : this.turnsText(pending),
+    });
+  });
+
+  /** What the save bar of the budget says: the change, or that it is being saved. */
+  readonly budgetBarText = computed(() => {
+    this.i18n.lang();
+    return this.budgetSaving()
+      ? this.i18n.t('assistantUsageBudget.saving')
+      : this.i18n.t('assistantUsageBudget.bar.text', { change: this.budgetChangeText() });
+  });
+
+  /** Why the budget could not be read: title and explanation, and whether a retry can help. */
+  readonly budgetLoadError = computed(() => {
+    this.i18n.lang();
+    if (!this.budget.error()) return null;
+    const status = this.budgetErrorStatus();
+    const key =
+      status === 403 ? 'loadForbidden' : status === 404 ? 'loadNotFound' : ('load' as const);
+    return {
+      title: this.i18n.t(`assistantUsageBudget.errors.${key}`),
+      body: this.i18n.t(`assistantUsageBudget.errors.${key}Body`),
+      retry: key === 'load',
+    };
+  });
+
+  /**
+   * The budget holds an unsaved value or a save in flight. It has its own Save, apart from the
+   * grading.yml one, so it holds back leaving the page without marking the YAML as changed.
+   */
+  readonly budgetPending = computed(() => this.budgetSaving() || this.budgetDirty());
+
   /** Parse error the last limits patch hit, or `null` when it applied. */
   readonly patchError = signal<GradingYamlParseError | null>(null);
-  /** Values of the limits form when it was opened; `null` while the form is closed. */
-  private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
   /** CI chosen in the form, saved with the rest when the teacher presses Guardar. */
   readonly draftTarget = signal('');
+  /** The CI the form shows: the one picked and not saved yet, else the one jobs go to now. */
+  readonly selectedTarget = computed(
+    () => this.draftTarget() || (this.executionTarget.effectiveKind() ?? ''),
+  );
   /** The two CIs a challenge can run on; one is disabled when no active target runs on it. */
   readonly targetOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -212,35 +299,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         return '';
     }
   });
-  readonly editingLimits = computed(() => this.limitsSnapshot() !== null);
-  /** Whether the profile or a limit differs from what it was when the form was opened. */
-  readonly limitsDirty = computed(() => {
-    const snapshot = this.limitsSnapshot();
-    return (
-      snapshot !== null &&
-      (snapshot.profileId !== this.store.selectedProfileId() ||
-        snapshot.timeoutSec !== this.store.timeoutSec() ||
-        snapshot.memoryMb !== this.store.memoryMb() ||
-        snapshot.target !== this.draftTarget())
-    );
-  });
+  /** The profiles loaded and the grading.yml can be edited: the card shows the figures and actions. */
+  readonly executionReady = computed(
+    () =>
+      this.store.profilesStatus() === 'loaded' &&
+      !this.isYamlInvalid() &&
+      this.store.profiles().length > 0,
+  );
   readonly yamlDrawerOpen = signal(false);
-  /** Entries of the ⋮ menu of the execution card; "Ver YAML y cambios" opens the YAML drawer. */
-  readonly executionMenuItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'yaml', label: this.i18n.t('autoGrading.yamlPanel.open') }];
-  });
-
-  /**
-   * Runs the action picked in the ⋮ menu of the execution card.
-   * @param item picked menu item
-   */
-  onExecutionMenuSelect(item: GenericMenuItem): void {
-    if (item.id === 'yaml') {
-      this.yamlDrawerOpen.set(true);
-    }
-  }
-
   readonly selectedProfile = computed(
     () => this.store.profiles().find(p => p.id === this.store.selectedProfileId()) ?? null,
   );
@@ -347,7 +413,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Whether working copy has unsaved changes. */
   readonly isDirty = computed(() => {
-    if (this.limitsDirty() || this.limitsRaisedOnLoad()) {
+    if (this.limitsRaisedOnLoad()) {
       return true;
     }
     const saved = this.savedYaml();
@@ -441,16 +507,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 's1' | 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
+    key: 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
-    if (this.limitsDirty()) {
-      return {
-        key: 's1',
-        text: this.i18n.t('autoGrading.saveBar.blockedLimits'),
-      };
-    }
     if (this.isYamlInvalid() || this.store.suitesUnsupported()) {
       return {
         key: 'unsupported',
@@ -650,50 +710,73 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.isDirty()) {
+    if (this.isDirty() || this.budgetPending()) {
       event.preventDefault();
       event.returnValue = true;
     }
+  }
+
+  /**
+   * Saves the turn budget of the assistant; attempts already open keep the budget they froze.
+   * @param request the new budget
+   */
+  saveBudget(request: AssistantUsageBudgetRequest): void {
+    const challengeId = this.challengeId();
+    if (this.budgetSaving() || !challengeId) return;
+    this.budgetSaving.set(true);
+    this.budgetService
+      .save(challengeId, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.budgetSaving.set(false);
+          this.budget.set(saved);
+          this.toast.success(this.i18n.t('assistantUsageBudget.saved'));
+        },
+        error: (failure: unknown) => {
+          this.budgetSaving.set(false);
+          const status = failure instanceof AssistantUsageBudgetWriteError ? failure.status : 0;
+          const key =
+            status === 403
+              ? 'assistantUsageBudget.errors.forbidden'
+              : status === 404
+                ? 'assistantUsageBudget.errors.notFound'
+                : 'assistantUsageBudget.errors.save';
+          this.toast.error(this.i18n.t(key));
+        },
+      });
+  }
+
+  /** Puts the stored budget back in its card, dropping the change. */
+  cancelBudgetChange(): void {
+    this.budgetSection()?.reset();
+  }
+
+  /** Saves the budget the card holds. */
+  saveBudgetChange(): void {
+    const form = this.budgetSection();
+    if (form?.canSave()) this.saveBudget(form.request());
+  }
+
+  /**
+   * A budget in words: "sin límite", "1 turno" or "20 turnos".
+   * @param turns the turns of an attempt, `null` for unlimited
+   * @returns the text
+   */
+  private turnsText(turns: number | null): string {
+    if (turns === null) return this.i18n.t('assistantUsageBudget.bar.unlimited');
+    return turns === 1
+      ? this.i18n.t('assistantUsageBudget.bar.turnsOne')
+      : this.i18n.t('assistantUsageBudget.bar.turns', { count: turns });
   }
 
   scrollToTop(): void {
     this.scroller?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /** Opens the limits form below the summary, remembering the values Cancel puts back. */
-  openLimitsEditor(): void {
-    // A CI applied before and not saved yet is still the one the form shows.
-    if (!this.targetPending()) this.draftTarget.set(this.executionTarget.effectiveKind() ?? '');
-    this.limitsSnapshot.set({
-      target: this.draftTarget(),
-      profileId: this.store.selectedProfileId(),
-      timeoutSec: this.store.timeoutSec(),
-      memoryMb: this.store.memoryMb(),
-    });
-  }
-
-  /** Puts back the values the form had when it was opened and closes it. */
-  cancelLimitsEditing(): void {
-    const snapshot = this.limitsSnapshot();
-    if (snapshot !== null) {
-      this.restoreLimits(snapshot);
-      this.draftTarget.set(snapshot.target);
-    }
-    this.limitsSnapshot.set(null);
-  }
-
   /** Records the CI the teacher picked in the form. */
   onTargetChange(value: string): void {
     this.draftTarget.set(value);
-  }
-
-  /**
-   * Applies the form and closes it. Nothing is sent now: the profile and the limits are already in
-   * the draft configuration, and the CI is assigned with the page Save, together with the
-   * grading.yml, so a draft that is then discarded never leaves the CI changed.
-   */
-  saveLimitsEditing(): void {
-    this.limitsSnapshot.set(null);
   }
 
   /**
@@ -712,7 +795,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.isSaving.set(true);
     this.applyTarget(
       () => {
-        this.limitsSnapshot.set(null);
         const compiled = this.yamlToSave();
         // What the page compares against is the canonical YAML of the form at this moment, not the
         // patched text that is written: a file with comments or `image` never equals the compiled one.
@@ -748,11 +830,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.reviewFirstError();
     } else if (blocker.key === 'store') {
       this.reviewFirstError();
-    } else if (blocker.key === 's1') {
-      if (typeof document !== 'undefined') {
-        const editView = document.querySelector<HTMLElement>('generic-edit-view');
-        editView?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
     } else if (blocker.key === 'empty') {
       if (typeof document !== 'undefined') {
         const section = document.querySelector<HTMLElement>('app-test-cards-section');
@@ -854,19 +931,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.store.setMemoryMb(previous);
       }
     });
-  }
-
-  /** The profile goes first: choosing one resets the limits to what it allows. */
-  private restoreLimits(snapshot: LimitsSnapshot): void {
-    if (snapshot.profileId !== null && snapshot.profileId !== this.store.selectedProfileId()) {
-      this.onProfileChange(snapshot.profileId);
-    }
-    if (snapshot.timeoutSec !== null && snapshot.timeoutSec !== this.store.timeoutSec()) {
-      this.onTimeoutChange(snapshot.timeoutSec);
-    }
-    if (snapshot.memoryMb !== null && snapshot.memoryMb !== this.store.memoryMb()) {
-      this.onMemoryChange(snapshot.memoryMb);
-    }
   }
 
   /**
@@ -997,7 +1061,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * Prevents navigation when there are unsaved changes (HU-8.3-T13 & E6).
    */
   canLeave(_targetUrl?: string): boolean {
-    return !this.isDirty();
+    return !this.isDirty() && !this.budgetPending();
   }
 }
 

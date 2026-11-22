@@ -39,11 +39,8 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(
       fixture.debugElement
         .queryAll(By.directive(HelpHintComponent))
-        .every(
-          element =>
-            (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length === 3,
-        ),
-    ).toBe(true);
+        .map(element => (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length),
+    ).toEqual([3, 2, 3, 3, 3]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain(es.t('courses.help.streakChanges.title'));
     // The consequences live in the help, not in a callout above the fields.

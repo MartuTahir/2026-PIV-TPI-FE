@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { WorldLayout } from '../domain/world-gen/world-gen';
+import { worldFootprint } from './world-footprint';
 
 export interface SkylineContext {
   scene: THREE.Scene;
@@ -85,6 +86,12 @@ export function buildSkyline(c: SkylineContext): Skyline {
   const cx = pts.reduce((n, p) => n + p[0], 0) / pts.length;
   const cz = pts.reduce((n, p) => n + p[1], 0) / pts.length;
   const reach = Math.max(...pts.map(p => Math.hypot(p[0] - cx, p[1] - cz)));
+  const footprint = worldFootprint(pts.map(([x, z]) => ({ x, z, radius: 1.6 })));
+  const long =
+    Math.max(footprint.maxX - footprint.minX, footprint.maxZ - footprint.minZ) >
+    2.5 * Math.max(1, Math.min(footprint.maxX - footprint.minX, footprint.maxZ - footprint.minZ));
+  const rim = long ? footprint.anchors(4, 12) : null;
+  const silhouettesAt = long ? footprint.anchors(14, 18, 8) : null;
 
   // 1. Cloud sea below the island
   const seaClouds = 70;
@@ -110,7 +117,7 @@ export function buildSkyline(c: SkylineContext): Skyline {
   }
 
   // 2. Dense ring of larger, softer, lighter cloud banks hugging the island borders
-  const borderBanks = 50;
+  const borderBanks = rim?.length ?? 50;
   for (let i = 0; i < borderBanks; i++) {
     const a = (i / borderBanks) * Math.PI * 2 + (rand() - 0.5) * 0.35;
     const r = reach + 2 + rand() * 12;
@@ -125,7 +132,11 @@ export function buildSkyline(c: SkylineContext): Skyline {
     const s = new THREE.Sprite(mat);
     const w = 24 + rand() * 18;
     s.scale.set(w, w * (0.28 + rand() * 0.2), 1);
-    s.position.set(cx + Math.cos(a) * r, -3 + rand() * 3.3, cz + Math.sin(a) * r);
+    s.position.set(
+      rim?.[i].x ?? cx + Math.cos(a) * r,
+      -3 + rand() * 3.3,
+      rim?.[i].z ?? cz + Math.sin(a) * r,
+    );
     s.userData = {
       bx: s.position.x,
       bz: s.position.z,
@@ -168,7 +179,7 @@ export function buildSkyline(c: SkylineContext): Skyline {
   // 4. Stepped silhouettes remain scenery; all luminous details follow the cloud FX toggle.
   const shells: BoxInstance[] = [];
   const facade: BoxInstance[] = [];
-  const towers = 30;
+  const towers = silhouettesAt?.length ?? 30;
   for (let i = 0; i < towers; i++) {
     const a = (i / towers) * Math.PI * 2 + (rand() - 0.5) * 0.2;
     const distant = i % 3 === 0;
@@ -177,8 +188,8 @@ export function buildSkyline(c: SkylineContext): Skyline {
     const d = w * (0.78 + rand() * 0.3);
     const h = (distant ? 30 : 37) + rand() * (distant ? 17 : 22);
     const base = -12 - rand() * 5;
-    const x = cx + Math.cos(a) * r;
-    const z = cz + Math.sin(a) * r;
+    const x = silhouettesAt?.[i].x ?? cx + Math.cos(a) * r;
+    const z = silhouettesAt?.[i].z ?? cz + Math.sin(a) * r;
     const tint = FACADE_TINTS[i % FACADE_TINTS.length];
     const shell = SHELL_TINTS[(i + (distant ? 2 : 0)) % SHELL_TINTS.length];
     let level = base;

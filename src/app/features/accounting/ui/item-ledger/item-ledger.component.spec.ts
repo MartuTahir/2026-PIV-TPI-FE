@@ -1,22 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { ITEM_LEDGER_ROWS, ItemLedgerComponent } from './item-ledger.component';
 
-const PURCHASE: ItemLedgerEntry = {
+const PURCHASE: WalletMovement = {
   id: 'm-1',
-  kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
-  purchase: true,
-  itemName: 'Escudo',
-  art: { kind: 'shield', tier: 2 },
+  resource: 'items',
   amount: 1,
-  unit: 'unit',
+  title: 'Compra en la tienda: Escudo',
+  auction: false,
+  reversal: false,
+  correction: false,
+  reversed: false,
   orderId: 'o-1',
-  usesLeft: 2,
-  maxUses: 2,
+  item: {
+    id: 'm-1',
+    kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+    purchase: true,
+    itemName: 'Escudo',
+    art: { kind: 'shield', tier: 2 },
+    amount: 1,
+    unit: 'unit',
+    orderId: 'o-1',
+    usesLeft: 2,
+    maxUses: 2,
+    occurredAt: new Date('2026-10-27T10:15:00Z'),
+  },
   occurredAt: new Date('2026-10-27T10:15:00Z'),
 };
 
@@ -25,20 +36,36 @@ describe('ItemLedgerComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeI18n()] });
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     fixture = TestBed.createComponent(ItemLedgerComponent);
     fixture.componentRef.setInput('entries', [PURCHASE]);
-    fixture.componentRef.setInput('courseId', 'c 1');
   });
 
-  it('lists each movement with its item and amount', async () => {
+  it('lists each movement with the sprite of its item, what happened and the signed change', async () => {
     await fixture.whenStable();
     expect(host().querySelector('.name')?.textContent).toContain('Escudo');
-    expect(host().querySelector('.ico')?.classList).toContain('purchase');
-    expect(host().querySelector('app-resource-amount')).not.toBeNull();
+    expect(host().querySelector('.ico generic-item-icon')).not.toBeNull();
+    expect(host().querySelector('.amount')?.textContent).toContain('+1');
+    expect(host().querySelector('app-resource-amount .amount')?.classList).toContain('up');
   });
 
-  it('lists the ten latest movements only, so the card never scrolls nor grows', async () => {
+  it('draws a spent charge with a minus sign and down tone, and says it to a screen reader', async () => {
+    fixture.componentRef.setInput('entries', [
+      {
+        ...PURCHASE,
+        amount: -1,
+        item: { ...PURCHASE.item!, amount: -1, unit: 'use' },
+      },
+    ]);
+    await fixture.whenStable();
+    expect(host().querySelector('.amount')?.textContent).toContain('−1');
+    expect(host().querySelector('app-resource-amount .amount')?.classList).toContain('down');
+    expect(host().querySelector('.amount .tpi-sr-only')?.textContent).toContain(
+      'accounting.itemLedger.units.useOne',
+    );
+  });
+
+  it('lists the five latest movements only, so the panel stays short', async () => {
     const many = Array.from({ length: 14 }, (_, index) => ({ ...PURCHASE, id: `m-${index}` }));
     fixture.componentRef.setInput('entries', many);
     await fixture.whenStable();
@@ -46,33 +73,25 @@ describe('ItemLedgerComponent', () => {
     expect(host().querySelector('.list')?.hasAttribute('tabindex')).toBe(false);
   });
 
-  it('leads to the full list filtered by items of the course', async () => {
-    await fixture.whenStable();
-    const href = host().querySelector('.see-more')?.getAttribute('href');
-    expect(href).toBe('/accounting/movements?course=c%201&resource=items');
-  });
-
-  it('hides "Ver más" when there is no movement to see', async () => {
-    fixture.componentRef.setInput('entries', []);
-    await fixture.whenStable();
-    expect(host().querySelector('.empty')).not.toBeNull();
-    expect(host().querySelector('.see-more')).toBeNull();
-  });
-
-  it('keeps the way back to the challenge in "Ver más"', async () => {
-    fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
-    await fixture.whenStable();
-    const href = host().querySelector('.see-more')?.getAttribute('href');
-    expect(href).toBe(
-      '/accounting/movements?course=c%201&resource=items&returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
-    );
-  });
-
-  it('leaves out the amount of a type it does not know', async () => {
-    fixture.componentRef.setInput('entries', [{ ...PURCHASE, purchase: false, amount: null }]);
+  it('shows unchanged message when nothing moved', async () => {
+    fixture.componentRef.setInput('entries', [
+      { ...PURCHASE, resource: 'coins', amount: 0, item: undefined },
+    ]);
     await fixture.whenStable();
     expect(host().querySelector('.name')).not.toBeNull();
-    expect(host().querySelector('app-resource-amount')).toBeNull();
+    expect(host().querySelector('.unchanged')).not.toBeNull();
+  });
+
+  it('renders multiple resource amounts for joined transactions', async () => {
+    const joined: WalletMovement = {
+      ...PURCHASE,
+      resource: 'coins',
+      amount: -50,
+      legs: [PURCHASE],
+    };
+    fixture.componentRef.setInput('entries', [joined]);
+    await fixture.whenStable();
+    expect(host().querySelectorAll('app-resource-amount').length).toBe(2);
   });
 
   it('shows the loading state instead of the list', async () => {

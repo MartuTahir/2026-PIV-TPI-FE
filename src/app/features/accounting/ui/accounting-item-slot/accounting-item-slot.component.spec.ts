@@ -34,7 +34,9 @@ describe('AccountingItemSlotComponent', () => {
       quantity: 1,
     });
 
-    expect(host.querySelector('generic-item-tile generic-item-icon')).not.toBeNull();
+    expect(
+      host.querySelector('generic-item-tile app-item-icon-3d, generic-item-tile generic-item-icon'),
+    ).not.toBeNull();
     expect(tile()?.getAttribute('aria-label')).toBe(
       'Escudo · También sirve en exámenes, Todos los desafíos, 1 unidades',
     );

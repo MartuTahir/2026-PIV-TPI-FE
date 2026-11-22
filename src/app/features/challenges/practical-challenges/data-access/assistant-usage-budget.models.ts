@@ -13,8 +13,8 @@ export interface AssistantUsageBudgetRequest {
 /** Smallest number of turns the backend accepts. */
 export const ASSISTANT_USAGE_BUDGET_MIN = 1;
 
-/** Largest number of turns the backend accepts. */
-export const ASSISTANT_USAGE_BUDGET_MAX = 200;
+/** Largest number the backend can store: the turns are a Java `Integer`. There is no product ceiling. */
+export const ASSISTANT_USAGE_BUDGET_MAX = 2_147_483_647;
 
 /** Whether the turns have no limit or a custom one. */
 export type AssistantUsageBudgetMode = 'unlimited' | 'custom';
@@ -37,7 +37,8 @@ export function budgetFieldOf(value: number | null | undefined): AssistantUsageB
 
 /**
  * Validates the field. An unlimited field is always valid; a custom one needs a whole number
- * from 1 to 200.
+ * from 1 up, with no product ceiling: the teacher decides how many turns an attempt has. The only
+ * bound is the largest number the backend can store.
  * @returns the issue, or `null` when the field can be saved
  */
 export function budgetIssueOf(field: AssistantUsageBudgetField): AssistantUsageBudgetIssue | null {

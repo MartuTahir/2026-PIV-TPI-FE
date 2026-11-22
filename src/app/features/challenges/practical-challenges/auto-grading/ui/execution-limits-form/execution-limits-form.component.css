@@ -1,18 +1,27 @@
-/* Profile, target, time and memory share one row; it only wraps when the screen is too narrow for all four. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+/* Two by two: what runs (profile, CI) on top, how much it may use (time, memory) below. */
 .execution-limits-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4, 1rem) var(--space-4, 1rem);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3, 0.75rem) var(--space-5, 1.5rem);
   width: 100%;
 }
 
-/* The profile select takes the spare width but can shrink, so the other three fields stay beside it. */
+/* One column when the card is too narrow for two. */
+@container (max-width: 34rem) {
+  .execution-limits-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .execution-limits-form-profile {
   position: relative;
-  flex: 1 1 12rem;
-  min-width: 10rem;
-  max-width: 24rem;
+  min-width: 0;
 }
 
 /* The select draws its own label, so its help sits on the label row, at the right edge. */
@@ -26,6 +35,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1, 0.25rem);
+  min-width: 0;
 }
 
 .limit-row {
@@ -90,7 +100,7 @@
   color: var(--tpi-danger);
 }
 
-/* The refusal takes its own row under the fields, so it never reflows them. */
+/* The notices take their own row under the fields, so they never reflow them. */
 .execution-limits-form-notice {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
 }

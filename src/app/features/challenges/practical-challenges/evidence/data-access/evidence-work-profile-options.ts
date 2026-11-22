@@ -1,13 +1,12 @@
 import type { EChartsOption } from 'echarts';
 
-import type { CodePoint, ExternalInsertion, FocusAbsence } from './evidence-work-profile';
+import type { CodePoint, ExternalInsertion } from './evidence-work-profile';
 
 /** The words the chart prints, already translated, so the options stay free of the i18n service. */
 export interface WorkProfileLabels {
   readonly lines: string;
   readonly paste: string;
   readonly insertion: string;
-  readonly absence: string;
   /** Hour and minute of an instant, in the regional format of the user. */
   readonly time: (atMs: number) => string;
 }
@@ -17,17 +16,15 @@ const MAX_BUBBLE = 44;
 
 /**
  * The code of the attempt as an area that grows over time. Each paste and each block inserted at once is a
- * bubble on the area, as big as the lines it brought, so a single huge paste stands out from the typing; each
- * absence from the app is a shaded band. The marks and the bands are also listed as text next to the chart,
- * so nothing is readable by color alone.
+ * bubble on the area, as big as the lines it brought, so a single huge paste stands out from the typing. The
+ * marks are also listed as text under the chart, so nothing is readable by color alone. The absences from the
+ * app are not drawn: each one is a row of the process.
  */
 export function workProfileOptions(
   points: readonly CodePoint[],
   insertions: readonly ExternalInsertion[],
-  absences: readonly FocusAbsence[],
   labels: WorkProfileLabels,
 ): EChartsOption {
-  const lastMs = points.length ? points[points.length - 1].atMs : 0;
   const instants = lastPerInstant(points);
   const biggest = Math.max(1, ...insertions.map(mark => mark.lines ?? 0));
   return {
@@ -82,14 +79,6 @@ export function workProfileOptions(
           value: [index, point.lines],
           eventId: point.eventId,
         })),
-        markArea: {
-          silent: true,
-          itemStyle: { color: 'var(--evidence-orange)', opacity: 0.18 },
-          data: absences.map(absence => [
-            { xAxis: indexAfter(instants, absence.fromMs), name: labels.absence },
-            { xAxis: indexAt(instants, absence.toMs ?? Math.max(lastMs, absence.fromMs)) },
-          ]),
-        },
       },
       {
         id: 'work-profile-insertions',
@@ -119,12 +108,6 @@ function indexAt(points: readonly CodePoint[], atMs: number): number {
     if (point.atMs <= atMs) index = position;
   });
   return index;
-}
-
-/** Index of the first point at or after an instant, or the last one. */
-function indexAfter(points: readonly CodePoint[], atMs: number): number {
-  const found = points.findIndex(point => point.atMs >= atMs);
-  return found < 0 ? Math.max(0, points.length - 1) : found;
 }
 
 /** The line count at an instant: the last point at or before it, or the first one. */

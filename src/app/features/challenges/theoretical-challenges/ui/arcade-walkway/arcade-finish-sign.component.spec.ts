@@ -48,6 +48,16 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
+  it('still says the professor has to grade when the withheld result gives no count', () => {
+    fixture.componentRef.setInput('awaitingReview', true);
+    fixture.componentRef.setInput('pendingCount', 0);
+    fixture.detectChanges();
+
+    const review = (fixture.nativeElement as HTMLElement).querySelector('.finish-review');
+    expect(review?.textContent).toContain('Falta que el profesor corrija tus respuestas abiertas.');
+    expect(review?.textContent).not.toMatch(/\d/);
+  });
+
   it.each([false, true])(
     'puts the secondary way out before the main detail action (desert=%s)',
     desert => {

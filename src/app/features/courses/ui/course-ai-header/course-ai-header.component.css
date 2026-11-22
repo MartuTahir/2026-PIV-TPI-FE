@@ -21,3 +21,14 @@
 .title-row h2 {
   margin: 0;
 }
+
+/* On a phone the header gives the task its space back: tighter gaps, no minimum height. */
+@media (width <= 700px) {
+  .header {
+    gap: var(--space-1);
+  }
+
+  .title-row {
+    min-height: 0;
+  }
+}

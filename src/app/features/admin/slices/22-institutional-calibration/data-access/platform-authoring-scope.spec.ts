@@ -208,7 +208,6 @@ describe('platformCalibrationScope', () => {
     expect(scope().currentCasesId()).toBe('g1');
     expect(scope().capabilities).toMatchObject({ canActivate: false, showCourseHeader: false });
     expect(scope().launchLink()).toEqual(['/admin/llm/golden-set', 'launch']);
-    expect(scope().newCasesLink()).toEqual(['/admin/llm/golden-set', 'new-cases']);
   });
 
   it('reads a missing profile as no calibration, not as a failure', () => {

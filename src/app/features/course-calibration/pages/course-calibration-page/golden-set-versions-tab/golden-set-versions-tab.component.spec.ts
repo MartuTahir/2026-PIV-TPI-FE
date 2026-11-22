@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,11 +11,7 @@ import {
   FakeResource,
   fakeResource,
 } from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import {
-  BaseGoldenSetVersion,
-  GoldenSetVersion,
-  Page,
-} from '../../../data-access/calibration.models';
+import { GoldenSetVersion, Page } from '../../../data-access/calibration.models';
 import { CourseGoldenSetsService, QUIET_WIRE } from '../../../data-access/course-calibration-api';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab.component';
 import { llmProblem } from '../../../data-access/calibration-error.testing';
@@ -34,23 +30,15 @@ describe('GoldenSetVersionsTabComponent', () => {
   let component: GoldenSetVersionsTabComponent;
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let list: FakeResource<Page<GoldenSetVersion> | undefined>;
-  let base: FakeResource<Page<BaseGoldenSetVersion> | undefined>;
-  let navigate: ReturnType<typeof vi.spyOn>;
   let toast: { success: ReturnType<typeof vi.fn> };
-  const route = {} as ActivatedRoute;
 
   function render(): HTMLElement {
     list = fakeResource<Page<GoldenSetVersion> | undefined>({
       items: [set('p1', 'PUBLISHED', 4), set('d1', 'DRAFT', 1)],
     });
-    base = fakeResource<Page<BaseGoldenSetVersion> | undefined>({
-      items: [{ id: 'base-1', family_id: 'bf', name: 'Base', version: 3, case_count: 5 }],
-    });
     api = {
       goldenSetsResource: vi.fn(() => list),
-      baseVersionsResource: vi.fn(() => base),
       create: vi.fn(() => of(set('new', 'DRAFT', 0))),
-      copyFromBase: vi.fn(() => of(set('copy', 'DRAFT', 5))),
       nextVersion: vi.fn(() => of(set('next', 'DRAFT', 4))),
       remove: vi.fn(() => of(undefined)),
     };
@@ -60,12 +48,10 @@ describe('GoldenSetVersionsTabComponent', () => {
       providers: [
         provideFakeI18n(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: route },
         { provide: CourseGoldenSetsService, useValue: api },
         { provide: ToastService, useValue: toast },
       ],
     });
-    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(GoldenSetVersionsTabComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'c1');
@@ -79,39 +65,12 @@ describe('GoldenSetVersionsTabComponent', () => {
 
     // The tab shows a failed read itself.
     expect(api['goldenSetsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
-    expect(api['baseVersionsResource']).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
 
     expect(component.rows().map(row => row['cases'])).toEqual([
       'courses.calibration.goldenSet.casesReady',
       'courses.calibration.goldenSet.casesMissing',
     ]);
     expect(component.rows().map(row => row['unused'])).toEqual([false, true]);
-  });
-
-  it('copiesTheBaseAndOpensTheNewDraft', () => {
-    render();
-
-    component.copyBase();
-
-    expect(api['copyFromBase']).toHaveBeenCalledWith('c1', 'base-1', expect.any(String));
-    expect(navigate).toHaveBeenCalledWith(['golden-sets', 'copy'], { relativeTo: route });
-  });
-
-  it('copyingTheSameBaseTwiceExplainsTheDuplicate', () => {
-    render();
-    api['copyFromBase'].mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { detail: 'El curso ya posee un Golden Set' },
-          }),
-      ),
-    );
-
-    component.copyBase();
-
-    expect(component.error()).toBe('courses.calibration.goldenSet.duplicate');
   });
 
   it('aNextVersionWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
@@ -144,18 +103,6 @@ describe('GoldenSetVersionsTabComponent', () => {
     expect(component.error()).toBe('courses.calibration.goldenSetEditor.errors.nextConflict');
   });
 
-  it('aCopyWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
-    render();
-    api['copyFromBase'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
-
-    component.copyBase();
-    component.copyBase();
-
-    const [first, retry] = api['copyFromBase'].mock.calls.map(call => call[2] as string);
-    expect(first).toEqual(expect.any(String));
-    expect(retry).toBe(first);
-  });
-
   it('anEmptyGoldenSetNeedsAName', () => {
     render();
     component.createEmpty();
@@ -164,24 +111,6 @@ describe('GoldenSetVersionsTabComponent', () => {
     component.name.set('Casos de recursión');
     component.createEmpty();
     expect(api['create']).toHaveBeenCalledWith('c1', 'Casos de recursión', expect.any(String));
-  });
-
-  it('saysTheBaseVersionsCouldNotBeReadInsteadOfThereBeingNone', () => {
-    const host = render();
-    base.value.set(undefined);
-    base.error.set(new HttpErrorResponse({ status: 503 }));
-    fixture.detectChanges();
-
-    expect(host.textContent).toContain('courses.calibration.goldenSet.baseLoadError.title');
-    expect(host.textContent).not.toContain('courses.calibration.goldenSet.noBase');
-    expect(host.querySelector('generic-callout[density="compact"]')).not.toBeNull();
-
-    const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item =>
-      item.textContent?.includes('courses.calibration.retry'),
-    );
-    retry!.click();
-
-    expect(base.reload).toHaveBeenCalled();
   });
 
   it('theRowDeleteIsAGhostButtonWithTheRedDestructiveText', () => {
