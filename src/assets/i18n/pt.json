@@ -44876,7 +44876,7 @@
       "prerequisiteSome": "Com pré-requisitos",
       "mandatory": "Obrigatório",
       "mandatoryHint": "Conta para completar a unidade e no ranking.",
-      "visibleHint": "É publicado ao salvar. O aluno ainda precisa cumprir as datas e os pré-requisitos.",
+      "visibleHint": "Controla a visibilidade neste curso. O desafio é publicado ao criá-lo; o aluno também precisa cumprir as datas e os pré-requisitos.",
       "prerequisitesTitle": "Pré-requisitos",
       "summaryOne": "Precisa completar 1 elemento antes: {{ names }}",
       "summaryAll": "Precisa completar {{ count }} elementos antes: {{ names }}",
@@ -44977,7 +44977,7 @@
     "course": {
       "availabilityTitle": "Disponibilidade",
       "visible": "Visível para os alunos",
-      "visibleHint": "Ao adicioná-lo, o desafio é publicado e o nó fica disponível para os alunos. Para publicá-lo, o conteúdo precisa estar pronto.",
+      "visibleHint": "O desafio é publicado ao criá-lo. Esta opção controla apenas a visibilidade neste curso. Para iniciá-lo, o aluno também precisa cumprir as datas e os pré-requisitos.",
       "visibleHintExisting": "Se desmarcar, o nó fica indisponível até você habilitá-lo.",
       "prerequisitesTitle": "Pré-requisito para desbloquear o nó",
       "modeLabel": "O aluno precisa concluir",
@@ -45015,12 +45015,12 @@
     "reviewStep": {
       "title": "Revise e crie o desafio",
       "hint": "Veja como fica. Com «Alterar» você volta à etapa correspondente.",
-      "publishTitle": "É publicado ao salvar",
-      "publishBody": "Os alunos o veem assim que você o cria.",
-      "toDraft": "Deixar como rascunho",
-      "draftTitle": "Fica como rascunho",
-      "draftBody": "Os alunos não vão vê-lo até que você o publique.",
-      "toPublish": "Publicar ao salvar",
+      "publishTitle": "Visível para os alunos",
+      "publishBody": "O desafio é publicado ao criá-lo. Os alunos poderão acessá-lo neste curso quando cumprirem as datas e os pré-requisitos.",
+      "toDraft": "Ocultar no curso",
+      "draftTitle": "Oculto para os alunos",
+      "draftBody": "O desafio é publicado ao criá-lo, mas fica oculto neste curso. Para mostrá-lo depois, ative a visibilidade no curso.",
+      "toPublish": "Mostrar no curso",
       "errorTitle": "Não conseguimos criar o desafio",
       "baselineWaitTitle": "Validando o desafio",
       "baselineWaitBody": "Estamos executando os testes contra o código original. Publicamos assim que terminar; costuma levar menos de um minuto e pode chegar a alguns minutos.",
@@ -45040,8 +45040,7 @@
       "noClose": "Sem data de fechamento",
       "prerequisites": "Pré-requisitos",
       "questions": "Perguntas",
-      "create": "Criar desafio",
-      "saveDraft": "Salvar rascunho"
+      "create": "Criar desafio"
     },
     "review": {
       "name": "Nome",
@@ -45171,6 +45170,7 @@
       "nodeNameTaken": "Já existe um nó ativo com esse nome na seção. Escolha outro nome.",
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
+      "hideFailed": "O desafio foi publicado, mas o nó não pôde ser ocultado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
       "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
     },
@@ -45200,7 +45200,7 @@
         "title": "Como o desafio prático é montado",
         "description": "Escolha a modalidade e as tecnologias. Ao terminar, o desafio é montado no editor.",
         "technologyMissing": "Escolha pelo menos uma tecnologia.",
-        "draftNotice": "Ao terminar, o desafio é montado no editor. Fica como rascunho, com o nó oculto, até você publicá-lo.",
+        "draftNotice": "Ao continuar, o rascunho é criado e aberto no editor. Quando você salvar o conteúdo e concluir a criação, o desafio é publicado com a visibilidade escolhida para este curso.",
         "buildInEditor": "Montar no editor"
       },
       "publishRequiredTitle": "Conteúdo obrigatório",
@@ -45228,7 +45228,7 @@
         "runsPending": "Confirmado ao verificar as tecnologias",
         "noTechnologies": "Você ainda não escolheu tecnologias.",
         "starts": "Fica",
-        "startsDraft": "Em rascunho, com o nó oculto",
+        "startsDraft": "Em rascunho até concluir a criação",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "O aluno escreve a solução e os testes ocultos a corrigem.",
           "BUG_FIXING": "O código traz um bug: o aluno o corrige até os testes passarem.",

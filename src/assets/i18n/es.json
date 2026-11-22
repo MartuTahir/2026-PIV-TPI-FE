@@ -44908,7 +44908,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
+      "visibleHint": "El desafío se publica al crearlo. Esta opción solo controla su visibilidad en este curso. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -44946,12 +44946,12 @@
     "reviewStep": {
       "title": "Revisá y creá el desafío",
       "hint": "Mirá cómo queda. Con «Cambiar» volvés al paso que corresponde.",
-      "publishTitle": "Se publica al guardar",
-      "publishBody": "Los alumnos lo ven apenas lo creás.",
-      "toDraft": "Dejar en borrador",
-      "draftTitle": "Queda en borrador",
-      "draftBody": "Los alumnos no lo van a ver hasta que lo publiques.",
-      "toPublish": "Publicar al guardar",
+      "publishTitle": "Visible para los alumnos",
+      "publishBody": "El desafío se publica al crearlo. Los alumnos podrán acceder desde este curso cuando cumplan las fechas y los prerrequisitos.",
+      "toDraft": "Ocultar en el curso",
+      "draftTitle": "Oculto para los alumnos",
+      "draftBody": "El desafío se publica al crearlo, pero queda oculto en este curso. Para mostrarlo después, activá su visibilidad en el curso.",
+      "toPublish": "Mostrar en el curso",
       "errorTitle": "No pudimos crear el desafío",
       "baselineWaitTitle": "Validando el desafío",
       "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
@@ -44971,8 +44971,7 @@
       "noClose": "Sin fecha de cierre",
       "prerequisites": "Prerrequisitos",
       "questions": "Preguntas",
-      "create": "Crear desafío",
-      "saveDraft": "Guardar borrador"
+      "create": "Crear desafío"
     },
     "review": {
       "name": "Nombre",
@@ -45102,6 +45101,7 @@
       "nodeNameTaken": "Ya hay un nodo activo con ese nombre en la sección. Elegí otro nombre.",
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
+      "hideFailed": "El desafío quedó publicado, pero el nodo no se ocultó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
       "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
@@ -45131,7 +45131,7 @@
         "title": "Cómo se arma el práctico",
         "description": "Elegí la modalidad y las tecnologías. Al terminar, el desafío se arma en su editor.",
         "technologyMissing": "Elegí al menos una tecnología.",
-        "draftNotice": "Al terminar se arma el desafío en su editor. Queda en borrador, con su nodo oculto, hasta que lo publiques.",
+        "draftNotice": "Al continuar se crea el borrador y se abre en su editor. Cuando guardes el contenido y termines la creación, el desafío se publica según la visibilidad elegida para este curso.",
         "buildInEditor": "Armar en el editor"
       },
       "publishRequiredTitle": "Contenido obligatorio",
@@ -45159,7 +45159,7 @@
         "runsPending": "Se confirma al verificar las tecnologías",
         "noTechnologies": "Todavía no elegiste tecnologías.",
         "starts": "Queda",
-        "startsDraft": "En borrador, con su nodo oculto",
+        "startsDraft": "En borrador hasta terminar la creación",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "El alumno escribe la solución y los tests ocultos la corrigen.",
           "BUG_FIXING": "El código trae un bug: el alumno lo arregla hasta que pasen los tests.",
@@ -45285,7 +45285,7 @@
       "prerequisiteSome": "Con prerrequisitos",
       "mandatory": "Obligatorio",
       "mandatoryHint": "Cuenta para completar la unidad y en el ranking.",
-      "visibleHint": "Se publica al guardar. El alumno igual necesita cumplir fechas y prerrequisitos.",
+      "visibleHint": "Controla la visibilidad en este curso. El desafío se publica al crearlo; el alumno también debe cumplir fechas y prerrequisitos.",
       "prerequisitesTitle": "Prerrequisitos",
       "summaryOne": "Tiene que completar 1 elemento antes: {{ names }}",
       "summaryAll": "Tiene que completar {{ count }} elementos antes: {{ names }}",
