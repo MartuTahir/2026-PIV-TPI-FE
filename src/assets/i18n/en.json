@@ -7637,7 +7637,7 @@
             "claudeCode": "Claude Code stores the token in {{ file }}, in plain text: do not share that file.",
             "codex": "Codex stores only the variable name, never the token. That is why TPI_MCP_TOKEN must exist in the terminal where you open codex: if it is missing, it connects without a token and the server rejects it.",
             "gemini": "Gemini CLI stores the token in {{ file }}, in plain text. Google replaced it with Antigravity CLI: if you already switched, the command may be different.",
-            "opencodeEdit": "Then open {{ file }} and add \"oauth\": false (without it, opencode tries to sign in on its own) and \"timeout\": 30000 (some actions take longer than the 5 seconds it waits by default). The entry ends up like this:"
+            "opencodeEdit": "Then open {{ file }} and add \"oauth\": false (without it, opencode tries to sign in on its own). The entry ends up like this:"
           },
           "verify": {
             "title": "Check that it connected",

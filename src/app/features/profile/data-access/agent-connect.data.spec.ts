@@ -78,7 +78,7 @@ describe('agent connect recipes', () => {
     );
   });
 
-  it('adds the opencode entry with oauth off and a longer timeout', () => {
+  it('adds the opencode entry with oauth off and no timeout override', () => {
     const recipe = buildClientRecipe('opencode', 'linux', URL, PROMPT);
     const entry = JSON.parse(recipe.config?.code ?? '{}') as {
       mcp: { servers: Record<string, unknown> };
@@ -88,7 +88,6 @@ describe('agent connect recipes', () => {
       url: URL,
       headers: { Authorization: 'Bearer {env:TPI_MCP_TOKEN}' },
       oauth: false,
-      timeout: 30000,
     });
   });
 

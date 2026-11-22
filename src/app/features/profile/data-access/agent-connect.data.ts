@@ -184,7 +184,6 @@ export function buildClientRecipe(
               url: serverUrl,
               headers: { Authorization: `Bearer {env:${AGENT_TOKEN_ENV}}` },
               oauth: false,
-              timeout: 30000,
             },
           },
         },
