@@ -1,7 +1,20 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concatMap,
+  forkJoin,
+  map,
+  of,
+  range,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
@@ -21,10 +34,11 @@ import {
   RankingDataPort,
   RankingFailure,
   RankingLoadError,
+  RankingQuery,
   RoadmapRankingOptions,
 } from '../ranking-data.port';
 import { RankingGroupMembers, RankingView, StaffRankingView } from '../ranking.models';
-import { BackendRankingView } from './backend-ranking.dto';
+import { BackendStaffRankingView, BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
 
 /**
@@ -79,6 +93,32 @@ const ROADMAP_API_PREFIX = '/roadmap';
 const PARTICIPANTS_PAGE_SIZE = 100;
 
 /**
+ * How long the roster of a course (names, groups, file numbers) is kept. It does not depend on the
+ * page, the order or the search, so a table change reuses it instead of reading every page of
+ * Courses again; a minute is short enough to see a new enrolment.
+ */
+const ROSTER_TTL_MS = 60_000;
+
+/** The students of a cohort by user id, and who is in each group (`students()`). */
+interface CohortStudents {
+  people: ReadonlyMap<string, StudentIdentity>;
+  groups: RankingGroupMembers[];
+  failed: boolean;
+}
+
+/** The file number of each enrolled student (`fileNumbers()`). */
+interface CohortFileNumbers {
+  byId: ReadonlyMap<string, string>;
+  failed: boolean;
+}
+
+/** What Courses says about a course, read together. */
+interface CohortRoster {
+  students: CohortStudents;
+  fileNumbers: CohortFileNumbers;
+}
+
+/**
  * Every call here explains or absorbs its own error, so none raises the global error toast: the
  * ranking page shows the cause, and the staff data and the lives fall back to what they have.
  */
@@ -110,6 +150,21 @@ export function rankingFailureOf(error: unknown): RankingFailure {
   return (status === undefined ? undefined : FAILURE_BY_STATUS[status]) ?? 'unknown';
 }
 
+function isStaffRanking(view: BackendRankingView): view is BackendStaffRankingView {
+  return view.role === 'STAFF';
+}
+
+function appendStaffPages(
+  first: BackendRankingView,
+  pages: readonly BackendRankingView[],
+): BackendRankingView {
+  if (!isStaffRanking(first)) return first;
+  return {
+    ...first,
+    rows: [...first.rows, ...pages.filter(isStaffRanking).flatMap(page => page.rows)],
+  };
+}
+
 /**
  * HTTP implementation of {@link RankingDataPort} against `tpi-roadmap` (HU-24, T-24.4). The
  * server decides the view by the session role and enforces anonymity (RF-RNK-03): this adapter
@@ -121,66 +176,42 @@ export class HttpRankingAdapter extends RankingDataPort {
   private readonly http = inject(HttpGenericService);
   private readonly auth = inject(AuthService);
   private readonly avatars = inject(AvatarService);
+  /** The roster of each course read so far; the adapter lives as long as the ranking page. */
+  private readonly rosters = new Map<string, { readAt: number; read: Observable<CohortRoster> }>();
 
-  override getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView> {
-    const trimmed = groupId?.trim();
-    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
-    return this.http
-      .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking${query}`,
-        quiet(),
-      )
-      .pipe(
-        switchMap(response => this.mapWithRoster(response, courseCohortId)),
-        catchError((error: unknown) =>
-          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
-        ),
-      );
-  }
-
-  override getRoadmapRanking(
-    roadmapId: string,
+  override getRanking(
+    courseCohortId: string,
     groupId?: string | null,
-    options?: RoadmapRankingOptions,
+    query?: RankingQuery,
   ): Observable<RankingView> {
-    const trimmed = groupId?.trim();
-    const params = new URLSearchParams();
-    if (trimmed) params.set('group_id', trimmed);
-    const query = options?.query;
-    if (query) {
-      params.set('page', String(query.page));
-      params.set('size', String(query.size));
-      if (query.sort) params.set('sort', query.sort);
-      if (query.q?.trim()) params.set('q', query.q.trim());
-      if (query.zone) params.set('zone', query.zone);
-    }
-    const suffix = params.size ? `?${params.toString()}` : '';
-    return this.http
-      .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${suffix}`,
-        quiet(),
-      )
-      .pipe(
-        switchMap(response => this.mapWithRoster(response, options?.courseCohortId)),
-        catchError((error: unknown) =>
-          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
-        ),
-      );
+    return this.rankingPage(
+      `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`,
+      groupId,
+      query,
+    ).pipe(
+      switchMap(view => {
+        if (!isStaffRanking(view)) return of(toRankingView(view, this.self()));
+        if (!query?.allPages || view.page === undefined || (view.totalPages ?? 1) <= 1) {
+          return this.mapStaffRanking(view, courseCohortId);
+        }
+        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`;
+        return this.remainingStaffPages(url, groupId, query, view).pipe(
+          switchMap(fullView => this.mapStaffRanking(fullView, courseCohortId)),
+        );
+      }),
+      catchError((error: unknown) =>
+        throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+      ),
+    );
   }
 
-  private mapWithRoster(
-    response: ApiResponse<BackendRankingView>,
-    courseCohortId?: string,
-  ): Observable<RankingView> {
-    const view = response.data;
-    if (view.role !== 'STAFF' || !courseCohortId) return of(toRankingView(view, this.self()));
+  private mapStaffRanking(
+    view: BackendStaffRankingView,
+    courseCohortId: string,
+  ): Observable<StaffRankingView> {
     const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
-    return forkJoin([
-      this.students(courseCohortId),
-      this.profiles(ids, courseCohortId),
-      this.fileNumbers(courseCohortId),
-    ]).pipe(
-      map(([students, profiles, fileNumbers]): StaffRankingView => {
+    return forkJoin([this.roster(courseCohortId), this.profiles(ids, courseCohortId)]).pipe(
+      map(([{ students, fileNumbers }, profiles]): StaffRankingView => {
         const identities = merge(students.people, profiles, fileNumbers.byId);
         return {
           ...(toRankingView(view, this.self(), identities) as StaffRankingView),
@@ -198,17 +229,108 @@ export class HttpRankingAdapter extends RankingDataPort {
   }
 
   /**
+   * The roster of a course, read once per {@link ROSTER_TTL_MS} however many times the table changes
+   * (search, order, page, filters). A read that failed is not kept, so the next change or a retry
+   * asks Courses again. The read is shared, so a change that cancels a request still leaves it
+   * going and the answer is reused.
+   */
+  private roster(courseCohortId: string): Observable<CohortRoster> {
+    const cached = this.rosters.get(courseCohortId);
+    if (cached && Date.now() - cached.readAt < ROSTER_TTL_MS) return cached.read;
+    const read: Observable<CohortRoster> = forkJoin([
+      this.students(courseCohortId),
+      this.fileNumbers(courseCohortId),
+    ]).pipe(
+      tap(([students, fileNumbers]) => {
+        if (
+          (students.failed || fileNumbers.failed) &&
+          this.rosters.get(courseCohortId)?.read === read
+        ) {
+          this.rosters.delete(courseCohortId);
+        }
+      }),
+      map(([students, fileNumbers]): CohortRoster => ({ students, fileNumbers })),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.rosters.set(courseCohortId, { readAt: Date.now(), read });
+    return read;
+  }
+
+  /** Sequential paging is used only by exports and the whole-course group comparison. */
+  private remainingStaffPages(
+    url: string,
+    groupId: string | null | undefined,
+    query: RankingQuery,
+    first: BackendStaffRankingView,
+  ): Observable<BackendStaffRankingView> {
+    const pages = first.totalPages ?? 1;
+    if (pages <= 1) return of(first);
+    return range(1, pages - 1).pipe(
+      concatMap(page => this.rankingPage(url, groupId, { ...query, page, allPages: false })),
+      toArray(),
+      map(rest => appendStaffPages(first, rest) as BackendStaffRankingView),
+    );
+  }
+
+  private rankingPage(
+    url: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<BackendRankingView> {
+    const params = new URLSearchParams();
+    if (groupId?.trim()) params.set('group_id', groupId.trim());
+    if (query) {
+      params.set('page', String(query.page));
+      params.set('size', String(query.size));
+      if (query.sort) params.set('sort', query.sort);
+      if (query.q?.trim()) params.set('q', query.q.trim());
+      if (query.zone) params.set('zone', query.zone);
+    }
+    const suffix = params.size ? `?${params.toString()}` : '';
+    return this.http
+      .get<ApiResponse<BackendRankingView>>(`${url}${suffix}`, quiet())
+      .pipe(map(response => response.data));
+  }
+
+  override getRoadmapRanking(
+    roadmapId: string,
+    groupId?: string | null,
+    options?: RoadmapRankingOptions,
+  ): Observable<RankingView> {
+    const query = options?.query;
+    const courseCohortId = options?.courseCohortId;
+    const url = `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking`;
+    return this.rankingPage(url, groupId, query).pipe(
+      switchMap(view => {
+        if (
+          !query?.allPages ||
+          !isStaffRanking(view) ||
+          view.page === undefined ||
+          (view.totalPages ?? 1) <= 1
+        ) {
+          return of(view);
+        }
+        return this.remainingStaffPages(url, groupId, query, view);
+      }),
+      switchMap(view =>
+        isStaffRanking(view) && courseCohortId
+          ? this.mapStaffRanking(view, courseCohortId)
+          : of(toRankingView(view, this.self())),
+      ),
+      catchError((error: unknown) =>
+        throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+      ),
+    );
+  }
+
+  /**
    * Name and file number of each student of the cohort, by user id, from Courses
    * (`GET /course/course-cohorts/{id}/participants?role=STUDENT`). The ranking endpoint only
    * brings ids; staff may see who each row is (RF-RNK-03). Each participant also brings its
    * groups, so the same pages give who is in each group, for the ranking of groups. If Courses
    * fails the table still shows, with the short id in place of the name and no groups.
    */
-  private students(courseCohortId: string): Observable<{
-    people: ReadonlyMap<string, StudentIdentity>;
-    groups: RankingGroupMembers[];
-    failed: boolean;
-  }> {
+  private students(courseCohortId: string): Observable<CohortStudents> {
     return this.studentsPage(courseCohortId, 0).pipe(
       // Every page of the cohort, so no row of a big course is left without its name.
       switchMap(first => {
@@ -247,9 +369,7 @@ export class HttpRankingAdapter extends RankingDataPort {
    * (`GET /course/course-cohorts/{id}/enrollments`): the legajo declared when enrolling, keyed by
    * the same `studentId` the ranking sends. Every page is read; on failure the map is empty and `failed` says so.
    */
-  private fileNumbers(
-    courseCohortId: string,
-  ): Observable<{ byId: ReadonlyMap<string, string>; failed: boolean }> {
+  private fileNumbers(courseCohortId: string): Observable<CohortFileNumbers> {
     const page = (n: number): Observable<EnrollmentPageResponse> =>
       this.http.get<EnrollmentPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/enrollments?page=${n}&size=${PARTICIPANTS_PAGE_SIZE}`,

@@ -2,6 +2,7 @@ import { ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import type { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
+import { aiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import type { ItemIconColor } from '../../data-access/item-icon';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
@@ -45,6 +46,8 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly sold: string;
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
+  /** AI credits can still be purchased when LLM's package quota is unknown, but must not look in stock. */
+  readonly aiCreditsQuotaUnknown?: boolean;
   /**
    * Calendar days from today to the publication deadline (0 = it ends today), or `null` when
    * there is no deadline, the offer is expired or the deadline has passed. Management catalog only.
@@ -119,33 +122,6 @@ export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: s
   };
 }
 
-/**
- * The stock line of an AI credits offer, from the packages its LLM quota still holds.
- * @param i18n translation port, read in the active language
- * @param packages packages left; `undefined` or `null` when LLM could not be asked
- * @returns "Quedan N paquetes", "Agotado" at zero, or "Disponible" when unknown
- */
-export function aiCreditsStock(
-  i18n: I18nPort,
-  packages: number | null | undefined,
-): { text: string; urgent: boolean } {
-  if (packages === undefined || packages === null) {
-    return { text: i18n.t('marketplace.shop.available'), urgent: false };
-  }
-  if (packages <= 0) {
-    return { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true };
-  }
-  return {
-    text: i18n.t(
-      packages === 1
-        ? 'marketplace.shop.aiCreditsPackageLeftOne'
-        : 'marketplace.shop.aiCreditsPackagesLeft',
-      { n: packages },
-    ),
-    urgent: false,
-  };
-}
-
 function stockOf(
   i18n: I18nPort,
   offer: Pick<
@@ -156,7 +132,8 @@ function stockOf(
   // An AI credits offer has unlimited stock in Mercado: what it can sell is what LLM still has in
   // its quota, and the card tells that (unknown while LLM did not answer).
   if (offer.itemType === 'AI_CREDITS') {
-    return aiCreditsStock(i18n, offer.packagesAvailable);
+    const { text, urgent } = aiCreditsStock(i18n, offer.packagesAvailable);
+    return { text, urgent };
   }
   if (offer.totalStock === undefined) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };

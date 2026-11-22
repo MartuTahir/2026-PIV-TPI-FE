@@ -1,18 +1,25 @@
 import { Observable } from 'rxjs';
 import { RankingView } from './ranking.models';
 
-/** Query understood by the roadmap ranking endpoint. */
+/** Server-side controls for the identified staff ranking. */
 export interface RankingQuery {
   page: number;
   size: number;
   sort?: string;
   q?: string;
   zone?: 'p90' | 'p10' | 'none';
+  /** Internal client option for actions that need every row (e.g. staff CSV export). */
+  allPages?: boolean;
 }
 
+/**
+ * Extra options for a roadmap ranking read.
+ */
 export interface RoadmapRankingOptions {
-  courseCohortId?: string;
+  /** Paging, order, search and zone, as for the course ranking. */
   query?: RankingQuery;
+  /** Course whose roster enriches staff rows. */
+  courseCohortId?: string;
 }
 
 /** What the detail reads of the student's Accounting account. */
@@ -53,7 +60,11 @@ export abstract class RankingDataPort {
    * their row and anonymous cutoffs) or `StaffRankingView` for PROFESOR (all identified).
    * Fails with a {@link RankingLoadError}.
    */
-  abstract getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView>;
+  abstract getRanking(
+    courseCohortId: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<RankingView>;
 
   /** Standings scoped to an individual roadmap, optionally filtered to one group. */
   abstract getRoadmapRanking(

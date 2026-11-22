@@ -800,10 +800,12 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.reviewQueue.description',
         },
       },
+      // The submissions list was opened from the grades tab: a saved link keeps working.
+      { path: 'grades/submissions', redirectTo: 'submissions', pathMatch: 'full' },
       {
-        // The challenges of the course with their submission counts, the way into each tracking.
-        // Same capability the tracking of a challenge asks for.
-        path: 'grades/submissions',
+        // The Entregas tab: the challenges of the course with their submission counts, the way
+        // into each tracking. Same capability the tracking of a challenge asks for.
+        path: 'submissions',
         title: titleOf('courses.routes.gradesSubmissions.title'),
         canMatch: [permissionGuard('authorChallenges')],
         canActivate: [cohortProfessorGuard],

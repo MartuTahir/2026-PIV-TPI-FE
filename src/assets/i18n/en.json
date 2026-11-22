@@ -8822,6 +8822,7 @@
       "aiCreditsSoldOut": "Sold out",
       "aiCreditsPackagesLeft": "{{ n }} packages left",
       "aiCreditsPackageLeftOne": "1 package left",
+      "stockQuotaUnknown": "Package count unknown",
       "finishPublish": "Finish publishing",
       "finishingPublish": "Finishing…",
       "finishPublishAria": "Finish publishing {{ name }}",
@@ -20292,6 +20293,8 @@
       },
       "export": {
         "csv": "Export CSV",
+        "exporting": "Preparing CSV…",
+        "failed": "The CSV could not be prepared. Try again.",
         "position": "Place",
         "lastName": "Last name",
         "firstName": "First name"
@@ -23070,7 +23073,7 @@
       "challenges": "Challenges"
     },
     "nav": {
-      "reviewQueue": "Submissions to review",
+      "submissions": "Submissions",
       "aria": "Course navigation",
       "scrollStart": "Show previous tabs",
       "scrollEnd": "Show more tabs",
@@ -23199,7 +23202,7 @@
       },
       "gradesSubmissions": {
         "title": "Submissions",
-        "description": "The course challenges with how many students submitted, passed or are waiting for grading."
+        "description": "The course challenges with how many students submitted and passed."
       },
       "gradesAppeals": {
         "title": "Appeals",
@@ -25735,7 +25738,6 @@
         "clearAll": "Clear all",
         "challenge": "Challenge",
         "allChallenges": "All challenges",
-        "submissions": "View submissions",
         "recalculate": "Recalculate grades"
       },
       "table": {
@@ -27035,6 +27037,20 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "appealed": {
+        "show": "View challenges with appeals ({{ count }})",
+        "error": {
+          "title": "The appeals could not be loaded",
+          "description": "Try again in a moment."
+        }
+      },
+      "flagged": {
+        "show": "View challenges with alerts ({{ count }})",
+        "error": {
+          "title": "The submissions to review could not be loaded",
+          "description": "Try again in a moment."
+        }
       }
     },
     "reviewQueue": {
@@ -40742,7 +40758,7 @@
     },
     "emptyTitle": "No answers to revise",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
-    "noAttemptedVersions": "No version of the quiz has attempts in this course.",
+    "noAttemptedVersions": "This challenge has no attempts in this course yet.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",
     "loadError": "Could not load the answers. Try again.",

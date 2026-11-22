@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { GenericPagination } from '@2026-p4-fe/ui';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
@@ -199,6 +199,7 @@ function internals(c: RankingPageComponent): {
   selectedGroup(): string;
   selectOptions(): { value: string; label: string }[];
   onGroupChange(value: string): void;
+  onSearchChange(q: string): void;
   loading(): boolean;
   groupOptions(): { id: string; name: string }[];
   podiumRows: RankingPageComponent['podiumRows'];
@@ -1857,7 +1858,11 @@ describe('RankingPageComponent', () => {
     params.next(convertToParamMap({ cohortId: 'b' }));
     fixture.detectChanges();
 
-    expect(getRanking).toHaveBeenCalledWith('b', null);
+    expect(getRanking).toHaveBeenCalledWith(
+      'b',
+      null,
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     expect(page.page()).toBe(0);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(3);
@@ -2336,7 +2341,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     el: HTMLElement;
     router: Router;
     route: ActivatedRoute;
-    getRanking: ReturnType<typeof vi.fn>;
+    getRanking: Mock<RankingDataPort['getRanking']>;
     queryParamSubject: BehaviorSubject<import('@angular/router').ParamMap>;
   } {
     const params: Record<string, string> = {};
@@ -2344,7 +2349,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       params['group'] = options.queryGroup;
     }
     const queryParamSubject = new BehaviorSubject(convertToParamMap(params));
-    const getRanking = vi.fn((_id: string, group?: string | null) => {
+    const getRanking = vi.fn<RankingDataPort['getRanking']>((_id, group) => {
       const view = staffOf(group === 'g-1' ? 3 : group === 'g-2' ? 22 : 25);
       const official =
         group === 'g-2'
@@ -2420,6 +2425,37 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     ]);
   });
 
+  it('asks the server once after the typing pauses, and at once when the search is cleared', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, getRanking } = createWithFilter({ groups: GROUPS });
+      const page = internals(fixture.componentInstance);
+      const searches = (): (string | undefined)[] => getRanking.mock.calls.map(call => call[2]?.q);
+      getRanking.mockClear();
+
+      for (const typed of ['g', 'ga', 'gar']) {
+        page.onSearchChange(typed);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(100);
+      }
+      expect(getRanking).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(searches()).toContain('gar');
+      expect(searches()).not.toContain('g');
+      expect(searches()).not.toContain('ga');
+      const asked = getRanking.mock.calls.length;
+
+      page.onSearchChange('');
+      fixture.detectChanges();
+      expect(getRanking.mock.calls.length).toBeGreaterThan(asked);
+      expect(searches().at(-1)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('loads the official group ranking from Roadmap', () => {
     // The table view, to read the places.
     const { fixture, el, router, route, queryParamSubject, getRanking } = createWithFilter({
@@ -2435,8 +2471,11 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
     queryParamSubject.next(convertToParamMap({ group: 'g-1' }));
     fixture.detectChanges();
-    expect(getRanking).toHaveBeenCalledTimes(2);
-    expect(getRanking).toHaveBeenLastCalledWith('c-1', 'g-1');
+    expect(getRanking).toHaveBeenCalledWith(
+      'c-1',
+      'g-1',
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     // Only the three members, numbered among themselves, out of three.
     const places = [
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),

@@ -8822,6 +8822,7 @@
       "aiCreditsSoldOut": "Esgotado",
       "aiCreditsPackagesLeft": "Restam {{ n }} pacotes",
       "aiCreditsPackageLeftOne": "Resta 1 pacote",
+      "stockQuotaUnknown": "Quantidade de pacotes não informada",
       "finishPublish": "Concluir publicação",
       "finishingPublish": "Concluindo…",
       "finishPublishAria": "Concluir publicação de {{ name }}",
@@ -20292,6 +20293,8 @@
       },
       "export": {
         "csv": "Exportar CSV",
+        "exporting": "Preparando CSV…",
+        "failed": "Não foi possível preparar o CSV. Tente novamente.",
         "position": "Posição",
         "lastName": "Sobrenome",
         "firstName": "Nome"
@@ -23070,7 +23073,7 @@
       "challenges": "Desafios"
     },
     "nav": {
-      "reviewQueue": "Entregas a revisar",
+      "submissions": "Entregas",
       "aria": "Navegação do curso",
       "scrollStart": "Ver abas anteriores",
       "scrollEnd": "Ver mais abas",
@@ -23203,7 +23206,7 @@
       },
       "gradesSubmissions": {
         "title": "Entregas",
-        "description": "Os desafios do curso com quantos alunos entregaram, foram aprovados ou aguardam correção."
+        "description": "Os desafios do curso com quantos alunos entregaram e foram aprovados."
       },
       "groups": {
         "title": "Grupos",
@@ -25739,7 +25742,6 @@
         "clearAll": "Limpar tudo",
         "challenge": "Desafio",
         "allChallenges": "Todos os desafios",
-        "submissions": "Ver entregas",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -27136,6 +27138,20 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "appealed": {
+        "show": "Ver desafios com recursos ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar os recursos",
+          "description": "Tente novamente em alguns instantes."
+        }
+      },
+      "flagged": {
+        "show": "Ver desafios com alertas ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar as entregas a revisar",
+          "description": "Tente novamente em alguns instantes."
+        }
       }
     },
     "term": {
@@ -40860,7 +40876,7 @@
     },
     "emptyTitle": "Sem respostas para retificar",
     "emptyDescription": "Este desafio ainda não tem respostas abertas ou curtas com nota registrada.",
-    "noAttemptedVersions": "Nenhuma versão do questionário tem tentativas neste curso.",
+    "noAttemptedVersions": "Este desafio ainda não tem tentativas realizadas neste curso.",
     "saved": "A nota retificada foi registrada.",
     "back": "Voltar às entregas",
     "loadError": "Não foi possível carregar as respostas. Tente novamente.",

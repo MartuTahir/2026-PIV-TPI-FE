@@ -95,7 +95,6 @@ import {
   FunctionSpec,
   hasSameFamilyWarning,
   LlmFunction,
-  MAX_MODELS_PER_PROVIDER,
   ModelChoice,
   NoFreeEvaluatorSlotError,
   SingleAssignment,
@@ -472,12 +471,6 @@ export class LlmFunctionsPanelComponent {
     this.isCourse()
       ? courseChoicesOf(this.cardList(), this.discovered(), this.deploymentList())
       : choicesOf(this.cardList(), this.discovered(), 'platform'),
-  );
-
-  readonly fullProviders = computed(() =>
-    this.cardList()
-      .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
-      .map(card => card.id),
   );
 
   readonly loading = computed(() =>

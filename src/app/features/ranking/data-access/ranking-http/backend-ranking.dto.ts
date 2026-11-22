@@ -51,6 +51,10 @@ export interface BackendRankingRow {
   position: number;
   percentile: number;
   zone: BackendZone;
+  /** First row past a zone cutoff; supplied on the default server-paged staff order. */
+  cut?: BackendZone | null;
+  /** There is a rank gap before this row on the default server-paged staff order. */
+  gapBefore?: boolean;
   stats: BackendRankingStats;
 }
 
@@ -91,6 +95,11 @@ export interface BackendStudentRankingView extends BackendDataState {
 export interface BackendStaffRankingView extends BackendDataState {
   role: 'STAFF';
   rows: BackendRankingRow[];
+  /** PageInfo is unwrapped into the top-level response by Roadmap. */
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
   cutoffs: { p90: number; p10: number } | null;
   totalEnrolled: number;
 }
