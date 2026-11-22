@@ -60,7 +60,7 @@ import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
 } from '../../../../data-access/admin-course-catalog.service';
-import { reloadWhenDue } from '../../data-access/reload-when-due';
+import { reloadWhenDue } from '../../../../../../core/http/reload-when-due';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
   COURSE_FUNCTIONS,

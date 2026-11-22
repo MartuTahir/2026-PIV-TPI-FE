@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
-import { AFTER_DUE_MS, reloadWhenDue } from './reload-when-due';
+import { AFTER_DUE_MS, RETRY_AFTER_DUE_MS, reloadWhenDue } from './reload-when-due';
 
 describe('reloadWhenDue', () => {
   const NOW = Date.parse('2026-11-21T12:00:00Z');
@@ -49,12 +49,38 @@ describe('reloadWhenDue', () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
-  it('anInstantAlreadyPastIsNotWaitedFor_soAServerThatStillReportsItStartsNoLoop', () => {
+  it('readsAFewMoreTimesWhileTheServerStillReportsAPastChange_thenStops', () => {
+    // The server applies it with a job: the first read after the date still brings it.
+    instants.set([at(5)]);
+    TestBed.tick();
+    vi.advanceTimersByTime(5 * 60_000 + AFTER_DUE_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    for (const [index, delay] of RETRY_AFTER_DUE_MS.entries()) {
+      instants.set([at(5)]);
+      TestBed.tick();
+      vi.advanceTimersByTime(delay - 1);
+      expect(reload).toHaveBeenCalledTimes(index + 1);
+      vi.advanceTimersByTime(1);
+      expect(reload).toHaveBeenCalledTimes(index + 2);
+    }
+
+    instants.set([at(5)]);
+    TestBed.tick();
+    vi.advanceTimersByTime(24 * 60 * 60_000);
+    expect(reload).toHaveBeenCalledTimes(RETRY_AFTER_DUE_MS.length + 1);
+  });
+
+  it('stopsOnceTheReadNoLongerBringsThePastChange', () => {
     instants.set([at(-1)]);
     TestBed.tick();
+    vi.advanceTimersByTime(RETRY_AFTER_DUE_MS[0]);
+    expect(reload).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(60 * 60_000);
-    expect(reload).not.toHaveBeenCalled();
+    instants.set([]);
+    TestBed.tick();
+    vi.advanceTimersByTime(24 * 60 * 60_000);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('readsAgainWhenTheTabComesBackAfterAChangePassedWhileHidden', () => {
