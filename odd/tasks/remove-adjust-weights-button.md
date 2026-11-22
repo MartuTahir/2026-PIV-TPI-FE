@@ -11,6 +11,7 @@ Delivery: one PR, not opened here. Test runner: Vitest (`npx ng test --no-watch 
 
 - S1 (no adjust action). With weights that do not add up to 100 the sum error is shown and there is NO "Ajustar a 100 manteniendo proporciones" button; "Repartir en partes iguales" is still there.
 - S2 (rule kept). The weights must add up to 100 (tolerance +-0.01, `WEIGHT_TOLERANCE`); the notice "Los pesos suman X %: faltan/sobran Y %" stays, with the same text. Fixing it is the teacher's job.
+- S2b (way out in the notice). `autoGrading.totals.weightsMissing` / `weightsOver` now end with the exit, in es/en/pt: es "Los pesos suman 90 %: faltan 10 %. Corregilos o usá «Repartir en partes iguales».", en "... Fix them or use “Split evenly”.", pt "... Corrija-os ou use «Repartir em partes iguais».". The rest of the notice is unchanged. Covered by the exact-text assertions in `test-totals.component.spec.ts` and `test-cards-section.component.spec.ts` (RED before the copy change, GREEN after).
 - S3 (dead code gone). `rescaleToTotal`, `adjustedPoints`, `onAdjust`, the `adjust` output, its CSS, the undo text `autoGrading.listTools.undo.adjust` and `autoGrading.totals.adjustWeights` are removed in es/en/pt. `splitEvenly` and decimals are not touched (PR #2966).
 - S4 (other screens untouched). The grading-plan and course-calibration "Ajustar a 100 %" actions are different features and stay.
 

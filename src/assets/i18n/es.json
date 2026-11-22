@@ -36357,8 +36357,8 @@
     "totals": {
       "weights": "Peso total: {{ p }} %",
       "weightsHint": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.",
-      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %.",
-      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %.",
+      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
+      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",

@@ -36357,8 +36357,8 @@
     "totals": {
       "weights": "Total weight: {{ p }} %",
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
-      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
-      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing. Fix them or use “Split evenly”.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much. Fix them or use “Split evenly”.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
