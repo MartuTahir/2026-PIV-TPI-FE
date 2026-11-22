@@ -27372,9 +27372,9 @@
     },
     "editedChallenge": {
       "title": "The challenge changed",
-      "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
-      "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
-      "action": "Review and recalculate",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can retest it; nothing changes until you confirm.",
+      "bodyMany": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can retest them; nothing changes until you confirm.",
+      "action": "Review and retest",
       "dismiss": "Not now"
     },
     "term": {
@@ -43432,14 +43432,15 @@
       "rubricLabel": "Grade with the current rubric of the challenge",
       "rubricHelp": "By default each attempt keeps the rubric it started with. Turn it on only if you changed the rubric and want it applied to these attempts.",
       "reinferLabel": "Ask the AI for the grade again if what it sees changed",
-      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. It spends AI budget and you will authorize it first, seeing how many calls it takes."
+      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. Nothing is spent until you authorize the calls the batch shows you. If you turn it off, the AI keeps the scores it gave with the previous tests."
     },
     "request": {
       "submit": "Retest attempts",
       "submitting": "Asking for the retest…",
       "failed": "We could not ask for the retest. Try again; if it was already asked, it is the same batch.",
       "conflict": "There are no attempts to retest, or a request with other data already exists.",
-      "notFound": "We could not find the challenge, or you are not its creator."
+      "notFound": "We could not find the challenge, or you do not teach its cohort.",
+      "forbidden": "You can see the retests of this cohort, but asking for them, authorizing the AI or confirming them is up to a professor or coordinator of the cohort."
     },
     "skipReason": {
       "ADJUSTED_BY_PROFESSOR": "A professor already set the grade by hand; it is not overridden.",
@@ -43497,7 +43498,7 @@
       "status": {
         "QUEUED": "Queued",
         "CLAIMED": "Running",
-        "DISPATCHED": "Ready to confirm",
+        "DISPATCHED": "In progress",
         "SKIPPED": "Not graded",
         "FAILED": "Failed",
         "UNCHANGED": "No change",
@@ -43514,7 +43515,57 @@
         "UNAVAILABLE": "Could not be scored"
       },
       "excludeRow": "Leave out the attempt of {{ student }}",
-      "noNewGrade": "No new grade"
+      "noNewGrade": "No new grade",
+      "updateFailed": "We could not refresh the status. We show the last one we read and keep trying on our own.",
+      "updatedLive": "Updated at {{ time }}. It refreshes by itself, no need to reload.",
+      "updatedAt": "Updated at {{ time }}.",
+      "pendingGrade": "Waiting for the result…",
+      "awaitingAiGrade": "Waits for the AI authorization",
+      "progress": {
+        "label": "Attempts already finished",
+        "value": "{{ done }} of {{ total }}"
+      },
+      "steps": {
+        "requested": "Requested",
+        "running": "Tests run",
+        "ai": "AI scores",
+        "review": "You review and confirm",
+        "applied": "Grades applied"
+      },
+      "phase": {
+        "RUNNING": {
+          "label": "Running the attempts",
+          "detail": "{{ done }} of {{ total }} finished. No grade has changed yet."
+        },
+        "AI_RUNNING": {
+          "label": "The AI is scoring",
+          "detail": "The tests already ran; the AI is scoring the criteria you authorized. No grade has changed yet."
+        },
+        "AWAITING_AI": {
+          "label": "Your authorization to use the AI is missing",
+          "detail": "The tests already ran. Authorize the AI calls to finish the batch; until then it cannot be confirmed."
+        },
+        "READY": {
+          "label": "Ready to confirm",
+          "detail": "All {{ total }} attempts finished. Review how each grade changes and confirm the batch: only then are they applied.",
+          "nothing": "The batch finished with no new grades to apply. Confirm it to close it."
+        },
+        "CONFIRMED": {
+          "label": "Grades applied",
+          "detail": "The batch is confirmed."
+        }
+      },
+      "stage": {
+        "WAITING": "Queued",
+        "RUNNING": "Running the tests",
+        "AI_RUNNING": "The AI is scoring",
+        "FIRST_RUNNING": "Grading (first grade)",
+        "AWAITING_AI": "Waits for your AI authorization",
+        "READY": "Ready to confirm",
+        "FIRST_GRADED": "Got its first grade",
+        "FAILED": "Failed",
+        "SKIPPED": "Not graded again"
+      }
     },
     "ai": {
       "title": "Your authorization to use the AI is needed",
@@ -43578,7 +43629,8 @@
       },
       "status": {
         "open": "Open",
-        "confirmed": "Confirmed"
+        "confirmed": "Confirmed",
+        "running": "In progress ({{ done }}/{{ total }})"
       },
       "openOne": "Open the batch of {{ date }}",
       "current": "You are seeing it",
@@ -43590,7 +43642,15 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
       "action": "Retest attempts",
-      "open": "Retest attempts"
+      "open": "Retest attempts",
+      "batchTitle": "Retest of attempts",
+      "openBatch": "See the retest",
+      "batch": {
+        "RUNNING": "A retest is in progress: {{ done }} of {{ total }} attempts finished. No grade changes until you confirm it.",
+        "AI_RUNNING": "The AI is scoring the attempts of the retest. No grade changes until you confirm it.",
+        "AWAITING_AI": "The retest waits for your authorization to use the AI.",
+        "READY": "The retest finished. Review the grades and confirm them."
+      }
     }
   },
   "calibrationFlow": {

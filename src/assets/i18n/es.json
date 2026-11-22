@@ -27313,9 +27313,9 @@
     },
     "editedChallenge": {
       "title": "El desafío cambió",
-      "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
-      "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
-      "action": "Revisar y recalcular",
+      "bodyOne": "1 intento entregado se corrigió con tests o una rúbrica que el desafío ya no tiene. Podés reevaluarlo; nada cambia hasta que confirmes.",
+      "bodyMany": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés reevaluarlos; nada cambia hasta que confirmes.",
+      "action": "Revisar y reevaluar",
       "dismiss": "Ahora no"
     },
     "submissions": {
@@ -43432,14 +43432,15 @@
       "rubricLabel": "Calificar con la rúbrica actual del desafío",
       "rubricHelp": "Por defecto cada intento conserva la rúbrica con la que empezó. Activalo solo si cambiaste la rúbrica y querés aplicarla a estos intentos.",
       "reinferLabel": "Volver a pedirle la nota a la IA si cambió lo que ve",
-      "reinferHelp": "Solo para intentos con plan de calificación. Si los resultados de los tests cambiaron, los criterios de IA se puntúan de nuevo. Gasta cupo de IA y vas a poder autorizarlo antes, viendo cuántas llamadas son."
+      "reinferHelp": "Solo para intentos con plan de calificación. Si los resultados de los tests cambiaron, los criterios de IA se puntúan de nuevo. No gasta nada hasta que autorices las llamadas que te muestra el lote. Si lo apagás, la IA conserva las notas que dio con los tests anteriores."
     },
     "request": {
       "submit": "Reevaluar intentos",
       "submitting": "Pidiendo la reevaluación…",
       "failed": "No pudimos pedir la reevaluación. Probá de nuevo; si ya se había pedido, es el mismo lote.",
       "conflict": "No hay intentos para reevaluar o ya hay un pedido con otros datos.",
-      "notFound": "No encontramos el desafío o no sos quien lo creó."
+      "notFound": "No encontramos el desafío o no sos docente de su comisión.",
+      "forbidden": "Podés ver las reevaluaciones de esta comisión, pero pedirlas, autorizar la IA o confirmarlas lo hace un profesor o coordinador de la comisión."
     },
     "skipReason": {
       "ADJUSTED_BY_PROFESSOR": "Un profesor ya fijó la nota a mano; no se pisa.",
@@ -43497,7 +43498,7 @@
       "status": {
         "QUEUED": "En cola",
         "CLAIMED": "Corriendo",
-        "DISPATCHED": "Lista para confirmar",
+        "DISPATCHED": "En proceso",
         "SKIPPED": "No se corrigió",
         "FAILED": "Falló",
         "UNCHANGED": "Sin cambios",
@@ -43514,7 +43515,57 @@
         "UNAVAILABLE": "No se pudo puntuar"
       },
       "excludeRow": "Dejar afuera el intento de {{ student }}",
-      "noNewGrade": "Sin nota nueva"
+      "noNewGrade": "Sin nota nueva",
+      "updateFailed": "No pudimos actualizar el estado. Mostramos el último que leímos y seguimos intentando solos.",
+      "updatedLive": "Actualizado a las {{ time }}. Se actualiza solo, no hace falta recargar.",
+      "updatedAt": "Actualizado a las {{ time }}.",
+      "pendingGrade": "Esperando el resultado…",
+      "awaitingAiGrade": "Espera la autorización de IA",
+      "progress": {
+        "label": "Intentos que ya terminaron",
+        "value": "{{ done }} de {{ total }}"
+      },
+      "steps": {
+        "requested": "Pedido",
+        "running": "Se corren los tests",
+        "ai": "Puntúa la IA",
+        "review": "Revisás y confirmás",
+        "applied": "Notas aplicadas"
+      },
+      "phase": {
+        "RUNNING": {
+          "label": "Corriendo los intentos",
+          "detail": "Terminaron {{ done }} de {{ total }}. Todavía no cambió ninguna nota."
+        },
+        "AI_RUNNING": {
+          "label": "La IA está puntuando",
+          "detail": "Los tests ya corrieron; la IA está puntuando los criterios que autorizaste. Todavía no cambió ninguna nota."
+        },
+        "AWAITING_AI": {
+          "label": "Falta tu autorización para usar la IA",
+          "detail": "Los tests ya corrieron. Autorizá las llamadas a la IA para terminar el lote; hasta entonces no se puede confirmar."
+        },
+        "READY": {
+          "label": "Listo para confirmar",
+          "detail": "Terminaron los {{ total }} intentos. Revisá cómo cambia cada nota y confirmá el lote: recién ahí se aplican.",
+          "nothing": "El lote terminó sin notas nuevas para aplicar. Confirmalo para cerrarlo."
+        },
+        "CONFIRMED": {
+          "label": "Notas aplicadas",
+          "detail": "El lote está confirmado."
+        }
+      },
+      "stage": {
+        "WAITING": "En cola",
+        "RUNNING": "Corriendo los tests",
+        "AI_RUNNING": "La IA está puntuando",
+        "FIRST_RUNNING": "Corrigiendo (primera nota)",
+        "AWAITING_AI": "Espera tu autorización de IA",
+        "READY": "Lista para confirmar",
+        "FIRST_GRADED": "Recibió su primera nota",
+        "FAILED": "Falló",
+        "SKIPPED": "No se corrigió"
+      }
     },
     "ai": {
       "title": "Falta tu autorización para usar la IA",
@@ -43578,7 +43629,8 @@
       },
       "status": {
         "open": "Abierto",
-        "confirmed": "Confirmado"
+        "confirmed": "Confirmado",
+        "running": "En curso ({{ done }}/{{ total }})"
       },
       "openOne": "Abrir el lote del {{ date }}",
       "current": "Lo estás viendo",
@@ -43590,7 +43642,15 @@
       "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
       "bodyOne": "1 intento entregado se corrigió con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlo; nada cambia hasta que confirmes.",
       "action": "Reevaluar intentos",
-      "open": "Reevaluar intentos"
+      "open": "Reevaluar intentos",
+      "batchTitle": "Reevaluación de intentos",
+      "openBatch": "Ver la reevaluación",
+      "batch": {
+        "RUNNING": "Hay una reevaluación en curso: terminaron {{ done }} de {{ total }} intentos. Ninguna nota cambia hasta que la confirmes.",
+        "AI_RUNNING": "La IA está puntuando los intentos de la reevaluación. Ninguna nota cambia hasta que la confirmes.",
+        "AWAITING_AI": "La reevaluación espera tu autorización para usar la IA.",
+        "READY": "La reevaluación terminó. Revisá las notas y confirmalas."
+      }
     }
   },
   "calibrationFlow": {

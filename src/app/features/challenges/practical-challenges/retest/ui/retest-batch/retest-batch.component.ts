@@ -5,10 +5,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
-  GenericSpinner,
+  GenericProgress,
   GenericStat,
+  GenericStatusLabel,
+  GenericStepper,
   GenericTable,
   GenericTableCell,
+  type GenericStep,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -18,11 +21,16 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import {
   RetestBatch,
+  RetestBatchPhase,
   RetestChange,
+  RetestItem,
+  RetestItemStage,
   awaitsAiAuthorization,
   canConfirm,
   canRetry,
-  isInProgress,
+  phaseOf,
+  progressOf,
+  stageOf,
 } from '../../data-access/challenge-retest.models';
 import { RetestAttempt, RetestStudent, attemptOf } from '../../data-access/challenge-retest.view';
 
@@ -33,6 +41,40 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
   SAME: 'neutral',
   NEW: 'primary',
   UNKNOWN: 'neutral',
+};
+
+/** Tone of the status of an attempt, by where it stands. */
+type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+
+/** Tone of each stage of an attempt that the confirmation has not decided yet. */
+const STAGE_TONES: Readonly<Record<RetestItemStage, StatusTone>> = {
+  WAITING: 'neutral',
+  RUNNING: 'info',
+  AWAITING_AI: 'warning',
+  READY: 'success',
+  FIRST_GRADED: 'success',
+  FAILED: 'danger',
+  SKIPPED: 'neutral',
+  SETTLED: 'neutral',
+};
+
+/** Tone of an attempt the confirmation already decided, by its final status. */
+const SETTLED_TONES: Readonly<Partial<Record<string, StatusTone>>> = {
+  APPLIED: 'success',
+  UNCHANGED: 'neutral',
+  EXCLUDED: 'neutral',
+  SUPERSEDED: 'warning',
+  CONFLICT: 'danger',
+  GRADED: 'success',
+};
+
+/** Tone of the status line of the whole batch, by its phase. */
+const PHASE_TONES: Readonly<Record<RetestBatchPhase, 'info' | 'success' | 'warning'>> = {
+  RUNNING: 'info',
+  AI_RUNNING: 'info',
+  AWAITING_AI: 'warning',
+  READY: 'success',
+  CONFIRMED: 'success',
 };
 
 /**
@@ -50,24 +92,35 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
     GenericButton,
     GenericCallout,
     GenericCheckbox,
-    GenericSpinner,
+    GenericProgress,
     GenericStat,
+    GenericStatusLabel,
+    GenericStepper,
     GenericTable,
     GenericTableCell,
     TPipe,
   ],
   template: `
-    @if (aiRunning()) {
-      <generic-callout tone="info">
-        <generic-spinner size="sm" [label]="'challengeRetest.ai.running' | t" />
-        {{ 'challengeRetest.ai.running' | t }}
-      </generic-callout>
-    } @else if (running()) {
-      <generic-callout tone="info">
-        <generic-spinner size="sm" [label]="'challengeRetest.batch.running' | t" />
-        {{ 'challengeRetest.batch.running' | t }}
-      </generic-callout>
-    }
+    <div class="retest-batch__status">
+      <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" [readonly]="true" />
+      <generic-status-label [label]="phaseLabel()" [tone]="phaseTone()" [detail]="phaseDetail()" />
+      @if (showProgress()) {
+        <generic-progress
+          [value]="progress().done"
+          [max]="progress().total"
+          [label]="'challengeRetest.batch.progress.label' | t"
+          [valueText]="progressText()"
+          [showValue]="true"
+        />
+      }
+      @if (pollFailed()) {
+        <generic-callout tone="warning">
+          {{ 'challengeRetest.batch.updateFailed' | t }}
+        </generic-callout>
+      } @else if (updatedText()) {
+        <p class="retest-batch__updated">{{ updatedText() }}</p>
+      }
+    </div>
 
     @if (summary(); as counts) {
       <div
@@ -166,17 +219,11 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
         </generic-badge>
       </ng-template>
       <ng-template genericTableCell="status" let-row>
-        @if (row['reason']) {
-          {{ 'challengeRetest.skipReason.' + row['reason'] | t }}
-        } @else {
-          {{ 'challengeRetest.batch.status.' + row['status'] | t }}
-        }
-        @if (row['ai']) {
-          <br />
-          <generic-badge tone="gold">
-            {{ 'challengeRetest.batch.aiState.' + row['ai'] | t }}
-          </generic-badge>
-        }
+        <generic-status-label
+          [label]="row['stageLabel'] + ''"
+          [tone]="row['stageTone']"
+          [detail]="row['stageDetail'] + ''"
+        />
         @if (row['detail']) {
           <span class="retest-batch__detail">{{ row['detail'] }}</span>
         }
@@ -218,6 +265,18 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
       margin-block: var(--tpi-space-4, 1rem);
     }
 
+    .retest-batch__status {
+      display: grid;
+      gap: var(--tpi-space-3, 0.75rem);
+      margin-block: var(--tpi-space-4, 1rem);
+    }
+
+    .retest-batch__updated {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+    }
+
     .retest-batch__detail {
       display: block;
       margin-block-start: var(--tpi-space-1, 0.25rem);
@@ -254,6 +313,12 @@ export class RetestBatchComponent {
   /** The attempt whose retry is in flight, if any. */
   readonly retryingId = input<string | null>(null);
 
+  /** When the page last read the batch, to say how fresh what the professor sees is. */
+  readonly lastReadAt = input<Date | null>(null);
+
+  /** Whether the last read failed; the page keeps trying and the batch shown is the last one read. */
+  readonly pollFailed = input(false);
+
   /** The professor authorizes the spend of the AI evaluator. */
   readonly authorize = output<void>();
 
@@ -267,12 +332,97 @@ export class RetestBatchComponent {
   readonly excludedChange = output<ReadonlySet<string>>();
 
   protected readonly summary = computed(() => this.batch().summary);
-  protected readonly running = computed(() => isInProgress(this.batch()));
-  protected readonly aiRunning = computed(() =>
-    (this.batch().items ?? []).some(item => item.aiState === 'RUNNING'),
-  );
+  protected readonly phase = computed(() => phaseOf(this.batch()));
+  protected readonly progress = computed(() => progressOf(this.batch()));
   protected readonly needsAiAuthorization = computed(() => awaitsAiAuthorization(this.batch()));
   protected readonly confirmable = computed(() => canConfirm(this.batch()));
+
+  /** Whether the AI evaluator takes part in this batch, which adds its own step. */
+  private readonly withAi = computed(() => this.batch().llmPolicy === 'REINFER_CHANGED');
+
+  /** The steps of a batch, in the order the professor lives them. */
+  protected readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    const steps: GenericStep[] = [
+      { id: 'requested', label: this.i18n.t('challengeRetest.batch.steps.requested') },
+      { id: 'running', label: this.i18n.t('challengeRetest.batch.steps.running') },
+    ];
+    if (this.withAi()) {
+      steps.push({ id: 'ai', label: this.i18n.t('challengeRetest.batch.steps.ai') });
+    }
+    steps.push(
+      { id: 'review', label: this.i18n.t('challengeRetest.batch.steps.review') },
+      { id: 'applied', label: this.i18n.t('challengeRetest.batch.steps.applied') },
+    );
+    return steps;
+  });
+
+  /** The active step, from the phase of the batch. */
+  protected readonly stepIndex = computed(() => {
+    const ids = this.steps().map(step => step.id);
+    switch (this.phase()) {
+      case 'RUNNING':
+        return ids.indexOf('running');
+      case 'AWAITING_AI':
+      case 'AI_RUNNING':
+        return Math.max(ids.indexOf('ai'), ids.indexOf('running'));
+      case 'READY':
+        return ids.indexOf('review');
+      case 'CONFIRMED':
+        return ids.indexOf('applied');
+    }
+  });
+
+  protected readonly phaseTone = computed(() => PHASE_TONES[this.phase()]);
+
+  /** Where the batch stands, in a few words. */
+  protected readonly phaseLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`challengeRetest.batch.phase.${this.phase()}.label`);
+  });
+
+  /** What it means for the professor and what comes next. */
+  protected readonly phaseDetail = computed(() => {
+    this.i18n.lang();
+    const phase = this.phase();
+    const { done, total } = this.progress();
+    if (phase === 'READY' && (this.summary()?.ready ?? 0) === 0) {
+      return this.i18n.t('challengeRetest.batch.phase.READY.nothing');
+    }
+    if (phase === 'CONFIRMED') {
+      const confirmedAt = this.batch().confirmedAt;
+      return confirmedAt == null
+        ? ''
+        : this.i18n.t('challengeRetest.batch.confirmedBy', {
+            date: this.format.dateTime(confirmedAt),
+          });
+    }
+    return this.i18n.t(`challengeRetest.batch.phase.${phase}.detail`, { done, total });
+  });
+
+  /** The bar is shown while the attempts run, once the backend counted them. */
+  protected readonly showProgress = computed(
+    () => this.phase() === 'RUNNING' && this.progress().total > 0,
+  );
+
+  protected readonly progressText = computed(() => {
+    this.i18n.lang();
+    const { done, total } = this.progress();
+    return this.i18n.t('challengeRetest.batch.progress.value', { done, total });
+  });
+
+  /** How fresh the batch on screen is, and whether it keeps refreshing by itself. */
+  protected readonly updatedText = computed(() => {
+    this.i18n.lang();
+    const readAt = this.lastReadAt();
+    if (readAt === null) {
+      return '';
+    }
+    const time = this.format.timeWithSeconds(readAt);
+    return this.phase() === 'CONFIRMED'
+      ? this.i18n.t('challengeRetest.batch.updatedAt', { time })
+      : this.i18n.t('challengeRetest.batch.updatedLive', { time });
+  });
 
   /** Attempts that wait for the AI authorization, in words with their singular ("1 intento"). */
   protected readonly aiAttemptsText = computed(() =>
@@ -345,18 +495,71 @@ export class RetestBatchComponent {
         previous: item.previousQuality == null ? '—' : item.previousQuality.toFixed(2),
         proposed:
           item.proposedQuality == null
-            ? this.i18n.t('challengeRetest.batch.noNewGrade')
+            ? this.pendingGradeText(item)
             : item.proposedQuality.toFixed(2),
         change: item.change,
-        status: item.status,
-        reason: item.reasonCode,
-        ai: item.aiState,
+        stageLabel: this.stageLabel(item),
+        stageTone: this.stageTone(item),
+        stageDetail: item.reasonCode
+          ? this.i18n.t('challengeRetest.skipReason.' + item.reasonCode)
+          : '',
         detail: item.failureDetail,
         retryable: this.batch().confirmedAt == null && canRetry(item),
         excludable: this.batch().confirmedAt == null && item.proposedQuality != null,
       };
     });
   });
+
+  /**
+   * Where an attempt stands, in words: the stage while the batch decides it, the final status once confirmed.
+   * @param item the attempt of the batch
+   * @returns the translated label
+   */
+  private stageLabel(item: RetestItem): string {
+    const stage = stageOf(item);
+    if (stage === 'SETTLED' || item.status === 'GRADED') {
+      return this.i18n.t('challengeRetest.batch.status.' + item.status);
+    }
+    if (stage === 'RUNNING') {
+      if (item.aiState === 'RUNNING') {
+        return this.i18n.t('challengeRetest.batch.stage.AI_RUNNING');
+      }
+      if (item.gradingKind === 'FIRST') {
+        return this.i18n.t('challengeRetest.batch.stage.FIRST_RUNNING');
+      }
+    }
+    return this.i18n.t('challengeRetest.batch.stage.' + stage);
+  }
+
+  /**
+   * Tone of where an attempt stands.
+   * @param item the attempt of the batch
+   * @returns the tone, which never relies on color alone because the label says the word
+   */
+  private stageTone(item: RetestItem): StatusTone {
+    const stage = stageOf(item);
+    if (stage === 'SETTLED' || item.status === 'GRADED') {
+      return SETTLED_TONES[item.status] ?? 'neutral';
+    }
+    return STAGE_TONES[stage];
+  }
+
+  /**
+   * What the new-grade column says while an attempt has none: that it is coming, that it waits for the AI, or
+   * that there is none.
+   * @param item the attempt of the batch
+   * @returns the translated text
+   */
+  private pendingGradeText(item: RetestItem): string {
+    const stage = stageOf(item);
+    if (stage === 'WAITING' || stage === 'RUNNING') {
+      return this.i18n.t('challengeRetest.batch.pendingGrade');
+    }
+    if (stage === 'AWAITING_AI') {
+      return this.i18n.t('challengeRetest.batch.awaitingAiGrade');
+    }
+    return this.i18n.t('challengeRetest.batch.noNewGrade');
+  }
 
   /**
    * Badge tone of the way a grade moves.
