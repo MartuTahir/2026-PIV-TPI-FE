@@ -4,39 +4,33 @@
   display: block;
 }
 
+/*
+ * A grid that takes its host's columns when the host lays them out (the profile page does, so the
+ * palettes and the picker share the modes row's width while the actions reach the card's edge).
+ * Anywhere else it is one column: the blocks stack, the actions under them.
+ */
 .picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-4);
 }
 
 /*
- * Left: the recommended palettes with the preview under them, as wide as their content. Right: the
- * free colour picker at its own width, in the space left beside them and leaning towards them. Two
- * empty spacers share that space, two parts before the picker and three after it; they have no
- * base width, so they never decide when the picker wraps under the palettes. Plain flex wrapping
- * (no container query) so the picker never depends on the width of whatever holds it.
+ * Left: the recommended palettes with the preview under them. Right: the free colour picker at its
+ * own width, against the right edge (the profile page sizes this block so that edge lines up with
+ * the dyslexia switch). When there is no room for the picker beside them it wraps under them.
+ * Plain flex wrapping (no container query) so the picker never depends on the width of whatever
+ * holds it. Width 0 with a full minimum: it fills its column without ever widening it.
  */
 .cols {
+  grid-column: 1;
+  width: 0;
+  min-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-
-  /* No column gap: the empty spacers would each add one. The left column carries it instead. */
-  gap: var(--space-5) 0;
-}
-
-.cols::before,
-.cols::after {
-  content: '';
-  flex: 2 1 0;
-  min-width: 0;
-  order: 1;
-}
-
-.cols::after {
-  flex-grow: 3;
-  order: 3;
+  gap: var(--space-5) var(--space-7);
 }
 
 .main-col {
@@ -45,14 +39,13 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-  margin-inline-end: var(--space-7);
 }
 
 /* Wide enough to pick comfortably; the code field and the spectrum fill it. */
 .free-col {
   flex: 0 0 20rem;
   max-width: 100%;
-  order: 2;
+  margin-inline-start: auto;
 }
 
 .col {
@@ -267,6 +260,7 @@
 }
 
 .actions {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
