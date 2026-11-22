@@ -7,85 +7,98 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { NavigationExtras, Router, RouterLink } from '@angular/router';
+import { finalize, Observable } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericEmptyState,
   GenericConfirmModal,
+  GenericEmptyState,
   GenericProgress,
   GenericSkeleton,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTablePaginationLabels,
-  GenericTableRow,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
-import { ToastService } from '../../../../core/services/toast.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { I18nPort, TPipe, translateOr } from '../../../../core/i18n';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import {
-  errorWithinPar14,
-  failureAnswer,
-  formatScore,
-  GoldenSetVersion,
-  isDimension,
+  caseDimensionKeys,
+  GoldenSetCase,
   isFinalRun,
-  maeWithinPar14,
-  MAX_FINAL_MAE,
-  MAX_INDIVIDUAL_ERROR,
+  isNotFound,
   nextPollDelay,
-  runFailureKey,
+  parseReferenceScore,
   runTone,
-  ScoreCorrection,
 } from '../../data-access/calibration.models';
-import { CalibrationModelsService, relaunchModelOf } from '../../data-access/calibration-models';
 import {
-  ChallengeCalibrationService,
+  CalibrationCorrectionsService,
+  CaseScoreCorrection,
+  confirmationDifferences,
+  CorrectionProblem,
+  correctionProblem,
+  derivedRunInfo,
+  derivedRunQuery,
+  modelScoresOf,
+  ScoreCorrectionRun,
+  ScoreDifference,
+  unstableCaseIds,
+} from '../../data-access/calibration-corrections-api';
+import { CourseChallengesCalibrationService } from '../../data-access/course-challenges-api';
+import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  ChallengeCalibrationService,
+  IdempotencyKeys,
   mayRetry,
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import {
-  CorrectionDraftLeftError,
-  GoldenSetCorrectionService,
-  PublishUnconfirmedError,
-} from '../../data-access/golden-set-correction';
-import {
-  ScoreReviewModalComponent,
-  ScoreReviewTarget,
-} from '../../ui/score-review-modal/score-review-modal.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+  ScoreChangeToConfirm,
+  ScoreConfirmDialogComponent,
+} from '../../ui/score-confirm-dialog/score-confirm-dialog.component';
+import { ReviewDimension } from '../../ui/review-case-card/review-case-card.component';
+import { RunCaseCardComponent } from '../../ui/run-case-card/run-case-card.component';
 
-/** A correction waiting to be published, with what the list shows of it. */
-export interface PendingCorrection extends ScoreCorrection {
-  case_number: number;
-  dimension_label: string;
+/** What the page keeps of one case the teacher is editing: whether its editor is open, and the text typed. */
+interface CaseDraft {
+  open: boolean;
+  typed: Readonly<Record<string, string>>;
 }
 
+/** The notes of a run the teacher has not applied yet, per case. */
+type RunDrafts = Readonly<Record<string, CaseDraft>>;
+
+const NO_TYPED: Readonly<Record<string, string>> = {};
+
+/** What is known of an approved run: whether it rules the course, a challenge, or nothing yet. */
+type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' | 'checking';
+
 /**
- * Detail of one calibration run (`/courses/:cohortId/ai-consumption/calibration/runs/:runId`).
+ * Follow-up of one calibration run (`/courses/:cohortId/ai-consumption/calibration/runs/:runId`):
+ * how far it got and how it ended, in plain words. A passed run is already the course's
+ * calibration; one that did not pass says why (what the backend sent) and goes back to the review
+ * of the draft it came from.
  *
- * Follows the run until it finishes (every 3 s for a minute, then every 10 s), shows its PAR-14
- * numbers and its results case by case. A teacher who can write may correct a human reference
- * score of the Golden Set the run used, with a reason: the corrections are published together as
- * the next version of that Golden Set, and the teacher goes back to start a new calibration with
- * it. Leaving with corrections not yet published asks first. When the Golden Set already has a
- * newer version, the page says so and does not offer corrections, which the backend would refuse.
- * There is no cancel button: a run cannot be cancelled.
+ * Once a course run is finished it lists its cases, the unstable ones first, and fixes a score:
+ * the teacher edits reference scores as many as needed, and "Aplicar cambios" sends them all in one
+ * request (one derived run, all or nothing). Until then the edits live in this page, so a refresh
+ * never replaces them. Accepting the model's scores (one case or all) and evaluating a case again
+ * are one action each. Every action sends an Idempotency-Key for its intention: a double click
+ * sends one request. A change of more than 20 points waits for the teacher's explicit confirmation
+ * in a dialog before the batch is sent again.
+ *
+ * It follows the run until it finishes (every 3 s for a minute, then every 10 s).
  */
 @Component({
   selector: 'app-calibration-run-page',
@@ -95,246 +108,509 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericEmptyState,
     GenericConfirmModal,
+    GenericEmptyState,
     GenericProgress,
     GenericSkeleton,
-    GenericTable,
-    GenericTableCell,
     RouterLink,
-    ScoreReviewModalComponent,
+    RunCaseCardComponent,
+    ScoreConfirmDialogComponent,
     TPipe,
   ],
   templateUrl: './calibration-run-page.component.html',
   styleUrl: './calibration-run-page.component.css',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationRunPageComponent implements LeaveConfirmable {
-  protected readonly pageSize = persistedPageSize(
-    PAGE_SIZE.list,
-    'courses.calibration.run.metrics',
-  );
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
-
-  /** Texts of the built-in pager in the active language. */
-  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
-    this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
-    return {
-      showingLabel: t('showing'),
-      ofLabel: t('of'),
-      pageSizeLabel: t('pageSize'),
-      navLabel: t('nav'),
-      previousLabel: t('previous'),
-      nextLabel: t('next'),
-      pageLabel: t('page'),
-    };
-  });
-
   private readonly facade = inject(CohortContextFacade);
-  private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
-  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
-  private readonly rubricsApi = inject(CourseRubricsService);
-  private readonly modelsApi = inject(CalibrationModelsService);
-  private readonly corrections = inject(GoldenSetCorrectionService);
-  private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly corrections = inject(CalibrationCorrectionsService);
+  private readonly runsApi = inject(CourseCalibrationRunsService);
+  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
+  private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly challengesApi = inject(CourseChallengesCalibrationService);
+  /** One key per correction: a retry after a lost answer replays it instead of repeating it. */
+  private readonly keys = new IdempotencyKeys();
+  private readonly calibration = inject(CALIBRATION_SCOPE, { optional: true });
+  private readonly flow = this.calibration?.flow ?? null;
 
+  /** Whose run it is; the admin's routes say `platform`. */
+  readonly scope = input<'course' | 'platform'>('course');
   /** Route param. */
   readonly runId = input.required<string>();
+  /** The draft this run came from (query param), to go back to its review. */
+  readonly draft = input<string | undefined>(undefined);
+  /** Query params of a derived run (see `derivedRunQuery`): the run it comes from... */
+  readonly parent = input<string | undefined>(undefined);
+  /** ...how many cases it evaluates with the model... */
+  readonly reevaluating = input<string | undefined>(undefined);
+  /** ...and whether a reference score is the model's own. */
+  readonly noHumanRef = input<string | undefined>(undefined);
 
-  readonly maxMae = MAX_FINAL_MAE;
-  readonly maxError = MAX_INDIVIDUAL_ERROR;
-  readonly courseId = computed(() => this.facade.cohort()?.id);
-  /** The models a relaunch may use: the run's own, while it is still offered. */
-  private readonly models = this.modelsApi.modelsResource(() => this.courseId());
-  /** The models answered (or failed): publishing waits, so a slow read is not told as a failure. */
-  readonly modelsReady = computed(() => !!this.models.value() || !!this.models.error());
-  /** The page shows a failed read of the run and of its metrics itself. */
-  readonly run = this.challengeApi.runResource(() => {
+  readonly platform = computed(() => this.scope() === 'platform' && this.flow !== null);
+  readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
+  readonly canWrite = computed(() => this.facade.canWrite());
+  private readonly courseRun = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, runId: this.runId() } : undefined;
   }, QUIET_WIRE);
+  private readonly platformRun = this.flow?.run(() => (this.platform() ? this.runId() : undefined));
+  /** The page shows a failed read of the run itself (the course's, or the platform's). */
+  readonly run = {
+    value: computed(() => (this.platform() ? this.platformRun?.value() : this.courseRun.value())),
+    error: computed(() => (this.platform() ? this.platformRun?.error() : this.courseRun.error())),
+    isLoading: computed(() =>
+      this.platform() ? !!this.platformRun?.isLoading?.() : this.courseRun.isLoading(),
+    ),
+    reload: (): void =>
+      void (this.platform() ? this.platformRun?.reload() : this.courseRun.reload()),
+  };
 
-  readonly current = computed(() => this.run.value());
-  /**
-   * A finished run cannot be edited nor cancelled: changing it means calibrating again. The
-   * wizard opens with this run's versions selected, for the teacher to change one of them.
-   */
-  readonly recalibrateParams = computed(() => {
-    const run = this.current();
-    return run && isFinalRun(run.state) && this.facade.canWrite()
-      ? {
-          rubricVersionId: run.rubric_version_id ?? null,
-          goldenSetVersionId: run.golden_set_version_id ?? null,
-        }
+  /** What the page knows of the run it comes from, when a correction created it. */
+  readonly derived = computed(() =>
+    derivedRunInfo({
+      parent: this.parent(),
+      reevaluating: this.reevaluating(),
+      noHumanRef: this.noHumanRef(),
+    }),
+  );
+  readonly parentLink = computed(() => {
+    const parent = this.derived()?.parent;
+    const courseId = this.courseId();
+    return parent && courseId
+      ? this.router.parseUrl(
+          `/courses/${courseId}/ai-consumption/calibration/runs/${encodeURIComponent(parent)}${
+            this.draft() ? `?draft=${encodeURIComponent(this.draft() ?? '')}` : ''
+          }`,
+        )
       : null;
   });
+
+  readonly current = computed(() => this.run.value());
   readonly finished = computed(() => {
     const run = this.current();
     return !!run && isFinalRun(run.state);
   });
-  /** A finished run that has PAR-14 numbers has results case by case. */
-  readonly hasNumbers = computed(() => this.finished() && this.current()?.mae_final !== undefined);
-
-  readonly metrics = this.runsApi.metricsResource(() => {
-    const courseId = this.courseId();
-    return courseId && this.hasNumbers() ? { courseId, runId: this.runId() } : undefined;
-  }, QUIET_WIRE);
-  /** The Golden Set the run used: case numbers, conversations and the corrections' base. */
-  readonly goldenSet = this.goldenSetsApi.detailResource(() => {
-    const courseId = this.courseId();
-    const versionId = this.current()?.golden_set_version_id;
-    return courseId && versionId && this.hasNumbers() ? { courseId, versionId } : undefined;
-  });
-  /** The rubric the run used, for the anchors shown while reviewing a score. */
-  readonly rubric = this.rubricsApi.rubricResource(() => {
-    const courseId = this.courseId();
-    const versionId = this.current()?.rubric_version_id;
-    return courseId && versionId && this.hasNumbers() ? { courseId, versionId } : undefined;
-  });
-
+  readonly passed = computed(() => this.current()?.state === 'PASSED');
   /**
-   * The course's Golden Set versions, to tell whether the run's version is still the latest. A
-   * failed read only skips that hint, so it raises no toast.
+   * Where an approved course run stands. The run itself does not say whether it was activated, so
+   * the page reads what the course (`/active-calibration`) and its challenges say about it.
    */
-  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(
-    () => (this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined),
+  private readonly activeCalibration = this.runsApi.activeResource(
+    () => (this.passed() && !this.platform() ? this.courseId() : undefined),
     QUIET_WIRE,
   );
-  /**
-   * A later version of the run's Golden Set (a draft or a published one), the newest first. The
-   * backend only creates a next version from the latest one, so corrections would end in a 409.
-   */
-  readonly newerVersion = computed(() => {
-    const base = this.goldenSet.value();
-    if (!base) {
-      return null;
+  private readonly challengeCalibrations = this.challengesApi.challengesResource(() =>
+    this.passed() && !this.platform() ? this.courseId() : undefined,
+  );
+  private readonly challengeTitles = this.challengesApi.titlesResource(() =>
+    this.passed() && !this.platform() ? this.courseId() : undefined,
+  );
+
+  /** The challenge this approved run governs on its own (not the course's calibration), if any. */
+  readonly governedChallenge = computed(() =>
+    this.challengeCalibrations
+      .value()
+      ?.challenges.find(
+        item => item.calibration_run_id === this.runId() && item.governing !== 'INHERITS',
+      ),
+  );
+
+  /** What the "approved" callout says: from the real state, never assumed. */
+  readonly passedStatus = computed<PassedStatus>(() => {
+    if (this.platform()) return 'platform';
+    if (this.activeCalibration.value()?.calibration_run_id === this.runId()) return 'active';
+    if (this.governedChallenge()) return 'challenge';
+    if (this.activeCalibration.isLoading() || this.challengeCalibrations.isLoading()) {
+      return 'checking';
     }
-    const newer = (this.goldenSetVersions.value()?.items ?? [])
-      .filter(item => item.family_id === base.family_id && item.version > base.version)
-      .sort((a, b) => b.version - a.version);
-    return newer[0] ?? null;
+    // A course without an active calibration answers 404: that is "not active", not a failure.
+    const activeError = this.activeCalibration.error();
+    const unreadable =
+      (!!activeError && !isNotFound(activeError)) || !!this.challengeCalibrations.error();
+    return unreadable ? 'unknown' : 'pending';
+  });
+  /** The name of the challenge it governs, when Roadmap gives it. */
+  readonly governedChallengeName = computed(() => {
+    const id = this.governedChallenge()?.challenge_id;
+    return (id ? this.challengeTitles.value()?.get(id) : undefined) ?? '';
   });
 
-  readonly canReview = computed(
-    () =>
-      this.facade.canWrite() &&
-      this.hasNumbers() &&
-      !!this.current()?.golden_set_version_id &&
-      !!this.goldenSet.value() &&
-      // A version list that could not be read does not block corrections: the backend still checks.
-      (!!this.goldenSetVersions.value() || !!this.goldenSetVersions.error()) &&
-      !this.newerVersion(),
-  );
+  /** A run that ended without becoming the calibration: it did not pass, failed, expired or stopped. */
+  readonly notPassed = computed(() => this.finished() && !this.passed());
 
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/history`,
-  );
+  /** Why it did not pass, as the backend says it: the technical detail or the verdict text. */
+  readonly reason = computed(() => {
+    const run = this.current();
+    return (run?.failure_detail ?? run?.reason ?? '').trim();
+  });
 
-  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backHref = computed(() => {
+    if (this.platform()) return this.calibration?.launchLink().join('/') ?? '/admin/llm/golden-set';
+    const base = `/courses/${this.courseId() ?? ''}/ai-consumption/calibration`;
+    return this.draft() ? `${base}/review/${this.draft()}` : base;
+  });
   readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
 
-  /**
-   * How far the run got, from 0 to 100. A final state is not 100 by itself: a run that failed or
-   * expired before it was evaluated keeps what the backend reported (0 when it said nothing).
-   */
+  /** How far the run got, from 0 to 100. */
   readonly progressValue = computed(() => {
     const run = this.current();
-    if (!run) {
-      return 0;
+    if (!run) return 0;
+    return run.progress ?? (run.state === 'PASSED' ? 100 : 0);
+  });
+
+  /** Corrections exist for the course's runs that ended with a verdict (the server says 409 otherwise). */
+  readonly canCorrect = computed(() => {
+    const state = this.current()?.state;
+    return !this.platform() && (state === 'PASSED' || state === 'FAILED');
+  });
+
+  private readonly goldenSet = this.goldenSetsApi.detailResource(() => {
+    const courseId = this.courseId();
+    const versionId = this.current()?.golden_set_version_id;
+    return courseId && versionId && this.canCorrect() ? { courseId, versionId } : undefined;
+  }, QUIET_WIRE);
+  private readonly rubric = this.rubricsApi.rubricResource(() => {
+    const courseId = this.courseId();
+    const versionId = this.current()?.rubric_version_id;
+    return courseId && versionId && this.canCorrect() ? { courseId, versionId } : undefined;
+  }, QUIET_WIRE);
+  private readonly metrics = this.runsApi.metricsResource(() => {
+    const courseId = this.courseId();
+    return courseId && this.canCorrect() ? { courseId, runId: this.runId() } : undefined;
+  }, QUIET_WIRE);
+
+  /** The cases of the run could not be read: the page says so and offers to read them again. */
+  readonly casesFailed = computed(
+    () =>
+      (!!this.goldenSet.error() && !this.goldenSet.value()) ||
+      (!!this.metrics.error() && !this.metrics.value()),
+  );
+  readonly casesLoading = computed(
+    () =>
+      this.canCorrect() && !this.casesFailed() && !(this.goldenSet.value() && this.metrics.value()),
+  );
+
+  readonly dimensions = computed<ReviewDimension[]>(() => {
+    const fromRubric = this.rubric.value()?.dimensions ?? [];
+    if (fromRubric.length) {
+      return fromRubric.map(item => ({
+        key: item.key,
+        name: item.label ?? item.criterion ?? item.key,
+      }));
     }
-    return run.progress ?? (run.state === 'PASSED' || run.mae_final !== undefined ? 100 : 0);
+    return caseDimensionKeys(this.goldenSet.value()).map(key => ({ key, name: key }));
   });
 
-  readonly metricColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    const header = (key: string): string => this.i18n.t(`courses.calibration.run.columns.${key}`);
-    const columns: GenericTableColumn[] = [
-      { key: 'case', header: header('case') },
-      { key: 'dimension', header: header('dimension') },
-      { key: 'human', header: header('human'), align: 'right' },
-      { key: 'model', header: header('model'), align: 'right' },
-      { key: 'error', header: header('error'), align: 'right' },
-      { key: 'threshold', header: header('threshold'), align: 'right' },
-      { key: 'status', header: header('status') },
-    ];
-    return this.canReview()
-      ? [...columns, { key: 'review', header: this.i18n.t('courses.calibration.runDetail.review') }]
-      : columns;
+  /** Every case with the model's scores, the unstable ones first (they are what to look at). */
+  readonly cases = computed(() => {
+    const unstable = unstableCaseIds(this.metrics.value()?.metrics);
+    const rows = [...(this.goldenSet.value()?.cases ?? [])]
+      .sort((a, b) => a.order - b.order)
+      .map((item: GoldenSetCase, index) => ({
+        item,
+        number: index + 1,
+        unstable: unstable.has(item.id),
+        model: modelScoresOf(this.metrics.value()?.metrics, item.id),
+      }));
+    return rows.sort((a, b) => Number(b.unstable) - Number(a.unstable) || a.number - b.number);
   });
+  readonly unstableCount = computed(() => this.cases().filter(row => row.unstable).length);
+  readonly anyEvaluated = computed(() =>
+    this.cases().some(row => Object.keys(row.model).length > 0),
+  );
 
-  readonly metricRows = computed<GenericTableRow[]>(() => {
-    const cases = this.goldenSet.value()?.cases ?? [];
-    return (this.metrics.value()?.metrics ?? []).map((metric, index) => {
-      const key = (metric.dimension ?? metric.subcriterion_id ?? '').toUpperCase();
-      const order = cases.find(item => item.id === metric.case_id)?.order;
-      return {
-        id: `${metric.case_id}:${key}:${index}`,
-        case_id: metric.case_id,
-        // The Golden Set orders its cases from 0; the screens number them from 1, like the editor.
-        // A case the Golden Set no longer lists has no number: never a piece of its id.
-        case:
-          order === undefined
-            ? this.i18n.t('courses.calibration.runDetail.caseWithoutOrder')
-            : order + 1,
-        dimension_key: isDimension(key) ? key : null,
-        dimension: this.dimensionLabel(key),
-        human: metric.human_score,
-        model: metric.model_score,
-        error: metric.absolute_error,
-        threshold: metric.threshold,
-        over: metric.absolute_error > metric.threshold,
-        status: this.i18n.t(
-          metric.absolute_error > metric.threshold
-            ? 'courses.calibration.run.aboveThreshold'
-            : 'courses.calibration.run.withinThreshold',
-        ),
-      };
-    });
-  });
+  readonly busy = signal(false);
+  readonly problem = signal<CorrectionProblem | null>(null);
+  /** A change above 20 points waits here for the teacher's explicit yes (the dialog asks). */
+  readonly pending = signal<{ differences: ScoreDifference[]; resend: () => void } | null>(null);
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+  private leaveApproved = false;
 
-  readonly reviewing = signal<ScoreReviewTarget | null>(null);
-  readonly reviewOpen = signal(false);
-  readonly pending = signal<readonly PendingCorrection[]>([]);
-  readonly publishing = signal(false);
-  readonly publishProblem = signal<string | null>(null);
-
-  /** The conversation of the case under review. */
-  readonly reviewTranscript = computed(() => {
-    const target = this.reviewing();
-    return target
-      ? (this.goldenSet.value()?.cases.find(item => item.id === target.case_id)?.transcript ?? [])
-      : [];
-  });
-  /** The anchors of the dimension under review. */
-  readonly reviewAnchors = computed(() => {
-    const target = this.reviewing();
-    return target
-      ? (this.rubric.value()?.dimensions?.find(item => item.key === target.dimension)?.anchors ??
-          null)
-      : null;
-  });
-
-  /** Where a navigation held back by pending corrections was heading, while the teacher decides. */
-  readonly leaveTarget = signal<string | null>(null);
-  /** Lets the resumed navigation through the guard once the teacher chose to leave. */
-  private leaveConfirmed = false;
   /**
-   * Whether the held-back navigation came from the browser's Back or Forward button. The router
-   * already put the page's URL in that history entry, so leaving replaces it instead of adding one.
+   * The notes the teacher has not applied yet, per run and per case. The page keeps them, not the
+   * cards: a refresh or a derived run never replaces what was typed.
    */
-  private leaveByHistory = false;
+  private readonly drafts = signal<Readonly<Record<string, RunDrafts>>>({});
+  /** The drafts of the run on screen. */
+  readonly draftsOfRun = computed<RunDrafts>(() => this.drafts()[this.runId()] ?? {});
+
+  /**
+   * What would be applied: every case with a changed reference score (all its criteria, as the
+   * server reads them), the number of changed scores, and how many typed scores are not valid.
+   */
+  readonly edits = computed(() => {
+    const drafts = this.draftsOfRun();
+    const changes: CaseScoreCorrection[] = [];
+    let changed = 0;
+    let invalid = 0;
+    // The golden set's order, not the order on screen: the same edits always make the same body.
+    const rows = [...this.cases()].sort((a, b) => a.item.order - b.item.order);
+    for (const row of rows) {
+      const draft = drafts[row.item.id];
+      if (!draft) continue;
+      const referenceScores: Record<string, number> = {};
+      let caseChanged = 0;
+      let caseInvalid = 0;
+      for (const { key } of this.dimensions()) {
+        const reference = row.item.reference_scores[key];
+        const text = draft.typed[key];
+        const value = text === undefined ? (reference ?? null) : parseReferenceScore(text);
+        if (value === null) {
+          caseInvalid++;
+          continue;
+        }
+        referenceScores[key] = value;
+        if (value !== reference) caseChanged++;
+      }
+      invalid += caseInvalid;
+      if (caseInvalid === 0 && caseChanged > 0) {
+        changes.push({ caseId: row.item.id, referenceScores });
+        changed += caseChanged;
+      }
+    }
+    return { changes, changed, invalid };
+  });
+
+  /** Route guard: unsent score corrections stay on this page until the teacher confirms leaving. */
+  canLeave(
+    _targetUrl?: string,
+    _byHistory?: boolean,
+    _extras?: NavigationExtras,
+  ): boolean | Promise<boolean> {
+    if ((this.edits().changed === 0 && this.edits().invalid === 0) || this.leaveApproved)
+      return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.edits().changed > 0 || this.edits().invalid > 0) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveApproved = leave;
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+  /** "Aplicar cambios" is enabled only for a valid, non-empty set of changes that can be sent now. */
+  readonly canApplyEdits = computed(
+    () =>
+      this.edits().changes.length > 0 &&
+      this.edits().invalid === 0 &&
+      !this.busy() &&
+      this.canWrite() &&
+      this.canCorrect(),
+  );
+
+  /**
+   * The differences to confirm, numbered as the teacher sees the cases on the cards (from 1). The
+   * server sends the case's position in the golden set, which starts at 0.
+   */
+  readonly pendingDifferences = computed<ScoreChangeToConfirm[]>(() => {
+    const numbers = new Map(this.cases().map(row => [row.item.order, row.number]));
+    return (this.pending()?.differences ?? []).map(difference => ({
+      ...difference,
+      number:
+        difference.caseOrder === null
+          ? null
+          : (numbers.get(difference.caseOrder) ?? difference.caseOrder + 1),
+    }));
+  });
+
+  reloadCases(): void {
+    this.goldenSet.reload();
+    this.metrics.reload();
+    this.rubric.reload();
+  }
+
+  /** Whether the teacher has typed anything for the case (its editor, or notes not applied yet). */
+  isEditing(caseId: string): boolean {
+    return this.draftsOfRun()[caseId]?.open === true;
+  }
+
+  /** @returns the text typed for a case, as the fields show it (stable while nothing is typed) */
+  typedOf(caseId: string): Readonly<Record<string, string>> {
+    return this.draftsOfRun()[caseId]?.typed ?? NO_TYPED;
+  }
+
+  openEditor(caseId: string): void {
+    this.updateDrafts(caseId, draft => ({ open: true, typed: draft?.typed ?? NO_TYPED }));
+  }
+
+  /** Closes the editor of a case and forgets what was typed in it. */
+  cancelEditor(caseId: string): void {
+    this.updateDrafts(caseId, () => null);
+  }
+
+  typeScore(caseId: string, key: string, value: string): void {
+    this.updateDrafts(caseId, draft => ({
+      open: true,
+      typed: { ...(draft?.typed ?? NO_TYPED), [key]: value },
+    }));
+  }
+
+  /** Forgets every note of the run on screen that was not applied. */
+  discardEdits(): void {
+    const runId = this.runId();
+    this.drafts.update(all => {
+      const { [runId]: _gone, ...rest } = all;
+      return rest;
+    });
+  }
+
+  /** Sends every changed note in one request: all or nothing, one derived run. */
+  applyEdits(): void {
+    const { changes } = this.edits();
+    if (!this.canApplyEdits() || changes.length === 0) return;
+    const runId = this.runId();
+    this.apply(
+      `batch|${JSON.stringify(changes)}`,
+      (courseId, confirm, key) =>
+        this.corrections.correctReferenceScoresBatch(courseId, runId, changes, confirm, key),
+      { onApplied: () => this.dropDrafts(runId) },
+    );
+  }
+
+  acceptCase(caseId: string): void {
+    this.apply(`accept|${caseId}`, (courseId, confirm, key) =>
+      this.corrections.acceptCaseModelScores(courseId, this.runId(), caseId, confirm, key),
+    );
+  }
+
+  acceptAll(): void {
+    this.apply('accept-all', (courseId, confirm, key) =>
+      this.corrections.acceptAllModelScores(courseId, this.runId(), confirm, key),
+    );
+  }
+
+  retryCase(caseId: string): void {
+    this.apply(`retry|${caseId}`, (courseId, _confirm, key) =>
+      this.corrections.retryCase(courseId, this.runId(), caseId, key),
+    );
+  }
+
+  reVerdict(): void {
+    this.apply('re-verdict', (courseId, _confirm, key) =>
+      this.corrections.reVerdict(courseId, this.runId(), key),
+    );
+  }
+
+  /** The teacher saw the differences and confirmed them: the same batch goes out with confirm. */
+  confirmPending(): void {
+    const pending = this.pending();
+    this.pending.set(null);
+    pending?.resend();
+  }
+
+  /** Closing the dialog keeps every edit: only the confirmation is dropped. */
+  cancelPending(): void {
+    this.pending.set(null);
+  }
+
+  /**
+   * Sends one correction and follows the derived run it creates. A 409 that asks to confirm keeps
+   * the same request for the yes (the edits stay in the page); any other failure is said in words
+   * and nothing is repeated on its own. The key is the one of the intention (see `IdempotencyKeys`).
+   */
+  private apply(
+    intent: string,
+    send: (courseId: string, confirm: boolean, key: string) => Observable<ScoreCorrectionRun>,
+    options: { confirm?: boolean; onApplied?: () => void } = {},
+  ): void {
+    const courseId = this.courseId();
+    if (!courseId || this.busy() || !this.canWrite() || !this.canCorrect()) return;
+    const confirm = options.confirm ?? false;
+    const runId = this.runId();
+    this.busy.set(true);
+    this.problem.set(null);
+    this.pending.set(null);
+    this.keys
+      .send(`${runId}|${intent}|${confirm}`, key => send(courseId, confirm, key))
+      .pipe(
+        finalize(() => this.busy.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: derived => {
+          options.onApplied?.();
+          this.followDerived(courseId, derived);
+        },
+        error: (failure: unknown) => {
+          const differences = confirmationDifferences(failure);
+          if (differences) {
+            this.pending.set({
+              differences,
+              resend: () => this.apply(intent, send, { ...options, confirm: true }),
+            });
+            return;
+          }
+          this.problem.set(correctionProblem(failure));
+        },
+      });
+  }
+
+  private followDerived(courseId: string, derived: ScoreCorrectionRun): void {
+    void this.router.navigate(
+      ['/courses', courseId, 'ai-consumption', 'calibration', 'runs', derived.run_id],
+      { queryParams: derivedRunQuery(derived, this.draft()) },
+    );
+  }
+
+  private updateDrafts(
+    caseId: string,
+    change: (draft: CaseDraft | undefined) => CaseDraft | null,
+  ): void {
+    const runId = this.runId();
+    this.drafts.update(all => {
+      const run = { ...(all[runId] ?? {}) };
+      const next = change(run[caseId]);
+      if (next) run[caseId] = next;
+      else delete run[caseId];
+      return { ...all, [runId]: run };
+    });
+  }
+
+  private dropDrafts(runId: string): void {
+    this.drafts.update(all => {
+      const { [runId]: _applied, ...rest } = all;
+      return rest;
+    });
+  }
 
   /** When the page started following the run, to slow the polling down. */
   private pollingSince = 0;
 
   constructor() {
+    // An approved run (also one derived from a correction) may have just become the course's
+    // calibration: the shared scope reads it again so the hub never keeps showing "inactive".
+    effect(() => {
+      if (this.passed() && !this.platform()) untracked(() => this.calibration?.reloadState());
+    });
+    // The follow-up of another run (a derived one) starts from a clean page.
+    effect(() => {
+      this.runId();
+      untracked(() => {
+        this.busy.set(false);
+        this.problem.set(null);
+        this.pending.set(null);
+      });
+    });
     effect(onCleanup => {
       const run = this.current();
       if (!run || isFinalRun(run.state)) {
@@ -343,12 +619,8 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       }
       // A failure that asking again will not fix (a 403 or a 404) stops polling.
       const failure = this.run.error();
-      if (this.run.isLoading() || (failure && !mayRetry(failure))) {
-        return;
-      }
-      if (this.pollingSince === 0) {
-        this.pollingSince = Date.now();
-      }
+      if (this.run.isLoading() || (failure && !mayRetry(failure))) return;
+      if (this.pollingSince === 0) this.pollingSince = Date.now();
       const timer = setTimeout(
         () => this.run.reload(),
         nextPollDelay(Date.now() - this.pollingSince),
@@ -360,12 +632,10 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   /** @returns the run's state with text, never color alone */
   stateText(): string {
     const run = this.current();
-    if (!run) {
-      return '';
-    }
+    if (!run) return '';
     return run.state === 'RUNNING'
-      ? this.i18n.t('courses.calibration.run.running', { progress: run.progress ?? 0 })
-      : this.i18n.t(`courses.calibration.run.state.${run.state}`);
+      ? this.i18n.t('calibrationFlow.run.running', { progress: run.progress ?? 0 })
+      : translateOr(this.i18n, `calibrationFlow.run.state.${run.state}`, 'common.unknownValue');
   }
 
   stateTone(): Tone {
@@ -373,272 +643,8 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     return run ? runTone(run.state) : 'neutral';
   }
 
-  maeOk(): boolean {
-    const run = this.current();
-    return !!run && maeWithinPar14(run);
-  }
-
-  errorOk(): boolean {
-    const run = this.current();
-    return !!run && errorWithinPar14(run);
-  }
-
-  failureText(): string {
-    const run = this.current();
-    return run ? this.i18n.t(runFailureKey(run)) : '';
-  }
-
-  /** @param value a PAR-14 number @returns it with up to two decimals in the active language */
-  score(value: number | undefined): string {
-    return formatScore(value, this.i18n.locale());
-  }
-
   /** @param value an ISO instant @returns it with the configured regional format, or a dash */
   date(value: string | undefined): string {
     return value ? this.regionalFormat.dateTime(value) : '—';
-  }
-
-  /** @param row a metrics row @returns whether its score can be reviewed */
-  reviewable(row: GenericTableRow): boolean {
-    return this.canReview() && !!row['dimension_key'];
-  }
-
-  /** Opens the review of one result. */
-  review(row: GenericTableRow): void {
-    const dimension = row['dimension_key'];
-    if (!this.reviewable(row) || !isDimension(dimension)) {
-      return;
-    }
-    const pending = this.pending().find(
-      item => item.case_id === row['case_id'] && item.dimension === dimension,
-    );
-    this.reviewing.set({
-      case_id: String(row['case_id']),
-      case_number: Number(row['case']) || 0,
-      dimension,
-      dimension_label: String(row['dimension']),
-      human_score: pending?.from ?? Number(row['human']),
-      model_score: Number(row['model']),
-      pending: pending ? { to: pending.to, reason: pending.reason } : null,
-    });
-    this.reviewOpen.set(true);
-  }
-
-  /**
-   * Adds a correction; a new one for the same case and dimension replaces the previous one, and one
-   * that sets the original score back drops it.
-   */
-  addCorrection(correction: ScoreCorrection): void {
-    const target = this.reviewing();
-    if (!target) {
-      return;
-    }
-    const item: PendingCorrection = {
-      ...correction,
-      case_number: target.case_number,
-      dimension_label: target.dimension_label,
-    };
-    this.pending.update(current => [
-      ...current.filter(
-        other => !(other.case_id === item.case_id && other.dimension === item.dimension),
-      ),
-      ...(item.to === item.from ? [] : [item]),
-    ]);
-    this.publishProblem.set(null);
-    this.reviewing.set(null);
-  }
-
-  removeCorrection(correction: PendingCorrection): void {
-    this.pending.update(current => current.filter(other => other !== correction));
-  }
-
-  /** The discard drops the reasons the teacher wrote, so it waits for a confirmation. */
-  readonly discardConfirmOpen = signal(false);
-
-  /** Drops every pending correction, for when the Golden Set already moved on. */
-  discardPending(): void {
-    this.pending.set([]);
-    this.publishProblem.set(null);
-  }
-
-  /** @param item a pending correction @returns a stable key for the list */
-  correctionKey(item: Pick<ScoreCorrection, 'case_id' | 'dimension'>): string {
-    return `${item.case_id}:${item.dimension}`;
-  }
-
-  /**
-   * Publishes the next version of the Golden Set and calibrates again with it: same rubric, same
-   * model, the corrected cases. The teacher lands on the launch page following the new run.
-   */
-  publish(): void {
-    const courseId = this.courseId();
-    const run = this.current();
-    const versionId = run?.golden_set_version_id;
-    if (
-      !courseId ||
-      !versionId ||
-      this.pending().length === 0 ||
-      this.publishing() ||
-      !this.modelsReady() ||
-      this.newerVersion()
-    ) {
-      return;
-    }
-    this.publishing.set(true);
-    this.publishProblem.set(null);
-    this.corrections
-      .publishCorrections(courseId, versionId, this.pending())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: version => {
-          this.pending.set([]);
-          this.relaunch(courseId, run?.rubric_version_id, version, run?.model_deployment_id);
-        },
-        error: (failure: unknown) => {
-          this.publishing.set(false);
-          this.publishProblem.set(this.publishFailureText(failure));
-          // The versions may have changed: a draft left, a version maybe published, a 409
-          // because another tab created a draft, or a 404 for a version that is gone. Reading
-          // them again shows it.
-          const status = failureAnswer(failure)?.status;
-          if (
-            failure instanceof CorrectionDraftLeftError ||
-            failure instanceof PublishUnconfirmedError ||
-            status === 409 ||
-            status === 404
-          ) {
-            this.goldenSetVersions.reload();
-          }
-        },
-      });
-  }
-
-  /**
-   * Starts the calibration with the corrected Golden Set, the rubric and the model of this run,
-   * then follows the new run on the launch page. The corrections are already published: a failed
-   * start says so and leaves the teacher on the launch page to start it from there.
-   */
-  private relaunch(
-    courseId: string,
-    rubricVersionId: string | undefined,
-    version: GoldenSetVersion,
-    deploymentId: string | undefined,
-  ): void {
-    const launch = ['/courses', courseId, 'ai-consumption', 'calibration', 'launch'];
-    const model = relaunchModelOf(
-      deploymentId,
-      this.models.value()?.items ?? [],
-      !!this.models.error(),
-    );
-    if (!rubricVersionId || !('id' in model)) {
-      // Never another model in its place: the corrections are published, the rest is up to them.
-      this.publishing.set(false);
-      if (rubricVersionId && 'refusal' in model) {
-        this.toast.warning(
-          `${this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version })} ${this.i18n.t(`calibrationFlow.history.relaunch${model.refusal}`)}`,
-        );
-      } else {
-        this.toast.success(
-          this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
-        );
-      }
-      void this.router.navigate(launch);
-      return;
-    }
-    this.runsApi
-      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), model.id)
-      .pipe(
-        finalize(() => this.publishing.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: started => {
-          this.toast.success(
-            this.i18n.t('calibrationFlow.scores.relaunched', { version: version.version }),
-          );
-          void this.router.navigate(launch, { queryParams: { run: started.id } });
-        },
-        error: () => {
-          this.toast.warning(
-            this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version }),
-          );
-          void this.router.navigate(launch);
-        },
-      });
-  }
-
-  /**
-   * Asked by the route guard before any navigation leaves the page: with corrections not yet
-   * published it holds the navigation back and asks.
-   *
-   * @param targetUrl the URL the router was heading to
-   * @param byHistory whether the browser's Back or Forward button started the navigation
-   */
-  canLeave(targetUrl: string, byHistory = false): boolean {
-    if (this.leaveConfirmed || this.pending().length === 0) {
-      return true;
-    }
-    this.leaveTarget.set(targetUrl);
-    this.leaveByHistory = byHistory;
-    return false;
-  }
-
-  stay(): void {
-    this.leaveTarget.set(null);
-  }
-
-  /** Drops the pending corrections by resuming the navigation the guard held back. */
-  leave(): void {
-    const url = this.leaveTarget();
-    this.leaveTarget.set(null);
-    if (!url) {
-      return;
-    }
-    this.leaveConfirmed = true;
-    void this.router.navigateByUrl(url, { replaceUrl: this.leaveByHistory }).finally(() => {
-      this.leaveConfirmed = false;
-    });
-  }
-
-  /** Closing or reloading the tab with corrections not yet published asks the browser first. */
-  onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.pending().length > 0) {
-      event.preventDefault();
-    }
-  }
-
-  /** @param failure why publishing failed @returns what the teacher can do about it */
-  private publishFailureText(failure: unknown): string {
-    if (failure instanceof CorrectionDraftLeftError) {
-      return this.i18n.t('courses.calibration.runDetail.publishDraftLeft', {
-        version: failure.draft.version,
-      });
-    }
-    if (failure instanceof PublishUnconfirmedError) {
-      return this.i18n.t('courses.calibration.runDetail.publishUnconfirmed', {
-        version: failure.draft.version,
-      });
-    }
-    // A 409: the Golden Set already has a draft or a newer version than the one the run used.
-    // A 404: the version is gone, or it is not of this organization (llm-service answers alike).
-    const status = failureAnswer(failure)?.status;
-    if (status === 404) {
-      return this.i18n.t('courses.calibration.runDetail.publishGone');
-    }
-    return this.i18n.t(
-      status === 409
-        ? 'courses.calibration.runDetail.publishConflict'
-        : 'courses.calibration.runDetail.publishFailed',
-    );
-  }
-
-  /** @param key a dimension key @returns its translated name, or the key itself */
-  private dimensionLabel(key: string): string {
-    if (!key) {
-      return '—';
-    }
-    return isDimension(key)
-      ? this.i18n.t(`courses.calibration.rubricEditor.dimensions.${key}`)
-      : key;
   }
 }

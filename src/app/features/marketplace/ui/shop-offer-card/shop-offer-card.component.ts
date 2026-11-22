@@ -160,7 +160,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
               <generic-badge size="sm" tone="success">
                 {{ 'marketplace.shop.discountPercent' | t: { percent: percent() } }}
               </generic-badge>
-            } @else if (!blocked() && missing() === 0) {
+            } @else if (!blocked() && missing() === 0 && !offer().aiCreditsQuotaUnknown) {
               <generic-badge size="sm" tone="success">
                 {{ 'marketplace.shop.available' | t }}
               </generic-badge>

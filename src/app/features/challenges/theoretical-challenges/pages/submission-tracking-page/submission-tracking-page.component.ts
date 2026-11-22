@@ -422,11 +422,11 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     return `${label}: ${value}. ${tip}`;
   });
 
-  /** Back to the course it was opened from; without a course in the URL, to the catalog like the shared tracking. */
+  /** Back to the Entregas tab of the course it was opened from; without a course in the URL, to the catalog like the shared tracking. */
   readonly courseTree = computed(() => {
     const cohortId = this.context()?.cohortId;
     return cohortId
-      ? this.rectificationRouter.createUrlTree(['/courses', cohortId, 'grades'])
+      ? this.rectificationRouter.createUrlTree(['/courses', cohortId, 'submissions'])
       : this.backTree();
   });
 

@@ -155,7 +155,9 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
     expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
     value.set({ ...NOTICE, offered_model: 'gpt-5' });
     fixture.detectChanges();
-    expect(text()).toContain('gpt-5');
+    // The notice stays up with the offered model by its readable name, never by its identifier.
+    expect(text()).toContain('Evaluador nuevo');
+    expect(text()).not.toContain('gpt-5');
   });
 
   it('does not carry what it said about one course over to the next', () => {

@@ -40,10 +40,12 @@ export function similarityLevel(
 /**
  * The attention an attempt asks for, from its signals to review and its highest similarity. It orders the
  * attempts to open first and nothing else: it is not a verdict, it has no score and it never touches the
- * grade. A signal and a similar submission together ask for more than either alone.
+ * grade. A signal and a similar submission together ask for more than either alone. An attempt whose AI
+ * grade is held under review (`aiDoubt`) asks for at least a grave look.
  */
 export function reviewLevel(
   row: Pick<CourseIntegrityRow, 'priorityCount' | 'maxSimilarity' | 'similarityLevel'>,
+  aiDoubt = false,
 ): ReviewLevel {
   const signals = row.priorityCount;
   const similarity = similarityLevel(row);
@@ -51,7 +53,8 @@ export function reviewLevel(
   if (signals >= SIGNALS_CRITICAL || similarity === 'HIGH' || (signals >= 1 && similar)) {
     return 'critical';
   }
-  return signals >= 1 || similar ? 'grave' : 'normal';
+  // A grade the AI doubted is held until a teacher answers it: it is never below grave.
+  return signals >= 1 || similar || aiDoubt ? 'grave' : 'normal';
 }
 
 /** The position of a level, 0 for normal, to sort by urgency. */
@@ -64,9 +67,12 @@ export function compareByAttention(
   left: CourseIntegrityRow,
   right: CourseIntegrityRow,
   nameOf: (row: CourseIntegrityRow) => string,
+  aiDoubtOf: (row: CourseIntegrityRow) => boolean = () => false,
 ): number {
   return (
-    reviewRank(reviewLevel(right)) - reviewRank(reviewLevel(left)) ||
+    reviewRank(reviewLevel(right, aiDoubtOf(right))) -
+      reviewRank(reviewLevel(left, aiDoubtOf(left))) ||
+    Number(aiDoubtOf(right)) - Number(aiDoubtOf(left)) ||
     right.priorityCount - left.priorityCount ||
     (right.maxSimilarity ?? -1) - (left.maxSimilarity ?? -1) ||
     nameOf(left).localeCompare(nameOf(right))

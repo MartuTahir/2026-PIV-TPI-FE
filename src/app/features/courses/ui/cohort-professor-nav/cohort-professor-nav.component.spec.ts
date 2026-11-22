@@ -323,24 +323,26 @@ describe('CohortProfessorNavComponent', () => {
     expect(el.textContent).toContain('Panel docente');
   });
 
-  it('offers the review queue tab only with the evidence capability, right after Grades', () => {
+  it('offers the Entregas tab only with the authoring capability, right after Grades', () => {
     const el = fixture.nativeElement as HTMLElement;
     const hrefs = (): (string | null)[] =>
       Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
 
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/submissions');
 
-    fixture.componentRef.setInput('canViewAttemptEvidence', true);
+    fixture.componentRef.setInput('canAuthorChallenges', true);
     fixture.detectChanges();
     const all = hrefs();
     expect(all[all.indexOf('/courses/test-cohort-123/grades') + 1]).toBe(
-      '/courses/test-cohort-123/review-queue',
+      '/courses/test-cohort-123/submissions',
     );
-    expect(el.textContent).toContain('Entregas a revisar');
+    expect(el.textContent).toContain('Entregas');
+    expect(el.textContent).not.toContain('Entregas a revisar');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
 
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/submissions');
   });
 
   it('never offers the teacher panel tab to a student', () => {

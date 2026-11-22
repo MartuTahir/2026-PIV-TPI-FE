@@ -105,6 +105,8 @@ function toIdentified(
   return {
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
+    cut: row.cut ?? null,
+    gapBefore: row.gapBefore ?? false,
     name: mine ? self.name : (filled(known?.name, profile?.firstNames) ?? UNKNOWN_NAME),
     // Never a piece of the id: a student that neither Courses nor the profile names is "Estudiante".
     lastName: mine ? self.lastName : (filled(known?.lastName, profile?.lastNames) ?? ''),
@@ -152,6 +154,15 @@ export function toRankingView(
     return {
       role: 'TEACHER',
       rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self, people)),
+      page:
+        view.page === undefined
+          ? undefined
+          : {
+              page: view.page,
+              size: view.size ?? 0,
+              totalElements: view.totalElements ?? 0,
+              totalPages: view.totalPages ?? 0,
+            },
       cutoffs: view.cutoffs,
       totalEnrolled: view.totalEnrolled,
       dataStatus: view.dataStatus,

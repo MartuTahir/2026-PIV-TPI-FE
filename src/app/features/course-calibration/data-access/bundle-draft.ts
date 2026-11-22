@@ -202,8 +202,8 @@ export function draftProblems(criteria: readonly Criterion[], draft: BundleDraft
     if (!dimension) return;
     dimension.levels.forEach((level, position) => {
       const where = {
-        key: `${P}.whereLevel`,
-        params: { criterion: criterion.name, level: BUNDLE_LEVELS[position] },
+        key: `${P}.whereLevel.${BUNDLE_LEVELS[position]}`,
+        params: { criterion: criterion.name },
       };
       if (!level.behavior.trim()) {
         problems.push({ step: 'levels', index, where, what: { key: `${P}.missingBehavior` } });

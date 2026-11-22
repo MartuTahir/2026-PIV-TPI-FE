@@ -493,6 +493,25 @@ describe('ResourceWizardHostComponent', () => {
     });
   });
 
+  it('opens on step 1 with the title marked when the roadmap refuses a name already in the unit', () => {
+    const refused = Object.assign(new Error('Ya existe un elemento con ese nombre'), {
+      status: 409,
+      backendCode: 'ROADMAP_NODE_DUPLICATE_NAME',
+    });
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) => error(refused));
+    const fixture = create();
+
+    submitOne(fixture, submission({ id: 1, draft: linkDraft({ title: 'Guía' }) }));
+
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    expect(wizard.state.step()).toBe(1);
+    expect(wizard.state.serverError()).toEqual({
+      field: 'title',
+      message: 'resourceWizard.errors.titleDuplicate',
+    });
+  });
+
   it('lets the teacher pick prerequisites from earlier units when adding a resource to a subsection', () => {
     const sub3: Section = {
       id: 'sub-3',

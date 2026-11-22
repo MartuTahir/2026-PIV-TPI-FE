@@ -34,6 +34,9 @@ export interface RankingRow {
   celebrationAvatar?: CelebrationLook | null;
   studentId: string;
   position: number;
+  /** Server-supplied separator metadata on a paged staff ranking. */
+  cut?: Zone | null;
+  gapBefore?: boolean;
   name: string;
   lastName: string;
   fileNumber: string;
@@ -147,6 +150,8 @@ export interface StudentRankingView extends RankingDataState {
 export interface StaffRankingView extends RankingDataState {
   role: 'TEACHER';
   rows: RankingRow[];
+  /** Present when Roadmap returns a server-paged staff result. */
+  page?: { page: number; size: number; totalElements: number; totalPages: number };
   /** Cutoff positions (e.g. 2 and 11); null if < 10 enrolled (RF-RNK-09). */
   cutoffs: { p90: number; p10: number } | null;
   totalEnrolled: number;

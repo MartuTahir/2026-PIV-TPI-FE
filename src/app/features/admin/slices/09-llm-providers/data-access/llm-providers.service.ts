@@ -6,6 +6,7 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
+import { CapabilityLimitsInput, CapabilityLimitsSnapshot } from './capability-limits.models';
 import {
   ConnectionTest,
   LlmScope,
@@ -246,7 +247,7 @@ export class LlmProvidersService {
   }
 
   /**
-   * Registers a model of the provider so a function can use it (up to 3; 409 `model_limit`).
+   * Registers a model of the provider so a function can use it.
    *
    * @param scope platform or course
    * @param id provider
@@ -278,6 +279,44 @@ export class LlmProvidersService {
     return this.http.delete<void>(
       `${LlmProvidersService.basePath(scope)}/model-deployments/${encodeURIComponent(deploymentId)}`,
     );
+  }
+
+  /**
+   * Loads the limits of a model the provider does not publish (administrator only). 409 when the
+   * provider already publishes the context window.
+   *
+   * @param id provider credential
+   * @param deploymentId registered model
+   * @param limits context window, tokenizer and reason
+   * @returns the stored snapshot (source MANUAL)
+   */
+  setCapabilityLimits(
+    id: string,
+    deploymentId: string,
+    limits: CapabilityLimitsInput,
+  ): Observable<CapabilityLimitsSnapshot> {
+    return this.http.put<CapabilityLimitsSnapshot>(
+      LlmProvidersService.limitsPath(id, deploymentId),
+      limits,
+      { context: quiet() },
+    );
+  }
+
+  /**
+   * Removes the limits loaded by hand: the model goes back to "no certified limits".
+   *
+   * @param id provider credential
+   * @param deploymentId registered model
+   * @returns completes when removed
+   */
+  clearCapabilityLimits(id: string, deploymentId: string): Observable<void> {
+    return this.http.delete<void>(LlmProvidersService.limitsPath(id, deploymentId), {
+      context: quiet(),
+    });
+  }
+
+  private static limitsPath(id: string, deploymentId: string): string {
+    return `${LLM_ADMIN_BASE}/provider-credentials/${encodeURIComponent(id)}/deployments/${encodeURIComponent(deploymentId)}/capability-limits`;
   }
 }
 
