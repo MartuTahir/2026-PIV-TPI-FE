@@ -68,6 +68,7 @@ export class WorldMinimapComponent implements AfterViewInit {
           stroked: line,
           filled: !line || icon.lineFilled(),
           nodes: line ? icon.lineNodes() : ([['path', { d: icon.pixelPath() }]] as const),
+          interiorNodes: icon.lineNodes(),
         },
       ];
     });

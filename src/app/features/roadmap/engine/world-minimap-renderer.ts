@@ -348,7 +348,12 @@ export class WorldMinimapRenderer {
         point.id !== frame.targetId &&
         ((point.kind === 'content' && !nearbyContent.has(point.id)) ||
           (point.kind === 'challenge' && !nearbyChallenges.has(point.id)));
-      this.drawPoint(point, frame.targetId, compact);
+      const distance = Math.hypot(point.x - frame.player.x, point.z - frame.player.z);
+      // Fade from outline at three tiles to fully filled within one and a half tiles.
+      const proximity = point.locked
+        ? 0
+        : Math.max(0, Math.min(1, (frame.sx * 3 - distance) / (frame.sx * 1.5)));
+      this.drawPoint(point, frame.targetId, compact, proximity);
     }
     const [px, pz] = this.project(frame.player.x, frame.player.z);
     ctx.save();
@@ -374,7 +379,12 @@ export class WorldMinimapRenderer {
     ctx.restore();
   }
 
-  private drawPoint(point: MinimapPoint, selected: string | null, compact = false): void {
+  private drawPoint(
+    point: MinimapPoint,
+    selected: string | null,
+    compact = false,
+    proximity = 0,
+  ): void {
     const ctx = this.ctx!;
     let [x, y] = this.project(point.x, point.z);
     const margin = 16;
@@ -386,17 +396,17 @@ export class WorldMinimapRenderer {
     ctx.translate(x, y);
     if (point.id === selected) {
       ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4;
       ctx.stroke();
       ctx.strokeStyle = '#ffda65';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
-    const size = compact ? 14 : 24;
+    const size = compact ? 12 : 18;
     // Compact markers use the very same glyph, only scaled down.
-    this.symbols.draw(ctx, point.kind, size, point.locked ? '#bac2c5' : undefined);
+    this.symbols.draw(ctx, point.kind, size, point.locked ? '#bac2c5' : undefined, proximity);
     if (point.locked || point.completed) {
       ctx.save();
       ctx.translate(size * 0.36, size * 0.36);
