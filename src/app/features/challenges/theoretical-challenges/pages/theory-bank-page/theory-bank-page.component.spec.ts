@@ -1298,14 +1298,31 @@ describe('TheoryBankPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-stat')).toBeNull();
     });
 
-    it('lists as many questions as fit the window, in as many columns as fit', () => {
+    it('lists as many cards as fit the window, in as many columns as fit', () => {
       serviceStub.pageSizeMeasured.set(false);
       const page = render();
+      page.setViewMode('cards');
 
       page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
 
       expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
       expect(page.cardColumns()).toBe(3);
+    });
+
+    it('shows the rows picked for the table and lets the page grow with them', () => {
+      const page = render();
+      page.setViewMode('list');
+      fixture.detectChanges();
+      page.onListPageSizeChange(50);
+      serviceStub.setPageSize.mockClear();
+
+      // The area of the table grows with its rows: its measure never changes the rows picked.
+      page.onCapacity({ columns: 1, rows: 4, pageSize: 4 });
+
+      expect(serviceStub.setPageSize.mock.calls).toEqual([[50]]);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.hasAttribute('data-fit-viewport')).toBe(false);
+      expect(host.querySelector<HTMLElement>('.bank-page')?.style.height).toBe('');
     });
 
     it('accepts a typed list size like 35 and ignores invalid ones', () => {
@@ -1325,6 +1342,7 @@ describe('TheoryBankPageComponent', () => {
     it('asks for a new size once the window settles, not on every step of a resize', () => {
       vi.useFakeTimers();
       const page = render();
+      page.setViewMode('cards');
       serviceStub.setPageSize.mockClear();
 
       page.onCapacity({ columns: 1, rows: 5, pageSize: 5 });

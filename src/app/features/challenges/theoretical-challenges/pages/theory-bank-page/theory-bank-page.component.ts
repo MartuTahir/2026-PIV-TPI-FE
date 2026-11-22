@@ -251,7 +251,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     <!-- The breadcrumb places the bank; no tab bar of the theory challenges on top of it. -->
     <section
       class="bank-page"
-      [style.height.px]="frameHeight()"
+      [style.height.px]="viewMode() === 'cards' ? frameHeight() : null"
       [attr.aria-busy]="items.isLoading()"
     >
       <app-course-tab-header
@@ -372,7 +372,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </p>
       }
 
-      <!-- What is left of the window holds as many questions as fit: the page never scrolls. -->
+      <!-- The cards fill what the window leaves, as many as fit. The table shows the rows the
+           professor picks and grows with them: the page scrolls, never an inner box. -->
       <div
         class="bank-results"
         genericFitPage
@@ -674,7 +675,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The first touch of the list ends the "just created" mark, so it is not shown again later.
   host: {
-    'data-fit-viewport': '',
+    '[attr.data-fit-viewport]': "viewMode() === 'cards' ? '' : null",
     '(click)': 'onInteraction($event)',
     '(keydown)': 'onInteraction($event)',
   },
@@ -768,11 +769,9 @@ export class TheoryBankPageComponent implements OnInit {
   /** One-based page of the URL. */
   readonly page = input<string | undefined>();
 
-  /** Professor-selected table page size; cards use the measured viewport capacity instead. */
+  /** Rows of the table, as the professor picks them; the cards use the measured capacity instead. */
   readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
-  /** Once the professor picks a table size, viewport changes no longer override that choice. */
-  readonly listPageSizeSelected = signal(false);
-  /** Keep the auto-fit size available until the professor chooses a stable table size. */
+  /** The standard sizes, plus a typed one (35) so the selector can show it. */
   readonly listPageSizeOptions = computed(() =>
     [...new Set([...PAGE_SIZE_OPTIONS.list, this.listPageSize()])].sort(
       (left, right) => left - right,
@@ -796,9 +795,7 @@ export class TheoryBankPageComponent implements OnInit {
     if (mode === 'cards') this.clearSelection();
     if (mode === 'list') {
       clearTimeout(this.capacityTimer);
-      if (this.listPageSizeSelected()) {
-        this.service.setPageSize(this.listPageSize());
-      }
+      this.service.setPageSize(this.listPageSize());
     }
     try {
       localStorage.setItem(VIEW_KEY, mode);
@@ -971,10 +968,10 @@ export class TheoryBankPageComponent implements OnInit {
   /** Zero-based page currently listed. */
   readonly currentPage = this.service.currentPage;
 
-  /** Questions per page: as many as fit what the window leaves, measured by the results area. */
+  /** Questions per page: the rows picked for the table, or as many cards as fit the window. */
   readonly pageSize = this.service.pageSize;
 
-  /** The bank takes what the window leaves below the course header: the page never scrolls. */
+  /** The cards take what the window leaves below the course header; the table is not bound. */
   readonly frameHeight = windowFitHeight();
 
   /** Columns of the cards, as many as the measure fits; the list has one. */
@@ -984,17 +981,16 @@ export class TheoryBankPageComponent implements OnInit {
   readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
 
   /**
-   * Lists as many questions as fit the results area, and lays the cards out in its columns.
+   * Lists as many cards as fit the results area, in its columns. The table keeps the rows picked:
+   * its area grows with them, so measuring it would only feed its own height back.
    * @param capacity rows and columns that fit, measured by the area
    */
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
     clearTimeout(this.capacityTimer);
-    if (this.viewMode() === 'list' && this.listPageSizeSelected()) {
-      return;
-    }
     if (this.viewMode() === 'list') {
-      this.listPageSize.set(capacity.pageSize);
+      this.service.setPageSize(this.listPageSize());
+      return;
     }
     if (this.service.pageSizeMeasured()) {
       // While the window is being resized, ask for the new size once it settles.
@@ -1015,7 +1011,6 @@ export class TheoryBankPageComponent implements OnInit {
     if (valid === this.listPageSize()) return;
     clearTimeout(this.capacityTimer);
     this.listPageSize.set(valid);
-    this.listPageSizeSelected.set(true);
     this.service.setPageSize(valid);
     this.service.goToPage(0);
     this.results()?.nativeElement.focus();
