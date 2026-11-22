@@ -62,6 +62,7 @@ import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import { fitPirateBuilding, isPirateBuilding } from './pirate-buildings';
 import { fitCemeteryBuilding, isCemeteryBuilding } from './cemetery-buildings';
+import { fitFinalCastle } from './final-castle-fit';
 import type { AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
@@ -2962,6 +2963,7 @@ export class World3dService {
       rot: number,
       rad = this.sx * 0.42,
       scale = 1,
+      finalCastle = false,
     ): Promise<THREE.Group> => {
       const [x, z] = this.ax(q, r, ox, oz);
       const m = await this.loadModel(model);
@@ -2976,10 +2978,13 @@ export class World3dService {
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
+      if (finalCastle) fitFinalCastle(m, this.tileTop);
       m.position.y += this.groundY(x, z);
       shadowed(m);
       this.scene.add(m);
-      this.colliders.push(layout.terrain ? buildingCollider(m, rad) : { x, z, r: rad });
+      this.colliders.push(
+        layout.terrain || finalCastle ? buildingCollider(m, rad) : { x, z, r: rad },
+      );
       if (snow) snowStructures.push(m);
       return m;
     };
@@ -2994,6 +2999,7 @@ export class World3dService {
       layout.castle.rotY,
       this.sx * 1.1 * castleScale,
       castleScale,
+      true,
     );
     this.interactionBuildings.set('castle', castleObject);
     if (cyber) architecturePlacements.push({ model: layout.castle.model, object: castleObject });
@@ -3942,7 +3948,15 @@ export class World3dService {
     const from = { x: char.position.x, z: char.position.z };
     for (let extra = 0; extra <= this.sx * 2; extra += this.sx * 0.25) {
       const spot = standSpot({ x, z }, ring + extra, from, p => {
-        if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
+        const tile = ctl.hexAt(p.x, p.z);
+        if (!this.walk.has(tile)) return false;
+        if (this.layout?.terrain) {
+          // Routing crosses hex centers. A free point on the edge of an occupied hex
+          // is not a reachable destination beside a large castle.
+          const [q, r] = tile.split(',').map(Number);
+          const [cx, cz] = this.ax(q, r);
+          if (insideAny({ x: cx, z: cz }, this.colliders, this.charPad())) return false;
+        }
         return !insideAny(p, this.colliders, this.charPad());
       });
       if (spot) return spot;

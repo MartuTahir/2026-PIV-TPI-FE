@@ -26,6 +26,54 @@ interface OrganicInternals {
   interactionDistance(from: GroundPoint, x: number, z: number): number;
 }
 describe('organic pilot movement', () => {
+  it('approaches a large castle through a hex whose center is clear for routing', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        World3dService,
+        { provide: AssetCacheService, useValue: {} },
+        { provide: AvatarModularService, useValue: {} },
+        { provide: LoggerService, useValue: { warn: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    const state = TestBed.inject(World3dService) as unknown as OrganicInternals;
+    state.layout = genOrganicSectionWorld(
+      { id: 'castle', title: 'Castle', description: '', order: 1, modules: [] },
+      'course',
+    );
+    const cells = Array.from({ length: 13 }, (_, q) =>
+      Array.from({ length: 13 }, (_, r) => ({
+        q: q - 6,
+        r: r - 6,
+        elevation: 0,
+        surface: 'land' as const,
+      })),
+    ).flat();
+    state.layout.terrain!.cells = cells;
+    state.layout.terrain!.stairs = [];
+    state.sx = 2;
+    state.sz = Math.sqrt(3);
+    state.walk = new Set(cells.map(p => key(p.q, p.r)));
+    state.roadKeys = new Set();
+    state.colliders = [
+      { x: 0, z: 0, r: 1.98, bounds: { minX: -1.98, maxX: 1.98, minZ: -1.98, maxZ: 1.98 } },
+    ];
+    const controller = new CharacterController({} as never, 2, Math.sqrt(3));
+    controller.char = new THREE.Group();
+    controller.char.position.set(8, 0, 0);
+    controller.terrainHeight = (): number => 0;
+    state.charController = controller;
+    const approach = state.standBy(0, 0, 1.49);
+    const [q, r] = controller.hexAt(approach.x, approach.z).split(',').map(Number);
+    const center = { x: 2 * (q + r / 2), z: Math.sqrt(3) * r };
+    expect(insideAny(center, state.colliders, 0.5)).toBe(false);
+    state.walkTo(approach.x, approach.z);
+    for (let frame = 0; frame < 4000; frame++)
+      controller.update(0.05, frame * 0.05, 0, false, state.colliders, state.walk, 10000, null);
+    expect(
+      Math.hypot(controller.char.position.x - approach.x, controller.char.position.z - approach.z),
+    ).toBeLessThan(0.31);
+  });
+
   it.each(WORLD_BIOMES)('reaches varied elevations and building approaches in %s', biome => {
     TestBed.configureTestingModule({
       providers: [

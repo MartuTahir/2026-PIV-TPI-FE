@@ -25,6 +25,22 @@ calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detai
 challenge still opens through `ChallengesService.startAttempt` →
 `/challenges/theoretical/attempts/:id` or `/challenges/practical/attempts/:id`.
 
+## Final landmark size
+
+All ten playable biomes use `final-castle-fit.ts` after their model-specific fitting.
+The final building targets **7 world units high**, with **6 units maximum width or
+depth** measured in its own axes. Scaling is uniform; the width cap takes precedence
+for broad silhouettes. The necropolis finishes at 7 units high, while the pirate
+ship finishes near 6.5 because it reaches the width cap. Their base remains seated
+on the local terrain and their entrance keeps its heading. The collider is measured
+after this final adjustment. This policy only affects the section's final building;
+challenge towers, annexes and scenery retain their existing sizes.
+
+Approach selection also rejects points whose hex center lies inside a building:
+route planning traverses those centers, so a free edge alone cannot be a valid
+destination beside an enlarged castle. This check uses the existing collision
+bounds and does not run path searches during minimap updates.
+
 ## Historical moon behavior (prototype)
 
 The following describes the prototype interaction. It is not active behavior to rely on when
@@ -237,7 +253,8 @@ from the model (`addParts`, `CEMETERY_ROOFS`). Annexes rotate between two tombs 
 `crypt_b`) and a stone altar (`altar_stone`); none of them is scattered as decor, so a chest is
 told apart from scenery. The final castle uses the project-supplied
 `necropolis_cementerio.glb` (see `decoration/cemetery/PROVIDED_BUILDINGS.md`),
-normalized to a 4.48-unit footprint by `cemetery-buildings.ts`. It retains its
+initially fitted to a 4.48-unit footprint by `cemetery-buildings.ts`, then normalized
+by the shared final-landmark policy above. It retains its
 spectral green emission and violet stained glass, uses the shared static-building
 cache and has a measured solid collider. The portal faces the existing approach
 path. Market, flag and Biblioteca keep their existing models.
@@ -302,8 +319,9 @@ shore.
 and readings, and `edificio_barco_jefe.glb` for the final castle. Their combined
 download is approximately **4.25 MB**, once per world cache. Static batching
 reduces their 682–900 source meshes to 5–7 per building, preserving geometry and
-materials. `pirate-buildings.ts` fits them to 1.92 / 2.28 / 5.76 world-unit
-footprints (annex / tower / castle), faces their doors toward the approach paths
+materials. `pirate-buildings.ts` initially fits them to 1.92 / 2.28 / 5.76 world-unit
+footprints (annex / tower / castle); the castle then uses the shared final-landmark
+policy above. The fitter faces their doors toward the approach paths
 and seats their bases on each hex level. The existing measured colliders keep
 them solid, and content icons sit above their roofs. Node placement and ocean
 animations retain their existing behavior.
