@@ -2094,6 +2094,37 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
+  it('keeps the prerequisite sections the teacher opened through a search that matches nothing', async () => {
+    await openNode(false);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const firstFold = (): HTMLElement =>
+      root.querySelector<HTMLElement>('app-prerequisite-picker [data-prerequisite-fold]')!;
+    const opened = firstFold().getAttribute('data-prerequisite-id');
+    const foldOf = (): HTMLElement =>
+      root.querySelector<HTMLElement>(
+        `app-prerequisite-picker [data-prerequisite-fold][data-prerequisite-id="${opened}"]`,
+      )!;
+    foldOf().click();
+    fixture.detectChanges();
+    expect(foldOf().getAttribute('aria-expanded')).toBe('true');
+
+    component.prerequisiteSearch.set('ninguna sección se llama así');
+    fixture.detectChanges();
+    expect(root.querySelector('.list-empty')).not.toBeNull();
+    expect(root.querySelector('app-prerequisite-picker')).not.toBeNull();
+    expect(root.querySelector<HTMLElement>('app-prerequisite-picker')!.parentElement!.hidden).toBe(
+      true,
+    );
+
+    component.clearPrerequisiteFilters();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.list-empty')).toBeNull();
+    expect(foldOf().getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('leaves the rule alone and points to the rules editor when it has groups', async () => {
     await openNode(true);
     component.activeTab.set('rules');
