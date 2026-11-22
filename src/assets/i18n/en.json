@@ -29498,10 +29498,12 @@
       },
       "BOOST_XP": {
         "used": "The XP boost was applied.",
+        "noGain": "You earned no XP in this attempt, so the boost had nothing to multiply.",
         "kept": "Unused and its charges remain."
       },
       "BOOST_COINS": {
         "used": "The coin boost was applied.",
+        "noGain": "You earned no coins in this attempt, so the boost had nothing to multiply.",
         "kept": "Unused and its charges remain."
       }
     },
@@ -32856,6 +32858,7 @@
         "charge": "A charge was consumed: {{ left }}/{{ max }} left.",
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
+        "awaitingReview": "Your items stay reserved until the professor grades: then you will see which ones were used.",
         "noNews": "No news about your items yet; the confirmation is still in progress.",
         "used": "Used in this attempt.",
         "netSpent": "Net charges spent: {{ count }}"

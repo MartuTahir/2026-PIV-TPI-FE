@@ -102,6 +102,11 @@ export interface AttemptItemRecapItem {
   bonusXp: number | null;
   /** The name of the item in the catalog, the one the entry dialog shows; null when the inventory does not say. */
   name: string | null;
+  /**
+   * A boost that went in but had nothing to multiply: the attempt earned no coins (or no XP), so
+   * the recap does not say the boost added to them. Absent when the gain is unknown.
+   */
+  noGain?: boolean;
 }
 
 /** The icon of each item effect; an effect without its own icon shows a chest. */

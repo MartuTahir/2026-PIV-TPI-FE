@@ -5,7 +5,7 @@ import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 import {
   AttemptItemsView,
   LifeOutcome,
-  itemsPendingNoteKey,
+  itemsNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
@@ -699,7 +699,7 @@ export class AttemptRewardComponent {
    * the attempt has no final result and for a short time; then a neutral line.
    */
   protected readonly pendingNote = computed(() =>
-    itemsPendingNoteKey(this.items()?.pending === true, this.busy(), this.waitExpired()),
+    itemsNoteKey(this.items(), this.busy(), this.waitExpired()),
   );
 
   /**

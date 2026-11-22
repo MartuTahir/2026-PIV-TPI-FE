@@ -2387,6 +2387,111 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Nota del intento');
   });
 
+  describe('the items of an attempt graded by hand', () => {
+    const settleMock = (): ReturnType<typeof vi.fn> =>
+      (TestBed.inject(AttemptSettlementService) as unknown as { settle: ReturnType<typeof vi.fn> })
+        .settle;
+    const shield = {
+      id: 'shield-1',
+      effect: 'ABSORB_FAILURE',
+      name: 'Escudo',
+      art: { kind: 'shield' as const, tier: 1 },
+      remainingUses: 2,
+      maxCharges: 2,
+    };
+    const coinBoost = {
+      id: 'coins-1',
+      effect: 'BOOST_COINS',
+      name: 'Moneditas',
+      art: { kind: 'coins-boost' as const, tier: 1 },
+      remainingUses: 1,
+      maxCharges: 3,
+    };
+    const nothing = {
+      kind: 'nothing' as const,
+      verdict: 'failed' as const,
+      xp: 0,
+      facts: { attemptNumber: 1, submittedAt: null, durationSeconds: 10, courseId: null },
+      lifeOutcome: 'shielded' as const,
+      livesNow: 2,
+      maxLives: 3,
+      legacyFallback: true,
+      legacyItems: { consumed: [coinBoost], kept: [shield], pending: false },
+    };
+
+    beforeEach(() => {
+      localStorage.removeItem(`theory-item-recap-seen:${ATTEMPT}`);
+    });
+
+    it('says the items stay reserved while the professor grades, not that they could not be read', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
+      );
+      const page = render();
+
+      expect(page.attemptItems()).toEqual({ consumed: [], pending: true, awaitingReview: true });
+    });
+
+    it('recaps the kept shield and a boost that had nothing to multiply', () => {
+      settleMock().mockReturnValue(of(nothing));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 0, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      expect(page.itemRecapItems().map(({ id, used, noGain }) => ({ id, used, noGain }))).toEqual([
+        { id: 'coins-1', used: true, noGain: true },
+        { id: 'shield-1', used: false, noGain: false },
+      ]);
+    });
+
+    it('settles again and owes the recap when the grade arrives while the page is open', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
+      );
+      const page = render();
+      const settle = settleMock();
+      const before = settle.mock.calls.length;
+      expect(page.showItemRecap()).toBe(false);
+
+      settle.mockReturnValue(of(nothing));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 0, correction: 'DEFERRED' }),
+      );
+      vi.advanceTimersByTime(15_000);
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('GRADED');
+      // A fresh settlement (not a reopened read): it waits for the movements the grade brings.
+      expect(settle.mock.calls.length).toBe(before + 1);
+      expect(settle.mock.calls.at(-1)?.[3]).toEqual({ reopened: false });
+      expect(page.showItemRecap()).toBe(true);
+    });
+
+    it('shows the recap once when the student opens an attempt graded by hand since', () => {
+      settleMock().mockReturnValue(of(nothing));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 0, correction: 'DEFERRED' }),
+      );
+      const page = render();
+
+      expect(page.showItemRecap()).toBe(true);
+      page.openSummary();
+      expect(page.showItemRecap()).toBe(false);
+      expect(localStorage.getItem(`theory-item-recap-seen:${ATTEMPT}`)).not.toBeNull();
+    });
+
+    it('does not owe the recap of an attempt graded at once', () => {
+      settleMock().mockReturnValue(of(nothing));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 0, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      expect(page.showItemRecap()).toBe(false);
+    });
+  });
+
   it('explains a 403 as missing permission without asserting ownership', () => {
     service.view.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const page = render();
@@ -4363,6 +4468,54 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail app-attempt-item-recap')).toBeNull();
         expect(host().querySelector('.attempt-detail app-attempt-summary')).not.toBeNull();
+      });
+
+      it('keeps an attempt with no answers under its own sign until "Ver resumen"', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({ ...open, status: 'NO_ANSWERS' as const, submitted: true, items: [] }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // The green tick is gone, but the detail does not open under the scene by itself.
+        expect(page.delivery()).toBe('idle');
+        expect(page.arcadeDetail()).toBeNull();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('summary');
+        fixture.detectChanges();
+
+        expect(page.arcadeDetail()).not.toBeNull();
+      });
+
+      it('moves a delivered arcade attempt to the classic view from the scene control', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        const control = fixture.debugElement.query(
+          By.css('app-arcade-walkway .scene-controls generic-segmented'),
+        );
+        expect(control).not.toBeNull();
+        control.triggerEventHandler('valueChange', 'CLASSIC');
+        fixture.detectChanges();
+
+        expect(page.arcade()).toBe(false);
+        expect(host().querySelector('app-arcade-walkway')).toBeNull();
       });
     });
   });

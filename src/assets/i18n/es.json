@@ -29498,10 +29498,12 @@
       },
       "BOOST_XP": {
         "used": "Se aplicó el boost de experiencia.",
+        "noGain": "No sumaste XP en este intento, así que el boost no tuvo nada para multiplicar.",
         "kept": "No se usó y conserva sus cargas."
       },
       "BOOST_COINS": {
         "used": "Se aplicó el boost de monedas.",
+        "noGain": "No ganaste monedas en este intento, así que el boost no tuvo nada para multiplicar.",
         "kept": "No se usó y conserva sus cargas."
       }
     },
@@ -32856,6 +32858,7 @@
         "charge": "Se consumió una carga: quedan {{ left }}/{{ max }}.",
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
+        "awaitingReview": "Tus ítems quedan reservados hasta que el profesor corrija: ahí se ve cuáles se usaron.",
         "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
         "used": "Se usó en este intento.",
         "netSpent": "Cargas netas gastadas: {{ count }}"

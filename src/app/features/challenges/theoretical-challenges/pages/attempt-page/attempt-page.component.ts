@@ -229,18 +229,65 @@ const storedMode = (attemptId: string): ChosenMode => {
   }
 };
 
-/**
- * Keeps the view the student picked in this attempt, so a reload stays on it. Without storage
- * the choice only lasts while the page is open.
- * @param attemptId the attempt
- * @param mode      the picked view, or null to forget it
- */
 /** Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. */
 const rewardLifeOutcome = (
   outcome: 'no-loss' | 'loss' | 'unknown',
 ): 'lost' | 'unchanged' | 'unknown' =>
   outcome === 'loss' ? 'lost' : outcome === 'unknown' ? 'unknown' : 'unchanged';
 
+/**
+ * Which boosts had nothing to multiply in a settled attempt: no coins earned for the coin boost, no
+ * XP for the XP one. False when the gain is not known yet, so the recap only says so when it is sure.
+ * @param step the settlement of the attempt
+ * @returns for an item effect, whether its boost had no gain to add to
+ */
+const noGainOf = (step: AttemptSettlementStep): ((effect: string) => boolean) => {
+  const coins =
+    step.kind === 'nothing'
+      ? 0
+      : step.kind === 'settled' || step.kind === 'timeout'
+        ? step.coins
+        : null;
+  const xp = 'xp' in step ? step.xp : undefined;
+  return effect =>
+    (effect === 'BOOST_COINS' && typeof coins === 'number' && coins <= 0) ||
+    (effect === 'BOOST_XP' && xp === 0);
+};
+
+/** Storage key of an attempt whose items recap the student already saw (not sensitive data). */
+const recapSeenKey = (attemptId: string): string => `theory-item-recap-seen:${attemptId}`;
+
+/**
+ * Whether the student already saw the items recap of an attempt graded by hand; without storage
+ * it says yes, so the recap never comes back on every visit.
+ * @param attemptId the attempt
+ */
+const recapAlreadySeen = (attemptId: string): boolean => {
+  try {
+    return localStorage.getItem(recapSeenKey(attemptId)) !== null;
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * Remembers that the student saw the items recap of an attempt.
+ * @param attemptId the attempt
+ */
+const rememberRecapSeen = (attemptId: string): void => {
+  try {
+    localStorage.setItem(recapSeenKey(attemptId), '1');
+  } catch {
+    // Without storage the recap is simply not offered again (see recapAlreadySeen).
+  }
+};
+
+/**
+ * Keeps the view the student picked in this attempt, so a reload stays on it. Without storage
+ * the choice only lasts while the page is open.
+ * @param attemptId the attempt
+ * @param mode      the picked view, or null to forget it
+ */
 const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
@@ -418,7 +465,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #attemptOutcome>
         @if (result(); as attempt) {
           @if (attempt.status !== 'GRADED' && confirmedReward(); as step) {
-            <app-attempt-reward [step]="step" [standalone]="true" />
+            <app-attempt-reward [step]="step" [items]="attemptItems()" [standalone]="true" />
           }
           @if (practice() && attempt.submitted) {
             <generic-callout tone="info" class="practice-result-note">
@@ -1758,6 +1805,10 @@ export class AttemptPageComponent {
    * from Motor's `reservedItems` / `consumedItemIds` on the legacy rollout fallback.
    */
   readonly attemptItems = computed<AttemptItemsView | null>(() => {
+    // Under review nothing is spent yet: the items stay reserved until the professor grades.
+    if (this.result()?.status === 'UNDER_REVIEW') {
+      return { consumed: [], pending: true, awaitingReview: true };
+    }
     const step = this.reward();
     if (
       step &&
@@ -1801,6 +1852,7 @@ export class AttemptPageComponent {
         ? (step.experienceBreakdown?.modifiers?.find(m => m.type === 'ITEM_XP_BOOST')?.bonusXp ??
           null)
         : null;
+    const noGain = noGainOf(step);
     if (
       (step.kind === 'settled' || step.kind === 'nothing' || step.kind === 'timeout') &&
       step.itemsStatus
@@ -1816,19 +1868,27 @@ export class AttemptPageComponent {
         maxCharges: item.maxCharges,
         bonusXp: item.itemEffect === 'BOOST_XP' ? bonusXp : null,
         name: item.itemName,
+        noGain: item.netChargesSpent > 0 && noGain(item.itemEffect ?? ''),
       }));
     }
     if ('legacyItems' in step && step.legacyItems) {
-      return step.legacyItems.consumed.map(item => ({
+      const { consumed, kept = [] } = step.legacyItems;
+      // The items it entered with: the ones it spent, then the ones it kept (a shield that did not
+      // have to absorb a failure), as the recap of the economic breakdown lists them.
+      return [
+        ...consumed.map(item => ({ item, used: true })),
+        ...kept.map(item => ({ item, used: false })),
+      ].map(({ item, used }) => ({
         id: item.id,
         effect: item.effect,
         kind: ITEM_RECAP_KINDS[item.effect] ?? 'chest',
-        used: true,
+        used,
         pending: false,
         remainingUses: item.remainingUses,
         maxCharges: item.maxCharges,
-        bonusXp: item.effect === 'BOOST_XP' ? bonusXp : null,
+        bonusXp: item.effect === 'BOOST_XP' && used ? bonusXp : null,
         name: item.name,
+        noGain: used && noGain(item.effect),
       }));
     }
     return [];
@@ -1842,9 +1902,17 @@ export class AttemptPageComponent {
   private readonly deliveryArrived = signal(false);
   /** The student left the items recap for the summary of the attempt. */
   private readonly recapSeen = signal(false);
+  /**
+   * A professor graded the attempt after it was delivered and the student has not seen what its
+   * items did: the recap is owed, here or the next time the attempt opens, until it is seen.
+   */
+  private readonly recapOwed = signal(false);
   /** With items, the attempt's page first is their recap; "Ver resumen" goes on from it. */
   readonly showItemRecap = computed(
-    () => this.finishedHere() && !this.recapSeen() && this.itemRecapItems().length > 0,
+    () =>
+      (this.finishedHere() || this.recapOwed()) &&
+      !this.recapSeen() &&
+      this.itemRecapItems().length > 0,
   );
 
   readonly attemptClosed = computed(() => (this.result()?.status ?? 'OPEN') !== 'OPEN');
@@ -2377,7 +2445,6 @@ export class AttemptPageComponent {
   });
 
   /**
-  /**
    * Whether the arcade shows the wait for the lives over its scene: a delivered grade whose life
    * outcome ended unconfirmed (timeout, error, unavailable). Until then the walkway gets no outcomes
    * and its ending does not start, and the arcade has no detail under the scene to say why.
@@ -2727,12 +2794,13 @@ export class AttemptPageComponent {
   /**
    * A delivered attempt waiting for a teacher keeps its result open-ended: the correction can land
    * minutes later, on another screen. While the result says it is under review, the page reads it
-   * again, so the grade appears without a reload. Nothing else is re-read and a tick does nothing
-   * once the status changes; a read still running skips the tick.
+   * again, so the grade appears without a reload, in either view. Once graded, what the attempt
+   * changed in the account is read again and the recap of its items is owed, the same one a fresh
+   * delivery shows. A tick does nothing once the status changes; a read still running skips it.
    */
   private readonly manualReviewWatch = pollEvery(
     () => {
-      if (this.result()?.status !== 'UNDER_REVIEW' || this.arcade()) return;
+      if (this.result()?.status !== 'UNDER_REVIEW') return;
       const attemptId = this.attemptId();
       this.manualReviewRead.set(true);
       // error-toast-exempt: a background read nobody asked for; the next tick asks again.
@@ -2746,6 +2814,7 @@ export class AttemptPageComponent {
           next: result => {
             if (attemptId === this.attemptId() && result.status !== this.result()?.status) {
               this.result.set(result);
+              if (result.status === 'GRADED' && !this.local()) this.gradeArrived(attemptId);
             }
           },
           error: () => undefined,
@@ -2753,6 +2822,18 @@ export class AttemptPageComponent {
     },
     { intervalMs: MANUAL_REVIEW_POLL_MS, isBusy: () => this.manualReviewRead() },
   );
+
+  /**
+   * The professor graded the attempt while the page was open: the settlement runs again, now with
+   * the grade (the first one ended waiting for the professor), and the recap of the items is owed
+   * unless the student already saw it.
+   * @param attemptId the attempt just graded
+   */
+  private gradeArrived(attemptId: string): void {
+    this.recapSeen.set(false);
+    this.recapOwed.set(!recapAlreadySeen(attemptId));
+    this.startReward(attemptId);
+  }
 
   /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with
@@ -3047,6 +3128,8 @@ export class AttemptPageComponent {
   /** Leaves the items recap for the summary of the attempt: the grade and its detail. */
   openSummary(): void {
     this.recapSeen.set(true);
+    this.recapOwed.set(false);
+    rememberRecapSeen(this.attemptId());
     this.openDetail();
   }
 
@@ -3237,7 +3320,9 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
-    if (!tourNext) {
+    // The arcade's final sign always takes over after the delivery (an attempt with no answers has
+    // its own sign too): the detail under the scene waits for its "Ver resumen".
+    if (!tourNext && !this.arcade()) {
       // Classic: the grade and the detail per question come at once, with no extra click.
       this.showDetail.set(true);
       this.revealDetail();
@@ -3272,6 +3357,7 @@ export class AttemptPageComponent {
     this.result.set(null);
     this.courseId.set(this.route.snapshot.queryParamMap.get('courseId') ?? undefined);
     this.finishedHere.set(false);
+    this.recapOwed.set(false);
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
@@ -3366,6 +3452,13 @@ export class AttemptPageComponent {
           ) {
             this.startReward(attemptId, { deliveredAt: result.submittedAt });
           }
+          // Graded by hand after the student left: the recap of its items was never shown, so it
+          // comes first this time, once.
+          this.recapOwed.set(
+            result.status === 'GRADED' &&
+              result.correction === 'DEFERRED' &&
+              !recapAlreadySeen(attemptId),
+          );
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.

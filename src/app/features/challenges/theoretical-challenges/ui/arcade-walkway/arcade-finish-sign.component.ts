@@ -21,7 +21,7 @@ import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import {
   AttemptItemsView,
-  itemsPendingNoteKey,
+  itemsNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
@@ -115,7 +115,7 @@ export class ArcadeFinishSignComponent {
 
   /** The note under the items: "still confirming" only while the attempt has no final result. */
   protected readonly pendingNote = computed(() =>
-    itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
+    itemsNoteKey(this.items(), this.calculating(), this.waitExpired()),
   );
 
   /** The coins won; null when unknown/unconfirmed, 0 when failed or confirmed 0. */

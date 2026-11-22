@@ -1020,30 +1020,33 @@ export class AttemptSettlementService {
     const livesNow = account?.livesNow ?? movements?.newestLivesAfter ?? null;
     const maxLives = account?.maxLives ?? null;
     const consumedIds = new Set(current.consumedItemIds ?? []);
-    const legacyConsumed: ConsumedItem[] = (current.reservedItems ?? [])
-      .filter(
-        item =>
-          consumedIds.has(item.itemInstanceId) &&
-          (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED),
-      )
-      .map(item => {
-        const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
-        const effect = item.itemEffect ?? '';
-        return {
-          id: item.itemInstanceId,
-          effect,
-          name: owned?.itemName ?? null,
-          art: owned
-            ? itemArt(owned.itemType, owned.maxCharges, {
-                shape: owned.iconShape,
-                variant: owned.iconVariant,
-              })
-            : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
-          remainingUses: owned?.remainingUses ?? (inventory !== null ? 0 : null),
-          maxCharges: owned?.maxCharges ?? null,
-        };
-      });
-    const legacyItems: AttemptItemsView = { consumed: legacyConsumed, pending: false };
+    // A shield Motor lists on a passed attempt kept its charge: Accounting never spent it.
+    const spent = (item: { itemInstanceId: string; itemEffect?: string | null }): boolean =>
+      consumedIds.has(item.itemInstanceId) &&
+      (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED);
+    const drawn = (item: { itemInstanceId: string; itemEffect?: string | null }): ConsumedItem => {
+      const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
+      const effect = item.itemEffect ?? '';
+      return {
+        id: item.itemInstanceId,
+        effect,
+        name: owned?.itemName ?? null,
+        art: owned
+          ? itemArt(owned.itemType, owned.maxCharges, {
+              shape: owned.iconShape,
+              variant: owned.iconVariant,
+            })
+          : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
+        remainingUses: owned?.remainingUses ?? (inventory !== null && spent(item) ? 0 : null),
+        maxCharges: owned?.maxCharges ?? null,
+      };
+    };
+    const reserved = current.reservedItems ?? [];
+    const legacyItems: AttemptItemsView = {
+      consumed: reserved.filter(spent).map(drawn),
+      kept: reserved.filter(item => !spent(item)).map(drawn),
+      pending: false,
+    };
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({

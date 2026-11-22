@@ -237,7 +237,7 @@ describe('AttemptSettlementService', () => {
       livesNow: null,
       maxLives: null,
       xp: 0,
-      legacyItems: { consumed: [], pending: false },
+      legacyItems: { consumed: [], kept: [], pending: false },
     });
     expect(reload).not.toHaveBeenCalled();
   });
@@ -1124,7 +1124,7 @@ describe('AttemptSettlementService', () => {
         });
       });
 
-      it('drops ABSORB_FAILURE from legacyItems on a PASSED attempt', async () => {
+      it('drops ABSORB_FAILURE from the consumed legacyItems on a PASSED attempt and lists it as kept', async () => {
         routes[MOTOR_PATH] = sequence(
           motor('COMPLETED', 15, {
             verdict: 'PASSED',
@@ -1170,6 +1170,15 @@ describe('AttemptSettlementService', () => {
                 name: 'Amuleto XP',
                 remainingUses: 1,
                 maxCharges: 2,
+              },
+            ],
+            // The shield went in and kept its charge: the recap shows it as kept.
+            kept: [
+              {
+                id: 'inst-1',
+                effect: 'ABSORB_FAILURE',
+                art: { kind: 'shield', tier: 1 },
+                remainingUses: null,
               },
             ],
           },
