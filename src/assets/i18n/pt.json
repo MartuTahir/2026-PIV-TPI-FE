@@ -33676,6 +33676,13 @@
       "conflictBody": "Alguém salvou outra versão. Se você carregar a versão atual, perderá as alterações que fez. Se continuar editando, o próximo salvamento será feito sobre a versão atual.",
       "conflictLoad": "Carregar a versão atual",
       "conflictKeep": "Continuar editando",
+      "automaticGradingTitle": "O plano precisa da correção automática",
+      "automaticGradingBody": "O desafio está em «{{ mode }}». O plano de correção só se aplica quando as definições definem a nota final, e o motor não permite publicá-lo neste estado.",
+      "automaticGradingAction": "Mudar para automático",
+      "automaticGradingPrompt": "«Como se corrige» está em «{{ mode }}». O plano só se aplica se as definições definem a nota final, então o motor não vai permitir publicar o desafio. Mudar para automático e salvar o plano?",
+      "automaticGradingConfirm": "Mudar e salvar",
+      "automaticGradingApplied": "O desafio passou para correção automática.",
+      "automaticGradingFailed": "Não foi possível mudar a correção do desafio. Tente novamente.",
       "simulation": {
         "tabEdit": "Editar",
         "tabTest": "Testar",

@@ -92,6 +92,8 @@ import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
 import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
+import { injectChallengeGradingModeEditor } from '../../data-access/challenge-definition-editor';
+import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
 import {
   AddDialogMode,
   CatalogChoiceCategory,
@@ -207,6 +209,33 @@ export interface PlanRowView {
 export class GradingPlanTabComponent {
   protected readonly qualityKey = QUALITY_KEY;
   readonly challengeId = input.required<string>();
+  /**
+   * Grading mode of the challenge, read from the engine: an active plan is only honoured on the
+   * automatic path, so the engine refuses to publish it paired with any other mode.
+   */
+  private readonly gradingModeEditor = injectChallengeGradingModeEditor(() => this.challengeId());
+  readonly gradingMode = this.gradingModeEditor.gradingMode;
+  /**
+   * The mode was already written in this session: the engine reloads the version asynchronously,
+   * so without this the save that follows would ask again over the mode it just changed.
+   */
+  private readonly automaticGradingGranted = signal(false);
+  /** Whether the teacher is being asked to move to automatic grading before the plan is saved. */
+  readonly gradingModePrompt = signal(false);
+  /** Whether the challenge is graded in a way an active plan cannot be published with. */
+  readonly automaticGradingNeeded = computed(() => {
+    if (this.automaticGradingGranted()) return false;
+    const mode = this.gradingMode();
+    return mode === 'MANUAL' || mode === 'MIXED';
+  });
+  /** The current grading mode in the teacher's words, so the warning names what has to move. */
+  readonly gradingModeLabel = computed(() => {
+    this.i18n.lang();
+    const mode = this.gradingMode();
+    return mode ? this.i18n.t(`challengeCreate.rules.grading.${mode}`) : '';
+  });
+  /** The save the prompt interrupted; settled once the teacher chooses. */
+  private pendingSave: RubricSaveOptions | undefined;
   /** Whether the course lets the AI grade: without it no AI criterion can be added. */
   readonly aiEnabled = input<boolean | undefined>(false);
   /** Whether an AI criterion can be added: the course (and the node) allow the AI. */
@@ -924,6 +953,13 @@ export class GradingPlanTabComponent {
       options?.onSettled?.(false);
       return;
     }
+    // The engine refuses to publish an active plan that is not graded automatically: say so before
+    // the plan is stored, while the mode can still be moved in the same action.
+    if (this.automaticGradingNeeded()) {
+      this.pendingSave = options;
+      this.gradingModePrompt.set(true);
+      return;
+    }
     this.saving.set(true);
     this.service
       .save(this.challengeId(), this.expectedCandidateId(), draft, options?.approvePrompts ?? false)
@@ -964,6 +1000,54 @@ export class GradingPlanTabComponent {
           options?.onSettled?.(false);
         },
       });
+  }
+
+  /**
+   * Writes the automatic grading an active plan needs, then runs the save the prompt interrupted.
+   * The engine replaces the whole definition, so the rest of it travels as the latest version has
+   * it; only the mode changes.
+   * @param then the save to run once the mode is written, or none to only change it
+   */
+  private writeAutomaticGrading(then?: RubricSaveOptions): void {
+    this.gradingModePrompt.set(false);
+    this.saving.set(true);
+    this.gradingModeEditor.setGradingMode('AUTOMATIC').subscribe({
+      next: () => {
+        this.automaticGradingGranted.set(true);
+        this.saving.set(false);
+        this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.automaticGradingApplied'));
+        if (then) this.saveChanges(then);
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        then?.onSettled?.(false);
+        this.toast.error(
+          this.i18n.t(
+            challengeMutationErrorKey(error, 'rubricAuthoring.gradingPlan.automaticGradingFailed'),
+          ),
+        );
+      },
+    });
+  }
+
+  /** The prompt's confirm: the mode changes and the interrupted save goes on. */
+  confirmAutomaticGrading(): void {
+    const options = this.pendingSave;
+    this.pendingSave = undefined;
+    this.writeAutomaticGrading(options);
+  }
+
+  /** The prompt's cancel: neither the mode nor the plan is written, and the save says so. */
+  cancelAutomaticGrading(): void {
+    this.gradingModePrompt.set(false);
+    this.pendingSave?.onSettled?.(false);
+    this.pendingSave = undefined;
+  }
+
+  /** The warning's own action: only the mode changes, the plan stays exactly as it is. */
+  applyAutomaticGrading(): void {
+    this.pendingSave = undefined;
+    this.writeAutomaticGrading();
   }
 
   /** Goes back to the last saved plan. */

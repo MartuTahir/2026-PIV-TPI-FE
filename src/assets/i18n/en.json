@@ -33695,6 +33695,13 @@
       "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
       "conflictLoad": "Load the current version",
       "conflictKeep": "Keep editing",
+      "automaticGradingTitle": "The plan needs automatic grading",
+      "automaticGradingBody": "The challenge is set to \"{{ mode }}\". The grading plan only applies when the tests set the final grade, and the engine will not publish it in this state.",
+      "automaticGradingAction": "Switch to automatic",
+      "automaticGradingPrompt": "\"How it is graded\" is set to \"{{ mode }}\". The plan only applies when the tests set the final grade, so the engine will not publish the challenge. Switch to automatic and save the plan?",
+      "automaticGradingConfirm": "Switch and save",
+      "automaticGradingApplied": "The challenge now uses automatic grading.",
+      "automaticGradingFailed": "We could not change how the challenge is graded. Try again.",
       "simulation": {
         "tabEdit": "Edit",
         "tabTest": "Try it",

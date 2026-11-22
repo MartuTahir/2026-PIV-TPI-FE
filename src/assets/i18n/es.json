@@ -33695,6 +33695,13 @@
       "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
       "conflictLoad": "Cargar la versión actual",
       "conflictKeep": "Seguir editando",
+      "automaticGradingTitle": "El plan necesita la corrección automática",
+      "automaticGradingBody": "El desafío está en «{{ mode }}». El plan de corrección solo se aplica cuando las pruebas ponen la nota final, y el motor no deja publicarlo en este estado.",
+      "automaticGradingAction": "Cambiar a automático",
+      "automaticGradingPrompt": "«Cómo se corrige» está en «{{ mode }}». El plan solo se aplica si las pruebas ponen la nota final, así que el motor no va a dejar publicar el desafío. ¿Cambiarlo a automático y guardar el plan?",
+      "automaticGradingConfirm": "Cambiar y guardar",
+      "automaticGradingApplied": "El desafío pasó a corrección automática.",
+      "automaticGradingFailed": "No pudimos cambiar la corrección del desafío. Volvé a intentarlo.",
       "simulation": {
         "tabEdit": "Editar",
         "tabTest": "Probar",
