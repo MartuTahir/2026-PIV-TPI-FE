@@ -36519,7 +36519,8 @@
         "byClass": "One for each {{ what }} in the repo…",
         "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
         "import": "Import from file…",
-        "importMax": "Import from file… (maximum 100 reached)"
+        "importMax": "Import from file… (maximum 100 reached)",
+        "importNoTree": "Import from file… (the repo has no tests to read)"
       },
       "emptySearch": {
         "title": "No tests match.",
@@ -36560,7 +36561,7 @@
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Import tests from file",
         "help": "Load several tests at once from a file.",
         "downloadJson": "Download JSON template",
@@ -36585,12 +36586,15 @@
         "okButtonEmpty": "Import",
         "cancel": "Cancel",
         "chooseFile": "Choose file",
-        "canUndo": "You can undo it afterwards."
+        "noFreeMethods": "Every method in the repo is already in a test. The template only shows the format: it cannot be imported as it is."
       },
       "importErrors": {
         "fileEmpty": "The file is empty.",
         "notText": "The file is not text. Use a .json or a .csv file.",
-        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "jsonInvalid": "The JSON is not valid at line {{ line }}, column {{ column }}.",
+        "jsonInvalidNoPosition": "The JSON is not valid.",
+        "badExtension": "Only .json or .csv files are accepted.",
+        "multipleFiles": "You dropped several files: drop just one.",
         "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
         "noTests": "The file has no tests.",
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",

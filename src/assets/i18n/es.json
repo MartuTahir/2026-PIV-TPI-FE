@@ -36519,7 +36519,8 @@
         "byClass": "Una por cada {{ what }} del repo…",
         "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
         "import": "Importar desde archivo…",
-        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)",
+        "importNoTree": "Importar desde archivo… (el repo no tiene tests para leer)"
       },
       "emptySearch": {
         "title": "Ninguna prueba coincide.",
@@ -36560,7 +36561,7 @@
         "okButtonEmpty": "Crear",
         "cancel": "Cancelar"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Importar pruebas desde un archivo",
         "help": "Cargá varias pruebas de una vez desde un archivo.",
         "downloadJson": "Descargar plantilla JSON",
@@ -36570,7 +36571,7 @@
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, peso, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
-        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryReady": "{{ count }} {{ testLabel }} (nuevas: {{ added }}, actualizaciones: {{ updated }})",
         "summaryOmitted": " · {{ count }} con errores, se omiten",
         "badgeNew": "Nueva",
         "badgeUpdate": "Actualiza",
@@ -36585,12 +36586,15 @@
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar",
         "chooseFile": "Elegir archivo",
-        "canUndo": "Podés deshacerlo después."
+        "noFreeMethods": "Todos los métodos del repo ya están en alguna prueba. La plantilla solo muestra el formato: no se puede importar tal cual."
       },
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
         "notText": "El archivo no es de texto. Usá un .json o un .csv.",
-        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "jsonInvalid": "El JSON no es válido en la línea {{ line }}, columna {{ column }}.",
+        "jsonInvalidNoPosition": "El JSON no es válido.",
+        "badExtension": "Solo se aceptan archivos .json o .csv.",
+        "multipleFiles": "Soltaste varios archivos: soltá uno solo.",
         "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
         "noTests": "El archivo no tiene pruebas.",
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
@@ -36613,7 +36617,7 @@
         "deletedMultiple": "{{ count }} pruebas eliminadas.",
         "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
         "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
-        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
         "adjust": "Pesos ajustados a 100.",

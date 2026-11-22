@@ -146,6 +146,25 @@ npm run dev:grading-plan                       # front en :4201 con environment.
 
 Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
 
+## ⚙️ Desafío práctico: pestaña "Ejecución y límites" (auto-grading) con mocks
+
+La pestaña **Ejecución y límites** (perfil, límites, pruebas, importar desde archivo) solo aparece si el profesor tiene el permiso `sandbox.grading-profile.read`, y el desafío tiene que traer un `tests/grading.yml`. El mock lo sirve desde `mock-server/auto-grading-authoring-api.mjs` (perfil, destino de ejecución y validación del `grading.yml`, en memoria).
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:calibration   # login de plataforma + permisos de profesor con sandbox en :8001
+npm run dev:sql                                       # front con proxy.conf.practical-mock.cjs (/api -> :8001)
+```
+
+1. Entrá a `http://localhost:4200` como `profesor@utn.edu.ar` / `profesor123` (código 2FA `000000`).
+2. Abrí `/challenges/practical/edit/demo-auto-grading?origin=course&courseCohortId=11111111-1111-4111-8111-111111111111` y elegí la pestaña **Ejecución y límites**.
+
+Qué hay que saber:
+
+- Usá `mock:calibration` (`--calibration`): con `mock:auth` a secas el login de plataforma responde 404, y con `CREATE_CHALLENGE_PREVIEW=1` el profesor no tiene `sandbox.grading-profile.read`, así que la pestaña no aparece.
+- `demo-auto-grading` es el desafío con `tests/grading.yml` y dos clases de test (`BasicGraphTest`, `CyclesTest`). En `demo-ready` la pestaña dice "Configuración no disponible" porque no tiene ese archivo.
+- La flecha azul junto a "Agregar prueba" abre "Una por cada clase del repo…" e "Importar desde archivo…" (`.json` o `.csv`, hasta 1 MB); el ⋮ de la tarjeta "Ejecución" solo abre "Ver YAML y cambios".
+- Guardar pide el mensaje del commit; el borrador de cambios sin guardar queda en el navegador (`localStorage`) hasta que se guarda.
+
 ## 💬 Comunidad (Tema 11): navegar bajo la pestaña del curso solo con mocks
 
 Para ver la comunidad sin users-service, community-service, docker ni gateway:
