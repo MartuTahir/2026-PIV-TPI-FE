@@ -44,13 +44,15 @@ import {
   canRetryCourseCredits,
   createCourseCreditContext,
   sameCreditQuery,
-  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
+
+/** Refresh interval for the signed-in student's course credit detail. */
+const STUDENT_CREDIT_POLL_MS = 15_000;
 
 /**
  * Curso › IA › Créditos › one student, for the teaching team (G03 LF4): what the student received,
@@ -197,7 +199,7 @@ export class CourseStudentAiCreditsPageComponent {
     });
     // Read again silently while the page is on screen, and at once when its tab comes back.
     pollEvery(() => this.refreshDetail(), {
-      intervalMs: COURSE_CREDITS_POLL_MS,
+      intervalMs: STUDENT_CREDIT_POLL_MS,
       isBusy: () => this.detail.isLoading(),
     });
     // Angular 22 idles an undefined request without aborting its previous load.

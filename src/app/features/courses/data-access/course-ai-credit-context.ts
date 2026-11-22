@@ -24,9 +24,6 @@ import type {
 } from './course-ai-credit.models';
 import { foldText } from '../../../core/utils/fold-text';
 
-/** Refresh interval for the signed-in student's credit detail views. */
-export const COURSE_CREDITS_POLL_MS = 15_000;
-
 /**
  * Orders two decimal strings as the backend sent them, digit by digit, without turning money into
  * a number. A balance can be negative (debt). Returns a negative, zero or positive value like a

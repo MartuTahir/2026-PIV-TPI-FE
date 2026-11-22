@@ -43,12 +43,14 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import {
-  COURSE_CREDITS_POLL_MS,
   canRetryCourseCredits,
   createCourseCreditContext,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
+
+/** Refresh interval for the signed-in student's credit summary. */
+const MY_CREDIT_POLL_MS = 15_000;
 
 /**
  * Pause after the last change of a date before the range applies: each digit typed already makes
@@ -197,7 +199,7 @@ export class MyAiCreditsPageComponent {
       () => {
         if (canRetryCourseCredits(this.summary.error())) this.summary.reload();
       },
-      { intervalMs: COURSE_CREDITS_POLL_MS, isBusy: () => this.summary.isLoading() },
+      { intervalMs: MY_CREDIT_POLL_MS, isBusy: () => this.summary.isLoading() },
     );
     effect(() => {
       const cohortId = this.context.cohortId();
