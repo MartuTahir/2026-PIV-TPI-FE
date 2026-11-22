@@ -173,8 +173,18 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
-import { authorFullName } from '../../../utils/marketplace-author.util';
 import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+
+/** Joins first and last names, dropping blanks and repeated spaces; empty when both are blank. */
+function authorFullName(
+  firstNames: string | null | undefined,
+  lastNames: string | null | undefined,
+): string {
+  return [firstNames, lastNames]
+    .map(part => (part ?? '').trim().replace(/\s+/g, ' '))
+    .filter(part => part !== '')
+    .join(' ');
+}
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;

@@ -31,8 +31,6 @@ describe('CHALLENGES_HELP_TOPICS', () => {
       'catalog',
       'challengeForm',
       'challengeTitle',
-      'marketplace',
-      'marketplacePreviewQuestions',
       'myAttempts',
     ]);
   });

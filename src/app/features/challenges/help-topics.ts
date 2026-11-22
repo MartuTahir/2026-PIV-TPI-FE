@@ -7,13 +7,7 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  */
 export const CHALLENGES_HELP_TOPICS: Readonly<
   Record<
-    | 'catalog'
-    | 'challengeForm'
-    | 'challengeTitle'
-    | 'advancedSettings'
-    | 'myAttempts'
-    | 'marketplace'
-    | 'marketplacePreviewQuestions',
+    'catalog' | 'challengeForm' | 'challengeTitle' | 'advancedSettings' | 'myAttempts',
     HelpTopic
   >
 > = {
@@ -65,25 +59,5 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.myAttempts.step2',
       'challenges.help.myAttempts.step3',
     ],
-  },
-  marketplace: {
-    id: 'marketplace',
-    titleKey: 'challenges.help.marketplace.title',
-    stepKeys: [
-      'challenges.help.marketplace.step1',
-      'challenges.help.marketplace.step2',
-      'challenges.help.marketplace.step3',
-    ],
-    staffKey: 'challenges.help.marketplace.staff',
-  },
-  marketplacePreviewQuestions: {
-    id: 'marketplacePreviewQuestions',
-    titleKey: 'challenges.help.marketplacePreviewQuestions.title',
-    stepKeys: [
-      'challenges.help.marketplacePreviewQuestions.step1',
-      'challenges.help.marketplacePreviewQuestions.step2',
-      'challenges.help.marketplacePreviewQuestions.step3',
-    ],
-    staffKey: 'challenges.help.marketplacePreviewQuestions.staff',
   },
 };
