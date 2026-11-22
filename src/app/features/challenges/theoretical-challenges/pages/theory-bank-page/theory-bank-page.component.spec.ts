@@ -36,7 +36,6 @@ import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-ite
 import {
   ALL_TYPES,
   DEFAULT_SORT,
-  CAPACITY_DELAY_MS,
   HIGHLIGHT_MS,
   SEARCH_DELAY_MS,
   TheoryBankPageComponent,
@@ -407,13 +406,15 @@ describe('TheoryBankPageComponent', () => {
     expect(goToPage).toHaveBeenCalledWith(1);
   });
 
-  it('hides the pagination in cards when every question fits in one page', () => {
+  it('keeps the page size selector in cards too, so they show the questions picked', () => {
     value.set(bankPage([question(2), question(1)]));
     const page = render();
     page.setViewMode('cards');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('keeps pagination and the 10, 20 and 50 page sizes in list view for one page', () => {
@@ -1298,14 +1299,32 @@ describe('TheoryBankPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-stat')).toBeNull();
     });
 
-    it('lists as many questions as fit the window, in as many columns as fit', () => {
+    it('lays the cards in the columns the width fits, with the questions picked per page', () => {
       serviceStub.pageSizeMeasured.set(false);
       const page = render();
+      page.setViewMode('cards');
+      page.onListPageSizeChange(8);
 
-      page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
+      page.onCapacity({ columns: 4, rows: 1, pageSize: 4 });
 
-      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
-      expect(page.cardColumns()).toBe(3);
+      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(8);
+      expect(page.cardColumns()).toBe(4);
+    });
+
+    it('shows the rows picked for the table and lets the page grow with them', () => {
+      const page = render();
+      page.setViewMode('list');
+      fixture.detectChanges();
+      page.onListPageSizeChange(50);
+      serviceStub.setPageSize.mockClear();
+
+      // The area of the table grows with its rows: its measure never changes the rows picked.
+      page.onCapacity({ columns: 1, rows: 4, pageSize: 4 });
+
+      expect(serviceStub.setPageSize.mock.calls).toEqual([[50]]);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.hasAttribute('data-fit-viewport')).toBe(false);
+      expect(host.querySelector<HTMLElement>('.bank-page')?.style.height).toBe('');
     });
 
     it('accepts a typed list size like 35 and ignores invalid ones', () => {
@@ -1320,20 +1339,6 @@ describe('TheoryBankPageComponent', () => {
       for (const bad of [0, 101, 2.5]) page.onListPageSizeChange(bad);
       expect(page.listPageSize()).toBe(35);
       expect(serviceStub.setPageSize).not.toHaveBeenCalled();
-    });
-
-    it('asks for a new size once the window settles, not on every step of a resize', () => {
-      vi.useFakeTimers();
-      const page = render();
-      serviceStub.setPageSize.mockClear();
-
-      page.onCapacity({ columns: 1, rows: 5, pageSize: 5 });
-      page.onCapacity({ columns: 1, rows: 6, pageSize: 6 });
-      expect(serviceStub.setPageSize).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(CAPACITY_DELAY_MS);
-      expect(serviceStub.setPageSize.mock.calls).toEqual([[6]]);
-      vi.useRealTimers();
     });
 
     it('never shows the questions of another course while the new one loads', () => {

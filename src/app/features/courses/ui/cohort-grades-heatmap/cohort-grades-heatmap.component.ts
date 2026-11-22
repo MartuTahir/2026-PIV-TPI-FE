@@ -11,7 +11,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { GradebookColumn, GradebookRow } from '../../data-access/cohort-grades.models';
 import { formatGradeScore } from '../../data-access/cohort-grades.view';
-import { HEATMAP_PAGE_SIZE } from '../../data-access/cohort-grades-summary.view';
 
 /** Key of the column of challenge number `index`; challenge ids are not safe as object keys. */
 const challengeKey = (index: number): string => `challenge${index}`;
@@ -38,8 +37,10 @@ export class CohortGradesHeatmapComponent {
 
   /** Challenge columns, in roadmap order. */
   readonly columns = input.required<GradebookColumn[]>();
-  /** Every student of the roster; only the first ones are drawn. */
+  /** The first page of the roster: the only students that are read and drawn. */
   readonly rows = input.required<GradebookRow[]>();
+  /** Students of the whole roster, which the rows are the first ones of. */
+  readonly total = input.required<number>();
   /** Where the whole gradebook is; without it no link is offered. */
   readonly gradesLink = input<readonly string[] | null>(null);
 
@@ -64,26 +65,23 @@ export class CohortGradesHeatmapComponent {
     this.i18n.lang();
     const locale = this.i18n.locale();
     const columns = this.columns();
-    return this.rows()
-      .slice(0, HEATMAP_PAGE_SIZE)
-      .map(row => {
-        const byChallenge = new Map(row.cells.map(cell => [cell.challengeId, cell]));
-        const cells = columns.map((column, index) => {
-          const cell = byChallenge.get(column.challengeId);
-          const state = this.i18n.t(`courses.grades.cell.${cell?.state ?? 'notStarted'}`);
-          const score = formatGradeScore(cell?.score ?? null, locale);
-          return [challengeKey(index), score === null ? state : `${score} · ${state}`] as const;
-        });
-        return {
-          id: row.student.userId,
-          student: row.student.fullName,
-          ...Object.fromEntries(cells),
-        };
+    return this.rows().map(row => {
+      const byChallenge = new Map(row.cells.map(cell => [cell.challengeId, cell]));
+      const cells = columns.map((column, index) => {
+        const cell = byChallenge.get(column.challengeId);
+        const state = this.i18n.t(`courses.grades.cell.${cell?.state ?? 'notStarted'}`);
+        const score = formatGradeScore(cell?.score ?? null, locale);
+        return [challengeKey(index), score === null ? state : `${score} · ${state}`] as const;
       });
+      return {
+        id: row.student.userId,
+        student: row.student.fullName,
+        ...Object.fromEntries(cells),
+      };
+    });
   });
 
-  protected readonly total = computed<number>(() => this.rows().length);
-  protected readonly cut = computed<boolean>(() => this.total() > HEATMAP_PAGE_SIZE);
-  protected readonly shown = HEATMAP_PAGE_SIZE;
-  protected readonly pageSize = HEATMAP_PAGE_SIZE;
+  protected readonly cut = computed<boolean>(() => this.total() > this.rows().length);
+  protected readonly shown = computed<number>(() => this.rows().length);
+  protected readonly pageSize = computed<number>(() => Math.max(this.rows().length, 1));
 }

@@ -19,8 +19,9 @@ import {
   describeStock,
 } from '../../data-access/offer-effect.text';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
-import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { TYPE_KINDS, TYPE_TONES, robotSkinOf } from '../catalog-offer/catalog-offer-view';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 
 /** One term and its definition in the offer data list. */
 interface OfferDetailRow {
@@ -39,17 +40,29 @@ interface OfferDetailRow {
 @Component({
   selector: 'app-offer-detail',
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericCallout, GenericItemIcon, TPipe, ItemArtComponent],
+  imports: [
+    GenericBadge,
+    GenericCard,
+    GenericCallout,
+    GenericItemIcon,
+    TPipe,
+    ItemArtComponent,
+    RobotSkinIconComponent,
+  ],
   template: `
     <generic-card>
       <article class="offer-detail">
         <header class="header">
-          <app-item-art
-            [kind]="itemKind()"
-            [tier]="itemIcon().shape"
-            [color]="itemIcon().variant"
-            [size]="44"
-          />
+          @if (robotSkin(); as skin) {
+            <app-robot-skin-icon [skin]="skin" [size]="52" />
+          } @else {
+            <app-item-art
+              [kind]="itemKind()"
+              [tier]="itemIcon().shape"
+              [color]="itemIcon().variant"
+              [size]="44"
+            />
+          }
           <div class="header-titles">
             <h1>{{ offer().name }}</h1>
             <generic-badge [tone]="itemTone()">{{ badgeText() }}</generic-badge>
@@ -72,6 +85,10 @@ interface OfferDetailRow {
 
         @if (description(); as text) {
           <p class="description">{{ text }}</p>
+        }
+
+        @if (robotSkin()) {
+          <p class="equip-note">{{ 'marketplace.shop.robotSkinEquipNote' | t }}</p>
         }
 
         <dl class="rows">
@@ -108,6 +125,11 @@ export class OfferDetailComponent {
     this.i18n.lang();
     return describeItemType(this.i18n, this.offer().itemType);
   });
+
+  /** The skin the offer sells, only for a ROBOT_SKIN offer. */
+  protected readonly robotSkin = computed(() =>
+    robotSkinOf(this.offer().itemType, this.offer().robotSkinId),
+  );
 
   protected readonly itemKind = computed<ItemKind>(
     () => TYPE_KINDS[this.offer().itemType] ?? 'shield',

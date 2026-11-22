@@ -87,6 +87,19 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     fixture.detectChanges();
   };
 
+  /**
+   * Starts a fresh attempt and answers once the walk began, as a student does in the dialog. An
+   * answer saved before the start is not opened again (O-6).
+   */
+  const answerAfterTheStart = (
+    answers: Record<number, unknown>,
+    asked: StudentQuestion[] = questions,
+  ): void => {
+    render('FREE', {}, asked);
+    fixture.componentRef.setInput('answers', answers);
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({ providers: [provideSpanishI18n({})] });
@@ -147,6 +160,50 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     expect(walkway.playerX()).toBe(walkway.doorX());
   });
 
+  it('O-6: back in an attempt half answered, walks to the first question still unanswered', () => {
+    render('FREE', { 1: { value: true }, 2: { value: false } });
+
+    runUntil(() => walkway.openIndex() !== null);
+
+    expect(walkway.openIndex()).toBe(2);
+  });
+
+  it('O-6: with every question answered before, walks straight to the door', () => {
+    render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
+
+    runUntil(() => walkway.confirmingExit());
+
+    expect(walkway.confirmingExit()).toBe(true);
+    expect(walkway.openIndex()).toBeNull();
+  });
+
+  it('O-8: «Entregar» with no answer warns like «Omitir» on a forward-only walkway', () => {
+    render('FORWARD_ONLY');
+    runUntil(() => walkway.openIndex() === 0);
+
+    walkway.runDialogAction('deliver');
+
+    expect(walkway.skipWarning()).toBe(0);
+    expect(walkway.openIndex()).toBe(0);
+
+    walkway.runDialogAction('deliver');
+
+    expect(walkway.skipWarning()).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+  });
+
+  it('O-8: «Entregar» with an answer delivers it, with no warning', () => {
+    render('FORWARD_ONLY');
+    runUntil(() => walkway.openIndex() === 0);
+    fixture.componentRef.setInput('answers', { 1: { value: true } });
+    fixture.detectChanges();
+
+    walkway.runDialogAction('deliver');
+
+    expect(walkway.skipWarning()).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+  });
+
   it('ignores the arrows and E: the student does not move the player', () => {
     render();
     const walking = frames.size;
@@ -175,7 +232,9 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
 
   describe('showing the answer', () => {
     it('stops at the chest the student chose before going to the next character', () => {
-      render('FREE', { 1: { value: true } });
+      render('FREE');
+      fixture.componentRef.setInput('answers', { 1: { value: true } });
+      fixture.detectChanges();
       const chosen = (walkway.stations()[0]?.spots ?? []).findIndex(
         spot => spot.kind === 'door' && isChosen(spot, { value: true }),
       );
@@ -264,9 +323,9 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
 
   describe('the delivery', () => {
     const reachTheDoor = (): void => {
-      for (const index of [0, 1, 2]) {
-        runUntil(() => walkway.openIndex() === index);
-        walkway.closeDialog();
+      for (let step = 0; step < 4 && !walkway.confirmingExit(); step++) {
+        runUntil(() => walkway.openIndex() !== null || walkway.confirmingExit());
+        if (walkway.openIndex() !== null) walkway.closeDialog();
       }
       runUntil(() => walkway.confirmingExit());
     };
@@ -336,10 +395,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
         questions,
         MAILBOX_SCENE,
       );
-      for (const index of [0, 1, 2]) {
-        runUntil(() => walkway.openIndex() === index);
-        walkway.closeDialog();
-      }
+      // Every question was answered before: the player walks straight to the mailbox.
       runUntil(() => walkway.confirmingExit());
       const doorX = walkway.doorX();
       const playerX = walkway.playerX();
@@ -417,7 +473,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     });
 
     it('marks the answered questions and the one the player is at', () => {
-      render('FREE', { 1: { value: true } });
+      answerAfterTheStart({ 1: { value: true } });
       runUntil(() => walkway.openIndex() === 0);
 
       expect(walkway.questionChips().map(chip => [chip.answered, chip.current])).toEqual([
@@ -445,7 +501,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     };
 
     it('visits the scrolls in the order the student gave', () => {
-      render('FREE', { 5: { order: ['add', 'push', 'commit', 'editar'] } }, [ordering]);
+      answerAfterTheStart({ 5: { order: ['add', 'push', 'commit', 'editar'] } }, [ordering]);
       const spots = walkway.stations()[0]?.spots ?? [];
       const x = (item: string): number =>
         walkway.spotX(
@@ -463,7 +519,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     });
 
     it('takes each object to the pedestal the student put it on', () => {
-      render('FREE', { 6: { pairs: [{ left: 'GROUP BY', right: 'Agrupa' }] } }, [matching]);
+      answerAfterTheStart({ 6: { pairs: [{ left: 'GROUP BY', right: 'Agrupa' }] } }, [matching]);
       const spots = walkway.stations()[0]?.spots ?? [];
       const objectX = walkway.spotX(
         0,
@@ -516,7 +572,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     });
 
     it('goes straight on from a question that is answered by a machine of its own', () => {
-      render('FREE', { 8: { value: 4 } }, [wholeMachine, cloze]);
+      answerAfterTheStart({ 8: { value: 4 } }, [wholeMachine, cloze]);
       runUntil(() => walkway.openIndex() === 0);
 
       walkway.closeDialog();
