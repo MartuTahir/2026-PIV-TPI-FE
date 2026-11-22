@@ -45,8 +45,10 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSubtitle,
   GenericTabs,
   type GenericTabItem,
+  GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -103,7 +105,11 @@ import {
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
-import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  ChallengeAttemptRef,
+  ChallengeProgress,
+  StudentAttemptService,
+} from '../../data-access/student-attempt.service';
 import {
   AttemptSettlementService,
   AttemptSettlementStep,
@@ -140,7 +146,6 @@ import {
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attempt-item-recap.component';
-import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
 import {
@@ -266,7 +271,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     AttemptSummaryComponent,
     AttemptRewardComponent,
     AttemptItemRecapComponent,
-    PageComponent,
     HelpHintComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -280,6 +284,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericIcon,
     GenericModal,
     GenericSegmented,
+    GenericSubtitle,
+    GenericTitle,
     GenericPageLoading,
     GenericTabs,
     GenericTooltip,
@@ -444,9 +450,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
-                [animationActive]="outcomeTab() === 'reward'"
                 [questionCount]="view()?.questions?.length ?? 0"
                 [answersVisible]="submittedAnswersVisible() !== false"
+                [knownAttemptNumber]="listedAttemptNumber()"
+                [progress]="challengeProgress()"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
                 @if (local()) {
@@ -475,6 +482,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [items]="attemptItems()"
               [canViewAnswers]="!practice()"
               [questionCount]="view()?.questions?.length ?? 0"
+              [knownAttemptNumber]="listedAttemptNumber()"
+              [progress]="challengeProgress()"
               (viewAnswers)="openReview()"
             >
               @if (local()) {
@@ -528,15 +537,81 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       @if (!shownArcade()) {
         @if (attemptClosed() && !preparing()) {
-          <app-page
-            [title]="'practicalReview.title' | t"
-            [subtitle]="title()"
-            [backLink]="returnLink?.target ?? attemptsLink()"
-            [backQueryParams]="returnLink ? null : attemptsQuery()"
-            [backLabel]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
-          >
-            <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
-          </app-page>
+          <!-- The same header as the practical review: the way back as an arrow, the title with
+               its help and the challenge beside it, and the attempt's place among the others. -->
+          <header class="head">
+            <div class="head-bar">
+              <a
+                class="back-button"
+                genericButton
+                variant="quiet"
+                iconOnly
+                [routerLink]="returnLink?.target ?? attemptsLink()"
+                [queryParams]="returnLink ? null : attemptsQuery()"
+                [attr.aria-label]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
+                data-testid="review-back"
+              >
+                <generic-icon name="arrow-left" [size]="20" label="" />
+              </a>
+              <div class="head-id">
+                <div class="title-row">
+                  <generic-title [level]="1" tabindex="-1">
+                    {{ 'practicalReview.title' | t }}
+                  </generic-title>
+                  <app-help-hint placement="bottom" alignment="start" [topic]="reviewHelp" />
+                </div>
+                <div class="head-subtitle">
+                  <generic-subtitle>{{ title() }}</generic-subtitle>
+                </div>
+              </div>
+              @if (attemptNavigation(); as navigation) {
+                <div class="head-meta">
+                  <div class="attempt-navigation" data-testid="attempt-navigation">
+                    @if (navigation.linked) {
+                      <a
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        iconOnly
+                        role="link"
+                        tabindex="0"
+                        [routerLink]="navigation.previous"
+                        queryParamsHandling="preserve"
+                        [attr.aria-disabled]="navigation.previous ? null : 'true'"
+                        [attr.aria-label]="'practicalReview.previousAttempt' | t"
+                      >
+                        <generic-icon
+                          class="attempt-previous-icon"
+                          name="chevron"
+                          [size]="16"
+                          label=""
+                        />
+                      </a>
+                    }
+                    <span class="attempt-pill">
+                      {{ 'practicalReview.header.attempt' | t: { number: navigation.number } }}
+                    </span>
+                    @if (navigation.linked) {
+                      <a
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        iconOnly
+                        role="link"
+                        tabindex="0"
+                        [routerLink]="navigation.next"
+                        queryParamsHandling="preserve"
+                        [attr.aria-disabled]="navigation.next ? null : 'true'"
+                        [attr.aria-label]="'practicalReview.nextAttempt' | t"
+                      >
+                        <generic-icon name="chevron" [size]="16" label="" />
+                      </a>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </header>
         } @else {
           <!-- No panel: one row under the navbar with the way back on the left, the challenge's title in
              the middle and the time, the save status and the view on the right. -->
@@ -1018,27 +1093,123 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         background: var(--tpi-page-header-bg, var(--bg-surface));
       }
 
-      .result-header {
+      /* The header of a finished attempt, the same as the practical review's. */
+      .head {
         display: grid;
         justify-items: start;
         gap: var(--space-2);
         min-width: 0;
       }
 
-      .result-header-main {
+      .head-bar {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: var(--space-2) var(--space-5);
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
         width: 100%;
         min-width: 0;
       }
 
-      .result-title {
+      .back-button {
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        padding: 0;
+      }
+
+      .head-id {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        flex: 1 1 16rem;
+        gap: var(--space-1) var(--space-3);
+        min-width: 0;
+      }
+
+      .head-id generic-title {
+        --fs-h1: var(--fs-h2);
+      }
+
+      .head-subtitle {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+      }
+
+      .attempt-navigation {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .attempt-pill {
+        padding: 0 var(--space-2);
+        font-size: var(--fs-small);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .attempt-previous-icon {
+        transform: rotate(180deg);
+      }
+
+      /* At the ends the arrows stay focusable (a disabled control would drop the keyboard focus) but look inert. */
+      .attempt-navigation a[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .head-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        margin-inline-start: auto;
+      }
+
+      /* Under 768px the title and the challenge stack, and the attempt navigation takes its own line. */
+      @media (width <= 48rem) {
+        .head-id {
+          flex-basis: 0;
+          flex-grow: 1;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .head-meta {
+          flex: 1 1 100%;
+          justify-content: flex-end;
+          margin-inline-start: 0;
+        }
+      }
+
+      .head-subtitle generic-subtitle {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .title-row {
         display: flex;
         align-items: center;
         gap: var(--space-1);
+        min-width: 0;
+        flex-shrink: 0;
+        max-width: 100%;
+      }
+
+      .title-row generic-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .title-row app-help-hint {
+        flex-shrink: 0;
+      }
+
+      .head generic-title:focus-visible {
+        outline: 3px solid var(--tpi-primary);
+        outline-offset: 4px;
       }
 
       .header-back {
@@ -1396,6 +1567,45 @@ export class AttemptPageComponent {
   /** The title of the challenge, from the engine; null until it arrives or when it does not. */
   readonly challengeTitle = signal<string | null>(null);
 
+  /** The student's attempts of this challenge in this course, in order; empty until the engine lists them. */
+  private readonly listedAttempts = signal<readonly ChallengeAttemptRef[]>([]);
+
+  /** How many attempts of the challenge the student used and has left; null while it is unknown. */
+  readonly challengeProgress = signal<ChallengeProgress | null>(null);
+
+  /** The number of this attempt in the engine's list, for when Motor does not say it. */
+  readonly listedAttemptNumber = computed(
+    () =>
+      this.listedAttempts().find(item => item.attemptId === this.attemptId())?.attemptNumber ??
+      null,
+  );
+
+  /**
+   * The attempt navigation of the header of a finished attempt: this attempt's number and, when
+   * the engine lists the attempts of the challenge, the links to the one before and the one after
+   * (null at the ends). Null when the number is unknown, so the header shows no pill at all.
+   */
+  protected readonly attemptNavigation = computed(() => {
+    const step = this.reward();
+    const motorNumber =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? (step.facts?.attemptNumber ?? null)
+        : null;
+    const number = motorNumber ?? this.listedAttemptNumber();
+    if (number === null) return null;
+    const attempts = this.listedAttempts();
+    const index = attempts.findIndex(item => item.attemptId === this.attemptId());
+    const url = this.router.url.split('?')[0];
+    const link = (id: string | undefined): string | null =>
+      id ? url.replace(encodeURIComponent(this.attemptId()), encodeURIComponent(id)) : null;
+    return {
+      number,
+      linked: index >= 0,
+      previous: index > 0 ? link(attempts[index - 1]?.attemptId) : null,
+      next: index >= 0 ? link(attempts[index + 1]?.attemptId) : null,
+    };
+  });
+
   /** The heading of the page: the challenge's own title, or a generic one while there is none. */
   readonly title = computed(() =>
     this.practice()
@@ -1669,7 +1879,7 @@ export class AttemptPageComponent {
   readonly outcomeTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'reward', label: this.i18n.t('theoretical.attempt.resultTabs.reward') },
+      { id: 'reward', label: this.i18n.t('practicalReview.tabs.summary.title') },
       { id: 'review', label: this.i18n.t('theoretical.attempt.resultTabs.review') },
     ];
   });
@@ -3086,6 +3296,8 @@ export class AttemptPageComponent {
     this.chosenMode.set(storedMode(attemptId));
     this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
     this.challengeTitle.set(null);
+    this.listedAttempts.set([]);
+    this.challengeProgress.set(null);
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
@@ -3095,15 +3307,27 @@ export class AttemptPageComponent {
       this.loadPracticeAttempt(attemptId);
       return;
     }
-    // The title is only the heading: when the engine cannot say it, the generic one stays.
+    // The title and the arrows of the header are only a convenience: when the engine cannot say
+    // them, the generic title stays and the header shows no way to the other attempts.
     this.attempts
-      .challengeTitle(attemptId)
+      .challengeAttempts(attemptId)
       .pipe(
         catchError(() => of(null)),
+        tap(info => {
+          this.challengeTitle.set(info?.title ?? null);
+          this.listedAttempts.set(info?.attempts ?? []);
+        }),
+        switchMap(info =>
+          info
+            ? this.attempts
+                .challengeProgress(info.courseId, info.challengeId)
+                .pipe(catchError(() => of(null)))
+            : of(null),
+        ),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(title => this.challengeTitle.set(title));
+      .subscribe(progress => this.challengeProgress.set(progress));
     forkJoin({
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),

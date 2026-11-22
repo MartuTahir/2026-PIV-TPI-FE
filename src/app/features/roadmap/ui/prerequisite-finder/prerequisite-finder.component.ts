@@ -94,20 +94,23 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
             {{ 'entityEditor.prerequisites.clearFilters' | t }}
           </generic-button>
         }
-      } @else {
-        <!-- Sections and subsections are picked as elements of their own, besides the nodes. -->
-        <div class="tree">
-          <app-prerequisite-picker
-            [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-            [layout]="layout()"
-            [sections]="filtered()"
-            [selected]="selected()"
-            [selecting]="true"
-            [startCollapsed]="true"
-            (toggled)="toggled.emit($event)"
-          />
-        </div>
       }
+      <!--
+        Sections and subsections are picked as elements of their own, besides the nodes. The
+        picker stays mounted while a search matches nothing, so the sections the teacher opened
+        are still open when the filter is cleared.
+      -->
+      <div class="tree" [hidden]="visibleCount() === 0">
+        <app-prerequisite-picker
+          [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+          [layout]="layout()"
+          [sections]="filtered()"
+          [selected]="selected()"
+          [selecting]="true"
+          [startCollapsed]="true"
+          (toggled)="toggled.emit($event)"
+        />
+      </div>
     </div>
   `,
   styleUrl: './prerequisite-finder.component.css',

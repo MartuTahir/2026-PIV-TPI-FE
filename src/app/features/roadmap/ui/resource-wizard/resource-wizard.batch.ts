@@ -3,7 +3,7 @@ import { Observable, Subscription } from 'rxjs';
 
 import {
   ResourceWizardState,
-  contentIssues,
+  comparableTitle,
   emptyAvailability,
   emptyRequirement,
   type AvailabilityDraft,
@@ -66,7 +66,7 @@ export interface BatchItemSubmission extends WizardSubmission {
 }
 
 /** What is still to check in a resource, for the state shown in the list. */
-export type MissingPart = 'type' | 'title' | 'content' | 'invalid';
+export type MissingPart = 'type' | 'title' | 'content' | 'invalid' | 'duplicate';
 
 /** Content of other kinds that the resource keeps and would be dropped by continuing. */
 export interface LeftoverNotice {
@@ -103,8 +103,13 @@ export class ResourceBatchState {
   /**
    * @param port Current upload port, read when a file is picked. Null: files are kept without
    * uploading (the parent that publishes them then does it on submit).
+   * @param unitTitles Titles already used in the unit (without the resource being edited): a new
+   * title cannot repeat one of them, as the roadmap refuses two nodes with the same name in a unit.
    */
-  constructor(private readonly port: () => ResourceUploadPort | null) {
+  constructor(
+    private readonly port: () => ResourceUploadPort | null,
+    private readonly unitTitles: () => readonly string[] = () => [],
+  ) {
     this.shared = {
       availability: signal(emptyAvailability()),
       requirement: signal(emptyRequirement()),
@@ -114,7 +119,7 @@ export class ResourceBatchState {
       availabilityErrorsShown: signal(false),
       requirementErrorsShown: signal(false),
       contentValid: computed(() =>
-        this.entries().every(entry => contentIssues(entry.state.draft()).length === 0),
+        this.entries().every(entry => entry.state.issues().length === 0),
       ),
     };
     this.entries.set([this.createEntry()]);
@@ -265,6 +270,7 @@ export class ResourceBatchState {
     const parts = new Set<MissingPart>();
     for (const issue of entry.state.issues()) {
       if (issue.field === 'kind') parts.add('type');
+      else if (issue.reason === 'duplicate') parts.add('duplicate');
       else if (issue.reason !== 'missing') parts.add('invalid');
       else if (issue.field === 'title') parts.add('title');
       else parts.add('content');
@@ -310,7 +316,7 @@ export class ResourceBatchState {
     }
     const ok = this.state.goTo(target);
     if (!ok && this.state.step() === 1) {
-      const bad = this.entries().find(entry => contentIssues(entry.state.draft()).length > 0);
+      const bad = this.entries().find(entry => entry.state.issues().length > 0);
       if (bad) this.activeId.set(bad.id);
     }
     return ok;
@@ -372,6 +378,28 @@ export class ResourceBatchState {
     return null;
   }
 
+  /** The unit's titles, comparable: read once per change of the unit, not once per resource. */
+  private readonly unitTitleSet = computed(
+    () =>
+      new Set(
+        this.unitTitles()
+          .map(comparableTitle)
+          .filter(title => title !== ''),
+      ),
+  );
+
+  /** Whether a resource's title is used in the unit or by another resource of the batch. */
+  private isTitleTaken(id: number): boolean {
+    const entries = this.entries();
+    const entry = entries.find(item => item.id === id);
+    const title = entry ? comparableTitle(entry.state.draft().title) : '';
+    if (!title) return false;
+    if (this.unitTitleSet().has(title)) return true;
+    return entries.some(
+      other => other.id !== id && comparableTitle(other.state.draft().title) === title,
+    );
+  }
+
   private find(id: number): BatchEntry | undefined {
     return this.entries().find(entry => entry.id === id);
   }
@@ -394,11 +422,14 @@ export class ResourceBatchState {
       id,
       // Step navigation and content validation remain shared, while availability and
       // requirements belong to each resource in the batch.
-      state: new ResourceWizardState({
-        ...this.shared,
-        availability: signal(emptyAvailability()),
-        requirement: signal(emptyRequirement()),
-      }),
+      state: new ResourceWizardState(
+        {
+          ...this.shared,
+          availability: signal(emptyAvailability()),
+          requirement: signal(emptyRequirement()),
+        },
+        () => this.isTitleTaken(id),
+      ),
       upload: signal<UploadStatus>({ kind: 'none' }),
     };
   }

@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Resources",
-      "label": "Apply settings",
-      "applyTo": "Apply settings to:",
+      "applyTo": "Apply settings to",
       "all": "All",
       "selected": "Selected",
-      "applySelected": "Apply these settings to the selected ones"
+      "source": "The settings of «{{ name }}», the resource you are editing, are copied.",
+      "applySelected": "Apply to the selected ones ({{ count }})",
+      "applyAll": "Apply to all ({{ count }})",
+      "applied": "Settings applied to {{ count }} of {{ total }} resources."
     },
     "errors": {
       "conflict": "Someone saved changes before you did. Check the resource and save again.",
@@ -73,6 +75,7 @@
       "kindMissing": "Choose what kind of resource it is.",
       "titleMissing": "Write a title: students see it.",
       "titleLength": "The title must be between {{ min }} and {{ max }} characters long.",
+      "titleDuplicate": "There is already a resource with this name in the unit. Choose another one.",
       "descriptionLength": "The description can't be longer than {{ max }} characters.",
       "urlLength": "The address can't be longer than {{ max }} characters.",
       "fieldRefused": "The roadmap does not accept this value. Check it and try again.",
@@ -253,6 +256,7 @@
         "content": "content"
       },
       "invalid": "Check the content",
+      "duplicate": "Repeated name",
       "stillUploading": "Some files are still uploading. You can add them when they finish.",
       "readyCount": "{{ ready }} of {{ total }} resources ready",
       "readyOne": "{{ ready }} of 1 resource ready"
@@ -4835,57 +4839,12 @@
     }
   },
   "teacherCatalog": {
-    "title": "Challenge catalog",
-    "subtitle": "Manage your challenges, review their rules and check their status.",
-    "preview": "Preview",
-    "view": {
-      "label": "Catalog view",
-      "cards": "Grid",
-      "list": "Table"
-    },
     "noDueDate": "No deadline",
     "unavailableDate": "Date unavailable",
-    "coins": "Coins",
-    "multiplier": "{{ value }}×",
-    "engineDefault": "Default",
-    "defaultRewards": "Default rewards",
-    "retriesValue": "{{ count }} attempts that do not consume lives",
-    "coinsValue": "{{ count }} coins",
-    "xpValue": "up to {{ value }} XP",
-    "createdAt": "Created",
-    "closeDetails": "Close details",
-    "detailsTab": "Details",
-    "sidePanelSection": "Side panel section",
-    "sidePanelAria": "Challenge details",
-    "shared": "In the shared catalog",
-    "share": "Share with other professors",
-    "unshare": "Stop sharing",
-    "unshareNamed": "Stop sharing {{ title }}",
-    "sharing": {
-      "shared": "\"{{ title }}\" is now in the shared catalog.",
-      "withdrawn": "\"{{ title }}\" was withdrawn from the shared catalog.",
-      "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
-      "refusals": {
-        "practical": "Could not share \"{{ title }}\": only theoretical challenges can be shared.",
-        "archived": "Could not share \"{{ title }}\" because it is archived.",
-        "incomplete": "Could not share \"{{ title }}\" because it has no material yet. Load the content and try again.",
-        "no_content": "Could not share \"{{ title }}\" because Theory has no content for this challenge. Add the questions and try again.",
-        "unconfirmed": "Could not share \"{{ title }}\" because Theory has not confirmed the content yet. Try again in a few minutes."
-      },
-      "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
-      "error": "The shared catalog failed while processing \"{{ title }}\". Please try again.",
-      "confirmWithdraw": {
-        "title": "Stop sharing \"{{ title }}\"?",
-        "message": "It leaves the shared catalog and other professors will no longer find it there. You can share it again whenever you want.",
-        "confirm": "Stop sharing"
-      }
-    },
-    "removeNamed": "Archive {{ title }}",
     "columns": {
       "title": "Title",
       "difficulty": "Difficulty",
       "dueDate": "Due date",
-      "rules": "Evaluation",
       "rewards": "Rewards",
       "type": "Type",
       "material": "Material",
@@ -4907,19 +4866,6 @@
       "MEDIUM": "Medium",
       "ADVANCED": "Hard"
     },
-    "withMaterial": "With material",
-    "withoutMaterial": "Without material",
-    "description": "Challenge description",
-    "noDescription": "No description",
-    "difficulty": "Difficulty",
-    "character": "Requirement",
-    "mandatory": "Required",
-    "optional": "Optional",
-    "approval": "Passing threshold",
-    "retries": "Attempts that do not consume lives",
-    "materialReference": "Linked material",
-    "publish": "Publish",
-    "publishNamed": "Publish {{ title }}",
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
@@ -4932,84 +4878,25 @@
       "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
-      "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
       "unavailable": "We could not publish the challenge. Try again in a few moments."
     },
-    "edit": "Edit",
-    "history": "History",
-    "viewAttempts": "View attempts",
-    "tracking": {
-      "title": "Attempt tracking",
-      "summary": "Choose a course to see your students' attempts.",
-      "cohort": "Course",
-      "chooseCohort": "Choose a course",
-      "preview": "Attempts will be shown for: {{ cohort }}",
-      "open": "View attempts",
-      "loading": "Loading your courses…",
-      "failed": "Your courses could not be loaded",
-      "failedHint": "Try again before opening tracking.",
-      "retry": "Retry",
-      "empty": "You have no courses available",
-      "emptyHint": "You must be a professor or manager of a course to see its attempts."
-    },
-    "remove": "Archive",
-    "loadContent": "Add content",
-    "editQuestions": "Edit quiz",
     "quizEdit": {
-      "title": "Quiz",
       "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
-    "create": "Create challenge",
-    "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",
     "theoretical": "Theoretical",
-    "loading": "Loading challenges…",
     "errorTitle": "We could not load the challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
     "retry": "Try again",
-    "emptyTitle": "You have no challenges yet",
-    "emptyDescription": "Create your first challenge to get started.",
-    "noResults": "No matching challenges",
-    "noResultsDescription": "Try different filters or check the other pages.",
-    "all": "All",
-    "published": "Published",
-    "drafts": "Drafts",
-    "archived": "Archived",
-    "search": "Search by challenge title",
-    "searchPlaceholder": "Enter challenge title",
-    "clear": "Clear search",
     "type": "Type",
-    "allTypes": "All types",
-    "material": "Material",
-    "filters": "Filters",
-    "allMaterials": "All materials",
-    "advanced": "More filters",
-    "allDifficulties": "All difficulties",
-    "mandatoryOnly": "Required only",
     "noun": "challenges",
-    "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
     "pagination": "Pagination for",
     "previous": "Previous page",
     "next": "Next page",
     "page": "Page",
-    "reset": "Clear filters",
-    "showing": "Showing",
-    "of": "of",
-    "minutesValue": "{{ count }} min",
-    "saveError": "We could not save the challenge changes. Check the details you entered and try again.",
-    "restoreWarning": "We could not update the challenge location in the catalog. Refresh the page to find it.",
-    "errors": {
-      "sessionExpired": "Your session has expired. Sign in again to access the challenge catalog.",
-      "forbidden": "You do not have permission to access this challenge catalog.",
-      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
-      "unavailable": "We could not load the challenge catalog right now. Try again later.",
-      "network": "We could not load the challenge catalog. Check your internet connection and try again.",
-      "generic": "We could not load the challenge catalog. Try again in a few moments."
-    },
-    "xpFlatValue": "{{ value }} XP",
-    "actionsOf": "Actions for {{ title }}"
+    "saveError": "We could not save the challenge changes. Check the details you entered and try again."
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -5105,76 +4992,6 @@
       "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
       "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
       "failed": "The signals of this challenge could not be read. The submissions can still be opened."
-    }
-  },
-  "challengeLibrary": {
-    "title": "Challenge library",
-    "catalog": "Challenge catalog",
-    "breadcrumb": "Library",
-    "navigation": "Breadcrumb",
-    "description": "Explore challenges published by teachers and inspect their available information.",
-    "search": "Search by title",
-    "searchPlaceholder": "Enter a title",
-    "clearSearch": "Clear search",
-    "metadataNote": "Author names, topics and clone counts are not available yet.",
-    "loading": "Loading library…",
-    "pageResults": "{{ count }} challenges visible on this page.",
-    "errorTitle": "The library could not be loaded",
-    "loadError": "We could not retrieve published challenges. Try again.",
-    "forbidden": "You do not have permission to access this library.",
-    "retry": "Try again",
-    "tableLabel": "Published challenges",
-    "unavailable": "Unavailable",
-    "clone": "Clone",
-    "cloneUnavailable": "Clone — cloning coming soon",
-    "preview": "Preview",
-    "previewFor": "Preview of {{ title }}",
-    "empty": "No published challenges on this page",
-    "emptyDetail": "Check again later or return to the first page.",
-    "noMatches": "No matches",
-    "noMatchesDetail": "Try another title or clear the search.",
-    "firstPage": "Return to the first page",
-    "noun": "challenges",
-    "showing": "Showing",
-    "of": "of",
-    "pagination": "Pagination for",
-    "previousPage": "Previous page",
-    "nextPage": "Next page",
-    "page": "Page",
-    "view": {
-      "label": "View",
-      "cards": "Cards",
-      "list": "List"
-    },
-    "close": "Close preview",
-    "type": "Type",
-    "difficulty": "Difficulty",
-    "version": "Version",
-    "statement": "Description",
-    "previewScope": "Preview of the listing data. Does not include the full material or challenge questions.",
-    "columns": {
-      "challenge": "Challenge",
-      "author": "Author",
-      "topics": "Topics",
-      "clones": "Clone count",
-      "actions": "Actions"
-    },
-    "types": {
-      "THEORETICAL": "Theoretical",
-      "PRACTICAL": "Practical"
-    },
-    "difficulties": {
-      "BASIC": "Easy",
-      "MEDIUM": "Medium",
-      "ADVANCED": "Hard"
-    },
-    "errors": {
-      "sessionExpired": "Your session has expired. Sign in again to access the challenge library.",
-      "forbidden": "You do not have permission to access this challenge library.",
-      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
-      "unavailable": "We could not load the challenge library right now. Try again later.",
-      "network": "We could not connect to the challenge library. Check your internet connection and try again.",
-      "generic": "We could not load the challenge library. Try again in a few moments."
     }
   },
   "challengeHistory": {
@@ -12371,7 +12188,6 @@
     },
     "attempt": {
       "resultTabs": {
-        "reward": "Reward",
         "review": "Review"
       },
       "monitoring": {
@@ -12508,7 +12324,6 @@
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
-        "viewAnswers": "See my answers",
         "viewSummary": "See summary",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -13372,137 +13187,6 @@
     "conflict": "This challenge was already prepared in another course. Its destination was not changed. Check the existing challenge.",
     "change": "Change destination",
     "retry": "Retry"
-  },
-  "challengeMarketplace": {
-    "title": "Shared catalog",
-    "catalog": "Challenge catalog",
-    "breadcrumb": "Shared catalog",
-    "navigation": "Shared catalog navigation",
-    "description": "Theoretical challenges shared by other professors. The newest appear first.",
-    "filters": "Shared catalog filters",
-    "search": "Search by title",
-    "searchPlaceholder": "E.g. recursion",
-    "clearSearch": "Clear search",
-    "difficulty": "Difficulty",
-    "allDifficulties": "All difficulties",
-    "authorNote": "The author is shown by identifier until the professor's name is available.",
-    "loading": "Loading shared challenges…",
-    "results": "{{ count }} shared challenges",
-    "errorTitle": "We couldn't load the shared catalog",
-    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
-    "forbidden": "Only professors can see the shared catalog.",
-    "retry": "Retry",
-    "listLabel": "Shared challenges",
-    "unavailable": "Unavailable",
-    "theoretical": "Theoretical",
-    "practical": "Practical",
-    "author": "Author",
-    "sharedAt": "Published",
-    "version": "Version",
-    "empty": "No shared challenges yet",
-    "emptyDetail": "When a professor shares a theoretical challenge, it shows up here.",
-    "noMatches": "No challenge matches the filters",
-    "noMatchesDetail": "Try another title or difficulty.",
-    "clearFilters": "Clear filters",
-    "firstPage": "Back to the first page",
-    "noun": "challenges",
-    "showing": "Showing",
-    "of": "of",
-    "pagination": "Shared catalog pagination",
-    "previousPage": "Previous page",
-    "nextPage": "Next page",
-    "page": "Page",
-    "view": {
-      "label": "View",
-      "cards": "Cards",
-      "list": "List"
-    },
-    "copy": {
-      "button": "Copy",
-      "ariaLabel": "Copy challenge",
-      "requesting": "Requesting the copy…",
-      "requestingDetail": "We are reserving your independent copy.",
-      "pending": "Copy in progress…",
-      "pendingDetail": "The content is being duplicated. This page will tell you when it finishes.",
-      "completed": "Copy created",
-      "completedDetail": "You now have an independent copy as a draft.",
-      "openDraft": "Open the draft",
-      "failed": "Could not copy",
-      "forbidden": "You do not have permission to copy this challenge.",
-      "notFound": "This challenge is no longer available to copy.",
-      "conflict": "We could not complete the challenge copy. Refresh the page and try again.",
-      "unavailable": "We could not complete the challenge copy. Try again in a few moments.",
-      "generic": "We could not create your copy of the challenge. Try again in a few moments. If the problem continues, refresh the page and try again."
-    },
-    "columns": {
-      "challenge": "Challenge",
-      "author": "Author",
-      "sharedAt": "Published",
-      "version": "Version",
-      "actions": "Actions"
-    },
-    "difficulties": {
-      "BASIC": "Easy",
-      "MEDIUM": "Medium",
-      "ADVANCED": "Hard"
-    },
-    "preview": {
-      "open": "Preview",
-      "openNamed": "Preview {{ title }}",
-      "title": "Challenge preview",
-      "close": "Close preview",
-      "loading": "Loading preview…",
-      "errorTitle": "We couldn't load the preview",
-      "retry": "Try again",
-      "contentLabel": "Visible challenge content",
-      "totalPoints": "Total points",
-      "staleTitle": "The content changed after publication",
-      "staleRevision": "We are hiding the current questions because they have not been shared. The author must publish the challenge again to refresh the preview and allow copies.",
-      "settingsTitle": "Quiz settings",
-      "settingsSummary": "How the content is presented and graded.",
-      "correctionLabel": "Grading",
-      "gradeScale": "Grade scale",
-      "quizModeLabel": "Quiz mode",
-      "presentationModeLabel": "Presentation",
-      "navigationLabel": "Navigation",
-      "levelKindLabel": "Level type",
-      "questionsTitle": "Questions",
-      "points": "{{ points }} points",
-      "optionsLabel": "Visible answer options",
-      "unknownQuestionType": "Question type unavailable",
-      "noQuestions": "This challenge has no questions to preview",
-      "noQuestionsDetail": "The author can add questions and publish the challenge again.",
-      "correction": {
-        "IMMEDIATE": "Immediate grading",
-        "DEFERRED": "Deferred grading"
-      },
-      "quizMode": {
-        "STANDARD": "Standard",
-        "WIZARD": "Wizard quiz"
-      },
-      "presentationMode": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      },
-      "navigation": {
-        "FREE": "Free",
-        "FORWARD_ONLY": "Forward only"
-      },
-      "levelKind": {
-        "WALKWAY": "Walkway",
-        "TOWER": "Tower"
-      },
-      "errors": {
-        "gone": "This challenge is no longer shared.",
-        "noContent": "Theoretical no longer has this challenge's content. Its author has to share it again.",
-        "unavailable": "We could not show the challenge preview. Try again in a few moments.",
-        "forbidden": "Only professors can view the shared catalog.",
-        "generic": "We could not show the challenge preview. Try again in a few moments."
-      }
-    },
-    "authorLoading": "Loading author…",
-    "authorUnknown": "Unidentified professor",
-    "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
     "teamNames": {
@@ -31513,6 +31197,10 @@
     "loadErrorHint": "We could not load the archipelago map. Check your connection and tap Retry.",
     "retry": "Try again",
     "notFound": "Archipelago not found",
+    "deniedTitle": "You are not enrolled in this course",
+    "deniedBody": "This archipelago belongs to a course where you are not listed as a student. If you think this is a mistake, ask your teacher.",
+    "forbiddenTitle": "You don't have access to this archipelago",
+    "forbiddenBody": "Your account or the chosen commission cannot see this map. Go back to My courses and open it from there; if it keeps happening, ask your teacher.",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
     "enterDock": "ENTER THE ISLAND",
@@ -31864,6 +31552,7 @@
       "expandAria": "Show the content of “{{ name }}”",
       "collapseAria": "Hide the content of “{{ name }}”",
       "collapsedCount": "{{ n }} items",
+      "collapsedCountOne": "1 item",
       "any": "Any of",
       "all": "All of these",
       "empty": "Empty: pick items from the list.",
@@ -33164,18 +32853,9 @@
       }
     },
     "result": "Result",
-    "yourGrade": "Your grade:",
-    "correctOne": "{{ correct }} of {{ total }} question correct ({{ percent }}%)",
-    "correctMany": "{{ correct }} of {{ total }} questions correct ({{ percent }}%)",
     "gradeOutOf": "/ {{ scale }}",
-    "verdict": {
-      "passed": "Passed",
-      "failed": "Failed"
-    },
     "attempt": {
       "title": "Your attempt",
-      "number": "Attempt no.: {{ number }}",
-      "deliveredAt": "Submission date: {{ date }}",
       "kpi": {
         "time": "Time",
         "attempt": "Attempt",
@@ -33200,7 +32880,6 @@
         "noCoins": "No coins",
         "noItems": "No items consumed"
       },
-      "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
         "hm": "{{ hours }} h {{ minutes }} min",
@@ -36167,7 +35846,10 @@
         "enabled": "Sounds enabled",
         "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
-        "switchLabel": "Toggle notification sound alerts"
+        "switchLabel": "Toggle notification sound alerts",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Applies to every notification and chat sound, on this device only."
       },
       "chatSound": {
         "eyebrow": "Chat audio",
@@ -36545,13 +36227,6 @@
         "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name.",
         "staff": "Name of the challenge in the catalog; each node has its own. On creation the node takes this title; editing a linked one keeps the node name."
       },
-      "catalog": {
-        "title": "Challenge catalog",
-        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
-        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
-        "step3": "From each row's actions you can edit it, check its version history, view attempts by course, or share it in the shared catalog depending on its type and status.",
-        "staff": "The theoretical and practical challenges you manage. They start as drafts, need confirmed content to be published and, if removed, move to archived."
-      },
       "challengeForm": {
         "title": "Challenge creation form",
         "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
@@ -36571,20 +36246,6 @@
         "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
         "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
         "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
-      },
-      "marketplace": {
-        "title": "Shared catalog",
-        "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
-        "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
-        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original.",
-        "staff": "Challenges other professors published for reuse, in the version frozen when shared. Copying one creates an independent draft in your own catalog."
-      },
-      "marketplacePreviewQuestions": {
-        "title": "Questions",
-        "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
-        "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
-        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
-        "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
       }
     },
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."

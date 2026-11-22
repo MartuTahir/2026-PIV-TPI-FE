@@ -88,6 +88,10 @@ export class ChallengeRulesStepComponent {
   readonly timeLimitMax = input<number | null>(null);
   /** The lives option the page shows, for the attempts summary. */
   readonly livesLabel = input('');
+  /** False with «no consume vida»: there is no attempt to take without losing a life. */
+  readonly retriesShown = input(true);
+  /** An exam allows no items: the select stays on «No permitir». */
+  readonly itemsLocked = input(false);
   /** Whether the course has AI; without it the «Inteligencia artificial» section is not shown. */
   readonly aiShown = input(true);
   readonly disabled = input(false);
@@ -199,9 +203,11 @@ export class ChallengeRulesStepComponent {
     const minutes = this.timeLimit();
     return [
       this.livesLabel(),
-      retries > 0
-        ? this.i18n.t('challengeNodeCreate.rulesStep.summary.retries', { count: retries })
-        : this.i18n.t('challengeNodeCreate.rulesStep.summary.noRetries'),
+      !this.retriesShown()
+        ? ''
+        : retries > 0
+          ? this.i18n.t('challengeNodeCreate.rulesStep.summary.retries', { count: retries })
+          : this.i18n.t('challengeNodeCreate.rulesStep.summary.noRetries'),
       minutes === null
         ? this.i18n.t('challengeNodeCreate.rulesStep.summary.noTime')
         : this.i18n.t('challengeNodeCreate.rulesStep.summary.time', {
