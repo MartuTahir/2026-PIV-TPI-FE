@@ -52,6 +52,8 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
 const VIEW_KEY = 'tpi.view.marketplace.catalog';
 
@@ -896,6 +898,24 @@ export class CatalogPageComponent {
   private wasTrackingInterrupted = false;
 
   constructor() {
+    // The store's catalog and per-type totals reload silently in the background
+    // so new items or changes made by professors appear without pressing F5.
+    pollEvery(
+      () => {
+        this.catalog.reload();
+        for (const total of this.typeTotals) {
+          total.reload();
+        }
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () =>
+          this.catalog.isLoading() ||
+          this.typeTotals.some(t => t.isLoading()) ||
+          this.isPurchaseRunning(),
+      },
+    );
+
     effect(() => {
       persistViewMode(VIEW_KEY, this.view());
     });
