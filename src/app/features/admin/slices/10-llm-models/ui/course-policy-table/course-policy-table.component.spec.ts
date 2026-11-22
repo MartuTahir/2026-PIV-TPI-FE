@@ -237,18 +237,35 @@ describe('CoursePolicyTableComponent', () => {
 
     const selectDebug = fixture.debugElement.query(By.directive(GenericSelect));
     const selectCmp = selectDebug.componentInstance as GenericSelect;
-    expect(selectCmp.inline()).toBe(true);
+    expect(selectCmp.inline()).toBe(false);
+    expect(selectCmp.size()).toBe('md');
+    expect(selectCmp.labelHidden()).toBe(true);
     expect(selectCmp.label()).toBe('Configuración');
+    expect((selectDebug.nativeElement as HTMLElement).classList.contains('is-inline')).toBe(false);
     expect(selectCmp.options()).toEqual([
-      { value: 'all', label: 'Todas (27)' },
-      { value: 'own', label: 'Personalizadas (3)' },
-      { value: 'general', label: 'General (24)' },
+      { value: 'all', label: 'Configuración: Todas (27)' },
+      { value: 'own', label: 'Configuración: Personalizadas (3)' },
+      { value: 'general', label: 'Configuración: General (24)' },
     ]);
 
     const filters: CoursePolicyFilter[] = [];
     component.filterChange.subscribe(val => filters.push(val));
 
     const nativeSelect = root.querySelector<HTMLSelectElement>('generic-select select')!;
+    const selectLabel = root.querySelector<HTMLLabelElement>('generic-select label')!;
+    expect(selectLabel).toBeTruthy();
+    expect(selectLabel.classList.contains('tpi-sr-only')).toBe(true);
+    expect(selectLabel.textContent?.trim()).toBe('Configuración');
+    expect(selectLabel.getAttribute('for')).toBe(nativeSelect.id);
+    expect(Array.from(nativeSelect.labels ?? []).map(label => label.textContent?.trim())).toEqual([
+      'Configuración',
+    ]);
+    expect(Array.from(nativeSelect.options).map(option => option.textContent?.trim())).toEqual([
+      'Configuración: Todas (27)',
+      'Configuración: Personalizadas (3)',
+      'Configuración: General (24)',
+    ]);
+
     nativeSelect.value = 'own';
     nativeSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();

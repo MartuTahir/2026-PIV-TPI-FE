@@ -11,7 +11,8 @@
         (valueChange)="queryChange.emit($event)"
       />
       <generic-select
-        inline
+        size="md"
+        labelHidden
         [label]="filterLabel()"
         [options]="filterOptions()"
         [value]="filter()"

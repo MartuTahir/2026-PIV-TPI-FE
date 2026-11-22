@@ -118,7 +118,7 @@ export class CoursePolicyTableComponent {
     };
     return COURSE_POLICY_FILTERS.map(value => ({
       value,
-      label: this.i18n.t('admin.llm.functionPage.filterMenu.option', {
+      label: this.i18n.t('admin.llm.functionPage.filterMenu.trigger', {
         label: labels[value],
         count: counts[value],
       }),
