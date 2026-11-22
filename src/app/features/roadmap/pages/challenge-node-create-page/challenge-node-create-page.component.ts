@@ -206,6 +206,7 @@ import type { CourseContent } from '../../../courses/data-access/course-content.
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
+  onlySelectedPrerequisites,
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
 } from '../../domain/prerequisite-options';
@@ -1532,6 +1533,31 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * made before is kept for when exam mode is switched off.
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
+  /**
+   * Whether the node may require anything: a life-recovery node opens as soon as the student runs
+   * out of lives, so the prerequisites picker is not even offered (the roadmap rejects it too).
+   */
+  readonly prerequisitesAllowed = computed(() => this.livesPolicy() !== 'RECOVERY');
+  /**
+   * A saved node that is (or is turning into) a recovery one but still has prerequisites: the
+   * picker stays to take them out, and only them. The roadmap refuses the node until it has none.
+   */
+  readonly prerequisitesRemovable = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.prerequisiteIds().length > 0,
+  );
+  /** Whether the prerequisites editor shows at all: to pick them, or only to take them out. */
+  readonly prerequisitesShown = computed(
+    () => this.prerequisitesAllowed() || this.prerequisitesRemovable(),
+  );
+  /** Minimum XP the saved rule of the node asks for; the wizard has no field for it. */
+  readonly savedMinXp = signal<number | undefined>(undefined);
+  /**
+   * A saved node turning into (or already) a recovery one loses the minimum XP its rule asked for:
+   * the wizard shows no field for it, so it says so instead of dropping it silently.
+   */
+  readonly recoveryDropsMinXp = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.savedMinXp() !== undefined,
+  );
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -1600,7 +1626,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly prerequisiteOptions = computed(() =>
     this.nodeId()
-      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), this.nodeId()!)
+      ? prerequisiteOptionsOf(
+          this.store.sections(),
+          this.store.connections(),
+          this.nodeId()!,
+          // The edited lives policy decides, not the saved one: switching back from recovery offers
+          // everything again.
+          this.prerequisitesAllowed(),
+        )
       : prerequisiteOptionsForNewNode(
           this.store.sections(),
           this.store.connections(),
@@ -1617,8 +1650,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
-  readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
+  /**
+   * The tree the finder offers: units and their nodes, the same for a challenge and an exam. A
+   * recovery node is offered only what it still requires, to take it out.
+   */
+  readonly prerequisiteTree = computed(() =>
+    this.prerequisitesAllowed()
+      ? this.prerequisiteOptions().sections
+      : onlySelectedPrerequisites(
+          this.prerequisiteOptions().sections,
+          new Set(this.prerequisiteIds()),
+        ),
+  );
   /** What the student has to finish first, in the order it was chosen. */
   /** Existing links are disclosed without changing duplicate or retry behavior. */
   readonly existingLinkedNode = computed(() => {
@@ -2848,6 +2891,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+        this.savedMinXp.set(rule.minXp);
         this.initialNodeEdit.set(this.nodeEditState());
         this.initialChallengeEdit.set(null);
       });
@@ -3392,11 +3436,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   markRuleOperand(id: string): void {
+    // A recovery node's rule is only emptied: nothing is marked to be grouped.
+    if (!this.prerequisitesAllowed()) return;
     this.ruleMarked.update(marked =>
       marked.includes(id) ? marked.filter(item => item !== id) : [...marked, id],
     );
   }
   groupRuleOperands(op: PrerequisiteMode): void {
+    if (!this.prerequisitesAllowed()) return;
     const refs = this.ruleDraft().operands.flatMap<RequirementRef>(operand =>
       !this.ruleMarked().includes(ruleOperandRowId(operand))
         ? []
@@ -3418,6 +3465,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.ruleMarked.set([]);
   }
   togglePrerequisite(id: string): void {
+    // A recovery node may only take out what it still requires, never pick something new.
+    if (!this.prerequisitesAllowed() && !this.prerequisiteIds().includes(id)) return;
     if (this.nodeId()) {
       this.ruleDraft.update(draft =>
         draftLeafIds(draft).includes(id) ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id),
@@ -3593,6 +3642,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setPrerequisiteMode(value: string): void {
+    // In remove-only mode the rule is not reshaped, only emptied.
+    if (!this.prerequisitesAllowed()) return;
     this.prerequisiteMode.set(value === 'OR' ? 'OR' : 'AND');
     if (this.nodeId())
       this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));
