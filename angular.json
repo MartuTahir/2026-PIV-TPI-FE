@@ -115,7 +115,7 @@
             },
             "development": {
               "buildTarget": "app:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.conf.cjs"
             },
             "grading-plan": {
               "buildTarget": "app:build:grading-plan",

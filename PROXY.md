@@ -1,6 +1,6 @@
 # Guía de Uso: Proxy de Desarrollo (`proxy.conf.json`)
 
-En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
+En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` (cargado por `proxy.conf.cjs`) para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
 
 ---
 
@@ -22,6 +22,8 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 4. Guardá el archivo y reiniciá `npm run dev` (los cambios en `proxy.conf.json` requieren reiniciar el servidor de Angular).
 
 > 💡 **Tip para probar solo**: Si estás en el equipo de **Banco (Tema 08)**, solo levantás tu backend de Banco en tu máquina. Las rutas `/api/v1/bank` y `/api/v1/ledger` irán a tu microservicio. El resto de las rutas del sistema no te molestarán.
+
+> 💡 **Identidad de la sesión**: `npm run dev` arranca con `proxy.conf.cjs`, que carga `proxy.conf.json` y solo le suma las rutas que tienen que llevar la identidad de quien inició sesión (leída de las cookies `fu_dev_uid` y `fu_dev_roles`): `/api/notifications` y `/api/llm/v1/help`. Así, el Centro de Ayuda muestra el manual del rol con el que entraste y no el docente fijo de `/api/llm`. Los cambios de puerto se siguen haciendo en `proxy.conf.json`.
 
 > 💡 **Tip para Mercado (Tema 09)**: `tpi-market` corre en el puerto `8084` bajo la ruta `/api/market` (sin versión `/v1`). En `proxy.conf.json` viene configurado con el rol `STUDENT` para validar el flujo completo de alumno (vitrina de ofertas, stock, compra y manejo de errores de reserva). Si necesitás gestionar el catálogo o plantillas como docente, cambiá `X-User-Roles` a `PROFESSOR` o `PROFESSOR,STUDENT`.
 
