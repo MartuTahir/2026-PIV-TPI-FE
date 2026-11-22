@@ -194,6 +194,97 @@ describe('ReportBuilderService', () => {
     req.flush(SNAKE_RUN_RESPONSE);
   });
 
+  describe('runPageResource', () => {
+    it('postsOnePageWithTheFiltersInSnakeCase_andAsksNothingElse', () => {
+      // GIVEN
+      const request = signal<ReportRunRequest | undefined>({
+        ...configRunRequest(CONFIG),
+        page: 3,
+        size: 20,
+        sort: ['APPROVAL_RATE,desc'],
+        includeAny: [{ dimension: 'WEEK', values: ['2026-W10'] }],
+        ranges: [{ metric: 'APPROVAL_RATE', min: 0, minExclusive: true }],
+      });
+
+      // WHEN
+      TestBed.runInInjectionContext(() => service.runPageResource(request));
+      TestBed.tick();
+
+      // THEN: one request, the enum names untouched and the contract keys in snake_case
+      const req = httpTesting.expectOne(API_RUN);
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      const body = req.request.body as Record<string, unknown>;
+      expect(body['page']).toBe(3);
+      expect(body['size']).toBe(20);
+      expect(body['sort']).toEqual(['APPROVAL_RATE,desc']);
+      expect(body['include_any']).toEqual([{ dimension: 'WEEK', values: ['2026-W10'] }]);
+      expect(body['ranges']).toEqual([{ metric: 'APPROVAL_RATE', min: 0, min_exclusive: true }]);
+      req.flush(SNAKE_RUN_RESPONSE);
+    });
+
+    it('withoutRequest_doesNotCallTheBackend', () => {
+      // GIVEN / WHEN
+      TestBed.runInInjectionContext(() => service.runPageResource(() => undefined));
+      TestBed.tick();
+
+      // THEN
+      httpTesting.expectNone(API_RUN);
+    });
+  });
+
+  describe('dimensionValuesResource', () => {
+    it('asksOneShortRunPerDimension_groupedByItAlone_andReadsItsValues', async () => {
+      // GIVEN
+      const request = signal({ config: CONFIG, dimensions: ['WEEK', 'CHALLENGE'] as const });
+
+      // WHEN
+      const resource = TestBed.runInInjectionContext(() =>
+        service.dimensionValuesResource(() => ({
+          config: request().config,
+          dimensions: [...request().dimensions],
+        })),
+      );
+      TestBed.tick();
+
+      // THEN
+      const runs = httpTesting.match(API_RUN);
+      expect(runs).toHaveLength(2);
+      const bodies = runs.map(run => run.request.body as Record<string, unknown>);
+      expect(bodies.map(body => (body['config'] as { group_by: string[] }).group_by)).toEqual([
+        ['WEEK'],
+        ['CHALLENGE'],
+      ]);
+      expect(bodies.every(body => body['size'] === 1000)).toBe(true);
+      expect((bodies[0]['config'] as { metrics: string[] }).metrics).toEqual(['ACTIVE_STUDENTS']);
+      runs[0].flush({
+        ...SNAKE_RUN_RESPONSE,
+        rows: [
+          { dimensions: { WEEK: '2026-W01' }, values: {} },
+          { dimensions: {}, values: {} },
+        ],
+      });
+      runs[1].flush({
+        ...SNAKE_RUN_RESPONSE,
+        rows: [{ dimensions: { CHALLENGE: 'ch-1' }, values: {} }],
+      });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(resource.value()).toEqual({ WEEK: ['2026-W01'], CHALLENGE: ['ch-1'] });
+    });
+
+    it('withoutDimensions_asksNothing', async () => {
+      // GIVEN / WHEN
+      const resource = TestBed.runInInjectionContext(() =>
+        service.dimensionValuesResource(() => ({ config: CONFIG, dimensions: [] })),
+      );
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN
+      httpTesting.expectNone(API_RUN);
+      expect(resource.value()).toEqual({});
+    });
+  });
+
   describe('runResource with a report bigger than a page', () => {
     /** A page of the run as the backend sends it: 100 rows named after their position. */
     const answer = (page: number, total: number): typeof SNAKE_RUN_RESPONSE => {

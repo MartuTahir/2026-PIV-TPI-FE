@@ -34,6 +34,7 @@ import {
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
@@ -99,11 +100,20 @@ class ReportBuilderServiceStub {
     return this.metrics as unknown as HttpResourceRef<ReportMetricInfo[] | undefined>;
   }
 
-  runResource(
+  runPageResource(
     request: () => ReportRunRequest | undefined,
   ): HttpResourceRef<ReportRunResponse | undefined> {
     this.runRequestFn = request;
     return this.run as unknown as HttpResourceRef<ReportRunResponse | undefined>;
+  }
+
+  /** The values of the week and the challenge of the report, as the test sets them. */
+  readonly dimensionValues = fakeResource<Partial<Record<string, string[]>>>({});
+  dimensionValuesRequestFn: (() => unknown) | undefined;
+
+  dimensionValuesResource(request: () => unknown): HttpResourceRef<unknown> {
+    this.dimensionValuesRequestFn = request;
+    return this.dimensionValues as unknown as HttpResourceRef<unknown>;
   }
 }
 
@@ -218,6 +228,10 @@ describe('ReportBuilderPageComponent', () => {
         provideSwitchableI18n(),
         { provide: ReportBuilderService, useValue: service },
         { provide: SystemSettingsService, useValue: { settings } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), names: signal(new Map()), ensureLoaded: vi.fn() },
+        },
         {
           provide: PermissionsService,
           useValue: {
@@ -660,6 +674,97 @@ describe('ReportBuilderPageComponent', () => {
       config: CONFIG,
       page: 0,
       size: 20,
+    });
+  });
+
+  describe('page and filters of the table, asked to the Backoffice', () => {
+    const options = (): Record<string, { value: unknown; label: string }[]> =>
+      (
+        component as unknown as {
+          dimensionOptions: () => Record<string, { value: unknown; label: string }[]>;
+        }
+      ).dimensionOptions();
+
+    it('onResultsQueryChange_asksThatPageWithTheFiltersOfTheTable', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      component.onResultsQueryChange({
+        page: 2,
+        size: 50,
+        includeAny: [{ dimension: 'WEEK', values: ['2026-W10'] }],
+      });
+
+      // THEN
+      expect(service.runRequestFn?.()).toEqual({
+        templateId: null,
+        config: CONFIG,
+        page: 2,
+        size: 50,
+        includeAny: [{ dimension: 'WEEK', values: ['2026-W10'] }],
+      });
+
+      // AND a new run starts over from the first page, with no filter
+      component.onConfigSubmitted(CONFIG);
+      expect(service.runRequestFn?.()).toEqual({
+        templateId: null,
+        config: CONFIG,
+        page: 0,
+        size: 50,
+      });
+    });
+
+    it('dimensionValues_onlyTheWeekAndTheChallengeAreReadFromTheEngine', async () => {
+      // GIVEN
+      await render(true);
+      const config: ReportConfig = {
+        ...CONFIG,
+        groupBy: ['WEEK', 'COURSE', 'CHALLENGE', 'RISK_LEVEL'],
+      };
+
+      // WHEN
+      component.onConfigSubmitted(config);
+
+      // THEN
+      expect(service.dimensionValuesRequestFn?.()).toEqual({
+        config,
+        dimensions: ['WEEK', 'CHALLENGE'],
+      });
+    });
+
+    it('dimensionOptions_namesEveryValueAndAsksTheTitlesOfTheChallenges', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted({ ...CONFIG, groupBy: ['WEEK', 'CHALLENGE', 'RISK_LEVEL'] });
+
+      // WHEN
+      service.dimensionValues.value.set({ WEEK: ['2026-W01'], CHALLENGE: ['ch-1'] });
+      fixture.detectChanges();
+
+      // THEN
+      expect(options()['WEEK']).toEqual([{ value: '2026-W01', label: '2026-W01' }]);
+      expect(options()['CHALLENGE']?.map(option => option.value)).toEqual(['ch-1']);
+      expect(options()['RISK_LEVEL']?.map(option => option.value)).toEqual([
+        'GREEN',
+        'YELLOW',
+        'RED',
+      ]);
+      expect(requestChallenges).toHaveBeenCalledWith(new Set(['ch-1']));
+    });
+
+    it('dimensionOptions_withoutThePreviewPermission_asksNoChallengeTitle', async () => {
+      // GIVEN
+      await render(true, true, false);
+      component.onConfigSubmitted({ ...CONFIG, groupBy: ['CHALLENGE'] });
+
+      // WHEN
+      service.dimensionValues.value.set({ CHALLENGE: ['ch-1'] });
+      fixture.detectChanges();
+
+      // THEN
+      expect(requestChallenges).not.toHaveBeenCalled();
     });
   });
 
@@ -1396,7 +1501,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -1423,8 +1528,8 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
-  it('run_realHttp_aReportOfSeveralBackendPages_asksTheRestAndPagesItHere', async () => {
-    // GIVEN: a report of 120 rows, which the backend sends 100 at a time
+  it('run_realHttp_aReportOfManyRows_asksOnlyThePageOnScreenAndTheNextWhenThePagerMoves', async () => {
+    // GIVEN: a report of 120 rows; the Backoffice answers one page of 20
     await render();
     component.onConfigSubmitted(CONFIG);
     await settle();
@@ -1434,19 +1539,27 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
         values: { APPROVAL_RATE: from + index },
       }));
     const first = http.expectOne(RUN_URL);
-    expect(first.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
-    first.flush({ ...RESPONSE, rows: rowsOf(1, 100), size: 100, totalElements: 120 });
+    expect(first.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
+    first.flush({ ...RESPONSE, rows: rowsOf(1, 20), size: 20, totalElements: 120 });
     await settle();
 
-    // WHEN the second backend page arrives
-    const second = http.expectOne(RUN_URL);
-    expect(second.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 100 });
-    second.flush({ ...RESPONSE, rows: rowsOf(101, 20), page: 1, size: 100, totalElements: 120 });
-    await settle();
-
-    // THEN the table pages the whole report by itself: twenty rows, under the table
+    // THEN: the page on screen is the one it answered, with the total of the whole report
     expect(text()).toContain('Mostrando 1–20 de 120 filas');
     expect(element().querySelector('generic-table')!.querySelectorAll('tbody tr').length).toBe(20);
+
+    // WHEN: the admin goes to the next page
+    const next = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('.pager-row button'),
+    ).find(button => button.getAttribute('aria-label')?.toLowerCase().includes('siguiente'));
+    next?.click();
+    await settle();
+
+    // THEN: only that page is asked for
+    const second = http.expectOne(RUN_URL);
+    expect(second.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
+    second.flush({ ...RESPONSE, rows: rowsOf(21, 20), page: 1, size: 20, totalElements: 120 });
+    await settle();
+    expect(text()).toContain('Mostrando 21–40 de 120 filas');
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {

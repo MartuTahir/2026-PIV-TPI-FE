@@ -28,19 +28,7 @@
     </generic-callout>
   }
 
-  @if (truncated()) {
-    <generic-callout
-      tone="warning"
-      [title]="
-        'admin.reportBuilder.results.truncated.title'
-          | t: { shown: response().rows.length, total: response().totalElements }
-      "
-    >
-      <p>{{ 'admin.reportBuilder.results.truncated.body' | t }}</p>
-    </generic-callout>
-  }
-
-  @if (tableRows().length === 0) {
+  @if (reportEmpty()) {
     <generic-empty-state
       [title]="'admin.reportBuilder.results.emptyTitle' | t"
       [description]="'admin.reportBuilder.results.emptyBody' | t"
