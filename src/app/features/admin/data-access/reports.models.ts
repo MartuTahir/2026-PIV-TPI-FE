@@ -85,12 +85,41 @@ export interface ReportTemplate {
   favorite: boolean;
 }
 
-/** Runs a saved template or an inline config, never both. */
+/** Values of one dimension that keep, or leave out, the rows of a run. */
+export interface ReportDimensionFilter {
+  dimension: ReportDimension;
+  /** The values the engine groups by: ids for courses and challenges. */
+  values: string[];
+}
+
+/** Bounds of one metric a row must meet to stay in the run; a row without a value never does. */
+export interface ReportRange {
+  metric: ReportMetric;
+  min?: number;
+  max?: number;
+  /** True when the row must be greater than `min`, not equal to it. */
+  minExclusive?: boolean;
+}
+
+/**
+ * Runs a saved template or an inline config, never both. The Backoffice filters and sorts every
+ * row before it cuts the page, so the page and `totalElements` cover the whole report.
+ */
 export interface ReportRunRequest {
   templateId: number | null;
   config: ReportConfig | null;
   page: number;
   size: number;
+  /** Metrics or dimensions of the report, each `KEY` or `KEY,asc|desc`, the first key first. */
+  sort?: string[];
+  /**
+   * Without `sort`, the rows follow the order of these values and the unlisted ones go after them;
+   * it never filters. The names live in other services, so a screen sorts by name with it.
+   */
+  order?: ReportDimensionFilter;
+  include?: ReportDimensionFilter[];
+  exclude?: ReportDimensionFilter[];
+  ranges?: ReportRange[];
 }
 
 export interface ReportRow {
@@ -107,7 +136,13 @@ export interface ReportRunResponse {
   unavailableMetrics: ReportMetric[];
   page: number;
   size: number;
+  /** Rows of the whole report that pass the filters of the request. */
   totalElements: number;
+  /**
+   * Rows the engine computed before the filters: zero means a report without data, more than zero
+   * with no row left means nothing passed the filters. Absent from a Backoffice that predates it.
+   */
+  unfilteredElements?: number;
   /** Null when the engine does not report it: ReportRunResponseDto.freshness has no default. */
   freshness: DataFreshness | null;
 }

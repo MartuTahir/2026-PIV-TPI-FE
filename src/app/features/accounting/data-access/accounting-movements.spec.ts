@@ -26,8 +26,8 @@ import {
   itemsToWalletMovements,
   mergeMovements,
   periodMonths,
+  netXp,
   periodStart,
-  summarizeMovements,
   toWalletMovements,
   xpMovementKind,
 } from './accounting-movements';
@@ -194,15 +194,6 @@ describe('accounting movements', () => {
     expect(filterMovements(movements, 'all', 'DESAFIO')).toHaveLength(2);
   });
 
-  it('summarizes gained, spent, lives and XP', () => {
-    expect(summarizeMovements(movements)).toEqual({
-      coinsGained: 20,
-      coinsSpent: -500,
-      livesNet: -1,
-      xpNet: 0,
-    });
-  });
-
   it('groups by day naming yesterday', () => {
     const groups = groupMovementsByDay(
       movements,
@@ -359,7 +350,6 @@ describe('movement origin and state', () => {
 
     expect(initial.title).toBe('Vidas iniciales');
     expect(reversal.title).toBe('Reversión de un movimiento');
-    expect(reversal.reversal).toBe(true);
   });
 
   it('names both collective goal debits instead of falling back to the generic title', () => {
@@ -372,7 +362,7 @@ describe('movement origin and state', () => {
     expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
   });
 
-  it('names the coins prize of the map chest and counts it as gained (DEC-034)', () => {
+  it('names the coins prize of the map chest (DEC-034)', () => {
     const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
 
     expect(prize.title).toBe('Recompensa del cofre en el mapa');
@@ -381,8 +371,6 @@ describe('movement origin and state', () => {
     const [bid] = rowOf([coin('b', -20, at, null, 'AUCTION_LOSING_BID_DEBIT')]);
     expect(bid.title).toBe('Oferta perdedora cobrada en una subasta');
     expect(bid.auction).toBe(true);
-    expect(prize.reversal).toBe(false);
-    expect(summarizeMovements([prize]).coinsGained).toBe(150);
   });
 
   it('names every ledger entry of a grade rectification as a correction', () => {
@@ -417,48 +405,13 @@ describe('movement origin and state', () => {
     expect(hasChallengeMovements([entry], [])).toBe(true);
   });
 
-  it('counts a correction on the side of what was gained, never as a spend', () => {
-    const rows = rowOf([
-      coin('a', 100, at),
-      coin('d', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
-      coin('u', 5, at, null, 'CHALLENGE_ADJUSTMENT_CREDIT'),
-    ]);
-
-    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 65, coinsSpent: 0 });
-  });
-
-  it('leaves the spent coins alone when a rectified attempt is reversed', () => {
-    const reversalOf = (id: string, entry: string, amount: number): BackendCoinsMovement => ({
-      ...coin(id, amount, at, null, 'COINS_REVERSAL'),
-      reversionOfId: entry,
-    });
-    const rows = rowOf([
-      coin('credit', 100, at),
-      coin('buy', -30, at),
-      coin('down', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
-      reversalOf('undo-credit', 'credit', -100),
-      reversalOf('undo-down', 'down', 40),
-    ]);
-
-    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -30 });
-  });
-
-  it('nets a reversal by its sign when its original is outside the period', () => {
-    const rows = rowOf([
-      coin('buy', -30, at),
-      { ...coin('undo', 20, at, null, 'COINS_REVERSAL'), reversionOfId: 'not-listed' },
-    ]);
-
-    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -10 });
-  });
-
   it('keeps a lives correction worth 0 in the list', () => {
     const [row] = rowOf(
       [],
       [{ ...life('l', 0, at), movementType: 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT' }],
     );
 
-    expect(row).toMatchObject({ title: 'Corrección de nota', amount: 0, correction: true });
+    expect(row).toMatchObject({ title: 'Corrección de nota', amount: 0 });
   });
 
   it('names a movement type the front does not know yet, instead of showing its key', () => {
@@ -519,62 +472,12 @@ describe('item movements in the full list', () => {
     expect(filterMovements(items, 'coins', '')).toHaveLength(0);
   });
 
-  it('never count as coins or lives', () => {
-    expect(summarizeMovements(items)).toEqual({
-      coinsGained: 0,
-      coinsSpent: 0,
-      livesNet: 0,
-      xpNet: 0,
-    });
-  });
-
   it('merge with the others newest first', () => {
     const older = { ...items[0], id: 'older', occurredAt: new Date('2026-10-01T10:00:00Z') };
     expect(mergeMovements([older], items).map(movement => movement.id)).toEqual([
       'items-a',
       'older',
     ]);
-  });
-});
-
-describe('summarizeMovements with reversals', () => {
-  const at = '2026-10-07T10:00:00';
-  const summary = (...coins: BackendCoinsMovement[]): ReturnType<typeof summarizeMovements> =>
-    summarizeMovements(toWalletMovements(coins, [], translateEs));
-
-  it('marks reversals so they can be told apart from plain credits', () => {
-    const [refund, credit] = toWalletMovements(
-      [coin('r', 300, at, null, 'COINS_REVERSAL'), coin('a', 20, at)],
-      [],
-      translateEs,
-    );
-
-    expect(refund.reversal).toBe(true);
-    expect(credit.reversal).toBe(false);
-  });
-
-  it('nets a refund against what was spent instead of counting it as gained', () => {
-    expect(
-      summary(coin('a', 20, at), coin('b', -500, at), coin('r', 300, at, null, 'COINS_REVERSAL')),
-    ).toEqual({ coinsGained: 20, coinsSpent: -200, livesNet: 0, xpNet: 0 });
-  });
-
-  it('nets a reversed credit against what was gained', () => {
-    expect(summary(coin('a', 100, at), coin('r', -40, at, null, 'COINS_REVERSAL'))).toEqual({
-      coinsGained: 60,
-      coinsSpent: 0,
-      livesNet: 0,
-      xpNet: 0,
-    });
-  });
-
-  it('never goes below zero when the reversed movement is outside the period', () => {
-    expect(summary(coin('r', 500, at, null, 'COINS_REVERSAL'))).toEqual({
-      coinsGained: 0,
-      coinsSpent: 0,
-      livesNet: 0,
-      xpNet: 0,
-    });
   });
 });
 
@@ -775,8 +678,6 @@ describe('XP movements', () => {
 
     expect(row.title).toBe('Corrección de nota');
     expect(row.amount).toBe(-30);
-    expect(row.correction).toBe(true);
-    expect(row.reversal).toBe(false);
   });
 
   it('leaves out the XP of a roadmap that does not add to the course total', () => {
@@ -796,12 +697,14 @@ describe('XP movements', () => {
   });
 
   it('sums the XP of the period with its sign', () => {
-    const rows = toWalletMovements([], [], translateEs, new Map(), [
+    const xp = [
       xpMovement(50, at),
       xpMovement(-30, at, { resultRevision: 2 }),
-    ]);
+      // A roadmap with its own scope does not add to the course.
+      xpMovement(99, at, { countedInCourse: false }),
+    ];
 
-    expect(summarizeMovements(rows).xpNet).toBe(20);
+    expect(netXp(xp)).toBe(20);
   });
 
   it('reads the kind of each XP movement, with the correction first', () => {
@@ -1215,87 +1118,7 @@ describe('one row per transaction', () => {
     });
   });
 
-  describe('direction filter', () => {
-    const at = '2026-10-10T10:00:00Z';
-    const ids = (rows: readonly WalletMovement[]): string[] => rows.map(row => row.id);
-    const plain = toWalletMovements(
-      [coin('in', 40, at), coin('out', -20, at)],
-      [life('l', -1, at)],
-      translateEs,
-    );
-
-    it('splits credits and debits, and leaves every movement with all', () => {
-      expect(ids(filterMovements(plain, 'all', '', 'credit'))).toEqual(['coins-in']);
-      expect(ids(filterMovements(plain, 'all', '', 'debit'))).toEqual(['coins-out']);
-      expect(filterMovements(plain, 'all', '', 'all')).toHaveLength(3);
-      expect(filterMovements(plain, 'all', '')).toHaveLength(3);
-    });
-
-    it('takes a purchase that gave an item as a debit', () => {
-      const rows = list(
-        [purchaseDebit('c1', 'o-1', at)],
-        [acquired('i1', 'o-1', '2026-10-10T10:00:01Z')],
-      );
-      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(1);
-      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(0);
-    });
-
-    it('leaves out what moved no coins', () => {
-      const lives = toWalletMovements([], [life('l', 1, at)], translateEs);
-      expect(filterMovements(lives, 'all', '', 'credit')).toHaveLength(0);
-      expect(filterMovements(lives, 'all', '', 'debit')).toHaveLength(0);
-    });
-
-    it('counts a refund as a debit and a reversed credit as a credit, like the totals', () => {
-      const rows = toWalletMovements(
-        [
-          coin('refund', 100, at, null, 'COINS_REVERSAL'),
-          coin('clawback', -40, at, null, 'COINS_REVERSAL'),
-        ],
-        [],
-        translateEs,
-      );
-      expect(ids(filterMovements(rows, 'all', '', 'debit'))).toEqual(['coins-refund']);
-      expect(ids(filterMovements(rows, 'all', '', 'credit'))).toEqual(['coins-clawback']);
-    });
-
-    it('keeps a correction of a grade with the credits, whatever its sign', () => {
-      const rows = toWalletMovements(
-        [coin('fix', -30, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT')],
-        [],
-        translateEs,
-      );
-      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(1);
-      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(0);
-    });
-
-    it('lists a chest on both sides, as the totals count it', () => {
-      const prize: BackendCoinsMovement = {
-        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_COIN_PRIZE_CREDIT'),
-        sourceReferenceId: 'o-1',
-      };
-      const rows = joinWalletTransactions(
-        toWalletMovements([prize, purchaseDebit('c1', 'o-1', at)], [], translateEs),
-        translateEs,
-      );
-      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(1);
-      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(1);
-    });
-
-    it('works together with the resource and the search', () => {
-      const rows = toWalletMovements(
-        [coin('in', 40, at), { ...coin('order', -20, at), sourceReferenceId: 'o-1' }],
-        [life('l', 1, at)],
-        translateEs,
-      );
-      expect(filterMovements(rows, 'lives', '', 'credit')).toHaveLength(0);
-      expect(ids(filterMovements(rows, 'coins', '', 'debit'))).toEqual(['coins-order']);
-      expect(filterMovements(rows, 'all', 'compra', 'credit')).toHaveLength(0);
-      expect(ids(filterMovements(rows, 'all', 'compra', 'debit'))).toEqual(['coins-order']);
-    });
-  });
-
-  it('filters and adds up every resource a joined row moved', () => {
+  it('filters by every resource a joined row moved', () => {
     const rows = list(
       [purchaseDebit('c1', 'o-1', '2026-10-10T10:00:00Z')],
       [acquired('i1', 'o-1', '2026-10-10T10:00:01Z')],
@@ -1304,7 +1127,6 @@ describe('one row per transaction', () => {
     expect(filterMovements(rows, 'coins', '')).toHaveLength(1);
     expect(filterMovements(rows, 'lives', '')).toHaveLength(0);
     expect(filterMovements(rows, 'all', 'escudo')).toHaveLength(1);
-    expect(summarizeMovements(rows).coinsSpent).toBe(-50);
   });
 });
 

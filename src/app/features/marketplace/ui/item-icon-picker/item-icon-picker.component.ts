@@ -74,10 +74,10 @@ export const TINT_EMIT_MS = 150;
     <!-- The slot sits at the right of its pane: the panel opens below it, towards the left. -->
     <generic-popover
       [triggerLabel]="
-        (shapeName(shape())
-          ? 'marketplace.chests.iconChangeAria'
-          : 'marketplace.offerForm.icon.changeAria'
-        )
+        changeAriaKey() ??
+          (shapeName(shape())
+            ? 'marketplace.chests.iconChangeAria'
+            : 'marketplace.offerForm.icon.changeAria')
           | t
             : {
                 shape: shapeName(shape()) || shape(),
@@ -176,44 +176,46 @@ export const TINT_EMIT_MS = 150;
           }
         </div>
 
-        <p [id]="idBase + '-color-title'" class="row-title">
-          {{ 'marketplace.offerForm.icon.colorTitle' | t }}
-        </p>
-        <div class="icon-grid" role="radiogroup" [attr.aria-labelledby]="idBase + '-color-title'">
-          @for (option of variants(); track option; let index = $index) {
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              class="icon-choice"
-              role="radio"
-              [class.is-selected]="option === variant()"
-              [attr.aria-checked]="option === variant()"
-              [tabindex]="option === variantTabStop() ? 0 : -1"
-              (click)="selectVariant(option)"
-              (keydown)="onVariantKeydown($event, index)"
-            >
-              <span class="choice-art">
-                <generic-item-icon
-                  [kind]="kindOf(shape())"
-                  [tier]="shape()"
-                  [variant]="option"
-                  [size]="40"
-                />
-              </span>
-              <span class="choice-name">
-                {{ 'marketplace.offerForm.icon.variants.' + option | t }}
-              </span>
-              @if (option === variant()) {
-                <span class="choice-check" aria-hidden="true">
-                  <generic-icon name="check" [size]="12" />
+        @if (showColors()) {
+          <p [id]="idBase + '-color-title'" class="row-title">
+            {{ 'marketplace.offerForm.icon.colorTitle' | t }}
+          </p>
+          <div class="icon-grid" role="radiogroup" [attr.aria-labelledby]="idBase + '-color-title'">
+            @for (option of variants(); track option; let index = $index) {
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                class="icon-choice"
+                role="radio"
+                [class.is-selected]="option === variant()"
+                [attr.aria-checked]="option === variant()"
+                [tabindex]="option === variantTabStop() ? 0 : -1"
+                (click)="selectVariant(option)"
+                (keydown)="onVariantKeydown($event, index)"
+              >
+                <span class="choice-art">
+                  <generic-item-icon
+                    [kind]="kindOf(shape())"
+                    [tier]="shape()"
+                    [variant]="option"
+                    [size]="40"
+                  />
                 </span>
-              }
-            </button>
-          }
-        </div>
+                <span class="choice-name">
+                  {{ 'marketplace.offerForm.icon.variants.' + option | t }}
+                </span>
+                @if (option === variant()) {
+                  <span class="choice-check" aria-hidden="true">
+                    <generic-icon name="check" [size]="12" />
+                  </span>
+                }
+              </button>
+            }
+          </div>
+        }
 
-        @if (allowTint()) {
+        @if (showColors() && allowTint()) {
           <p class="row-title">{{ 'marketplace.offerForm.icon.tintTitle' | t }}</p>
           <p class="tint-note">{{ 'marketplace.offerForm.icon.tintNote' | t }}</p>
           <generic-palette-picker
@@ -266,6 +268,10 @@ export class ItemIconPickerComponent {
   readonly shapeNameKeys = input<readonly string[]>([]);
   /** Dictionary key of the note that says where the choice is kept. */
   readonly noteKey = input('marketplace.offerForm.icon.panelNote');
+  /** Whether the colour rows show; a kind with a single look, like a goal's sprite, hides them. */
+  readonly showColors = input(true);
+  /** Dictionary key of the slot's accessible name when the default ones do not fit the choice. */
+  readonly changeAriaKey = input<string | null>(null);
   /** Colours to offer, in order. */
   readonly variants = input<readonly ItemIconVariant[]>([]);
   /**

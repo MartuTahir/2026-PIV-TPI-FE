@@ -102,6 +102,17 @@
         @if (errorMessage() && !(wizardLayout() && step() === 'review')) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ errorMessage() }}</p>
+            @if (gradingPlanModeConflict()) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                [disabled]="saving()"
+                (click)="automaticGradingAndPublish()"
+              >
+                {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+              </generic-button>
+            }
           </generic-callout>
         }
 
@@ -331,9 +342,14 @@
                   {{ 'challengeNodeCreate.errors.contentFailed' | t }}
                 </generic-callout>
               }
-              <!-- Figma 2.4a–c: one card, the items, attempts and AI in disclosures, shared by
-                   creation, both edit scopes (node overrides vs general rules), and read-only detail. -->
-              @if (isNodeRuleScope()) {
+              @if (rulesInWizard() && form.ideTutorial()) {
+                <!-- The IDE tutorial uses none of these rules: no AI, attempts, pass mark or items. -->
+                <generic-callout tone="info" [live]="false" data-testid="tutorial-rules-notice">
+                  <p>{{ 'challengeCreate.ui.definition.ideTutorialRulesNotice' | t }}</p>
+                </generic-callout>
+              } @else if (isNodeRuleScope()) {
+                <!-- Figma 2.4a–c: one card, the items, attempts and AI in disclosures, shared by
+                     creation, both edit scopes (node overrides vs general rules), and read-only detail. -->
                 <app-challenge-rules-step
                   nodeScope
                   [readOnly]="isReadOnly()"
@@ -1055,6 +1071,19 @@
 
                     <ng-container [ngTemplateOutlet]="technologyCallouts" />
 
+                    <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                    @if (offersIdeTutorial()) {
+                      <div class="field cn-ide-tutorial">
+                        <generic-switch
+                          [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                          [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                          [checked]="form.ideTutorialChosen()"
+                          (checkedChange)="form.chooseIdeTutorial($event)"
+                          [disabled]="saving()"
+                        />
+                      </div>
+                    }
+
                     <generic-callout tone="info" density="compact" [live]="false">
                       <p>{{ 'challengeNodeCreate.content.practicalWizard.draftNotice' | t }}</p>
                     </generic-callout>
@@ -1145,6 +1174,19 @@
                           }
                         </div>
                       </div>
+
+                      <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                      @if (offersIdeTutorial()) {
+                        <div class="field cn-ide-tutorial">
+                          <generic-switch
+                            [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                            [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                            [checked]="form.ideTutorialChosen()"
+                            (checkedChange)="form.chooseIdeTutorial($event)"
+                            [disabled]="saving()"
+                          />
+                        </div>
+                      }
 
                       <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
                         <div class="lbl cn-tech-head">
@@ -1566,6 +1608,17 @@
                         "
                       >
                         <p>{{ message }}</p>
+                        @if (gradingPlanModeConflict()) {
+                          <generic-button
+                            action
+                            variant="primary"
+                            size="sm"
+                            [disabled]="saving()"
+                            (click)="automaticGradingAndPublish()"
+                          >
+                            {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+                          </generic-button>
+                        }
                         <generic-button
                           action
                           variant="secondary"

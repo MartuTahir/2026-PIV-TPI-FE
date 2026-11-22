@@ -26,6 +26,7 @@ import { ChallengeRulesStepComponent } from './challenge-rules-step.component';
       [retryChoices]="[0, 1, 2, 3]"
       [timeLimitMax]="timeLimitMax()"
       livesLabel="Consume una vida si desaprueba"
+      [retriesShown]="retriesShown()"
       [aiShown]="aiShown()"
       [nodeScope]="nodeScope()"
       [readOnly]="readOnly()"
@@ -50,6 +51,7 @@ class TestHostComponent {
   readonly nodeScope = signal(false);
   readonly readOnly = signal(false);
   readonly itemsAllowedOverride = signal<boolean | null>(null);
+  readonly retriesShown = signal(true);
   readonly itemsAllowed: boolean[] = [];
   resets = 0;
 }
@@ -180,6 +182,19 @@ describe('ChallengeRulesStepComponent', () => {
     expect(step.attemptsSummary()).toBe(
       'Consume una vida si desaprueba · 2 intentos sin perder vida · 30 minutos por intento',
     );
+  });
+
+  it('asks for no attempts without losing a life when the challenge uses no lives', () => {
+    const labels = (): string[] =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericSelect))
+        .map(select => select.injector.get(GenericSelect).label());
+    expect(labels()).toContain('Intentos sin perder vida');
+
+    host.retriesShown.set(false);
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Intentos sin perder vida');
+    expect(step.attemptsSummary()).toBe('Consume una vida si desaprueba · sin límite de tiempo');
   });
 
   it('shows the allowed items only while store items are allowed', () => {

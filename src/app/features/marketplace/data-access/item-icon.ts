@@ -60,6 +60,8 @@ export const MAX_ICON_SHAPE: Readonly<Record<ItemType, number>> = {
   BOOST_COINS: 3,
   // The kit draws one AI token whatever the tier.
   AI_CREDITS: 1,
+  // A skin is drawn with the IDE robot (RobotSkinIconComponent), not with a kit sprite.
+  ROBOT_SKIN: 1,
 };
 
 /** Kit colour that looks like each type's own artwork, so the picker leaves it out. */
@@ -76,6 +78,8 @@ const KIT_KINDS = {
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
   AI_CREDITS: 'ai-token',
+  // Never drawn: a skin card shows the recoloured robot; the kit still needs a kind.
+  ROBOT_SKIN: 'shield',
 } as const satisfies Record<ItemType, string>;
 
 function clampShape(value: number, max: number): number {
@@ -102,6 +106,7 @@ export function derivedIconShape(itemType: ItemType, config?: ItemIconStrength |
       return multiplier <= 1.25 ? 1 : multiplier <= 1.75 ? 2 : 3;
     }
     case 'AI_CREDITS':
+    case 'ROBOT_SKIN':
       return 1;
   }
 }

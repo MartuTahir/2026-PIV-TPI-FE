@@ -307,7 +307,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
               </div>
             }
 
-            @if (shown().length > pageSizeOptions()[0]) {
+            @if (shown().length > 0) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination

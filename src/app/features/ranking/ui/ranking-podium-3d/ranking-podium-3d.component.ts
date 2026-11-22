@@ -18,10 +18,10 @@ import { GenericBadge, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { RankingEmoteDialComponent } from '../ranking-emote-dial/ranking-emote-dial.component';
 import { PodiumPresentationSession } from '../../data-access/podium-presentation-session';
 import type { PodiumPresentationFrame } from './podium-scene/presentation';
-import { PodiumScore } from './podium-score';
 import {
-  AVATAR_DANCES,
-  isAvatarDanceId,
+  SELECTABLE_AVATAR_DANCES,
+  isSelectableAvatarDanceId,
+  sanitizeAvatarDance,
   type AvatarDanceId,
 } from '../../../harbor/data-access/avatar-dances';
 import type { CelebrationLook } from '../../data-access/ranking.models';
@@ -108,10 +108,6 @@ export class RankingPodium3dComponent {
   protected readonly stageSettled = signal(false);
   /** The scene's own world (models, fonts) is in, not only its first frame. */
   private readonly worldReady = signal(false);
-  protected readonly musicEnabled = signal(false);
-  private musicMutedByUser = false;
-  private readonly score = new PodiumScore();
-  private readonly onScoreVisibility = (): void => this.score.pause(document.hidden);
   protected readonly hasPresentationCandidates = computed(() =>
     this.steps().some(step => !!step.label),
   );
@@ -145,10 +141,14 @@ export class RankingPodium3dComponent {
   });
   protected readonly danceMenu = computed(() => {
     this.i18n.lang();
-    return AVATAR_DANCES.map(dance => ({ value: dance.id, label: this.i18n.t(dance.nameKey) }));
+    return SELECTABLE_AVATAR_DANCES.map(dance => ({
+      value: dance.id,
+      label: this.i18n.t(dance.nameKey),
+    }));
   });
   private readonly injector = inject(Injector);
   private danceRequest = 0;
+  private manualDanceSelected = false;
   /** Bumped per loaded avatar, so a sheet opened before it arrived still gets its dance. */
   private readonly avatarsLoaded = signal(0);
 
@@ -238,8 +238,6 @@ export class RankingPodium3dComponent {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       clearTimeout(this.settleTimer);
-      document.removeEventListener('visibilitychange', this.onScoreVisibility);
-      this.score.dispose();
       this.motionQuery?.removeEventListener?.('change', onMotionChange);
       this.danceRequest++;
       // Out of the scene first, then let go: its parts are the avatar service caches.
@@ -251,8 +249,6 @@ export class RankingPodium3dComponent {
       this.scene?.dispose();
       this.scene = null;
     });
-    this.onScoreVisibility();
-    document.addEventListener('visibilitychange', this.onScoreVisibility);
   }
 
   /**
@@ -288,29 +284,6 @@ export class RankingPodium3dComponent {
     this.cancelDanceRequest();
     this.returnPresentationFocus = true;
     this.scene?.startPresentation();
-    if (!this.musicEnabled() && !this.musicMutedByUser) void this.enableMusic();
-  }
-
-  protected toggleMusic(): void {
-    if (this.musicEnabled()) {
-      this.musicMutedByUser = true;
-      this.musicEnabled.set(false);
-      this.score.stop();
-    } else {
-      this.musicMutedByUser = false;
-      void this.enableMusic();
-    }
-  }
-
-  private async enableMusic(): Promise<void> {
-    const enabled = await this.score.enable();
-    if (enabled === undefined) return;
-    if (this.destroyed || !this.presentation()) {
-      this.score.stop();
-      return;
-    }
-    this.musicEnabled.set(enabled);
-    if (enabled) this.score.cue(this.presentation()!);
   }
 
   protected cancelAutomaticPresentation(): void {
@@ -326,8 +299,6 @@ export class RankingPodium3dComponent {
 
   private onPresentation(frame: PodiumPresentationFrame | null): void {
     this.presentation.set(frame);
-    if (!frame) this.score.stop();
-    else if (this.musicEnabled()) this.score.cue(frame);
     if (!frame && this.returnPresentationFocus) {
       this.returnPresentationFocus = false;
       const owner = this.stage().nativeElement.parentElement;
@@ -356,7 +327,7 @@ export class RankingPodium3dComponent {
     const ready =
       occupied.length > 0 && occupied.every(step => this.avatars.get(step.tier)?.loaded);
     this.presentationReady.set(ready);
-    if (this.sceneState() !== 'loading' && this.worldReady() && (ready || occupied.length === 0)) {
+    if (this.sceneState() !== 'loading' && this.worldReady()) {
       this.markSettled();
     }
     const key = this.presentationKey();
@@ -377,6 +348,7 @@ export class RankingPodium3dComponent {
   }
 
   protected chooseEmote(id: string): void {
+    this.manualDanceSelected = true;
     this.autoPresentationCancelled = true;
     void this.playOwnDance(id);
   }
@@ -384,7 +356,7 @@ export class RankingPodium3dComponent {
   protected async playOwnDance(id: string): Promise<void> {
     const step = this.ownStep();
     if (
-      !isAvatarDanceId(id) ||
+      !isSelectableAvatarDanceId(id) ||
       !step ||
       !this.scene ||
       !this.danceAvailable() ||
@@ -393,6 +365,7 @@ export class RankingPodium3dComponent {
       return;
     const request = ++this.danceRequest;
     const slotKey = this.avatars.get(step.tier)?.key;
+    this.previewDance.set(null);
     this.danceLoading.set(true);
     this.danceError.set(false);
     try {
@@ -403,7 +376,7 @@ export class RankingPodium3dComponent {
         this.avatars.get(step.tier)?.key !== slotKey
       )
         return;
-      this.scene.playStepDance(step.tier, clip);
+      this.scene.playStepDance(step.tier, clip, true);
       this.previewDance.set(id);
     } catch {
       if (!this.destroyed && request === this.danceRequest) this.danceError.set(true);
@@ -416,9 +389,9 @@ export class RankingPodium3dComponent {
   private async playEquippedDance(step: RankingPodiumStageStep): Promise<void> {
     const { AvatarModularService } =
       await import('../../../harbor/data-access/avatar-modular.service');
-    if (this.destroyed || this.inspectedTier() !== step.tier) return;
+    if (this.destroyed || this.manualDanceSelected || this.inspectedTier() !== step.tier) return;
     const id = this.injector.get(AvatarModularService).read()?.danceId ?? step.celebrationDance;
-    if (id) await this.playStudentDance(step.tier, id);
+    if (id) await this.playStudentDance(step.tier, sanitizeAvatarDance(id));
   }
 
   /** Opening somebody else's sheet shows the dance they equipped. */
@@ -429,7 +402,7 @@ export class RankingPodium3dComponent {
     if (!this.avatars.get(tier)?.avatar?.canDance()) return;
     const request = ++this.danceRequest;
     try {
-      const clip = await this.loadDance(dance);
+      const clip = await this.loadDance(sanitizeAvatarDance(dance));
       if (!this.destroyed && request === this.danceRequest && this.inspectedTier() === tier) {
         this.scene?.playStepDance(tier, clip);
       }
@@ -455,13 +428,16 @@ export class RankingPodium3dComponent {
       return;
     }
     avatars.save({ ...config, danceId: id });
+    this.needsCharacter.set(false);
     this.previewDance.set(null);
   }
 
   private cancelDanceRequest(): void {
+    this.manualDanceSelected = false;
     this.autoPresentationCancelled = true;
     this.danceRequest++;
     this.danceLoading.set(false);
+    this.needsCharacter.set(false);
     this.previewDance.set(null);
   }
 
@@ -485,7 +461,7 @@ export class RankingPodium3dComponent {
     if (!this.scene) return;
     for (const step of steps) {
       const key = step.label
-        ? `${step.isMe ? 'me' : 'seed'}:${step.label}:${step.celebrationDance ?? ''}:${JSON.stringify(step.celebrationAvatar ?? null)}`
+        ? `${step.isMe ? 'me' : 'seed'}:${step.avatarSeed ?? step.label}:${step.celebrationDance ?? ''}:${JSON.stringify(step.celebrationAvatar ?? null)}`
         : '';
       if (this.avatars.get(step.tier)?.key === key) continue;
       this.releaseAvatar(step.tier);
@@ -494,7 +470,7 @@ export class RankingPodium3dComponent {
       this.avatars.set(step.tier, { key, avatar: null, loaded: false });
       void this.loadAvatarFor(step.tier, key, {
         own: step.isMe,
-        seed: step.label,
+        seed: step.avatarSeed ?? step.label,
         tier: step.tier,
         celebrationDance: step.celebrationDance,
         celebrationAvatar: step.celebrationAvatar,
@@ -574,11 +550,13 @@ export class RankingPodium3dComponent {
       });
       this.sceneState.set('ready');
       this.syncAvatars(this.steps());
-      void (scene.ready ?? Promise.resolve()).then(() => {
-        if (this.destroyed) return;
-        this.worldReady.set(true);
-        this.maybePresent();
-      });
+      void (scene.ready ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() => {
+          if (this.destroyed) return;
+          this.worldReady.set(true);
+          this.maybePresent();
+        });
     } catch {
       this.sceneState.set('unavailable');
       this.markSettled();

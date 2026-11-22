@@ -250,31 +250,26 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
               }
             </ul>
 
-            @if (totalGoals() > pageSizeOptions()[0]) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  appAnnouncePagination
-                  [noun]="'marketplace.goals.manage.pager.noun' | t"
-                  [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
-                  [ofLabel]="'marketplace.goals.manage.pager.of' | t"
-                  [navLabel]="'marketplace.goals.manage.pager.nav' | t"
-                  [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
-                  [nextLabel]="'marketplace.goals.manage.pager.next' | t"
-                  [pageLabel]="'marketplace.goals.manage.pager.page' | t"
-                  [pageSizeOptions]="pageSizeOptions()"
-                  allowCustomPageSize
-                  [total]="totalGoals()"
-                  [pageSize]="pageSize()"
-                  [page]="page()"
-                  (pageChange)="onPageChange($event)"
-                  (pageSizeChange)="setPageSize($event)"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                />
-              </div>
-            } @else {
-              <!-- Keeps the pager's room, as the shop does: the page keeps its height on one page. -->
-              <div class="pager-slot" aria-hidden="true"></div>
-            }
+            <div class="pagination-wrapper">
+              <generic-pagination
+                appAnnouncePagination
+                [noun]="'marketplace.goals.manage.pager.noun' | t"
+                [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
+                [ofLabel]="'marketplace.goals.manage.pager.of' | t"
+                [navLabel]="'marketplace.goals.manage.pager.nav' | t"
+                [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
+                [nextLabel]="'marketplace.goals.manage.pager.next' | t"
+                [pageLabel]="'marketplace.goals.manage.pager.page' | t"
+                [pageSizeOptions]="pageSizeOptions()"
+                allowCustomPageSize
+                [total]="totalGoals()"
+                [pageSize]="pageSize()"
+                [page]="page()"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </div>
             <p class="tpi-sr-only" aria-live="polite" role="status">{{ pageAnnouncement() }}</p>
           }
         </div>

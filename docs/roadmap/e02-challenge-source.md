@@ -41,7 +41,7 @@ The page has no back link (`<app-page backHidden>`): «Cancelar» leads out to w
    characters).
 2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
    item picker. Skipped for an existing challenge: its rules are already set.
-3. **Curso**: availability window, lives, mandatory, visible once published and
+3. **Curso**: availability window, lives, mandatory, student visibility and
    the prerequisites (none means the node is available from the start, never chained to the
    previous node of the unit). The window is
    a switch: off (the default) sends no dates, so the node is open from its creation;
@@ -51,7 +51,7 @@ The page has no back link (`<app-page backHidden>`): «Cancelar» leads out to w
    (`ComposeQuizPageComponent` with `embedded`: no heading, steps or review of its own,
    the course from `courseCohortId`, and `save(id)` reporting `saved` instead of
    leaving). It stays on the page from the first step, hidden outside this one, so its
-   questions survive going back and forth. While the quiz is written now, the step gives the questions the room: «Armar ahora» / «Más tarde» sits in the head of the questions (the `quizHeadStart` slot of the composer) and keeps «Más tarde» switched off for a challenge that will be published, which cannot wait; the draw switch sits in the score bar with the other quiz modes; and why the step cannot go on (a quiz that does not add up, or no quiz for a challenge to publish) is a passing toast, not a fixed warning. A quiz started must add up to go on; an
+   questions survive going back and forth. While the quiz is written now, the step gives the questions the room: «Armar ahora» / «Más tarde» sits in the head of the questions (the `quizHeadStart` slot of the composer) and keeps «Más tarde» switched off for a newly authored challenge, which is always published and requires content; the draw switch sits in the score bar with the other quiz modes; and why the step cannot go on (a quiz that does not add up, or no quiz for a newly authored challenge) is a passing toast, not a fixed warning. A quiz started must add up to go on; an
    empty one counts as not configured. A practical challenge written now asks here its
    modality (with what it asks of the student) and its technologies, one row each: the
    pick, what it runs as (JavaScript shows its backend or frontend choice there, always
@@ -69,7 +69,8 @@ The page has no back link (`<app-page backHidden>`): «Cancelar» leads out to w
    ready, or a step that lacks a value, leaves it open for the teacher.
    From then on the definition and rules are the Motor's: those steps stay, out of
    reach. A practical challenge written now has to be generated to go on; «Más tarde»
-   leaves it for later. Skipped for an existing challenge.
+   cannot defer the content of a newly authored challenge, even when hidden in the course.
+   Skipped for an existing challenge.
 5. **Revisión**: a summary per step with a way back to each, the content configured
    (with a check: its questions and points, or generated in the practical editor) or
    not, the modality and technologies of a practical challenge, and one action.
@@ -81,15 +82,20 @@ the page sends `allowedRetries`, `timeLimitMinutes` and `allowedItemEffects` abs
 roadmap keeps dates, lives, mandatory, icon, prerequisites and visibility.
 
 Saving creates, in order and each only once (a retry continues from what failed):
-the challenge as a draft, its practical workspace when practical, its node hidden
-(`available=false`) and already linked, and then the quiz written in «Contenido»
-(the composer writes its questions and composes the content for the new challenge).
-The challenge always stays a draft: nothing is published. A practical challenge
-generated in «Contenido» is already saved, so saving goes on from its node. Every new
-challenge goes back to the course with the same hand-back state the content editors use (`nodeHandBackState`, with
-`nodeId` and `publishVisible`): the course reports it and keeps its node hidden
-until the challenge is published. An existing challenge goes straight back to the
-course.
+the challenge as a draft, its practical workspace when practical, its course node
+already linked, and then the quiz written in the content step. Once the content
+is ready, the challenge is published regardless of the course visibility choice.
+Publication still runs the existing validation and freeze checks; failures keep
+the progress for retry without creating another challenge or node. A hidden
+challenge requires complete content too.
+
+The node keeps the teacher's visibility choice in `available`. Publication enables
+the node only when visibility was requested. Every new challenge returns through
+`nodeHandBackState` with `nodeId` and `publishVisible`; a false value stays false
+on the course hand-back. Showing or hiding a completed challenge later changes
+only the course node's availability, without changing the challenge's publication
+status. Explicit recovery proposal draft actions keep their separate draft flow.
+An existing challenge goes straight back to the course.
 
 **Pending in the roadmap: the amount of lives per node.** The page offers «No consume vida»,
 «Consume vida» or «Recupera vida». The roadmap keeps `livesPolicy` (`STANDARD`, `RECOVERY`,

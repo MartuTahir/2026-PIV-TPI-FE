@@ -42,7 +42,9 @@ describe('RecalculationConfirmComponent (HU51)', () => {
 
     const dialog = host.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Confirmar el recálculo');
-    expect(dialog.textContent).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
+    expect(dialog.textContent).toContain(
+      'Esto recalcula 20 entregas; algunas notas pueden cambiar.',
+    );
   });
 
   it('says how many answers go back to the queue only when there are some', () => {
@@ -62,7 +64,7 @@ describe('RecalculationConfirmComponent (HU51)', () => {
       questions: [{ label: '', submissions: 1 }],
     };
     const host = render(one);
-    expect(host.textContent).toContain('Esto recalcula 1 entrega; algunas notas pueden bajar.');
+    expect(host.textContent).toContain('Esto recalcula 1 entrega; algunas notas pueden cambiar.');
     expect(host.querySelector('.impact-queue')?.textContent).toContain(
       '1 respuesta vuelve a tu cola de corrección.',
     );

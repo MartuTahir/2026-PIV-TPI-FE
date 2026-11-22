@@ -40,7 +40,17 @@ describe('market-benefit', () => {
         title: 'Punto extra en el parcial',
         description: 'Aplica al primer parcial de la materia',
         badgeLabel: 'Beneficio externo',
+        icon: 'trophy',
       });
+    });
+
+    it('resolves the picked icon of an external benefit', () => {
+      const benefit = resolveGoalBenefit(i18n, {
+        benefitType: 'EXTERNAL',
+        externalBenefit: { title: 'Pizza', icon: 'chest-coins' },
+      });
+
+      expect(benefit?.type === 'EXTERNAL' && benefit.icon).toBe('chest-coins');
     });
 
     it('falls back to default title for external benefit if title is empty', () => {

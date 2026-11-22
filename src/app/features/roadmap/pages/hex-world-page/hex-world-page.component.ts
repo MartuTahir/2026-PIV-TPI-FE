@@ -1507,12 +1507,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
-  /** Overlays and the emote wheel hold the character still. */
+  /**
+   * Overlays and the emote wheel hold the character still. The unit's node list does not: it is a
+   * side panel, and the student keeps walking and turning the camera while it stays open.
+   */
   private readonly emoteWheelOpen = signal(false);
   private readonly controlsLocked = computed(
     () =>
       this.settingsOpen() ||
-      this.contentsOpen() ||
       this.nodeMenuDetail() !== null ||
       this.emoteWheelOpen() ||
       this.chestCourseId() !== null,
@@ -2040,7 +2042,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    if (this.contentsOpen() && e.key === 'Escape') {
+    // The node list stays open beside a talk: Escape ends the talk first (focus is in its box), and
+    // inside the list the popover takes Escape itself.
+    if (this.contentsOpen() && e.key === 'Escape' && !this.dialogue()) {
       e.preventDefault();
       this.closeContents();
       return;

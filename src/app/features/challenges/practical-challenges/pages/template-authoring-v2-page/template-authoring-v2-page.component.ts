@@ -387,6 +387,21 @@ function undoShortcut(): string {
 /** What an undo puts back: the snapshot without what only the merge knows. */
 type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
 
+/**
+ * A status text that is a function of the language: `set` takes `''` (clear) or how to build the
+ * sentence, never an already translated string, so a language switch always rewrites it.
+ */
+function liveMessage(): (() => string) & { set(value: '' | (() => string)): void } {
+  const source = signal<'' | (() => string)>('');
+  const text = computed(() => {
+    const value = source();
+    return typeof value === 'string' ? value : value();
+  });
+  return Object.assign(() => text(), {
+    set: (value: '' | (() => string)) => source.set(value),
+  });
+}
+
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
   selector: 'app-template-authoring-v2-page',
@@ -2844,7 +2859,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   /** The editor saved this challenge at least once in this tab. */
   private readonly savedContent = signal(false);
-  readonly saveMessage = signal('');
+  /**
+   * The polite status read by screen readers. It keeps what to say, not the sentence, so a
+   * language switch translates it again.
+   */
+  readonly saveMessage = liveMessage();
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
   /** The header save prompt: the professor types the commit message for this save. */
@@ -3945,7 +3964,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.announceReady = true;
         } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
           this.announceReady = false;
-          this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+          this.saveMessage.set(() => this.i18n.t('challengeProvisioning.ready'));
         }
       });
     });
@@ -3969,7 +3988,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : errorCode === 'access-denied'
                 ? 'challengeProvisioning.accessDenied'
                 : 'challengeProvisioning.failedAnnouncement';
-          this.saveMessage.set(this.i18n.t(key));
+          this.saveMessage.set(() => this.i18n.t(key));
         }
       });
     });
@@ -4677,7 +4696,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.seededSource.set('REPOSITORY');
     this.verifyingBaseline.set(false);
     this.announceReady = false;
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         result.baselineChanged
           ? 'challengeProvisioning.baselineUpdated'
@@ -4981,7 +5000,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (grading?.budgetDirty()) {
       if (grading.budgetSaveDisabled()) {
         this.selectTab('execution');
-        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.budgetInvalid'));
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.budgetInvalid'));
       } else {
         grading.saveBudgetChange();
       }
@@ -4995,7 +5014,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (settled) {
         this.persistHeaderSave();
       } else {
-        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saveError'));
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saveError'));
       }
     });
   }
@@ -5034,8 +5053,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
     } else if (this.headerHint()) {
-      // Nothing can be saved: announce why, since the button stays focusable.
-      this.saveMessage.set(this.headerHint() ?? '');
+      // Nothing can be saved: announce why, since the button stays focusable. The reason is fixed
+      // now, so later changes of the hint do not announce anything the teacher did not ask for.
+      const hint = this.headerHint() ?? '';
+      const key = this.saveBlockedKey()
+        ? this.saveBlockedKey()
+        : this.autoGradingSaveReason()
+          ? null
+          : 'practicalAuthoringV2.rubricSaveBlocked';
+      this.saveMessage.set(() => (key ? this.i18n.t(key) : hint));
     }
   }
 
@@ -5911,7 +5937,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.conflictPaths.set([]);
     // Discarding deletes the whole draft, so no stored conflict list can survive it.
     this.clearDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
   }
   /**
@@ -6817,7 +6843,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!this.service.holdsRepositoryRefs()) {
             this.failSave('practicalAuthoringV2.saveRefsUnavailable', onSettled);
           } else if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t(this.baselineChangedKey(result)));
+            this.saveMessage.set(() => this.i18n.t(this.baselineChangedKey(result)));
             this.settleSave(false, onSettled);
           } else {
             this.sendTemplateSync(request, onSettled);
@@ -6840,7 +6866,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     retryStaleRefs = true,
   ): void {
     if (this.isBugFixing())
-      this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
+      this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     const deletedPaths = this.baseline()
       .filter(file => !savedFiles.some(draft => draft.path === file.path))
@@ -6875,7 +6901,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               this.challengeId(),
               this.retryAfterSeconds(failure.retryAfter),
             );
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.saveRefused'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.saveRefused'));
             this.saving.set(false);
             onSettled?.(false);
             return;
@@ -6939,7 +6965,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.service.refactoringBaseline.reload();
     this.clearComponentUndo();
     this.componentAdd.refresh();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saved'));
     this.settleSave(true, onSettled);
   }
 
@@ -7026,9 +7052,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     onSettled?: (saved: boolean) => void,
     params?: { component: string },
   ): void {
-    const error = this.i18n.t(key, params);
-    this.saveMessage.set(error);
-    this.saveError.set(error);
+    this.saveMessage.set(() => this.i18n.t(key, params));
+    this.saveError.set(this.i18n.t(key, params));
     this.settleSave(false, onSettled);
   }
 
@@ -7067,7 +7092,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (id !== this.challengeId()) return;
           const result = this.incorporateBaseline(read);
           if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.baselineUpdated'));
             this.persistDraft();
           }
         },
@@ -7365,7 +7390,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.renameTarget.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.renamed', { path }));
   }
   beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
     if (this.saving()) return;
@@ -7393,7 +7418,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.deleteTarget.set(null);
     this.contextTarget.set(undefined);
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
     afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
   }
   startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
@@ -7587,7 +7612,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.creationMode.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         mode === 'folder'
           ? 'practicalAuthoringV2.folderCreated'

@@ -9,7 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   GenericCallout,
@@ -38,6 +38,8 @@ const SUMMARY = {
   lives: { lostTotal: 121, averagePerStudent: 122, studentsWithoutLives: 123 },
   items: { available: 131, equipped: 132, reserved: 133, consumed: 134, revoked: 135 },
 };
+/** The whole course of a student: none of it can be added up from one page. */
+const STUDENT_SUMMARY = { totalBalance: 931, coinsEarned: 1200, coinsSpent: 269 };
 const STORE_SALES = { totalCoinsSpent: 141 };
 const OFFER = {
   id: 1,
@@ -145,6 +147,7 @@ describe('StaffEconomyPageComponent', () => {
   const backend = (url: string): object | undefined => {
     if (url.endsWith('/economy/movements')) return MOVEMENTS;
     if (url.endsWith('/economy/summary')) return SUMMARY;
+    if (url.endsWith('/economy/students/s1/summary')) return STUDENT_SUMMARY;
     if (url.endsWith('/sales/summary')) return STORE_SALES;
     if (url.endsWith('/sales/history')) {
       return { content: [{ orderRef: 'order-1', itemName: 'Escudo de prueba', units: 2 }] };
@@ -180,8 +183,6 @@ describe('StaffEconomyPageComponent', () => {
           // The key and its count, to compare the counts of the student panel.
           'accounting.staffEconomy.history.count':
             'accounting.staffEconomy.history.count {{ count }}',
-          'accounting.staffEconomy.history.truncated':
-            'accounting.staffEconomy.history.truncated {{ count }}',
           'accounting.staffEconomy.searchCut': 'accounting.staffEconomy.searchCut {{ max }}',
         }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
@@ -444,30 +445,55 @@ describe('StaffEconomyPageComponent', () => {
       figure => figure.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
 
-  it('tells the same count on the notice of a cut read, on the figures and on the status', async () => {
+  /** Opens the panel of the student of the first row. */
+  async function openHistory(): Promise<void> {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
     host().querySelector<HTMLButtonElement>('button.student-action')?.click();
     await settle();
-    // The student has more transactions than one read takes: the read stops at the most pages,
-    // asked a few at a time, so it takes more than one round of answers.
-    const cut = (url: string): object | undefined =>
-      url.endsWith('/economy/movements')
-        ? { ...MOVEMENTS, totalElements: 5000, totalPages: MAX_MOVEMENT_PAGES + 1 }
-        : backend(url);
-    await answer(cut);
-    await answer(cut);
+  }
+
+  it('reads the history of a student one page at a time, counted by the server', async () => {
+    await openHistory();
+    const reads = (): TestRequest[] =>
+      http.match(
+        request =>
+          request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+      );
+    const [first] = reads();
+    expect([first.request.params.get('page'), first.request.params.get('size')]).toEqual([
+      '0',
+      '10',
+    ]);
+    first.flush({ ...MOVEMENTS, totalElements: 5000, totalPages: 500 });
+    await answer(backend);
 
     const drawer = host().querySelector('generic-drawer');
-    // The fake i18n prints the key and the count: every place counts the transactions read.
-    expect(figures()).toContain('accounting.staffEconomy.totals.movements 1');
-    expect(drawer?.querySelector('generic-callout')?.textContent).toContain(
-      'accounting.staffEconomy.history.truncated 1',
-    );
+    expect(figures().join('|')).toMatch(/totals.movements 5.?000/);
     expect(drawer?.querySelector('[role="status"]')?.textContent).toContain(
-      'accounting.staffEconomy.history.count 1',
+      'accounting.staffEconomy.history.count 5000',
     );
+
+    const panel = fixture.componentInstance as unknown as { historyPage: { set(p: number): void } };
+    panel.historyPage.set(3);
+    await settle();
+    expect(reads().map(read => read.request.params.get('page'))).toEqual(['3']);
+    // Another page asks neither the totals nor the sales of the student again.
+    expect(http.match(request => request.url.endsWith('/students/s1/summary'))).toEqual([]);
+    expect(http.match(request => request.url.endsWith('/sales/history'))).toEqual([]);
+  });
+
+  it('tells a failed summary of the student in place and keeps the rows', async () => {
+    await openHistory();
+    http
+      .expectOne(request => request.url.endsWith('/economy/students/s1/summary'))
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await answer(backend);
+
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.querySelector('.history-totals generic-callout')).not.toBeNull();
+    expect(drawer?.querySelector('app-staff-movements-table')).not.toBeNull();
   });
 
   it('opens every movement of the student of a row in a panel, for the whole course', async () => {
@@ -497,11 +523,11 @@ describe('StaffEconomyPageComponent', () => {
     // The figures of the student over the whole course: the balance, then the same totals as the
     // period above the table, with the same names.
     expect(figures()).toEqual([
-      'accounting.staffEconomy.totals.balance 152',
+      'accounting.staffEconomy.totals.balance 931',
       'accounting.staffEconomy.totals.movements 1',
-      'accounting.staffEconomy.totals.earned 0',
-      'accounting.staffEconomy.totals.spent −151',
-      'accounting.staffEconomy.totals.net −151',
+      expect.stringMatching(/totals.earned [+]1.?200$/),
+      'accounting.staffEconomy.totals.spent −269',
+      'accounting.staffEconomy.totals.net +931',
     ]);
     // The count is shown once, among the figures: no line repeats it under them. The status for
     // screen readers still announces it.
@@ -677,28 +703,48 @@ describe('StaffEconomyPageComponent', () => {
       expect(fields().length).toBe(4);
     });
 
-    it('keeps only the debits of the whole period, and "all" pages on the server again', async () => {
-      expect(rows()).toBe(2);
+    it('asks the server for the debits, one page at a time', async () => {
       pickDirection('debit');
       await settle();
-      // The server knows no direction: the list reads the period at once and filters it.
-      expect(answerReads().map(params => params.get('size'))).toEqual(['100']);
-      await answer(twoMovements);
+      const [read] = movementReads();
+      expect(read.request.params.get('direction')).toBe('debit');
+      expect(read.request.params.get('size')).toBe('10');
+      read.flush(MOVEMENTS);
+      await answer(backend);
       expect(rows()).toBe(1);
 
       pickDirection('all');
       await settle();
-      expect(answerReads().map(params => params.get('size'))).toEqual(['10']);
+      const [all] = answerReads();
+      expect(all.has('direction')).toBe(false);
+      expect(all.get('size')).toBe('10');
       await answer(twoMovements);
       expect(rows()).toBe(2);
       expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
     });
 
-    it('asks the server for one type, and for every one when several are checked', async () => {
+    it('never filters again what the server matched by the net coins', async () => {
+      // A chest of 151 that gave 40 back: a net of −111, which no part of it shows.
+      const prize = {
+        ...credit,
+        transactionRef: 'order:order-1',
+        coins: { ...credit.coins, movementType: 'CHEST_COIN_PRIZE_CREDIT' },
+      };
+      typeAmount('max', '120');
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await settle();
+      movementReads()[0].flush({ ...MOVEMENTS, content: [...MOVEMENTS.content, prize] });
+      await answer(backend);
+
+      expect(rows()).toBe(1);
+    });
+
+    it('asks the server for one type, and for any of them when several are checked', async () => {
       pickTypes(['purchase']);
       await settle();
       const [purchase] = answerReads();
       expect(purchase.getAll('movement_type')).toContain('DIRECT_PURCHASE_DEBIT');
+      expect(purchase.has('match')).toBe(false);
       // Only Mercado tells a purchase from a chest: the whole period, filtered on screen.
       expect(purchase.get('size')).toBe('100');
       await answer(twoMovements);
@@ -707,10 +753,14 @@ describe('StaffEconomyPageComponent', () => {
       pickTypes(['purchase', 'auction']);
       await settle();
       const [both] = answerReads();
-      expect(both.has('movement_type')).toBe(false);
+      expect(both.get('match')).toBe('any');
+      expect(both.getAll('movement_type')).toEqual([
+        'DIRECT_PURCHASE_DEBIT',
+        'AUCTION_WIN_DEBIT',
+        'AUCTION_LOSING_BID_DEBIT',
+      ]);
       expect(both.get('size')).toBe('100');
       await answer(twoMovements);
-      // The challenge credit is of neither type.
       expect(rows()).toBe(1);
       expect(badge()).toBe('1');
     });
@@ -730,21 +780,34 @@ describe('StaffEconomyPageComponent', () => {
       expect(clearAll()).toBeNull();
     });
 
-    it('filters by amount on the whole period, and an invalid range filters nothing', async () => {
+    it('sends the amount once typing pauses, and an invalid range filters nothing', async () => {
+      typeAmount('min', '1');
+      await settle();
       typeAmount('min', '100');
       await settle();
-      // One bound alone is a filter of the screen too.
-      expect(answerReads().map(params => params.get('size'))).toEqual(['100']);
-      await answer(twoMovements);
+      expect(movementReads()).toEqual([]);
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await settle();
+      const [read] = movementReads();
+      expect(read.request.params.get('min_amount')).toBe('100');
+      expect(read.request.params.get('size')).toBe('10');
+      // The totals of the period ignore the amount: they are not read again.
+      expect(http.match(request => request.url.endsWith('/economy/summary'))).toEqual([]);
+      read.flush(MOVEMENTS);
+      await answer(backend);
       expect(rows()).toBe(1);
 
       typeAmount('max', '50');
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await settle();
+      const [open] = answerReads();
+      expect(open.has('min_amount') || open.has('max_amount')).toBe(false);
       await answer(twoMovements);
       expect(rows()).toBe(2);
       expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
     });
 
-    it('pages on the server only with the filters the server applies', async () => {
+    it('pages on the server with every filter but a purchase against a chest', async () => {
       const sizeFor = async (pick: () => void): Promise<string | null> => {
         pick();
         await settle();
@@ -752,30 +815,27 @@ describe('StaffEconomyPageComponent', () => {
         await answer(twoMovements);
         return params?.get('size') ?? null;
       };
-      // One type the server tells apart: one page of ten.
       expect(await sizeFor(() => pickTypes(['coins']))).toBe('10');
       // A chest is paid as a purchase: only Mercado's sales tell it, on screen.
       expect(await sizeFor(() => pickTypes(['chest']))).toBe('100');
-      // Two types at once: the server would add them up, the screen keeps either.
-      expect(await sizeFor(() => pickTypes(['coins', 'lives']))).toBe('100');
-      expect(await sizeFor(() => pickTypes([]))).toBe('10');
-      // One bound of the amount alone.
-      expect(await sizeFor(() => typeAmount('max', '50'))).toBe('100');
+      expect(await sizeFor(() => pickTypes(['coins', 'lives']))).toBe('10');
+      expect(await sizeFor(() => pickTypes(['purchase', 'chest']))).toBe('10');
+      expect(await sizeFor(() => pickDirection('credit'))).toBe('10');
     });
 
     it('keeps the rows and the total it shows, out of reach, until the next read arrives', async () => {
       expect(rows()).toBe(2);
       pickDirection('debit');
       await settle();
-      // The whole period is on its way: nothing of the page read before is filtered again, and
+      // The page of the debits is on its way: nothing of the one read before is filtered, and
       // the rows shown stay out of reach of the mouse and the keyboard, with a spinner.
       expect(rows()).toBe(2);
       expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('true');
       expect(host().querySelector<HTMLElement>('app-staff-movements-table')?.inert).toBe(true);
       expect(host().querySelector('.table-wrap generic-spinner')).not.toBeNull();
 
-      answerReads();
-      await answer(twoMovements);
+      movementReads()[0].flush(MOVEMENTS);
+      await answer(backend);
       expect(rows()).toBe(1);
       expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('false');
       expect(host().querySelector<HTMLElement>('app-staff-movements-table')?.inert).toBe(false);
@@ -1060,16 +1120,65 @@ describe('StaffEconomyPageComponent', () => {
       expect(data.length).toBe(13);
     });
 
+    for (const field of ['amount', 'search', 'date'] as const) {
+      for (const types of [[], ['purchase']]) {
+        it(`waits for the ${field} just typed before exporting (types: ${types.join() || 'all'})`, async () => {
+          await answer(backend);
+          await openFilters();
+          if (types.length) {
+            pickTypes(types);
+            await answer(backend);
+          }
+          expect(exportButton()?.disabled).toBe(false);
+
+          if (field === 'amount') typeAmount('min', '100');
+          if (field === 'date')
+            parts('generic-input')[0].triggerEventHandler('valueChange', '2026-10-01');
+          if (field === 'search') {
+            fixture.debugElement
+              .query(By.css('generic-search-field'))
+              .triggerEventHandler('valueChange', 'ana');
+          }
+          await settle();
+          expect(exportButton()?.disabled).toBe(true);
+
+          await new Promise(resolve => setTimeout(resolve, 350));
+          await answer(backend);
+          expect(exportButton()?.disabled).toBe(false);
+        });
+      }
+    }
+
+    it('exports with the direction and the amount the list asked', async () => {
+      await answer(backend);
+      await openFilters();
+      pickDirection('debit');
+      typeAmount('min', '5');
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await answer(backend);
+
+      exportButton()?.click();
+      await settle();
+      const { params } = http.expectOne(request =>
+        request.url.endsWith('/economy/movements'),
+      ).request;
+      expect([params.get('direction'), params.get('min_amount'), params.get('size')]).toEqual([
+        'debit',
+        '5',
+        '100',
+      ]);
+    });
+
     it('exports every filtered transaction, not only the page, with translated headers', async () => {
-      // Twelve purchases and one credit: the page shows ten, the debits are twelve.
+      // Twelve purchases and one credit: the page shows ten, the purchases are twelve.
       const reply = (url: string): object | undefined =>
         url.endsWith('/economy/movements')
           ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
           : backend(url);
       await answer(reply);
       await openFilters();
-      // The direction is a filter of the screen: the list reads the whole period.
-      pickDirection('debit');
+      // A purchase against a chest is told on screen: the list reads the whole period.
+      pickTypes(['purchase']);
       await answer(reply);
       expect(host().querySelectorAll('button.more').length).toBe(10);
 

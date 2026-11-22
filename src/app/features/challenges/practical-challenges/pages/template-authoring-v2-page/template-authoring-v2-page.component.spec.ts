@@ -18,7 +18,11 @@ import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from
 import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
-import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  provideSpanishI18n,
+  spanishI18n,
+  englishI18n,
+} from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -130,7 +134,7 @@ import {
   TEST_PRESET,
   validationOf,
 } from '../../data-access/rubric-document-testing';
-import { RubricDocument } from '../../data-access/rubric-document.models';
+import { IDLE_VALIDATION, RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
@@ -2043,6 +2047,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.saveError()).toBeTruthy();
+    });
+
+    it('translates the failure announcement again when the language changes', () => {
+      const i18n = TestBed.inject(I18nPort);
+      const spanish = i18n.t.bind(i18n);
+      const english = englishI18n();
+      vi.spyOn(i18n, 't').mockImplementation((key, params) =>
+        i18n.lang() === 'en' ? english.t(key, params) : spanish(key, params),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.componentInstance.saveHeader();
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
+      const spanishText = fixture.componentInstance.saveMessage();
+      expect(spanishText).not.toBe('');
+
+      void i18n.setLang('en');
+
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        english.t('practicalAuthoringV2.saveError'),
+      );
+      expect(fixture.componentInstance.saveMessage()).not.toBe(spanishText);
     });
 
     it('sends nothing when there is nothing it can save', () => {
@@ -4946,6 +4976,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
       });
 
+      it('keeps the blocked-save announcement fixed when the hint changes afterwards', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+        const announced = fixture.componentInstance.saveMessage();
+        expect(announced).toContain('Corregí los problemas de la rúbrica');
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        tab.validation.set(IDLE_VALIDATION);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.headerHint()).not.toBe(announced);
+        expect(fixture.componentInstance.saveMessage()).toBe(announced);
+      });
+
       it('saves the files and says the invalid rubric is still pending', () => {
         const host = openRubric();
         makeDirty();
@@ -5214,9 +5262,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
           document.body.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
         ).map(button => button.textContent?.trim());
         expect(dialogButtons).toContain('Salir sin guardar');
-        expect(text).toContain('cambios sin guardar en los archivos: 1');
+        expect(text).toContain('cambios sin guardar en el desafío: 1');
         expect(text).toContain(
-          'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
+          'Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.',
         );
         expect(text).not.toContain('La rúbrica no se guarda sola');
       });
@@ -5231,7 +5279,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         expect(fixture.componentInstance.leaveScope()).toBe('both');
         const text = document.body.textContent ?? '';
-        expect(text).toContain('en los archivos (1) y en la rúbrica (2)');
+        expect(text).toContain('en el desafío (1) y en la rúbrica (2)');
         expect(text).toContain('La rúbrica no se guarda sola');
         expect(text).toContain('borrador local');
       });
@@ -5832,6 +5880,46 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('files');
       expect(document.body.textContent).toContain(
         'También se descarta el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('words the leave notice without saying "files" when the change is a limit', () => {
+      const page = openExecution();
+      (page as unknown as { onTimeoutChange(value: number): void }).onTimeoutChange(30);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.detectChanges();
+
+      const dialog = document.body.querySelector('generic-confirm-modal')?.textContent ?? '';
+      expect(dialog).toContain('Hay cambios sin guardar en el desafío: 1.');
+      expect(dialog).not.toContain('en los archivos');
+    });
+
+    it('translates the page status again when the language changes', () => {
+      const i18n = TestBed.inject(I18nPort);
+      const spanish = i18n.t.bind(i18n);
+      const english = englishI18n();
+      vi.spyOn(i18n, 't').mockImplementation((key, params) =>
+        i18n.lang() === 'en' ? english.t(key, params) : spanish(key, params),
+      );
+      const page = openExecution();
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('0');
+      fixture.detectChanges();
+      vi.spyOn(page, 'saveBudgetChange');
+      fixture.componentInstance.saveHeader();
+      expect(fixture.componentInstance.saveMessage()).toContain('presupuesto de turnos');
+
+      void i18n.setLang('en');
+
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        "The assistant's turn budget has an invalid value: fix it in the execution tab.",
       );
     });
 

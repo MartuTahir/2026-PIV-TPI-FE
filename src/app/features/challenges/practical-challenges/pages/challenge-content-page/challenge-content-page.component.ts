@@ -129,9 +129,9 @@ import {
 import { InlineAuthoringWorkbenchComponent } from '../../ui/inline-authoring-workbench/inline-authoring-workbench.component';
 import { ReviewAuthoringWorkbenchComponent } from '../../ui/review-authoring-workbench/review-authoring-workbench.component';
 import {
-  ChallengeTitleUnavailableError,
+  ChallengeDefinitionUnavailableError,
   injectChallengeTitleEditor,
-} from '../../data-access/challenge-title-editor';
+} from '../../data-access/challenge-definition-editor';
 import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
 import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-access/sql-setup';
 import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
@@ -2821,7 +2821,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @returns the message shown to the professor
    */
   private describeTitleError(error: unknown): string {
-    if (error instanceof ChallengeTitleUnavailableError) {
+    if (error instanceof ChallengeDefinitionUnavailableError) {
       return this.i18n.t('sqlSetup.errors.titleUnavailable');
     }
     return this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.update'));
