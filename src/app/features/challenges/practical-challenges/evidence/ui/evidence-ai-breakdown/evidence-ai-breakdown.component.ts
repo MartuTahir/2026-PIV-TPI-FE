@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
-
 import { I18nPort } from '../../../../../../core/i18n';
 import { BreakdownPart } from '../../data-access/evidence-ai-profile-view';
 import {
@@ -16,20 +14,19 @@ import {
  */
 @Component({
   selector: 'app-evidence-ai-breakdown',
-  imports: [EvidenceStackedBarComponent, EvidenceSwatchComponent, GenericBadge],
+  imports: [EvidenceStackedBarComponent, EvidenceSwatchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (visible().length > 0) {
       <section class="breakdown" [attr.aria-label]="heading()">
-        <h5 class="breakdown__title">{{ heading() }}</h5>
+        <h4 class="breakdown__title">{{ heading() }}</h4>
         <app-evidence-stacked-bar [segments]="stack()" [ariaLabel]="heading()" />
         <ul class="breakdown__legend">
           @for (part of visible(); track part.key) {
             <li [attr.data-part]="part.key">
               <app-evidence-swatch [tone]="part.tone" />
-              <generic-badge [tone]="part.tone" size="sm">
-                {{ labelOf(part) }}: {{ part.value }}
-              </generic-badge>
+              <strong>{{ labelOf(part) }}</strong>
+              <span>{{ part.value }}</span>
             </li>
           }
         </ul>
@@ -47,8 +44,9 @@ import {
     }
     .breakdown__title {
       margin: 0;
-      font-size: var(--fs-small);
       color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-weight: 600;
     }
     .breakdown__legend li {
       display: flex;
@@ -58,10 +56,11 @@ import {
     .breakdown__legend {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-1) var(--space-2);
+      gap: var(--space-1) var(--space-3);
       margin: 0;
       padding: 0;
       list-style: none;
+      font-size: var(--fs-small);
     }
   `,
 })

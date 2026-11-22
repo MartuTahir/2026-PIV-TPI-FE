@@ -102,6 +102,20 @@ describe('ChallengeRulesStepComponent', () => {
     expect(host.settings().gradingMode).toBe('MANUAL');
   });
 
+  it('asks when a theoretical shows its correction, and never a practical', () => {
+    const labels = (): string[] =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericSelect))
+        .map(select => select.injector.get(GenericSelect).label());
+    expect(labels()).toContain('Cuándo ve las respuestas correctas');
+    step.setCorrectionRelease('AFTER_NODE_CLOSE');
+    expect(host.settings().correctionRelease).toBe('AFTER_NODE_CLOSE');
+
+    host.type.set('PRACTICAL');
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Cuándo ve las respuestas correctas');
+  });
+
   it('offers no limit and the fixed times up to the course maximum, plus a time already held', () => {
     expect(step.timeOptions().map(option => option.label)).toEqual([
       'Sin límite',

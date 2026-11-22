@@ -765,6 +765,7 @@ export class SectionResourcesContainerComponent {
           // This page, with its unit and its fragment: the attempt and the introduction return
           // here and not to the 3D world, which they were not opened from.
           returnUrl: this.returnUrlOf(sectionId),
+          sectionTitle: this.sectionTitle().trim() || undefined,
         },
       },
     );
@@ -1119,17 +1120,21 @@ export class SectionResourcesContainerComponent {
       window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
+    const sectionId = resource.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (resource.richContentFormat === 'html') {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
-        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
       queryParams: {
-        sectionId: resource.courseSectionId ?? undefined,
-        returnUrl: this.router.url,
+        sectionId: sectionId || undefined,
+        returnUrl,
+        sectionTitle,
       },
     });
   }
@@ -1183,11 +1188,15 @@ export class SectionResourcesContainerComponent {
     ) {
       return;
     }
+    const sectionId = content.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (content.type === 'GITHUB_REPO') {
       void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
         queryParams: {
-          sectionId: content.courseSectionId ?? undefined,
-          returnUrl: this.router.url,
+          sectionId: sectionId || undefined,
+          returnUrl,
+          sectionTitle,
         },
       });
       return;
@@ -1207,12 +1216,12 @@ export class SectionResourcesContainerComponent {
     if (isHtmlPage(content)) {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
-        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
-      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
+      queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle },
     });
   }
 }

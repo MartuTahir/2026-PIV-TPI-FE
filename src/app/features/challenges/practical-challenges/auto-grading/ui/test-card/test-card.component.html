@@ -59,6 +59,17 @@
       </div>
 
       <div class="test-card-actions">
+        @if (!card().collapsed) {
+          <span class="test-card-weight" data-testid="card-weight">{{ pointsText() }}</span>
+          <generic-progress
+            class="test-card-weight-bar"
+            size="sm"
+            tone="primary"
+            [value]="card().points ?? 0"
+            [max]="100"
+            [ariaLabel]="pointsText()"
+          />
+        }
         <generic-dropdown
           align="right"
           [iconOnly]="true"

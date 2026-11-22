@@ -77,6 +77,10 @@
   color: var(--text-muted);
 }
 
+.time-error {
+  color: var(--tpi-danger);
+}
+
 .colon {
   font-weight: 700;
 }

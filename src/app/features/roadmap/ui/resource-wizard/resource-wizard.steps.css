@@ -21,6 +21,11 @@
   background: var(--color-surface);
 }
 
+/* Children keep their natural height so .question-col scrolls instead of crushing .picker/.picklist. */
+.question-col > * {
+  flex-shrink: 0;
+}
+
 .question-col .eyebrow {
   color: var(--text-muted);
   font-size: var(--fs-micro);
@@ -185,23 +190,12 @@
 .search {
   width: 100%;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-}
-
-.search:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
-  outline-offset: var(--focus-ring-offset, 2px);
 }
 
 .picklist {
   display: flex;
   flex-direction: column;
-  max-height: 280px;
+  max-height: 17.5rem;
   overflow: auto;
 }
 
@@ -310,17 +304,10 @@
   white-space: nowrap;
 }
 
-/* Desktop: the question card and the picker grow to the height of the screen, so no empty band shows below. */
+/* Desktop: the question options share the row layout without collapsing the prerequisite picker. */
 @media (width > 900px) {
   .picker {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .picklist {
-    flex: 1;
-    max-height: none;
-    min-height: 0;
+    flex: 0 0 auto;
   }
 
   /* Steps 2 and 3: the options share the height the card has, one per row, and the dates or the picker

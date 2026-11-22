@@ -1049,7 +1049,7 @@ export class TheoryItemFormComponent {
 
   /**
    * Goes to a step. Going back is always allowed; leaving the first step needs the statement, and
-   * the criteria step starts with one criterion to fill in.
+   * the criteria and penalties steps start with one row to fill in.
    * @param index the step, 0-based
    */
   goToStep(index: number): void {
@@ -1062,6 +1062,9 @@ export class TheoryItemFormComponent {
     }
     if (target === 2 && this.openCriteria().length === 0) {
       this.openCriteria.set([this.startingCriterion()]);
+    }
+    if (target === 3 && this.openPenalties().length === 0) {
+      this.openPenalties.set([this.startingPenalty()]);
     }
     if (target === this.stepIndex()) {
       return;
@@ -1079,6 +1082,15 @@ export class TheoryItemFormComponent {
   private startingCriterion(): OpenAnswerGradingCriterion {
     const description = [...this.openRubric().trim()].slice(0, MAX_CRITERION_DESCRIPTION).join('');
     return { key: '', name: '', description, weight: 100 };
+  }
+
+  /**
+   * The one penalty the penalties step starts with: blank, its discount included, so the professor
+   * picks it. Left blank it is dropped (see {@link effectivePenalties}) and the question has none.
+   * @returns the penalty to fill in
+   */
+  private startingPenalty(): OpenAnswerPenalty {
+    return { key: '', name: '', description: '', weight: Number.NaN };
   }
 
   private focusAfterRender(selector: string): void {

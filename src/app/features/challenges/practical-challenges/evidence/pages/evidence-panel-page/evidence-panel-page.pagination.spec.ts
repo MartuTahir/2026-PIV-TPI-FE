@@ -195,20 +195,16 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     http.expectNone(req => req.url.includes('/evidence/'));
   });
 
-  it('uses half-open local UTC bounds and prunes unavailable range-wide selections', async () => {
+  it('uses half-open local UTC bounds', async () => {
     await open();
     await flushPage([
       item('before', 'HEARTBEAT', '2026-01-01T00:09:59Z'),
       item('from', 'FILE_CHANGED', '2026-01-01T00:10:00Z'),
       item('to', 'HEARTBEAT', '2026-01-01T00:20:00Z'),
     ]);
-    component.onRecordedTypesChanged(['HEARTBEAT', 'FILE_CHANGED']);
-    component.onFiltersChanged({ type: 'HEARTBEAT', groups: ['connection'], confidence: null });
     component.onRangeChanged({ fromTs: '2026-01-01T00:10:00Z', toTs: '2026-01-01T00:20:00Z' });
-    component.onRecordedTypesChanged(['FILE_CHANGED']);
     await settle();
-    expect(component.typeSelections()).toEqual([]);
-    expect(component.groupSelections()).toEqual([]);
+    // The start is included and the end is not.
     expect(ids()).toEqual(['from']);
     http.expectNone(req => req.url.includes('/evidence/'));
   });

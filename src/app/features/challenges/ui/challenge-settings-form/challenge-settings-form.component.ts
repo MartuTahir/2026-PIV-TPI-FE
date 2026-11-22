@@ -20,7 +20,9 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
+import type { ChallengeType } from '../../types/challenge-response';
 import {
+  CHALLENGE_CORRECTION_RELEASE_OPTIONS,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
@@ -93,6 +95,8 @@ export class ChallengeSettingsFormComponent {
   /** Whether the loaded version still hides results until the due date; the next save changes that. */
   readonly resultsVisibilityRetired = computed(() => hidesResultsUntilClose(this.settings()));
   readonly disabled = input(false);
+  /** Type of the challenge: only a theoretical one chooses when its correction shows. */
+  readonly type = input<ChallengeType | null>(null);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   /**
@@ -148,6 +152,11 @@ export class ChallengeSettingsFormComponent {
       scoreRounding: this.toOptions(
         ['HALF_UP', 'DOWN', 'NONE'],
         'challengeSettings.options.scoreRounding',
+        t,
+      ),
+      correctionRelease: this.toOptions(
+        CHALLENGE_CORRECTION_RELEASE_OPTIONS,
+        'challengeCreate.rules.correctionRelease',
         t,
       ),
     };
@@ -278,6 +287,11 @@ export class ChallengeSettingsFormComponent {
 
   setScoreRounding(value: ChallengeScoreRounding): void {
     this.settings.update(current => ({ ...current, scoreRounding: value }));
+  }
+
+  setCorrectionRelease(value: string): void {
+    const release = CHALLENGE_CORRECTION_RELEASE_OPTIONS.find(option => option === value);
+    if (release) this.settings.update(current => ({ ...current, correctionRelease: release }));
   }
 
   private toOptions(

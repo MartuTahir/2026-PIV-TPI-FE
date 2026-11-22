@@ -41,9 +41,6 @@
       <app-organization-attention-list
         [groups]="attention().groups"
         [canEditBrand]="canEditBrand()"
-        [canSuspend]="canSuspend()"
-        [busyId]="mutatingId()"
-        (reactivate)="reactivateFromList($event)"
       />
     }
     <div class="toolbar" role="search">

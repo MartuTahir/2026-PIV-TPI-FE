@@ -12,7 +12,10 @@ import {
   HelpGuide,
   availableHelpGuides,
   guideAreas,
+  guideIcon,
+  guideScheme,
   guideSteps,
+  guideTone,
   normalizeHelpSearch,
 } from './help-guides';
 
@@ -159,6 +162,46 @@ describe('help guide availability', () => {
     expect(guideAreas(byId('invite-user'))).toEqual([]);
     expect(guideSteps(byId('alerts'))).toEqual([0, 1, 2, 3]);
     expect(guideAreas(byId('backoffice-home'))).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('gives every guide a tone and an icon, from its category unless it sets its own', () => {
+    for (const guide of HELP_GUIDES) {
+      expect(['info', 'success', 'warning', 'danger'], guide.id).toContain(guideTone(guide));
+      expect(guideIcon(guide), guide.id).toBeTruthy();
+    }
+    const byId = (id: string): HelpGuide => HELP_GUIDES.find(guide => guide.id === id)!;
+    // No own tone or icon: the category decides.
+    expect(guideTone(byId('review-grades'))).toBe(guideTone(byId('explore-course')));
+    expect(guideIcon(byId('review-grades'))).toBe(guideIcon(byId('explore-course')));
+    // An own tone wins over the category.
+    expect(guideTone(byId('community-report-content'))).toBe('danger');
+  });
+
+  it('gives each community guide its own tone, icon and scheme', () => {
+    const community = HELP_GUIDES.filter(guide => guide.category === 'community');
+    expect(
+      community.map(guide => [guide.id, guideTone(guide), guideIcon(guide), guide.scheme]),
+    ).toEqual([
+      ['community-search-feed', 'info', 'search', 'community-search-feed.svg'],
+      ['community-ask-question', 'success', 'chat', 'community-ask-question.svg'],
+      ['community-interact-thread', 'warning', 'users', 'community-interact-thread.svg'],
+      ['community-report-content', 'danger', 'alert', 'community-report-content.svg'],
+    ]);
+    // Only the community guides have art of their own.
+    expect(HELP_GUIDES.filter(guide => guide.scheme).length).toBe(community.length);
+  });
+
+  it('gives every guide a scheme: its own, or the one of its category', () => {
+    const byId = (id: string): HelpGuide => HELP_GUIDES.find(guide => guide.id === id)!;
+    for (const guide of HELP_GUIDES) {
+      expect(guideScheme(guide), guide.id).toMatch(/\.svg$/);
+    }
+    expect(guideScheme(byId('community-ask-question'))).toBe('community-ask-question.svg');
+    expect(guideScheme(byId('create-challenge'))).toBe('category-challenges.svg');
+    // The guides of one category share its art.
+    expect(guideScheme(byId('alerts'))).toBe('category-monitoring.svg');
+    expect(guideScheme(byId('data-monitor'))).toBe(guideScheme(byId('alerts')));
+    expect(guideScheme(byId('ai-credits'))).toBe(guideScheme(byId('ai-systems')));
   });
 
   it('normalizes accents, capitalization and surrounding whitespace', () => {

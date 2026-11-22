@@ -15,6 +15,7 @@ import { ListFilterBarComponent } from './list-filter-bar.component';
       [hasMore]="hasMore()"
       [moreCount]="moreCount()"
       [embedded]="embedded()"
+      [hideCount]="hideCount()"
       (cleared)="clears = clears + 1"
     >
       <input search class="q" aria-label="Buscar" />
@@ -30,6 +31,7 @@ class Host {
   readonly hasMore = signal(false);
   readonly moreCount = signal(0);
   readonly embedded = signal(false);
+  readonly hideCount = signal(false);
   clears = 0;
 }
 
@@ -93,6 +95,20 @@ describe('ListFilterBarComponent', () => {
     host.total.set(1);
     fixture.detectChanges();
     expect(status()?.textContent).toContain('1 resultado');
+  });
+
+  it('can keep the count for screen readers only', () => {
+    const { fixture, host, root } = setup();
+    const status = (): Element | null => root.querySelector('.results-count');
+    host.total.set(12);
+    fixture.detectChanges();
+    expect(status()?.classList.contains('tpi-sr-only')).toBe(false);
+
+    host.hideCount.set(true);
+    fixture.detectChanges();
+    expect(status()?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(status()?.getAttribute('role')).toBe('status');
+    expect(status()?.textContent).toContain('12 resultados');
   });
 
   it('folds the secondary filters in a disclosure only when asked', () => {

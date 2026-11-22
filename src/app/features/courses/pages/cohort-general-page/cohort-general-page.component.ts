@@ -176,58 +176,82 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <!-- The roadmap selector lives in this header: a roadmap with no units yet must not hide it,
            or the student has no way back to the other roadmaps. -->
       @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
-        <app-course-tab-header
-          [heading]="'courses.general.contentTitle' | t"
-          [description]="isStudent() ? '' : contentSummary()"
-        >
-          <span titleExtra class="title-extra">
+        @if (isStudent()) {
+          <div class="student-content-toolbar">
             @if (hasMultipleRoadmaps()) {
               <generic-select
                 class="roadmap-select"
-                [label]="isStudent() ? ('courseEditor.roadmapSelect.label' | t) : ''"
+                [label]="'courseEditor.roadmapSelect.label' | t"
                 [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
                 [options]="roadmapOptions()"
                 [value]="selectedRoadmapId()"
                 (valueChange)="onRoadmapChange($event)"
               />
             }
-            @if (!isStudent()) {
-              <app-help-hint [topic]="help.sectionVisibility" />
-            }
-          </span>
-          <div actions class="content-toolbar-actions">
-            @if (canWrite()) {
-              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.newSection' | t }}
+            <div class="content-toolbar-actions">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
               </generic-button>
-              <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
-                {{ 'courses.general.roadmap' | t }}
-              </generic-button>
-            }
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="sections().length === 0"
-              (click)="toggleAllSectionsExpanded()"
-            >
-              <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-              {{
-                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-              }}
-            </generic-button>
-          </div>
-          @if (canWrite() && commissionOptions().length > 1) {
-            <div class="content-toolbar-filters">
-              <generic-select
-                class="commission-select"
-                [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                [options]="commissionOptions()"
-                [value]="selectedGroupId() ?? ''"
-                (valueChange)="onGroupChange($event)"
-              />
             </div>
-          }
-        </app-course-tab-header>
+          </div>
+        } @else {
+          <app-course-tab-header
+            [heading]="'courses.general.contentTitle' | t"
+            [description]="contentSummary()"
+          >
+            <span titleExtra class="title-extra">
+              @if (hasMultipleRoadmaps()) {
+                <generic-select
+                  class="roadmap-select"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="selectedRoadmapId()"
+                  (valueChange)="onRoadmapChange($event)"
+                />
+              }
+              <app-help-hint [topic]="help.sectionVisibility" />
+            </span>
+            <div actions class="content-toolbar-actions">
+              @if (canWrite()) {
+                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                  {{ 'courses.general.newSection' | t }}
+                </generic-button>
+                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                  {{ 'courses.general.roadmap' | t }}
+                </generic-button>
+              }
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
+              </generic-button>
+            </div>
+            @if (canWrite() && commissionOptions().length > 1) {
+              <div class="content-toolbar-filters">
+                <generic-select
+                  class="commission-select"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              </div>
+            }
+          </app-course-tab-header>
+        }
       }
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
         <!-- An import of this course that stopped halfway: any teacher who can edit it may resume it. -->
@@ -429,7 +453,19 @@ const STUDENT_REVALIDATION_MS = 45_000;
     }
 
     .student-view {
-      gap: var(--space-4);
+      gap: var(--space-3);
+    }
+
+    .student-view .section-list {
+      gap: var(--space-3);
+    }
+
+    .student-content-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
     }
 
     .general-page-container {
