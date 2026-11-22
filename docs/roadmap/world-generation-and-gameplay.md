@@ -138,10 +138,28 @@ viewport restriction, so application UI checks use 1024px or wider.
 
 ### Captured frontend evidence
 
+Pre-publication verification against integrated `develop` at `6310840bb5a3`:
+
+- 1,279 tests passed in 31 files after the final merge, covering affected upstream screens,
+  routing, dictionaries, world generation and minimap/page lifecycle.
+- 222 admin regression tests and 17 real-asset tests passed separately.
+- All 20 browser scenarios passed: each of the ten biomes with 10 and 100 fixture nodes.
+- The application HUD passed at 1440px and 1024px with 100 nodes: disclosure, M/Escape,
+  focus restoration, cached drawing, no closed updates and reduced motion. Average minimap paint
+  was approximately 0.71ms on this machine; this is a local sample, not a performance guarantee.
+- `npm run verify` passed; the readiness scan reported zero errors and zero warnings.
+
+The broader local sweep completed 720 spec files. Its seven stale assertions/translation-contract
+failures were corrected and their files reran successfully in the checks above. The full suite
+remains a CI requirement: compiling the complete catalogue exceeded this 16GB development
+machine's available memory. These counts describe separate runs, not a deduplicated total.
+
 The following capture uses 100 fixture nodes and the real engine/assets, not concept art.
 Run the browser command above to reproduce it and the other biome captures.
 
-![Japan with 100 nodes, connected hex terrain, entrance paths and continuous coastal water](./evidence/organic-japan-100.png)
+![Japan with 100 nodes, connected hex terrain, entrance paths and continuous coastal water](./screenshots/organic-japan-100.png)
+
+![Actual application minimap with 100 fixture nodes and matching point-of-interest legend](./screenshots/minimap-100.png)
 
 ## Application review
 
