@@ -165,7 +165,35 @@ const OFFER_SEED = [
     { livesGranted: 2, effectSummary: 'Restaura +2 vidas para desafíos' },
     { sold: 3, stock: 10, endsInHours: 30 },
   ],
+  // Robot skins: sold by the platform, no stock, no effect parameters.
+  [
+    'Robot rojo',
+    'ROBOT_SKIN',
+    'tpl-skin-robot-red',
+    150,
+    { effectSummary: 'Skin roja para el robot del IDE' },
+    { sold: 12, stock: null, robotSkinId: 'ROBOT_SKIN_RED' },
+  ],
+  [
+    'Robot plateado',
+    'ROBOT_SKIN',
+    'tpl-skin-robot-silver',
+    400,
+    { effectSummary: 'Skin plateada para el robot del IDE' },
+    { sold: 5, stock: null, robotSkinId: 'ROBOT_SKIN_SILVER' },
+  ],
+  [
+    'Robot dorado',
+    'ROBOT_SKIN',
+    'tpl-skin-robot-gold',
+    900,
+    { effectSummary: 'Skin dorada para el robot del IDE' },
+    { sold: 2, stock: null, robotSkinId: 'ROBOT_SKIN_GOLD' },
+  ],
 ];
+
+// Skins the demo student already owns (GET /api/market/students/me/robot-skins).
+const OWNED_ROBOT_SKINS = ['ROBOT_SKIN_RED'];
 
 const TEMPLATES = [
   {
@@ -236,6 +264,7 @@ function buildMarket(course, courseIndex) {
       courseId: course.id,
       templateId,
       itemType,
+      robotSkinId: extra.robotSkinId ?? null,
       name: offerName,
       description: `${offerName} para los alumnos de ${course.name}.`,
       coinPrice,
@@ -826,6 +855,9 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
         }),
     );
   });
+  app.get('/api/market/students/me/robot-skins', (req, res) =>
+    res.json({ owned: OWNED_ROBOT_SKINS }),
+  );
   app.get(
     `${M}/catalog`,
     route((req, res, market) => res.json(market.offers.filter(o => offerStatus(o) === 'ACTIVE'))),

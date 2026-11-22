@@ -3,14 +3,12 @@ import { CourseGradeRule, GradebookColumn, GradebookRow } from './cohort-grades.
 /**
  * Grades summary of a course cohort (course dashboard, "Resumen" tab).
  *
- * This is the camelCase shape of Motor's `GET /courses/{courseId}/grades/summary` (contract E1,
- * tpi-backoffice#287). Motor has not built it yet, so today the view is computed from the gradebook
- * (`/grades/matrix` + roster). When E1 exists only the source changes and the components do not,
- * but E1 serves cohorts of up to 200 students only, so the local sum stays for the larger ones.
+ * This is the camelCase shape of Motor's `GET /courses/{courseId}/grades/summary`: Motor adds up
+ * the whole cohort, so the browser never holds more than the numbers it draws.
  */
 
-/** Where the numbers come from; the UI labels late submissions with it, as the two rules may differ. */
-export type GradesSummarySource = 'local' | 'engine';
+/** Where the numbers come from. Motor is the only source; the field stays so a view says so. */
+export type GradesSummarySource = 'engine';
 
 /** `NO_DATA` means no student or no challenge to grade, not an error. */
 export type GradesSummaryStatus = 'AVAILABLE' | 'NO_DATA';
@@ -45,23 +43,29 @@ export interface GradesSummaryChallenge {
   /** Passed over passed + failed students; `null` when nobody has a verdict yet. */
   approvalRatePct: number | null;
   averageAttempts: number | null;
-  /** Only E1 knows it. */
   avgResolutionSeconds: number | null;
-  /** `null` when the source does not report it. */
   lateSubmissions: number | null;
   /** Students waiting for a correction in this challenge. */
   pendingCorrection: number;
-  /** Only E1 knows it. */
+  /** Students with a delivery: passed, failed or waiting for a correction. */
+  submitted: number;
+  /** Students whose counted result passed. */
+  passed: number;
+  /** Students whose counted result failed. */
+  failed: number;
   annulledAttempts: number | null;
 }
 
 /**
- * Student-by-challenge grades for the heatmap. E1 does not answer them (they are per student), so
- * they always come from the gradebook, whatever source the numbers of the summary use.
+ * Student-by-challenge grades for the heatmap. The summary does not answer them (they are per
+ * student), so they come from the gradebook.
  */
 export interface GradesSummaryGradebook {
   columns: GradebookColumn[];
+  /** The first page of the roster only: the heatmap draws a handful of students. */
   rows: GradebookRow[];
+  /** Students of the whole roster, so the heatmap can say it shows only some. */
+  total: number;
 }
 
 export interface CourseGradesSummaryView {
@@ -74,4 +78,32 @@ export interface CourseGradesSummaryView {
   students: GradesSummaryStudents;
   finalScore: GradesSummaryFinalScore;
   challenges: GradesSummaryChallenge[];
+}
+
+/** One challenge of Motor's summary, as it arrives once the interceptor turns keys to camelCase. */
+export interface EngineGradesSummaryChallengeDto {
+  challengeId: string;
+  title: string | null;
+  mandatory: boolean | null;
+  approvalRatePct: number | null;
+  averageAttempts: number | null;
+  avgResolutionSeconds: number | null;
+  lateSubmissions: number;
+  pendingCorrection: number;
+  annulledAttempts: number;
+  passed: number;
+  failed: number;
+  submitted: number;
+}
+
+/** Motor's `GET /courses/{courseId}/grades/summary`, in camelCase. */
+export interface EngineGradesSummaryDto {
+  courseId: string;
+  generatedAt: string | null;
+  status: GradesSummaryStatus;
+  rule: CourseGradeRule | null;
+  approvalThreshold: number | null;
+  students: GradesSummaryStudents;
+  finalScore: GradesSummaryFinalScore;
+  challenges: EngineGradesSummaryChallengeDto[];
 }

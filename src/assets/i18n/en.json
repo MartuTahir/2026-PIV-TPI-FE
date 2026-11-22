@@ -5063,7 +5063,7 @@
     "appealsTooltip": "Student appeals pending review for this questionnaire",
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
-    "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
+    "summaryNote": "The summary and table show one student per row based on their latest attempt; expand a row to see their full history. The score is the raw value reported by the grader, with no fixed scale.",
     "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -5095,7 +5095,8 @@
       "score": "Score",
       "action": "Action",
       "signals": "Signals to review",
-      "similarity": "Similarity"
+      "similarity": "Similarity",
+      "attempts": "Attempts"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -5127,6 +5128,35 @@
       "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
       "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
       "failed": "The signals of this challenge could not be read. The submissions can still be opened."
+    },
+    "attemptsCountOne": "1 attempt",
+    "attemptsCount": "{{ count }} attempts",
+    "annulAttemptFor": "Cancel attempt {{ number }} of {{ name }}",
+    "filters": {
+      "bar": "Submission tracking filters",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by name or student number…",
+      "clearSearch": "Clear search",
+      "refine": "Your search matches more than 100 students. Enter a more specific term."
+    },
+    "sort": {
+      "label": "Sort by",
+      "name": "Name (A–Z)",
+      "recent": "Most recent start",
+      "status": "Status",
+      "scoreDesc": "Highest score",
+      "scoreAsc": "Lowest score"
+    },
+    "pagination": {
+      "noun": "students"
+    },
+    "history": {
+      "title": "Attempt history",
+      "column": "History",
+      "expand": "View attempt history",
+      "collapse": "Hide attempt history",
+      "empty": "No attempts recorded for this student.",
+      "error": "We could not load this student’s attempt history."
     }
   },
   "challengeHistory": {
@@ -8764,7 +8794,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "priceOne": "{{ amount }} coin",
       "priceMany": "{{ amount }} coins",
@@ -8898,7 +8929,9 @@
       "minus": "minus",
       "youHaveLeft": "Remaining",
       "showMore": "Show more",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "alreadyOwned": "You already own it",
+      "robotSkinEquipNote": "Equip it from the IDE robot"
     },
     "offerForm": {
       "changeType": "Change type",
@@ -9177,7 +9210,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
         "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
         "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
-        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged.",
+        "ALREADY_OWNED": "You already own this skin. Equip it from the IDE robot."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -9210,7 +9244,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Coins",
         "LIFE": "Lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
@@ -9269,7 +9304,8 @@
         "BOOST_XP": "XP boosters",
         "BOOST_COINS": "Coin boosters",
         "LIFE": "Extra lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "status": {
         "ALL": "All",
@@ -9366,7 +9402,8 @@
         "confirm": "Pause offer",
         "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
         "title": "Pause \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Fixed skin: price and status are set by the platform"
     },
     "misc": {
       "list": {
@@ -10511,7 +10548,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Coins",
           "LIFE": "Lives",
-          "AI_CREDITS": "AI credits"
+          "AI_CREDITS": "AI credits",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Newest",
@@ -10551,7 +10589,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "auctions": {
         "title": "Auctions",
@@ -21691,6 +21730,10 @@
       "errorTitle": "We could not load this section",
       "errorHint": "Try again in a few seconds.",
       "retry": "Retry",
+      "forbidden": {
+        "title": "You don't have access to this section",
+        "description": "It is available to the course teaching team."
+      },
       "roadmap": {
         "title": "Roadmap progress",
         "xp": "Total XP",
@@ -27042,7 +27085,14 @@
         "none": "No pending corrections left",
         "previous": "Previous pending attempt",
         "next": "Next pending attempt",
-        "leave": "Leave the pending list"
+        "leave": "Leave the pending list",
+        "refine": "The search matches too many students. Type more of the name to narrow it down.",
+        "noMatch": "No pending attempt matches the search",
+        "sort": {
+          "label": "Order of the pending attempts",
+          "oldest": "Oldest submissions first",
+          "newest": "Newest submissions first"
+        }
       },
       "columns": {
         "challenge": "Challenge",
@@ -27063,6 +27113,9 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "filters": {
+        "bar": "Submission filters"
       },
       "appealed": {
         "show": "View challenges with appeals ({{ count }})",
@@ -39364,8 +39417,6 @@
           "median": "Median",
           "noScore": "No scores",
           "distributionCaption": "Distribution of the final score of the students that already have one",
-          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
-          "sourceLocal": "Computed in the browser from the grades of Engine.",
           "updatedAt": "Data as of {{ date }}.",
           "noData": {
             "title": "No grades yet",
@@ -44855,7 +44906,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
+      "visibleHint": "The challenge is published when created. This option only controls its visibility in this course. To start it, the student must also meet its dates and prerequisites.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -44893,12 +44944,12 @@
     "reviewStep": {
       "title": "Review and create the challenge",
       "hint": "See how it looks. «Change» takes you back to its step.",
-      "publishTitle": "Published on save",
-      "publishBody": "Students see it as soon as you create it.",
-      "toDraft": "Keep as draft",
-      "draftTitle": "Stays as a draft",
-      "draftBody": "Students will not see it until you publish it.",
-      "toPublish": "Publish on save",
+      "publishTitle": "Visible to students",
+      "publishBody": "The challenge is published when created. Students can access it from this course once they meet its dates and prerequisites.",
+      "toDraft": "Hide in this course",
+      "draftTitle": "Hidden from students",
+      "draftBody": "The challenge is published when created, but stays hidden in this course. To show it later, enable its visibility in the course.",
+      "toPublish": "Show in this course",
       "errorTitle": "We could not create the challenge",
       "baselineWaitTitle": "Validating the challenge",
       "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
@@ -44918,8 +44969,7 @@
       "noClose": "No closing date",
       "prerequisites": "Prerequisites",
       "questions": "Questions",
-      "create": "Create challenge",
-      "saveDraft": "Save draft"
+      "create": "Create challenge"
     },
     "review": {
       "name": "Name",
@@ -45049,6 +45099,7 @@
       "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
+      "hideFailed": "The challenge was published, but its node could not be hidden. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
@@ -45078,7 +45129,7 @@
         "title": "How the practical challenge is built",
         "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
         "technologyMissing": "Choose at least one technology.",
-        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
       "publishRequiredTitle": "Content required",
@@ -45106,7 +45157,7 @@
         "runsPending": "Confirmed once the technologies are verified",
         "noTechnologies": "You have not chosen any technologies yet.",
         "starts": "Stays",
-        "startsDraft": "As a draft, with its node hidden",
+        "startsDraft": "As a draft until creation is finished",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
           "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
@@ -45232,7 +45283,7 @@
       "prerequisiteSome": "With prerequisites",
       "mandatory": "Mandatory",
       "mandatoryHint": "It counts to complete the unit and in the ranking.",
-      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "visibleHint": "Controls visibility in this course. The challenge is published when created; the student must also meet its dates and prerequisites.",
       "prerequisitesTitle": "Prerequisites",
       "summaryOne": "Has to complete 1 element first: {{ names }}",
       "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
