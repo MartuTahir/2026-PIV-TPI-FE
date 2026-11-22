@@ -372,6 +372,14 @@ public sealed class DiscountServiceTests
               {{ 'vpcr.authoring.loadExample' | t }}
             </generic-button>
             <generic-button
+              variant="secondary"
+              size="sm"
+              (click)="preview()"
+              [disabled]="!canWrite() || previewing() || saving() || markingReady()"
+            >
+              {{ 'vpcr.authoring.preview' | t }}
+            </generic-button>
+            <generic-button
               variant="primary"
               size="sm"
               (click)="saveDraft()"

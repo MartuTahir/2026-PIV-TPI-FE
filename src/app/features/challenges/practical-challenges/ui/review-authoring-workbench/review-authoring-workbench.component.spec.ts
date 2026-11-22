@@ -221,6 +221,23 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     expect(component.hasCurrentPreview()).toBe(false);
   });
 
+  it('generates the preview from the button of the header', () => {
+    call<void>('loadExample');
+    fixture.detectChanges();
+
+    const button = (
+      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
+    ).find(element => element.textContent?.includes('Vista previa del diff'));
+    expect(button).toBeDefined();
+
+    button?.click();
+    fixture.detectChanges();
+
+    expect(service.preview).toHaveBeenCalledWith('challenge-1', expect.anything());
+    expect(component.hasCurrentPreview()).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-vpcr-diff-viewer')).not.toBeNull();
+  });
+
   it('blocks READY without a current preview and a valid finding', () => {
     call<void>('loadExample');
     call<void>('markReady');
