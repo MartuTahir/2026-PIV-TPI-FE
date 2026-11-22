@@ -2432,6 +2432,15 @@ describe('AttemptPageComponent', () => {
       expect(page.attemptItems()).toEqual({ consumed: [], pending: true, awaitingReview: true });
     });
 
+    it('says no item was spent when the correction ran out, not that they could not be read', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'CORRECTION_EXPIRED', submitted: true, correction: 'DEFERRED' }),
+      );
+      const page = render();
+
+      expect(page.attemptItems()).toEqual({ consumed: [], pending: false });
+    });
+
     it('recaps the kept shield and a boost that had nothing to multiply', () => {
       settleMock().mockReturnValue(of(nothing));
       service.result.mockReturnValue(
@@ -4468,6 +4477,26 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail app-attempt-item-recap')).toBeNull();
         expect(host().querySelector('.attempt-detail app-attempt-summary')).not.toBeNull();
+      });
+
+      it('opens the detail at once of an arcade attempt reopened after its correction ran out', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.result.mockReturnValue(
+          of({
+            ...open,
+            status: 'CORRECTION_EXPIRED' as const,
+            submitted: true,
+            correction: 'DEFERRED' as const,
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        expect(page.arcade()).toBe(true);
+        expect(page.arcadeDetail()).not.toBeNull();
       });
 
       it('keeps an attempt with no answers under its own sign until "Ver resumen"', async () => {

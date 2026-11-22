@@ -1809,6 +1809,10 @@ export class AttemptPageComponent {
     if (this.result()?.status === 'UNDER_REVIEW') {
       return { consumed: [], pending: true, awaitingReview: true };
     }
+    // The correction ran out with no grade: the reservation is released, nothing was spent.
+    if (this.result()?.status === 'CORRECTION_EXPIRED') {
+      return { consumed: [], pending: false };
+    }
     const step = this.reward();
     if (
       step &&
@@ -2462,14 +2466,20 @@ export class AttemptPageComponent {
    * The result to show under the arcade walkway once submitted: the same as the classic view, the
    * recap of the items first and then the summary. While the student plays, only after "Ver
    * resumen" on the final sign, whose "Mostrar corrección" opens the answers over the scene; behind
-   * the view picker, at once when there is no grade to wait for. Null otherwise.
+   * the view picker, at once when there is no grade to wait for. An attempt opened again with no
+   * grade and no review (its correction ran out, it closed with no answers) has no final sign to
+   * lead there, so its detail shows at once. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
     }
-    if (this.arcade()) return this.showDetail() ? result : null;
+    if (this.arcade()) {
+      const signless =
+        !this.finishedHere() && result.status !== 'GRADED' && result.status !== 'UNDER_REVIEW';
+      return this.showDetail() || signless ? result : null;
+    }
     return this.showDetail() || result.status !== 'GRADED' ? result : null;
   });
 
