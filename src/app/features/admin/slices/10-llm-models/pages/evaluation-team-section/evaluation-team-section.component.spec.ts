@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -11,6 +12,7 @@ import { ProviderCard } from '../../../09-llm-providers/data-access/llm-provider
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { EvaluationTeam, EvaluationTeamMember } from '../../data-access/evaluation-team.models';
 import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
+import { choicesOf } from '../../data-access/function-models.models';
 import { EvaluationTeamSectionComponent } from './evaluation-team-section.component';
 
 const CARDS: readonly ProviderCard[] = [
@@ -99,11 +101,13 @@ describe('EvaluationTeamSectionComponent', () => {
   let api: { resource: ReturnType<typeof vi.fn>; assign: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let teamResource: ReturnType<typeof fakeHttpResource<EvaluationTeam | undefined>>;
+  let registerModel: ReturnType<typeof vi.fn>;
 
-  function render(current: EvaluationTeam = team(), canWrite = true): HTMLElement {
+  function render(current: EvaluationTeam = team(), canWrite = true, cards = CARDS): HTMLElement {
     teamResource = fakeHttpResource<EvaluationTeam | undefined>(current);
     api = { resource: vi.fn(() => teamResource), assign: vi.fn(() => of({})) };
     toast = { success: vi.fn(), error: vi.fn() };
+    registerModel = vi.fn(() => of({ id: 'd-new' }));
     TestBed.configureTestingModule({
       imports: [EvaluationTeamSectionComponent],
       providers: [
@@ -112,7 +116,7 @@ describe('EvaluationTeamSectionComponent', () => {
         { provide: EvaluationTeamService, useValue: api },
         {
           provide: LlmProvidersService,
-          useValue: { cardsResource: vi.fn(() => fakeHttpResource(CARDS)) },
+          useValue: { cardsResource: vi.fn(() => fakeHttpResource(cards)), registerModel },
         },
         { provide: PermissionsService, useValue: { can: (): boolean => canWrite } },
         { provide: ToastService, useValue: toast },
@@ -170,6 +174,114 @@ describe('EvaluationTeamSectionComponent', () => {
 
     const options = section.rows().find(item => item.fn === 'evaluator_b')?.modelOptions ?? [];
     expect(options.map(option => option.label)).toEqual(['deepseek-v4.1-flash', 'qwen3.8-flash']);
+  });
+
+  for (const fn of ['evaluator_b', 'evaluator_arbiter', 'calibration_copilot'] as const) {
+    it(`offers a discovered model and registers it before assigning ${fn}`, () => {
+      render();
+      fixture.componentRef.setInput(
+        'choices',
+        choicesOf(
+          CARDS,
+          {
+            c1: [{ modelId: 'new-chat', kind: 'chat' }],
+          },
+          'platform',
+        ),
+      );
+      fixture.detectChanges();
+      section.pickCredential(fn, 'c1');
+      expect(
+        section
+          .rows()
+          .find(item => item.fn === fn)
+          ?.modelOptions.map(option => option.label),
+      ).toContain('new-chat');
+      section.pickModel(fn, 'c1|new-chat');
+      section.requestSave(fn);
+      if (fn !== 'calibration_copilot') section.confirmChange();
+      expect(registerModel).toHaveBeenCalledWith({ kind: 'global' }, 'c1', 'new-chat', 'chat');
+      expect(api.assign.mock.calls[0].slice(0, 2)).toEqual([fn, 'd-new']);
+    });
+  }
+
+  it('does not assign a model when its registration fails and keeps the selection', () => {
+    render();
+    fixture.componentRef.setInput(
+      'choices',
+      choicesOf(
+        CARDS,
+        {
+          c1: [{ modelId: 'new-chat', kind: 'chat' }],
+        },
+        'platform',
+      ),
+    );
+    fixture.detectChanges();
+    registerModel.mockReturnValueOnce(throwError(() => new Error('network')));
+    section.pickCredential('calibration_copilot', 'c1');
+    section.pickModel('calibration_copilot', 'c1|new-chat');
+    section.requestSave('calibration_copilot');
+    expect(api.assign).not.toHaveBeenCalled();
+    expect(section.rows().find(item => item.fn === 'calibration_copilot')?.deploymentId).toBe(
+      'c1|new-chat',
+    );
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('explains the provider model limit when registration is rejected', () => {
+    render();
+    fixture.componentRef.setInput(
+      'choices',
+      choicesOf(
+        CARDS,
+        {
+          c1: [{ modelId: 'new-chat', kind: 'chat' }],
+        },
+        'platform',
+      ),
+    );
+    fixture.detectChanges();
+    registerModel.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { error: 'model_limit' },
+          }),
+      ),
+    );
+    section.pickCredential('calibration_copilot', 'c1');
+    section.pickModel('calibration_copilot', 'c1|new-chat');
+    section.requestSave('calibration_copilot');
+    expect(api.assign).not.toHaveBeenCalled();
+    expect(toast.error.mock.calls[0][1]).toContain('3 modelos registrados');
+  });
+
+  it('offers a new active credential with discovered models even when none is registered', () => {
+    const fresh = { ...CARDS[0], models: [] };
+    render(team(), true, [fresh]);
+    fixture.componentRef.setInput(
+      'choices',
+      choicesOf(
+        [fresh],
+        {
+          c1: [{ modelId: 'new-chat', kind: 'chat' }],
+        },
+        'platform',
+      ),
+    );
+    fixture.detectChanges();
+    expect(
+      section
+        .rows()
+        .find(item => item.fn === 'evaluator_b')
+        ?.credentialOptions.some(option => option.value === 'c1'),
+    ).toBe(true);
+    section.pickCredential('evaluator_b', 'c1');
+    expect(section.rows().find(item => item.fn === 'evaluator_b')?.deploymentId).toBe(
+      'c1|new-chat',
+    );
   });
 
   it('chooses the only model of a credential right away', () => {
