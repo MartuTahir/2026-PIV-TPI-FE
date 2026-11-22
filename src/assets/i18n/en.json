@@ -5244,7 +5244,8 @@
       "LLM_ALLOWED": "LLM variant",
       "LLM_COMPLEXITY": "LLM complexity",
       "VISIBLE_BEFORE_OPEN": "visible before opening",
-      "RESULTS_VISIBILITY": "result visibility"
+      "RESULTS_VISIBILITY": "result visibility",
+      "CORRECTION_RELEASE": "when they see the correct answers"
     }
   },
   "challengeHelp": {
@@ -5286,7 +5287,8 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nTutor type: the one the challenge uses and its nodes inherit. While no student has started an attempt on a node, you can change that node's type, turn its AI off or go back to inheriting the challenge's.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
-    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
+    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save.",
+    "correctionRelease": "Decides when the student sees, on each quiz question, the correct answer and whether they got it right.\nOnly on the attempts they pass: a failed attempt never shows it, even if they pass another one later.\nOn all, when the node closes: once the node's close date on the roadmap has passed, they see it on all their attempts, passed or not. If the node has no close date, they never see it.\nNever: they only see the grade.\nWhile it is hidden, the student can review the options they picked, without knowing which were correct."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -8034,13 +8036,6 @@
           "draw": "Draw",
           "allHint": "Each student gets every question.",
           "drawHint": "Each student gets a different selection, in random order."
-        },
-        "correction": {
-          "label": "Correction",
-          "end": "When finished",
-          "never": "Do not show",
-          "endHint": "Otherwise, the student only sees their grade.",
-          "neverHint": "The student only sees their grade."
         }
       }
     },
@@ -8445,10 +8440,6 @@
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",
-      "showCorrection": "Show correction when finished",
-      "showCorrectionReview": "Correction when finished",
-      "showCorrectionOn": "Yes, when finished",
-      "showCorrectionOff": "No, only the score",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",
@@ -12278,7 +12269,11 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
-        "correctionHidden": "Your professor did not enable the correction of this challenge.",
+        "correctionHidden": "This challenge only shows the grade.",
+        "correctionWithheld": "These are your answers. The correction only shows on passed attempts.",
+        "correctionWithheldUntilClose": "These are your answers. The correction shows when the challenge closes.",
+        "correctionNotShown": "These are your answers. The correction is not available yet.",
+        "correctionUnavailable": "We cannot show your answers right now. Open the review again later.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
         "feedback": "Why you got this grade",
         "outcome": {
@@ -24374,7 +24369,6 @@
       "loading": "Loading attendance…",
       "nav": {
         "aria": "Attendance sections",
-        "take": "Take attendance",
         "history": "History and alerts",
         "ranking": "Ranking",
         "settings": "Settings"
@@ -24428,18 +24422,13 @@
         "conflict": "The course is archived or the change clashes with another one."
       },
       "start": {
-        "methodTitle": "Attendance methods",
         "errorTitle": "We could not open the list",
         "manual": {
           "title": "Manual entry",
-          "body": "Mark each student with the keyboard or with checkboxes.",
-          "action": "Open list",
           "opening": "Opening list…"
         },
         "qr": {
           "title": "QR code",
-          "body": "Students scan a changing code and confirm from their phone.",
-          "action": "Start class with QR",
           "opening": "Opening class…"
         },
         "existing": {
@@ -24452,8 +24441,6 @@
         },
         "qrExit": {
           "title": "Exit QR",
-          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
-          "action": "Start class with exit QR",
           "opening": "Opening class…"
         }
       },
@@ -24484,8 +24471,8 @@
         "noName": "Student without a name",
         "endOfList": "You reached the end of the list.",
         "noClassTitle": "There is no open class",
-        "noClassBody": "Open a list from “Take attendance” to start marking.",
-        "backToStart": "Go to Take attendance",
+        "noClassBody": "Open a list from “Today's class”, above the history, to start marking.",
+        "backToStart": "Go to Attendance",
         "loadError": "We could not load the class.",
         "modeLabel": "Entry mode",
         "modeKeys": "Keyboard",
@@ -24546,7 +24533,7 @@
         "matrix": {
           "title": "Attendance by class",
           "emptyTitle": "There are no classes to show yet.",
-          "emptyBody": "Open a list from “Take attendance” to start the history.",
+          "emptyBody": "Open a list from “Today's class”, right above, to start the history.",
           "saved": "Change saved.",
           "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
           "hint": "Click a cell to choose Present or Absent and its tags; each change is saved at once. With the cell chosen you can also use the status letters and the arrows to move around. Click the note icon to read it.",
@@ -24681,8 +24668,6 @@
       "qr": {
         "codeAlt": "QR code to register attendance",
         "countdown": "Time until the code changes",
-        "presentCaption": "present",
-        "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "liveSyncErrorTitle": "Live attendance could not be updated.",
@@ -24696,7 +24681,6 @@
           "confirm": "Close class and leave"
         },
         "tabPanel": "Professor panel",
-        "tabProjector": "Projector view",
         "live": "Live",
         "closed": "Closed",
         "projectorClosedTitle": "The class is closed.",
@@ -24771,7 +24755,31 @@
           "body": "Students will no longer be able to record their attendance.",
           "confirm": "Close class"
         },
-        "reopenedToast": "Class reopened. The code works again."
+        "reopenedToast": "Class reopened. The code works again.",
+        "titleToday": "Today's class · {{ day }}",
+        "titleOtherDay": "Class of {{ day }}",
+        "presentOfTotal": "{{ present }} of {{ total }}",
+        "changesIn": "The code changes in {{ seconds }} s so it cannot be shared with a photo.",
+        "howTo": {
+          "title": "How to register",
+          "body": "Scan the code with your phone camera and sign in to confirm."
+        },
+        "fullscreen": {
+          "open": "Project QR",
+          "exit": "Exit full screen",
+          "close": "Close attendance"
+        },
+        "static": {
+          "title": "Fixed QR",
+          "body": "The code does not change until you close the attendance. If someone shares it with a photo, you will see it in the panel alerts.",
+          "enable": "Keep QR fixed",
+          "disable": "Back to the changing QR",
+          "confirmTitle": "Keep the QR fixed?",
+          "confirmBody": "The code will stop changing until you close the attendance. It helps when phones are slow to scan, but anyone with a photo of the code could register without being in the classroom.",
+          "confirm": "Keep fixed",
+          "soonTitle": "Coming soon",
+          "soonBody": "The fixed QR is not connected yet: for now the code keeps changing so it cannot be shared with a photo."
+        }
       },
       "scan": {
         "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
@@ -24890,7 +24898,17 @@
           "NOT_IN_ROSTER": "The student is no longer enabled in this course."
         },
         "otherClass": "That pass belongs to another class."
-      }
+      },
+      "today": {
+        "title": "Today's class · {{ day }}",
+        "none": "You have not taken attendance yet. Choose how.",
+        "done": "You already took attendance today. If you need another one, choose how.",
+        "running": "A class is in progress: {{ method }}.",
+        "resume": "Back to the class",
+        "loadError": "We could not check whether there are classes today. You can retry or choose how to take attendance anyway."
+      },
+      "settingsTitle": "Attendance settings",
+      "settingsDescription": "Statuses, QR attendance and absence alerts of this course."
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -28890,6 +28908,7 @@
     "finishReviewTitle": "Quiz handed in!",
     "finishReviewOne": "1 open answer is left to grade.",
     "finishReviewMany": "{{ count }} open answers are left to grade.",
+    "finishReviewPending": "Your professor still has to grade your open answers.",
     "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
@@ -40655,7 +40674,13 @@
       "timeLimitZero": "The time cannot be 0: choose at least 1 minute.",
       "thresholdAtLeast": "Approves with {{ value }} or more.",
       "thresholdOver": "Approves with more than {{ value }}.",
-      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out."
+      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out.",
+      "correctionReleaseLabel": "When they see the correct answers",
+      "correctionRelease": {
+        "ON_PASS": "Only on the attempts they pass",
+        "AFTER_NODE_CLOSE": "On all, when the node closes",
+        "NEVER": "Never, they only see the grade"
+      }
     },
     "ui": {
       "difficultyCarousel": {
@@ -41209,12 +41234,6 @@
           "hint": "They are missing the logo or the name shown at sign-in.",
           "action": "Complete branding",
           "actionFor": "Complete branding of {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspended",
-          "hint": "Their members cannot sign in until you reactivate them.",
-          "action": "Reactivate",
-          "actionFor": "Reactivate {{ name }}"
         }
       }
     },
@@ -44538,9 +44557,7 @@
         "label": "Quiz",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Free navigation",
-        "navigationForward": "Sequential navigation",
-        "correctionShown": "Shows the correction at the end",
-        "correctionHidden": "Shows only the grade"
+        "navigationForward": "Sequential navigation"
       },
       "alreadyLinkedTitle": "This challenge is already in the roadmap",
       "alreadyLinked": "This challenge is already linked to node “{{ name }}” in this roadmap."
@@ -44980,10 +44997,12 @@
   "helpCenter": {
     "title": "Help center",
     "question": "How can we help you?",
+    "subtitle": "Step-by-step guides, organized by what you need to do.",
+    "guidesTitle": "Guides",
+    "guidesNoun": "guides",
     "searchLabel": "Search the help center",
-    "searchPlaceholder": "Search for a task, such as inviting students",
+    "searchPlaceholder": "Search for a guide, such as asking a question",
     "clearSearch": "Clear search",
-    "personalized": "These guides cover the features enabled for your account.",
     "filters": {
       "label": "Help center filters",
       "button": "Categories",
@@ -44993,6 +45012,8 @@
     "results": "Search results",
     "clearFilters": "Show all guides",
     "back": "Back to the help center",
+    "readGuide": "Read guide",
+    "readGuideNamed": "Read guide: {{ title }}",
     "goal": "What you will achieve:",
     "tip": "Keep in mind",
     "noResultsTitle": "No guides match these filters",

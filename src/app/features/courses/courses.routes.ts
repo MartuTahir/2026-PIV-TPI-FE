@@ -640,14 +640,8 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.attendance.description',
         },
         children: [
-          {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/attendance/attendance-start-page/attendance-start-page.component').then(
-                m => m.AttendanceStartPageComponent,
-              ),
-          },
+          // Taking attendance starts from the card of today's class, above the history.
+          { path: '', pathMatch: 'full', redirectTo: 'history' },
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
