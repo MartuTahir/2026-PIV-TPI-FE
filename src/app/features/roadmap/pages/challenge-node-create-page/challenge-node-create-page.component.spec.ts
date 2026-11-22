@@ -1777,8 +1777,7 @@ describe('ChallengeNodeCreatePageComponent — route context and authoring permi
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
-    // Most suites here are about the node, not about publishing: leaving the content optional keeps
-    // their flow short. The publishing suite turns the checkbox back on.
+    // Node-focused suites create a complete challenge with its course node hidden.
     page.publishVisible.set(false);
   });
 
@@ -1794,6 +1793,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   function fillTheoretical(): void {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
+    fakeComposer(null, () => page.onContentSaved());
   }
 
   /** Walks every step forward up to the review. */
@@ -3040,6 +3040,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   describe('publishing the new challenge', () => {
     it('requires the content before adding a challenge that will be published', () => {
       fillTheoretical();
+      Object.defineProperty(page, 'composer', { value: signal(undefined) });
       page.setPublishVisible(true);
       page.next();
       page.next();
@@ -3054,28 +3055,39 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.step()).toBe('content');
     });
 
-    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
+    it('requires complete content even when hidden from students', () => {
       fillTheoretical();
+      Object.defineProperty(page, 'composer', { value: signal(undefined) });
       page.setPublishVisible(false);
       page.next();
       page.next();
       page.next();
 
-      expect(page.step()).toBe('content');
-      expect(page.contentState()).toBe('empty');
-      expect(page.mustPublish()).toBe(false);
-      expect(page.contentStepValid()).toBe(true);
-
-      page.next();
-      expect(page.step()).toBe('review');
-
-      page.back();
-      page.setPublishVisible(true);
-
       expect(page.mustPublish()).toBe(true);
       expect(page.contentStepValid()).toBe(false);
       page.next();
       expect(page.step()).toBe('content');
+    });
+
+    it('publishes a hidden challenge without enabling its course node', async () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(
+        CREATED.id,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        'THEORETICAL',
+      );
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
+      expect(store.updateAvailability).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
     });
 
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
@@ -4871,14 +4883,14 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(hint?.textContent?.trim()).toBe('Falta agregar al menos una pregunta.');
   });
 
-  it('lets an empty quiz that stays a draft go on, as before', () => {
+  it('blocks an empty quiz even when hidden from students', () => {
     page.publishVisible.set(false);
     reachQuizContent();
 
     page.next();
 
-    expect(page.step()).toBe('review');
-    expect(page.quizMissingHint()).toBe('');
+    expect(page.step()).toBe('content');
+    expect(page.quizMissingHint()).not.toBe('');
   });
 
   it('says beside «Siguiente» that a quiz that does not add up has to be checked (Figma 2.8f)', () => {
@@ -4958,7 +4970,7 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(page.step()).toBe('rules');
   });
 
-  it('switches publishing from the review banner, with the save button worded to match (Figma 2.9a/b)', () => {
+  it('switches course visibility from the review banner without changing challenge creation (Figma 2.9a/b)', () => {
     reachQuizContent();
     page.step.set('review');
     fixture.detectChanges();
@@ -4966,15 +4978,15 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     const save = (): string | undefined =>
       [...host().querySelectorAll('footer.cn-actions generic-button')].at(-1)?.textContent?.trim();
 
-    expect(banner()?.getAttribute('title')).toBe('Se publica al guardar');
+    expect(banner()?.getAttribute('title')).toBe('Visible para estudiantes');
     expect(save()).toBe('Crear desafío');
 
     banner()?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
     expect(page.publishVisible()).toBe(false);
-    expect(banner()?.getAttribute('title')).toBe('Queda en borrador');
-    expect(save()).toBe('Guardar borrador');
+    expect(banner()?.getAttribute('title')).toBe('Oculto para estudiantes');
+    expect(save()).toBe('Crear desafío');
   });
 
   it('tells a failed save inside the review, once, with «Reintentar» (Figma 2.9d)', () => {

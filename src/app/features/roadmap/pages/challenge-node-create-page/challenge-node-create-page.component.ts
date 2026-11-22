@@ -1719,10 +1719,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
   /**
-   * A new challenge that will be published when it is added: the Motor refuses to publish a challenge
-   * without its content.
+   * An authored challenge is published regardless of its node's visibility in the course.
+   * The Motor requires its content before publication.
    */
-  readonly mustPublish = computed(() => this.ownsChallenge() && this.publishVisible());
+  readonly mustPublish = computed(() => this.ownsChallenge());
   /**
    * The quiz composer of a new theoretical challenge. It stays on the page from the first step on
    * (hidden outside «Contenido»), so its questions survive going back and forth.
@@ -1749,9 +1749,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () => this.contentState() === 'configured' || this.contentState() === 'generated',
   );
   /**
-   * A quiz started has to add up before going on; an empty one may stay empty unless the challenge
-   * is going to be published, which requires its content. A practical challenge has to be generated
-   * and saved in its editor first.
+   * An authored quiz must be complete before going on, including when hidden in the course.
+   * A practical challenge has to be generated and saved in its editor first.
    */
   readonly contentStepValid = computed(() => {
     if (this.source() === 'existing') return true;
@@ -2685,11 +2684,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     if (this.nodeId()) return 'entityEditor.save';
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
-    // The wizard says what saving does (Figma 2.9a/b): the banner above switches it.
+    // Visibility only changes the course node; both choices create a published challenge.
     if (this.rulesInWizard()) {
-      return this.publishVisible()
-        ? 'challengeNodeCreate.reviewStep.create'
-        : 'challengeNodeCreate.reviewStep.saveDraft';
+      return 'challengeNodeCreate.reviewStep.create';
     }
     return 'challengeNodeCreate.actions.save';
   });
@@ -4415,9 +4412,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Everything is saved: the page goes back to the course. A new challenge travels with it, as the
-   * content editors hand it back; a practical one was already generated in «Contenido». When the
-   * teacher asked for it to be visible, the challenge is published first: the course then enables
-   * its node, so neither of them is ever shown while the other is still a draft.
+   * content editors hand it back; a practical one was already generated in «Contenido». The
+   * challenge is published first, even when hidden. The course node's availability alone
+   * determines whether students can see it.
    */
   private finish(): void {
     const nodeId = this.progress().nodeId;
@@ -4837,7 +4834,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private enableNodeAndLeave(challengeId: string): void {
     const nodeId = this.progress().nodeId;
-    if (!nodeId) {
+    if (!nodeId || !this.publishVisible()) {
       this.leaveWithChallenge(challengeId);
       return;
     }
