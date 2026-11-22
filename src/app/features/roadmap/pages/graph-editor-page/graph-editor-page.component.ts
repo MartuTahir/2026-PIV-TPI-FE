@@ -1,4 +1,4 @@
-import { formatDate, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -50,17 +50,13 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { contentPreviewKindOf } from '../../../courses/data-access/content-preview';
-import { indexingOf, teacherNoticeOf } from '../../../courses/data-access/course-content-indexing';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
-import { isHtmlPage } from '../../../courses/data-access/html-page';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   type SectionResponse,
 } from '../../../courses/data-access/section.models';
-import { contentIconName } from '../../../courses/ui/section-resource-list/section-resource-list.component';
 import { RepositorySelectionDrawerComponent } from '../../../courses/pages/repository-selection-page/repository-selection-drawer.component';
 import {
   SectionFormModalComponent,
@@ -140,21 +136,17 @@ import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import {
-  BIOME_LABEL,
-  NODE_TYPE_LABEL,
-  NODE_TYPE_LIST_ICON,
-  SELECTABLE_BIOMES,
-} from '../../ui/labels';
+import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
 import {
-  availabilityOfWindow,
-  previousNodeIn,
-  requirementOfIds,
+  buildResourceEditTarget,
+  wizardContentDescriptorOf,
+  wizardNodeIconOf,
+  wizardPanelRowOf,
   type ResourceEditTarget,
 } from '../../ui/resource-wizard/resource-wizard.edit';
-import type { ResourceKind, WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
+import type { WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -1244,42 +1236,25 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private openResourceEdit(node: EditorNode, activity: Activity, content: CourseContent): void {
     const unit = this.store.sectionById(node.unitId);
     if (!unit) return;
-    const richContentFormat =
-      content.type === 'HTML_INTERACTIVE'
-        ? 'interactive'
-        : isHtmlPage(content)
-          ? 'html'
-          : contentPreviewKindOf(content) === 'markdown'
-            ? 'markdown'
-            : undefined;
-    const kind: ResourceKind = richContentFormat
-      ? 'text'
-      : content.type === 'LINK'
-        ? 'link'
-        : content.type === 'VIDEO_EXTERNAL'
-          ? 'video'
-          : 'file';
-    const indexingKind =
-      content.type === 'VIDEO_EXTERNAL' ? 'VIDEO' : content.type === 'LINK' ? 'LINK' : 'FILE';
-    const previous = previousNodeIn(unit.activities, activity.id, canBePrerequisite);
+    const descriptor = wizardContentDescriptorOf(content);
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    this.openResourceWizard(node.unitId, {
-      rowKey: activity.id,
-      contentId: content.id,
-      kind,
-      title: content.title,
-      description: '',
-      url: content.externalUrl ?? '',
-      textFormat: richContentFormat ?? 'markdown',
-      node: activity,
-      availability: availabilityOfWindow(activity.availableFrom, activity.availableUntil),
-      requirement: requirementOfIds(
-        prerequisitesOf(this.store.connections(), activity.id),
-        previous?.id,
-      ),
-      indexingNotice: teacherNoticeOf(indexingOf(content), { kind: indexingKind }),
-    });
+    this.openResourceWizard(
+      node.unitId,
+      buildResourceEditTarget({
+        rowKey: activity.id,
+        contentId: content.id,
+        title: content.title,
+        kind: descriptor.kind,
+        url: content.externalUrl,
+        richContentFormat: descriptor.richContentFormat,
+        indexing: descriptor.indexing,
+        node: activity,
+        unitActivities: unit.activities,
+        prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
+        canPrecede: canBePrerequisite,
+      }),
+    );
   }
 
   private navigateNodeEdit(node: EditorNode, change: boolean): void {
@@ -1953,47 +1928,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const contentsById = this.cohortContentsById();
     return unit.activities.filter(isEditableActivity).map(node => {
       const content = node.contentId ? contentsById.get(node.contentId) : undefined;
-      const icon = content
-        ? isHtmlPage(content) ||
-          content.type === 'HTML_INTERACTIVE' ||
-          contentPreviewKindOf(content) === 'markdown'
-          ? 'book'
-          : content.type === 'FILE'
-            ? 'pdf'
-            : contentIconName(content)
-        : node.livesPolicy === 'RECOVERY'
-          ? 'heart'
-          : NODE_TYPE_LIST_ICON[node.type];
-      const prereqIds = node.rule ? null : prerequisitesOf(this.store.connections(), node.id);
-      const requirement =
-        prereqIds === null
-          ? null
-          : prereqIds.length === 0
-            ? this.i18n.t('roadmapNodes.requirement.none')
-            : prereqIds.length === 1
-              ? this.i18n.t('roadmapNodes.requirement.after', {
-                  name: this.nameOf(prereqIds[0]),
-                })
-              : this.i18n.t('roadmapNodes.requirement.afterMany', { count: prereqIds.length });
-      return {
+      const resourceIcon = content ? wizardContentDescriptorOf(content).icon : undefined;
+      const prerequisiteNames = node.rule
+        ? null
+        : prerequisitesOf(this.store.connections(), node.id).map(id => this.nameOf(id));
+      return wizardPanelRowOf({
         id: node.id,
         title: node.name,
-        icon,
-        availability: this.wizardAvailabilityText(node.availableFrom, node.availableUntil),
-        requirement,
-      };
+        icon: wizardNodeIconOf(node, resourceIcon),
+        availableFrom: node.availableFrom,
+        availableUntil: node.availableUntil,
+        prerequisiteNames,
+        i18n: this.i18n,
+      });
     });
   });
-
-  private wizardAvailabilityText(from?: string, until?: string): string {
-    const fmt = (value: string): string => formatDate(value, 'dd/MM/yyyy', this.i18n.locale());
-    if (from && until) {
-      return this.i18n.t('roadmapNodes.availability.range', { from: fmt(from), to: fmt(until) });
-    }
-    if (from) return this.i18n.t('roadmapNodes.availability.from', { date: fmt(from) });
-    if (until) return this.i18n.t('roadmapNodes.availability.until', { date: fmt(until) });
-    return this.i18n.t('roadmapNodes.availability.always');
-  }
 
   /** Opens the shared resource wizard over the graph for `unitId` (create or edit mode). */
   openResourceWizard(unitId: string, edit: ResourceEditTarget | null = null): void {
