@@ -1,4 +1,9 @@
-import { TestCard, TestCardScoring, TestCardVisibility } from '../cards/test-card.model';
+import {
+  METHODS_CARD_TYPE_ID,
+  TestCard,
+  TestCardScoring,
+  TestCardVisibility,
+} from '../cards/test-card.model';
 import { MAX_WEIGHT } from '../totals/grading-totals';
 
 export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
@@ -218,10 +223,10 @@ function methodsOf(
   card: TestCard,
   availableClasses: Readonly<Record<string, readonly string[]>>,
 ): readonly string[] {
-  if (card.methods.length > 0 || !Object.hasOwn(availableClasses, card.className)) {
+  if (card.typeId === METHODS_CARD_TYPE_ID) {
     return card.methods;
   }
-  return availableClasses[card.className];
+  return Object.hasOwn(availableClasses, card.className) ? availableClasses[card.className] : [];
 }
 
 /**

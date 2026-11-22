@@ -32,6 +32,36 @@ function createExistingCard(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('parseImportText', () => {
+  it('does not treat an incomplete methods card with empty methods as claiming the whole class', () => {
+    const existing = [
+      createExistingCard({
+        typeId: 'methods',
+        className: 'ar.edu.utn.SumaTest',
+        methods: [],
+      }),
+    ];
+
+    const json = JSON.stringify({
+      pruebas: [
+        {
+          nombre: 'Importada',
+          clase: 'ar.edu.utn.SumaTest',
+          metodos: ['testSumaPositivos'],
+          puntos: 10,
+        },
+      ],
+    });
+
+    const result = parseImportText(json, MOCK_CLASSES, existing);
+    expect(result.errorCount).toBe(0);
+    expect(result.validCount).toBe(1);
+    expect(freeMethodsByClass(MOCK_CLASSES, existing)['ar.edu.utn.SumaTest']).toEqual([
+      'testSumaPositivos',
+      'testSumaCero',
+      'testSumaNegativos',
+    ]);
+  });
+
   it('rejects binary file containing null character', () => {
     const result = parseImportText('nombre,clase\0bad', MOCK_CLASSES, []);
     expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.notText' });
@@ -274,6 +304,7 @@ describe('parseImportText', () => {
 
   it('refuses methods of a class that an existing whole-class test already selects', () => {
     const wholeClass = createExistingCard({
+      typeId: 'class',
       name: 'Toda la suma',
       className: 'ar.edu.utn.SumaTest',
       methods: [],
@@ -293,7 +324,11 @@ describe('parseImportText', () => {
   });
 
   it('lets a row update the whole-class test it points to with its own methods', () => {
-    const wholeClass = createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [] });
+    const wholeClass = createExistingCard({
+      typeId: 'class',
+      className: 'ar.edu.utn.SumaTest',
+      methods: [],
+    });
     const json = JSON.stringify([
       {
         ref: 'ref-suma',
@@ -397,7 +432,12 @@ describe('parseImportText', () => {
 
   it('fills the templates with methods that no test uses yet, so they import without errors', () => {
     const existing = [
-      createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [], ref: undefined }),
+      createExistingCard({
+        typeId: 'class',
+        className: 'ar.edu.utn.SumaTest',
+        methods: [],
+        ref: undefined,
+      }),
       createExistingCard({
         uid: 'c-2',
         className: 'ar.edu.utn.RestaTest',
@@ -419,7 +459,11 @@ describe('parseImportText', () => {
 
   it('lists the classes that still have a method no test uses', () => {
     const existing = [
-      createExistingCard({ className: 'ar.edu.utn.SumaTest', methods: [] }),
+      createExistingCard({
+        typeId: 'class',
+        className: 'ar.edu.utn.SumaTest',
+        methods: [],
+      }),
       createExistingCard({
         uid: 'c-2',
         className: 'ar.edu.utn.RestaTest',

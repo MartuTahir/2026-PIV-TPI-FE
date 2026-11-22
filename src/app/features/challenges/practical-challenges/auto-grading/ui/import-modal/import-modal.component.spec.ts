@@ -393,7 +393,7 @@ describe('ImportModalComponent', () => {
   });
 
   it('fills the downloaded template with methods no test selects yet', async () => {
-    setup([{ ...EXISTING, methods: [], ref: undefined }]);
+    setup([{ ...EXISTING, typeId: 'class', methods: [], ref: undefined }]);
     const created: Blob[] = [];
     vi.stubGlobal('URL', {
       ...URL,
@@ -414,8 +414,15 @@ describe('ImportModalComponent', () => {
 
   it('warns that the template cannot be imported when every method is already in a test', () => {
     setup([
-      { ...EXISTING, methods: [], ref: undefined },
-      { ...EXISTING, uid: 'u2', className: 'ej4.RestaTest', methods: [], ref: undefined },
+      { ...EXISTING, typeId: 'class', methods: [], ref: undefined },
+      {
+        ...EXISTING,
+        uid: 'u2',
+        typeId: 'class',
+        className: 'ej4.RestaTest',
+        methods: [],
+        ref: undefined,
+      },
     ]);
 
     expect(text()).toContain('Todos los métodos del repo ya están en alguna prueba');
