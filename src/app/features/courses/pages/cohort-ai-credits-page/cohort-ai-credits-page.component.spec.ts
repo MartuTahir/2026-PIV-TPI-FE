@@ -341,6 +341,28 @@ describe('CohortAiCreditsPageComponent', () => {
     http.expectNone(() => true);
     expect(page.allLoaded()).toBe(true);
   });
+  it('reads the summary again after a write even when a poll was already reading it', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    // The poll left before the write: Angular ignores a reload while it is on its way.
+    const beforeWrite = request(BASE);
+    page.refreshAfterWrite();
+    await pending();
+    beforeWrite.flush(summary);
+    await pending();
+
+    const afterWrite = http.match(req => req.url === BASE);
+    expect(afterWrite).toHaveLength(1);
+    afterWrite[0].flush(summaryWithConsumed('5000.000'));
+    for (let round = 0; round < 4; round++) {
+      await pending();
+      for (const req of http.match(r => r.url === BASE + '/students')) req.flush(students);
+    }
+    await settle();
+    expect(page.summary.value()?.financial.balance.consumed.exactCredits).toBe('5000.000');
+  });
   it('tells the professor why credits cannot be distributed in a course without budget', async () => {
     canWrite.set(true);
     poolConfigured = false;
