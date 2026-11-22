@@ -11,7 +11,9 @@ import { Directive, input } from '@angular/core';
  * A `type="number"` field (the one with the − and + stepper) works too, with one difference: the
  * browser hides its caret and selection, so the change cannot be judged before it happens. There
  * the directive lets the browser apply it and, when the result passes the maximum, puts back the
- * value the field had before. A `null` maximum leaves the field alone.
+ * value the field had just before that keystroke. A change that comes without a `beforeinput` (the
+ * native stepper, the arrow keys, the wheel) has no such value, so it is limited to the maximum
+ * instead. A `null` maximum leaves the field alone.
  */
 @Directive({
   selector: 'generic-input[appWholeNumber]',
@@ -21,8 +23,11 @@ export class WholeNumberFieldDirective {
   /** Largest value the field takes; `null` while the field has no limit. */
   readonly max = input.required<number | null>({ alias: 'appWholeNumber' });
 
-  /** Value of a number field just before the change being typed, to put back if it does not fit. */
-  private before = '';
+  /**
+   * Value of a number field just before the change being typed, to put back if it does not fit.
+   * It only lives from a `beforeinput` to its `input`, so it is never older than the change.
+   */
+  private before: string | null = null;
 
   protected filter(event: InputEvent): void {
     const control = event.target;
@@ -51,12 +56,15 @@ export class WholeNumberFieldDirective {
   protected enforce(event: Event): void {
     const control = event.target;
     if (!(control instanceof HTMLInputElement) || control.type !== 'number') return;
+    const before = this.before;
+    this.before = null;
     const max = this.max();
     if (max === null || this.fits(control.value)) return;
 
-    // A value that was already too big (set by code, not typed) falls back to the maximum, so
-    // the input event sent below always ends here with a value that fits.
-    control.value = this.fits(this.before) ? this.before : String(max);
+    // Without a value from this keystroke, or with one that was already too big (set by code),
+    // the field falls back to the maximum. Either way the input event sent below ends here with a
+    // value that fits.
+    control.value = before !== null && this.fits(before) ? before : String(max);
     control.dispatchEvent(new Event('input', { bubbles: true }));
   }
 

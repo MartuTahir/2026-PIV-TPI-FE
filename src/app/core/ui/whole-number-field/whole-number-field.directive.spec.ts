@@ -166,6 +166,31 @@ describe('WholeNumberFieldDirective', () => {
       expect(numberFixture.componentInstance.value()).toBe('300');
     });
 
+    /** Changes the value as the native stepper or an arrow key does: an input with no beforeinput. */
+    function step(next: string): void {
+      field.value = next;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    it('limits a stepper change from a preloaded maximum to the maximum, never emptying it', () => {
+      createNumber('300');
+      step('301');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('does not put back the value of an earlier keystroke on a later stepper change', () => {
+      createNumber('20');
+      type('25');
+      numberFixture.componentInstance.value.set('290');
+      numberFixture.detectChanges();
+      step('301');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
     it('leaves the field alone without a maximum', () => {
       createNumber('300', null);
       type('3000');
