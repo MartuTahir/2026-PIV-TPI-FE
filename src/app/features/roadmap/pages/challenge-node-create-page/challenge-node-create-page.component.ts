@@ -1578,7 +1578,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly examMode = signal(false);
   /** An existing challenge skips «Reglas», so there is no time to give an exam. */
-  readonly examAvailable = computed(() => this.ownsChallenge());
+  readonly examAvailable = computed(() => this.ownsChallenge() && !this.form.ideTutorial());
   /** The node goes as an exam: switched on, for a challenge that can have one. */
   readonly examOn = computed(() => this.examMode() && this.examAvailable());
   /** An exam without time per attempt: the roadmap refuses it. */

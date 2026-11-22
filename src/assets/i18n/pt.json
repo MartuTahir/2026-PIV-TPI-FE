@@ -41089,7 +41089,8 @@
         "difficulty": "Dificuldade",
         "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível.",
         "ideTutorial": "Desafio tutorial do IDE",
-        "ideTutorialHint": "Não dá experiência nem moedas. É informativo, como tutorial para o aluno."
+        "ideTutorialHint": "Não dá experiência nem moedas. É informativo, como tutorial para o aluno.",
+        "ideTutorialRulesNotice": "O tutorial não usa IA, tentativas, nota de aprovação, itens, tempo limite, experiência nem moedas: ficam desligados e não precisam de configuração."
       },
       "dateTime": {
         "weekdays": {

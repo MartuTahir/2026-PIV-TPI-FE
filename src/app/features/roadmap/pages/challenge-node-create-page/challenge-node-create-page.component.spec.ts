@@ -5106,6 +5106,45 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
   });
 
+  it('replaces «Reglas» with a notice for the IDE tutorial and never blocks it', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.form.chooseIdeTutorial(true);
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('rules');
+    expect(host().querySelector('app-challenge-rules-step')).toBeNull();
+    expect(host().querySelector('[data-testid="tutorial-rules-notice"]')).not.toBeNull();
+    expect(page.rulesStepValid()).toBe(true);
+    expect(page.nextBlocked()).toBe(false);
+    expect(page.form.settings().llmAllowed).toBe(false);
+    expect(page.form.aiEvaluator()).toBe(false);
+  });
+
+  it('brings «Reglas» back when the tutorial is switched off', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.form.chooseIdeTutorial(true);
+    page.next();
+    page.form.chooseIdeTutorial(false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('[data-testid="tutorial-rules-notice"]')).toBeNull();
+  });
+
+  it('offers no exam mode for the IDE tutorial', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    expect(page.examAvailable()).toBe(true);
+    page.form.chooseIdeTutorial(true);
+    page.setExamMode(true);
+
+    expect(page.examAvailable()).toBe(false);
+    expect(page.examOn()).toBe(false);
+  });
+
   it('keeps Siguiente on with the rules hint on invalid rules and drops it once valid', () => {
     page.form.title.set('Parcial');
     page.form.type.set('PRACTICAL');
