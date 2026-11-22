@@ -428,19 +428,20 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   });
 
   /**
-   * Why the page cannot save when the card summary lists nothing: the store (the same rules as
-   * the Save button) knows about an empty class or methods and about weights that do not add up.
+   * Why the page cannot save when the card summary lists nothing: derived from saveBlocker
+   * (the single source of truth of the page), excluding only card errors and empty cards which
+   * the panel handles separately with cardErrors and cardsCount.
    */
   readonly yamlBlockedReason = computed<string | null>(() => {
     this.i18n.lang();
-    if (
-      this.store.cards().length === 0 ||
-      this.cardErrorsSummary().length > 0 ||
-      this.store.canSaveGradingConfig()
-    ) {
+    if (this.store.cards().length === 0 || this.cardErrorsSummary().length > 0) {
       return null;
     }
-    return this.store.saveDisabledReason();
+    const blocker = this.saveBlocker();
+    if (blocker === null || blocker.key === 'errors' || blocker.key === 'empty') {
+      return null;
+    }
+    return blocker.text;
   });
 
   /** Execution target diff notice for YAML panel. */
@@ -765,6 +766,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       // The CI could not be assigned: its error is shown, and nothing else is sent.
       () => this.isSaving.set(false),
     );
+  }
+
+  /**
+   * Closes the YAML drawer and scrolls/focuses the element blocking the save.
+   */
+  onYamlReview(): void {
+    this.yamlDrawerOpen.set(false);
+    this.onBlockedSave();
   }
 
   /**

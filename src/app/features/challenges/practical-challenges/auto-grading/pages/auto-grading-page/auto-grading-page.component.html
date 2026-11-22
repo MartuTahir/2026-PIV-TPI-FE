@@ -178,7 +178,7 @@
             [cardErrors]="cardErrorsSummary()"
             [blockedReason]="yamlBlockedReason()"
             [targetChange]="targetChange()"
-            (review)="reviewFirstError()"
+            (review)="onYamlReview()"
           />
           <div footer>
             <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">

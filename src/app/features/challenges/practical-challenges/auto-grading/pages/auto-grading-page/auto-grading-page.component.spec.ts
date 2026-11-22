@@ -1711,6 +1711,7 @@ suites: []
       applyGradingYamlMock.mockImplementation(() => undefined);
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
       cardsSignal.set([{ ...PANEL_CARD, className: '' }]);
       canSaveSignal.set(false);
       saveReasonSignal.set('Corregí los errores marcados en las pruebas.');
@@ -1725,10 +1726,31 @@ suites: []
       );
     });
 
+    it('tells the panel when saving is blocked by limitsDirty', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      cardsSignal.set([PANEL_CARD]);
+      canSaveSignal.set(true);
+      fixture.componentInstance.openLimitsEditor();
+      timeoutSecSignal.set(99);
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).blockedReason()).toBe(
+        'Aplicá o descartá los cambios de la sección de ejecución.',
+      );
+    });
+
     it('passes no reason to the panel while the page can save', () => {
       applyGradingYamlMock.mockImplementation(() => undefined);
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
       cardsSignal.set([PANEL_CARD]);
       canSaveSignal.set(true);
       fixture.componentInstance.yamlDrawerOpen.set(true);
@@ -1908,6 +1930,16 @@ suites: []
 
       expect(component.saveBlocker()?.key).toBe('errors');
       expect(component.saveBarStatus()).toBe('blocked');
+    });
+
+    it('delegates to onBlockedSave and closes the drawer when review is emitted from the yaml panel', () => {
+      const blockedSpy = vi.spyOn(fixture.componentInstance, 'onBlockedSave');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+
+      fixture.componentInstance.onYamlReview();
+
+      expect(fixture.componentInstance.yamlDrawerOpen()).toBe(false);
+      expect(blockedSpy).toHaveBeenCalled();
     });
 
     it('navigates to first error when onBlockedSave is triggered', () => {
