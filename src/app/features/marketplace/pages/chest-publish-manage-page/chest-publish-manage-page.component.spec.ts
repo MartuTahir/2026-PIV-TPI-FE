@@ -167,6 +167,14 @@ describe('ChestPublishManagePageComponent', () => {
       expect(target.at(-1)).toBe('chests');
     });
 
+    it('navigates to custom returnTo when provided', () => {
+      fixture.componentRef.setInput('returnTo', '');
+      fixture.detectChanges();
+      fixture.componentInstance.goBack();
+      const target = vi.mocked(router.navigate).mock.calls.at(-1)?.[0] as unknown[];
+      expect(target.at(-1)).toBe('market');
+    });
+
     it('publishes a new chest in two calls', () => {
       editor().submitted.emit(event('publish'));
 
