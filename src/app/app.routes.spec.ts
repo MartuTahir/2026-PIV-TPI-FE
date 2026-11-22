@@ -154,13 +154,17 @@ describe('app routes', () => {
       expect(shellMatched()).toBe(true);
     });
 
-    for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
+    for (const [url, titleKey] of [
+      ['/accounting', 'accounting.page.wallet'],
+      ['/accounting/movements', 'accounting.page.movements'],
+      ['/accounting/inventory', 'accounting.page.inventory'],
+    ]) {
       // The wallet is a global page that picks the course on its own: a student who opened no
       // course stays on it instead of being sent to their courses.
       it(`keeps a student on the global wallet page ${url} when they opened no course`, async () => {
         expect(await navigateAs(true, url)).toBe(url);
         // Titled by its section, so it is the wallet page and not the not-found page.
-        expect(TestBed.inject(Title).getTitle()).toBe(spanishI18n().t('navbar.items.wallet'));
+        expect(TestBed.inject(Title).getTitle()).toBe(spanishI18n().t(titleKey));
       });
     }
 

@@ -35,7 +35,10 @@ describe('BreadcrumbService', () => {
           // Titled like the home crumb, as the real route is.
           { path: 'dashboard', component: PageStub, title: 'Inicio' },
         ]),
-        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        provideFakeI18n({
+          'navbar.items.courses': 'Cursos',
+          'navbar.items.dashboard': 'Inicio',
+        }),
       ],
     });
     return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
@@ -45,14 +48,14 @@ describe('BreadcrumbService', () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');
 
-    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+    expect(service.items().map(item => item.label)).toEqual(['Inicio', 'Ajustes']);
   });
 
   it('does not repeat a title already said by the section', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses');
 
-    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Mis cursos']);
+    expect(service.items().map(item => item.label)).toEqual(['Inicio']);
   });
 
   it('is empty on the role home, which the home crumb already names', async () => {
@@ -79,7 +82,10 @@ describe('BreadcrumbService', () => {
             title: (): string => inject(I18nPort).t('navbar.items.courses'),
           },
         ]),
-        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        provideFakeI18n({
+          'navbar.items.courses': 'Cursos',
+          'navbar.items.dashboard': 'Inicio',
+        }),
       ],
     });
     const service = TestBed.inject(BreadcrumbService);
@@ -96,8 +102,8 @@ describe('BreadcrumbService', () => {
   it('gives the crumb before the current page as the parent, and none on a section home', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses/7/settings');
-    // The student's Mis cursos is its home: the crumb leads there.
-    expect(service.parent()).toEqual({ label: 'Cursos', path: '/dashboard' });
+    // The student's Inicio is its home: the crumb leads there.
+    expect(service.parent()).toEqual({ label: 'Inicio', path: '/dashboard' });
 
     await router.navigateByUrl('/dashboard');
     expect(service.parent()).toBeNull();
@@ -120,7 +126,7 @@ describe('BreadcrumbService', () => {
     );
 
     expect(service.items().map(item => item.label)).toEqual([
-      'Cursos',
+      'Inicio',
       'Programación IV',
       'Ajustes',
     ]);
@@ -136,7 +142,10 @@ describe('BreadcrumbService', () => {
             children: [{ path: ':id/settings', component: PageStub, title: 'Ajustes' }],
           },
         ]),
-        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        provideFakeI18n({
+          'navbar.items.courses': 'Cursos',
+          'navbar.items.dashboard': 'Inicio',
+        }),
       ],
     });
     const service = TestBed.inject(BreadcrumbService);
@@ -146,7 +155,7 @@ describe('BreadcrumbService', () => {
       service.bindPageCrumbs(() => [{ label: 'Comisión 101' }], 'before'),
     );
 
-    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Comisión 101', 'Ajustes']);
+    expect(service.items().map(item => item.label)).toEqual(['Inicio', 'Comisión 101', 'Ajustes']);
   });
 
   it('replaces the shell section with the crumbs a page binds for the section', async () => {
@@ -171,7 +180,7 @@ describe('BreadcrumbService', () => {
 
     page.destroy();
 
-    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+    expect(service.items().map(item => item.label)).toEqual(['Inicio', 'Ajustes']);
   });
 
   describe('route titled like the shell section', () => {
@@ -185,7 +194,10 @@ describe('BreadcrumbService', () => {
               children: [{ path: ':id/settings', component: PageStub, title: 'Ajustes' }],
             },
           ]),
-          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+          provideFakeI18n({
+            'navbar.items.courses': 'Cursos',
+            'navbar.items.dashboard': 'Inicio',
+          }),
         ],
       });
       return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
@@ -224,7 +236,10 @@ describe('BreadcrumbService', () => {
               ],
             },
           ]),
-          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+          provideFakeI18n({
+            'navbar.items.courses': 'Cursos',
+            'navbar.items.dashboard': 'Inicio',
+          }),
         ],
       });
       const service = TestBed.inject(BreadcrumbService);
@@ -250,7 +265,10 @@ describe('BreadcrumbService', () => {
               children: [{ path: ':id/settings', component: PageStub }],
             },
           ]),
-          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+          provideFakeI18n({
+            'navbar.items.courses': 'Cursos',
+            'navbar.items.dashboard': 'Inicio',
+          }),
         ],
       });
       const service = TestBed.inject(BreadcrumbService);
@@ -269,7 +287,7 @@ describe('BreadcrumbService', () => {
       const { service, router } = titled();
       await router.navigateByUrl('/courses/7/settings');
 
-      expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+      expect(service.items().map(item => item.label)).toEqual(['Inicio', 'Ajustes']);
     });
 
     it('is dropped after the crumbs a page binds before the routes, so the section is said once', async () => {
@@ -280,7 +298,7 @@ describe('BreadcrumbService', () => {
       );
 
       expect(service.items().map(item => item.label)).toEqual([
-        'Cursos',
+        'Inicio',
         'Programación IV',
         'Ajustes',
       ]);
@@ -311,7 +329,10 @@ describe('BreadcrumbService', () => {
               ],
             },
           ]),
-          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+          provideFakeI18n({
+            'navbar.items.courses': 'Cursos',
+            'navbar.items.dashboard': 'Inicio',
+          }),
         ],
       });
       const service = TestBed.inject(BreadcrumbService);
@@ -322,14 +343,14 @@ describe('BreadcrumbService', () => {
 
       await router.navigateByUrl('/courses/7/market/catalog');
       expect(service.items().map(item => item.label)).toEqual([
-        'Cursos',
+        'Inicio',
         'Programación IV',
         'Mercado',
       ]);
 
       await router.navigateByUrl('/courses/7/market/goals/9');
       expect(service.items().map(item => item.label)).toEqual([
-        'Cursos',
+        'Inicio',
         'Programación IV',
         'Mercado',
         'Meta',

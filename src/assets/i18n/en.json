@@ -5841,7 +5841,7 @@
     },
     "language": "Language",
     "items": {
-      "dashboard": "Dashboard",
+      "dashboard": "Home",
       "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
@@ -5915,6 +5915,19 @@
       "PROFESSOR": "Professor",
       "GESTOR": "Manager",
       "ADMIN": "Administrator"
+    },
+    "backTo": "Back to {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Your status in this course",
+      "lives": "Lives",
+      "coins": "Coins",
+      "aiCredits": "AI credits",
+      "adventureMode": "Adventure Mode",
+      "myBadges": "My badges",
+      "showAgent": "Show assistant",
+      "practicalEnvironment": "Install the IDE",
+      "openStatus": "See your status in the course",
+      "menuAria": "Course status for {{ name }}"
     },
     "languages": {
       "es": "Spanish",
@@ -22725,6 +22738,7 @@
       "retryMembership": "Retry access check",
       "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
+      "backToHome": "Back to Home",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
       "readOnlyTitle": "Read-only access",
@@ -26752,7 +26766,7 @@
     },
     "preview": {
       "routeTitle": "File preview",
-      "back": "Back to the course",
+      "back": "Back to Course",
       "loading": "Loading the preview...",
       "retry": "Try again",
       "openInNewTab": "Open in a new tab",
@@ -46324,6 +46338,7 @@
       "subtitleStaff": "The rooms you created in this course, its bank and the casino summary.",
       "subtitleStudent": "The published rooms of this course and what you need to join.",
       "back": "All courses",
+      "backToLobby": "Back to Game Rooms",
       "listTitle": "Rooms",
       "region": "Rooms of the course",
       "loading": "Loading the rooms",

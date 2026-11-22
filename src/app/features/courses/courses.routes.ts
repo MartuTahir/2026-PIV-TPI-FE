@@ -876,7 +876,7 @@ export const COURSES_ROUTES: Routes = [
         canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
         // Tienda is a global section: no course header or tabs, the market's own course switcher.
-        data: { preload: true, outsideCourse: true },
+        data: { preload: true, outsideCourse: true, breadcrumbRoot: true },
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
@@ -968,7 +968,7 @@ export const COURSES_ROUTES: Routes = [
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
         path: 'market',
-        data: { preload: true },
+        data: { preload: true, breadcrumbRoot: true },
         title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
