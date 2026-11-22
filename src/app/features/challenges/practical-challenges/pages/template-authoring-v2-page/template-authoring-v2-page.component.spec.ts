@@ -18,7 +18,11 @@ import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from
 import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
-import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  provideSpanishI18n,
+  spanishI18n,
+  switchableI18n,
+} from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -5832,6 +5836,42 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('files');
       expect(document.body.textContent).toContain(
         'También se descarta el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('words the leave notice without saying "files" when the change is a limit', () => {
+      const page = openExecution();
+      (page as unknown as { onTimeoutChange(value: number): void }).onTimeoutChange(30);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.detectChanges();
+
+      const dialog = document.body.querySelector('generic-confirm-modal')?.textContent ?? '';
+      expect(dialog).toContain('Hay cambios sin guardar en el desafío: 1.');
+      expect(dialog).not.toContain('en los archivos');
+    });
+
+    it('translates the page status again when the language changes', () => {
+      const i18n = switchableI18n();
+      TestBed.overrideProvider(I18nPort, { useValue: i18n });
+      const page = openExecution();
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('0');
+      fixture.detectChanges();
+      vi.spyOn(page, 'saveBudgetChange');
+      fixture.componentInstance.saveHeader();
+      expect(fixture.componentInstance.saveMessage()).toContain('presupuesto de turnos');
+
+      void i18n.setLang('en');
+
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        "The assistant's turn budget has an invalid value: fix it in the execution tab.",
       );
     });
 
