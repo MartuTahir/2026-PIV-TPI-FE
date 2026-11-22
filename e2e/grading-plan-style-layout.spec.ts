@@ -146,8 +146,11 @@ async function openStyleRow(page: Page, width: number, height: number): Promise<
 }
 
 /** Geometry of the cards and of every scroll container inside the code blocks. */
-const measure = (page: Page) =>
-  page.evaluate(() => {
+const measure = async (page: Page) => {
+  // The code font swaps in late on a busy machine and changes every snippet's width: measure after.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForTimeout(100);
+  return page.evaluate(() => {
     const panel = document.querySelector('app-rubric-style-criteria')!;
     const cards = [...panel.querySelectorAll('.criterion')].map(card => {
       const box = card.getBoundingClientRect();
@@ -185,6 +188,7 @@ const measure = (page: Page) =>
       pageOverflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
+};
 
 test.describe('the Style row of the rubric tab', () => {
   test.setTimeout(180_000);

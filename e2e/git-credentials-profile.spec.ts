@@ -29,27 +29,24 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await expect(
       page.getByRole('heading', { name: 'Mis credenciales de Git', level: 1 }),
     ).toBeVisible();
-    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
+    // Every credential of the seed, the revoked one too, fits the first page.
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(9);
     await expect(page.getByText('Notebook personal').first()).toBeVisible();
-    await expect(page.getByText('abcdef…')).toBeVisible();
-    await expect(page.getByText('Identificador no disponible')).toBeVisible();
     await expect(page.getByText('Sin expiración').first()).toBeVisible();
 
     await page.screenshot({ path: join(VISUAL_DIR, 'profile-1919x906-light.png'), fullPage: true });
-
-    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
 
     const search = page.getByLabel('Buscar credenciales');
     await search.fill('PC');
     await expect(page.locator('generic-table tbody tr')).toHaveCount(1);
     await expect(page.getByText('PC escritorio').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
-    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
+    await search.fill('');
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(9);
 
-    await page.getByRole('button', { name: 'Ver detalles' }).first().click();
+    await page.getByRole('button', { name: 'Ver detalle de Notebook personal' }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByText('tests privados', { exact: false }).first()).toBeVisible();
+    await expect(drawer.getByRole('textbox', { name: /^Nombre/ })).toHaveValue('Notebook personal');
     await expect(drawer.getByText('secreto no se muestra', { exact: false })).toBeVisible();
     await expect(drawer.locator('generic-code-block')).toHaveCount(0);
     await page.screenshot({ path: join(VISUAL_DIR, 'profile-detail-drawer.png'), fullPage: false });
@@ -89,19 +86,25 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await page.screenshot({ path: join(VISUAL_DIR, 'profile-after-revoke.png'), fullPage: true });
   });
 
-  test('creates, renames and deletes a group with destructive confirmation', async ({
+  test('creates a group from the selection and moves credentials to an existing one', async ({
     page,
     backend,
   }) => {
     await page.setViewportSize({ width: 1919, height: 906 });
     await page.goto(gitProfileUrl);
-    await page.getByRole('tab', { name: 'Grupos' }).click();
-    await expect(page.getByRole('heading', { name: 'Notebook' }).first()).toBeVisible();
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(9);
 
-    await page.getByRole('button', { name: 'Crear grupo' }).click();
-    const create = page.getByRole('dialog');
-    await create.getByLabel('Nombre del grupo').fill('Nuevo grupo');
-    await create.getByRole('button', { name: 'Crear grupo' }).click();
+    // Groups are made from the selection bar: «Agrupar» creates one and moves the rows into it.
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check({ force: true });
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 5' }).check({ force: true });
+    await expect(page.getByText('2 seleccionadas')).toBeVisible();
+    await page.getByRole('button', { name: 'Agrupar' }).click();
+    // The kit popover panel and the assign panel inside it share the name: use the inner one.
+    const assign = page.getByRole('dialog', { name: 'Mover a un grupo' }).last();
+    await expect(assign).toBeVisible();
+    await assign.getByLabel('Nombre del grupo').fill('Nuevo grupo');
+    await assign.getByRole('button', { name: 'Crear', exact: true }).click();
+
     await expect
       .poll(
         () =>
@@ -110,42 +113,29 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
           )?.body,
       )
       .toEqual({ name: 'Nuevo grupo' });
-    const groupSearch = page.getByLabel('Buscar grupos');
-    await groupSearch.fill('Nuevo grupo');
-    await expect(page.getByRole('heading', { name: 'Nuevo grupo' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Renombrar' }).first().click();
-    const rename = page.getByRole('dialog');
-    await rename.getByLabel('Nombre del grupo').fill('Renombrado');
-    await rename.getByRole('button', { name: 'Guardar' }).click();
-    await expect
-      .poll(
-        () =>
-          backend.writes.find(
-            write => write.method === 'PATCH' && write.path.includes('/credential-groups/'),
-          )?.body,
-      )
-      .toEqual({ name: 'Renombrado' });
-
-    await page.getByLabel('Buscar grupos').fill('Escritorio');
-    await expect(page.getByRole('heading', { name: 'Escritorio' }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Eliminar grupo' }).first().click();
-    const confirm = page.getByRole('alertdialog');
-    await expect(
-      confirm.getByText('El grupo se eliminará y el historial se conserva.', { exact: false }),
-    ).toBeVisible();
-    await page.screenshot({
-      path: join(VISUAL_DIR, 'profile-group-delete-confirm.png'),
-      fullPage: false,
-    });
-    await confirm.getByRole('button', { name: 'Eliminar grupo' }).click();
+    const created = backend.groups.find(group => group.name === 'Nuevo grupo')!.group_id;
     await expect
       .poll(() =>
-        backend.writes.some(
-          write => write.method === 'DELETE' && write.path.includes('/credential-groups/'),
-        ),
+        backend.writes
+          .filter(write => write.method === 'PATCH' && /\/authorizations\/[^/]+$/.test(write.path))
+          .map(write => write.body),
       )
-      .toBe(true);
+      .toEqual([{ group_id: created }, { group_id: created }]);
+    await expect(
+      page.getByText('Se creó el grupo Nuevo grupo y se movieron 2 credenciales.'),
+    ).toBeVisible();
+    await expect(page.getByRole('row', { name: /Equipo 4/ })).toContainText('Nuevo grupo');
+
+    // An existing group from the same popover.
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 6' }).check({ force: true });
+    await page.getByRole('button', { name: 'Agrupar' }).click();
+    await page
+      .getByRole('dialog', { name: 'Mover a un grupo' })
+      .last()
+      .getByRole('button', { name: 'Escritorio', exact: true })
+      .click();
+    await expect(page.getByText('Se movieron 1 credenciales.')).toBeVisible();
+    await expect(page.getByRole('row', { name: /Equipo 6/ })).toContainText('Escritorio');
   });
 
   test('filters the paginated history and localizes unknown outcomes', async ({
@@ -156,32 +146,27 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await page.goto(gitProfileUrl);
     await page.getByRole('tab', { name: 'Historial' }).click();
 
-    await expect(
-      page.locator('app-git-activity-list').getByText('Push al repositorio').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('app-git-activity-list').getByText('Rechazado').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('app-git-activity-list').getByText('Fallo técnico').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('app-git-activity-list').getByText('Lectura del repositorio').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('app-git-activity-list').getByText('Acción desconocida').first(),
-    ).toBeVisible();
-    await expect(
-      page.locator('app-git-activity-list').getByText('Sin resultado confirmado').first(),
-    ).toBeVisible();
+    const history = page.getByRole('table', { name: 'Historial de credenciales de Git' });
+    await expect(history.locator('tbody tr')).toHaveCount(4);
+    for (const text of [
+      'Push al repositorio',
+      'Rechazado',
+      'Fallo técnico',
+      'Lectura del repositorio',
+      'Acción desconocida',
+      'Sin resultado confirmado',
+    ]) {
+      await expect(history.getByText(text).first()).toBeVisible();
+    }
 
-    await page.getByRole('combobox', { name: 'Acción' }).selectOption('GIT_WRITE');
-    await expect(page.locator('app-git-activity-list li.activity')).toHaveCount(1);
-    await expect(
-      page.locator('app-git-activity-list').getByText('Push al repositorio').first(),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
-    await expect(page.locator('app-git-activity-list li.activity')).toHaveCount(4);
+    // The filters live in a popover next to the tabs.
+    await page.getByRole('button', { name: 'Filtros del historial' }).click();
+    const filters = page.getByRole('group', { name: 'Filtros del historial' });
+    await filters.getByLabel('Acción', { exact: true }).selectOption('GIT_WRITE');
+    await expect(history.locator('tbody tr')).toHaveCount(1);
+    await expect(history.getByText('Push al repositorio')).toBeVisible();
+    await filters.getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(history.locator('tbody tr')).toHaveCount(4);
 
     await page.screenshot({
       path: join(VISUAL_DIR, 'profile-history-1919x906.png'),
@@ -374,14 +359,15 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await page.screenshot({ path: join(VISUAL_DIR, 'profile-1919x906-dark.png'), fullPage: true });
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.getByRole('button', { name: 'Ver detalles' }).first()).toBeVisible();
+    const viewDetail = page.getByRole('button', { name: 'Ver detalle de Notebook personal' });
+    await expect(viewDetail).toBeVisible();
 
-    await page.getByRole('button', { name: 'Ver detalles' }).first().focus();
+    await viewDetail.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ver detalles' }).first()).toBeFocused();
+    await expect(viewDetail).toBeFocused();
 
     await page.getByRole('button', { name: 'Revocar todas mis credenciales' }).click();
     const confirm = page.getByRole('alertdialog');

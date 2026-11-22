@@ -27,13 +27,26 @@ export const TEST_TIMEOUT = 150_000;
 /** Course-cohort id of every route the specs open. */
 export const COURSE_ID = 'c-e2e';
 
-/** Learning map tab of the course editor. */
-export const GRAPH_URL = `/roadmap/teacher/course/${COURSE_ID}/graph`;
+/** Id of the sections sync job the fake answers (`POST .../sections/sync`). */
+const SYNC_JOB_ID = 'sync-e2e';
 
-/** Prerequisites screen of a unit, coming back to the learning map. */
-export function unitRequirementsUrl(sectionId: string): string {
-  const query = new URLSearchParams({ owner: 'section', id: sectionId, returnUrl: GRAPH_URL });
+/** Learning map tab of the course editor (`graph` is an old alias that redirects here). */
+export const MAP_URL = `/roadmap/teacher/course/${COURSE_ID}/map`;
+
+/** Prerequisites screen of a unit or a node, coming back to the learning map. */
+function requirementsUrl(owner: 'section' | 'node', id: string): string {
+  const query = new URLSearchParams({ owner, id, returnUrl: MAP_URL });
   return `/roadmap/teacher/course/${COURSE_ID}/requirements?${query.toString()}`;
+}
+
+/** Prerequisites screen of a unit. */
+export function unitRequirementsUrl(sectionId: string): string {
+  return requirementsUrl('section', sectionId);
+}
+
+/** Prerequisites screen of a node, the one «Regla de nodo» opens. */
+export function nodeRequirementsUrl(nodeId: string): string {
+  return requirementsUrl('node', nodeId);
 }
 
 /** A rule tree as it travels on the wire (`BackendRuleNode`). */
@@ -242,6 +255,13 @@ export class FakeBackend {
         await this.coursesRoute(route, method, path, url.search);
         return;
       }
+      // The node rewards read the course's market catalog: an empty Spring page.
+      if (method === 'GET' && path === `/api/market/courses/${COURSE_ID}/catalog/manage`) {
+        await route.fulfill({
+          json: { content: [], page: { size: 100, number: 0, total_elements: 0, total_pages: 0 } },
+        });
+        return;
+      }
       const shell = SHELL_ANSWERS.get(`${method} ${path}`);
       if (shell) {
         await route.fulfill(shell);
@@ -264,9 +284,45 @@ export class FakeBackend {
       await route.fulfill({ json: envelope(this.roadmap) });
       return;
     }
-    // The editor mirrors Courses on entering; nothing changed there, so the same roadmap returns.
+    // The editor mirrors Courses on entering. The sync is a queued job (`BackendSyncJobResponse`);
+    // nothing changed in Courses, so it is already DONE and the roadmap is read again as it was.
     if (method === 'POST' && path === `${base}/courses/${COURSE_ID}/sections/sync`) {
-      await route.fulfill({ json: envelope(this.roadmap) });
+      await route.fulfill({ status: 202, json: envelope(this.syncJob()) });
+      return;
+    }
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/sections/sync/${SYNC_JOB_ID}`) {
+      await route.fulfill({ json: envelope(this.syncJob()) });
+      return;
+    }
+    // The one live roadmap of the course, the primary one (HU-57).
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/roadmaps`) {
+      await route.fulfill({
+        json: envelope([
+          {
+            roadmap_id: this.roadmap.id,
+            course_id: COURSE_ID,
+            name: 'Programación I',
+            is_primary: true,
+            progress_scope: 'COURSE',
+            section_source: 'COURSE',
+            archived: false,
+            created_at: '2026-03-01T12:00:00Z',
+            visible_to_all: true,
+            group_ids: [],
+            is_hidden: false,
+          },
+        ]),
+      });
+      return;
+    }
+    // No saved card layout: the map lays the cards out itself (`loadLayout` reads 404 as none).
+    if (method === 'GET' && path === `${base}/roadmaps/${this.roadmap.id}/layout`) {
+      await route.fulfill({ status: 404, json: problem(404, 'LAYOUT_NOT_FOUND') });
+      return;
+    }
+    // No course overrides: the editor falls back to the platform base difficulties.
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/effective-parameters`) {
+      await route.fulfill({ json: envelope(null) });
       return;
     }
     // A teacher has no level nor progress of their own: the service refuses them.
@@ -332,8 +388,29 @@ export class FakeBackend {
       await route.fulfill({ json: emptyPage });
       return;
     }
+    // The course has no groups: every roadmap is for everyone.
+    if (method === 'GET' && path === `${cohort}/groups`) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     this.unexpected.push(`${method} ${path}${search}`);
     await route.fulfill({ status: 404, json: problem(404, 'E2E_NOT_MOCKED') });
+  }
+
+  /** A finished sync job with nothing to change. */
+  private syncJob(): Record<string, unknown> {
+    return {
+      id: SYNC_JOB_ID,
+      course_cohort_id: COURSE_ID,
+      status: 'DONE',
+      requested_at: '2026-10-26T12:00:00Z',
+      started_at: '2026-10-26T12:00:00Z',
+      finished_at: '2026-10-26T12:00:01Z',
+      attempts: 1,
+      last_error_code: null,
+      last_error_status: null,
+      summary: { created: 0, renamed: 0, reordered: 0, removed: 0, remote: 0 },
+    };
   }
 
   /** Stores a node rule body (flat or tree) and answers it like `BackendRulesResponse`. */
@@ -419,29 +496,24 @@ export function card(page: Page, nodeId: string): Locator {
   return page.locator(`[data-node="${nodeId}"]`);
 }
 
-/** The relate handle of a node's card, only rendered in «Relacionar». */
-export function handleOf(page: Page, nodeId: string): Locator {
-  return page.locator(`li:has(> [data-node="${nodeId}"]) [data-handle]`);
+/** The map itself, with a region per unit. */
+export function map(page: Page): Locator {
+  return page.getByRole('group', { name: 'Mapa de aprendizaje del curso' }).first();
 }
 
-/** The inspector column. */
-export function inspector(page: Page): Locator {
-  return page.locator('#graph-panel');
+/** The drawn arrows of the map, each a button named by its sentence («A» requiere «B»). */
+export function arrows(page: Page): Locator {
+  return page.locator('svg .edge-hit');
 }
 
-/**
- * The visible text of a «¿Cómo se desbloquea?» option. The kit's radio dot covers the native input,
- * so a teacher (and the test) clicks the label, not the input.
- */
-export function unlockOption(page: Page, name: 'Automático' | 'Con requisitos'): Locator {
-  return inspector(page)
-    .getByRole('group', { name: '¿Cómo se desbloquea?' })
-    .getByText(name, { exact: true });
+/** The popover a selected card opens: its name, type, «Editar», «Cambiar» and its ⋮ menu. */
+export function nodePopover(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Información y acciones' });
 }
 
-/** The inspector footer status («Guardado» / «Sin guardar»). */
-export function footerStatus(page: Page): Locator {
-  return inspector(page).locator('.inspector-foot .foot-status');
+/** The read-only side panel: the course summary, a node or a relation, named after it. */
+export function sidePanel(page: Page, name: string): Locator {
+  return page.getByRole('complementary', { name, exact: true });
 }
 
 /**
@@ -487,7 +559,7 @@ export function centreOf(box: { x: number; y: number; width: number; height: num
  * is on screen and the first one stopped moving.
  */
 export async function openLearningMap(page: Page): Promise<void> {
-  await page.goto(GRAPH_URL);
+  await page.goto(MAP_URL);
   await expect(page.getByRole('tab', { name: 'Mapa de aprendizaje' })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -498,25 +570,48 @@ export async function openLearningMap(page: Page): Promise<void> {
 }
 
 /**
- * A point on an arrow's wide hit stroke that really receives the click there (not a card or a
- * label drawn above it), in page coordinates. Samples the path from its middle outwards.
+ * Drags a connection with real mouse events from the port of a selected card («Conectar desde o
+ * hacia …», only drawn on the selected card) and releases it over another card. The card dropped
+ * on ends up requiring the one the drag started from.
  */
-export async function clickablePointOnEdge(edgeHit: Locator): Promise<{ x: number; y: number }> {
-  await expect(edgeHit).toBeAttached();
-  const point = await edgeHit.evaluate((element: Element) => {
-    const path = element as SVGPathElement;
-    const length = path.getTotalLength();
-    const matrix = path.getScreenCTM();
-    if (!matrix) return null;
-    for (const at of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-      const local = path.getPointAtLength(length * at);
-      const screen = new DOMPoint(local.x, local.y).matrixTransform(matrix);
-      if (document.elementFromPoint(screen.x, screen.y) === path) {
-        return { x: screen.x, y: screen.y };
-      }
-    }
-    return null;
-  });
-  if (!point) throw new Error('no clickable point on the arrow');
-  return point;
+export async function dragConnection(page: Page, fromId: string, toId: string): Promise<void> {
+  await card(page, fromId).click();
+  const port = card(page, fromId)
+    .locator('xpath=..')
+    .getByRole('button', { name: /^Conectar desde o hacia / });
+  const from = centreOf(await settledBox(port));
+  const to = centreOf(await settledBox(card(page, toId)));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 8 });
+  // The target is read again once the button is down: the map may have shifted on pointerdown.
+  const target = centreOf(await settledBox(card(page, toId)));
+  await page.mouse.move(target.x, target.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+// -------------------------------------------------------------------------------------------------
+// Prerequisites screen helpers
+// -------------------------------------------------------------------------------------------------
+
+/** The left column, «Unidades y nodos disponibles». */
+export function candidates(page: Page): Locator {
+  return page.getByRole('region', { name: 'Unidades y nodos disponibles' });
+}
+
+/** The row of a candidate unit: its main button, whose name starts with the unit name. */
+export function unitRow(page: Page, name: string): Locator {
+  return candidates(page).getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
+/** A node inside an unfolded unit (`#contents-<unit id>`), by the start of its name. */
+export function nodeRow(page: Page, unitId: string, name: string): Locator {
+  return page
+    .locator(`#contents-${unitId}`)
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
+/** The right panel, «Configuración de acceso». */
+export function accessPanel(page: Page): Locator {
+  return page.getByRole('complementary', { name: 'Configuración de acceso' });
 }
