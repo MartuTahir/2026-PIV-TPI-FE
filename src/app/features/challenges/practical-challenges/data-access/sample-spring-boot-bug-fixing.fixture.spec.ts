@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { readGradingSuites } from '../auto-grading/data-access/cards/grading-yaml-to-cards';
+
 import { WorkspaceFileDto } from './practical-challenges.models';
 import {
   buildSpringBootBugFixingSample,
@@ -297,6 +299,25 @@ describe('Spring Boot sample over a draft that grades a frontend', () => {
     expect(pointsOf(grading).reduce((sum, points) => sum + points, 0)).toBe(100);
     expect(pointsOf(grading)).toEqual([20, 30, 50]);
     expect(mapOf(grading)).toBe('suite_to_component: boundary: api rules: api frontend: web');
+  });
+
+  // The JavaScript template seeds web-starter.test.js next to bug-fix.test.js: one suite selecting both made the
+  // execution tab say the file could not be edited as cards.
+  it('gives the bug-fix and the web-starter Vitest files a suite each, still editable as cards', () => {
+    const draft = [
+      ...draftFor('javascript-frontend', 'tests/hidden/bug-fix.test.js'),
+      { path: 'tests/components/web/tests/hidden/web-starter.test.js', content: 'starter' },
+    ];
+    const grading = gradingOf(replaceSpringBootExercise(draft, ROOT, 'r'));
+
+    expect(readGradingSuites(grading).unsupported).toBe(false);
+    expect(pointsOf(grading)).toEqual([20, 30, 25, 25]);
+    expect(grading).toContain(
+      'visibility: score\n    scoring: proportional\n    select:\n      classes:\n        - tests/hidden/web-starter.test.js',
+    );
+    expect(mapOf(grading)).toBe(
+      'suite_to_component: boundary: api rules: api frontend-bug-fix: web frontend-web-starter: web',
+    );
   });
 
   it('adds no frontend suite and no extra points when the evaluation leaves the frontend out', () => {
