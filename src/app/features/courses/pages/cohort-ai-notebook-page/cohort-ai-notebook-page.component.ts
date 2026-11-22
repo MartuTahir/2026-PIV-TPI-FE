@@ -53,6 +53,7 @@ import {
   changeOf,
   draftOf,
   firstDayOf,
+  hasOwnCap,
   invalidFields,
 } from './notebook-course-draft';
 
@@ -292,7 +293,29 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** Ceiling shown next to a field, or null without one. */
-  protected ceiling(field: 'limit' | 'files' | 'mb'): number | null {
+  /** The backend has the daily cap of the own key: its row shows. */
+  protected readonly showsOwnCap = computed(() => {
+    const settings = this.settings();
+    return !!settings && hasOwnCap(settings);
+  });
+
+  /** "Propio del curso" on the daily cap of the own key, when the course set its own. */
+  protected readonly ownCapIsOwn = computed(() => {
+    const value = this.settings()?.studentKeyDailyLimit;
+    return value !== null && value !== undefined;
+  });
+
+  /** "Referencia de la institución: 300 · máximo 300": the institution's cap is also the top. */
+  protected readonly ownCapHint = computed(() => {
+    const settings = this.settings();
+    const base = this.i18n.t('courseNotebookSettings.questions.ownKeyCapHint');
+    const value = settings?.defaults.studentKeyDailyLimit;
+    if (!settings?.editable || typeof value !== 'number') return base;
+    const reference = this.i18n.t('courseNotebookSettings.hintReference', { value, max: value });
+    return `${base} ${reference}`;
+  });
+
+  protected ceiling(field: 'limit' | 'files' | 'mb' | 'ownCap'): number | null {
     const settings = this.settings();
     return settings ? ceilingOf(settings, field) : null;
   }
@@ -309,7 +332,9 @@ export class CohortAiNotebookPageComponent {
   protected fieldError(field: NotebookDraftField): string {
     if (!this.invalid().includes(field)) return '';
     const top =
-      field === 'limit' || field === 'files' || field === 'mb' ? this.ceiling(field) : null;
+      field === 'limit' || field === 'files' || field === 'mb' || field === 'ownCap'
+        ? this.ceiling(field)
+        : null;
     return top === null
       ? this.i18n.t('courseNotebookSettings.errors.' + field)
       : this.i18n.t('courseNotebookSettings.errors.range', { max: top });

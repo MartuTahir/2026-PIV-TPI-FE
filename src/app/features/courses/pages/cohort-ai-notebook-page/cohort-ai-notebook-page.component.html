@@ -201,6 +201,33 @@
                   (valueChange)="update('limit', $event)"
                 />
               </div>
+              @if (showsOwnCap()) {
+                <div class="set">
+                  <div class="txt">
+                    <p class="name">
+                      {{ 'courseNotebookSettings.questions.ownKeyCap' | t }}
+                      @if (ownKey() && ownCapIsOwn()) {
+                        <generic-badge tone="primary" size="sm">
+                          {{ 'courseNotebookSettings.ownValue' | t }}
+                        </generic-badge>
+                      }
+                    </p>
+                    <p class="desc">{{ ownCapHint() }}</p>
+                  </div>
+                  <generic-input
+                    class="num"
+                    type="number"
+                    [stepper]="false"
+                    labelHidden
+                    [label]="'courseNotebookSettings.questions.ownKeyCap' | t"
+                    [unit]="'courseNotebookSettings.questions.unit.DAILY' | t"
+                    [value]="d.ownCap"
+                    [disabled]="!ownKey()"
+                    [error]="fieldError('ownCap')"
+                    (valueChange)="update('ownCap', $event)"
+                  />
+                </div>
+              }
             </generic-section-card>
 
             <generic-section-card
@@ -320,6 +347,12 @@
                   <dt>{{ 'courseNotebookSettings.preview.questions.' + d.period | t }}</dt>
                   <dd>{{ d.limit }}</dd>
                 </div>
+                @if (showsOwnCap()) {
+                  <div class="ph">
+                    <dt>{{ 'courseNotebookSettings.preview.ownKeyCap' | t }}</dt>
+                    <dd>{{ d.ownCap }}</dd>
+                  </div>
+                }
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.files' | t }}</dt>
                   <dd>{{ d.files }}</dd>

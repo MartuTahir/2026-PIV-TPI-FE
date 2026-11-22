@@ -18575,7 +18575,10 @@
           "limit": "Perguntas por aluno",
           "at": "às",
           "hs": "h",
-          "timeError": "Preencha a hora (0 a 23) e os minutos (0 a 59)."
+          "timeError": "Preencha a hora (0 a 23) e os minutos (0 a 59).",
+          "ownKeyCap": "Limite diário com key própria",
+          "ownKeyCapHint": "Perguntas por dia de um aluno que responde com a própria key. Não usa créditos nem o limite acima. Máximo {{ max }}.",
+          "perDay": "por dia"
         },
         "files": {
           "title": "Arquivos",
@@ -18609,7 +18612,8 @@
           "of": "{{ used }} de {{ total }}",
           "size": "Tamanho máximo",
           "renews": "Renova",
-          "links": "Links e notas"
+          "links": "Links e notas",
+          "ownKeyCap": "Limite diário com a key dele"
         },
         "errors": {
           "min": "Digite um número inteiro válido.",
@@ -27420,12 +27424,12 @@
         "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota.",
         "interactionLimit": "Você chegou ao limite de interações. Ele é restabelecido {{ when }}.",
         "interactionLimitNoTime": "Você chegou ao limite de interações. Tente de novo quando ele for restabelecido.",
-        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a ou remova-a para continuar com a do curso.",
+        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a no seu perfil ou escolha a key do curso.",
         "settings": "Configurações",
         "dailyCapLimit": "Você chegou ao limite diário com sua key. Ele é restabelecido {{ when }}.",
         "dailyCapLimitNoTime": "Você chegou ao limite diário com sua key. Tente de novo quando ele for restabelecido.",
         "keyFailedReason": {
-          "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a ou remova-a.",
+          "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a no seu perfil ou escolha a key do curso.",
           "rate_limited": "Sua key de {{ provider }} está limitada pelo provedor. Tente daqui a pouco.",
           "quota_exhausted": "Sua key de {{ provider }} ficou sem saldo."
         }
@@ -27608,7 +27612,9 @@
           "quota_exhausted": "a cota da sua key acabou",
           "other": "erro do provedor"
         },
-        "noCourseModel": "O curso ainda não tem um modelo para o caderno."
+        "noCourseModel": "O curso ainda não tem um modelo para o caderno.",
+        "failing": "Sua key não está respondendo. Revise-a no seu perfil ou escolha a key do curso.",
+        "useCourse": "Usar a key do curso"
       },
       "labels": {
         "manage": "Etiquetas",
@@ -27675,12 +27681,16 @@
           "ownSummary": "Sem interações do curso nem créditos · limite diário {{ cap }}",
           "ownMissing": "Você ainda não cadastrou uma key no seu perfil.",
           "periodHint": "Trocar de key não reinicia suas interações do período.",
-          "soon": "Em breve você vai poder escolher com qual key responde.",
           "model": "Modelo com sua key",
           "modelHint": "Só os modelos que seu professor habilitou para keys de alunos.",
           "keysTitle": "Suas keys",
           "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
-          "manage": "Gerenciar minhas keys"
+          "manage": "Gerenciar minhas keys",
+          "ownSummaryNoCap": "Sem interações do curso nem créditos",
+          "ownFailing": "Sua key não está respondendo. Revise-a no seu perfil ou escolha a key do curso.",
+          "ownFailingTag": "Não responde",
+          "ownSwitchOff": "Neste curso seu professor não permite usar keys próprias.",
+          "failingNotice": "Enquanto você responder com sua key, o caderno não vai conseguir responder. Nunca trocamos de key por você."
         }
       },
       "sourceText": {
@@ -47464,7 +47474,9 @@
         "DAILY": "por dia",
         "WEEKLY": "por semana",
         "MONTHLY": "por mês"
-      }
+      },
+      "ownKeyCap": "Limite diário com key própria",
+      "ownKeyCapHint": "Para os alunos que respondem com a própria key."
     },
     "weekDay": {
       "1": "Segunda-feira",
@@ -47524,7 +47536,8 @@
       "daily": "todos os dias às {{ time }}",
       "onDay": "{{ day }} às {{ time }}",
       "foot": "O que você não mudar segue os valores da instituição.",
-      "links": "Links e notas"
+      "links": "Links e notas",
+      "ownKeyCap": "Limite diário com a key dele"
     }
   }
 }

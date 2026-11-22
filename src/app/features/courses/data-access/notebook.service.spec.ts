@@ -237,6 +237,19 @@ describe('NotebookService', () => {
     expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
+  it('chooses the key with PUT .../key, quiet and traced', () => {
+    const { http, service } = setup();
+    service.setKeyChoice('c 1', 'course').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'PUT /llm/courses/c%201/agent/notebook/key',
+    ]);
+    expect(http.calls[0].body).toEqual({ source: 'course' });
+    const headers = http.calls[0].options?.headers as Record<string, string>;
+    expect(headers['traceparent']).toMatch(/^00-/);
+    expect(headers['X-Request-Id']).toBeTruthy();
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('reads, saves and resets the default profile or the one of a conversation', () => {
     const { http, service } = setup();
     const conversation = signal<string | undefined>(undefined);

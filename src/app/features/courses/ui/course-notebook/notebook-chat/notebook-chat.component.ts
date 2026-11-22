@@ -104,6 +104,8 @@ export class NotebookChatComponent {
   readonly courseProviders = input('');
   /** The student's own keys, in their profile. */
   readonly keysLink = input('');
+  /** The student can choose the course key: a failing own key offers "Usar la key del curso". */
+  readonly canUseCourseKey = input(false);
   /** What the last failed question carried (when it starts over, which key failed and why). */
   readonly failureInfo = input<NotebookFailureDetail | null>(null);
   /** Until when nothing can be sent, already written; empty when nothing blocks. */
@@ -143,6 +145,8 @@ export class NotebookChatComponent {
   readonly saveSummary = output<AgentChatMessage>();
   /** Opens "Configuración": the assistant of the conversation on screen and the key. */
   readonly openSettings = output<void>();
+  /** Opens "Configuración" on the key, to choose the course key; nothing changes on its own. */
+  readonly useCourseKey = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** The counter only shows once the question nears the limit: until then it is noise. */

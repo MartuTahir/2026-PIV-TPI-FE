@@ -35,6 +35,6 @@ export const environment = {
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,
   // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
-  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
-  notebookKeyChoiceEnabled: false,
+  // Needs llm-service with `PUT .../agent/notebook/key`: set it to false to hide the choice again.
+  notebookKeyChoiceEnabled: true,
 };

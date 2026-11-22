@@ -10,9 +10,6 @@ export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
 /** Longest own note, in characters (the default until `GET /` answers). */
 export const NOTEBOOK_MAX_NOTE_CHARS = 100_000;
 
-/** Interactions a day with the student's own key: a fixed cap of the platform (4.107.0). */
-export const NOTEBOOK_STUDENT_KEY_DAILY_CAP = 300;
-
 /** Shortest own note, in characters; the backend answers 422 under it. */
 export const NOTEBOOK_MIN_NOTE_CHARS = 100;
 
@@ -157,15 +154,38 @@ export interface NotebookCredits {
   readonly resetsAt: null;
 }
 
-/** Why the student's own key does not apply in this course. */
-export type NotebookKeyReason = 'SWITCH_OFF' | 'NO_KEY' | 'PROVIDER_MISMATCH' | 'NO_COURSE_MODEL';
+/**
+ * Why the student's own key does not answer in this course. `CHOSEN_COURSE`: the student chose the
+ * course key. `KEY_FAILING`: their key is chosen but the provider rejects it; the notebook never
+ * falls back to the course key on its own.
+ */
+export type NotebookKeyReason =
+  | 'SWITCH_OFF'
+  | 'NO_KEY'
+  | 'PROVIDER_MISMATCH'
+  | 'NO_COURSE_MODEL'
+  | 'CHOSEN_COURSE'
+  | 'KEY_FAILING';
+
+/** A key the notebook can answer with: the course's or the student's own. */
+export type NotebookKeySource = 'course' | 'student';
 
 /** Which key the notebook answers with: the student's own or the course's. */
 export interface NotebookKey {
-  readonly source: 'student' | 'course';
+  readonly source: NotebookKeySource;
+  /**
+   * The key the student chose. A backend before the choice leaves it out: then the key that
+   * answers stands for it.
+   */
+  readonly choice?: NotebookKeySource;
   readonly hasKey: boolean;
   readonly applicable: boolean;
   readonly reason: NotebookKeyReason | null;
+  /**
+   * Interactions a day with the own key in this course, whichever key is chosen. A backend without
+   * it leaves it out: then only `usage.limit` tells it, and only while the own key answers.
+   */
+  readonly studentDailyLimit?: number | null;
   /** Providers the course models run on: a key of one of them is the one that works. */
   readonly courseProviders: readonly string[];
 }

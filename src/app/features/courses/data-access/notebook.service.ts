@@ -8,6 +8,7 @@ import { AgentChat, AgentChatTurn } from './agent-chat.models';
 import {
   NotebookConversation,
   NotebookInfo,
+  NotebookKeySource,
   NotebookLabel,
   NotebookNote,
   NotebookNoteRequest,
@@ -63,6 +64,11 @@ export interface NotebookQuestionOptions {
 /** The body of a question; the case interceptor sends the ids in snake case. */
 interface NotebookQuestion extends NotebookQuestionOptions {
   readonly text: string;
+}
+
+/** The body of `PUT .../key`. */
+interface NotebookKeyChoiceInput {
+  readonly source: NotebookKeySource;
 }
 
 /** What a student can change about a label. */
@@ -375,6 +381,19 @@ export class NotebookService {
     return this.http.put<NotebookProfile, NotebookProfileInput>(
       profilePath(cohortId, conversationId),
       profile,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /**
+   * Chooses the key the notebook answers with (`PUT .../key`). `course` is always accepted;
+   * `student` answers 422 when the own key cannot answer in the course. The page reads the
+   * notebook again afterwards, so the answer body is not needed.
+   */
+  setKeyChoice(cohortId: string, source: NotebookKeySource): Observable<void> {
+    return this.http.put<void, NotebookKeyChoiceInput>(
+      `${notebookPath(cohortId)}/key`,
+      { source },
       { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }

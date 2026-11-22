@@ -32,6 +32,7 @@ import {
   LAST_MONTH_DAY,
   MAX_MONTH_DAY,
   NOTEBOOK_PERIODS,
+  NOTEBOOK_STUDENT_KEY_DAILY_MAX,
   defaultResetDay,
   periodKey,
   sameValues,
@@ -132,6 +133,11 @@ export class NotebookSettingsPanelComponent {
     }));
     return [...days, { value: String(LAST_MONTH_DAY), label: this.i18n.t(`${PREFIX}.lastDay`) }];
   });
+  /** Highest daily cap of the own key the backend accepts. */
+  protected readonly ownKeyCapMax = computed(
+    () => this.baseline()?.technical.maxStudentKeyDailyLimit ?? NOTEBOOK_STUDENT_KEY_DAILY_MAX,
+  );
+
   protected readonly unit = computed(() => {
     const period = this.draft()?.questions.period ?? 'DAILY';
     return this.i18n.t(`${PREFIX}.perPeriod.${periodKey(period)}`);
@@ -226,7 +232,10 @@ export class NotebookSettingsPanelComponent {
     }));
   }
 
-  protected setQuestion(field: 'limit' | 'resetHour' | 'resetMinute', value: string): void {
+  protected setQuestion(
+    field: 'limit' | 'resetHour' | 'resetMinute' | 'studentKeyDailyLimit',
+    value: string,
+  ): void {
     this.update(draft => ({
       ...draft,
       questions: { ...draft.questions, [field]: toNumber(value) },

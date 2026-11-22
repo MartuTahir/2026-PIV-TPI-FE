@@ -121,6 +121,20 @@
     <generic-callout tone="info" density="compact">
       {{ 'courses.notebook.key.noCourseModel' | t }}
     </generic-callout>
+  } @else if (keyNotice() === 'keyFailing' && failure() !== 'studentKeyFailed') {
+    <generic-callout tone="danger" density="compact">
+      {{ 'courses.notebook.key.failing' | t }}
+      @if (canUseCourseKey()) {
+        <generic-button action variant="primary" size="sm" (click)="useCourseKey.emit()">
+          {{ 'courses.notebook.key.useCourse' | t }}
+        </generic-button>
+      }
+      @if (keysLink()) {
+        <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+          {{ 'courses.notebook.key.manage' | t }}
+        </a>
+      }
+    </generic-callout>
   }
 
   @if (conversationFailed()) {
@@ -245,6 +259,11 @@
       @case ('studentKeyFailed') {
         <generic-callout tone="danger" density="compact" [live]="true">
           {{ keyFailureText() }}
+          @if (canUseCourseKey()) {
+            <generic-button action variant="primary" size="sm" (click)="useCourseKey.emit()">
+              {{ 'courses.notebook.key.useCourse' | t }}
+            </generic-button>
+          }
           @if (keysLink()) {
             <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
               {{ 'courses.notebook.key.manage' | t }}

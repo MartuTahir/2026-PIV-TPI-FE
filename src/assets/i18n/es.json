@@ -18575,7 +18575,10 @@
           "limit": "Preguntas por alumno",
           "at": "a las",
           "hs": "hs",
-          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59)."
+          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59).",
+          "ownKeyCap": "Tope diario con key propia",
+          "ownKeyCapHint": "Preguntas por día de un alumno que responde con su propia key. No usa créditos ni el límite de arriba. Máximo {{ max }}.",
+          "perDay": "por día"
         },
         "files": {
           "title": "Archivos",
@@ -18609,7 +18612,8 @@
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
           "renews": "Se renuevan",
-          "links": "Links y notas"
+          "links": "Links y notas",
+          "ownKeyCap": "Tope diario con su key"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -27420,12 +27424,12 @@
         "cancelled": "Cancelaste la pregunta. No se descontó de tu cupo.",
         "interactionLimit": "Llegaste al límite de interacciones. Se restablece {{ when }}.",
         "interactionLimitNoTime": "Llegaste al límite de interacciones. Volvé a intentar cuando se restablezca.",
-        "keyFailed": "Tu key de {{ provider }} falló ({{ reason }}). Revisala o quitala para seguir con la del curso.",
+        "keyFailed": "Tu key de {{ provider }} falló ({{ reason }}). Revisala en tu perfil o elegí la key del curso.",
         "settings": "Configuración",
         "dailyCapLimit": "Llegaste al tope diario con tu key. Se restablece {{ when }}.",
         "dailyCapLimitNoTime": "Llegaste al tope diario con tu key. Volvé a intentar cuando se restablezca.",
         "keyFailedReason": {
-          "invalid_key": "Tu key de {{ provider }} fue rechazada. Revisala o quitala.",
+          "invalid_key": "Tu key de {{ provider }} fue rechazada. Revisala en tu perfil o elegí la key del curso.",
           "rate_limited": "Tu key de {{ provider }} está limitada por el proveedor. Probá en un rato.",
           "quota_exhausted": "Tu key de {{ provider }} se quedó sin saldo."
         }
@@ -27608,7 +27612,9 @@
           "quota_exhausted": "se agotó la cuota de tu key",
           "other": "error del proveedor"
         },
-        "noCourseModel": "El curso todavía no tiene un modelo para el cuaderno."
+        "noCourseModel": "El curso todavía no tiene un modelo para el cuaderno.",
+        "failing": "Tu key no está respondiendo. Revisala en tu perfil o elegí la key del curso.",
+        "useCourse": "Usar la key del curso"
       },
       "labels": {
         "manage": "Etiquetas",
@@ -27675,12 +27681,16 @@
           "ownSummary": "Sin interacciones del curso ni créditos · tope diario {{ cap }}",
           "ownMissing": "Todavía no cargaste una key en tu perfil.",
           "periodHint": "Cambiar de key no reinicia tus interacciones del período.",
-          "soon": "Pronto vas a poder elegir con qué key responde.",
           "model": "Modelo con tu key",
           "modelHint": "Solo los modelos que habilitó tu docente para keys de alumnos.",
           "keysTitle": "Tus keys",
           "keysHint": "Cargá, cambiá o quitá tus keys desde tu perfil.",
-          "manage": "Administrar mis keys"
+          "manage": "Administrar mis keys",
+          "ownSummaryNoCap": "Sin interacciones del curso ni créditos",
+          "ownFailing": "Tu key no está respondiendo. Revisala en tu perfil o elegí la key del curso.",
+          "ownFailingTag": "No responde",
+          "ownSwitchOff": "En este curso tu docente no permite usar keys propias.",
+          "failingNotice": "Mientras respondas con tu key, el cuaderno no va a poder contestar. Nunca cambiamos de key por vos."
         }
       },
       "sourceText": {
@@ -47464,7 +47474,9 @@
         "DAILY": "por día",
         "WEEKLY": "por semana",
         "MONTHLY": "por mes"
-      }
+      },
+      "ownKeyCap": "Tope diario con key propia",
+      "ownKeyCapHint": "Para los alumnos que responden con su key."
     },
     "weekDay": {
       "1": "Lunes",
@@ -47524,7 +47536,8 @@
       "daily": "todos los días a las {{ time }}",
       "onDay": "{{ day }} a las {{ time }}",
       "foot": "Lo que no cambies sigue los valores de la institución.",
-      "links": "Links y notas"
+      "links": "Links y notas",
+      "ownKeyCap": "Tope diario con su key"
     }
   }
 }

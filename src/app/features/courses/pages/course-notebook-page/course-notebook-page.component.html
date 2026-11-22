@@ -118,7 +118,9 @@
         (clearChat)="clearOpen.set(true)"
         (saveSummary)="saveSummary($event)"
         [settingsOpen]="settingsOpen()"
+        [canUseCourseKey]="keyChoiceEnabled"
         (openSettings)="openSettings()"
+        (useCourseKey)="openSettings('key')"
       />
     </div>
   </div>
@@ -148,12 +150,15 @@
     [inConversation]="conversationId() !== ''"
     [saving]="settingsBusy()"
     [error]="settingsError()"
+    [startTab]="settingsTab()"
     [keySource]="keySource()"
     [hasOwnKey]="hasOwnKey()"
+    [keyReason]="keyReason()"
+    [courseProviders]="courseProviders()"
+    [ownDailyLimit]="ownDailyLimit()"
     [courseKeySummary]="courseKeySummary()"
     [keyChoiceEnabled]="keyChoiceEnabled"
     (save)="saveSettings($event)"
-    (restore)="restoreSettings($event)"
     (reloadProfile)="profileRef.reload()"
     (manageKeys)="manageKeys()"
   />
