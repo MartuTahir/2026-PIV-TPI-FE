@@ -13924,11 +13924,11 @@
           "clearSearch": "Limpar busca",
           "moreLabel": "Filtrar por valores das métricas",
           "rangeMin": "{{ metric }}: mínimo",
-          "rangeMax": "{{ metric }}: máximo"
-        },
-        "truncated": {
-          "title": "Mostrando as primeiras {{ shown }} de {{ total }} linhas",
-          "body": "Restrinja o período ou agrupe por menos dimensões para vê-las todas. O arquivo exportado traz todas as linhas."
+          "rangeMax": "{{ metric }}: máximo",
+          "searchValues": {
+            "loading": "Carregando os valores para pesquisar: por enquanto a pesquisa não inclui todas as colunas.",
+            "error": "Não foi possível carregar os valores de algumas colunas, então a pesquisa não as inclui."
+          }
         }
       },
       "form": {

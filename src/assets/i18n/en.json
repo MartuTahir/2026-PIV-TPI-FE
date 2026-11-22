@@ -13924,11 +13924,11 @@
           "clearSearch": "Clear search",
           "moreLabel": "Filter by metric values",
           "rangeMin": "{{ metric }}: minimum",
-          "rangeMax": "{{ metric }}: maximum"
-        },
-        "truncated": {
-          "title": "Showing the first {{ shown }} of {{ total }} rows",
-          "body": "Narrow the period or group by fewer dimensions to see them all. The exported file does hold every row."
+          "rangeMax": "{{ metric }}: maximum",
+          "searchValues": {
+            "loading": "Loading the values to search: for now the search does not cover every column.",
+            "error": "The values of some columns could not be loaded, so the search leaves them out."
+          }
         }
       },
       "form": {
