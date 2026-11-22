@@ -26912,7 +26912,7 @@
         "attemptsTotal": "{{ total }} in total",
         "attemptsFreeOf": "{{ used }} of {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "All used",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Opens with no lives; passing it recovers one",
         "lives": "Lives",
@@ -32474,6 +32474,7 @@
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "We could not load the question. Open it from the bank again or retry.",
       "updated": "Question saved as v{{ number }}",
+      "copiesKeepVersion": "Quizzes that already use it keep their version.",
       "discardFailed": "The question could not be retired",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch.",
@@ -32487,9 +32488,9 @@
     },
     "impact": {
       "title": "Confirm the recalculation",
-      "attention": "Some grades may go down",
-      "warning": "This recalculates {{ count }} submissions; some grades may go down.",
-      "warningOne": "This recalculates 1 submission; some grades may go down.",
+      "attention": "Some grades may change",
+      "warning": "This recalculates {{ count }} submissions; some grades may change.",
+      "warningOne": "This recalculates 1 submission; some grades may change.",
       "requeued": "{{ count }} answers go back to your grading queue.",
       "requeuedOne": "1 answer goes back to your grading queue.",
       "contentsTitle": "Affected contents",
@@ -32500,7 +32501,7 @@
       "reasonLabel": "Reason for the change (optional)",
       "reasonHint": "It is recorded with the recalculation.",
       "confirm": "Recalculate and save",
-      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may go down.",
+      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may change.",
       "questionsTitle": "Questions that recalculate",
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
@@ -43149,6 +43150,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Pending appeal",
+      "one": "One answer of this attempt has an unresolved appeal.",
+      "many": "{{ count }} answers of this attempt have an unresolved appeal.",
+      "link": "Go to Appeals"
+    },
     "title": "Attempt delivery",
     "back": "Grades",
     "backToTracking": "Submission tracking",

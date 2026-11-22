@@ -1,4 +1,4 @@
-import { HttpContext, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -132,15 +132,49 @@ describe('ChallengeAudienceService', () => {
     expect([...restricted()]).toEqual(['c-1']);
   });
 
-  it('blocks nothing when the batch read fails', () => {
-    httpStub.post.mockReturnValueOnce(throwError(() => new Error('down')));
+  it('asks each challenge by itself when the service has no batch route', () => {
+    httpStub.post.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 405 })));
+    // The ids are asked in order: c-1, then c-2.
+    httpStub.get
+      .mockReturnValueOnce(of({ eligible: false, reason: 'NOT_IN_AUDIENCE' }))
+      .mockReturnValueOnce(of({ eligible: true, reason: null }));
+    const svc = service();
+    const restricted = TestBed.runInInjectionContext(() =>
+      svc.restrictedChallenges(() => ['c-1', 'c-2']),
+    );
+    TestBed.flushEffects();
+
+    expect(httpStub.post).toHaveBeenCalledTimes(1);
+    expect(httpStub.get).toHaveBeenCalledTimes(2);
+    expect(httpStub.get.mock.calls[0][0]).toBe(ELIGIBILITY_PATH);
+    expect([...restricted()]).toEqual(['c-1']);
+  });
+
+  it('leaves open a challenge whose own read also fails', () => {
+    httpStub.post.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    httpStub.get.mockReturnValueOnce(throwError(() => new Error('down')));
     const svc = service();
     const restricted = TestBed.runInInjectionContext(() => svc.restrictedChallenges(() => ['c-1']));
     TestBed.flushEffects();
 
-    expect(httpStub.post).toHaveBeenCalledTimes(1);
+    expect(httpStub.get).toHaveBeenCalledTimes(1);
     expect(restricted().size).toBe(0);
   });
+
+  it.each([401, 500, 503, 0])(
+    'does not ask each challenge when the batch fails with %i: the service itself is failing',
+    status => {
+      httpStub.post.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      const svc = service();
+      const restricted = TestBed.runInInjectionContext(() =>
+        svc.restrictedChallenges(() => ['c-1', 'c-2']),
+      );
+      TestBed.flushEffects();
+
+      expect(httpStub.get).not.toHaveBeenCalled();
+      expect(restricted().size).toBe(0);
+    },
+  );
 
   it('asks nothing for an empty list, which is how a teacher is left unchecked', () => {
     const svc = service();
