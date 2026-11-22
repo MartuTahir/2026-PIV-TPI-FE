@@ -296,6 +296,18 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.state.availabilityErrorsShown()).toBe(true);
   });
 
+  it('marks the step where a multi-step jump stops as reached', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '' });
+
+    expect(batch.state.reached()).toBe(1);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.reached()).toBe(2);
+  });
+
   it('gives every resource, in order, with the common settings once all are valid', () => {
     const batch = batchWith();
     batch.state.pickKind('link');

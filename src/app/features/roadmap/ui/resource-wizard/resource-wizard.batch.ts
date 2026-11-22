@@ -304,6 +304,7 @@ export class ResourceBatchState {
         this.activeId.set(bad.id);
         bad.state.showErrors(step);
         this.state.step.set(step);
+        if (step > this.state.reached()) this.state.reached.set(step);
         return false;
       }
     }
