@@ -6261,7 +6261,8 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
       canWrite: false,
     });
     fixture.detectChanges();
-    expect(page.teachingAssignmentMissing()).toBe(true);
+    // A read-only teacher is assigned: the missing-assignment message is not theirs.
+    expect(page.teachingAssignmentMissing()).toBe(false);
 
     // An ADMIN outside the roster (no membership) is never told it is unassigned.
     facadeMembership.set(null);

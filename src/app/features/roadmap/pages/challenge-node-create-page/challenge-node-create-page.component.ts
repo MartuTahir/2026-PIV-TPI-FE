@@ -847,12 +847,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly teachingAssignmentMissing = computed(() => {
     const membership = this.facade.membership();
+    // A read-only teacher is assigned: their own callout explains the role, not a missing assignment.
+    const readOnlyTeacher = membership?.role === 'PROFESSOR_READ_ONLY';
     return (
       !this.facade.isLoading() &&
       this.permissions.can('authorChallenges') &&
       !!this.facade.cohort() &&
       membership !== null &&
-      !membership.canWrite
+      !membership.canWrite &&
+      !readOnlyTeacher
     );
   });
   readonly canWrite = computed(
