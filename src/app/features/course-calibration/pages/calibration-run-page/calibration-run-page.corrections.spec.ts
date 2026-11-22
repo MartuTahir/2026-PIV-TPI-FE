@@ -100,6 +100,7 @@ describe('CalibrationRunPageComponent corrections', () => {
   let page: CalibrationRunPageComponent;
   let element: HTMLElement;
   let navigate: Mock;
+  let metricsResource = fakeResource<RunMetrics | undefined>(METRICS);
   const api = {
     correctReferenceScoresBatch: vi.fn(),
     acceptCaseModelScores: vi.fn(),
@@ -130,7 +131,7 @@ describe('CalibrationRunPageComponent corrections', () => {
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            metricsResource: () => fakeResource(METRICS),
+            metricsResource: () => metricsResource,
             activeResource: () => fakeResource(undefined),
           },
         },
@@ -343,6 +344,19 @@ describe('CalibrationRunPageComponent corrections', () => {
     expect(page.edits().changed).toBe(1);
     expect(page.typedOf('k2')).toEqual({ claridad: '60' });
     expect(api.correctReferenceScoresBatch).not.toHaveBeenCalled();
+  });
+
+  it('shows a retry when metrics fail even if the golden set loaded', () => {
+    metricsResource = fakeResource<RunMetrics | undefined>(undefined);
+    metricsResource.error.set(new HttpErrorResponse({ status: 503 }));
+    render();
+    fixture.detectChanges();
+    expect(page.casesFailed()).toBe(true);
+    expect(page.casesLoading()).toBe(false);
+    expect(element.textContent).toContain('calibrationFlow.run.cases.loadError');
+    page.reloadCases();
+    expect(metricsResource.reload).toHaveBeenCalled();
+    metricsResource = fakeResource<RunMetrics | undefined>(METRICS);
   });
 
   it('discards the edits of the run on screen, and only them', () => {

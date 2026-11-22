@@ -286,7 +286,9 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
 
   /** The cases of the run could not be read: the page says so and offers to read them again. */
   readonly casesFailed = computed(
-    () => !!(this.goldenSet.error() ?? this.metrics.error()) && !this.goldenSet.value(),
+    () =>
+      (!!this.goldenSet.error() && !this.goldenSet.value()) ||
+      (!!this.metrics.error() && !this.metrics.value()),
   );
   readonly casesLoading = computed(
     () =>
