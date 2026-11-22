@@ -1536,6 +1536,11 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (confirmed)="confirmDiscard()"
             (cancelled)="cancelDiscard()"
           >
+            @if (target !== 'budget' && budgetDirty()) {
+              <p data-testid="discard-also-budget">
+                {{ 'practicalAuthoringV2.discardConfirm.alsoBudget' | t }}
+              </p>
+            }
             <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
           </generic-confirm-modal>
         }
@@ -1624,6 +1629,11 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (cancelled)="cancelLeave()"
           >
             <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
+            @if (leaveScope() !== 'budget' && budgetDirty()) {
+              <p data-testid="leave-also-budget">
+                {{ 'practicalAuthoringV2.unsavedLeave.alsoBudget' | t }}
+              </p>
+            }
           </generic-confirm-modal>
         }
         @if (postCommitOpen()) {
@@ -4967,7 +4977,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const grading = this.autoGradingPage();
     // The turn budget has its own endpoint: it is saved beside the files, and alone when only it changed.
     if (grading?.budgetDirty()) {
-      grading.saveBudgetChange();
+      if (grading.budgetSaveDisabled()) {
+        this.selectTab('execution');
+        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.budgetInvalid'));
+      } else {
+        grading.saveBudgetChange();
+      }
       if (!this.isDirty() && !this.rubricDirty() && !this.statementPendingPublish()) return;
     }
     if (!grading) {

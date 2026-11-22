@@ -34511,7 +34511,8 @@
         "saving": "If you leave now, the save may not complete."
       },
       "stay": "Keep editing",
-      "confirm": "Leave without saving"
+      "confirm": "Leave without saving",
+      "alsoBudget": "The change to the assistant's turn budget is lost too."
     },
     "discarded": "Changes discarded",
     "discardConfirm": {
@@ -34524,7 +34525,8 @@
       },
       "irreversible": "This cannot be undone.",
       "confirm": "Discard changes",
-      "cancel": "Keep editing"
+      "cancel": "Keep editing",
+      "alsoBudget": "The change to the assistant's turn budget is discarded too."
     },
     "saved": "Changes saved",
     "afterCommit": {
@@ -34664,7 +34666,8 @@
     "bugFixFrontend": {
       "javaOnly": "Only the tests of the Java project run: plant the bug in Java. The frontend comes with the challenge but is not graded.",
       "eitherProject": "The tests of the Java project and of the frontend run: the bug can be in either of them. One private test failing in one of them is enough."
-    }
+    },
+    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

@@ -34511,7 +34511,8 @@
         "saving": "Si salís ahora, puede que el guardado no se complete."
       },
       "stay": "Seguir editando",
-      "confirm": "Salir sin guardar"
+      "confirm": "Salir sin guardar",
+      "alsoBudget": "También se pierde el cambio del presupuesto de turnos del asistente."
     },
     "discarded": "Cambios descartados",
     "discardConfirm": {
@@ -34524,7 +34525,8 @@
       },
       "irreversible": "Esta acción no se puede deshacer.",
       "confirm": "Descartar cambios",
-      "cancel": "Seguir editando"
+      "cancel": "Seguir editando",
+      "alsoBudget": "También se descarta el cambio del presupuesto de turnos del asistente."
     },
     "saved": "Cambios guardados",
     "afterCommit": {
@@ -34664,7 +34666,8 @@
     "bugFixFrontend": {
       "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
       "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
-    }
+    },
+    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites»."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",

@@ -5821,6 +5821,55 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('budget');
     });
 
+    it('names the budget too when the exit drops it together with the files', () => {
+      const page = openExecution();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      leaveBudgetDirty(page);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
+      expect(document.body.textContent).toContain(
+        'También se descarta el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('names the budget too in the leave notice when the files changed as well', () => {
+      const page = openExecution();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      leaveBudgetDirty(page);
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.leaveScope()).toBe('files');
+      expect(document.body.textContent).toContain(
+        'También se pierde el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('says why the header Save does not save an invalid budget', () => {
+      const page = openExecution();
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('0');
+      fixture.detectChanges();
+      const saved = vi.spyOn(page, 'saveBudgetChange');
+
+      fixture.componentInstance.saveHeader();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        'El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites».',
+      );
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+    });
+
     it('is saved by the header Save, alone when nothing else changed', () => {
       const page = openExecution();
       leaveBudgetDirty(page);
