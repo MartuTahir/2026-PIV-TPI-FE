@@ -86,6 +86,19 @@ describe('TeacherRuleProposalComponent', () => {
 
   beforeEach(() => TestBed.resetTestingModule());
 
+  it('ignores an older proposal that answers after a newer one', async () => {
+    const first = new Subject<TeacherRule>();
+    const second = new Subject<TeacherRule>();
+    const queue = [first, second];
+    await setup(() => queue.shift() ?? second);
+    fixture.componentRef.setInput('attemptId', 'a2');
+    await settle();
+    second.next(rule({ id: 'new', criterion: 'Regla nueva.' }));
+    first.next(rule({ id: 'old', criterion: 'Regla vieja.' }));
+    await settle();
+    expect(component.rule()?.id).toBe('new');
+  });
+
   it('shows it is loading while the proposal is being asked for', async () => {
     const pending = new Subject<TeacherRule>();
     await setup(() => pending);

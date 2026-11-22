@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -46,6 +48,8 @@ import { GlossaryHintComponent } from '../glossary-hint/glossary-hint.component'
 })
 export class TeacherRulesPanelComponent {
   private readonly service = inject(TeacherRulesService);
+  /** The list read in flight; a newer read cancels it so an old answer cannot replace a newer one. */
+  private listing: Subscription | null = null;
 
   readonly courseId = input.required<string>();
   /** Whether the person may take rules out; otherwise the list only informs. */
@@ -67,6 +71,7 @@ export class TeacherRulesPanelComponent {
   readonly confirmOpen = computed(() => this.retiring() !== null);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.listing?.unsubscribe());
     effect(() => {
       this.refreshKey();
       this.load(this.courseId());
@@ -142,7 +147,8 @@ export class TeacherRulesPanelComponent {
   private load(courseId: string): void {
     this.loading.set(true);
     this.failure.set(null);
-    this.service.list(courseId).subscribe({
+    this.listing?.unsubscribe();
+    this.listing = this.service.list(courseId).subscribe({
       next: list => {
         this.list.set(list);
         this.loading.set(false);

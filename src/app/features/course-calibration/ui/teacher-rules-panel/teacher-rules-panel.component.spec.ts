@@ -218,6 +218,19 @@ describe('TeacherRulesPanelComponent', () => {
     expect(component.retiring()).not.toBeNull();
   });
 
+  it('ignores an older list that answers after a newer one', async () => {
+    const first = new Subject<TeacherRuleList>();
+    const second = new Subject<TeacherRuleList>();
+    const queue = [first, second];
+    await setup(() => queue.shift() ?? second, { canWrite: true, refreshKey: 1 });
+    fixture.componentRef.setInput('refreshKey', 2);
+    await settle();
+    second.next(list([rule({ id: 'new', criterion: 'Regla nueva.' })]));
+    first.next(list([rule({ id: 'old', criterion: 'Regla vieja.' })]));
+    await settle();
+    expect(component.rules().map(item => item.id)).toEqual(['new']);
+  });
+
   it('reads the list again when the page says a rule was decided', async () => {
     await setup(undefined, { canWrite: true, refreshKey: 1 });
     fixture.componentRef.setInput('refreshKey', 2);

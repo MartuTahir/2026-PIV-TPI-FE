@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTextarea } from '@2026-p4-fe/ui';
 
@@ -76,7 +78,11 @@ export class TeacherRuleProposalComponent {
     () => !this.sending() && (!this.editing() || criterionProblem(this.text()) === null),
   );
 
+  /** The proposal read in flight; a newer read cancels it so an old answer cannot replace a newer one. */
+  private proposing: Subscription | null = null;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.proposing?.unsubscribe());
     effect(() => {
       this.load(this.courseId(), this.attemptId());
     });
@@ -142,7 +148,8 @@ export class TeacherRuleProposalComponent {
     this.done.set(null);
     this.editing.set(false);
     this.decisionFailure.set(null);
-    this.service.propose(courseId, attemptId).subscribe({
+    this.proposing?.unsubscribe();
+    this.proposing = this.service.propose(courseId, attemptId).subscribe({
       next: rule => {
         this.rule.set(rule);
         this.loading.set(false);
