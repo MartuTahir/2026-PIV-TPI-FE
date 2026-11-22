@@ -23,8 +23,8 @@ export const AUTHORING_LIMITS = {
   descriptionMax: 1000,
   descriptionMin: 15,
   minCases: 3,
-  maxCases: 5,
-  defaultCases: 3,
+  maxCases: 12,
+  defaultCases: 6,
   userPromptMax: 4000,
   levelTextMax: 1000,
   minMessages: 2,
@@ -94,6 +94,7 @@ export interface RubricBundleError {
   /** A `RubricBundleErrorCode`; a newer server may send others, read as "not valid". */
   code: string;
   message: string;
+  params?: { criterion?: string; missing?: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>> };
 }
 
 /** `RubricPromptPreview`. */
@@ -192,50 +193,6 @@ export interface RubricBundleConfirmationInput {
   base_rubric_version_id?: string;
   /** The model the calibration runs with (a course candidate); the server's default without it. */
   deployment_id?: string;
-}
-
-/** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
-export interface GoldenCasesBundle {
-  schema_version: 1;
-  golden_cases: RubricBundle['golden_cases'];
-  provenance?: RubricBundle['provenance'];
-}
-
-/** `GoldenCasesExternalTemplate`. */
-export interface GoldenCasesExternalTemplate {
-  schema_version: 1;
-  instructions_text: string;
-  json_template: GoldenCasesBundle;
-}
-
-/** `GoldenCasesExternalValidation`: always answered with 200. */
-export interface GoldenCasesExternalValidation {
-  valid: boolean;
-  errors: RubricBundleError[];
-  bundle?: GoldenCasesBundle;
-}
-
-/** `GoldenCasesProposalInput`: without the statement the server uses the prompt. */
-export interface GoldenCasesProposalInput {
-  user_prompt: string;
-  case_count: number;
-  challenge_context?: { statement: string };
-}
-
-/** `CourseGoldenSetConfirmationInput`: new test cases for a published rubric, by hand or with AI. */
-export interface GoldenSetConfirmationInput {
-  origin: AuthoringOrigin;
-  name: string;
-  golden_cases: RubricBundle['golden_cases'];
-  /** The model the calibration runs with (a course candidate); the server's default without it. */
-  deployment_id?: string;
-}
-
-/** `GoldenSetConfirmation`. */
-export interface GoldenSetConfirmation {
-  golden_set_version_id: string;
-  calibration_run_id: string;
-  state: string;
 }
 
 /** `RubricBundleConfirmation`. */

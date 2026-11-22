@@ -8,8 +8,9 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
+import { GenericItemTile } from '@2026-p4-fe/ui';
 
+import { ItemIcon3dComponent } from '../../../marketplace/ui/item-icon-3d/item-icon-3d.component';
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
@@ -28,7 +29,7 @@ export const DOUBLE_CLICK_MS = 300;
  */
 @Component({
   selector: 'app-accounting-item-slot',
-  imports: [GenericItemIcon, GenericItemTile],
+  imports: [GenericItemTile, ItemIcon3dComponent],
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

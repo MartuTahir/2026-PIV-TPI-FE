@@ -1641,6 +1641,10 @@ describe('RankingPageComponent', () => {
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
     const el = fixture.nativeElement as HTMLElement;
+    // The loader brings three.js with it and its block is deferred: the first import of that code
+    // in a process takes longer than the wait below when many files run at once. Importing it here,
+    // under the timeout of the whole test, leaves the block's own import answered from the cache.
+    await import('../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component');
     fixture.detectChanges();
     // The loader is a deferred block: its code arrives after the first pass.
     await vi.waitFor(() => {
