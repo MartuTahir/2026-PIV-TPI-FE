@@ -8822,6 +8822,7 @@
       "aiCreditsSoldOut": "Sold out",
       "aiCreditsPackagesLeft": "{{ n }} packages left",
       "aiCreditsPackageLeftOne": "1 package left",
+      "stockQuotaUnknown": "Package count unknown",
       "finishPublish": "Finish publishing",
       "finishingPublish": "Finishing…",
       "finishPublishAria": "Finish publishing {{ name }}",

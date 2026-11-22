@@ -30,6 +30,24 @@ const BOOST_OFFER_WIRE = {
   updated_at: '2026-10-04T10:00:00',
 };
 
+const AI_CREDITS_OFFER_WIRE = {
+  id: 43,
+  course_id: 'COURSE_PROG4_2026',
+  template_id: 'tpl-ai-credits',
+  item_type: 'AI_CREDITS',
+  name: 'Créditos de IA',
+  coin_price: 250,
+  total_stock: null,
+  available_stock: null,
+  limited_stock: false,
+  active: true,
+  packages_available: 3,
+  configuration: {
+    credits_quantity: 50,
+    packages_available: 3,
+  },
+};
+
 describe('OfferDetailService', () => {
   let service: OfferDetailService;
   let http: HttpTestingController;
@@ -86,6 +104,16 @@ describe('OfferDetailService', () => {
     TestBed.tick();
 
     http.expectOne(r => r.url.endsWith('/market/offers/a%2Fb%20c')).flush(BOOST_OFFER_WIRE);
+  });
+
+  it('reads the AI credit quota returned in the detail offer configuration', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.detail(() => '43'));
+    TestBed.tick();
+
+    http.expectOne(r => r.url.endsWith('/market/offers/43')).flush(AI_CREDITS_OFFER_WIRE);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.configuration.packagesAvailable).toBe(3);
   });
 
   it('does not request anything while there is no offer id', () => {
