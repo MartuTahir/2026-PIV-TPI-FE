@@ -44980,10 +44980,12 @@
   "helpCenter": {
     "title": "Centro de ayuda",
     "question": "¿En qué te podemos ayudar?",
+    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
+    "guidesTitle": "Guías",
+    "guidesNoun": "guías",
     "searchLabel": "Buscar en el centro de ayuda",
-    "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
+    "searchPlaceholder": "Buscá una guía, por ejemplo: hacer una pregunta",
     "clearSearch": "Borrar búsqueda",
-    "personalized": "Estas guías corresponden a las funciones habilitadas para tu cuenta.",
     "filters": {
       "label": "Filtros del centro de ayuda",
       "button": "Categorías",
@@ -44993,6 +44995,8 @@
     "results": "Resultados de la búsqueda",
     "clearFilters": "Mostrar todas las guías",
     "back": "Volver al centro de ayuda",
+    "readGuide": "Leer guía",
+    "readGuideNamed": "Leer guía: {{ title }}",
     "goal": "Qué vas a lograr:",
     "tip": "Para tener en cuenta",
     "noResultsTitle": "No encontramos una guía con esos filtros",
