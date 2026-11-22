@@ -31239,6 +31239,8 @@
     "loadErrorHint": "We could not load the archipelago map. Check your connection and tap Retry.",
     "retry": "Try again",
     "notFound": "Archipelago not found",
+    "deniedTitle": "You are not enrolled in this course",
+    "deniedBody": "This archipelago belongs to a course where you are not listed as a student. If you think this is a mistake, ask your teacher.",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
     "enterDock": "ENTER THE ISLAND",

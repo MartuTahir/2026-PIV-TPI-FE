@@ -508,6 +508,35 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
+  it('flags a refused course (403) while keeping the error status the other screens read', () => {
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(
+      throwError(() => ({ status: 403, code: 'ROADMAP_STUDENT_NOT_ENROLLED' })),
+    );
+
+    store.open(OTHER_COURSE);
+
+    expect(store.roadmapStatus()).toBe('error');
+    expect(store.roadmapDenied()).toBe(true);
+    expect(store.roadmapMissing()).toBe(false);
+  });
+
+  it('drops the refusal once another course reads fine, and never flags a 503 as refused', () => {
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    getRoadmap.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+    store.open(OTHER_COURSE);
+    expect(store.roadmapDenied()).toBe(true);
+
+    getRoadmap.mockRestore();
+    store.open(COURSE_SEED_ID);
+    expect(store.roadmapStatus()).toBe('ready');
+    expect(store.roadmapDenied()).toBe(false);
+
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(throwError(() => ({ status: 503 })));
+    store.open(OTHER_COURSE);
+    expect(store.roadmapStatus()).toBe('error');
+    expect(store.roadmapDenied()).toBe(false);
+  });
+
   describe('addActivityAfterPrevious() (a new node starts without prerequisites)', () => {
     const reading: NewActivity = {
       name: 'Lectura nueva',

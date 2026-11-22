@@ -405,6 +405,16 @@ function supportsWebgl(): boolean {
           {{ 'worldsPage.backToClasses' | t }}
         </a>
       </generic-empty-state>
+    } @else if (store.roadmapStatus() === 'error' && store.roadmapDenied()) {
+      <!-- 403: a retry never opens it, so the way out is the course list, not «check the connection». -->
+      <generic-empty-state
+        [title]="'worldsPage.deniedTitle' | t"
+        [description]="'worldsPage.deniedBody' | t"
+      >
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
+          {{ 'worldsPage.backToClasses' | t }}
+        </a>
+      </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state
         [title]="'worldsPage.loadError' | t"

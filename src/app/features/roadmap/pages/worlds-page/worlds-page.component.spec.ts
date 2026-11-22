@@ -637,6 +637,19 @@ describe('WorldsComponent (island map)', () => {
       expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
     });
 
+    it('tells a student who is not enrolled (403) to go back, without asking to retry', async () => {
+      const fixture = await create({
+        port: portAnswering(
+          throwError(() => ({ status: 403, code: 'ROADMAP_STUDENT_NOT_ENROLLED' })),
+        ),
+      });
+
+      expect(text(fixture)).toContain('No estás inscripto en este curso');
+      expect(text(fixture)).toContain('Volver a Mis cursos');
+      expect(text(fixture)).not.toContain('Revisá tu conexión');
+      expect(text(fixture)).not.toContain('Reintentar');
+    });
+
     it('offers to retry when the read fails for another reason, instead of loading forever', async () => {
       const fixture = await create({ port: portAnswering(throwError(() => ({ status: 503 }))) });
 

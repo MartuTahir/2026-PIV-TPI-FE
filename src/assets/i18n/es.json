@@ -31239,6 +31239,8 @@
     "loadErrorHint": "No pudimos cargar el mapa del archipiélago. Revisá tu conexión y tocá Reintentar.",
     "retry": "Reintentar",
     "notFound": "Archipiélago no encontrado",
+    "deniedTitle": "No estás inscripto en este curso",
+    "deniedBody": "Este archipiélago es de un curso en el que no figurás como alumno. Si creés que es un error, consultá con tu docente.",
     "backToClasses": "Volver a Mis cursos",
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "ENTRAR A LA ISLA",
