@@ -140,7 +140,11 @@ function gradedVitestFiles(
     .sort();
 }
 
-/** Appends the suite that grades the frontend's private Vitest files to a grading file. */
+/**
+ * Appends the suite that grades the frontend's private Vitest files to a grading file. It shows the student only its
+ * score, like the sample's Java suites and the backend seed: with the default `tests` visibility the student would read
+ * the name of each frontend test, which tells where the bug is.
+ */
 function withFrontendSuite(grading: string, vitestFiles: readonly string[]): string {
   const rescaled = rescaleSuitePoints(grading, TOTAL_POINTS - FRONTEND_POINTS);
   const base = rescaled.endsWith('\n') ? rescaled : `${rescaled}\n`;
@@ -149,6 +153,7 @@ function withFrontendSuite(grading: string, vitestFiles: readonly string[]): str
     '  - id: frontend',
     '    name: "Frontend tests"',
     `    points: ${FRONTEND_POINTS}`,
+    '    visibility: score',
     '    scoring: proportional',
     '    select:',
     '      classes:',
