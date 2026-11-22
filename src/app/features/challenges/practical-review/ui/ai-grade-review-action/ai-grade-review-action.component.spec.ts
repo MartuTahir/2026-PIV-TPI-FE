@@ -62,6 +62,7 @@ describe('AiGradeReviewActionComponent', () => {
   let correct: ReturnType<typeof vi.fn>;
   let resolved: AiGradeReviewResult[];
   let propose: ReturnType<typeof vi.fn>;
+  let readFailure: HttpErrorResponse | null = null;
 
   const settle = async (): Promise<void> => {
     for (let round = 0; round < 3; round++) {
@@ -77,6 +78,7 @@ describe('AiGradeReviewActionComponent', () => {
   ): Promise<void> => {
     TestBed.resetTestingModule();
     current = served;
+    readFailure = null;
     correct = vi.fn(answer);
     resolved = [];
     propose = vi.fn(() => of(proposed));
@@ -87,7 +89,11 @@ describe('AiGradeReviewActionComponent', () => {
         { provide: TeacherRulesService, useValue: { propose } },
         {
           provide: AiGradeReviewService,
-          useValue: { evaluation: (): Observable<AiAttemptEvaluation> => of(current), correct },
+          useValue: {
+            evaluation: (): Observable<AiAttemptEvaluation> =>
+              readFailure ? throwError(() => readFailure) : of(current),
+            correct,
+          },
         },
       ],
     });
@@ -109,6 +115,23 @@ describe('AiGradeReviewActionComponent', () => {
 
     await setup(evaluation({ ai_doubt: null }));
     expect(component.visible()).toBe(false);
+  });
+
+  it('says so and offers to retry when the read of the evaluation fails, instead of vanishing', async () => {
+    await setup();
+    readFailure = new HttpErrorResponse({ status: 500 });
+    fixture.componentRef.setInput('attemptId', 'a2');
+    await settle();
+    expect(component.visible()).toBe(true);
+    expect(textOf(fixture)).toContain('No pudimos leer cómo evaluó la IA');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+
+    readFailure = null;
+    current = evaluation({ attempt_id: 'a2' });
+    component.retryRead();
+    await settle();
+    expect(component.readFailed()).toBe(false);
+    expect(textOf(fixture)).toContain('La IA dudó con esta nota');
   });
 
   it('says why the AI doubted: its grades per repetition, the dimension in disagreement and the deadline', async () => {

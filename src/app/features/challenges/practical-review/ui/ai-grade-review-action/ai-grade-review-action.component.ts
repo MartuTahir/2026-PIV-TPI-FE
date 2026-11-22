@@ -129,7 +129,16 @@ export class AiGradeReviewActionComponent {
 
   /** The answer this component gave, which stays on screen after the evaluation says it is no longer held. */
   readonly result = signal<AiGradeReviewResult | null>(null);
-  readonly visible = computed(() => this.held() || this.result() !== null);
+  /** The read of the evaluation failed and nothing else is shown: the teacher must not lose a held grade in silence. */
+  readonly readFailed = computed(
+    () => this.read.error() !== undefined && !this.held() && this.result() === null,
+  );
+  readonly visible = computed(() => this.held() || this.result() !== null || this.readFailed());
+
+  /** Reads the evaluation again after a failure. */
+  retryRead(): void {
+    this.read.reload();
+  }
 
   readonly correcting = signal(false);
   readonly sending = signal(false);

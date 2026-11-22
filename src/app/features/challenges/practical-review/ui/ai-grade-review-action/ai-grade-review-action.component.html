@@ -4,7 +4,21 @@
     [attr.aria-label]="'practicalReview.aiGradeReview.title' | t"
     data-testid="ai-grade-review"
   >
-    @if (result(); as done) {
+    @if (readFailed()) {
+      <generic-callout
+        tone="danger"
+        density="compact"
+        role="alert"
+        data-testid="ai-grade-review-read-failed"
+      >
+        {{ 'practicalReview.aiGradeReview.readFailed' | t }}
+      </generic-callout>
+      <div class="actions">
+        <generic-button variant="secondary" (click)="retryRead()">
+          {{ 'practicalReview.aiGradeReview.readRetry' | t }}
+        </generic-button>
+      </div>
+    } @else if (result(); as done) {
       <generic-callout
         [tone]="done === 'released' ? 'info' : 'success'"
         density="compact"

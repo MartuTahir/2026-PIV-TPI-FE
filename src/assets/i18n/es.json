@@ -2492,6 +2492,8 @@
       "title": "La IA dudó con esta nota",
       "badge": "En revisión",
       "lead": "Mirá cómo evaluó la IA y confirmá su nota o corregila. Mientras no respondas, el alumno no ve la nota.",
+      "readFailed": "No pudimos leer cómo evaluó la IA esta nota. Puede estar retenida para tu revisión.",
+      "readRetry": "Reintentar",
       "dueAt": "Si nadie la revisa, se libera con la nota de la IA el {{ date }}.",
       "aiScore": "Nota de la IA",
       "disagreeing": "Dimensiones en desacuerdo",

@@ -2492,6 +2492,8 @@
       "title": "The AI doubted this grade",
       "badge": "Under review",
       "lead": "See how the AI evaluated and confirm its grade or correct it. Until you answer, the student does not see the grade.",
+      "readFailed": "We could not read how the AI evaluated this grade. It may be held for your review.",
+      "readRetry": "Retry",
       "dueAt": "If nobody reviews it, it is released with the AI's grade on {{ date }}.",
       "aiScore": "AI grade",
       "disagreeing": "Dimensions in disagreement",
