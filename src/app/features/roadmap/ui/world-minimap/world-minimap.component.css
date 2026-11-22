@@ -20,7 +20,7 @@
   width: var(--world-hud-button-size, 3.5rem);
   height: var(--world-hud-button-size, 3.5rem);
   border-radius: var(--radius-pill);
-  background: var(--tpi-surface);
+  background: color-mix(in srgb, var(--tpi-surface) 82%, transparent);
   box-shadow: var(--shadow-card);
   pointer-events: auto;
 }
