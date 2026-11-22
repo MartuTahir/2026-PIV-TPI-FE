@@ -149,7 +149,11 @@
               }
             }
             @case ('review') {
-              @if (view() === 'ready') {
+              @if (teacherVpcr()) {
+                @if (attemptId(); as id) {
+                  <app-vpcr-teacher-submission [attemptId]="id" />
+                }
+              } @else if (view() === 'ready') {
                 @if (!isTeacher) {
                   <ng-container [ngTemplateOutlet]="reviewMarkContent" />
                 }
@@ -215,6 +219,7 @@
         }
         @if (
           (view() === 'hidden' || view() === 'notCorrected' || view() === 'awaitingAi') &&
+          !teacherVpcr() &&
           !(tab.id === 'technical' && canInspectSubmission()) &&
           tab.id !== 'telemetry'
         ) {
