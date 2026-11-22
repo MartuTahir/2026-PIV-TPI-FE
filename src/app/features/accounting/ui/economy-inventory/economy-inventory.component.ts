@@ -482,11 +482,7 @@ export class EconomyInventoryComponent {
     if (target && this.menuLayout()) {
       return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
     }
-    return isOverflowing(this.layout())
-      ? this.i18n.t('accounting.inventory.overflow')
-      : this.menuLayout()
-        ? null
-        : this.i18n.t('accounting.inventory.slotHint');
+    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
   });
 
   /** Items with units outside the backpack, the ones the list can show. */

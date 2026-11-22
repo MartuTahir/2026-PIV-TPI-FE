@@ -176,7 +176,7 @@ describe('EconomyInventoryComponent', () => {
 
   it('keeps the slots usable when there are items to equip', () => {
     expect(host.querySelectorAll('generic-item-slot button').length).toBeGreaterThan(0);
-    expect(host.querySelector('.suitcase .target')?.textContent).not.toContain(
+    expect(host.querySelector('.suitcase .target')?.textContent ?? '').not.toContain(
       'Todavía no tenés ítems para equipar',
     );
   });
@@ -510,10 +510,8 @@ describe('EconomyInventoryComponent', () => {
     });
   });
 
-  it('still tells how to equip when the backpack has items', () => {
-    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
-      'Tocá una ranura libre para elegir qué ítem va ahí.',
-    );
+  it('does not show the slot hint under the backpack on full screen', () => {
+    expect(host.querySelector('.target')).toBeNull();
   });
 
   it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
@@ -695,10 +693,8 @@ describe('EconomyInventoryComponent', () => {
 
     expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
     expect(freeSlots(1)[1].getAttribute('aria-label')).toBe('Ranura elegida de Teóricos');
-    // On the full screen the chosen slot opens a menu, and the text under the slots stays the usual one.
-    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
-      'Tocá una ranura libre para elegir qué ítem va ahí.',
-    );
+    // On the full screen the chosen slot opens a menu, and the idle hint under the slots is omitted.
+    expect(host.querySelector('.target')).toBeNull();
 
     doubleClick(poolTile('General'));
 

@@ -224,8 +224,8 @@
   /* The backpack gives way down to its readable floor: the 3D viewer has no content width of its
      own to stop it. The gaps and paddings are the ones of the full screen rules below. */
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 10rem;
-    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
+    min-width: 12.5rem;
+    width: clamp(12.5rem, calc(100dvh - 28rem), 15rem);
   }
 }
 
@@ -504,7 +504,8 @@
   }
 
   .suitcase-body:not(.horizontal) .pack-art {
-    width: clamp(10rem, calc(100dvh - 36rem), 11.5rem);
+    min-width: 12.5rem;
+    width: clamp(12.5rem, calc(100dvh - 28rem), 15rem);
   }
 
   .suitcase-body:not(.horizontal) .compartments {
