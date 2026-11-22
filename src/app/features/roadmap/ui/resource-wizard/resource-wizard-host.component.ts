@@ -250,7 +250,12 @@ export class ResourceWizardHostComponent implements OnInit {
     const total = items.length;
     let created = 0;
     // A name another resource of the unit already uses is refused before anything is published.
-    const duplicate = items.find(item => this.duplicateNameOf(unit, item));
+    const duplicate = items.find(
+      (item, index) =>
+        items.findIndex(
+          other => other.draft.title.trim().toLowerCase() === item.draft.title.trim().toLowerCase(),
+        ) !== index || this.duplicateNameOf(unit, item),
+    );
     if (duplicate) {
       this.busy.set(false);
       this.wizard()?.showServerError(duplicate.id, {

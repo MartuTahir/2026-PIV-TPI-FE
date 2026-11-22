@@ -615,6 +615,20 @@ describe('ResourceWizardHostComponent', () => {
     expect(showServerError).toHaveBeenCalledWith(1, expect.objectContaining({ field: 'title' }));
   });
 
+  it('refuses two resources of the same batch with the same name', () => {
+    const showServerError = vi.spyOn(ResourceWizardComponent.prototype, 'showServerError');
+
+    const fixture = create();
+    host(fixture).onSubmitted([
+      submission({ id: 1 }),
+      submission({ id: 2, draft: linkDraft({ linkUrl: 'https://example.com/otra' }) }),
+    ]);
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(addActivityAt).not.toHaveBeenCalled();
+    expect(showServerError).toHaveBeenCalledWith(2, expect.objectContaining({ field: 'title' }));
+  });
+
   it('marks the title when the roadmap refuses the name as duplicate', () => {
     addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
       error({ code: 'ROADMAP_NODE_DUPLICATE_NAME' }),
