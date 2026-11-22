@@ -5039,7 +5039,7 @@
     "appealsTooltip": "Apelaciones de alumnos pendientes de revisar en este cuestionario",
     "appealsError": "No se pudieron consultar las apelaciones",
     "appealsNoContent": "Sin cuestionario asociado",
-    "summaryNote": "El resumen cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento. Incluye matriculados activos e históricos con intentos. El puntaje es el valor que informa el corrector, sin una escala fija.",
+    "summaryNote": "El resumen y la tabla muestran un alumno por fila según su último intento; expandí una fila para ver todo su historial. El puntaje es el valor que informa el corrector, sin una escala fija.",
     "hideNotStarted": "Ocultar a quienes no empezaron",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
@@ -5071,7 +5071,8 @@
       "score": "Puntaje",
       "action": "Acción",
       "signals": "Señales a revisar",
-      "similarity": "Similitud"
+      "similarity": "Similitud",
+      "attempts": "Intentos"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -5103,6 +5104,35 @@
       "loading": "Calculando las señales y la similitud de cada intento. Pueden tardar unos segundos.",
       "ready": "Las señales y la similitud son motivos para mirar un intento, no un veredicto: no cambian la nota. Abrí «Ver entrega» para ver la evidencia.",
       "failed": "No se pudieron leer las señales de este desafío. Las entregas se pueden abrir igual."
+    },
+    "attemptsCountOne": "1 intento",
+    "attemptsCount": "{{ count }} intentos",
+    "annulAttemptFor": "Anular intento {{ number }} de {{ name }}",
+    "filters": {
+      "bar": "Filtros del seguimiento de entregas",
+      "searchLabel": "Buscar alumno",
+      "searchPlaceholder": "Buscar por nombre o legajo…",
+      "clearSearch": "Limpiar búsqueda",
+      "refine": "Tu búsqueda coincide con más de 100 alumnos. Escribí un término más específico."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name": "Nombre (A–Z)",
+      "recent": "Inicio más reciente",
+      "status": "Estado",
+      "scoreDesc": "Mayor puntaje",
+      "scoreAsc": "Menor puntaje"
+    },
+    "pagination": {
+      "noun": "alumnos"
+    },
+    "history": {
+      "title": "Historial de intentos",
+      "column": "Historial",
+      "expand": "Ver historial de intentos",
+      "collapse": "Ocultar historial de intentos",
+      "empty": "No hay intentos registrados para este alumno.",
+      "error": "No pudimos cargar el historial de intentos de este alumno."
     }
   },
   "challengeLibrary": {

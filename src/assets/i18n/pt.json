@@ -5039,7 +5039,7 @@
     "appealsTooltip": "Apelações de alunos pendentes de revisão neste questionário",
     "appealsError": "Não foi possível consultar as apelações",
     "appealsNoContent": "Sem questionário associado",
-    "summaryNote": "O resumo conta alunos únicos com base na última tentativa; A tabela mostra uma linha por tentativa. Inclui inscritos ativos e históricos com tentativas. A pontuação é o valor informado pelo corretor, sem escala fixa.",
+    "summaryNote": "O resumo e a tabela mostram um aluno por linha com base na última tentativa; expanda uma linha para ver todo o histórico. A pontuação é o valor informado pelo corretor, sem escala fixa.",
     "hideNotStarted": "Ocultar quem não começou",
     "otherCount": "Outros estados: {{ count }}.",
     "empty": "Não há alunos nem entregas",
@@ -5071,7 +5071,8 @@
       "score": "Pontuação",
       "action": "Ação",
       "signals": "Sinais a revisar",
-      "similarity": "Similaridade"
+      "similarity": "Similaridade",
+      "attempts": "Tentativas"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -5103,6 +5104,35 @@
       "loading": "Calculando os sinais e a similaridade de cada tentativa. Pode levar alguns segundos.",
       "ready": "Sinais e similaridade são motivos para olhar uma tentativa, não um veredicto: não mudam a nota. Abra «Ver entrega» para ver a evidência.",
       "failed": "Não foi possível ler os sinais deste desafio. As entregas ainda podem ser abertas."
+    },
+    "attemptsCountOne": "1 tentativa",
+    "attemptsCount": "{{ count }} tentativas",
+    "annulAttemptFor": "Cancelar tentativa {{ number }} de {{ name }}",
+    "filters": {
+      "bar": "Filtros do acompanhamento de entregas",
+      "searchLabel": "Buscar aluno",
+      "searchPlaceholder": "Buscar por nome ou registro acadêmico…",
+      "clearSearch": "Limpar busca",
+      "refine": "Sua busca corresponde a mais de 100 alunos. Digite um termo mais específico."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name": "Nome (A–Z)",
+      "recent": "Início mais recente",
+      "status": "Estado",
+      "scoreDesc": "Maior pontuação",
+      "scoreAsc": "Menor pontuação"
+    },
+    "pagination": {
+      "noun": "alunos"
+    },
+    "history": {
+      "title": "Histórico de tentativas",
+      "column": "Histórico",
+      "expand": "Ver histórico de tentativas",
+      "collapse": "Ocultar histórico de tentativas",
+      "empty": "Não há tentativas registradas para este aluno.",
+      "error": "Não foi possível carregar o histórico de tentativas deste aluno."
     }
   },
   "challengeLibrary": {

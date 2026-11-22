@@ -3,246 +3,339 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { TrackingContext, TrackingSnapshot } from './submission-tracking.models';
+import { MiniProfileService } from '../../../core/services/mini-profile.service';
+import {
+  TrackingAttempt,
+  TrackingContext,
+  TrackingHeader,
+  TrackingPage,
+  TrackingPageQuery,
+  TrackingSummary,
+} from './submission-tracking.models';
 import { SubmissionTrackingService } from './submission-tracking.service';
 
-const context = { challengeId: 'challenge-1', cohortId: 'cohort-1' };
+const context: TrackingContext = { challengeId: 'challenge-1', cohortId: 'cohort-1' };
 const root = '/api/engine-challenge/challenges/challenge-1';
 const courses = '/api/course/course-cohorts/cohort-1';
+const participantsPath = courses + '/participants';
+const latestAttemptsPath =
+  '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/students/latest-attempts';
+const attemptsPath = '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/attempts';
+const summaryPath = attemptsPath + '/summary';
+
+const baseQuery = (overrides: Partial<TrackingPageQuery> = {}): TrackingPageQuery => ({
+  context,
+  page: 0,
+  size: 20,
+  search: '',
+  sort: 'name',
+  hideNotStarted: false,
+  ...overrides,
+});
+
+const rawAttempt = (id: string, studentId: string, extra: object = {}): object => ({
+  attempt_id: id,
+  student_id: studentId,
+  course_id: 'cohort-1',
+  challenge_id: 'challenge-1',
+  attempt_number: 1,
+  status: 'STARTED',
+  started_at: '2026-10-03T10:00:00',
+  ...extra,
+});
 
 describe('SubmissionTrackingService', () => {
   let service: SubmissionTrackingService;
   let http: HttpTestingController;
+  const namesOf = vi.fn((ids: readonly string[]) =>
+    of(new Map(ids.map(id => [id, `Name ${id}`] as const))),
+  );
+
   beforeEach(() => {
+    namesOf.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: MiniProfileService, useValue: { names: namesOf } },
       ],
     });
     service = TestBed.inject(SubmissionTrackingService);
     http = TestBed.inject(HttpTestingController);
   });
+
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
-  const participants = courses + '/participants?page=0&size=100&role=STUDENT';
-  const summary = root + '/summary';
-  const summaryBody = {
-    challenge_id: 'challenge-1',
-    title: 'Real challenge',
-    status: 'PUBLISHED',
-    current_version: 2,
-    type: 'PRACTICAL',
-  };
-  function flushContext(people: object[] = []): void {
-    http.expectOne(summary).flush(summaryBody);
-    http.expectOne(courses).flush({ id: 'cohort-1' });
-    http.expectOne(participants).flush({ content: people, page: 0, total_pages: 1 });
-  }
-  function flushPage(suffix: string, content: unknown[]): void {
-    http
-      .expectOne(courses + '/' + suffix + '?page=0&size=100')
-      .flush({ content, page: 0, total_pages: content.length ? 1 : 0 });
-  }
-  const enrolled = (studentId: string, extra: object = {}): object => ({
-    student_id: studentId,
-    course_cohort_id: 'cohort-1',
-    status: 'VALIDATED',
-    ...extra,
-  });
-  const attemptsPath = '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/attempts';
-  const attemptsPage = (page: number): string => `${attemptsPath}?page=${page}&size=500`;
-  const attempts = attemptsPage(0);
-  const attempt = (id: string, studentId: string, extra: object = {}): object => ({
-    attempt_id: id,
-    student_id: studentId,
-    course_id: 'cohort-1',
-    challenge_id: 'challenge-1',
-    ...extra,
-  });
+  it('rosterViewJoinsParticipantsWithLatestAttempts', () => {
+    let result: TrackingPage | undefined;
+    service.loadPage(baseQuery({ page: 1, size: 20, search: 'Ana' })).subscribe(v => (result = v));
 
-  it('loads every roster/enrollment page and the cohort attempts in one request', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    for (const suffix of ['enrollments', 'students']) {
-      http
-        .expectOne(courses + '/' + suffix + '?page=0&size=100')
-        .flush({ content: [enrolled('s1')], page: 0, total_pages: 2 });
-      http.expectOne(courses + '/' + suffix + '?page=1&size=100').flush({
-        content: [enrolled('s2'), enrolled('s3', { status: 'PENDING' })],
-        page: 1,
-        total_pages: 2,
-      });
-    }
-    http.expectOne(attempts).flush([
-      attempt('a1', 's1', {
-        attempt_number: 1,
-        status: 'COMPLETED',
-        score: 8,
-        effective_score: 6.4,
-        verdict: 'FAILED',
-        late: true,
-      }),
-      attempt('a2', 's1', {
-        attempt_number: 2,
-        status: 'STARTED',
-        started_at: '2026-10-04T10:00:00',
-      }),
-      // A student whose enrollment was never validated stays out, as before.
-      attempt('a3', 's3', { attempt_number: 1, status: 'STARTED' }),
-    ]);
-    // No per-student history and no per-attempt detail.
-    http.expectNone(request => request.url.startsWith(root + '/attempts'));
-    http.expectNone(root + '/intentos');
-    expect(result?.enrollments).toHaveLength(3);
-    expect(result?.roster).toHaveLength(3);
-    expect(result?.challenge.title).toBe('Real challenge');
-    expect(result?.attempts).toEqual([
-      expect.objectContaining({ attemptId: 'a2', studentId: 's1', courseId: 'cohort-1' }),
-      expect.objectContaining({
-        attemptId: 'a1',
-        studentId: 's1',
-        score: 8,
-        effectiveScore: 6.4,
-        late: true,
-        verdict: 'FAILED',
-      }),
-    ]);
-  });
-  it('names the students by user id from the participants list, whatever the legajo', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext([
-      { user_id: 's1', full_name: 'Ana Perez', role: 'STUDENT' },
-      { user_id: 's2', first_name: 'Luis', last_name: 'Gomez', role: 'STUDENT' },
-    ]);
-    flushPage('students', []);
-    flushPage('enrollments', [enrolled('s1')]);
-    http.expectOne(attempts).flush([]);
-    expect(result?.names.get('s1')).toBe('Ana Perez');
-    expect(result?.names.get('s2')).toBe('Luis Gomez');
-  });
-  it('degrades to the roster names when the participants list is refused', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    http.expectOne(summary).flush(summaryBody);
-    http.expectOne(courses).flush({ id: 'cohort-1' });
-    http.expectOne(participants).flush({}, { status: 403, statusText: 'Forbidden' });
-    flushPage('students', []);
-    flushPage('enrollments', []);
-    expect(result?.names.size).toBe(0);
-    expect(result?.rosterUnavailable).toBe(false);
-  });
-  it('resolves a cohort with no students without a fabricated fallback', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    flushPage('enrollments', []);
-    flushPage('students', []);
-    expect(result?.attempts).toEqual([]);
-    expect(result?.rosterUnavailable).toBe(false);
-  });
-  it('degrades to unavailable names when only the roster fails', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    flushPage('enrollments', []);
-    http
-      .expectOne(courses + '/students?page=0&size=100')
-      .flush({}, { status: 500, statusText: 'Server Error' });
-    expect(result?.roster).toEqual([]);
-    expect(result?.rosterUnavailable).toBe(true);
-  });
-  it('fails the query when the attempts read is rejected, keeping the HTTP status', () => {
-    const next = vi.fn();
-    const error = vi.fn();
-    service.load(context).subscribe({ next, error });
-    flushContext();
-    flushPage('enrollments', [enrolled('s1')]);
-    flushPage('students', []);
-    http.expectOne(attempts).flush({}, { status: 403, statusText: 'Forbidden' });
-    expect(next).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
-  });
-  it('keeps the challenge, cohort and attempts reads out of the global toast', () => {
-    service.load(context).subscribe();
-    const catalog = http.expectOne(summary);
-    const cohort = http.expectOne(courses);
-    // The page shows the load failure in its own callout, so the toast would repeat it.
-    expect(catalog.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(cohort.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    catalog.flush(summaryBody);
-    cohort.flush({ id: 'cohort-1' });
-    http.expectOne(participants).flush({ content: [], page: 0, total_pages: 0 });
-    flushPage('students', []);
-    flushPage('enrollments', [enrolled('s1')]);
-    expect(http.expectOne(attempts).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-  it('reads every page of the attempts list announced by X-Total-Count', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    flushPage('enrollments', [enrolled('s1')]);
-    flushPage('students', []);
-    const firstPage = Array.from({ length: 500 }, (_, index) =>
-      attempt(`a${index}`, 's1', { started_at: '2026-10-01T10:00:00' }),
+    const participantsReq = http.expectOne(
+      `${participantsPath}?role=STUDENT&status=VALIDATED&sort=NAME&page=1&size=20&search=Ana`,
     );
-    http.expectOne(attemptsPage(0)).flush(firstPage, { headers: { 'X-Total-Count': '501' } });
-    http
-      .expectOne(attemptsPage(1))
-      .flush([attempt('last', 's1', { started_at: '2026-10-02T10:00:00' })], {
-        headers: { 'X-Total-Count': '501' },
-      });
-    expect(result?.attempts).toHaveLength(501);
-    expect(result?.attempts[0]?.attemptId).toBe('last');
-  });
-  it('refreshes only the attempts of a loaded tracking, keeping the rest', () => {
-    let loaded: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (loaded = value));
-    flushContext();
-    flushPage('enrollments', [enrolled('s1')]);
-    flushPage('students', []);
-    http.expectOne(attempts).flush([], { headers: { 'X-Total-Count': '0' } });
-
-    let refreshed: TrackingSnapshot | undefined;
-    service.refreshAttempts(loaded!).subscribe(value => (refreshed = value));
-    const read = http.expectOne(attempts);
-    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    read.flush([attempt('a1', 's1', { status: 'SUBMITTED' })], {
-      headers: { 'X-Total-Count': '1' },
+    expect(participantsReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    participantsReq.flush({
+      content: [
+        {
+          id: 'p1',
+          user_id: 's1',
+          full_name: 'Ana Perez',
+          student_number: '40510',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
+        {
+          id: 'p2',
+          user_id: 's2',
+          first_name: 'Luis',
+          last_name: 'Gomez',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
+      ],
+      page: 1,
+      size: 20,
+      total_elements: 45,
+      total_pages: 3,
     });
 
-    // No summary, cohort, roster or enrollment read: http.verify() fails on any of them.
-    expect(refreshed?.attempts.map(item => item.attemptId)).toEqual(['a1']);
-    expect(refreshed?.cohort).toBe(loaded?.cohort);
+    const latestReq = http.expectOne(`${latestAttemptsPath}?student_ids=s1,s2&page=0&size=2`);
+    expect(latestReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    latestReq.flush([
+      {
+        student_id: 's1',
+        attempt_count: 3,
+        latest_attempt: rawAttempt('a3', 's1', {
+          attempt_number: 3,
+          status: 'COMPLETED',
+          score: 8,
+          effective_score: 6.4,
+          verdict: 'PASSED',
+          late: true,
+        }),
+      },
+    ]);
+
+    expect(namesOf).not.toHaveBeenCalled();
+    expect(result?.total).toBe(45);
+    expect(result?.rows).toHaveLength(2);
+    expect(result?.rows[0]).toMatchObject({
+      id: 's1',
+      studentId: 's1',
+      name: 'Ana Perez',
+      studentNumber: '40510',
+      enrolled: true,
+      attemptCount: 3,
+    });
+    expect(result?.rows[0]?.attempt).toMatchObject({
+      attemptId: 'a3',
+      attemptNumber: 3,
+      status: 'COMPLETED',
+      score: 8,
+      effectiveScore: 6.4,
+      verdict: 'PASSED',
+      late: true,
+    });
+    expect(result?.rows[1]).toEqual({
+      id: 's2',
+      studentId: 's2',
+      name: 'Luis Gomez',
+      studentNumber: null,
+      enrolled: true,
+      attemptCount: 0,
+      attempt: null,
+    });
   });
-  it('rejects a repeated pagination page instead of looping indefinitely', () => {
-    const error = vi.fn();
-    service.load(context).subscribe({ error });
-    flushContext();
-    flushPage('students', []);
+
+  it('skips the engine request when the roster page is empty', () => {
+    let result: TrackingPage | undefined;
+    service.loadPage(baseQuery()).subscribe(v => (result = v));
+
     http
-      .expectOne(courses + '/enrollments?page=0&size=100')
-      .flush({ content: [{}], page: 0, total_pages: 2 });
-    http
-      .expectOne(courses + '/enrollments?page=1&size=100')
-      .flush({ content: [{}], page: 0, total_pages: 2 });
-    expect(error).toHaveBeenCalled();
+      .expectOne(`${participantsPath}?role=STUDENT&status=VALIDATED&sort=NAME&page=0&size=20`)
+      .flush({ content: [], page: 0, size: 20, total_elements: 0, total_pages: 0 });
+
+    http.expectNone(() => true);
+    expect(result).toEqual({ rows: [], total: 0, variantPool: null });
   });
+
+  it('attemptsViewPagesOnTheEngineAndNamesThePage', () => {
+    let result: TrackingPage | undefined;
+    service
+      .loadPage(baseQuery({ page: 2, size: 10, sort: 'score_desc', statuses: ['COMPLETED'] }))
+      .subscribe(v => (result = v));
+
+    const req = http.expectOne(
+      `${latestAttemptsPath}?sort=score_desc&page=2&size=10&status=COMPLETED`,
+    );
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(
+      [
+        {
+          student_id: 's10',
+          attempt_count: 2,
+          latest_attempt: rawAttempt('a10', 's10', { status: 'COMPLETED', score: 95 }),
+        },
+      ],
+      { headers: { 'X-Total-Count': '27' } },
+    );
+
+    expect(namesOf).toHaveBeenCalledWith(['s10']);
+    expect(result?.total).toBe(27);
+    expect(result?.rows).toHaveLength(1);
+    expect(result?.rows[0]).toMatchObject({
+      id: 's10',
+      studentId: 's10',
+      name: 'Name s10',
+      attemptCount: 2,
+    });
+    expect(result?.rows[0]?.attempt).toMatchObject({ attemptId: 'a10', score: 95 });
+  });
+
+  it('uses started_at_desc on the engine when hideNotStarted is enabled under name sort', () => {
+    let result: TrackingPage | undefined;
+    service
+      .loadPage(baseQuery({ hideNotStarted: true, sort: 'name' }))
+      .subscribe(v => (result = v));
+
+    http
+      .expectOne(`${latestAttemptsPath}?sort=started_at_desc&page=0&size=20`)
+      .flush([], { headers: { 'X-Total-Count': '0' } });
+
+    expect(result).toEqual({ rows: [], total: 0, variantPool: null });
+  });
+
+  it('asks to refine and sends no engine request when an attempts-view search exceeds 100 students', () => {
+    let result: TrackingPage | undefined;
+    service.loadPage(baseQuery({ sort: 'status', search: 'Mar' })).subscribe(v => (result = v));
+
+    http
+      .expectOne(
+        `${participantsPath}?role=STUDENT&status=VALIDATED&sort=NAME&search=Mar&page=0&size=100`,
+      )
+      .flush({ content: [], page: 0, size: 100, total_elements: 101, total_pages: 2 });
+
+    http.expectNone(req => req.url.includes('latest-attempts'));
+    expect(result?.tooBroad).toBe(true);
+    expect(result?.rows).toEqual([]);
+  });
+
+  it('summaryCombinesEngineCountsWithEnrolledTotal', () => {
+    let result: TrackingSummary | undefined;
+    service.loadSummary(context).subscribe(v => (result = v));
+
+    const summaryReq = http.expectOne(summaryPath);
+    const participantsReq = http.expectOne(
+      `${participantsPath}?role=STUDENT&status=VALIDATED&page=0&size=1`,
+    );
+    expect(summaryReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(participantsReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    summaryReq.flush({
+      students_with_attempts: 12,
+      solving: 2,
+      pending: 4,
+      finished: 6,
+    });
+    participantsReq.flush({
+      content: [],
+      page: 0,
+      size: 1,
+      total_elements: 30,
+      total_pages: 30,
+    });
+
+    expect(result).toEqual({
+      total: 30,
+      solving: 2,
+      pending: 4,
+      finished: 6,
+      notStarted: 18,
+      other: 0,
+    });
+  });
+
+  it('reads the variant pool only when an attempt in the page ran on a variant', () => {
+    let result: TrackingPage | undefined;
+    service.loadPage(baseQuery({ sort: 'status' })).subscribe(v => (result = v));
+
+    http.expectOne(`${latestAttemptsPath}?sort=status&page=0&size=20`).flush(
+      [
+        {
+          student_id: 's1',
+          attempt_count: 1,
+          latest_attempt: rawAttempt('a1', 's1', { variant_id: 'variant-2' }),
+        },
+      ],
+      { headers: { 'X-Total-Count': '1' } },
+    );
+
+    const poolReq = http.expectOne('/api/practical-challenges/challenges/challenge-1/variants');
+    expect(poolReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    poolReq.flush([
+      {
+        id: 'variant-2',
+        challenge_id: 'challenge-1',
+        provisioning_status: 'READY',
+        creation_datetime: '2026-10-01T10:00:00Z',
+      },
+    ]);
+
+    expect(result?.variantPool).toHaveLength(1);
+    expect(result?.variantPool?.[0]?.id).toBe('variant-2');
+  });
+
+  it('loads one student attempt history lazily and keeps only that student sorted newest first', () => {
+    let history: TrackingAttempt[] | undefined;
+    service.studentHistory(context, 's1').subscribe(v => (history = v));
+
+    const req = http.expectOne(`${attemptsPath}?student_ids=s1`);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush([
+      rawAttempt('a1', 's1', { attempt_number: 1, status: 'COMPLETED', score: 40 }),
+      rawAttempt('a2', 's1', { attempt_number: 2, status: 'STARTED' }),
+      rawAttempt('other', 's2', { attempt_number: 1, status: 'STARTED' }),
+    ]);
+
+    expect(history?.map(item => item.attemptId)).toEqual(['a2', 'a1']);
+  });
+
+  it('loads challenge summary and cohort header quietly', () => {
+    let header: TrackingHeader | undefined;
+    service.loadHeader(context).subscribe(v => (header = v));
+
+    const challengeReq = http.expectOne(`${root}/summary`);
+    const cohortReq = http.expectOne(courses);
+    expect(challengeReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(cohortReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    challengeReq.flush({
+      challenge_id: 'challenge-1',
+      title: 'Real challenge',
+      status: 'PUBLISHED',
+      current_version: 2,
+      type: 'PRACTICAL',
+    });
+    cohortReq.flush({ id: 'cohort-1', course_base_name: 'Algoritmos' });
+
+    expect(header?.challenge.title).toBe('Real challenge');
+    expect(header?.cohort.courseBaseName).toBe('Algoritmos');
+  });
+
   it('uses the real annulment endpoint and preserves the reason', () => {
     service.annul(context, 'attempt-1', '  Teacher decision  ').subscribe();
     const request = http.expectOne(root + '/intentos/attempt-1/anulacion');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ reason: 'Teacher decision' });
-    // The page explains the failure next to the reason, so the global toast stays quiet.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ status: 'FAILED', closure_reason: 'CANCELLED' });
   });
+
   it('uses the engine manual grading endpoint with the score', () => {
     service.grade(context, 'attempt-1', 85.5).subscribe();
     const request = http.expectOne(root + '/intentos/attempt-1/calificacion');
@@ -250,16 +343,18 @@ describe('SubmissionTrackingService', () => {
     expect(request.request.body).toEqual({ score: 85.5 });
     request.flush(null);
   });
-  it('does not query without context and cancels outstanding requests when context changes', () => {
+
+  it('does not query without context and cancels outstanding header requests when context clears', () => {
     const selected = signal<TrackingContext | undefined>(undefined);
-    const resource = TestBed.runInInjectionContext(() => service.resource(selected));
+    const resource = TestBed.runInInjectionContext(() => service.headerResource(selected));
     TestBed.tick();
     http.expectNone(() => true);
+
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    // Challenge summary, cohort, participants, roster and enrollments.
-    expect(pending.length).toBe(5);
+    expect(pending).toHaveLength(2);
+
     selected.set(undefined);
     TestBed.tick();
     expect(pending.every(request => request.cancelled)).toBe(true);

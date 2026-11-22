@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -23,64 +24,102 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericModal,
+  GenericPagination,
+  GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericStat,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTableRowDetail,
   GenericTextarea,
   GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
+import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
-import { pollEvery } from '../../../../core/utils/poll-every';
 import {
   BreadcrumbService,
   PageCrumb,
   ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
-
-import { ToastService } from '../../../../core/services/toast.service';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  lastPageIndex,
+  persistedPageSize,
+} from '../../../../core/pagination';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { debouncedSearch } from '../../../../core/utils/debounced-search';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import {
+  EMPTY_TRACKING_SUMMARY,
+  TrackingAttempt,
   TrackingContext,
+  TrackingPage,
+  TrackingPageQuery,
   TrackingRow,
-  TrackingSnapshot,
+  TrackingSort,
+  TrackingSummary,
   canAnnulAttempt,
   isVariantAttempt,
-  trackingRows,
   trackingState,
-  trackingSummary,
 } from '../../data-access/submission-tracking.models';
-import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import {
+  SubmissionTrackingService,
+  TRACKING_MAX_PAGE_SIZE,
+} from '../../data-access/submission-tracking.service';
+import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
 import {
   CourseIntegrityRow,
   similarityPercent,
 } from '../../practical-challenges/evidence/data-access/evidence-integrity';
 import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
-import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
-import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
-/** How often an open tracking reads the cohort again, to show deliveries that just arrived. */
-const TRACKING_REFRESH_MS = 10_000;
+/** Per-student attempt history state loaded lazily on row expand. */
+export interface StudentHistoryEntry {
+  readonly state: 'loading' | 'ready' | 'error';
+  readonly attempts: readonly TrackingAttempt[];
+}
+
+/** Attempt currently targeted by the annulment modal, from either a row or its history detail. */
+export interface AnnulmentTarget {
+  readonly row: TrackingRow;
+  readonly attempt: TrackingAttempt;
+}
+
+const RIGHT_ALIGNED_COLUMNS = new Set(['score', 'attempts', 'signals', 'similarity']);
+const SECONDARY_COLUMNS = new Set(['variant', 'started', 'attempts', 'signals', 'similarity']);
+
+const samePageQuery = (
+  a: TrackingPageQuery | undefined,
+  b: TrackingPageQuery | undefined,
+): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 // ui-review: student submission tracking is a dense data table; a cards view adds nothing.
-// ui-review: UI-072 error state is rendered with a dedicated callout and retry button.
 @Component({
   selector: 'app-submission-tracking-page',
   imports: [
+    AnnouncePaginationDirective,
     BackLinkComponent,
+    ErrorStateComponent,
+    ListFilterBarComponent,
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
@@ -88,10 +127,14 @@ const TRACKING_REFRESH_MS = 10_000;
     GenericCallout,
     GenericEmptyState,
     GenericModal,
+    GenericPagination,
+    GenericSearchField,
+    GenericSelect,
     GenericSkeleton,
     GenericStat,
     GenericTable,
     GenericTableCell,
+    GenericTableRowDetail,
     GenericTextarea,
     GenericTitle,
     GenericTooltip,
@@ -116,10 +159,45 @@ export class SubmissionTrackingPageComponent {
   readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
 
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  private readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+
+  readonly context = computed<TrackingContext | undefined>(() => {
+    const challengeId = this.params().get('challengeId')?.trim();
+    const cohortId = this.query().get('cohortId')?.trim();
+    return challengeId && cohortId ? { challengeId, cohortId } : undefined;
+  });
+
+  private readonly contextKey = computed(() => {
+    const current = this.context();
+    return current ? `${current.cohortId}|${current.challengeId}` : '';
+  });
+
+  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
+  readonly backTree = computed(() => {
+    const cohortId = this.context()?.cohortId;
+    return cohortId
+      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
+      : this.router.createUrlTree(['/courses']);
+  });
+
+  readonly headerResource = this.service.headerResource(this.context);
+  readonly header = computed(() =>
+    this.headerResource.hasValue() ? this.headerResource.value() : undefined,
+  );
+
   readonly parentCrumb = computed<ParentCrumb>(() => {
     const cohortId = this.context()?.cohortId;
     if (cohortId) {
-      const cohort = this.snapshot()?.cohort;
+      const cohort = this.header()?.cohort;
       const courseLabel = cohort ? cohortDisplayName(cohort) : null;
       const crumbs: PageCrumb[] = [
         { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
@@ -139,48 +217,171 @@ export class SubmissionTrackingPageComponent {
     return null;
   });
 
-  private readonly params = toSignal(this.route.paramMap, {
-    initialValue: this.route.snapshot.paramMap,
+  readonly summaryResource = this.service.summaryResource(this.context);
+
+  private readonly lastSummary = linkedSignal<
+    { contextKey: string; value: TrackingSummary | undefined },
+    TrackingSummary | undefined
+  >({
+    source: () => ({
+      contextKey: this.contextKey(),
+      value: this.summaryResource.hasValue() ? this.summaryResource.value() : undefined,
+    }),
+    computation: ({ contextKey, value }, previous) =>
+      value ?? (previous?.source.contextKey === contextKey ? previous.value : undefined),
   });
-  private readonly query = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
-    read: ElementRef,
-  });
-  readonly context = computed<TrackingContext | undefined>(() => {
-    const challengeId = this.params().get('challengeId')?.trim();
-    const cohortId = this.query().get('cohortId')?.trim();
-    return challengeId && cohortId ? { challengeId, cohortId } : undefined;
-  });
-  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
-  readonly backTree = computed(() => {
-    const cohortId = this.context()?.cohortId;
-    return cohortId
-      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
-      : this.router.createUrlTree(['/courses']);
-  });
-  readonly resource = this.service.resource(this.context);
-  /**
-   * The tracking with its attempts read again by {@link refreshQuietly}; every read in front of the
-   * user drops it. A failed background read leaves it as it was, so the table stays on screen.
-   */
-  private readonly refreshed = signal<TrackingSnapshot | undefined>(undefined);
-  /** Whether a background read of the attempts is running. */
-  protected readonly refreshing = signal(false);
-  private refreshRead?: Subscription;
-  readonly snapshot = computed(() =>
-    this.resource.hasValue() && !this.resource.isLoading()
-      ? (this.refreshed() ?? this.resource.value())
-      : undefined,
+
+  readonly summary = computed<TrackingSummary>(() => this.lastSummary() ?? EMPTY_TRACKING_SUMMARY);
+
+  /** Search box: waits 300 ms before asking the server, Enter applies immediately. */
+  private readonly searchBox = debouncedSearch();
+  readonly search = this.searchBox.text;
+
+  readonly sort = signal<TrackingSort>('name');
+  /** Toggle owned by the theoretical subclass; switches paging to Motor's attempts view. */
+  readonly hideNotStarted = signal(false);
+
+  readonly effectiveSort = computed<TrackingSort>(() =>
+    this.hideNotStarted() && this.sort() === 'name' ? 'started_at_desc' : this.sort(),
   );
-  /** The tracking is being read in front of the user: the first read, a retry or a new course. */
-  readonly loadingInFront = computed(() => this.resource.isLoading());
-  readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
-  readonly summary = computed(() => trackingSummary(this.rows()));
+
   readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
-  readonly selected = signal<TrackingRow | null>(null);
+  protected readonly maxPageSize = TRACKING_MAX_PAGE_SIZE;
+
+  /** Zero-based page index; resets to 0 whenever context, search, sort, page size or toggle changes. */
+  readonly page = linkedSignal<unknown, number>({
+    source: () => ({
+      contextKey: this.contextKey(),
+      search: this.searchBox.applied(),
+      sort: this.effectiveSort(),
+      size: this.pageSize(),
+      hideNotStarted: this.hideNotStarted(),
+    }),
+    computation: () => 0,
+  });
+
+  readonly pageQuery = computed<TrackingPageQuery | undefined>(
+    () => {
+      const context = this.context();
+      if (!context) return undefined;
+      return {
+        context,
+        page: this.page(),
+        size: this.pageSize(),
+        search: this.searchBox.applied(),
+        sort: this.effectiveSort(),
+        hideNotStarted: this.hideNotStarted(),
+      };
+    },
+    { equal: samePageQuery },
+  );
+
+  readonly pageResource = this.service.pageResource(this.pageQuery);
+
+  /** Keeps the last loaded page visible while reloading or after a failed reload for the same context. */
+  readonly lastPage = linkedSignal<
+    { contextKey: string; value: TrackingPage | undefined },
+    TrackingPage | undefined
+  >({
+    source: () => ({
+      contextKey: this.contextKey(),
+      value: this.pageResource.hasValue() ? this.pageResource.value() : undefined,
+    }),
+    computation: ({ contextKey, value }, previous) =>
+      value ?? (previous?.source.contextKey === contextKey ? previous.value : undefined),
+  });
+
+  /**
+   * Background reads triggered by server push must not mark results `aria-busy` or flash an error
+   * callout over the page already on screen.
+   */
+  private readonly backgroundRead = signal(false);
+  private readonly silentFailure = signal(false);
+  private readonly shouldFocusResultsAfterLoad = signal(false);
+
+  private readonly endBackgroundRead = effect(() => {
+    const loading = this.pageResource.isLoading();
+    const failed = this.pageResource.status() === 'error';
+    untracked(() => {
+      if (loading) {
+        if (!this.backgroundRead()) this.silentFailure.set(false);
+        return;
+      }
+      this.silentFailure.set(failed && this.backgroundRead());
+      this.backgroundRead.set(false);
+    });
+  });
+
+  readonly isRefreshing = computed(
+    () => this.pageResource.isLoading() && !!this.lastPage() && !this.backgroundRead(),
+  );
+
+  readonly isPageError = computed(
+    () => this.pageResource.status() === 'error' && !!this.lastPage() && !this.silentFailure(),
+  );
+
+  /** Initial load of the screen (no header or no page on screen yet). */
+  readonly loadingInFront = computed(
+    () =>
+      (this.headerResource.isLoading() && !this.header()) ||
+      (this.pageResource.isLoading() && !this.lastPage()),
+  );
+
+  readonly hasFatalError = computed(
+    () =>
+      (!this.header() && this.headerResource.status() === 'error') ||
+      (!this.lastPage() && this.pageResource.status() === 'error'),
+  );
+
+  readonly rows = computed<TrackingRow[]>(() => this.lastPage()?.rows ?? []);
+  readonly totalRows = computed<number>(() => this.lastPage()?.total ?? 0);
+  readonly isTooBroadSearch = computed<boolean>(() => this.lastPage()?.tooBroad === true);
+  readonly activeFilterCount = computed(
+    () => (this.search().trim() ? 1 : 0) + (this.hideNotStarted() ? 1 : 0),
+  );
+  readonly barTotal = computed<number | null>(() => {
+    if (this.isTooBroadSearch()) return null;
+    return this.lastPage() ? this.totalRows() : null;
+  });
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = [];
+    if (!this.hideNotStarted()) {
+      options.push({ value: 'name', label: this.i18n.t('submissionTracking.sort.name') });
+    }
+    options.push(
+      { value: 'started_at_desc', label: this.i18n.t('submissionTracking.sort.recent') },
+      { value: 'status', label: this.i18n.t('submissionTracking.sort.status') },
+      { value: 'score_desc', label: this.i18n.t('submissionTracking.sort.scoreDesc') },
+      { value: 'score_asc', label: this.i18n.t('submissionTracking.sort.scoreAsc') },
+    );
+    return options;
+  });
+
+  /** Expanded student row keys (`rowKey="id"` = `studentId`) for lazy attempt history. */
+  readonly expandedRowKeys = signal<string[]>([]);
+  private readonly historyCache = signal<ReadonlyMap<string, StudentHistoryEntry>>(new Map());
+  private readonly historyReads = new Map<string, Subscription>();
+
+  readonly canExpandRow = (row: GenericTableRow): boolean =>
+    (this.rowMap().get(String(row['id']))?.attemptCount ?? 0) > 0;
+
+  /**
+   * Watches server-pushed attempt invalidations for this course and challenge, reloading the
+   * current page, summary, and any open row history without resetting page, search, or sort.
+   */
+  private readonly watching = inject(ResourceInvalidationService).watch(
+    'course-attempts',
+    () => {
+      const current = this.context();
+      return current ? { courseId: current.cohortId, challengeId: current.challengeId } : null;
+    },
+    () => this.reloadInBackground(),
+  );
+
+  readonly selected = signal<AnnulmentTarget | null>(null);
   readonly reason = signal('');
   readonly submitted = signal(false);
   readonly submitting = signal(false);
@@ -191,13 +392,13 @@ export class SubmissionTrackingPageComponent {
       : '',
   );
   readonly canWrite = computed(() => {
-    const role = this.snapshot()?.cohort.professorRole;
+    const role = this.header()?.cohort.professorRole;
     return role === 'PROFESSOR' || role === 'GESTOR';
   });
   readonly canReviewEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
   /** The evidence route belongs to the practical slice, so a theoretical challenge has none. */
   readonly showsEvidence = computed(
-    () => this.canReviewEvidence() && this.snapshot()?.challenge.type === 'PRACTICAL',
+    () => this.canReviewEvidence() && this.header()?.challenge.type === 'PRACTICAL',
   );
   /**
    * Load failure text: the text of a specific backend `code` first, then this screen's 403 text
@@ -206,7 +407,7 @@ export class SubmissionTrackingPageComponent {
    */
   readonly errorMessage = computed(() => {
     this.i18n.lang();
-    const resourceError: unknown = this.resource.error();
+    const resourceError: unknown = this.headerResource.error() ?? this.pageResource.error();
     const error =
       resourceError instanceof Error && resourceError.cause ? resourceError.cause : resourceError;
     // Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`.
@@ -219,15 +420,15 @@ export class SubmissionTrackingPageComponent {
   });
   /** Hook of the theoretical tracking, which extends this page: whether a row opens its delivery. */
   readonly showsTeacherReview = computed(() => false);
-  /** The variant column appears only when some attempt of the table ran on a variant. */
+  /** The variant column appears only when some latest attempt of the page ran on a variant. */
   readonly showsVariants = computed(() =>
-    (this.snapshot()?.attempts ?? []).some(attempt => isVariantAttempt(attempt)),
+    this.rows().some(row => row.attempt !== null && isVariantAttempt(row.attempt)),
   );
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const keys = this.showsVariants()
-      ? ['student', 'variant', 'state', 'started', 'score']
-      : ['student', 'state', 'started', 'score'];
+      ? ['student', 'variant', 'state', 'started', 'score', 'attempts']
+      : ['student', 'state', 'started', 'score', 'attempts'];
     // The signals sit next to the attempts for who may read the evidence of a practical challenge.
     const withSignals = this.showsEvidence() ? [...keys, 'signals', 'similarity'] : keys;
     // Capability-only reviewers need the action column for the evidence hand-off.
@@ -237,6 +438,8 @@ export class SubmissionTrackingPageComponent {
       header: this.i18n.t(
         key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,
       ),
+      ...(RIGHT_ALIGNED_COLUMNS.has(key) ? { align: 'right' as const } : {}),
+      ...(SECONDARY_COLUMNS.has(key) ? { priority: 'secondary' as const } : {}),
     }));
   });
   /** The signals of each attempt of the challenge, by attempt id; empty until they are read. */
@@ -250,9 +453,13 @@ export class SubmissionTrackingPageComponent {
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
-      this.context();
-      this.selected.set(null);
-      this.mutationError.set('');
+      this.contextKey();
+      untracked(() => {
+        this.selected.set(null);
+        this.mutationError.set('');
+        this.expandedRowKeys.set([]);
+        this.dropHistoryCache();
+      });
     });
     effect(() => {
       const tracked = this.context();
@@ -260,48 +467,139 @@ export class SubmissionTrackingPageComponent {
       untracked(() => this.readBoard(wanted ? tracked : undefined));
     });
     effect(() => {
-      if (this.resource.isLoading()) untracked(() => this.dropRefresh());
+      const keys = this.expandedRowKeys();
+      const context = this.context();
+      if (!context) return;
+      untracked(() => {
+        for (const studentId of keys) {
+          if (!this.historyCache().has(studentId)) {
+            this.loadStudentHistory(context, studentId);
+          }
+        }
+      });
+    });
+    effect(() => {
+      const result = this.pageResource.hasValue() ? this.pageResource.value() : undefined;
+      if (!result) return;
+      untracked(() => {
+        const currentPage = this.page();
+        if (result.rows.length === 0 && result.total > 0 && currentPage > 0) {
+          this.page.set(lastPageIndex(result.total, this.pageSize()));
+          return;
+        }
+        if (this.shouldFocusResultsAfterLoad()) {
+          this.shouldFocusResultsAfterLoad.set(false);
+          this.results()?.nativeElement.focus();
+        }
+      });
     });
     this.destroyRef.onDestroy(() => {
       this.boardRead?.unsubscribe();
-      this.refreshRead?.unsubscribe();
-    });
-    // Students deliver while the professor has this page open. Nothing on screen announces a new
-    // delivery, so the attempts are read again in the background; a correction that lands is noticed
-    // the same way. The table stays on screen during the read.
-    pollEvery(() => this.refreshQuietly(), {
-      intervalMs: TRACKING_REFRESH_MS,
-      isBusy: () => this.resource.isLoading() || this.refreshing(),
+      this.dropHistoryCache();
     });
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   /**
-   * Reads the attempts again in the background, keeping the table on screen meanwhile: for a
-   * screen that refreshes itself, where a skeleton on every read would make it blink. Only the
-   * attempts change with a delivery or a correction, so the challenge, cohort and students are kept.
+   * Reads the current page and summary again in the background without flashing skeletons or error
+   * callouts. Clears cached attempt histories so expanded rows reload fresh attempts too.
    */
-  protected refreshQuietly(): void {
-    const current = this.snapshot();
-    if (!current || this.refreshing()) return;
-    this.refreshing.set(true);
-    // error-toast-exempt: a background read nobody asked for; the table keeps the last good read.
-    this.refreshRead = this.service
-      .refreshAttempts(current)
-      .pipe(finalize(() => this.refreshing.set(false)))
-      .subscribe({
-        next: snapshot => {
-          if (this.sameContext(snapshot.context)) this.refreshed.set(snapshot);
-        },
-        error: () => undefined,
-      });
+  protected reloadInBackground(): void {
+    if (!this.context()) return;
+    this.backgroundRead.set(true);
+    this.clearHistoryCache();
+    this.pageResource.reload();
+    this.summaryResource.reload();
   }
 
-  /** Cancels a background read and forgets its answer, for a read in front of the user. */
-  private dropRefresh(): void {
-    this.refreshRead?.unsubscribe();
-    this.refreshing.set(false);
-    this.refreshed.set(undefined);
+  /** Explicit retry triggered by the user from an error state or callout. */
+  reloadAll(): void {
+    this.clearHistoryCache();
+    if (!this.header()) this.headerResource.reload();
+    this.pageResource.reload();
+    this.summaryResource.reload();
+  }
+
+  applySearchNow(): void {
+    this.searchBox.applyNow();
+  }
+
+  clearFilters(): void {
+    this.searchBox.clear();
+    this.hideNotStarted.set(false);
+  }
+
+  setSort(value: string): void {
+    if (
+      value === 'name' ||
+      value === 'started_at_desc' ||
+      value === 'status' ||
+      value === 'score_desc' ||
+      value === 'score_asc'
+    ) {
+      this.sort.set(value);
+    }
+  }
+
+  onPageChange(nextPage: number): void {
+    this.shouldFocusResultsAfterLoad.set(true);
+    this.page.set(nextPage);
+  }
+
+  onPageSizeChange(size: number): void {
+    this.shouldFocusResultsAfterLoad.set(true);
+    this.pageSize.set(size);
+  }
+
+  historyOf(studentId: string): StudentHistoryEntry | undefined {
+    return this.historyCache().get(studentId);
+  }
+
+  retryStudentHistory(studentId: string): void {
+    const context = this.context();
+    if (!context) return;
+    this.loadStudentHistory(context, studentId);
+  }
+
+  protected clearHistoryCache(): void {
+    this.dropHistoryCache();
+    const context = this.context();
+    if (!context) return;
+    for (const studentId of this.expandedRowKeys()) {
+      this.loadStudentHistory(context, studentId);
+    }
+  }
+
+  private dropHistoryCache(): void {
+    for (const subscription of this.historyReads.values()) {
+      subscription.unsubscribe();
+    }
+    this.historyReads.clear();
+    this.historyCache.set(new Map());
+  }
+
+  private loadStudentHistory(context: TrackingContext, studentId: string): void {
+    this.historyReads.get(studentId)?.unsubscribe();
+    this.setHistoryEntry(studentId, { state: 'loading', attempts: [] });
+    const subscription = this.service.studentHistory(context, studentId).subscribe({
+      next: attempts => {
+        if (!this.sameContext(context)) return;
+        this.setHistoryEntry(studentId, { state: 'ready', attempts });
+      },
+      error: () => {
+        if (!this.sameContext(context)) return;
+        this.setHistoryEntry(studentId, { state: 'error', attempts: [] });
+      },
+    });
+    this.historyReads.set(studentId, subscription);
+  }
+
+  private setHistoryEntry(studentId: string, entry: StudentHistoryEntry): void {
+    this.historyCache.update(current => {
+      const next = new Map(current);
+      next.set(studentId, entry);
+      return next;
+    });
   }
 
   /** Reads the signals of the challenge in the background, so a slow read never holds the table. */
@@ -351,8 +649,19 @@ export class SubmissionTrackingPageComponent {
     return row.name ?? this.i18n.t('submissionTracking.unknownName');
   }
 
+  attemptCountLabel(row: TrackingRow): string {
+    if (row.attemptCount <= 0) return '—';
+    return row.attemptCount === 1
+      ? this.i18n.t('submissionTracking.attemptsCountOne')
+      : this.i18n.t('submissionTracking.attemptsCount', { count: row.attemptCount });
+  }
+
   stateLabel(row: TrackingRow): string {
-    return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
+    return this.attemptStateLabel(row.attempt);
+  }
+
+  attemptStateLabel(attempt: TrackingAttempt | null): string {
+    return this.i18n.t('submissionTracking.states.' + trackingState(attempt));
   }
 
   /**
@@ -364,7 +673,7 @@ export class SubmissionTrackingPageComponent {
     if (!attempt) return '—';
     if (!isVariantAttempt(attempt)) return this.i18n.t('challengeVariants.base');
     const variantId = attempt.variantId ?? '';
-    const pool = this.snapshot()?.variantPool ?? null;
+    const pool = this.lastPage()?.variantPool ?? null;
     if (pool?.some(item => item.id === variantId)) {
       const label = variantLabel({ id: variantId, challengeId: attempt.challengeId }, pool);
       if (label.kind === 'variant') {
@@ -376,13 +685,23 @@ export class SubmissionTrackingPageComponent {
 
   /** Outlined badges mark closures without an academic result, apart from a failed grade. */
   stateAppearance(row: TrackingRow): 'soft' | 'outline' {
-    return ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
+    return this.attemptStateAppearance(row.attempt);
+  }
+
+  attemptStateAppearance(attempt: TrackingAttempt | null): 'soft' | 'outline' {
+    return ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(attempt))
       ? 'outline'
       : 'soft';
   }
 
   stateTone(row: TrackingRow): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
-    switch (trackingState(row.attempt)) {
+    return this.attemptStateTone(row.attempt);
+  }
+
+  attemptStateTone(
+    attempt: TrackingAttempt | null,
+  ): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
+    switch (trackingState(attempt)) {
       case 'solving':
       case 'provisioning':
         return 'primary';
@@ -399,7 +718,11 @@ export class SubmissionTrackingPageComponent {
   }
 
   startedLabel(row: TrackingRow): string {
-    const date = row.attempt?.startedAt;
+    return this.attemptStartedLabel(row.attempt);
+  }
+
+  attemptStartedLabel(attempt: TrackingAttempt | null): string {
+    const date = attempt?.startedAt;
     if (!date) return '—';
     const parsed = new Date(date);
     return Number.isNaN(parsed.getTime()) ? '—' : this.regionalFormat.dateTime(date);
@@ -407,7 +730,10 @@ export class SubmissionTrackingPageComponent {
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */
   scoreLabel(row: TrackingRow): string {
-    const attempt = row.attempt;
+    return this.attemptScoreLabel(row.attempt);
+  }
+
+  attemptScoreLabel(attempt: TrackingAttempt | null): string {
     const score = attempt?.effectiveScore ?? attempt?.score;
     // Motor returns a raw corrector score, not a guaranteed /100 scale.
     return score == null ? '—' : this.formatScore(score);
@@ -415,7 +741,10 @@ export class SubmissionTrackingPageComponent {
 
   /** Original score, shown only when the retry penalty changed it. */
   rawScoreLabel(row: TrackingRow): string {
-    const attempt = row.attempt;
+    return this.attemptRawScoreLabel(row.attempt);
+  }
+
+  attemptRawScoreLabel(attempt: TrackingAttempt | null): string {
     if (attempt?.effectiveScore == null || attempt.score == null) return '';
     if (attempt.effectiveScore === attempt.score) return '';
     return this.i18n.t('submissionTracking.rawScore', { score: this.formatScore(attempt.score) });
@@ -425,25 +754,38 @@ export class SubmissionTrackingPageComponent {
     return this.regionalFormat.number(score);
   }
 
-  /** Whether the row offers annulment at all; closed attempts show no button. */
+  /** Whether the row's latest attempt offers annulment; closed attempts show no button. */
   annullable(row: TrackingRow): boolean {
-    return this.canWrite() && canAnnulAttempt(row.attempt);
+    return this.canAnnulSpecificAttempt(row.attempt);
   }
 
-  canAnnul(row: TrackingRow): boolean {
-    return this.annullable(row) && !this.submitting();
+  /** Whether any specific attempt (latest or from history detail) can be annulled. */
+  canAnnulSpecificAttempt(attempt: TrackingAttempt | null): boolean {
+    return this.canWrite() && canAnnulAttempt(attempt);
+  }
+
+  canAnnul(row: TrackingRow, attempt: TrackingAttempt | null = row.attempt): boolean {
+    return this.canAnnulSpecificAttempt(attempt) && !this.submitting();
   }
 
   annulLabel(row: TrackingRow): string {
     return this.i18n.t('submissionTracking.annulFor', { name: this.studentLabel(row) });
   }
 
-  openAnnulment(row: TrackingRow): void {
-    if (!this.canAnnul(row)) return;
+  annulAttemptLabel(row: TrackingRow, attempt: TrackingAttempt): string {
+    if (attempt.attemptNumber === null) return this.annulLabel(row);
+    return this.i18n.t('submissionTracking.annulAttemptFor', {
+      number: attempt.attemptNumber,
+      name: this.studentLabel(row),
+    });
+  }
+
+  openAnnulment(row: TrackingRow, attempt: TrackingAttempt | null = row.attempt): void {
+    if (!attempt || !this.canAnnul(row, attempt)) return;
     this.reason.set('');
     this.submitted.set(false);
     this.mutationError.set('');
-    this.selected.set(row);
+    this.selected.set({ row, attempt });
   }
 
   closeAnnulment(): void {
@@ -453,9 +795,9 @@ export class SubmissionTrackingPageComponent {
   submitAnnulment(event: Event): void {
     event.preventDefault();
     this.submitted.set(true);
-    const row = this.selected();
+    const target = this.selected();
     const context = this.context();
-    if (!context || !row?.attempt || !this.canAnnul(row)) return;
+    if (!context || !target || !this.canAnnul(target.row, target.attempt)) return;
     if (this.reasonError()) {
       afterNextRender(
         () =>
@@ -469,7 +811,7 @@ export class SubmissionTrackingPageComponent {
     this.submitting.set(true);
     this.mutationError.set('');
     this.service
-      .annul(context, row.attempt.attemptId, this.reason())
+      .annul(context, target.attempt.attemptId, this.reason())
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.submitting.set(false)),
@@ -479,7 +821,9 @@ export class SubmissionTrackingPageComponent {
           if (!this.sameContext(context)) return;
           this.selected.set(null);
           this.toast.success(this.i18n.t('submissionTracking.annulled'));
-          this.resource.reload();
+          this.clearHistoryCache();
+          this.pageResource.reload();
+          this.summaryResource.reload();
         },
         error: (error: unknown) => {
           if (!this.sameContext(context)) return;

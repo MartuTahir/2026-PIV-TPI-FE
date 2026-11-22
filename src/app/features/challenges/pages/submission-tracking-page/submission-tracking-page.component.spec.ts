@@ -3,28 +3,36 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Subject, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
-import { ChallengeVariant } from '../../practical-challenges/data-access/challenge-variants.models';
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import {
-  BreadcrumbService,
-  ParentCrumb,
-} from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { ToastService } from '../../../../core/services/toast.service';
-import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
-import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
-import { CourseIntegrityRow } from '../../practical-challenges/evidence/data-access/evidence-integrity';
-import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
-import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
 import {
   mockOverlayLayout,
   press,
   settle,
 } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  TrackingAttempt,
+  TrackingHeader,
+  TrackingPage,
+  TrackingPageQuery,
+  TrackingRow,
+  TrackingSummary,
+} from '../../data-access/submission-tracking.models';
+import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { ChallengeVariant } from '../../practical-challenges/data-access/challenge-variants.models';
+import { CourseIntegrityRow } from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
+import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 /** A Motor refusal as the auth interceptor hands it over: an `ApiError`, not an `HttpErrorResponse`. */
 function problem(status: number, slug: ErrorTypeSlug): ApiError {
@@ -41,7 +49,36 @@ function problem(status: number, slug: ErrorTypeSlug): ApiError {
   );
 }
 
-const data: TrackingSnapshot = {
+const attempt = (overrides: Partial<TrackingAttempt> = {}): TrackingAttempt => ({
+  attemptId: 'a1',
+  challengeId: 'challenge-1',
+  courseId: 'cohort-1',
+  studentId: 's1',
+  attemptNumber: 1,
+  status: 'STARTED',
+  score: null,
+  effectiveScore: null,
+  verdict: null,
+  closureReason: null,
+  late: false,
+  startedAt: '2026-10-03T10:00:00',
+  submittedAt: null,
+  completedAt: null,
+  ...overrides,
+});
+
+const studentRow = (overrides: Partial<TrackingRow> = {}): TrackingRow => ({
+  id: 's1',
+  studentId: 's1',
+  name: 'Test Student',
+  studentNumber: '001',
+  enrolled: true,
+  attempt: attempt(),
+  attemptCount: 1,
+  ...overrides,
+});
+
+const defaultHeader: TrackingHeader = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
   challenge: {
     id: 'challenge-1',
@@ -58,55 +95,42 @@ const data: TrackingSnapshot = {
     endDate: '2026-12-01',
     professorRole: 'PROFESSOR',
   },
-  enrollments: [
-    {
-      id: 'e1',
-      studentId: 's1',
-      studentNumber: '001',
-      courseCohortId: 'cohort-1',
-      status: 'VALIDATED',
-      active: true,
-      enrollmentType: 'NORMAL',
-      createdAt: '2026-01-01',
-    },
-  ],
-  roster: [
-    {
-      studentNumber: '001',
-      firstName: 'Test',
-      lastName: 'Student',
-      institutionalEmail: '',
-      status: 'ENROLLED',
-    },
-  ],
-  attempts: [
-    {
-      attemptId: 'a1',
-      challengeId: 'challenge-1',
-      courseId: 'cohort-1',
-      studentId: 's1',
-      attemptNumber: 1,
-      status: 'STARTED',
-      score: null,
-      effectiveScore: null,
-      verdict: null,
-      closureReason: null,
-      late: false,
-      startedAt: '2026-10-03T10:00:00',
-      submittedAt: null,
-      completedAt: null,
-    },
-  ],
-  rosterUnavailable: false,
-  names: new Map(),
 };
+
+const defaultSummary: TrackingSummary = {
+  total: 1,
+  solving: 1,
+  pending: 0,
+  finished: 0,
+  notStarted: 0,
+  other: 0,
+};
+
+const defaultPage = (overrides: Partial<TrackingPage> = {}): TrackingPage => ({
+  rows: [studentRow()],
+  total: 1,
+  variantPool: null,
+  ...overrides,
+});
 
 describe('SubmissionTrackingPageComponent', () => {
   let hasEvidenceCapability = false;
-  const response = signal<TrackingSnapshot | undefined>(data);
-  const loading = signal(false);
-  const error = signal<unknown>(undefined);
-  const reload = vi.fn();
+  const headerValue = signal<TrackingHeader | undefined>(defaultHeader);
+  const headerLoading = signal(false);
+  const headerStatus = signal<'loading' | 'resolved' | 'error'>('resolved');
+  const headerError = signal<unknown>(undefined);
+  const headerReload = vi.fn();
+
+  const summaryValue = signal<TrackingSummary | undefined>(defaultSummary);
+  const summaryReload = vi.fn();
+
+  const pageValue = signal<TrackingPage | undefined>(defaultPage());
+  const pageLoading = signal(false);
+  const pageStatus = signal<'loading' | 'resolved' | 'error'>('resolved');
+  const pageError = signal<unknown>(undefined);
+  const pageReload = vi.fn();
+  let capturedQuery: (() => TrackingPageQuery | undefined) | undefined;
+
   const boardRead = new Subject<ReadonlyMap<string, CourseIntegrityRow>>();
   const signalsOf = (
     attemptId: string,
@@ -123,28 +147,69 @@ describe('SubmissionTrackingPageComponent', () => {
     similarityStatus: 'DONE',
     origin: 'ENVIRONMENT',
   });
+
   const annul = vi.fn();
-  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot): Observable<TrackingSnapshot> =>
-    of(snapshot),
-  );
+  const studentHistory = vi.fn(() => of<TrackingAttempt[]>([]));
   const success = vi.fn();
-  const resource = {
-    value: response,
-    hasValue: (): boolean => response() !== undefined,
-    isLoading: loading,
-    error,
-    reload,
+
+  let watched: { scope: () => unknown; onChange: () => void } | undefined;
+  const watch = vi.fn(
+    (_resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
+      watched = { scope, onChange };
+      return () => undefined;
+    },
+  );
+
+  const headerResource = {
+    value: headerValue,
+    hasValue: (): boolean => headerValue() !== undefined,
+    isLoading: headerLoading,
+    status: headerStatus,
+    error: headerError,
+    reload: headerReload,
   };
+  const summaryResource = {
+    value: summaryValue,
+    hasValue: (): boolean => summaryValue() !== undefined,
+    isLoading: signal(false),
+    status: signal<'resolved'>('resolved'),
+    error: signal<unknown>(undefined),
+    reload: summaryReload,
+  };
+  const pageResource = {
+    value: pageValue,
+    hasValue: (): boolean => pageValue() !== undefined,
+    isLoading: pageLoading,
+    status: pageStatus,
+    error: pageError,
+    reload: pageReload,
+  };
+
   beforeEach(() => {
     hasEvidenceCapability = false;
-    response.set(data);
-    loading.set(false);
-    error.set(undefined);
-    reload.mockReset();
+    headerValue.set(defaultHeader);
+    headerLoading.set(false);
+    headerStatus.set('resolved');
+    headerError.set(undefined);
+    headerReload.mockReset();
+
+    summaryValue.set(defaultSummary);
+    summaryReload.mockReset();
+
+    pageValue.set(defaultPage());
+    pageLoading.set(false);
+    pageStatus.set('resolved');
+    pageError.set(undefined);
+    pageReload.mockReset();
+    capturedQuery = undefined;
+
     annul.mockReset();
-    refreshAttempts.mockReset();
-    refreshAttempts.mockImplementation(snapshot => of(snapshot));
+    studentHistory.mockReset();
+    studentHistory.mockImplementation(() => of<TrackingAttempt[]>([]));
     success.mockReset();
+    watch.mockClear();
+    watched = undefined;
+
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -162,9 +227,22 @@ describe('SubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
+          useValue: {
+            headerResource: (): typeof headerResource => headerResource,
+            summaryResource: (): typeof summaryResource => summaryResource,
+            pageResource: (query: () => TrackingPageQuery | undefined): typeof pageResource => {
+              capturedQuery = query;
+              return pageResource;
+            },
+            studentHistory,
+            annul,
+          },
         },
-        { provide: IntegrityBoardService, useValue: { board: () => boardRead } },
+        { provide: ResourceInvalidationService, useValue: { watch } },
+        {
+          provide: IntegrityBoardService,
+          useValue: { board: (): Subject<ReadonlyMap<string, CourseIntegrityRow>> => boardRead },
+        },
         { provide: ToastService, useValue: { success } },
         {
           provide: PermissionsService,
@@ -176,42 +254,162 @@ describe('SubmissionTrackingPageComponent', () => {
       ],
     });
   });
+
+  afterEach(() => vi.useRealTimers());
+
   function render(): ComponentFixture<SubmissionTrackingPageComponent> {
     const fixture = TestBed.createComponent(SubmissionTrackingPageComponent);
     fixture.detectChanges();
     return fixture;
   }
-  describe('background refresh', () => {
-    it('reads only the attempts again and shows a delivery that just arrived', () => {
-      vi.useFakeTimers();
-      refreshAttempts.mockImplementation(snapshot =>
-        of({
-          ...snapshot,
-          attempts: [{ ...snapshot.attempts[0], status: 'SUBMITTED', submittedAt: '2026-10-03' }],
-        }),
-      );
-      const page = render().componentInstance;
 
-      vi.advanceTimersByTime(10_000);
+  it('showsOneRowPerStudentWithAttemptCount', () => {
+    pageValue.set(
+      defaultPage({
+        total: 2,
+        rows: [
+          studentRow({ id: 's1', studentId: 's1', name: 'Ana Perez', attemptCount: 3 }),
+          studentRow({
+            id: 's2',
+            studentId: 's2',
+            name: 'Luis Gomez',
+            attempt: null,
+            attemptCount: 0,
+          }),
+        ],
+      }),
+    );
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
 
-      expect(reload).not.toHaveBeenCalled();
-      expect(page.rows()[0].attempt?.status).toBe('SUBMITTED');
-      vi.useRealTimers();
-    });
+    expect(fixture.componentInstance.tableRows()).toEqual([{ id: 's1' }, { id: 's2' }]);
+    expect(element.textContent).toContain('3 intentos');
+    expect(fixture.componentInstance.canExpandRow({ id: 's1' })).toBe(true);
+    expect(fixture.componentInstance.canExpandRow({ id: 's2' })).toBe(false);
+  });
 
-    it('keeps the table on screen when the background read fails', () => {
-      vi.useFakeTimers();
-      refreshAttempts.mockImplementation(() => throwError(() => new Error('offline')));
-      const fixture = render();
+  it('historyLoadsOnExpandAndCanAnnulAnOlderAttempt', () => {
+    const older = attempt({ attemptId: 'a-old', attemptNumber: 1, status: 'PENDING_MANUAL' });
+    const latest = attempt({ attemptId: 'a-new', attemptNumber: 2, status: 'COMPLETED' });
+    pageValue.set(defaultPage({ rows: [studentRow({ attempt: latest, attemptCount: 2 })] }));
+    studentHistory.mockReturnValue(of([latest, older]));
+    annul.mockReturnValue(of({ status: 'FAILED', closureReason: 'CANCELLED' }));
 
-      vi.advanceTimersByTime(10_000);
-      fixture.detectChanges();
+    const fixture = render();
+    const page = fixture.componentInstance;
+    expect(studentHistory).not.toHaveBeenCalled();
 
-      expect(refreshAttempts).toHaveBeenCalledTimes(1);
-      expect(fixture.componentInstance.rows()[0].attempt?.status).toBe('STARTED');
-      expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
-      vi.useRealTimers();
-    });
+    page.expandedRowKeys.set(['s1']);
+    fixture.detectChanges();
+
+    expect(studentHistory).toHaveBeenCalledTimes(1);
+    expect(studentHistory).toHaveBeenCalledWith(
+      { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+      's1',
+    );
+    expect(page.historyOf('s1')?.attempts.map(item => item.attemptId)).toEqual(['a-new', 'a-old']);
+
+    // Latest is COMPLETED (not annullable), older is PENDING_MANUAL (annullable from detail).
+    expect(page.annullable(page.rows()[0])).toBe(false);
+    expect(page.canAnnulSpecificAttempt(older)).toBe(true);
+
+    page.openAnnulment(page.rows()[0], older);
+    page.reason.set('Duplicate older submission');
+    page.submitAnnulment(new Event('submit'));
+
+    expect(annul).toHaveBeenCalledWith(
+      { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+      'a-old',
+      'Duplicate older submission',
+    );
+    expect(pageReload).toHaveBeenCalledTimes(1);
+    expect(summaryReload).toHaveBeenCalledTimes(1);
+    // Expanded row history refreshes after annulment clears the cache.
+    expect(studentHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it('sortByStatusSwitchesToTheAttemptsView', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    expect(capturedQuery?.()).toMatchObject({ sort: 'name', page: 0, hideNotStarted: false });
+
+    page.onPageChange(2);
+    expect(capturedQuery?.()?.page).toBe(2);
+
+    page.setSort('status');
+    fixture.detectChanges();
+
+    expect(capturedQuery?.()).toMatchObject({ sort: 'status', page: 0 });
+  });
+
+  it('reloadsTheSamePageOnInvalidation', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.search.set('Ana');
+    page.applySearchNow();
+    page.setSort('score_desc');
+    page.onPageChange(2);
+    fixture.detectChanges();
+
+    expect(watched?.scope()).toEqual({ courseId: 'cohort-1', challengeId: 'challenge-1' });
+    pageReload.mockClear();
+    summaryReload.mockClear();
+
+    watched?.onChange();
+    fixture.detectChanges();
+
+    expect(pageReload).toHaveBeenCalledTimes(1);
+    expect(summaryReload).toHaveBeenCalledTimes(1);
+    expect(page.page()).toBe(2);
+    expect(page.search()).toBe('Ana');
+    expect(page.sort()).toBe('score_desc');
+    expect(capturedQuery?.()).toMatchObject({ page: 2, search: 'Ana', sort: 'score_desc' });
+  });
+
+  it('noPollingTimerIsRegistered', () => {
+    vi.useFakeTimers();
+    const intervalSpy = vi.spyOn(globalThis, 'setInterval');
+    render();
+
+    vi.advanceTimersByTime(60_000);
+
+    expect(intervalSpy).not.toHaveBeenCalled();
+    expect(pageReload).not.toHaveBeenCalled();
+    expect(summaryReload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the previous page without flashing an error callout when a background reload fails', () => {
+    const fixture = render();
+    watched?.onChange();
+    pageLoading.set(true);
+    fixture.detectChanges();
+    pageLoading.set(false);
+    pageStatus.set('error');
+    pageError.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isPageError()).toBe(false);
+    expect(fixture.componentInstance.rows()).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
+  });
+
+  it('jumps to the last page when the current page comes back empty with total > 0', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.onPageChange(3);
+    pageValue.set(defaultPage({ rows: [], total: 25 }));
+    fixture.detectChanges();
+
+    expect(page.page()).toBe(1);
+  });
+
+  it('shows a refine message when the attempts-view search matched more than 100 students', () => {
+    pageValue.set(defaultPage({ rows: [], total: 0, tooBroad: true }));
+    const fixture = render();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('más de 100 alumnos');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
   });
 
   it('renders the real context, student identity and pending score without mock placeholders', () => {
@@ -222,21 +420,25 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(text).toContain('001');
     expect(fixture.componentInstance.scoreLabel(fixture.componentInstance.rows()[0])).toBe('—');
   });
+
   it('keeps a real zero score and does not invent a /100 scale', () => {
-    response.set({ ...data, attempts: [{ ...data.attempts[0], score: 0 }] });
+    pageValue.set(defaultPage({ rows: [studentRow({ attempt: attempt({ score: 0 }) })] }));
     const page = render().componentInstance;
     expect(page.scoreLabel(page.rows()[0])).toBe('0');
   });
+
   it('shows the effective score and keeps the original when the retry penalty applied', () => {
-    response.set({
-      ...data,
-      attempts: [{ ...data.attempts[0], score: 8, effectiveScore: 6.4 }],
-    });
+    pageValue.set(
+      defaultPage({
+        rows: [studentRow({ attempt: attempt({ score: 8, effectiveScore: 6.4 }) })],
+      }),
+    );
     const page = render().componentInstance;
 
     expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
     expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
   });
+
   it('shows the variant column and numbers each variant by its position in the pool', () => {
     const pool = (id: string): ChallengeVariant => ({
       id,
@@ -244,37 +446,53 @@ describe('SubmissionTrackingPageComponent', () => {
       provisioningStatus: 'READY',
       creationDatetime: '2026-10-01T10:00:00Z',
     });
-    response.set({
-      ...data,
-      attempts: [
-        { ...data.attempts[0], attemptId: 'a1', variantId: 'variant-2' },
-        { ...data.attempts[0], attemptId: 'a2', studentId: 's2', variantId: 'challenge-1' },
-      ],
-      variantPool: [pool('challenge-1'), pool('variant-1'), pool('variant-2')],
-    });
+    pageValue.set(
+      defaultPage({
+        total: 2,
+        rows: [
+          studentRow({
+            id: 's1',
+            studentId: 's1',
+            attempt: attempt({ attemptId: 'a1', variantId: 'variant-2' }),
+          }),
+          studentRow({
+            id: 's2',
+            studentId: 's2',
+            attempt: attempt({ attemptId: 'a2', studentId: 's2', variantId: 'challenge-1' }),
+          }),
+        ],
+        variantPool: [pool('challenge-1'), pool('variant-1'), pool('variant-2')],
+      }),
+    );
     const page = render().componentInstance;
 
     expect(page.columns().map(column => column.key)).toContain('variant');
     expect(page.variantText(page.rows()[0])).toBe('Variante 2');
     expect(page.variantText(page.rows()[1])).toBe('Base');
   });
+
   it('keeps the variant column out of a table without variant attempts', () => {
-    response.set({ ...data, attempts: [{ ...data.attempts[0], variantId: 'challenge-1' }] });
+    pageValue.set(
+      defaultPage({ rows: [studentRow({ attempt: attempt({ variantId: 'challenge-1' }) })] }),
+    );
     const page = render().componentInstance;
 
     expect(page.columns().map(column => column.key)).not.toContain('variant');
   });
+
   it('names a variant by its short id when the pool cannot be read', () => {
-    response.set({
-      ...data,
-      attempts: [{ ...data.attempts[0], variantId: 'b7f3c2d9-4e5a' }],
-      variantPool: null,
-    });
+    pageValue.set(
+      defaultPage({
+        rows: [studentRow({ attempt: attempt({ variantId: 'b7f3c2d9-4e5a' }) })],
+        variantPool: null,
+      }),
+    );
     const page = render().componentInstance;
 
     expect(page.columns().map(column => column.key)).toContain('variant');
     expect(page.variantText(page.rows()[0])).toBe('Variante b7f3c2d9');
   });
+
   it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
     const page = render().componentInstance;
     const pending = new Subject<unknown>();
@@ -288,14 +506,16 @@ describe('SubmissionTrackingPageComponent', () => {
     page.submitAnnulment(new Event('submit'));
     expect(annul).toHaveBeenCalledTimes(1);
     expect(page.rows()[0].attempt?.status).toBe('STARTED');
-    expect(reload).not.toHaveBeenCalled();
+    expect(pageReload).not.toHaveBeenCalled();
     pending.next({ status: 'FAILED', closureReason: 'CANCELLED' });
     pending.complete();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(pageReload).toHaveBeenCalledTimes(1);
+    expect(summaryReload).toHaveBeenCalledTimes(1);
     expect(success).toHaveBeenCalledTimes(1);
     expect(page.selected()).toBeNull();
     expect(page.submitting()).toBe(false);
   });
+
   it('focuses the required reason when annulment is invalid', async () => {
     const fixture = render();
     const page = fixture.componentInstance;
@@ -313,7 +533,7 @@ describe('SubmissionTrackingPageComponent', () => {
   it.each(['THEORETICAL', 'PRACTICAL'] as const)(
     'preserves the reason after an unclassified conflict in a %s challenge',
     type => {
-      response.set({ ...data, challenge: { ...data.challenge, type } });
+      headerValue.set({ ...defaultHeader, challenge: { ...defaultHeader.challenge, type } });
       const page = render().componentInstance;
       const pending = new Subject<unknown>();
       annul.mockReturnValue(pending);
@@ -328,10 +548,11 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(page.submitting()).toBe(false);
     },
   );
+
   it.each(['THEORETICAL', 'PRACTICAL'] as const)(
     'handles the Motor problem response in a %s challenge without inferring closure',
     type => {
-      response.set({ ...data, challenge: { ...data.challenge, type } });
+      headerValue.set({ ...defaultHeader, challenge: { ...defaultHeader.challenge, type } });
       const page = render().componentInstance;
       const pending = new Subject<unknown>();
       annul.mockReturnValue(pending);
@@ -343,16 +564,24 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(page.reason()).toBe('Keep this reason');
     },
   );
+
   it('does not offer cancellation to a read-only cohort professor', () => {
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    });
     const page = render().componentInstance;
     page.openAnnulment(page.rows()[0]);
     expect(page.selected()).toBeNull();
     expect(page.canAnnul(page.rows()[0])).toBe(false);
   });
+
   it('shows the evidence hand-off to a read-only professor with the capability, without annulment', () => {
     hasEvidenceCapability = true;
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    });
     const fixture = render();
     const page = fixture.componentInstance;
     const element = fixture.nativeElement as HTMLElement;
@@ -366,27 +595,28 @@ describe('SubmissionTrackingPageComponent', () => {
       ),
     ).toBe(false);
   });
+
   it('does not render the evidence hand-off without the capability', () => {
     const element = render().nativeElement as HTMLElement;
-
     expect(element.querySelector('app-evidence-entry-link generic-button')).toBeNull();
   });
+
   it('does not render the evidence hand-off for theoretical challenges', () => {
     hasEvidenceCapability = true;
-    response.set({
-      ...data,
-      challenge: { ...data.challenge, type: 'THEORETICAL' },
+    headerValue.set({
+      ...defaultHeader,
+      challenge: { ...defaultHeader.challenge, type: 'THEORETICAL' },
     });
     const element = render().nativeElement as HTMLElement;
-
     expect(element.querySelector('app-evidence-entry-link')).toBeNull();
   });
+
   it('offers no action column for a theoretical challenge a read-only professor may review', () => {
     hasEvidenceCapability = true;
-    response.set({
-      ...data,
-      challenge: { ...data.challenge, type: 'THEORETICAL' },
-      cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    headerValue.set({
+      ...defaultHeader,
+      challenge: { ...defaultHeader.challenge, type: 'THEORETICAL' },
+      cohort: { ...defaultHeader.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
     });
     const fixture = render();
     const page = fixture.componentInstance;
@@ -396,6 +626,7 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.columns().map(column => column.key)).not.toContain('action');
     expect(element.querySelector('app-evidence-entry-link')).toBeNull();
   });
+
   it('names the student in the per-row evidence control for a practical challenge', () => {
     hasEvidenceCapability = true;
     const fixture = render();
@@ -407,6 +638,7 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(button?.textContent?.trim()).toBe('Ver entrega');
     expect(button?.getAttribute('aria-label')).toBe('Ver entrega de Test Student');
   });
+
   it('navigates from a practical attempt row to the teacher review of its delivery', () => {
     hasEvidenceCapability = true;
     const fixture = render();
@@ -422,6 +654,7 @@ describe('SubmissionTrackingPageComponent', () => {
       queryParams: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
     });
   });
+
   it('puts the signals and the similarity of each attempt next to it, once they are read', () => {
     hasEvidenceCapability = true;
     const fixture = render();
@@ -457,24 +690,34 @@ describe('SubmissionTrackingPageComponent', () => {
 
   it('keeps the signals out of the table for who may not read the evidence', () => {
     const page = render().componentInstance;
-
     expect(page.columns().map(column => column.key)).not.toContain('signals');
     expect(page.boardState()).toBe('idle');
   });
 
   it('does not enable annulment when Courses omits the professor role', () => {
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: undefined },
+    });
     const page = render().componentInstance;
     expect(page.canAnnul(page.rows()[0])).toBe(false);
   });
-  it('hides stale rows while a new request is loading', () => {
-    loading.set(true);
+
+  it('shows a skeleton while the initial request is loading', () => {
+    pageValue.set(undefined);
+    pageLoading.set(true);
+    pageStatus.set('loading');
     const fixture = render();
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).not.toBeNull();
   });
+
   it('gives pending correction its own card and names the student in the annul action', () => {
-    response.set({ ...data, attempts: [{ ...data.attempts[0], status: 'SUBMITTED' }] });
+    summaryValue.set({ ...defaultSummary, solving: 0, pending: 1 });
+    pageValue.set(
+      defaultPage({ rows: [studentRow({ attempt: attempt({ status: 'SUBMITTED' }) })] }),
+    );
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(fixture.componentInstance.summary().pending).toBe(1);
@@ -483,12 +726,18 @@ describe('SubmissionTrackingPageComponent', () => {
       'Anular intento de Test Student',
     );
   });
+
   it('shows no annul button for a closed attempt and no raw identifiers as text', () => {
-    response.set({
-      ...data,
-      roster: [],
-      attempts: [{ ...data.attempts[0], status: 'COMPLETED', verdict: 'PASSED' }],
-    });
+    pageValue.set(
+      defaultPage({
+        rows: [
+          studentRow({
+            name: null,
+            attempt: attempt({ status: 'COMPLETED', verdict: 'PASSED' }),
+          }),
+        ],
+      }),
+    );
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(fixture.componentInstance.annullable(fixture.componentInstance.rows()[0])).toBe(false);
@@ -497,85 +746,109 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.textContent).not.toContain('s1');
     expect(element.querySelector('.student-name')?.getAttribute('title')).toBe('s1');
   });
+
   it('drops the action column for a read-only professor', () => {
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    });
     const page = render().componentInstance;
     expect(page.columns().map(column => column.key)).not.toContain('action');
   });
+
   it('separates an annulled attempt from a failed grade', () => {
-    response.set({
-      ...data,
-      attempts: [
-        { ...data.attempts[0], status: 'FAILED', closureReason: 'CANCELLED' },
-        { ...data.attempts[0], attemptId: 'a2', status: 'COMPLETED', verdict: 'FAILED' },
-      ],
-    });
+    pageValue.set(
+      defaultPage({
+        total: 2,
+        rows: [
+          studentRow({
+            id: 's1',
+            studentId: 's1',
+            attempt: attempt({ status: 'FAILED', closureReason: 'CANCELLED' }),
+          }),
+          studentRow({
+            id: 's2',
+            studentId: 's2',
+            attempt: attempt({
+              attemptId: 'a2',
+              studentId: 's2',
+              status: 'COMPLETED',
+              verdict: 'FAILED',
+            }),
+          }),
+        ],
+      }),
+    );
     const page = render().componentInstance;
     const [cancelled, notPassed] = page.rows();
     expect(page.stateAppearance(cancelled)).toBe('outline');
     expect(page.stateAppearance(notPassed)).toBe('soft');
   });
-  it('keeps the attempts with a warning when only the roster failed', () => {
-    response.set({ ...data, rosterUnavailable: true });
-    const fixture = render();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No pudimos cargar la lista de alumnos del curso');
-    expect(element.querySelector('generic-table')).not.toBeNull();
-    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
-  });
+
   it('links back to the grades of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
-
     expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
   });
+
   it('renders explicit failure instead of an empty successful table', () => {
-    error.set(new HttpErrorResponse({ status: 403 }));
-    response.set(undefined);
+    headerError.set(new HttpErrorResponse({ status: 403 }));
+    headerStatus.set('error');
+    headerValue.set(undefined);
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
     expect(element.querySelector('generic-table')).toBeNull();
   });
+
   it('explains the forbidden cohort Motor sends as a problem response', () => {
-    error.set(problem(403, 'course-not-assigned'));
-    response.set(undefined);
+    pageError.set(problem(403, 'course-not-assigned'));
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
   });
+
   it('titles a load failure after the tracking, not a vague operation', () => {
-    error.set(new HttpErrorResponse({ status: 500 }));
-    response.set(undefined);
+    pageError.set(new HttpErrorResponse({ status: 500 }));
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No pudimos cargar el seguimiento de entregas');
     expect(element.textContent).not.toContain('No se pudo completar la operación');
   });
+
   it('shows the screen text for a generic failure, never the backend detail', () => {
-    error.set(problem(500, 'internal-error' as ErrorTypeSlug));
-    response.set(undefined);
+    pageError.set(problem(500, 'internal-error' as ErrorTypeSlug));
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No pudimos cargar los datos del seguimiento');
     expect(element.textContent).not.toContain('Refused.');
   });
+
   it('keeps the screen 403 text over the generic access-denied type', () => {
-    error.set(problem(403, 'access-denied'));
-    response.set(undefined);
+    pageError.set(problem(403, 'access-denied'));
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain(
       'No tenés permiso para completar esta acción en el seguimiento',
     );
   });
+
   it('shows the agreed text of a known error type', () => {
     const unavailable = problem(503, 'service-unavailable');
-    error.set(new Error('Resource failed', { cause: unavailable }));
-    response.set(undefined);
+    pageError.set(new Error('Resource failed', { cause: unavailable }));
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain(unavailable.message);
     expect(element.textContent).not.toContain('No pudimos cargar los datos del seguimiento');
   });
+
   it('prefers the dictionary text of a specific backend code', () => {
-    error.set(
+    pageError.set(
       new ApiError(
         {
           type: 'https://tpi.utn.frc/errors/access-denied',
@@ -589,18 +862,14 @@ describe('SubmissionTrackingPageComponent', () => {
         'access-denied',
       ),
     );
-    response.set(undefined);
+    pageStatus.set('error');
+    pageValue.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No encontramos ese disparador de notificaciones');
     expect(element.textContent).not.toContain('No tenés permiso');
     expect(element.textContent).not.toContain('Refused.');
   });
 
-  // Keyboard-only pass over the real annulment modal, per the accessibility
-  // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and
-  // returns focus to the trigger. This page swapped a hand-rolled
-  // `cdkTrapFocus` wrapper for `OverlayFocusDirective`; nothing here
-  // previously verified that the swap kept focus management working.
   describe('keyboard navigation (real overlay)', () => {
     let fixture: ComponentFixture<SubmissionTrackingPageComponent>;
     let root: HTMLElement;
@@ -622,7 +891,7 @@ describe('SubmissionTrackingPageComponent', () => {
         'button[aria-label="Anular intento de Test Student"]',
       )!;
       trigger.focus();
-      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      trigger.click();
       await settle(fixture);
 
       const panel = root.querySelector('generic-modal [role="dialog"]');
