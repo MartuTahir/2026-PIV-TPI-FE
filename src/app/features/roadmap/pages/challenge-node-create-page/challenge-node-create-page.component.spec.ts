@@ -1960,6 +1960,38 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
   });
 
+  it('marks the draft for resume before Practical, so a failed preparation is retryable after a reload', async () => {
+    reachPracticalContent();
+    page.form.chooseIdeTutorial(true);
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('Practical is down')));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    const [commands] = navigate.mock.calls[0] ?? [];
+    expect(commands).toBeUndefined();
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    expect(resumedFrom.get('resume')).toBe('content');
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as {
+      ideTutorial?: boolean;
+      progress?: { challenge?: { id?: string } };
+    };
+    expect(draft.progress?.challenge?.id).toBe(CREATED.id);
+    expect(draft.ideTutorial).toBe(true);
+
+    // The reload reopens Contenido from that draft: same challenge, still a tutorial.
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.form.ideTutorial()).toBe(true);
+    expect(page.step()).toBe('content');
+  });
+
   it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
     reachPracticalContent();
     createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
@@ -4271,6 +4303,46 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
       expect(createChallenge.mock.calls[0][0]).not.toHaveProperty('ideTutorial');
       expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('does not bring the rules of a resumed node draft back when saving the tutorial node', () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Parcial',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'practical-challenge',
+          usesAi: true,
+          aiMode: 'AGENT',
+          agentLevel: 'AGENTIC',
+          allowedRetries: 2,
+          timeLimitMinutes: 20,
+          allowedItemEffects: [ITEM_EFFECTS[0]],
+        },
+      });
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      page.form.chooseIdeTutorial(true);
+
+      expect(page.nodeAi()).toBe('on');
+      expect(page.nodeRetries()).toBe('2');
+      expect(page.nodeTimeLimit()).toBe('20');
+      const dto = (page as unknown as { nodeDto: () => NewActivity }).nodeDto();
+      expect(page.form.ideTutorial()).toBe(true);
+      expect('usesAi' in dto).toBe(false);
+      expect('aiMode' in dto).toBe(false);
+      expect('agentLevel' in dto).toBe(false);
+      expect('allowedRetries' in dto).toBe(false);
+      expect('timeLimitMinutes' in dto).toBe(false);
+      expect('allowedItemEffects' in dto).toBe(false);
+      expect('aiRoles' in dto).toBe(false);
     });
   });
 

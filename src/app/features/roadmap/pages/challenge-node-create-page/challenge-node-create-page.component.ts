@@ -4097,7 +4097,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         next: challenge => {
           this.progress.update(progress => ({ ...progress, challenge }));
           // A reload before the node exists must not lose the id of this draft challenge.
-          this.writeDraft();
+          if (!this.writeDraft()) {
+            this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
+            return;
+          }
           this.preparePractical();
         },
         error: (err: unknown) => {
@@ -4134,6 +4137,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
     }
+    // Before Practical, the page has to be reopenable from the draft: if preparing the repository
+    // fails, a reload at this point must recover this challenge instead of creating a second one.
+    if (!this.writeDraft()) {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
+      return;
+    }
+    this.markCurrentEntryForResume();
     const modality = this.form.practicalType() as PracticalChallengeType;
     this.practicalAuthoring
       .ensureFromMotor(
@@ -4356,6 +4366,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const existing = this.existing();
     const challenge = this.progress().challenge;
     const type = existing?.type ?? challenge?.type ?? this.form.type();
+    // The tutorial challenge already went to Motor with its rules off. Its node must not put
+    // the values of a resumed draft back: Motor gives the node precedence over the challenge.
+    // Only a challenge this page creates can be a tutorial; an existing one keeps its node rules.
+    const tutorial = this.form.ideTutorial() && this.ownsChallenge();
     // Without dates the node is open from the moment it is created.
     const availableFrom = this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined;
     const availableUntil = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined;
@@ -4379,7 +4393,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           : toNodeDifficulty(
               existing?.difficulty ?? challenge?.difficulty ?? this.form.difficulty(),
             ),
-      ...(this.resumeNodeDraft() === '1'
+      ...(this.resumeNodeDraft() === '1' && !tutorial
         ? {
             allowedRetries: this.nodeRetries() ? Number(this.nodeRetries()) : undefined,
             timeLimitMinutes: this.nodeTimeLimit() ? Number(this.nodeTimeLimit()) : undefined,
@@ -4390,7 +4404,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ),
           }
         : {}),
-      ...(this.source() === 'existing'
+      ...(this.source() === 'existing' && !tutorial
         ? { allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null }
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
@@ -4401,8 +4415,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
-      ...this.contractSafeUsesAiToSend(),
-      ...this.aiModeToSend(),
+      ...(tutorial ? {} : this.contractSafeUsesAiToSend()),
+      ...(tutorial ? {} : this.aiModeToSend()),
     };
   }
 
