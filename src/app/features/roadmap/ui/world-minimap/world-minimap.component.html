@@ -90,26 +90,23 @@
     <canvas #map role="img" [attr.aria-label]="'worldMinimap.label' | t"></canvas>
   </div>
   <div class="radar-legend" aria-hidden="true">
-    <span>
-      <generic-icon name="chat" [size]="13" [style.color]="colors.npc" />
-      {{ 'worldMinimap.npc' | t }}
-    </span>
-    <span>
-      <generic-icon name="bag" [size]="13" [style.color]="colors.market" />
-      {{ 'worldMinimap.market' | t }}
-    </span>
-    <span>
-      <generic-icon name="star" [size]="13" [style.color]="colors.challenge" />
-      {{ 'worldMinimap.challenge' | t }}
-    </span>
-    <span>
-      <generic-icon name="book" [size]="13" [style.color]="colors.content" />
-      {{ 'worldMinimap.content' | t }}
-    </span>
-    <span>
-      <generic-icon name="globe" [size]="13" [style.color]="colors.portal" />
-      {{ 'worldMinimap.portal' | t }}
-    </span>
+    @for (symbol of legend; track symbol.kind) {
+      <span [attr.data-map-kind]="symbol.kind">
+        <generic-icon
+          #symbolIcon
+          [name]="symbol.icon"
+          [rendering]="symbol.icon === 'chest' ? 'line' : 'adaptive'"
+          [size]="13"
+          [style.color]="symbol.color"
+        />
+        {{ 'worldMinimap.' + symbol.kind | t }}
+      </span>
+    }
+  </div>
+  <div class="visually-hidden" aria-hidden="true">
+    @for (symbol of statusSymbols; track symbol.kind) {
+      <generic-icon #symbolIcon [name]="symbol.icon" />
+    }
   </div>
   <p id="world-minimap-help" class="visually-hidden">{{ 'worldMinimap.help' | t }}</p>
   <ul class="visually-hidden">

@@ -3,21 +3,17 @@ import type { WorldLayout } from '../domain/world-gen/world-gen';
 import { getRoadModelAndRot } from '../domain/world-gen/auto-tiler';
 import { NB, key } from '../domain/world-gen/hex-math';
 import { HEX_TERRAIN_PALETTES } from './hex-terrain';
+import {
+  MINIMAP_INK as INK,
+  MinimapSymbolAtlas,
+  type MinimapSymbolSource,
+} from './world-minimap-symbols';
 
-const INK = '#101923';
-const POI_COLORS: Record<MinimapPoint['kind'], string> = {
-  npc: '#66dced',
-  market: '#92df6d',
-  challenge: '#ffd365',
-  content: '#9dc9ff',
-  portal: '#d4a0ff',
-  castle: '#f0dbc1',
-  reward: '#f0ad68',
-};
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /** Cached cartography, then a small live overlay. Nothing is rendered through WebGL twice. */
 export class WorldMinimapRenderer {
+  private readonly symbols = new MinimapSymbolAtlas();
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly background: HTMLCanvasElement;
   private readonly bounds: { x: number; z: number; width: number; height: number };
@@ -218,6 +214,10 @@ export class WorldMinimapRenderer {
     }
   }
 
+  setSymbols(sources: readonly MinimapSymbolSource[]): void {
+    if (this.ctx) this.symbols.setSources(sources);
+  }
+
   setZoom(factor: number): void {
     this.zoom = Math.max(0.75, Math.min(6, this.zoom * factor));
   }
@@ -377,39 +377,16 @@ export class WorldMinimapRenderer {
   private drawPoint(point: MinimapPoint, selected: string | null, compact = false): void {
     const ctx = this.ctx!;
     let [x, y] = this.project(point.x, point.z);
-    const outside = x < 10 || x > this.width - 10 || y < 10 || y > this.height - 10;
+    const margin = 16;
+    const outside = x < margin || x > this.width - margin || y < margin || y > this.height - margin;
     if (outside && point.id !== selected) return;
-    x = Math.max(11, Math.min(this.width - 11, x));
-    y = Math.max(24, Math.min(this.height - 11, y));
+    x = Math.max(margin, Math.min(this.width - margin, x));
+    y = Math.max(margin, Math.min(this.height - margin, y));
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1.15, 1.15);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    const color = point.locked ? '#bac2c5' : point.completed ? '#95e6af' : POI_COLORS[point.kind];
-    if (compact) {
-      ctx.beginPath();
-      if (point.kind === 'content') ctx.rect(-3, -3.5, 6, 7);
-      else ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.fill();
-      if (point.kind === 'content') {
-        ctx.beginPath();
-        ctx.moveTo(0, -2.5);
-        ctx.lineTo(0, 2.5);
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-      }
-      ctx.restore();
-      return;
-    }
     if (point.id === selected) {
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 5;
       ctx.stroke();
@@ -417,104 +394,14 @@ export class WorldMinimapRenderer {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    ctx.beginPath();
-    if (point.locked) {
-      ctx.rect(-5, -1, 10, 8);
-      ctx.moveTo(-3, -1);
-      ctx.lineTo(-3, -5);
-      ctx.quadraticCurveTo(0, -10, 3, -5);
-      ctx.lineTo(3, -1);
-    } else
-      switch (point.kind) {
-        case 'npc':
-          ctx.roundRect(-7, -6, 14, 10, 3);
-          ctx.moveTo(-3, 4);
-          ctx.lineTo(-4, 8);
-          ctx.lineTo(1, 4);
-          break;
-        case 'market':
-          ctx.rect(-6, -3, 12, 11);
-          ctx.moveTo(-3, -3);
-          ctx.lineTo(-3, -6);
-          ctx.quadraticCurveTo(0, -10, 3, -6);
-          ctx.lineTo(3, -3);
-          break;
-        case 'challenge':
-          ctx.moveTo(-4, 8);
-          ctx.lineTo(-4, -8);
-          ctx.lineTo(7, -6);
-          ctx.lineTo(4, -1);
-          ctx.lineTo(-4, -2);
-          break;
-        case 'content':
-          ctx.rect(-6, -7, 12, 14);
-          ctx.moveTo(0, -7);
-          ctx.lineTo(0, 7);
-          break;
-        case 'portal':
-          ctx.arc(0, 0, 7, 0, Math.PI * 2);
-          ctx.moveTo(4, 0);
-          ctx.arc(0, 0, 4, 0, Math.PI * 1.7);
-          break;
-        case 'castle':
-          ctx.moveTo(-7, 7);
-          ctx.lineTo(-7, -7);
-          ctx.lineTo(-3, -4);
-          ctx.lineTo(0, -8);
-          ctx.lineTo(3, -4);
-          ctx.lineTo(7, -7);
-          ctx.lineTo(7, 7);
-          ctx.closePath();
-          break;
-        case 'reward':
-          ctx.roundRect(-7, -5, 14, 12, 2);
-          ctx.moveTo(-7, 0);
-          ctx.lineTo(7, 0);
-          break;
-      }
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    if (point.kind === 'content' && !point.locked) {
-      ctx.beginPath();
-      ctx.moveTo(0, -5);
-      ctx.lineTo(0, 5);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-    }
-    if (point.kind === 'portal' && !point.locked) {
-      ctx.beginPath();
-      ctx.moveTo(4, 0);
-      ctx.arc(0, 0, 4, 0, Math.PI * 1.75);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-    if (point.kind === 'npc' && !point.locked) {
-      ctx.fillStyle = INK;
-      for (const dx of [-3, 0, 3]) {
-        ctx.beginPath();
-        ctx.arc(dx, -1, 0.9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    if (point.completed) {
-      ctx.beginPath();
-      ctx.moveTo(3, 6);
-      ctx.lineTo(6, 9);
-      ctx.lineTo(11, 2);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const size = compact ? 14 : 24;
+    // Compact markers use the very same glyph, only scaled down.
+    this.symbols.draw(ctx, point.kind, size, point.locked ? '#bac2c5' : undefined);
+    if (point.locked || point.completed) {
+      ctx.save();
+      ctx.translate(size * 0.36, size * 0.36);
+      this.symbols.draw(ctx, point.locked ? 'locked' : 'completed', size * 0.55);
+      ctx.restore();
     }
     ctx.restore();
   }

@@ -12,12 +12,18 @@ import {
   input,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { WorldLayout } from '../../domain/world-gen/world-gen';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../../domain/world-minimap';
 import { WorldMinimapRenderer } from '../../engine/world-minimap-renderer';
+import {
+  MINIMAP_SYMBOLS,
+  MINIMAP_STATUS_SYMBOLS,
+  type MinimapSymbolSource,
+} from '../../engine/world-minimap-symbols';
 
 @Component({
   selector: 'app-world-minimap',
@@ -30,6 +36,7 @@ export class WorldMinimapComponent implements AfterViewInit {
   readonly layout = input.required<WorldLayout>();
   readonly readFrame = input.required<() => WorldMinimapSnapshot | null>();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('map');
+  private readonly symbolIcons = viewChildren<GenericIcon>('symbolIcon');
   private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
   private readonly collapseButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('collapseButton');
@@ -46,13 +53,25 @@ export class WorldMinimapComponent implements AfterViewInit {
   protected readonly expanded = signal(false);
   protected readonly points = signal<readonly MinimapPoint[]>([]);
   protected readonly labels = computed(() => this.points().map(p => this.pointLabel(p)));
-  protected readonly colors = {
-    npc: '#66dced',
-    market: '#92df6d',
-    challenge: '#ffd365',
-    content: '#9dc9ff',
-    portal: '#d4a0ff',
-  };
+  protected readonly legend = MINIMAP_SYMBOLS;
+  protected readonly statusSymbols = MINIMAP_STATUS_SYMBOLS;
+  private readonly symbolSources = computed((): readonly MinimapSymbolSource[] => {
+    const icons = this.symbolIcons();
+    return [...MINIMAP_SYMBOLS, ...MINIMAP_STATUS_SYMBOLS].flatMap(symbol => {
+      const icon = icons.find(item => item.name() === symbol.icon);
+      if (!icon) return [];
+      const line = icon.useLine();
+      return [
+        {
+          kind: symbol.kind,
+          color: symbol.color,
+          stroked: line,
+          filled: !line || icon.lineFilled(),
+          nodes: line ? icon.lineNodes() : ([['path', { d: icon.pixelPath() }]] as const),
+        },
+      ];
+    });
+  });
 
   ngAfterViewInit(): void {
     const document = this.canvas().nativeElement.ownerDocument;
@@ -150,6 +169,7 @@ export class WorldMinimapComponent implements AfterViewInit {
       this.builtLayout = layout;
     }
     this.frame = frame;
+    this.renderer.setSymbols(this.symbolSources());
     this.renderer.draw(frame);
     const signature = frame.points
       .map(p => `${p.id}:${p.title}:${p.locked}:${p.completed}`)
