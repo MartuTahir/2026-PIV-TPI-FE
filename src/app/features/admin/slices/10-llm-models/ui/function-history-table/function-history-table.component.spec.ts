@@ -257,6 +257,10 @@ describe('FunctionHistoryTableComponent', () => {
     expect(component.page()).toBe(2);
     expect(text()).toContain('Change 11');
 
+    fixture.componentRef.setInput('rows', [...many]);
+    fixture.detectChanges();
+    expect(component.page()).toBe(2);
+
     fixture.componentRef.setInput(
       'rows',
       Array.from({ length: 7 }, (_, idx) => row(idx + 20)),

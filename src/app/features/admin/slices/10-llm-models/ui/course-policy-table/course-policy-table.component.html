@@ -94,6 +94,8 @@
         <span class="course-name">{{ row['course'] }}</span>
       </ng-template>
 
+      <ng-template genericTableCell="subject" let-row>{{ row['subject'] || '—' }}</ng-template>
+
       <ng-template genericTableCell="period" let-row>
         <span class="period-cell">{{ row['period'] || '—' }}</span>
       </ng-template>

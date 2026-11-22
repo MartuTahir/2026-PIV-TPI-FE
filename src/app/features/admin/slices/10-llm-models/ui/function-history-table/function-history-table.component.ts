@@ -106,13 +106,19 @@ export class FunctionHistoryTableComponent {
   /** Emits when the user activates a retry control. */
   readonly retry = output<void>();
 
-  /** Zero-based active page; resets to `0` whenever rows, course filter, or page size change. */
+  /** Zero-based active page; resets to `0` whenever the row count, course filter, or page size change. */
   readonly page = linkedSignal<unknown, number>({
-    source: () => ({
-      rows: this.rows(),
-      courseId: this.courseId(),
-      pageSize: this.size(),
-    }),
+    source: computed(
+      () => ({
+        rowCount: this.rows().length,
+        courseId: this.courseId(),
+        pageSize: this.size(),
+      }),
+      {
+        equal: (a, b) =>
+          a.rowCount === b.rowCount && a.courseId === b.courseId && a.pageSize === b.pageSize,
+      },
+    ),
     computation: () => 0,
   });
 
