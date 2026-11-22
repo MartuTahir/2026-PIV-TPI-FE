@@ -2,11 +2,11 @@
   display: block;
 }
 
+/* The badges stay under the statement on their own line: a row would push them to the right
+   whenever the statement is short, so their place would change from one question to the next. */
 .question-header {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -29,8 +29,8 @@
 
 .question-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  flex-shrink: 0;
 }
 
 .ordering-list {

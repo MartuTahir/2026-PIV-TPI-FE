@@ -16323,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Search parameter",
-            "placeholder": "Search by key, name or description"
+            "placeholder": "Search by key, name or description",
+            "tooShort": "Type at least 2 letters to search."
           },
           "filter": {
             "statusLabel": "Parameter status",
@@ -19971,7 +19972,8 @@
       "filters": {
         "from": "From",
         "to": "To",
-        "searchPlaceholder": "Search by course or indicator…",
+        "searchPlaceholder": "Search by course…",
+        "searchUnavailable": "Search needs the list of courses, which could not be loaded: every course is shown. Reload the page to try again.",
         "searchLabel": "Search summary",
         "clearSearch": "Clear search",
         "viewMode": "Display mode",

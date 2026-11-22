@@ -16323,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Buscar parámetro",
-            "placeholder": "Buscar por clave, nombre o descripción"
+            "placeholder": "Buscar por clave, nombre o descripción",
+            "tooShort": "Escribí al menos 2 letras para buscar."
           },
           "filter": {
             "statusLabel": "Estado del parámetro",
@@ -19971,7 +19972,8 @@
       "filters": {
         "from": "Desde",
         "to": "Hasta",
-        "searchPlaceholder": "Buscar por curso o indicador…",
+        "searchPlaceholder": "Buscar por curso…",
+        "searchUnavailable": "La búsqueda necesita la lista de cursos, que no se pudo cargar: se muestran todos los cursos. Recargá la página para volver a intentarlo.",
         "searchLabel": "Buscar en el resumen",
         "clearSearch": "Limpiar búsqueda",
         "viewMode": "Modo de visualización",
