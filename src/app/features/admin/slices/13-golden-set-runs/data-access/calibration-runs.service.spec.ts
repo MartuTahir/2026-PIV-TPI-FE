@@ -77,6 +77,13 @@ describe('CalibrationRunsService', () => {
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('requests only the selected institutional page', () => {
+    service.runsResource(() => ({ page: 2, size: 10 }));
+
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.params).toEqual({ limit: 10, offset: 20 });
+  });
+
   it('createsAFreshContextForEachRunsQuery', () => {
     service.runsResource();
     service.runsResource();

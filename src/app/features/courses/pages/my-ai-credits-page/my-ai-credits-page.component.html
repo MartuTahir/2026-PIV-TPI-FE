@@ -135,13 +135,8 @@
             />
           }
         } @else if (movements().length > 0) {
-          @if (capped()) {
-            <generic-callout tone="info" density="compact">
-              {{ 'aiCredits.movements.capped' | t: { count: cappedCount } }}
-            </generic-callout>
-          }
-          <app-credit-movement-list [movements]="pageItems()" audience="student" />
-          @if (movements().length > pageSizeOptions[0]) {
+          <app-credit-movement-list [movements]="movements()" audience="student" />
+          @if (history.navigationTotal() > pageSize() || pageSizeOptions.length > 0) {
             <div class="pagination">
               <generic-pagination
                 appAnnouncePagination
@@ -150,7 +145,8 @@
                 [pageSize]="pageSize()"
                 (pageSizeChange)="setPageSize($event)"
                 [pageSizeOptions]="pageSizeOptions"
-                [total]="movements().length"
+                [total]="history.navigationTotal()"
+                [summaryText]="('common.pagination.page' | t) + ' ' + (page() + 1)"
                 [noun]="'aiCredits.movements.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"

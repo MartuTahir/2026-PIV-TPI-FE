@@ -429,6 +429,28 @@ export class CourseCalibrationRunsService {
     );
   }
 
+  /** Grouped course history. A run filter locates its group independently of page navigation. */
+  pagedGroupsResource(
+    query: () => { courseId: string; page: number; size: number; runId?: string } | undefined,
+  ): CalibrationResource<Page<StabilityGroup> & { total: number; has_running: boolean }> {
+    return safe(
+      this.http.resource<Page<StabilityGroup> & { total: number; has_running: boolean }>(() => {
+        const value = query();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibrations/stability-groups/page`,
+              params: {
+                page: value.page,
+                size: value.size,
+                ...(value.runId ? { run_id: value.runId } : {}),
+              },
+              context: QUIET_WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
   /**
    * Every run of the course, newest first, one zero-based page at a time.
    *

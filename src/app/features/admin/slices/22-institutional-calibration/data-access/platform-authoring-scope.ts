@@ -142,7 +142,8 @@ function platformCalibration(): CalibrationScope {
   const templatesApi = inject(RubricTemplatesService);
   // An httpResource throws on `value()` after a failure: every read goes through a safe resource.
   const profile = safeResource(profileApi.profileResource());
-  const history = safeResource(runsApi.runsResource());
+  const page = signal<{ page: number; size: number } | undefined>(undefined);
+  const history = safeResource(runsApi.runsResource(page));
   const evaluator = safeResource(runsApi.activeEvaluatorResource());
   const goldenSetsApi = inject(InstitutionalGoldenSetsService);
   const cases = goldenSetsApi.goldenSetsResource();
@@ -176,6 +177,35 @@ function platformCalibration(): CalibrationScope {
               runs: [run],
             }));
       }),
+      total: computed(() => {
+        const answer = history.value();
+        if (answer === undefined) return undefined;
+        return typeof answer === 'object' &&
+          answer !== null &&
+          'total' in answer &&
+          typeof answer.total === 'number'
+          ? answer.total
+          : historyRunsOf(answer).length;
+      }),
+      hasRunning: computed(() =>
+        historyRunsOf(history.value()).some(run => groupStateOf(run) === 'RUNNING'),
+      ),
+      setPage: (number, size) => page.set({ page: number, size }),
+      groupFor: runId => {
+        const selected = safeResource(runsApi.runResource(runId));
+        return {
+          ...selected,
+          value: computed(() => {
+            const answer = selected.value();
+            if (answer === undefined) return undefined;
+            if (answer === null) return null;
+            const [run] = historyRunsOf([answer]);
+            return run
+              ? { id: run.id, state: groupStateOf(run), created_at: run.created_at, runs: [run] }
+              : null;
+          }),
+        };
+      },
       isLoading: history.isLoading,
       error: history.error,
       reload: () => void history.reload(),

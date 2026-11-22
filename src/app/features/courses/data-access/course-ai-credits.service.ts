@@ -1,5 +1,12 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, resource, untracked, type ResourceRef } from '@angular/core';
+import {
+  Injectable,
+  inject,
+  resource,
+  untracked,
+  type ResourceRef,
+  type Signal,
+} from '@angular/core';
 
 import { firstValueFrom, fromEvent, map, takeUntil } from 'rxjs';
 
@@ -15,17 +22,18 @@ import type {
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
+  CourseCreditRosterQuery,
   CourseCreditHistoryQuery,
   MyCreditHistoryQuery,
   ProfessorCreditSummary,
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
+  ProfessorCreditRosterPage,
   ProfessorCreditHistory,
   ProfessorCreditMovement,
 } from './course-ai-credit.models';
 
 import {
-  CREDIT_HISTORY_PAGE_LIMIT,
   createCreditHistory,
   type CreditHistoryRead,
   type CreditHistoryRequest,
@@ -37,8 +45,8 @@ import {
  */
 const STUDENTS_PAGE_LIMIT = '100';
 
-/** The query of the full history of the signed-in student: the course and an optional range. */
-export type MyCreditFullHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
+/** The query of the movement history of the signed-in student: the course and an optional range. */
+export type MyCreditMovementHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
 
 /**
  * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
@@ -105,10 +113,11 @@ export class CourseAiCreditsService {
     });
   }
   /** The signed-in student's movement history, by opaque cursor. */
-  myFullHistoryResource(
-    query: () => MyCreditFullHistoryQuery | undefined,
+  myMovementsResource(
+    query: () => MyCreditMovementHistoryQuery | undefined,
+    size: Signal<number>,
   ): CreditHistoryRead<StudentCreditMovement> {
-    return this.movementHistory<StudentCreditMovement, StudentCreditHistory>(() => {
+    return this.movementHistory<StudentCreditMovement, StudentCreditHistory>(size, () => {
       const q = query();
       return (
         q && {
@@ -126,10 +135,11 @@ export class CourseAiCreditsService {
   }
 
   /** The movement history of one student, as seen by the teaching team. */
-  studentFullHistoryResource(
+  studentMovementsResource(
     query: () => CourseCreditStudentQuery | undefined,
+    size: Signal<number>,
   ): CreditHistoryRead<ProfessorCreditMovement> {
-    return this.movementHistory<ProfessorCreditMovement, ProfessorCreditHistory>(() => {
+    return this.movementHistory<ProfessorCreditMovement, ProfessorCreditHistory>(size, () => {
       const q = query();
       return (
         q && {
@@ -146,6 +156,18 @@ export class CourseAiCreditsService {
   ): HttpResourceRef<ProfessorCreditSummary | undefined> {
     return this.readResource(query, '', q => ({ ...this.dates(q), granularity: q.granularity }));
   }
+  rosterResource(
+    query: () => CourseCreditRosterQuery | undefined,
+  ): HttpResourceRef<ProfessorCreditRosterPage | undefined> {
+    return this.readResource(query, '/roster', q => ({
+      ...this.dates(q),
+      page: String(q.page),
+      size: String(q.size),
+      ...(q.search ? { q: q.search } : {}),
+      sort: `${q.sort.key},${q.sort.direction}`,
+    }));
+  }
+
   studentsResource(
     query: () =>
       | (CourseCreditQuery & { cursor?: string; seenCursors?: readonly (string | undefined)[] })
@@ -255,13 +277,13 @@ export class CourseAiCreditsService {
   private movementHistory<
     T extends { id: string },
     H extends { courseCohortId: string; items: readonly T[]; nextCursor: string | null },
-  >(request: () => CreditHistoryRequest | undefined): CreditHistoryRead<T> {
-    return createCreditHistory(request, (query, cursor) =>
+  >(size: Signal<number>, request: () => CreditHistoryRequest | undefined): CreditHistoryRead<T> {
+    return createCreditHistory(request, size, (query, limit, cursor) =>
       this.http
         .get<H>(query.url, {
           params: {
             ...query.params,
-            limit: String(CREDIT_HISTORY_PAGE_LIMIT),
+            limit: String(limit),
             ...(cursor === undefined ? {} : { cursor }),
           },
           context: this.quiet(),

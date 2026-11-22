@@ -68,7 +68,7 @@
     <section
       class="students"
       aria-labelledby="credit-students-title"
-      [attr.aria-busy]="!allLoaded() || cursor.studentsPage.isLoading()"
+      [attr.aria-busy]="students.isLoading()"
     >
       <div class="title-help">
         <h2 id="credit-students-title">{{ 'courseAiCredits.students.creditsTitle' | t }}</h2>
@@ -111,12 +111,12 @@
           </generic-button>
         </generic-callout>
       }
-      @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
-        @if (allLoaded() && rows().length) {
+      @if (students.error(); as error) {
+        @if (rosterTable.result() && rows().length) {
           <generic-callout tone="danger" density="compact" [title]="'aiCredits.errors.title' | t">
             <p>{{ errorMessage(error) }}</p>
             @if (canRetry(error)) {
-              <generic-button action variant="ghost" size="sm" (click)="cursor.retryStudents()">
+              <generic-button action variant="ghost" size="sm" (click)="students.reload()">
                 {{ 'aiCredits.retry' | t }}
               </generic-button>
             }
@@ -126,24 +126,24 @@
             [title]="'aiCredits.errors.title' | t"
             [description]="errorMessage(error)"
             [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-            (retry)="cursor.retryStudents()"
+            (retry)="students.reload()"
           />
         }
       }
       <span class="tpi-sr-only" role="status">
-        @if (!allLoaded() && !cursor.studentsPage.error()) {
+        @if (!rosterTable.result() && students.isLoading()) {
           {{ 'aiCredits.loading' | t }}
         }
       </span>
-      @if (!allLoaded()) {
-        @if (!cursor.studentsPage.error()) {
+      @if (!rosterTable.result()) {
+        @if (students.isLoading()) {
           <div class="skeleton" aria-hidden="true">
             @for (item of skeletonRows; track item) {
               <generic-skeleton variant="text" [lines]="1" />
             }
           </div>
         }
-      } @else if (filtered().length === 0) {
+      } @else if (rows().length === 0) {
         @if (search()) {
           <generic-empty-state
             [title]="'common.states.filtered.title' | t"
@@ -162,11 +162,13 @@
       } @else {
         <div id="credit-students-list" class="list" tabindex="-1">
           <generic-table
-            #creditsTable
             rowKey="id"
             [columns]="studentColumns()"
             [rows]="rows()"
             [searchable]="false"
+            [manualSort]="true"
+            [sortKey]="sort().key"
+            [sortDir]="sort().direction"
             [pageSize]="pageSize()"
             [caption]="'courseAiCredits.students.creditsTitle' | t"
             [emptyMessage]="'courseAiCredits.students.noStudents' | t"
@@ -178,9 +180,9 @@
                 <span class="student-status">{{ 'courseAiCredits.students.inactive' | t }}</span>
               }
             </ng-template>
-            <ng-template genericTableCell="allocatedRank" let-row>{{ row.allocated }}</ng-template>
-            <ng-template genericTableCell="consumedRank" let-row>{{ row.consumed }}</ng-template>
-            <ng-template genericTableCell="availableRank" let-row>{{ row.available }}</ng-template>
+            <ng-template genericTableCell="allocated" let-row>{{ row.allocated }}</ng-template>
+            <ng-template genericTableCell="consumed" let-row>{{ row.consumed }}</ng-template>
+            <ng-template genericTableCell="available" let-row>{{ row.available }}</ng-template>
             <!-- ui-review: the kit row actions are the same on every row; this one is offered only to active students. -->
             <ng-template genericTableCell="actions" let-row>
               @if (canCharge(row.id)) {
@@ -197,14 +199,14 @@
             </ng-template>
           </generic-table>
         </div>
-        @if (filtered().length > pageSizeOptions[0]) {
+        @if (rosterTable.total() > pageSize() || pageSize() !== pageSizeOptions[0]) {
           <div class="pagination">
             <generic-pagination
               appAnnouncePagination
               [page]="page()"
               (pageChange)="goToPage($event)"
               [pageSizeOptions]="pageSizeOptions"
-              [total]="filtered().length"
+              [total]="rosterTable.total()"
               [(pageSize)]="pageSize"
               [noun]="'courses.aiConsumption.studentsNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"

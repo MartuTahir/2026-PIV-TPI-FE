@@ -39,9 +39,22 @@ import {
   TimeseriesQuery,
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
+  UsersPage,
+  UsersQuery,
 } from './ai-consumption.models';
 import { DomainDetailOutcome } from './systems-aggregate';
-import { mergeUsersPages } from './users-sort';
+import { UsersSort, mergeUsersPages } from './users-sort';
+import { CourseConsumption } from './courses-consumption';
+
+export interface ConsumptionReportQuery extends UsersQuery {
+  sort?: UsersSort;
+}
+
+export interface CoursesConsumption {
+  role?: never;
+  items: CourseConsumption[];
+  page: UsersPage;
+}
 
 /** Base of the admin consumption endpoints of the llm-service (Tema 07), under `/api`. */
 export const AI_CONSUMPTION_API_BASE = '/llm/admin/consumption';
@@ -226,12 +239,34 @@ export class AiConsumptionService {
     });
   }
 
+  /** One page of the selected admin report, ordered and counted by LLM. */
+  reportResource(
+    query: () => ConsumptionReportQuery,
+  ): HttpResourceRef<UsersConsumption | CoursesConsumption | undefined> {
+    return this.query<UsersConsumption | CoursesConsumption>(() => {
+      const current = query();
+      const params: QueryParams = {
+        include_non_ai: current.includeNonAi,
+        page: current.page,
+        size: current.size,
+      };
+      if (current.courseCohortId) {
+        params['course_cohort_id'] = current.courseCohortId;
+      }
+      if (current.sort) {
+        params['sort'] = `${current.sort.key},${current.sort.direction}`;
+      }
+      if (current.role === 'PROFESSOR') {
+        params['role'] = current.role;
+        return { url: `${AI_CONSUMPTION_API_BASE}/users`, params };
+      }
+      return { url: `${AI_CONSUMPTION_API_BASE}/courses`, params };
+    });
+  }
+
   /**
-   * Every row of a role [3.7.0]: the first page of the largest size the service accepts and, when
-   * there are more, the rest at most `USERS_PAGE_CONCURRENCY` at a time, joined in the order of the
-   * service. The contract has no sort, so the screen asks for all the rows to sort them by any
-   * column (and pages them itself). Each page is a query the service audits, so the remaining pages
-   * are not fired in one burst: a role with many rows would otherwise risk a 429.
+   * Course breakdown for an open professor drawer. Fetches only that professor's rows and
+   * combines every course for the drawer totals. Reads continuation pages in bounded batches.
    *
    * @param query role, course and courses without AI; undefined holds the request.
    * @returns the reactive query, with every row in a single answer.
@@ -275,6 +310,9 @@ export class AiConsumptionService {
     };
     if (query.courseCohortId) {
       params['course_cohort_id'] = query.courseCohortId;
+    }
+    if (query.userId) {
+      params['user_id'] = query.userId;
     }
     return this.httpService.get<UsersConsumption>(`${AI_CONSUMPTION_API_BASE}/users`, {
       params,

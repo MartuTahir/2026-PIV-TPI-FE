@@ -38,11 +38,16 @@ export class CalibrationRunsService {
    *
    * @returns the raw list answer; undefined while it is loading.
    */
-  runsResource(): HttpResourceRef<unknown> {
-    return this.httpService.resource<unknown>(() => ({
-      url: CALIBRATION_RUNS_ENDPOINT,
-      context: this.requestContext(),
-    }));
+  runsResource(query?: () => { page: number; size: number } | undefined): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => {
+      const page = query?.();
+      if (query && !page) return undefined;
+      return {
+        url: CALIBRATION_RUNS_ENDPOINT,
+        context: this.requestContext(),
+        ...(page ? { params: { limit: page.size, offset: page.page * page.size } } : {}),
+      };
+    });
   }
 
   /**

@@ -51,7 +51,7 @@ import {
   type CourseAiLeaveConfirmable,
   CourseAiUnsavedChangesRegistry,
 } from '../../data-access/course-ai-unsaved-changes.guard';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
@@ -79,16 +79,12 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import {
   canRetryCourseCredits,
   isTransientCourseCreditsFailure,
-  searchableCreditName,
-  maintainCourseCreditPage,
-  compareCreditDecimal,
   createCourseCreditContext,
-  loadAllCourseCreditStudents,
   sameCreditQuery,
   COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
+import { createCourseCreditRoster } from '../../data-access/course-credit-roster';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
@@ -104,8 +100,6 @@ import {
 } from '../../ui/course-credit-pool-header/course-credit-pool-header.component';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 
-type CreditField = 'allocated' | 'consumed' | 'available';
-
 /** Wait for a replenishment answer, as the other credit commands; past it the outcome is unknown. */
 const REPLENISH_TIMEOUT_MS = 30_000;
 
@@ -117,23 +111,6 @@ const REPLENISH_TIMEOUT_MS = 30_000;
 function replenishRefused(error: unknown): boolean {
   const status = errorStatus(error);
   return status >= 400 && status < 500 && status !== 408;
-}
-
-/** Sortable credit columns and the exact backend amount each one orders by. */
-const CREDIT_SORT_FIELDS: Readonly<Record<string, CreditField>> = {
-  allocatedRank: 'allocated',
-  consumedRank: 'consumed',
-  availableRank: 'available',
-};
-type CreditSortKey = 'name' | 'allocatedRank' | 'consumedRank' | 'availableRank';
-interface CreditStudent {
-  id: string;
-  name: string;
-  /** Exact amounts for ordering; null when the student has no credit records. */
-  values: Record<CreditField, string> | null;
-  allocated: string;
-  consumed: string;
-  available: string;
 }
 
 /**
@@ -174,7 +151,6 @@ interface CreditStudent {
     CreditMarketPoolsComponent,
     CourseBudgetManagerComponent,
   ],
-  providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
   styleUrl: './cohort-ai-credits-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -182,7 +158,6 @@ interface CreditStudent {
 export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   readonly i18n = inject(I18nPort);
   readonly context = createCourseCreditContext();
-  readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
   private readonly economy = inject(CreditEconomyV2Service);
   private readonly permissions = inject(PermissionsService);
@@ -192,8 +167,6 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   private readonly leaveRegistry = inject(CourseAiUnsavedChangesRegistry);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  readonly search = signal('');
-  private readonly table = viewChild<GenericTable>('creditsTable');
   protected readonly administration = viewChild(CourseCreditAdministrationComponent);
   private readonly budgetManager = viewChild(CourseBudgetManagerComponent);
   private readonly poolsSection = viewChild(CreditMarketPoolsComponent);
@@ -385,97 +358,37 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
    * allocation) and then read the student pages again. It is not shown.
    */
   readonly summary = this.service.summaryResource(this.context.query);
-  readonly studentsCurrent = computed(() => this.cursor.isStudentsQuery(this.context.query()));
-  /** Every page is read before the table is shown, so search, order and pages cover everyone. */
-  readonly allLoaded = computed(
-    () =>
-      this.studentsCurrent() &&
-      this.cursor.studentsAsOf() !== null &&
-      this.cursor.studentsNextCursor() === null,
-  );
-  private readonly loadedStudents = computed(() =>
-    this.studentsCurrent() ? this.cursor.studentItems() : [],
-  );
-  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
-  protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
-  readonly page = signal(0);
-  readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
+  readonly rosterTable = createCourseCreditRoster(this.context.query, {
     key: 'name',
     direction: 'asc',
   });
-  /**
-   * Students with credit records, plus roster students without any (shown as "no records", never
-   * as zero). Rows are keyed by student id, so nobody is listed twice.
-   */
-  private readonly allRows = computed<CreditStudent[]>(() => {
+  readonly students = this.rosterTable.students;
+  readonly pageSize = this.rosterTable.pageSize;
+  readonly page = this.rosterTable.page;
+  readonly search = this.rosterTable.search;
+  readonly sort = this.rosterTable.sort;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
+
+  readonly rows = computed<GenericTableRow[]>(() => {
     const locale = this.i18n.locale();
-    const rows = this.loadedStudents().map((student): CreditStudent => ({
-      id: student.studentId,
-      name: this.names()[student.studentId] ?? this.i18n.t('courseAiCredits.students.unknownName'),
-      values: {
-        allocated: student.balance.allocated.exactCredits,
-        consumed: student.balance.consumed.exactCredits,
-        available: student.balance.available.exactCredits,
-      },
-      allocated: formatCreditDecimal(student.balance.allocated.credits, locale),
-      consumed: formatCreditDecimal(student.balance.consumed.credits, locale),
-      available: formatCreditDecimal(student.balance.available.credits, locale),
-    }));
-    const loaded = new Set(rows.map(row => row.id));
     const empty = this.i18n.t('courseAiCredits.students.noRecordsValue');
-    for (const student of this.rosterStudents()) {
-      if (loaded.has(student.id)) continue;
-      rows.push({
-        id: student.id,
-        name: student.name,
-        values: null,
-        allocated: empty,
-        consumed: empty,
-        available: empty,
-      });
-    }
-    return rows;
-  });
-  readonly filtered = computed(() => {
-    const term = searchableCreditName(this.search());
-    const rows = this.allRows().filter(row => searchableCreditName(row.name).includes(term));
-    const { key, direction } = this.sort();
-    const factor = direction === 'asc' ? 1 : -1;
-    const locale = this.i18n.locale();
-    return rows.sort((a, b) => {
-      if (key === 'name') return a.name.localeCompare(b.name, locale) * factor;
-      const field = CREDIT_SORT_FIELDS[key];
-      // Students without records go last in both directions: no record is not zero.
-      if (!a.values) return b.values ? 1 : a.name.localeCompare(b.name, locale);
-      if (!b.values) return -1;
-      return compareCreditDecimal(a.values[field], b.values[field]) * factor;
+    return (this.rosterTable.result()?.items ?? []).map(row => {
+      const balance = row.record?.balance;
+      return {
+        id: row.studentId,
+        name: this.names()[row.studentId] ?? this.i18n.t('courseAiCredits.students.unknownName'),
+        allocated: balance ? formatCreditDecimal(balance.allocated.credits, locale) : empty,
+        consumed: balance ? formatCreditDecimal(balance.consumed.credits, locale) : empty,
+        available: balance ? formatCreditDecimal(balance.available.credits, locale) : empty,
+      };
     });
   });
-  /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
-  readonly rows = computed<GenericTableRow[]>(() => {
-    const start = this.page() * this.pageSize();
-    const desc = this.sort().direction === 'desc';
-    return this.filtered()
-      .slice(start, start + this.pageSize())
-      .map((row, index, page) => {
-        const rank = desc ? page.length - index : index;
-        return {
-          id: row.id,
-          name: row.name,
-          allocated: row.allocated,
-          consumed: row.consumed,
-          available: row.available,
-          allocatedRank: rank,
-          consumedRank: rank,
-          availableRank: rank,
-        };
-      });
-  });
+
   readonly studentColumns = computed<GenericTableColumn[]>(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
     ...(['allocated', 'consumed', 'available'] as const).map(key => ({
-      key: key + 'Rank',
+      key,
       header: this.i18n.t('courseAiCredits.students.' + key),
       align: 'right' as const,
       priority: 'secondary' as const,
@@ -510,15 +423,12 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   }
   /** Names start A to Z; credit columns start with the highest amount. */
   onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
-    if (event.key !== 'name' && !(event.key in CREDIT_SORT_FIELDS)) return;
-    const key = event.key as CreditSortKey;
+    const key = event.key;
+    if (key !== 'name' && key !== 'allocated' && key !== 'consumed' && key !== 'available') return;
     const current = this.sort();
     const first = key === 'name' ? 'asc' : 'desc';
     const direction = current.key === key ? (current.direction === 'asc' ? 'desc' : 'asc') : first;
     this.sort.set({ key, direction });
-    this.page.set(0);
-    this.table()?.sortKey.set(key);
-    this.table()?.sortDir.set(direction);
   }
   /** Another page of the table: the focus goes to the top of the list, the range is announced. */
   goToPage(page: number): void {
@@ -559,12 +469,6 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
       this.leaveRegistry.unregister(this);
       this.leaveDecision?.(false);
     });
-    maintainCourseCreditPage(
-      this.search,
-      this.page,
-      computed(() => this.filtered().length),
-      this.pageSize,
-    );
     effect(() => {
       const query = this.context.query();
       if (!query) return;
@@ -584,7 +488,6 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
         this.roster.set(undefined);
       }
     });
-    effect(() => this.cursor.setStudentsQuery(this.context.query()));
     // The student chosen on their detail waits for the administration; one who is not an active
     // student of the course is dropped once the roster is complete, without choosing anyone.
     effect(() => {
@@ -618,7 +521,6 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
           .catch((error: unknown) => this.logger.error('Could not choose the student', error));
       });
     });
-    loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
     effect(() => {
       const pending = this.pendingStudentRefresh();
       if (!pending) return;
@@ -626,19 +528,9 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
         this.pendingStudentRefresh.set(undefined);
         return;
       }
-      if (
-        !this.studentsCurrent() ||
-        this.cursor.studentsAsOf() === null ||
-        this.cursor.studentsPage.isLoading() ||
-        this.cursor.studentsRefresh.isLoading() ||
-        this.cursor.studentsPage.error() ||
-        this.cursor.studentsRefresh.error()
-      )
-        return;
-      untracked(() => {
-        this.cursor.refreshStudentsInBackground();
+      if (!this.students.isLoading() && this.students.hasValue() && this.students.reload()) {
         this.pendingStudentRefresh.set(undefined);
-      });
+      }
     });
   }
   /**
@@ -657,14 +549,11 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   /** A failed table read can recover on the next poll even when the summary balance did not change. */
   private retryTransientStudents(): void {
     if (
-      !this.studentsCurrent() ||
-      this.cursor.studentsPage.isLoading() ||
-      this.cursor.studentsRefresh.isLoading()
-    )
-      return;
-    const failure = this.cursor.studentsRefresh.error() ?? this.cursor.studentsPage.error();
-    if (isTransientCourseCreditsFailure(failure)) {
-      this.cursor.retryStudents();
+      this.context.query() &&
+      !this.students.isLoading() &&
+      isTransientCourseCreditsFailure(this.students.error())
+    ) {
+      this.students.reload();
     }
   }
   /** Retry only the roster, preserving the financial reads and the current draft. */
@@ -678,11 +567,11 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   }
   /** Balance last seen in this context, to tell a change from a repeated summary. */
   private seenBalance: { query: CourseCreditQuery; balance: string } | undefined;
-  /** A balance change stays pending until the student cursor can accept its refresh. */
+  /** A balance change stays pending until the current page finishes loading. */
   private readonly pendingStudentRefresh = signal<CourseCreditQuery | undefined>(undefined);
   /**
    * There is no push from llm-service: an allocation, a top-up or an AI use shows as a change of
-   * the course balance, and only then are the student pages read again, in the background.
+   * the course balance, and only then is the current student page read again, in the background.
    */
   private refreshStudentsOnChange(query: CourseCreditQuery, data: ProfessorCreditSummary): void {
     const balance = JSON.stringify(data.financial.balance);
@@ -699,7 +588,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     this.seenBalance = undefined;
     this.pendingStudentRefresh.set(undefined);
     this.summary.reload();
-    this.cursor.refreshStudents();
+    this.rosterTable.refresh();
   }
 
   /**

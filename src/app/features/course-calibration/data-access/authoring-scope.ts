@@ -103,8 +103,12 @@ export interface RunNumbers {
 export interface ScopeRuns {
   /** Undefined until the first answer. */
   readonly groups: Signal<ScopeGroup[] | undefined>;
+  readonly total: Signal<number | undefined>;
+  readonly hasRunning: Signal<boolean>;
   readonly isLoading: Signal<boolean>;
   readonly error: Signal<unknown>;
+  setPage(page: number, size: number): void;
+  groupFor(runId: () => string | null): SafeResource<ScopeGroup | null>;
   reload(): void;
   /** The numbers of one finished run, read once and quietly (the screen says a failure). */
   numbers(runId: string): Observable<RunNumbers>;
@@ -261,7 +265,12 @@ function courseCalibration(): CalibrationScope {
   const corrections = inject(GoldenSetCorrectionService);
   const id = base.id;
   const cases = inject(CourseGoldenSetsService).goldenSetsResource(id);
-  const groups = runsApi.groupsResource(id, QUIET_WIRE);
+  const groupPage = signal<{ page: number; size: number } | undefined>(undefined);
+  const groups = runsApi.pagedGroupsResource(() => {
+    const courseId = id();
+    const page = groupPage();
+    return courseId && page ? { courseId, ...page } : undefined;
+  });
   const active = runsApi.activeResource(id, QUIET_WIRE);
   const activeRunId = computed(() => active.value()?.calibration_run_id ?? null);
   const activeRun = inject(ChallengeCalibrationService).runResource(() => {
@@ -280,6 +289,23 @@ function courseCalibration(): CalibrationScope {
     casesFor: rubricId => casesForRubric(cases.value()?.items ?? [], rubricId),
     runs: {
       groups: computed(() => groups.value()?.items),
+      total: computed(() => groups.value()?.total),
+      hasRunning: computed(() => groups.value()?.has_running ?? false),
+      setPage: (page, size) => groupPage.set({ page, size }),
+      groupFor: runId => {
+        const group = runsApi.pagedGroupsResource(() => {
+          const courseId = id();
+          const run = runId();
+          return courseId && run ? { courseId, page: 0, size: 1, runId: run } : undefined;
+        });
+        return {
+          ...group,
+          value: computed(() => {
+            const answer = group.value();
+            return answer ? (answer.items[0] ?? null) : undefined;
+          }),
+        };
+      },
       isLoading: groups.isLoading,
       error: groups.error,
       reload: () => void groups.reload(),

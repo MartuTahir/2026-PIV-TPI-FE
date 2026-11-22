@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -198,7 +198,25 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: {
             activeResource: (): unknown =>
               resource(undefined, new HttpErrorResponse({ status: 404 })),
-            groupsResource: (): unknown => historyResource,
+            pagedGroupsResource: (
+              query: () => { page: number; size: number; runId?: string } | undefined,
+            ) => ({
+              ...historyResource,
+              value: computed(() => {
+                const page = query();
+                const all = historyResource.value()?.items;
+                if (!page || !all) return undefined;
+                const matching = page.runId
+                  ? all.filter(group => group.runs.some(run => run.id === page.runId))
+                  : all;
+                const start = page.page * page.size;
+                return {
+                  items: matching.slice(start, start + page.size),
+                  total: matching.length,
+                  has_running: matching.some(group => group.state === 'RUNNING'),
+                };
+              }),
+            }),
             metrics,
             preview,
             start,
@@ -311,8 +329,10 @@ describe('LaunchCalibrationPageComponent', () => {
       historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
       expect(page.rows()).toHaveLength(10);
       page.page.set(1);
+      fixture.detectChanges();
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
+      fixture.detectChanges();
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
@@ -476,8 +496,10 @@ describe('LaunchCalibrationPageComponent', () => {
     historyResource.value.set(history(ids));
 
     page.page.set(2);
+    fixture.detectChanges();
     expect(page.rows()).toHaveLength(5);
     page.pageSize.set(20);
+    fixture.detectChanges();
     expect(page.page()).toBe(0);
     expect(page.rows()).toHaveLength(20);
   });
@@ -946,7 +968,23 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
-      runsResource: (): unknown => fakeHttpResource<unknown>({ items: history }),
+      runsResource: (query?: () => { page: number; size: number } | undefined): unknown => ({
+        ...fakeHttpResource<unknown>(undefined),
+        hasValue: () => !!query?.(),
+        value: computed(() => {
+          const page = query?.();
+          if (!page) return undefined;
+          const start = page.page * page.size;
+          return { items: history.slice(start, start + page.size), total: history.length };
+        }),
+      }),
+      runResource: (runId?: () => string | null): unknown => ({
+        ...fakeHttpResource<unknown>(undefined),
+        hasValue: () => !!runId?.(),
+        value: computed(
+          () => history.find(run => (run as { id: string }).id === runId?.()) ?? null,
+        ),
+      }),
       run: vi.fn(() =>
         of({
           ...platformRun('r1', 'PASSED'),

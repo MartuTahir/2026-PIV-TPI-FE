@@ -3,17 +3,17 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
+import { UserConsumption, UsersConsumption } from '../../data-access/ai-consumption.models';
 import {
-  AllUsersQuery,
-  UserConsumption,
-  UsersConsumption,
-} from '../../data-access/ai-consumption.models';
-import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+  AiConsumptionService,
+  ConsumptionReportQuery,
+  CoursesConsumption,
+} from '../../data-access/ai-consumption.service';
 import {
   MOCK_COURSE_POOL,
   MOCK_PROFESSOR,
@@ -29,8 +29,8 @@ import { UserLookup, UserLookupService } from '../../../../data-access/user-look
 import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
-interface FakeResource {
-  value: () => UsersConsumption | undefined;
+interface FakeResource<T> {
+  value: () => T | undefined;
   error: () => unknown;
   isLoading: () => boolean;
   hasValue: () => boolean;
@@ -77,6 +77,8 @@ describe('AiConsumptionUsersPageComponent', () => {
   let loadingSignal: ReturnType<typeof signal<boolean>>;
   let reloaded: number;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
+  let detailResourceSpy: ReturnType<typeof vi.fn>;
+  let detailSignal: ReturnType<typeof signal<UsersConsumption | undefined>>;
   let userRequest: ReturnType<typeof vi.fn>;
   let userRetryFailed: ReturnType<typeof vi.fn>;
 
@@ -91,13 +93,31 @@ describe('AiConsumptionUsersPageComponent', () => {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
-    // The single query of the page: every row of the tab in one answer.
-    usersResourceSpy = vi.fn((): FakeResource => ({
-      value: () => valueSignal(),
+    usersResourceSpy = vi.fn((): FakeResource<UsersConsumption | CoursesConsumption> => ({
+      value: () => {
+        const current = valueSignal();
+        if (!current || current.role === 'PROFESSOR') {
+          return current;
+        }
+        const size = 20;
+        const { items, page } = current;
+        return {
+          items: items.slice(0, size).map(({ userId: _userId, ...course }) => course),
+          page: { ...page, totalItems: items.length, totalPages: Math.ceil(items.length / size) },
+        };
+      },
       error: () => errorSignal(),
       isLoading: () => loadingSignal(),
       hasValue: () => true,
       reload: () => reloaded++,
+    }));
+    detailSignal = signal<UsersConsumption | undefined>(undefined);
+    detailResourceSpy = vi.fn((): FakeResource<UsersConsumption> => ({
+      value: () => detailSignal(),
+      error: () => undefined,
+      isLoading: () => false,
+      hasValue: () => detailSignal() !== undefined,
+      reload: vi.fn(),
     }));
     const moduleDef = TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
@@ -106,7 +126,10 @@ describe('AiConsumptionUsersPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: AiConsumptionService, useValue: { allUsersResource: usersResourceSpy } },
+        {
+          provide: AiConsumptionService,
+          useValue: { reportResource: usersResourceSpy, allUsersResource: detailResourceSpy },
+        },
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -171,8 +194,8 @@ describe('AiConsumptionUsersPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
   /** Query the page sends: the function it handed the service. */
-  const sentQuery = (): AllUsersQuery | undefined =>
-    (usersResourceSpy.mock.calls[0][0] as () => AllUsersQuery | undefined)();
+  const sentQuery = (): ConsumptionReportQuery =>
+    (usersResourceSpy.mock.calls[0][0] as () => ConsumptionReportQuery)();
 
   /** Picks the professors tab and hands the page the answer the service gives for it. */
   function showProfessors(
@@ -261,7 +284,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     // WHEN
     await render(data);
 
-    // THEN: the courses tab asks for the student rows, every one in one query
+    // THEN: the courses tab asks for the first page
     expect(component.role()).toBe('STUDENT');
     expect(component.pageSize()).toBe(20);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
@@ -269,6 +292,9 @@ describe('AiConsumptionUsersPageComponent', () => {
       role: 'STUDENT',
       courseCohortId: undefined,
       includeNonAi: false,
+      page: 0,
+      size: 20,
+      sort: undefined,
     });
     const tabs = Array.from(host().querySelectorAll('[role="tab"]')).map(tab =>
       tab.textContent?.trim(),
@@ -277,57 +303,21 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(text()).not.toContain('Alumnos');
   });
 
-  it('query_anyTab_carriesNoDateRangeNorPage', async () => {
+  it('sends new page and size without changing the report filters', async () => {
     // GIVEN
     const data = answer();
 
     // WHEN
     await render(data);
 
-    // THEN: the service is asked for every row; paging happens on screen
-    const query = component.query();
-    expect(Object.keys(query).sort()).toEqual(['courseCohortId', 'includeNonAi', 'role']);
+    component.setPage(1);
+    expect(sentQuery()).toMatchObject({ page: 1, size: 20, role: 'STUDENT' });
+    component.setPageSize(25);
+    expect(sentQuery()).toMatchObject({ page: 0, size: 25, role: 'STUDENT' });
+    expect(sentQuery()).not.toHaveProperty('from');
   });
 
   describe('courses tab', () => {
-    it('sortedCourses_studentsOfTheSameCourse_addsThemIntoOneRow', async () => {
-      // GIVEN: two students of one course and one of another
-      const classmate: UserConsumption = {
-        ...MOCK_STUDENT,
-        userId: '00000000-0000-4000-8000-000000000099',
-        allocatedUsd: '10.0000',
-        consumedUsd: '0.2500',
-        remainingUsd: '9.7500',
-        calls: 3,
-        tokens: 500,
-      };
-      const other: UserConsumption = { ...MOCK_STUDENT, courseCohortId: courseId(1) };
-
-      // WHEN
-      await render(answer({ items: [MOCK_STUDENT, classmate, other] }));
-
-      // THEN: one row per course, with the exact sums of its students
-      expect(component.coursePageItems()).toEqual([
-        {
-          courseCohortId: COURSE_UUID,
-          allocatedUsd: '60.0000',
-          consumedUsd: '17.0000',
-          remainingUsd: '43.0000',
-          calls: 15,
-          tokens: 3_500,
-        },
-        {
-          courseCohortId: courseId(1),
-          allocatedUsd: '50.0000',
-          consumedUsd: '16.7500',
-          remainingUsd: '33.2500',
-          calls: 12,
-          tokens: 3_000,
-        },
-      ]);
-      expect(component.pageTotal()).toBe(2);
-    });
-
     it('render_studentRows_showsTheCoursesTableWithoutAUserColumn', async () => {
       // GIVEN / WHEN
       await render(answer());
@@ -377,25 +367,6 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(component.totalPages()).toBe(2);
     });
 
-    it('setSort_costAscending_bringsTheCheapestCourseOfEveryPageToTheFirstOne', async () => {
-      // GIVEN: the cheapest course comes last from the service, on page 2
-      await render(answer({ items: students(25) }));
-      component.setPage(1);
-
-      // WHEN
-      component.setSort({ key: 'consumed', direction: 'asc' });
-      fixture.detectChanges();
-
-      // THEN: it is first, and the screen goes back to page one
-      expect(component.page()).toBe(0);
-      expect(
-        component
-          .coursePageItems()
-          .map(item => item.consumedUsd)
-          .slice(0, 3),
-      ).toEqual(['1.0000', '2.0000', '3.0000']);
-    });
-
     it('setSort_callsDescending_showsTheMostCallsFirst', async () => {
       // GIVEN
       await render(answer({ items: students(25) }));
@@ -405,8 +376,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(component.coursePageItems()[0].calls).toBe(24);
-      expect(component.coursePageItems().length).toBe(20);
+      expect(sentQuery().sort).toEqual({ key: 'calls', direction: 'desc' });
     });
 
     it('sortChange_adminClicksAHeaderOfTheTable_sortsEveryCourse', async () => {
@@ -422,7 +392,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.sort()).toEqual({ key: 'consumed', direction: 'asc' });
-      expect(component.coursePageItems()[0].consumedUsd).toBe('1.0000');
+      expect(sentQuery().sort).toEqual({ key: 'consumed', direction: 'asc' });
     });
 
     it('selectRole_otherTab_dropsTheArrowAndGoesBackToTheServiceOrder', async () => {
@@ -551,7 +521,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(userRequest).toHaveBeenCalledWith([PROFESSOR_UUID]);
     });
 
-    it('openDetail_professorWithTwoCourses_addsEveryCourseOfTheRowsWithoutAnotherRequest', async () => {
+    it('loads a separate scoped professor detail with totals across courses', async () => {
       // GIVEN: the professor has a row per course in the answer of the tab
       const secondCourse = {
         ...MOCK_PROFESSOR,
@@ -559,13 +529,16 @@ describe('AiConsumptionUsersPageComponent', () => {
         consumedUsd: '2.0000',
       };
       await render(answer());
-      showProfessors(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR, secondCourse] }));
+      showProfessors();
+      detailSignal.set(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR, secondCourse] }));
 
       // WHEN
       component.openDetail(PROFESSOR_UUID);
       fixture.detectChanges();
 
-      // THEN: the detail comes from the rows the page already holds
+      const detailQuery = detailResourceSpy.mock.calls[0][0] as () =>
+        { userId: string } | undefined;
+      expect(detailQuery()?.userId).toBe(PROFESSOR_UUID);
       expect(usersResourceSpy).toHaveBeenCalledTimes(1);
       expect(component.detail()?.consumedUsd).toBe('10.0000');
       expect(component.detail()?.courses.length).toBe(2);
@@ -685,10 +658,8 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   it('render_everyCourseFitsInOnePage_hidesThePager', async () => {
-    // GIVEN: many students, but all of them in one course
-    const data = answer({
-      items: students(30).map(row => ({ ...row, courseCohortId: COURSE_UUID })),
-    });
+    // GIVEN: the backend has aggregated the students into one course
+    const data = answer();
 
     // WHEN
     await render(data);

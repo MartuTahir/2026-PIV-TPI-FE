@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
 
@@ -354,6 +355,25 @@ describe('course calibration services (wire contract)', () => {
     expect(active.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     groups.flush({ items: [] });
     active.flush({});
+  });
+
+  it('passes page coordinates and an optional run filter to the grouped history', async () => {
+    const runs = TestBed.inject(CourseCalibrationRunsService);
+    const page = TestBed.runInInjectionContext(() =>
+      runs.pagedGroupsResource(() => ({ courseId: COURSE, page: 2, size: 10, runId: 'run-1' })),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne(
+      req => req.url === '/api/llm/courses/c1/calibrations/stability-groups/page',
+    );
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('10');
+    expect(request.request.params.get('run_id')).toBe('run-1');
+    request.flush({ items: [], page: 2, size: 10, total: 1, has_running: true });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.value()?.total).toBe(1);
+    expect(page.value()?.has_running).toBe(true);
   });
 
   it('starts a calibration without the global toast: the tab explains its own failures', () => {

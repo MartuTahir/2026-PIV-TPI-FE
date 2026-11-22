@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
@@ -16,6 +16,18 @@ import { CourseAiActivityComponent } from './course-ai-activity.component';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 const ANA = students.items[0].student_id;
 const NO_NAME = students.items[1].student_id;
+const NO_USAGE = 'student-without-records';
+const RECORDS = [
+  ...students.items.map(record => ({ student_id: record.student_id, record })),
+  { student_id: NO_USAGE, record: null },
+];
+
+function roster(items = RECORDS, number = 0, total = items.length, size = 20) {
+  return {
+    items,
+    page: { number, size, total_items: total, total_pages: Math.ceil(total / size) },
+  };
+}
 
 describe('CourseAiActivityComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CourseAiActivityComponent>>;
@@ -37,11 +49,7 @@ describe('CourseAiActivityComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CourseAiActivityComponent);
     fixture.componentRef.setInput('range', { from: '2026-10-01', to: '2026-10-23' });
-    fixture.componentRef.setInput('names', { [ANA]: 'Ana Pérez' });
-    fixture.componentRef.setInput('rosterStudents', [
-      { id: ANA, name: 'Ana Pérez' },
-      { id: 'student-without-records', name: 'Bruno Díaz' },
-    ]);
+    fixture.componentRef.setInput('names', { [ANA]: 'Ana Pérez', [NO_USAGE]: 'Bruno Díaz' });
   });
   afterEach(() => http.verify({ ignoreCancelled: true }));
   function tick(): void {
@@ -52,47 +60,42 @@ describe('CourseAiActivityComponent', () => {
     await fixture.whenStable();
     tick();
   }
-  /** Lets responses and effects run while a request is still open (whenStable would wait). */
-  async function pending(): Promise<void> {
-    tick();
-    await Promise.resolve();
-    tick();
-  }
   function request(url: string): ReturnType<HttpTestingController['expectOne']> {
     return http.expectOne(req => req.url === url);
   }
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
-  async function load(page: unknown = students): Promise<void> {
+  async function load(page = roster()): Promise<void> {
     tick();
     const report = request(BASE);
-    const list = request(BASE + '/students');
+    const list = request(BASE + '/roster');
     expect(report.request.params.get('from')).toBe('2026-10-01');
     expect(list.request.params.get('to')).toBe('2026-10-23');
-    expect(list.request.params.get('limit')).toBe('100');
+    expect(list.request.params.get('page')).toBe('0');
+    expect(list.request.params.get('size')).toBe('20');
+    expect(list.request.params.get('sort')).toBe('cost,desc');
     report.flush(summary);
-    list.flush(page as object);
+    list.flush(page);
     await settle();
   }
 
   it('lists every course student by spend in USD, students without records last, no credits', async () => {
     await load();
     const page = fixture.componentInstance;
-    expect(page.filtered().map(row => row.id)).toEqual([ANA, NO_NAME, 'student-without-records']);
-    expect(page.filtered()[0]).toMatchObject({
+    expect(page.rows().map(row => row.id)).toEqual([ANA, NO_NAME, 'student-without-records']);
+    expect(page.rows()[0]).toMatchObject({
       name: 'Ana Pérez',
       domains: 'Tutor · Moderador del chat',
     });
-    expect(page.filtered()[2]).toMatchObject({
+    expect(page.rows()[2]).toMatchObject({
       name: 'Bruno Díaz',
-      amount: null,
       cost: 'Sin uso de IA en el período',
     });
     expect(text()).toContain('Evolución');
     expect(text()).toContain('En qué');
     // Spending is physical cost in USD: no credit balance columns in this section.
-    expect(page.columns().map(column => column.key)).toEqual(['name', 'costRank', 'domains']);
+    expect(page.columns().map(column => column.key)).toEqual(['name', 'cost', 'domains']);
     expect(page.studentLink(ANA)).toEqual([
       '/courses',
       summary.course_cohort_id,
@@ -105,99 +108,75 @@ describe('CourseAiActivityComponent', () => {
     expect(text()).not.toContain('Ver más');
   });
 
-  it('reads every credit page on its own before showing the table', async () => {
-    tick();
-    request(BASE).flush(summary);
-    request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
-    await pending();
-    expect(fixture.componentInstance.allLoaded()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('a.student-link')).toBeNull();
-    const next = request(BASE + '/students');
-    expect(next.request.params.get('cursor')).toBe('opaque');
-    next.flush(students);
-    await settle();
-    expect(fixture.componentInstance.allLoaded()).toBe(true);
-    expect(fixture.componentInstance.filtered()).toHaveLength(3);
-  });
-
-  it('sorts by spend or name and pages twenty students at a time', async () => {
-    const many = Array.from({ length: 24 }, (_, index) => ({
-      ...students.items[0],
-      student_id: `student-${String(index).padStart(2, '0')}`,
-      physical: {
-        ...students.items[0].physical,
-        totals: {
-          ...students.items[0].physical.totals,
-          costs: {
-            ...students.items[0].physical.totals.costs,
-            cost_usd: `0.${String(index + 10)}`,
-            known_cost_usd: `0.${String(index + 10)}`,
-          },
-        },
-      },
-    }));
-    await load({ ...students, items: many });
+  it('requests one page at a time and preserves the order returned by the backend', async () => {
+    await load(roster(RECORDS.slice(0, 2), 0, 21));
     const page = fixture.componentInstance;
-    expect(page.filtered()[0].id).toBe('student-23');
-    expect(page.rows()).toHaveLength(20);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
-    ).not.toBeNull();
-    page.onSort({ key: 'costRank', direction: 'asc' });
-    expect(page.filtered()[0].id).toBe('student-00');
+    expect(page.rows().map(row => row.id)).toEqual([ANA, NO_NAME]);
+    http.expectNone(req => req.url === BASE + '/roster');
+
+    page.page.set(1);
+    tick();
+    const next = request(BASE + '/roster');
+    expect(next.request.params.get('page')).toBe('1');
+    next.flush(roster(RECORDS.slice(2), 1, 21));
+    await settle();
+    expect(page.rows().map(row => row.id)).toEqual([NO_USAGE]);
+
     page.onSort({ key: 'name', direction: 'asc' });
-    expect(page.sort()).toEqual({ key: 'name', direction: 'asc' });
-    page.page.set(1);
-    page.search.set('bruno');
     tick();
-    expect(page.page()).toBe(0);
-    expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
+    const sorted = request(BASE + '/roster');
+    expect(sorted.request.params.get('page')).toBe('0');
+    expect(sorted.request.params.get('sort')).toBe('name,asc');
+    sorted.flush(roster());
+    await settle();
+  });
 
-    page.page.set(1);
-    page.pageSize.set(10);
+  it('returns to the last available page when the result shrinks', async () => {
+    await load(roster(RECORDS, 0, 42));
+    const page = fixture.componentInstance;
+    page.page.set(2);
     tick();
-    expect(page.pageSize()).toBe(10);
+    request(BASE + '/roster').flush(roster([], 2, 3));
+    let corrected: ReturnType<typeof request> | undefined;
+    await vi.waitFor(() => {
+      tick();
+      corrected ??= http.match(req => req.url === BASE + '/roster')[0];
+      expect(corrected?.request.params.get('page')).toBe('0');
+    });
+    corrected!.flush(roster());
+    await settle();
     expect(page.page()).toBe(0);
   });
 
-  it('clamps the page when the available roster shrinks after a refresh', async () => {
-    await load();
-    fixture.componentRef.setInput(
-      'rosterStudents',
-      Array.from({ length: 25 }, (_, i) => ({ id: 'new-' + i, name: 'Student ' + i })),
-    );
-    tick();
-    fixture.componentInstance.page.set(2);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(2);
-    fixture.componentRef.setInput('rosterStudents', []);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(0);
-    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
-  });
   it('changes the chart granularity without reloading the student list', async () => {
     await load();
     fixture.componentInstance.setGranularity('week');
     tick();
     const report = request(BASE);
     expect(report.request.params.get('granularity')).toBe('week');
-    http.expectNone(req => req.url === BASE + '/students');
+    http.expectNone(req => req.url === BASE + '/roster');
     report.flush(summary);
     await settle();
-    expect(fixture.componentInstance.filtered()).toHaveLength(3);
+    expect(fixture.componentInstance.rows()).toHaveLength(3);
   });
 
-  it('searches ignoring accents and says when nobody matches', async () => {
+  it('passes name search to the backend and shows the returned matches or empty state', async () => {
     await load();
     const page = fixture.componentInstance;
     page.search.set('ana perez');
     tick();
-    expect(page.filtered().map(row => row.name)).toEqual(['Ana Pérez']);
+    const matching = request(BASE + '/roster');
+    expect(matching.request.params.get('q')).toBe('ana perez');
+    matching.flush(roster(RECORDS.slice(0, 1)));
+    await settle();
+    expect(page.rows().map(row => row.name)).toEqual(['Ana Pérez']);
+
     page.search.set('zzz');
     tick();
-    expect(page.filtered()).toEqual([]);
+    request(BASE + '/roster').flush(roster([]));
+    await settle();
+    expect(page.rows()).toEqual([]);
     expect(text()).toContain('Ningún alumno de la lista coincide');
-    http.expectNone(() => true);
   });
 
   it('does not query while the course has AI disabled', () => {
