@@ -253,7 +253,9 @@
               <li class="history-item">
                 <div class="history-head">
                   <generic-badge tone="neutral">
-                    {{ 'admin.llm.policy.history.action.' + entry.action | t }}
+                    {{
+                      'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue'
+                    }}
                   </generic-badge>
                   @if (entry.mode) {
                     <strong>{{ modeName(entry.mode) }}</strong>

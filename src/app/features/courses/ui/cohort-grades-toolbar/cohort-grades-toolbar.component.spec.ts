@@ -74,18 +74,11 @@ describe('CohortGradesToolbarComponent', () => {
     expect(filters?.textContent).toContain('Desafío');
   });
 
-  it('links to the submissions page only when the page passes it, and no review queue link', () => {
+  it('has no submissions link: the course has its own Entregas tab', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
-
-    fixture.componentRef.setInput('submissionsLink', '/courses/c1/grades/submissions');
-    fixture.detectChanges();
-
-    const link = host.querySelector('a[href="/courses/c1/grades/submissions"]');
-    expect(link?.textContent).toContain('Ver entregas');
-    expect(host.querySelector('generic-popover .dropdown-trigger-btn')).toBeNull();
-    expect(host.textContent).not.toContain('Entregas a revisar');
+    expect(host.textContent).not.toContain('Ver entregas');
   });
 
   it('offers the recalculation of the filtered challenge only when the page passes the link', () => {

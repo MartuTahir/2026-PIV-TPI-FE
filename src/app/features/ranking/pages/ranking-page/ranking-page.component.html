@@ -212,11 +212,18 @@
               class="export-btn"
               variant="secondary"
               size="sm"
-              [disabled]="lines().length === 0"
+              [disabled]="lines().length === 0 || exportingCsv()"
               (click)="exportCsv()"
             >
-              {{ 'ranking.page.export.csv' | t }}
+              {{
+                (exportingCsv() ? 'ranking.page.export.exporting' : 'ranking.page.export.csv') | t
+              }}
             </generic-button>
+            @if (exportFailed()) {
+              <generic-callout tone="warning" role="status">
+                {{ 'ranking.page.export.failed' | t }}
+              </generic-callout>
+            }
           }
         </div>
       </div>
@@ -309,6 +316,9 @@
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
+              [manualSort]="true"
+              [sortKey]="tableSortKey()"
+              [sortDir]="tableSortDirection()"
               [rowTone]="staffRowTone"
               [rowToneLabels]="rowToneLabels()"
               [separatorRow]="isCutRow"
@@ -515,7 +525,7 @@
                 <generic-pagination
                   appAnnouncePagination
                   [(page)]="page"
-                  [total]="filteredLines().length"
+                  [total]="pageTotal()"
                   [(pageSize)]="pageSize"
                   (pageSizeChange)="page.set(0)"
                   [pageSizeOptions]="pageSizeOptions"

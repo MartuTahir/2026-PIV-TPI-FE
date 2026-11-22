@@ -25,12 +25,24 @@
 
 .offers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
   gap: var(--space-3);
 }
 
 .offers[data-view='list'] {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Cards are the student shop card: the same 17rem columns, every card the height of the tallest in
+   its row. Manage cards never lift on hover, so the grid needs no extra room around them. */
+.offers:not([data-view='list']) {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  align-items: stretch;
+}
+
+@media (width <= 900px), (height <= 600px) {
+  .offers:not([data-view='list']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .pager {

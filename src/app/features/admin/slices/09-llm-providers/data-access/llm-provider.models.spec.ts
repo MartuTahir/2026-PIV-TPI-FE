@@ -117,6 +117,7 @@ describe('llm-provider.models', () => {
       'admin.llm.functions.principal': 'Principal',
       'admin.llm.functions.backup': 'Respaldo {{ n }}',
       'admin.llm.functions.candidateRole': 'candidato',
+      'admin.llm.functions.unknownName': 'Función de IA',
     };
     const i18n = {
       t: (key: string, params?: Record<string, string | number>): string =>
@@ -133,8 +134,8 @@ describe('llm-provider.models', () => {
     expect(usageLabel(usage('TUTOR', 'principal'), i18n)).toBe('Tutor · Principal');
     expect(usageLabel(usage('TUTOR', 'respaldo 2'), i18n)).toBe('Tutor · Respaldo 2');
     expect(usageLabel(usage('EVALUATOR', 'candidato'), i18n)).toBe('Evaluador · candidato');
-    expect(usageLabel(usage('SUMMARY', 'otro'), i18n)).toBe('SUMMARY · otro');
-    expect(functionName('MODERATOR', i18n)).toBe('MODERATOR');
+    expect(usageLabel(usage('SUMMARY', 'otro'), i18n)).toBe('Función de IA · otro');
+    expect(functionName('MODERATOR', i18n)).toBe('Función de IA');
   });
 
   describe('provider status', () => {
