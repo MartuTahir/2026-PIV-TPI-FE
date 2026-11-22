@@ -24,8 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { errorBody } from '../../../../../core/http';
-import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { generateUuidV4 } from '../../../../../core/utils/secure-random-uuid';
 import { vpcrErrorKey } from '../../data-access/review-challenge-errors';
 import { ReviewChallengeAuthoringService } from '../../data-access/review-challenge-authoring.service';
@@ -38,11 +37,11 @@ import {
 } from '../../data-access/review-challenge-drafts.store';
 import {
   DEFAULT_VPCR_LANGUAGE,
+  VPCR_LANGUAGE_EXTENSIONS,
   VPCR_LANGUAGES,
   VPCR_MAX_FILES,
   VPCR_PR_STATES,
   VPCR_SEVERITIES,
-  VpcrContentStatusResponse,
   VpcrDiffFile,
   VpcrExpectedFindingDraft,
   VpcrFileInput,
@@ -425,10 +424,20 @@ public sealed class DiscountServiceTests
           <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
             <p>{{ 'vpcr.localDraft.authoringRestoreMessage' | t }}</p>
             <div action>
-              <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
+              <generic-button
+                variant="primary"
+                size="sm"
+                (click)="restoreLocalDraft()"
+                [disabled]="saving() || markingReady()"
+              >
                 {{ 'vpcr.localDraft.restore' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="discardLocalDraft()"
+                [disabled]="saving() || markingReady()"
+              >
                 {{ 'vpcr.localDraft.discard' | t }}
               </generic-button>
             </div>
@@ -659,7 +668,7 @@ public sealed class DiscountServiceTests
                   variant="secondary"
                   size="sm"
                   (click)="attachAnchor()"
-                  [disabled]="!canWrite()"
+                  [disabled]="!canWrite() || attaching()"
                 >
                   {{ 'vpcr.authoring.attachAnchor' | t }}
                 </generic-button>
@@ -861,7 +870,6 @@ export class ReviewAuthoringWorkbenchComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly authoring = this.authoringService.getAuthoring(() => this.challengeId());
-  readonly contentStatus = this.authoringService.contentStatus(() => this.challengeId());
 
   readonly title = signal('');
   readonly statement = signal('');
@@ -887,15 +895,20 @@ export class ReviewAuthoringWorkbenchComponent {
 
   readonly lockVersion = signal<number | null>(null);
   readonly versionNumber = signal<number | null>(null);
-  readonly contentStatusValue = signal<VpcrContentStatusResponse | null>(null);
   readonly contentHash = signal<string | null>(null);
   readonly saving = signal(false);
   readonly previewing = signal(false);
+  readonly attaching = signal(false);
   readonly markingReady = signal(false);
   readonly message = signal<string | null>(null);
   readonly messageTone = signal<'info' | 'success' | 'warning' | 'danger'>('info');
   readonly problemKeys = signal<readonly string[]>([]);
   readonly dirty = signal(false);
+  /**
+   * Bumped by every edit. A save only clears `dirty` when nothing changed while the request was
+   * in flight, so typing during a save never ends up marked as persisted.
+   */
+  private editRevision = 0;
   readonly pendingLocalDraft = signal<VpcrAuthoringDraft | null>(null);
   readonly localDraftMessage = signal<string | null>(null);
   readonly localDraftState = signal<'idle' | 'saving' | 'saved'>('idle');
@@ -911,7 +924,13 @@ export class ReviewAuthoringWorkbenchComponent {
     ),
   );
 
-  readonly missingContent = computed(() => !this.authoring.hasValue());
+  readonly missingContent = computed(
+    // Only a refused read that is not a 404 shows the error callout: without this the screen
+    // said "there is no content" and "it could not be read" at the same time.
+    () =>
+      !this.authoring.hasValue() &&
+      (!this.authoring.error() || httpStatusOf(this.authoring.error()) === 404),
+  );
   readonly settledEmpty = computed(
     () => !this.authoring.hasValue() && httpStatusOf(this.authoring.error()) === 404,
   );
@@ -977,12 +996,19 @@ export class ReviewAuthoringWorkbenchComponent {
     effect(() => {
       const key = this.authoringDraftKey();
       const response = this.authoring.value();
-      if ((!response && !this.settledEmpty()) || response?.status === 'READY') {
+      if (response?.status === 'READY') {
+        // Published: there is nothing left for the local draft to protect.
         if (this.loadedDraftKey && !clearVpcrAuthoringDraft(this.loadedDraftKey)) {
           this.localDraftMessage.set('vpcr.localDraft.storageError');
         }
         this.loadedDraftKey = null;
         this.checkedDraftKey.set(null);
+        return;
+      }
+      if (!response && !this.settledEmpty()) {
+        // The first read is still running, or it failed. A failed read must not throw the local
+        // draft away: it is the only copy of the edits still on screen, and the form stays
+        // blocked until the retry answers.
         return;
       }
       if (this.checkedDraftKey() === key) return;
@@ -1005,10 +1031,18 @@ export class ReviewAuthoringWorkbenchComponent {
 
     effect(onCleanup => {
       const key = this.authoringDraftKey();
-      if (!key || this.checkedDraftKey() !== key || this.pendingLocalDraft()) return;
+      // Only what the author changed is worth a local copy: writing the state as it arrived
+      // would offer a "local draft" on the next visit for edits that never happened, and would
+      // bring back the draft right after it was discarded.
+      if (
+        !key ||
+        this.checkedDraftKey() !== key ||
+        this.pendingLocalDraft() ||
+        !this.dirty()
+      )
+        return;
 
       const draft = this.currentLocalDraft();
-      if (!draft) return;
       const timeout = setTimeout(() => {
         if (saveVpcrAuthoringDraft(key, draft)) {
           this.localDraftMessage.set(null);
@@ -1036,6 +1070,8 @@ export class ReviewAuthoringWorkbenchComponent {
     if (isVpcrLanguage(value)) {
       this.language.set(value);
       this.touch();
+      // The extensions of the files belong to the language they were written for.
+      this.reportFileProblems();
     }
   }
 
@@ -1093,12 +1129,7 @@ export class ReviewAuthoringWorkbenchComponent {
     });
     this.touch();
     // Validación en tiempo real del archivo (extensión vs lenguaje, etc.)
-    const problems = vpcrFileProblems(this.files(), this.language());
-    if (problems.length) {
-      this.showProblems(problems.map(problem => problem.message));
-    } else {
-      this.problemKeys.set([]);
-    }
+    this.reportFileProblems();
   }
 
   protected updateFileOriginal(index: number, value: string): void {
@@ -1120,12 +1151,27 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected addFile(): void {
-    const nextIndex = this.files().length + 1;
+    const directory = this.language() === 'JAVA' ? 'src/main/java/' : 'src/';
+    const extension = VPCR_LANGUAGE_EXTENSIONS[this.language()][0] ?? '.txt';
+    const used = new Set(this.files().map(file => file.path));
+    let index = this.files().length + 1;
+    let path = `${directory}Example${index}${extension}`;
+    while (used.has(path)) {
+      index += 1;
+      path = `${directory}Example${index}${extension}`;
+    }
     this.files.update(files => [
       ...files,
-      { path: `src/main/java/Example${nextIndex}.java`, originalContent: '', modifiedContent: '' },
+      { path, originalContent: '', modifiedContent: '' },
     ]);
     this.touch();
+    this.reportFileProblems();
+  }
+
+  /** The file rules on screen as soon as the files or the language change. */
+  private reportFileProblems(): void {
+    const problems = vpcrFileProblems(this.files(), this.language());
+    if (problems.length) this.showProblems(problems.map(problem => problem.message));
   }
 
   protected removeFile(index: number): void {
@@ -1137,7 +1183,8 @@ export class ReviewAuthoringWorkbenchComponent {
     const original = file.originalContent ?? '';
     const modified = file.modifiedContent ?? '';
     if (original === modified && original.length > 0) {
-      return this.i18n.t('vpcr.validation.fileNoChange');
+      // A key, not the translated sentence: the template pipes it through `t`.
+      return 'vpcr.validation.fileNoChange';
     }
     return null;
   }
@@ -1178,7 +1225,12 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected removeFinding(index: number): void {
+    const removed = this.findings()[index];
     this.findings.update(findings => findings.filter((_, i) => i !== index));
+    if (removed && this.anchorFindingId() === removed.id) {
+      // The anchor composer must not keep pointing at a finding that is gone.
+      this.anchorFindingId.set('');
+    }
     this.touch();
   }
 
@@ -1215,11 +1267,18 @@ export class ReviewAuthoringWorkbenchComponent {
     this.previewWarnings.set([]);
     this.previewStale.set(false);
     this.hasCurrentPreview.set(false);
+    // The example brings findings of its own: the anchor composer starts over with them.
+    this.anchorFindingId.set('');
+    this.anchorSelection.set(null);
     this.markDirty();
   }
 
   protected preview(): void {
     if (!this.canWrite() || this.previewing()) return;
+    if (this.hasInvalidPrNumber()) {
+      this.showProblems(['vpcr.validation.prNumberInvalid']);
+      return;
+    }
     const problems = vpcrFileProblems(this.files(), this.language());
     if (problems.length) {
       this.showProblems(problems.map(problem => problem.message));
@@ -1276,15 +1335,21 @@ export class ReviewAuthoringWorkbenchComponent {
   protected attachAnchor(): void {
     const selection = this.anchorSelection();
     const findingId = this.anchorFindingId();
+    if (this.attaching()) return;
     if (!selection || !findingId) {
       this.showProblems(['vpcr.validation.anchorRequired']);
       return;
     }
     const finding = this.findings().find(item => item.id === findingId);
-    if (finding?.filePath !== selection.filePath) {
+    if (!finding) {
+      this.showProblems(['vpcr.validation.anchorRequired']);
+      return;
+    }
+    if (finding.filePath !== selection.filePath) {
       this.showProblems(['vpcr.validation.anchorFileRequired']);
       return;
     }
+    this.attaching.set(true);
     this.authoringService
       .anchorPreview(this.challengeId(), {
         content: this.request(),
@@ -1295,11 +1360,20 @@ export class ReviewAuthoringWorkbenchComponent {
           endLine: selection.endLine,
         },
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.attaching.set(false)),
+      )
       .subscribe({
         next: response => {
           if (!response.valid || !response.fingerprint) {
             this.showProblems(['vpcr.errors.anchor']);
+            return;
+          }
+          if (!this.findings().some(item => item.id === findingId)) {
+            // The finding was removed while the preview was in flight: there is nothing to
+            // attach to, and saying so beats a success nobody can see.
+            this.showProblems(['vpcr.validation.anchorRequired']);
             return;
           }
           const anchor = {
@@ -1331,6 +1405,10 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected saveDraft(): void {
     if (!this.canWrite() || this.saving()) return;
+    if (this.hasInvalidPrNumber()) {
+      this.showProblems(['vpcr.validation.prNumberInvalid']);
+      return;
+    }
     const problems = vpcrFileProblems(this.files(), this.language());
     if (problems.length) {
       this.showProblems(problems.map(problem => problem.message));
@@ -1338,6 +1416,7 @@ export class ReviewAuthoringWorkbenchComponent {
     }
     this.saving.set(true);
     this.problemKeys.set([]);
+    const sentRevision = this.editRevision;
     this.authoringService
       .saveDraft(this.challengeId(), this.request())
       .pipe(
@@ -1346,12 +1425,18 @@ export class ReviewAuthoringWorkbenchComponent {
       )
       .subscribe({
         next: response => {
+          const editedWhileSaving = this.editRevision !== sentRevision;
           this.adopt(response, false);
-          this.dirty.set(false);
-          this.clearLocalDrafts(response.contentVersionId ?? null);
+          this.dirty.set(editedWhileSaving);
+          if (editedWhileSaving) {
+            // The edits made while the request was in flight are not in the answer: the local
+            // draft stays the only copy, so it is kept and the form remains unsaved.
+            this.localDraftState.set('saving');
+          } else {
+            this.clearLocalDrafts(response.contentVersionId ?? null);
+          }
           this.showMessage('vpcr.authoring.draftSaved', 'success');
           this.authoring.reload();
-          this.contentStatus.reload();
         },
         error: (error: unknown) => {
           if (httpStatusOf(error) === 409) {
@@ -1366,6 +1451,19 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected markReady(): void {
     if (!this.canWrite() || this.markingReady() || this.saving()) return;
+    if (this.hasInvalidPrNumber()) {
+      this.showProblems(['vpcr.validation.prNumberInvalid']);
+      return;
+    }
+    // The service refuses a publication without a title or a statement: say it here, where the
+    // author still has both fields in front of them.
+    const required: string[] = [];
+    if (!this.title().trim()) required.push('vpcr.validation.titleRequired');
+    if (!this.statement().trim()) required.push('vpcr.validation.statementRequired');
+    if (required.length) {
+      this.showProblems(required);
+      return;
+    }
     const problems = vpcrReadyProblems(
       this.files(),
       this.findings(),
@@ -1388,6 +1486,7 @@ export class ReviewAuthoringWorkbenchComponent {
   private saveDraftForReady(): void {
     this.saving.set(true);
     this.problemKeys.set([]);
+    const sentRevision = this.editRevision;
     this.authoringService
       .saveDraft(this.challengeId(), this.request())
       .pipe(
@@ -1396,8 +1495,16 @@ export class ReviewAuthoringWorkbenchComponent {
       )
       .subscribe({
         next: response => {
+          const editedWhileSaving = this.editRevision !== sentRevision;
           this.adopt(response, false);
-          this.dirty.set(false);
+          this.dirty.set(editedWhileSaving);
+          if (editedWhileSaving) {
+            // Publishing now would drop what was typed while saving: keep it unsaved and let
+            // the author publish again once the new edits are in.
+            this.localDraftState.set('saving');
+            this.showMessage('vpcr.authoring.readyAfterSave', 'warning');
+            return;
+          }
           this.clearLocalDrafts(response.contentVersionId ?? null);
           this.publishReady();
         },
@@ -1415,6 +1522,7 @@ export class ReviewAuthoringWorkbenchComponent {
   private publishReady(): void {
     this.markingReady.set(true);
     this.problemKeys.set([]);
+    const sentRevision = this.editRevision;
     this.authoringService
       .markReady(this.challengeId())
       .pipe(
@@ -1423,11 +1531,16 @@ export class ReviewAuthoringWorkbenchComponent {
       )
       .subscribe({
         next: response => {
+          const editedWhilePublishing = this.editRevision !== sentRevision;
           this.adopt(response, false);
-          this.dirty.set(false);
-          this.clearLocalDrafts(response.contentVersionId ?? null);
+          this.dirty.set(editedWhilePublishing);
+          if (!editedWhilePublishing) {
+            this.clearLocalDrafts(response.contentVersionId ?? null);
+          }
           this.showMessage('vpcr.authoring.published', 'success');
-          this.contentStatus.reload();
+          // The badge and the READY branch of the local draft read the authoring aggregate:
+          // without this read the header stayed on DRAFT and the autosave came back.
+          this.authoring.reload();
         },
         error: (error: unknown) => this.showError(error, 'vpcr.errors.ready'),
       });
@@ -1435,11 +1548,12 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected reload(): void {
     this.authoring.reload();
-    this.contentStatus.reload();
   }
 
   canLeave(): boolean {
-    return !this.dirty();
+    // A save or a publish in flight is work the screen still owns: leaving with it running
+    // loses the answer, so the confirmation asks first, as it does for unsaved edits.
+    return !this.dirty() && !this.saving() && !this.markingReady();
   }
 
   protected restoreLocalDraft(): void {
@@ -1463,9 +1577,8 @@ export class ReviewAuthoringWorkbenchComponent {
     this.anchorSide.set(draft.anchorSide);
     this.anchorSelection.set(draft.anchorSelection);
     this.pendingLocalDraft.set(null);
-    this.dirty.set(true);
+    this.markDirty();
     this.invalidatePreview();
-    this.localDraftState.set('saving');
   }
 
   protected discardLocalDraft(): void {
@@ -1483,9 +1596,11 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   private markDirty(): void {
+    this.editRevision += 1;
     this.dirty.set(true);
     this.localDraftState.set('saving');
     this.message.set(null);
+    this.problemKeys.set([]);
   }
 
   private invalidatePreview(): void {
@@ -1494,12 +1609,25 @@ export class ReviewAuthoringWorkbenchComponent {
     this.anchorSelection.set(null);
   }
 
+  /** The PR number as the backend accepts it: a whole positive number, or nothing at all. */
+  private prNumberValue(): number | null {
+    const raw = this.prNumber().trim();
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0 ? value : null;
+  }
+
+  /** A PR number that is not a whole positive number: it would travel as null or as a 400. */
+  private hasInvalidPrNumber(): boolean {
+    return this.prNumber().trim() !== '' && this.prNumberValue() === null;
+  }
+
   private request(): VpcrReviewChallengeRequest {
     return {
       title: this.title().trim() || null,
       statement: this.statement().trim() || null,
       pullRequest: {
-        number: this.prNumber().trim() ? Number(this.prNumber()) : null,
+        number: this.prNumberValue(),
         title: this.prTitle().trim() || null,
         description: this.prDescription().trim() || null,
         author: this.prAuthor().trim() || null,
@@ -1570,10 +1698,6 @@ export class ReviewAuthoringWorkbenchComponent {
       this.language.set(DEFAULT_VPCR_LANGUAGE);
       this.unsupportedLanguage.set(response.language);
     }
-    this.contentStatusValue.set({
-      contentReady: response.status === 'READY',
-      versionNumber: response.status === 'READY' ? response.versionNumber : null,
-    });
     if (!overwrite) return;
     this.title.set(response.title ?? '');
     this.statement.set(response.statement ?? '');
@@ -1604,7 +1728,10 @@ export class ReviewAuthoringWorkbenchComponent {
               anchor.startLine !== null &&
               anchor.endLine !== null &&
               anchor.diffHash !== null &&
-              anchor.fingerprint !== null,
+              anchor.fingerprint !== null &&
+              // A stale anchor no longer matches the content: adopting it would offer the author
+              // an anchor the service refuses on the next save.
+              anchor.stale !== true,
           )
           .map(anchor => ({
             side: anchor.side!,
@@ -1648,23 +1775,20 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   private showError(error: unknown, fallbackKey: string): void {
-    const problems = this.problemsFromError(error);
-    if (problems.length) {
-      this.showProblems(problems);
-      return;
-    }
     this.message.set(this.describeError(error, fallbackKey));
     this.messageTone.set('danger');
   }
 
+  /**
+   * The agreed text of the failure: the VPCR codes first, and the translated message the error
+   * already carries otherwise, which words a validation refusal with the dictionaries' own
+   * sentences instead of a generic "check the fields".
+   */
   private describeError(error: unknown, fallbackKey: string): string {
-    return this.i18n.t(vpcrErrorKey(error, fallbackKey));
-  }
-
-  private problemsFromError(error: unknown): readonly string[] {
-    const body = errorBody(error);
-    const raw = body?.['problems'];
-    return Array.isArray(raw) && raw.length ? ['vpcr.errors.validation'] : [];
+    const key = vpcrErrorKey(error, fallbackKey);
+    if (key !== fallbackKey) return this.i18n.t(key);
+    if (error instanceof ApiError && error.message) return error.message;
+    return this.i18n.t(fallbackKey);
   }
 
   private capitalize(value: string): string {

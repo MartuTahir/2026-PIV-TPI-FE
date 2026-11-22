@@ -247,6 +247,59 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     expect(service.markReady).not.toHaveBeenCalled();
   });
 
+  it('blocks READY without the title and the statement the service requires', () => {
+    call<void>('loadExample');
+    call<void>('setTitle', '   ');
+    call<void>('setStatement', '');
+    call<void>('markReady');
+
+    expect(component.problemKeys()).toContain('vpcr.validation.titleRequired');
+    expect(component.problemKeys()).toContain('vpcr.validation.statementRequired');
+    expect(service.markReady).not.toHaveBeenCalled();
+  });
+
+  it('reloads the authoring aggregate after publishing, so the header leaves DRAFT', () => {
+    call<void>('loadExample');
+    call<void>('preview');
+    component.anchorFindingId.set(component.findings()[0].id);
+    call<void>('pickLine', {
+      filePath: component.findings()[0].filePath,
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
+    call<void>('attachAnchor');
+    component.anchorFindingId.set(component.findings()[1].id);
+    call<void>('pickLine', {
+      filePath: component.findings()[1].filePath,
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
+    call<void>('attachAnchor');
+    call<void>('markReady');
+
+    expect(service.markReady).toHaveBeenCalledTimes(1);
+    expect(component.authoring.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a local draft only for what the author changed', () => {
+    vi.useFakeTimers();
+    try {
+      fixture.detectChanges();
+      vi.advanceTimersByTime(2000);
+      // The state as it arrived is not an edit: writing it would offer a draft to restore on
+      // the next visit for work that never happened.
+      expect(localStorageMock.setItem).not.toHaveBeenCalled();
+
+      call<void>('loadExample');
+      vi.advanceTimersByTime(2000);
+      expect(localStorageMock.setItem).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('saves an unsaved first draft before publishing it READY', () => {
     const order: string[] = [];
     service.saveDraft.mockImplementation(() => {
@@ -263,6 +316,16 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     component.anchorFindingId.set(component.findings()[0].id);
     call<void>('pickLine', {
       filePath: component.findings()[0].filePath,
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
+    call<void>('attachAnchor');
+    // The service validates every finding, not only the first one: the second example finding
+    // needs its anchor too before the publication is accepted.
+    component.anchorFindingId.set(component.findings()[1].id);
+    call<void>('pickLine', {
+      filePath: component.findings()[1].filePath,
       kind: 'ADD',
       oldLine: null,
       newLine: 1,

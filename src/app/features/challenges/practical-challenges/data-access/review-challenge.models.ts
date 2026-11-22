@@ -409,6 +409,17 @@ export const vpcrReadyProblems = (
   const problems = vpcrFileProblems(files, language).map(problem => problem.message);
   if (!files.some(isVpcrFileChanged)) problems.push('vpcr.validation.fileChangeRequired');
   if (!hasCurrentPreview) problems.push('vpcr.validation.previewRequired');
+  const paths = new Set(files.map(file => file.path.trim()));
+  // Every finding is validated by the service, not only the best of them: one half-written or
+  // pointing at a file that is no longer in the draft refuses the publication on its own.
+  const incomplete = findings.some(
+    finding =>
+      !finding.title.trim() ||
+      !finding.filePath.trim() ||
+      !paths.has(finding.filePath.trim()) ||
+      finding.anchors.length === 0,
+  );
+  if (incomplete) problems.push('vpcr.validation.findingIncomplete');
   const validFinding = findings.some(
     finding =>
       finding.title.trim() &&

@@ -2499,6 +2499,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * statement lives only in memory until Guardar contenido, and a save in flight may not finish.
    */
   private hasUnsavedWork(): boolean {
+    // The review workbench owns its edits and its save of its own: the browser has to ask about
+    // them too, or closing or reloading the tab loses what the local draft had not written yet.
+    if (this.isReview()) {
+      const workbench = this.reviewWorkbench();
+      return workbench !== undefined && !workbench.canLeave();
+    }
     const statementEdited = this.seededStatementId === this.challengeId() && this.statementDirty();
     return this.savingContent() || statementEdited || (this.isSql() && this.sqlTitleDirty());
   }

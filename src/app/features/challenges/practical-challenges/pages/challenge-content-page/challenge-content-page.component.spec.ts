@@ -2809,6 +2809,25 @@ describe('ChallengeContentPageComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
       expect(fixture.debugElement.query(By.css('app-review-authoring-workbench'))).not.toBeNull();
     });
+
+    it('asks before the tab is closed with unsaved workbench edits', () => {
+      seedVpcr();
+      fixture.detectChanges();
+
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      const workbench = fixture.debugElement.query(
+        By.css('app-review-authoring-workbench'),
+      ).componentInstance as unknown as { setTitle(value: string): void };
+      workbench.setTitle('Edited title');
+      fixture.detectChanges();
+
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
   });
 
   describe('SQL query challenge', () => {
