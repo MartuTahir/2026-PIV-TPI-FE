@@ -31590,6 +31590,7 @@
       "expandAria": "Mostrar el contenido de «{{ name }}»",
       "collapseAria": "Ocultar el contenido de «{{ name }}»",
       "collapsedCount": "{{ n }} elementos",
+      "collapsedCountOne": "1 elemento",
       "any": "Cualquiera de",
       "all": "Todas estas",
       "empty": "Vacío: elegí elementos de la lista.",
