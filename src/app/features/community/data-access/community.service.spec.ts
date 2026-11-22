@@ -911,6 +911,26 @@ describe('CommunityService', () => {
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(completed).toBe(true);
     });
+
+    it('edits an own comment via PATCH /community/comments/:id as Markdown', () => {
+      const edited = { id: 'c-1', contentText: 'Texto nuevo', contentFormat: 'MARKDOWN' };
+      httpMock.patch.mockReturnValue(of(edited));
+
+      let result: unknown;
+      service.updateComment('c-1', 'Texto nuevo').subscribe(res => {
+        result = res;
+      });
+
+      const [url, body, options] = httpMock.patch.mock.calls[0] as [
+        string,
+        unknown,
+        { context: HttpContext },
+      ];
+      expect(url).toBe('/community/comments/c-1');
+      expect(body).toEqual({ contentText: 'Texto nuevo', contentFormat: 'MARKDOWN' });
+      expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(result).toEqual(edited);
+    });
   });
 
   it('validates a post with POST /community/posts/{postId}/validation', () => {
@@ -1203,6 +1223,7 @@ describe('CommunityService', () => {
       commentPost: () => service.commentPost('p-1', 'text'),
       commentAnswer: () => service.commentAnswer('a-1', 'text'),
       deleteComment: () => service.deleteComment('c-1'),
+      updateComment: () => service.updateComment('c-1', 'text'),
     };
 
     /** The context of the last request, reading the request function of a resource. */

@@ -38068,6 +38068,7 @@
         "summary": {
           "title": "Revisa los siguientes campos:"
         },
+        "savingInProgress": "Esperá a que termine de guardarse la edición actual.",
         "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
         "successPost": "Publicación actualizada correctamente.",
         "successAnswer": "Respuesta actualizada correctamente.",
@@ -38108,6 +38109,7 @@
         "submitting": "Publicando...",
         "cancel": "Cancelar",
         "success": "Comentario publicado.",
+        "editSuccess": "Comentario actualizado correctamente.",
         "errors": {
           "required": "Escribí un comentario antes de enviarlo.",
           "tooLong": "El comentario no puede superar los 1000 caracteres.",

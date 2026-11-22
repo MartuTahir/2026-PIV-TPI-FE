@@ -38068,6 +38068,7 @@
         "summary": {
           "title": "Review the following fields:"
         },
+        "savingInProgress": "Wait until the current edit finishes saving.",
         "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
         "successPost": "Post updated successfully.",
         "successAnswer": "Answer updated successfully.",
@@ -38108,6 +38109,7 @@
         "submitting": "Posting...",
         "cancel": "Cancel",
         "success": "Comment posted.",
+        "editSuccess": "Comment updated successfully.",
         "errors": {
           "required": "Write a comment before sending it.",
           "tooLong": "The comment cannot be longer than 1000 characters.",
