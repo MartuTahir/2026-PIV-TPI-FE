@@ -321,20 +321,6 @@ describe('OfferFormComponent with AI credits', () => {
       const preview = editing.componentInstance.previewView();
       expect(preview?.stock.text).toBe('Quedan 12 paquetes');
     });
-
-    it('reads packagesAvailable also when provided inside configuration as snake_case', () => {
-      const editing = TestBed.createComponent(OfferFormComponent);
-      editing.componentRef.setInput('cohortEndDate', '2099-11-30');
-      editing.componentRef.setInput('mode', 'edit');
-      const offerWithSnakeCase: CourseCatalogManageOffer = {
-        ...PUBLISHED,
-        packagesAvailable: undefined,
-      };
-      (offerWithSnakeCase.configuration as { packages_available?: number }).packages_available = 4;
-      editing.componentRef.setInput('initialValue', offerWithSnakeCase);
-      editing.detectChanges();
-      expect(editing.componentInstance.previewView()?.stock.text).toBe('Quedan 4 paquetes');
-    });
   });
 
   describe('credits per package rejection', () => {

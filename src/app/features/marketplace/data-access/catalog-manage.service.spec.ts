@@ -66,6 +66,17 @@ describe('mapOffer', () => {
     expect(offer.availableStock).toBe(7);
   });
 
+  it('maps packagesAvailable from root or configuration (camelCase and snake_case)', () => {
+    expect(mapOffer({ ...rawBase, packagesAvailable: 5 }).packagesAvailable).toBe(5);
+    expect(mapOffer({ ...rawBase, packages_available: 4 }).packagesAvailable).toBe(4);
+    expect(
+      mapOffer({ ...rawBase, configuration: { packagesAvailable: 6 } }).packagesAvailable,
+    ).toBe(6);
+    expect(
+      mapOffer({ ...rawBase, configuration: { packages_available: 7 } }).packagesAvailable,
+    ).toBe(7);
+  });
+
   it('maps own duration, balance and explicit cohort expiry', () => {
     const offer = mapOffer({
       ...rawBase,
