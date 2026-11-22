@@ -41809,7 +41809,7 @@
         },
         "file": {
           "label": "Archivo PDF o ZIP",
-          "dropzone": "Arrastrá un PDF o un ZIP de Google Docs acá, o hacé clic para elegirlo",
+          "dropzone": "Arrastrá aquí o hacé clic para elegirlo",
           "format": "Formato: PDF, o ZIP de Google Docs («Página web (.zip)»)",
           "limit": "Límite: 25 MB.",
           "ready": "Listo para subir",
