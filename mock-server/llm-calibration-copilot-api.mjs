@@ -1050,6 +1050,9 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       const session = ownSession(ctx, match[1]);
       if (!session)
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
+      if (!key) return validation(res, [{ path: 'Idempotency-Key', code: 'required' }]);
+      const replay = session.keys.get(`cases:generate:${key}`);
+      if (replay) return res.status(202).json(turnOut(session.works.get(replay)));
       if (
         !Array.isArray(body.cases) ||
         body.cases.length < 1 ||
@@ -1065,6 +1068,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         view: { phase: 'GENERATING_CASE', progress: { current: 0, total: body.cases.length } },
         work: { kind: 'cases', total: body.cases.length },
       });
+      session.keys.set(`cases:generate:${key}`, view.id);
       return res.status(202).json(turnOut(session.works.get(view.id)));
     }
 
@@ -1075,6 +1079,10 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       const session = ownSession(ctx, match[1]);
       if (!session)
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
+      if (!key) return validation(res, [{ path: 'Idempotency-Key', code: 'required' }]);
+      const scope = match[2] === undefined ? 'all' : match[2];
+      const replay = session.keys.get(`rehearse:${scope}:${key}`);
+      if (replay) return res.status(202).json(turnOut(session.works.get(replay)));
       if (!checkWrite(ctx, res, session, body)) return undefined;
       if (session.pending)
         return problem(res, 409, 'COPILOT_TURN_IN_PROGRESS', 'Ya hay un turno en curso.');
@@ -1087,6 +1095,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         view: { phase: 'REHEARSING_CASE', progress: { current: 0, total: indexes.length } },
         work: { kind: 'rehearse', indexes },
       });
+      session.keys.set(`rehearse:${scope}:${key}`, view.id);
       return res.status(202).json(turnOut(session.works.get(view.id)));
     }
 

@@ -109,7 +109,7 @@ export async function seedSessionAtSummary(
     const next = (await response.json()) as SeededSession & { id: string };
     session = next;
     if (next.pending_turn) await settle(next.pending_turn);
-    return session as SeededSession & { id: string };
+    return session;
   };
   const dimensions = [
     ['autonomia', 'Autonomía', 30],
@@ -144,6 +144,7 @@ export async function seedSessionAtSummary(
   }
   const generated = await request.fetch(`${base}/sessions/${session.id}/cases:generate`, {
     method: 'POST',
+    headers: { 'Idempotency-Key': 'e2e-seed-generate' },
     data: {
       revision: session.revision,
       cases: [25, 60, 90, 25, 60, 90].map(score => ({ targets: { claridad: score } })),
@@ -159,6 +160,7 @@ export async function seedSessionAtSummary(
   session = await write('/stage', { stage: 'REHEARSAL' });
   const rehearsed = await request.fetch(`${base}/sessions/${session.id}/cases:rehearse`, {
     method: 'POST',
+    headers: { 'Idempotency-Key': 'e2e-seed-rehearse' },
     data: { revision: session.revision },
   });
   expect(rehearsed.status()).toBe(202);

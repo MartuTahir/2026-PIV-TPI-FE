@@ -290,7 +290,7 @@ export interface SessionView {
   /** The last 20 turns, the oldest first. */
   turns: readonly TurnView[];
   /** The turn in progress, if there is one. */
-  pending_turn: TurnView | null;
+  pending_turn?: TurnView | null;
 }
 
 /** Answer of `GET .../turns/{tid}`: `session` comes only once the turn has finished. */

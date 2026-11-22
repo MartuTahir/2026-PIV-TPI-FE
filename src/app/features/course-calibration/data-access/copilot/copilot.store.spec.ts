@@ -59,10 +59,21 @@ function fakeApi(): FakeApi {
       ) => Observable<SessionView>
     >(() => of(sessionView())),
     generateCases: vi.fn<
-      (course: string, session: string, body: GenerateCasesBody) => Observable<TurnView>
+      (
+        course: string,
+        session: string,
+        body: GenerateCasesBody,
+        key: string,
+      ) => Observable<TurnView>
     >(() => of(turnView({ status: 'PENDING' }))),
     rehearse: vi.fn<
-      (course: string, session: string, revision: number, index?: number) => Observable<TurnView>
+      (
+        course: string,
+        session: string,
+        revision: number,
+        index?: number,
+        key?: string,
+      ) => Observable<TurnView>
     >(() => of(turnView({ status: 'PENDING' }))),
     handoff: vi.fn<(course: string, session: string, revision: number) => Observable<HandoffView>>(
       () => of({ calibration_draft_id: 'draft-1' }),
@@ -443,6 +454,90 @@ describe('CopilotStore', () => {
     expect(api.handoff).toHaveBeenCalledWith('c-1', 'session-1', 7, expect.any(String));
     expect(store.handedOffDraftId()).toBe('draft-7');
     expect(store.notice()).toBeNull();
+  });
+
+  it('generateCases sends an Idempotency-Key and reuses it on retry of the same targets', () => {
+    setUp();
+    store.enter('c-1');
+    const targets = [{ claridad: 80, autonomia: 30 }];
+    api.generateCases
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(turnView({ id: 'gen-1', status: 'PENDING' })));
+    api.turn.mockReturnValueOnce(of(finished(sessionView({ revision: 8 }), { id: 'gen-1' })));
+
+    store.generateCases(targets);
+    expect(store.notice()).toBe('NETWORK');
+    expect(store.hasPendingTurn()).toBe(false);
+
+    store.generateCases(targets);
+    expect(api.generateCases).toHaveBeenCalledTimes(2);
+    const firstKey = api.generateCases.mock.calls[0][3];
+    const secondKey = api.generateCases.mock.calls[1][3];
+    expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(secondKey).toBe(firstKey);
+    expect(api.generateCases.mock.calls[1][2]).toEqual({
+      revision: 7,
+      cases: [{ targets: { claridad: 80, autonomia: 30 } }],
+    });
+
+    vi.advanceTimersByTime(5_000);
+    expect(store.session()?.revision).toBe(8);
+
+    // A new generation after acceptance gets a fresh key.
+    api.generateCases.mockReturnValueOnce(of(turnView({ id: 'gen-2', status: 'PENDING' })));
+    api.turn.mockReturnValueOnce(of(finished(sessionView({ revision: 9 }), { id: 'gen-2' })));
+    store.generateCases(targets);
+    expect(api.generateCases.mock.calls[2][3]).not.toBe(firstKey);
+  });
+
+  it('rehearse sends an Idempotency-Key and reuses it on retry for one case or all', () => {
+    setUp();
+    store.enter('c-1');
+    api.rehearse
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(turnView({ id: 'reh-1', status: 'PENDING' })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(turnView({ id: 'reh-all', status: 'PENDING' })));
+    api.turn
+      .mockReturnValueOnce(of(finished(sessionView({ revision: 8 }), { id: 'reh-1' })))
+      .mockReturnValueOnce(of(finished(sessionView({ revision: 9 }), { id: 'reh-all' })));
+
+    // Single case: retry reuses the same key.
+    store.rehearse(2);
+    expect(store.notice()).toBe('NETWORK');
+    store.rehearse(2);
+    const oneKey1 = api.rehearse.mock.calls[0][4];
+    const oneKey2 = api.rehearse.mock.calls[1][4];
+    expect(oneKey1).toMatch(/^[0-9a-f-]{36}$/);
+    expect(oneKey2).toBe(oneKey1);
+    expect(api.rehearse.mock.calls[1].slice(0, 4)).toEqual(['c-1', 'session-1', 7, 2]);
+    vi.advanceTimersByTime(5_000);
+    expect(store.session()?.revision).toBe(8);
+
+    // All cases (no index): gets a new key and reuses it on retry.
+    store.rehearse();
+    expect(store.notice()).toBe('NETWORK');
+    store.rehearse();
+    const allKey1 = api.rehearse.mock.calls[2][4];
+    const allKey2 = api.rehearse.mock.calls[3][4];
+    expect(allKey1).toMatch(/^[0-9a-f-]{36}$/);
+    expect(allKey1).not.toBe(oneKey1);
+    expect(allKey2).toBe(allKey1);
+    expect(api.rehearse.mock.calls[3].slice(0, 4)).toEqual(['c-1', 'session-1', 8, undefined]);
+    vi.advanceTimersByTime(5_000);
+    expect(store.session()?.revision).toBe(9);
+  });
+
+  it('adopts a session when pending_turn is omitted from the wire payload', () => {
+    setUp();
+    const withoutPending = sessionView();
+    delete withoutPending.pending_turn;
+    api.activeSession.mockReturnValue(of(withoutPending));
+
+    store.enter('c-1');
+    expect(store.session()?.id).toBe('session-1');
+    expect(store.pendingTurn()).toBeNull();
+    expect(api.turn).not.toHaveBeenCalled();
   });
 
   it('a double click sends one handoff, and a retry after a lost answer reuses its key', () => {

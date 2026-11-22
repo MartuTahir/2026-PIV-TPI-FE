@@ -138,6 +138,10 @@ export class CopilotStore {
   readonly handingOff = signal(false);
   /** The key of the handoff in progress or of its last retriable failure. */
   private handoffKey: { intent: string; key: string } | null = null;
+  /** The key of the case generation in progress or of its last retriable failure. */
+  private generateCasesKey: { intent: string; key: string } | null = null;
+  /** The key of the rehearsal in progress or of its last retriable failure. */
+  private rehearseKey: { intent: string; key: string } | null = null;
   /**
    * Why the last edit of the skills was rejected, one entry per skill. The skills task marks each row
    * with it, so the failure is told once and `notice` stays empty.
@@ -185,6 +189,9 @@ export class CopilotStore {
     this.challengeId.set(challengeId);
     this.stopFollowing();
     this.intent = null;
+    this.handoffKey = null;
+    this.generateCasesKey = null;
+    this.rehearseKey = null;
     this.optimisticText.set(null);
     this.notice.set(null);
     this.openingFailed.set(false);
@@ -284,6 +291,8 @@ export class CopilotStore {
 
   /**
    * Asks for one conversation per target vector (a turn with progress: "armando el caso n de N").
+   * A retry of the same request (session, revision and targets) after a retriable failure reuses
+   * its Idempotency-Key.
    *
    * @param targets the score targets of each conversation, by dimension key
    */
@@ -293,17 +302,35 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.followingKind = 'other';
+    const intent = `${session.id}|${session.revision}|${JSON.stringify(targets)}`;
+    if (this.generateCasesKey?.intent !== intent) {
+      this.generateCasesKey = { intent, key: newIdempotencyKey() };
+    }
+    const key = this.generateCasesKey.key;
     this.startTurn(
-      this.api.generateCases(this.course, session.id, {
-        revision: session.revision,
-        cases: targets.map(vector => ({ targets: vector })),
-      }),
-      failure => this.onFailure(failure),
+      this.api.generateCases(
+        this.course,
+        session.id,
+        {
+          revision: session.revision,
+          cases: targets.map(vector => ({ targets: vector })),
+        },
+        key,
+      ),
+      failure => {
+        if (!mayRetry(failure)) this.generateCasesKey = null;
+        this.onFailure(failure);
+      },
+      () => {
+        this.generateCasesKey = null;
+      },
     );
   }
 
   /**
    * Rehearses one conversation, or all of them (no index). The scores land in the case status.
+   * A retry of the same request (session, revision and index) after a retriable failure reuses
+   * its Idempotency-Key.
    *
    * @param index the conversation to rehearse, or none for all
    */
@@ -313,8 +340,20 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.followingKind = 'other';
-    this.startTurn(this.api.rehearse(this.course, session.id, session.revision, index), failure =>
-      this.onFailure(failure),
+    const intent = `${session.id}|${session.revision}|${index ?? 'all'}`;
+    if (this.rehearseKey?.intent !== intent) {
+      this.rehearseKey = { intent, key: newIdempotencyKey() };
+    }
+    const key = this.rehearseKey.key;
+    this.startTurn(
+      this.api.rehearse(this.course, session.id, session.revision, index, key),
+      failure => {
+        if (!mayRetry(failure)) this.rehearseKey = null;
+        this.onFailure(failure);
+      },
+      () => {
+        this.rehearseKey = null;
+      },
     );
   }
 
@@ -429,9 +468,14 @@ export class CopilotStore {
   }
 
   /** Subscribes to a request that starts a turn (202): the turn is then followed until it ends. */
-  private startTurn(request: Observable<TurnView>, onError: (failure: unknown) => void): void {
+  private startTurn(
+    request: Observable<TurnView>,
+    onError: (failure: unknown) => void,
+    onAccepted?: () => void,
+  ): void {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: turn => {
+        onAccepted?.();
         this.pendingTurn.set(turn);
         this.follow(turn.id);
       },

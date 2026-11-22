@@ -457,34 +457,91 @@ test('goes to the next stage only when the current one is complete, opens forwar
   }
 });
 
-test('generates conversations with progress, and rehearses one of them', async () => {
+test('generates conversations with progress, rehearses one or all, and requires Idempotency-Key', async () => {
   const { server, call } = await start();
   try {
     const session = await createSettled(call);
-    const generate = await call('POST', `/sessions/${session.id}/cases:generate`, {
-      body: {
-        revision: session.revision,
-        cases: [{ targets: { claridad: 80, autonomia: 30 } }, { targets: { claridad: 40 } }],
-      },
+    const generatePath = `/sessions/${session.id}/cases:generate`;
+    const generateBody = {
+      revision: session.revision,
+      cases: [{ targets: { claridad: 80, autonomia: 30 } }, { targets: { claridad: 40 } }],
+    };
+
+    const generateNoKey = await call('POST', generatePath, { body: generateBody });
+    assert.equal(generateNoKey.status, 400);
+    assert.equal(generateNoKey.body.code, 'COPILOT_VALIDATION');
+    assert.deepEqual(generateNoKey.body.errors, [{ path: 'Idempotency-Key', code: 'required' }]);
+
+    const generate = await call('POST', generatePath, {
+      key: 'k-gen-1',
+      body: generateBody,
     });
     assert.equal(generate.status, 202);
     assert.equal(generate.body.phase, 'GENERATING_CASE');
     assert.deepEqual(generate.body.progress, { current: 0, total: 2 });
+
+    const generateReplay = await call('POST', generatePath, {
+      key: 'k-gen-1',
+      body: generateBody,
+    });
+    assert.equal(generateReplay.status, 202);
+    assert.equal(generateReplay.body.id, generate.body.id);
 
     const ended = await finishTurn(call, session.id, generate.body.id);
     assert.equal(ended.turn.status, 'SUCCEEDED');
     assert.equal(ended.session.case_status.length, 2);
     assert.equal(ended.session.case_status[0].status, 'TO_REVIEW');
 
+    const rehearseOneNoKey = await call('POST', `/sessions/${session.id}/cases/1:rehearse`, {
+      body: { revision: ended.session.revision },
+    });
+    assert.equal(rehearseOneNoKey.status, 400);
+    assert.equal(rehearseOneNoKey.body.code, 'COPILOT_VALIDATION');
+    assert.deepEqual(rehearseOneNoKey.body.errors, [{ path: 'Idempotency-Key', code: 'required' }]);
+
     const rehearse = await call('POST', `/sessions/${session.id}/cases/1:rehearse`, {
+      key: 'k-reh-1',
       body: { revision: ended.session.revision },
     });
     assert.equal(rehearse.status, 202);
     assert.equal(rehearse.body.phase, 'REHEARSING_CASE');
+
+    const rehearseReplay = await call('POST', `/sessions/${session.id}/cases/1:rehearse`, {
+      key: 'k-reh-1',
+      body: { revision: ended.session.revision },
+    });
+    assert.equal(rehearseReplay.status, 202);
+    assert.equal(rehearseReplay.body.id, rehearse.body.id);
+
     const rehearsed = await finishTurn(call, session.id, rehearse.body.id);
     assert.equal(rehearsed.session.case_status[1].rehearsal, 'DONE');
     assert.ok(rehearsed.session.case_status[1].rehearsal_scores);
     assert.equal(rehearsed.session.case_status[0].rehearsal, 'NONE');
+
+    const rehearseAllNoKey = await call('POST', `/sessions/${session.id}/cases:rehearse`, {
+      body: { revision: rehearsed.session.revision },
+    });
+    assert.equal(rehearseAllNoKey.status, 400);
+    assert.equal(rehearseAllNoKey.body.code, 'COPILOT_VALIDATION');
+    assert.deepEqual(rehearseAllNoKey.body.errors, [{ path: 'Idempotency-Key', code: 'required' }]);
+
+    const rehearseAll = await call('POST', `/sessions/${session.id}/cases:rehearse`, {
+      key: 'k-reh-all',
+      body: { revision: rehearsed.session.revision },
+    });
+    assert.equal(rehearseAll.status, 202);
+    assert.equal(rehearseAll.body.phase, 'REHEARSING_CASE');
+
+    const rehearseAllReplay = await call('POST', `/sessions/${session.id}/cases:rehearse`, {
+      key: 'k-reh-all',
+      body: { revision: rehearsed.session.revision },
+    });
+    assert.equal(rehearseAllReplay.status, 202);
+    assert.equal(rehearseAllReplay.body.id, rehearseAll.body.id);
+
+    const allDone = await finishTurn(call, session.id, rehearseAll.body.id);
+    assert.equal(allDone.session.case_status[0].rehearsal, 'DONE');
+    assert.equal(allDone.session.case_status[1].rehearsal, 'DONE');
   } finally {
     server.close();
   }

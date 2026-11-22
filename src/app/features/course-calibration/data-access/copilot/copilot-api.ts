@@ -153,34 +153,42 @@ export class CopilotApi {
     );
   }
 
-  /** Asks the generator for one conversation per target vector (202, one turn with progress). */
+  /**
+   * Asks the generator for one conversation per target vector (202, one turn with progress).
+   *
+   * @param key the Idempotency-Key of this request (see `newIdempotencyKey`)
+   */
   generateCases(
     courseId: string,
     sessionId: string,
     body: GenerateCasesBody,
+    key: string,
   ): Observable<TurnView> {
     return this.http.post<TurnView, GenerateCasesBody>(
       `${this.sessionPath(courseId, sessionId)}/cases:generate`,
       body,
-      quietWire(),
+      keyed(key),
     );
   }
 
   /**
    * Rehearses one conversation (`index`) or all of them (no index), 202 with the turn in progress.
    * The scores land in `case_status[i].rehearsal_scores`, never in the bundle.
+   *
+   * @param key the Idempotency-Key of this request (see `newIdempotencyKey`)
    */
   rehearse(
     courseId: string,
     sessionId: string,
     revision: number,
     index?: number,
+    key: string = newIdempotencyKey(),
   ): Observable<TurnView> {
     const session = this.sessionPath(courseId, sessionId);
     const path =
       index === undefined ? `${session}/cases:rehearse` : `${session}/cases/${index}:rehearse`;
     const body: RevisionBody = { revision };
-    return this.http.post<TurnView, RevisionBody>(path, body, quietWire());
+    return this.http.post<TurnView, RevisionBody>(path, body, keyed(key));
   }
 
   /**

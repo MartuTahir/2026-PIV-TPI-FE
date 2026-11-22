@@ -114,12 +114,17 @@ describe('calibration copilot API (wire contract)', () => {
     stage.flush(sessionView({ stage: 'FOCUS' }));
   });
 
-  it('asks for the conversations to generate, one target vector each', () => {
+  it('asks for the conversations to generate, one target vector each, with its Idempotency-Key', () => {
     api
-      .generateCases('c 1', 's 1', {
-        revision: 7,
-        cases: [{ targets: { claridad: 80, autonomia: 30 } }],
-      })
+      .generateCases(
+        'c 1',
+        's 1',
+        {
+          revision: 7,
+          cases: [{ targets: { claridad: 80, autonomia: 30 } }],
+        },
+        'key-3',
+      )
       .subscribe();
     const generate = http.expectOne(`${session}/cases:generate`);
     expect(generate.request.method).toBe('POST');
@@ -127,22 +132,27 @@ describe('calibration copilot API (wire contract)', () => {
       revision: 7,
       cases: [{ targets: { claridad: 80, autonomia: 30 } }],
     });
+    expect(generate.request.headers.get('Idempotency-Key')).toBe('key-3');
     expectQuiet(generate);
     generate.flush(turnView({ status: 'PENDING' }), { status: 202, statusText: 'Accepted' });
   });
 
-  it('rehearses one conversation by index, or all of them without one', () => {
-    api.rehearse('c 1', 's 1', 7, 2).subscribe();
+  it('rehearses one conversation by index, or all of them without one, with Idempotency-Key', () => {
+    api.rehearse('c 1', 's 1', 7, 2, 'key-4').subscribe();
     const one = http.expectOne(`${session}/cases/2:rehearse`);
     expect(one.request.method).toBe('POST');
     expect(one.request.body).toEqual({ revision: 7 });
+    expect(one.request.headers.get('Idempotency-Key')).toBe('key-4');
     expectQuiet(one);
     one.flush(turnView(), { status: 202, statusText: 'Accepted' });
 
-    api.rehearse('c 1', 's 1', 7).subscribe();
-    http
-      .expectOne(`${session}/cases:rehearse`)
-      .flush(turnView(), { status: 202, statusText: 'Accepted' });
+    api.rehearse('c 1', 's 1', 7, undefined, 'key-5').subscribe();
+    const all = http.expectOne(`${session}/cases:rehearse`);
+    expect(all.request.method).toBe('POST');
+    expect(all.request.body).toEqual({ revision: 7 });
+    expect(all.request.headers.get('Idempotency-Key')).toBe('key-5');
+    expectQuiet(all);
+    all.flush(turnView(), { status: 202, statusText: 'Accepted' });
   });
 
   it('asks for the handoff with the revision', () => {
@@ -182,9 +192,9 @@ describe('calibration copilot API (wire contract)', () => {
       .subscribe({ error: () => undefined });
     api.goToStage('c 1', 's 1', 'FOCUS', 1).subscribe({ error: () => undefined });
     api
-      .generateCases('c 1', 's 1', { revision: 1, cases: [] })
+      .generateCases('c 1', 's 1', { revision: 1, cases: [] }, 'k')
       .subscribe({ error: () => undefined });
-    api.rehearse('c 1', 's 1', 1).subscribe({ error: () => undefined });
+    api.rehearse('c 1', 's 1', 1, undefined, 'k').subscribe({ error: () => undefined });
     api.handoff('c 1', 's 1', 1).subscribe({ error: () => undefined });
     api.abandon('c 1', 's 1').subscribe({ error: () => undefined });
 
