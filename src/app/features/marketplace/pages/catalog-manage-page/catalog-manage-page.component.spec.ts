@@ -822,11 +822,11 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('pagination', () => {
-    it('shows twelve cards per page and no pager while everything fits on one page', async () => {
+    it('shows twelve cards per page and keeps the pager while everything fits on one page', async () => {
       await renderOffers([...managementOffers, ...extraShields(9)]);
 
       expect(offerCards().length).toBe(12);
-      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('shows a pager from the 13th offer on, with twelve offers on the first page', async () => {
@@ -903,7 +903,7 @@ describe('CatalogManagePageComponent', () => {
 
       expect(page.page()).toBe(0);
       expect(offerCards().length).toBe(12);
-      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
   });
 

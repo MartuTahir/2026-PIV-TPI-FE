@@ -213,7 +213,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               }
             </div>
 
-            @if (totalElements() > pageSizeOptions()[0]) {
+            @if (totalElements() > 0) {
               <generic-pagination
                 appAnnouncePagination
                 class="pagination"

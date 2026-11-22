@@ -280,7 +280,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSizeOptions()[0]) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination

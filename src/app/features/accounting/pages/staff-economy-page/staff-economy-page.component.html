@@ -237,7 +237,7 @@
                 (studentPicked)="openHistory($event)"
               />
             </div>
-            @if (view().total > pageSizeOptions[0]) {
+            @if (view().total > 0) {
               <generic-pagination
                 appAnnouncePagination
                 class="pager"
@@ -367,7 +367,7 @@
               (opened)="onOpened($event)"
             />
           </div>
-          @if (historyView().total > pageSizeOptions[0]) {
+          @if (historyView().total > 0) {
             <generic-pagination
               appAnnouncePagination
               class="pager"
