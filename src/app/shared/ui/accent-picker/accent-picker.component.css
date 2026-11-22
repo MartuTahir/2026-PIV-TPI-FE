@@ -12,15 +12,31 @@
 
 /*
  * Left: the recommended palettes with the preview under them, as wide as their content. Right: the
- * free colour picker at its own width, centred in the space left beside them. When there is no room
- * for the picker beside them it wraps under them. Plain flex wrapping (no container query) so the
- * picker never depends on the width of whatever holds it.
+ * free colour picker at its own width, in the space left beside them and leaning towards them. Two
+ * empty spacers share that space, two parts before the picker and three after it; they have no
+ * base width, so they never decide when the picker wraps under the palettes. Plain flex wrapping
+ * (no container query) so the picker never depends on the width of whatever holds it.
  */
 .cols {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-5) var(--space-7);
+
+  /* No column gap: the empty spacers would each add one. The left column carries it instead. */
+  gap: var(--space-5) 0;
+}
+
+.cols::before,
+.cols::after {
+  content: '';
+  flex: 2 1 0;
+  min-width: 0;
+  order: 1;
+}
+
+.cols::after {
+  flex-grow: 3;
+  order: 3;
 }
 
 .main-col {
@@ -29,13 +45,14 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
+  margin-inline-end: var(--space-7);
 }
 
 /* Wide enough to pick comfortably; the code field and the spectrum fill it. */
 .free-col {
   flex: 0 0 20rem;
   max-width: 100%;
-  margin-inline: auto;
+  order: 2;
 }
 
 .col {
