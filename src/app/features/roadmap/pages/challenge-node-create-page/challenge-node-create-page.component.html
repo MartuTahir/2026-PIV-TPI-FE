@@ -83,6 +83,17 @@
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
+        <!-- The copy belongs to the save, not to one step: saving from an edit may start it on any
+             step, and the teacher has to see what the wait is for. -->
+        @if (copyPending()) {
+          <generic-callout
+            tone="info"
+            data-testid="copy-pending"
+            [title]="'challengeNodeCreate.copy.pendingTitle' | t"
+          >
+            <p>{{ 'challengeNodeCreate.copy.pending' | t }}</p>
+          </generic-callout>
+        }
 
         <section class="cn-step" aria-labelledby="cn-step-title" [attr.aria-busy]="saving()">
           <h2 id="cn-step-title" class="step-title tpi-sr-only" tabindex="-1">
@@ -331,6 +342,18 @@
                     (createNew)="createNew()"
                     (changeIcon)="iconDrawerOpen.set(true)"
                   />
+                  <!-- The same warning as when editing a node: the pick is copied, never linked. -->
+                  @if (copyOnSave()) {
+                    <generic-callout
+                      tone="info"
+                      density="compact"
+                      [live]="false"
+                      data-testid="copy-to-cohort-notice"
+                    >
+                      <p>{{ 'challengeNodeCreate.copy.noticeTitle' | t }}</p>
+                      <p>{{ 'challengeNodeCreate.copy.notice' | t }}</p>
+                    </generic-callout>
+                  }
                   @if (editChallengeFailed()) {
                     <generic-callout tone="danger">
                       {{ 'challengeNodeCreate.errors.challengeUnreadable' | t }}
@@ -1683,15 +1706,7 @@
             }
 
             @case ('review') {
-              @if (copyPending()) {
-                <generic-callout
-                  tone="info"
-                  data-testid="copy-pending"
-                  [title]="'challengeNodeCreate.copy.pendingTitle' | t"
-                >
-                  <p>{{ 'challengeNodeCreate.copy.pending' | t }}</p>
-                </generic-callout>
-              } @else if (copyApplied()) {
+              @if (copyApplied()) {
                 <generic-callout tone="success" density="compact" [live]="false">
                   <p>{{ 'challengeNodeCreate.copy.completed' | t }}</p>
                 </generic-callout>

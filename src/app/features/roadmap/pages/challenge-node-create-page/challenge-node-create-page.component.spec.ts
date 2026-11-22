@@ -6119,6 +6119,38 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
     expect(page.copyStatus()).toBe('completed');
   });
 
+  it('warns that the linked challenge will be copied before the node is confirmed', async () => {
+    await createPage({ realTemplate: true });
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notice = root.querySelector('[data-testid="copy-to-cohort-notice"]');
+    expect(notice?.textContent).toContain('Se copiará a este curso');
+    expect(copyToCohort).not.toHaveBeenCalled();
+  });
+
+  it('shows the copy progress while it waits, whichever step the save started from', async () => {
+    await createPage({ realTemplate: true });
+    copyToCohort.mockReturnValueOnce(of(operation({ status: 'PENDING', destinationId: null })));
+    copyOperation.mockReturnValue(of(operation({ status: 'PENDING', destinationId: null })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(page.copyPending()).toBe(true);
+    expect(page.step()).toBe('challenge');
+    expect(root.querySelector('.cn-wizard')).not.toBeNull();
+    expect(root.querySelector('[data-testid="copy-pending"]')?.textContent).toContain(
+      'Estamos copiando el desafío a este curso',
+    );
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
   it('waits for a PENDING copy and creates the node with the destination it returns', async () => {
     vi.useFakeTimers();
     try {
@@ -6183,6 +6215,54 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
 
     expect(copyToCohort).toHaveBeenCalledTimes(2);
     expect(copyToCohort.mock.calls[1][2]).toBe(firstKey);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains a 503 copy as a service to retry, without creating the node', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyUnavailable'),
+    );
+    expect(page.copyStatus()).toBe('failed');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('keeps the generic copy message for an unknown failure, without a backend detail', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(throwError(() => ({ status: 500, detail: 'boom' })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyFailed'),
+    );
+    expect(page.errorMessage()).not.toContain('boom');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('starts a new copy after a failed operation instead of reusing its key', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(
+      of(operation({ status: 'FAILED', destinationId: null, error: 'boom' })),
+    );
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+    const failedKey = copyToCohort.mock.calls[0][2];
+
+    page.submit();
+
+    expect(copyToCohort).toHaveBeenCalledTimes(2);
+    expect(copyToCohort.mock.calls[1][2]).not.toBe(failedKey);
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
   });
 
