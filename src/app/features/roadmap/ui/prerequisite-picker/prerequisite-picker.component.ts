@@ -7,7 +7,7 @@ import {
   inject,
   input,
   output,
-  linkedSignal,
+  signal,
 } from '@angular/core';
 
 import {
@@ -155,7 +155,12 @@ export interface PrerequisiteRow {
             @if (!cards() && !isOpen(row.id) && row.childIds.length > 0) {
               <!-- How much a fold hides, so a closed section never looks empty. -->
               <generic-badge size="sm" class="row-count">
-                {{ 'requirementsPicker.tree.collapsedCount' | t: { n: row.childIds.length } }}
+                {{
+                  (row.childIds.length === 1
+                    ? 'requirementsPicker.tree.collapsedCountOne'
+                    : 'requirementsPicker.tree.collapsedCount'
+                  ) | t: { n: row.childIds.length }
+                }}
               </generic-badge>
             }
           </div>
@@ -653,10 +658,12 @@ export class PrerequisitePickerComponent {
   /** Esc while selecting: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
-  /** Sections the teacher closed; it starts folded only when the host asks for it. */
-  private readonly closed = linkedSignal<ReadonlySet<string>>(() =>
-    this.startCollapsed() ? new Set(this.sectionIds(this.sections())) : new Set<string>(),
-  );
+  /**
+   * Sections the teacher folded or unfolded by hand, away from the start state (`startCollapsed`).
+   * It does not read `sections`: the host rebuilds the tree on every search keystroke and on every
+   * store update, and the folds the teacher opened must survive those new arrays.
+   */
+  private readonly flipped = signal<ReadonlySet<string>>(new Set<string>());
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
@@ -686,13 +693,10 @@ export class PrerequisitePickerComponent {
     return rows;
   });
 
-  /** Every section of the tree, so a collapsed start can close the nested ones too. */
-  private sectionIds(sections: readonly PrerequisiteSection[]): string[] {
-    return sections.flatMap(section => [section.element.id, ...this.sectionIds(section.sections)]);
-  }
-
+  /** A section starts folded when the host asks for it (nested ones too) and flips on each toggle. */
   isOpen(sectionId: string): boolean {
-    return !this.closed().has(sectionId);
+    const startsOpen = !this.startCollapsed();
+    return this.flipped().has(sectionId) ? !startsOpen : startsOpen;
   }
 
   isPicked(id: string): boolean {
@@ -870,9 +874,9 @@ export class PrerequisitePickerComponent {
   toggleOpen(sectionId: string): void {
     const section = this.rows().find(row => row.id === sectionId && row.kind === 'section');
     if (section?.self) return;
-    const closed = new Set(this.closed());
-    if (closed.has(sectionId)) closed.delete(sectionId);
-    else closed.add(sectionId);
-    this.closed.set(closed);
+    const flipped = new Set(this.flipped());
+    if (flipped.has(sectionId)) flipped.delete(sectionId);
+    else flipped.add(sectionId);
+    this.flipped.set(flipped);
   }
 }
