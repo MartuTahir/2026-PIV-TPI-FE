@@ -244,7 +244,7 @@ describe('parseImportText', () => {
     expect(parse(101)).toContainEqual({ key: 'autoGrading.listTools.importErrors.badPoints' });
   });
 
-  it('accepts up to 2 decimals in a weight and rejects more, 0 and non-numbers', () => {
+  it('accepts up to 5 decimals in a weight and rejects more, 0 and non-numbers', () => {
     const parse = (puntos: unknown): readonly unknown[] =>
       parseImportText(
         JSON.stringify([
@@ -257,7 +257,8 @@ describe('parseImportText', () => {
 
     expect(parse(33.33)).toHaveLength(0);
     expect(parse(20)).toHaveLength(0);
-    expect(parse(33.333)).toContainEqual(bad);
+    expect(parse(33.33333)).toHaveLength(0);
+    expect(parse(33.333333)).toContainEqual(bad);
     expect(parse(0)).toContainEqual(bad);
     expect(parse(101)).toContainEqual(bad);
     expect(parse('abc')).toContainEqual(bad);
@@ -311,7 +312,7 @@ describe('parseImportText', () => {
         nombre: 'Repetida',
         clase: 'ar.edu.utn.SumaTest',
         metodos: ['testNoExiste'],
-        puntos: 2.555,
+        puntos: 2.555555,
       },
     ]);
 
