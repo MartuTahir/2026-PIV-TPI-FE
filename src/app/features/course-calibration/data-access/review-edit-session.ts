@@ -16,6 +16,7 @@ export class EditSession<T> {
   /** What the teacher sees and edits. */
   readonly draft: WritableSignal<T>;
   readonly status = signal<SaveStatus>('clean');
+  readonly inflight = signal(false);
   /** Errors the server gave for the last save, by field; they go away when the field changes. */
   readonly serverErrors = signal<FieldErrors>({});
   private readonly history = signal<UndoHistory<T>>(emptyHistory<T>());
@@ -78,12 +79,14 @@ export class EditSession<T> {
 
   /** The save started. */
   saving(): void {
+    this.inflight.set(true);
     this.status.set('saving');
     this.serverErrors.set({});
   }
 
   /** The save went through: what was sent is now what the server has. */
   succeeded(sent: T): void {
+    this.inflight.set(false);
     this.saved.set(sent);
     this.history.set(emptyHistory<T>());
     this.status.set(this.dirty() ? 'dirty' : 'saved');
@@ -91,6 +94,7 @@ export class EditSession<T> {
 
   /** The save failed: the draft stays, with the errors of the fields the server pointed at. */
   failed(errors: FieldErrors = {}): void {
+    this.inflight.set(false);
     this.serverErrors.set(errors);
     this.status.set('error');
   }

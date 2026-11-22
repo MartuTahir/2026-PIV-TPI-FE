@@ -132,7 +132,7 @@ export class ReviewCaseEditorComponent {
   protected readonly valid = computed(() => Object.keys(this.clientErrors()).length === 0);
   /** Valid, with the revision known and no other section saving. */
   protected readonly saveReady = computed(
-    () => this.valid() && !this.otherBusy() && this.revision() !== null,
+    () => this.valid() && !this.otherBusy() && !this.session.inflight() && this.revision() !== null,
   );
   protected readonly canAddTurn = computed(
     () => this.draft().turns.length < REVIEW_LIMITS.maxTurns,
@@ -169,7 +169,7 @@ export class ReviewCaseEditorComponent {
   constructor() {
     effect(() => this.session.sync(caseFromItem(this.item(), this.keys())));
     effect(() => this.pendingChange.emit(this.session.pending()));
-    effect(() => this.savingChange.emit(this.session.status() === 'saving'));
+    effect(() => this.savingChange.emit(this.session.inflight()));
   }
 
   protected message(path: string): string {
@@ -263,7 +263,7 @@ export class ReviewCaseEditorComponent {
       this.canWrite() &&
       this.valid() &&
       this.session.dirty() &&
-      this.session.status() !== 'saving' &&
+      !this.session.inflight() &&
       !this.otherBusy() &&
       this.revision() !== null
     );

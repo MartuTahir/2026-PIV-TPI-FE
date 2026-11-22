@@ -119,7 +119,7 @@ export class ReviewCriteriaEditorComponent {
   protected readonly valid = computed(() => Object.keys(this.clientErrors()).length === 0);
   /** Valid, with the revision known and no other section saving. */
   protected readonly saveReady = computed(
-    () => this.valid() && !this.otherBusy() && this.revision() !== null,
+    () => this.valid() && !this.otherBusy() && !this.session.inflight() && this.revision() !== null,
   );
   protected readonly total = computed(() => criteriaTotal(this.drafts()));
   /** How much each criterion counts, in percent, as the copilot shows it. */
@@ -134,7 +134,7 @@ export class ReviewCriteriaEditorComponent {
   constructor() {
     effect(() => this.session.sync(this.criteria().map(item => structuredClone(item))));
     effect(() => this.pendingChange.emit(this.session.pending()));
-    effect(() => this.savingChange.emit(this.session.status() === 'saving'));
+    effect(() => this.savingChange.emit(this.session.inflight()));
   }
 
   /** @returns the message of a field, as the form shows it, or an empty string */
@@ -216,7 +216,7 @@ export class ReviewCriteriaEditorComponent {
       this.canWrite() &&
       this.valid() &&
       this.session.dirty() &&
-      this.session.status() !== 'saving' &&
+      !this.session.inflight() &&
       !this.otherBusy() &&
       this.revision() !== null
     );

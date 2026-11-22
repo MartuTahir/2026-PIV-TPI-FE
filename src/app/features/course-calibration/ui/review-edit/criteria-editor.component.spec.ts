@@ -94,6 +94,26 @@ describe('ReviewCriteriaEditorComponent', () => {
     expect(button('Descartar')!.disabled).toBe(false);
   });
 
+  it('keeps saving active and prevents a second save while editing an in-flight request', () => {
+    const request = new Subject<ReviewSaved>();
+    api.saveRubric.mockReturnValue(request);
+    mount();
+    const saving: boolean[] = [];
+    fixture.componentInstance.savingChange.subscribe(value => saving.push(value));
+    type(nameInput(0), 'First edit');
+    button('Guardar')!.click();
+    fixture.detectChanges();
+    type(nameInput(0), 'Second edit');
+    expect(button('Guardar')!.disabled).toBe(true);
+    expect(saving.at(-1)).toBe(true);
+    expect(api.saveRubric).toHaveBeenCalledTimes(1);
+    request.next({ revision: 5, warnings: [] });
+    request.complete();
+    fixture.detectChanges();
+    expect(saving.at(-1)).toBe(false);
+    expect(button('Guardar')!.disabled).toBe(false);
+  });
+
   it('saves the whole section with the revision it knows and reports the new one', () => {
     mount();
     type(nameInput(0), ' Autonomía al resolver ');

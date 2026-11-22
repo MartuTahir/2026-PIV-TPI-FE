@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -98,6 +98,26 @@ describe('ReviewCaseEditorComponent', () => {
     expect(scoreInput(1).value).toBe('55');
     expect(text()).toContain('Sin cambios');
     expect(text()).toContain('Conversación: 2 turnos');
+  });
+
+  it('keeps saving active and prevents another save while the case is edited', () => {
+    const request = new Subject<ReviewSaved>();
+    api.saveCase.mockReturnValue(request);
+    mount();
+    const saving: boolean[] = [];
+    fixture.componentInstance.savingChange.subscribe(value => saving.push(value));
+    type(scoreInput(0), '30');
+    button('Guardar')!.click();
+    fixture.detectChanges();
+    type(scoreInput(0), '40');
+    expect(button('Guardar')!.disabled).toBe(true);
+    expect(saving.at(-1)).toBe(true);
+    expect(api.saveCase).toHaveBeenCalledTimes(1);
+    request.next({ revision: 8, warnings: [] });
+    request.complete();
+    fixture.detectChanges();
+    expect(saving.at(-1)).toBe(false);
+    expect(button('Guardar')!.disabled).toBe(false);
   });
 
   it('declares the 0 to 100 range of each score so the whole number fits and the steppers stop at the ends', () => {
