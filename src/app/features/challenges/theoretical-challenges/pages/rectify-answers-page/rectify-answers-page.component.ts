@@ -417,8 +417,6 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
-    // No timer and no refresh on returning to the tab: the answers are read when the page opens, so
-    // the professor sees new ones by reloading the page or coming back to it.
   }
 
   reloadContent(): void {
