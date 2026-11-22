@@ -3799,7 +3799,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['50,00', '50,00', '50,00']);
     });
 
-    it('does not let an open question into the draw and offers to take it out', async () => {
+    it('lets an open question into the draw, with the same rule and points as the rest', async () => {
       await start();
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
@@ -3807,17 +3807,25 @@ describe('ComposeQuizPageComponent', () => {
       page.onRandomDrawChange(true);
       fixture.detectChanges();
 
-      expect(page.drawExcluded()).toEqual([2]);
-      expect(page.canSave()).toBe(false);
-      expect(page.contentProblem()?.text).toContain('abiertas');
-      expect(page.contentProblem()?.position).toBe(2);
-      expect(element.textContent).toContain('Quitala para poder sortear');
-
-      page.removeOpenQuestions();
-
-      expect(page.selected()).toHaveLength(1);
-      expect(page.drawExcluded()).toEqual([]);
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(page.contentProblem()).toBeNull();
       expect(page.canSave()).toBe(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          expect.objectContaining({ itemVersionId: 10, order: 1, points: 50, drawRule: 1 }),
+          expect.objectContaining({ order: 2, points: 50, drawRule: 1 }),
+        ],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        courseCohortId,
+        [{ rule: 1, drawCount: 2 }],
+        true,
+      );
     });
 
     it('accepts an open question while the draw is off', async () => {
@@ -3825,7 +3833,6 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
 
-      expect(page.drawExcluded()).toEqual([]);
       expect(page.canSave()).toBe(true);
     });
 

@@ -353,29 +353,6 @@
               </div>
             }
           </header>
-          @if (drawExcluded().length > 0) {
-            <generic-callout tone="warning" class="draw-open-notice">
-              <p>
-                {{ 'myQuiz.draw.openNotice' | t: { count: drawExcluded().length } }}
-                <generic-tooltip [text]="'myQuiz.draw.openHelp' | t" position="bottom">
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    iconOnly
-                    type="button"
-                    class="help-dot"
-                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                  >
-                    ?
-                  </button>
-                </generic-tooltip>
-              </p>
-              <generic-button variant="ghost" size="sm" (click)="removeOpenQuestions()">
-                {{ 'myQuiz.draw.removeOpen' | t }}
-              </generic-button>
-            </generic-callout>
-          }
           <div class="quiz-list-frame">
             <!-- In the wizard the AI drafts are reviewed in the «Agregar preguntas» panel. -->
             @if (selected().length === 0 && (wizard() || !aiDraft())) {
