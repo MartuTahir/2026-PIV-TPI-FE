@@ -252,6 +252,35 @@ describe('RoadmapStore', () => {
         expect(onError).toHaveBeenCalledOnce();
       });
 
+      it('clears a rule that only asks for a minimum XP before saving the node as recovery', () => {
+        const onlyXp: Activity = {
+          ...base,
+          id: 'node',
+          name: 'Recuperación',
+          rule: { op: 'AND', minXp: 200, operands: [] },
+        };
+        vi.spyOn(store, 'sections').mockReturnValue([
+          { id: 'unit', name: 'Unidad', order: 1, xpThreshold: 0, activities: [onlyXp] },
+        ]);
+        const order: string[] = [];
+        const trees = vi.spyOn(port, 'updateRuleTree').mockImplementation(() => {
+          order.push('rules');
+          return of(NO_NODE_RULES);
+        });
+        vi.spyOn(port, 'updateActivity').mockImplementation(() => {
+          order.push('node');
+          return of({ ...onlyXp, livesPolicy: 'RECOVERY' });
+        });
+        const onOk = vi.fn();
+
+        store.editActivity('unit', 'node', dto, onOk, vi.fn());
+
+        // The roadmap refuses a recovery node whose rule still asks for XP: it is emptied first.
+        expect(order).toEqual(['rules', 'node']);
+        expect(trees).toHaveBeenCalledWith(COURSE_SEED_ID, 'node', { op: 'AND', operands: [] });
+        expect(onOk).toHaveBeenCalledOnce();
+      });
+
       it('says the prerequisites were already taken out when they cannot be put back', () => {
         let call = 0;
         vi.spyOn(port, 'updateRuleTree').mockImplementation(() =>

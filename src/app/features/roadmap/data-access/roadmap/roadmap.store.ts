@@ -55,6 +55,7 @@ import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../doma
 import { spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
+  hasMinXp,
   needsRuleTree,
   replaceElement,
   ruleLeaves,
@@ -1672,7 +1673,8 @@ export class RoadmapStore {
     // A flat rule lives only in the connections; the tree lives in the activity.
     if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
     const ownTree = before ? combinedRuleOf(before) : undefined;
-    if (ownTree && ruleLeaves(ownTree).length > 0) return true;
+    // A minimum XP is a requirement too, even with no element: the roadmap refuses it on a recovery.
+    if (ownTree && (ruleLeaves(ownTree).length > 0 || hasMinXp(ownTree))) return true;
     return withSubsections(this.sections()).some(other => {
       if (other.id === activityId) return false;
       const rule = combinedRuleOf(other);
