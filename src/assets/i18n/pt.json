@@ -5841,7 +5841,7 @@
     },
     "language": "Idioma",
     "items": {
-      "dashboard": "Página inicial",
+      "dashboard": "Início",
       "courses": "Meus cursos",
       "challenges": "Desafios",
       "accounting": "Inventário",
@@ -5915,6 +5915,19 @@
       "PROFESSOR": "Professor",
       "GESTOR": "Gerente",
       "ADMIN": "Administrador"
+    },
+    "backTo": "Voltar para {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Seu estado neste curso",
+      "lives": "Vidas",
+      "coins": "Moedas",
+      "aiCredits": "Créditos de IA",
+      "adventureMode": "Modo Aventura",
+      "myBadges": "Minhas insígnias",
+      "showAgent": "Mostrar assistente",
+      "practicalEnvironment": "Instalar o IDE",
+      "openStatus": "Ver seu status no curso",
+      "menuAria": "Estado do curso {{ name }}"
     },
     "languages": {
       "es": "Espanhol",
@@ -22723,6 +22736,7 @@
       "retryMembership": "Tentar verificar novamente",
       "retryingMembership": "Tentando novamente...",
       "backToCourses": "Voltar para Meus Cursos",
+      "backToHome": "Voltar ao Início",
       "archivedTitle": "Curso arquivado",
       "archivedBody": "Este curso está arquivado: você pode consultar as informações, mas elas não podem mais ser modificadas.",
       "readOnlyTitle": "Acesso somente leitura",
@@ -26754,7 +26768,7 @@
     },
     "preview": {
       "routeTitle": "Pré-visualização do arquivo",
-      "back": "Voltar ao curso",
+      "back": "Voltar ao Curso",
       "loading": "Carregando visualização...",
       "retry": "Tentar novamente",
       "openInNewTab": "Abrir em nova aba",
@@ -46312,6 +46326,7 @@
       "subtitleStaff": "As salas que você criou neste curso, a banca e o resumo do cassino.",
       "subtitleStudent": "As salas publicadas deste curso e o que você precisa para entrar.",
       "back": "Todos os cursos",
+      "backToLobby": "Voltar à Sala de Jogos",
       "listTitle": "Salas",
       "region": "Salas do curso",
       "loading": "Carregando as salas",

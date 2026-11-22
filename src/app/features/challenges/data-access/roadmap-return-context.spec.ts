@@ -113,7 +113,7 @@ describe('returning from attempts to the roadmap', () => {
       '/o/acme/roadmap/play/course-1/unit-1?roadmap=map-2',
     );
     expect(breadcrumbs.items().map(crumb => crumb.label)).toEqual([
-      'Mis cursos',
+      'Inicio',
       'Programación IV',
       'Roadmap',
       'Unidad 1',

@@ -321,15 +321,20 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
-  it('opens a file in the viewer page, with the way back to this page', () => {
+  it('opens a file in the viewer page, with the way back to its section', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
     expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', FILE_CONTENT.id], {
-      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+      queryParams: {
+        sectionId: 'section-1',
+        returnUrl: '/courses/cohort-1/general?sectionId=section-1#section-section-1',
+        sectionTitle: 'Unidad 1',
+      },
     });
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });
@@ -349,7 +354,11 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentInstance.openFile(markdown);
 
     expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', markdown.id], {
-      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+      queryParams: {
+        sectionId: 'section-1',
+        returnUrl: '/courses/cohort-1/general?sectionId=section-1#section-section-1',
+        sectionTitle: undefined,
+      },
     });
   });
 
@@ -1105,7 +1114,9 @@ describe('SectionResourcesContainerComponent', () => {
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
       fixture.componentInstance.openFile(PAGE);
 
@@ -1114,7 +1125,11 @@ describe('SectionResourcesContainerComponent', () => {
       expect(navigate).toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'general', 'pages', 'page-1'],
         {
-          queryParams: { sectionId: 'section-1' },
+          queryParams: {
+            sectionId: 'section-1',
+            returnUrl: '/courses/cohort-1/general?sectionId=section-1#section-section-1',
+            sectionTitle: undefined,
+          },
         },
       );
     });
