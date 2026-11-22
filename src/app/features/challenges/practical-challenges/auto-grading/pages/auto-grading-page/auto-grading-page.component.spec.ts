@@ -248,6 +248,12 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
           'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
           'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
+          'assistantUsageBudget.bar.text': 'Asistente de IA: {{ change }}',
+          'assistantUsageBudget.bar.change': '{{ from }} → {{ to }}',
+          'assistantUsageBudget.bar.unlimited': 'sin límite',
+          'assistantUsageBudget.bar.turns': '{{ count }} turnos',
+          'assistantUsageBudget.bar.turnsOne': '1 turno',
+          'assistantUsageBudget.bar.invalid': 'valor inválido',
           'autoGrading.yamlPanel.title': 'YAML y cambios',
           'autoGrading.yamlPanel.subtitle':
             'Mirá el YAML que se guardaría y qué cambia respecto de lo publicado.',
@@ -540,7 +546,7 @@ describe('AutoGradingPageComponent', () => {
 
       typeTurns('9');
 
-      expect(bar()?.textContent).toContain('assistantUsageBudget.bar.text');
+      expect(bar()?.textContent).toContain('Asistente de IA: 5 turnos → 9 turnos');
       expect(host().querySelector('[data-testid="budget-pending"]')).not.toBeNull();
       component.saveBudgetChange();
       fixture.detectChanges();
@@ -550,6 +556,57 @@ describe('AutoGradingPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('assistantUsageBudget.saved');
       expect(component.budgetDirty()).toBe(false);
       expect(bar()).toBeNull();
+    });
+
+    it('says the change in words, from unlimited and with one turn', () => {
+      storedBudget.set({ challengeId: 'c-1', maxTurns: null, updatedAt: null });
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      (form() as unknown as BudgetSectionInternals & { changeMode(mode: string): void }).changeMode(
+        'custom',
+      );
+      typeTurns('1');
+
+      expect(component.budgetChangeText()).toBe('sin límite → 1 turno');
+    });
+
+    it('keeps Guardar off while the value is not valid', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      typeTurns('0');
+
+      expect(bar()?.textContent).toContain('valor inválido');
+      expect(
+        host().querySelector<HTMLButtonElement>('[data-testid="budget-save"] button')?.disabled,
+      ).toBe(true);
+    });
+
+    it('explains a 404 with its own title and body and offers no retry', () => {
+      budgetError.set(new HttpErrorResponse({ status: 404 }));
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+      const failure = host().querySelector('[data-testid="budget-load-error"]');
+
+      expect(component.budgetLoadError()).toEqual({
+        title: 'assistantUsageBudget.errors.loadNotFound',
+        body: 'assistantUsageBudget.errors.loadNotFoundBody',
+        retry: false,
+      });
+      expect(failure?.textContent).toContain('assistantUsageBudget.errors.loadNotFoundBody');
+      expect(failure?.querySelector('generic-button')).toBeNull();
+    });
+
+    it('tells that the budget only applies to the attempts opened after saving', () => {
+      fixture.componentRef.setInput('challengeId', 'c-1');
+      fixture.detectChanges();
+
+      expect(host().querySelector('[data-testid="budget-scope"]')?.textContent).toContain(
+        'assistantUsageBudget.scope',
+      );
+      expect(card()?.getAttribute('aria-labelledby')).toBe(
+        host().querySelector('[data-testid="budget-card"] generic-title')?.getAttribute('id'),
+      );
     });
 
     it('drops the change and closes the bar when cancelled', () => {
