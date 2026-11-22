@@ -311,6 +311,16 @@ describe('ImportModalComponent', () => {
     host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
   }
 
+  it('refuses a selected file that is not a .json or a .csv without reading it', async () => {
+    setup();
+
+    await component.readFile(new File(['nombre,clase\n'], 'pruebas.txt'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
   it('refuses a dropped file that is not a .json or a .csv without reading it', () => {
     setup();
 

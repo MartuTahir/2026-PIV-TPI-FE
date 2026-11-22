@@ -227,6 +227,10 @@ export class ImportModalComponent {
     const seq = ++this.readSeq;
     this.result.set(null);
     this.fileError.set(null);
+    if (!/\.(json|csv)$/i.test(file.name)) {
+      this.fileError.set(this.message('badExtension'));
+      return;
+    }
     if (file.size > MAX_IMPORT_SIZE_BYTES) {
       this.fileError.set(this.message('tooLarge'));
       return;
@@ -279,8 +283,6 @@ export class ImportModalComponent {
     }
     if (files.length > 1) {
       this.refuseDrop('multipleFiles');
-    } else if (!/\.(json|csv)$/i.test(files[0].name)) {
-      this.refuseDrop('badExtension');
     } else {
       void this.readFile(files[0]);
     }
