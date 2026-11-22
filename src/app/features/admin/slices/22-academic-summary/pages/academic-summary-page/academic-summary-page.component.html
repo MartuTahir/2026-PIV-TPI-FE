@@ -69,6 +69,12 @@
       </div>
     </div>
 
+    @if (searchUnavailable()) {
+      <generic-callout tone="warning" [live]="false">
+        <p>{{ 'admin.academicSummary.filters.searchUnavailable' | t }}</p>
+      </generic-callout>
+    }
+
     @if (periodError(); as pErr) {
       <div class="period-error">
         <generic-callout tone="warning">
@@ -77,7 +83,7 @@
       </div>
     }
 
-    @if (service.isLoading() && service.courses().length === 0) {
+    @if ((service.isLoading() || waitingForCatalog()) && service.courses().length === 0) {
       <div class="loading-state" aria-busy="true">
         <generic-skeleton variant="card" />
         <generic-skeleton variant="card" />
@@ -86,6 +92,9 @@
     } @else if (service.error() && service.courses().length === 0) {
       <generic-callout tone="danger" [title]="'admin.academicSummary.loadError.title' | t">
         <p>{{ 'admin.academicSummary.loadError.body' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="refresh()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
       </generic-callout>
     } @else if (paginatedCourses().length === 0) {
       <generic-empty-state

@@ -57,6 +57,9 @@ export class AcademicSummaryService {
   readonly isLoading = signal(false);
   readonly error = signal<string | null>(null);
 
+  /** The period and the query of the rows on screen, so a failure can tell whether they still fit. */
+  private shownQuery: string | null = null;
+
   readonly freshness = computed(() => this.report()?.freshness ?? null);
   readonly unavailableMetrics = computed(() => this.report()?.unavailableMetrics ?? []);
   /** Courses that match the query, on every page. */
@@ -110,6 +113,7 @@ export class AcademicSummaryService {
     this.report.set(null);
     this.courses.set([]);
     this.error.set(null);
+    this.shownQuery = null;
   }
 
   /**
@@ -121,6 +125,7 @@ export class AcademicSummaryService {
    */
   load(from: string, to: string, query: AcademicSummaryQuery): Observable<boolean> {
     this.isLoading.set(true);
+    const asked = JSON.stringify({ from, to, query });
 
     return forkJoin({
       overview: this.fetchOverview(),
@@ -149,7 +154,13 @@ export class AcademicSummaryService {
           });
           this.courses.set(mapped);
           this.error.set(null);
-        } else if (!this.report()) {
+          this.shownQuery = asked;
+        } else if (this.shownQuery !== asked) {
+          // The rows on screen answer another page, order or search: showing them would pass them
+          // off as the ones asked for. Only a refresh of the same query keeps them.
+          this.report.set(null);
+          this.courses.set([]);
+          this.shownQuery = null;
           this.error.set('LOAD_FAILED');
         }
       }),

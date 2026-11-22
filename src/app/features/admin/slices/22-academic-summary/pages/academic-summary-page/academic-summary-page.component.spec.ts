@@ -236,6 +236,65 @@ describe('AcademicSummaryPageComponent', () => {
     expect(lastQuery().size).toBe(10);
   });
 
+  describe('while the catalog of names is not there', () => {
+    const catalogState = (): ReturnType<typeof signal<string>> =>
+      (
+        TestBed.inject(AdminCourseCatalogService) as unknown as {
+          state: ReturnType<typeof signal<string>>;
+        }
+      ).state;
+
+    it('waits for it to search, instead of asking every course and asking again', () => {
+      catalogState().set('loading');
+      serviceMock.load.mockClear();
+
+      component.searchQuery.set('programacion');
+      fixture.detectChanges();
+
+      expect(serviceMock.load).not.toHaveBeenCalled();
+
+      catalogState().set('ready');
+      fixture.detectChanges();
+
+      expect(serviceMock.load).toHaveBeenCalledTimes(1);
+      expect(lastQuery().include).toEqual([{ dimension: 'COURSE', values: ['c-102'] }]);
+    });
+
+    it('says the search cannot be done when the catalog failed', () => {
+      catalogState().set('error');
+      component.searchQuery.set('programacion');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('La búsqueda necesita la lista de cursos');
+    });
+  });
+
+  it('moves back to the last page with courses when the one asked came back empty', () => {
+    component.pageSize.set(10);
+    component.page.set(7);
+    fixture.detectChanges();
+
+    // The Backoffice answers no row for page 7 of 25 courses.
+    serviceMock.courses.set([]);
+    serviceMock.totalElements.set(25);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(2);
+  });
+
+  it('offers a retry when the courses could not be read', () => {
+    serviceMock.courses.set([]);
+    serviceMock.error.set('LOAD_FAILED');
+    fixture.detectChanges();
+    serviceMock.load.mockClear();
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+
+    expect(serviceMock.load).toHaveBeenCalledTimes(1);
+  });
+
   it('cancels previous in-flight request when dates change quickly', () => {
     let firstUnsubscribed = false;
     const first$ = new Observable<boolean>((): (() => void) => {

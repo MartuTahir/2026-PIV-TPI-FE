@@ -15,6 +15,7 @@ import {
 import { Subscription } from 'rxjs';
 
 import {
+  GenericButton,
   GenericCallout,
   GenericEmptyState,
   GenericInput,
@@ -83,6 +84,7 @@ const sameIds = (left: readonly string[] | null, right: readonly string[] | null
   selector: 'app-academic-summary-page',
   standalone: true,
   imports: [
+    GenericButton,
     GenericSubtitle,
     GenericTitle,
     GenericCallout,
@@ -201,6 +203,24 @@ export class AcademicSummaryPageComponent implements OnInit {
       );
   });
 
+  /**
+   * Whether the search or the order by name waits for the catalog, where the names live: asking
+   * now would ask again once it arrives, and a search would come back with every course.
+   */
+  readonly waitingForCatalog = computed(() => {
+    const state = this.catalog.state();
+    const needsNames = foldText(this.searchQuery()) !== '' || this.sortKey() === 'courseName';
+    return needsNames && (state === 'idle' || state === 'loading') && !this.selectedCourseId();
+  });
+
+  /** Whether a search is typed but the catalog failed: it cannot be resolved, and the page says so. */
+  readonly searchUnavailable = computed(
+    () =>
+      foldText(this.searchQuery()) !== '' &&
+      this.catalog.state() === 'error' &&
+      !this.selectedCourseId(),
+  );
+
   /** Whether no course of the catalog matches the search: nothing is asked. */
   readonly noMatchingCourse = computed(() => this.includedCourseIds()?.length === 0);
 
@@ -234,10 +254,23 @@ export class AcademicSummaryPageComponent implements OnInit {
       this.loadSubscription?.unsubscribe();
       this.stopPollingFn?.();
     });
-    // A new page, order, search or course asks the Backoffice again.
+    // A new page, order, search or course asks the Backoffice again; so does the catalog arriving.
     effect(() => {
       this.serverQuery();
+      this.waitingForCatalog();
       untracked(() => this.refresh());
+    });
+    // A page past the last one (the courses changed meanwhile) comes back empty with courses left:
+    // it moves to the last page that has them, so the pager never disappears.
+    effect(() => {
+      const total = this.service.totalElements();
+      if (this.service.isLoading() || this.service.courses().length > 0 || total === 0) {
+        return;
+      }
+      const last = Math.max(0, Math.ceil(total / this.pageSize()) - 1);
+      if (untracked(() => this.page()) > last) {
+        untracked(() => this.page.set(last));
+      }
     });
   }
 
@@ -274,7 +307,7 @@ export class AcademicSummaryPageComponent implements OnInit {
   }
 
   protected refresh(): void {
-    if (this.periodError()) return;
+    if (this.periodError() || this.waitingForCatalog()) return;
     this.loadSubscription?.unsubscribe();
     if (this.noMatchingCourse()) {
       this.service.clearCourses();

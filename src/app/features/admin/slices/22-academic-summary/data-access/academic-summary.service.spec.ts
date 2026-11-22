@@ -186,6 +186,28 @@ describe('AcademicSummaryService', () => {
     expect(service.isLoading()).toBe(false);
   });
 
+  it('drops the rows on screen and says so when another page fails after a success', () => {
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe();
+    expect(service.courses().length).toBe(1);
+
+    httpGenericServiceMock.post.mockReturnValue(throwError(() => new Error('page 2 failed')));
+    service.load('2026-10-01', '2026-10-31', { ...PAGE, page: 1 }).subscribe();
+
+    expect(service.courses()).toEqual([]);
+    expect(service.report()).toBeNull();
+    expect(service.error()).toBe('LOAD_FAILED');
+  });
+
+  it('keeps the rows when only a refresh of the same page fails', () => {
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe();
+
+    httpGenericServiceMock.post.mockReturnValue(throwError(() => new Error('poll failed')));
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe();
+
+    expect(service.courses().length).toBe(1);
+    expect(service.error()).toBeNull();
+  });
+
   it('handles errors gracefully without breaking', () => {
     httpGenericServiceMock.get.mockReturnValue(
       throwError(() => new Error('Overview network fail')),

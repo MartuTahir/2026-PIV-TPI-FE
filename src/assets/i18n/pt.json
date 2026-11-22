@@ -19849,7 +19849,8 @@
       "filters": {
         "from": "De",
         "to": "Até",
-        "searchPlaceholder": "Pesquisar por curso ou indicador…",
+        "searchPlaceholder": "Pesquisar por curso…",
+        "searchUnavailable": "A pesquisa precisa da lista de cursos, que não pôde ser carregada: todos os cursos são mostrados. Recarregue a página para tentar novamente.",
         "searchLabel": "Pesquisar no resumo",
         "clearSearch": "Limpar pesquisa",
         "viewMode": "Modo de visualização",
