@@ -18255,7 +18255,8 @@
           "label": "Function sections",
           "settings": "Settings",
           "history": "History",
-          "notebook": "Notebook"
+          "notebook": "Notebook",
+          "graderModels": "Grading models"
         },
         "course": "Course",
         "effectiveMode": "API credential",

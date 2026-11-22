@@ -1732,6 +1732,20 @@ describe('LlmFunctionPageComponent', () => {
     }
   });
 
+  it('gives only the practical grader a grading models tab between settings and history', async () => {
+    const { root, page } = await settings('/admin/llm/models/practical_grader?tab=grader-models');
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'grader-models', 'history']);
+    expect(page.activeTab()).toBe('grader-models');
+    expect(root.querySelector('app-practical-grader-models-section')).not.toBeNull();
+  });
+
+  it('falls back to settings when the grading models tab is asked on another function', async () => {
+    const other = await settings('/admin/llm/models/tutor?tab=grader-models');
+    expect(other.page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
+    expect(other.page.activeTab()).toBe('settings');
+    expect(other.root.querySelector('app-practical-grader-models-section')).toBeNull();
+  });
+
   it('forwards modelSummary for chain functions and inlineModelEditor for others, the evaluator included', async () => {
     const { harness, stub } = await settings('/admin/llm/models/tutor');
     expect(stub.modelSummary()).toBe(true);

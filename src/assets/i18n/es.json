@@ -18255,7 +18255,8 @@
           "label": "Secciones de la función",
           "settings": "Configuración",
           "history": "Historial",
-          "notebook": "Cuaderno"
+          "notebook": "Cuaderno",
+          "graderModels": "Modelos para corregir"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",

@@ -99,7 +99,6 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -187,7 +186,6 @@ interface OpenFunctionChat {
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
-    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -310,8 +308,6 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
-  /** The models admitted for practical grading are chosen on the general global page only. */
-  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 

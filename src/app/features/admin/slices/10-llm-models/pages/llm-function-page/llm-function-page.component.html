@@ -142,6 +142,12 @@
       }
     </div>
   </section>
+  <!-- The models teachers may grade practicals with, using their own key: a tab of its own. -->
+  @if (hasPracticalGraderModels() && activeTab() === 'grader-models') {
+    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.graderModels' | t">
+      <app-practical-grader-models-section />
+    </section>
+  }
   <!-- Hidden, not destroyed: the notebook edits survive a visit to the other tabs. -->
   @if (hasNotebookTab()) {
     <section

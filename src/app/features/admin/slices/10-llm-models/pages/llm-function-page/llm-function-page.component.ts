@@ -94,6 +94,7 @@ import { needsDependentsAcknowledge } from '../../ui/function-policy-impact/func
 import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 import { NotebookSettingsPanelComponent } from '../notebook-settings-panel/notebook-settings-panel.component';
+import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 
 /** What the policy drawer edits: the general credential, or the own rule of some courses. */
 export type PolicyEditTarget =
@@ -128,6 +129,7 @@ export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
     LlmFunctionPolicyComponent,
     LlmFunctionsPanelComponent,
     NotebookSettingsPanelComponent,
+    PracticalGraderModelsSectionComponent,
     TPipe,
   ],
   providers: [UserLookupService],
@@ -312,6 +314,15 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         queryParams: { tab: 'notebook' },
       });
     }
+    if (key === 'PRACTICAL_GRADER') {
+      items.push({
+        id: 'grader-models',
+        label: this.i18n.t('admin.llm.functionPage.tabs.graderModels'),
+        href: `${base}?tab=grader-models`,
+        link: base,
+        queryParams: { tab: 'grader-models' },
+      });
+    }
     items.push({
       id: 'history',
       label: this.i18n.t('admin.llm.functionPage.tabs.history'),
@@ -323,6 +334,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   });
   /** The course agent answers in the student notebook: only it has the notebook tab. */
   readonly hasNotebookTab = computed(() => this.functionKey() === 'AGENT');
+  /** The models teachers may grade practicals with, using their own key: only the practical grader. */
+  readonly hasPracticalGraderModels = computed(() => this.functionKey() === 'PRACTICAL_GRADER');
   /** Courses of the catalog, to name the ones with their own notebook values. */
   readonly notebookCourses = computed(() =>
     this.catalog.entries().map(course => ({ id: course.id, label: this.courseLabel(course) })),
@@ -668,7 +681,9 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       // `notebook` exists only on the course agent; a link to it on another function would
       // leave the page blank, so it lands on Configuración like the other unknown tabs.
       const notebook = tab === 'notebook' && this.hasNotebookTab();
-      this.activeTab.set(tab === 'history' || notebook ? tab : 'settings');
+      // `grader-models` exists only on the practical grader, for the same reason.
+      const graderModels = tab === 'grader-models' && this.hasPracticalGraderModels();
+      this.activeTab.set(tab === 'history' || notebook || graderModels ? tab : 'settings');
       if (tab === 'courses') this.pendingScroll.set(true);
       if (this.hasCourseSection()) this.catalog.ensureLoaded();
     });
