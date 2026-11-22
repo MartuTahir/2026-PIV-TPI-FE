@@ -49,6 +49,7 @@ const PUBLISHED_TYPES: Readonly<Record<string, readonly string[]>> = {
     'ARCHITECTURE_AND_MICROSERVICES_MODELING',
     'BUG_HUNTING',
     'CODE_COMPLETION',
+    'VIRTUAL_PEER_CODE_REVIEW',
   ],
   SQL: ['SQL_QUERY'],
 };
@@ -728,6 +729,32 @@ describe('ChallengeCreatePageComponent', () => {
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
+  });
+
+  it('prepares a VPCR practical like any other modality and opens its workbench', () => {
+    fillRequired('Programming');
+    component.practicalType.set(PracticalChallengeType.VirtualPeerCodeReview);
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload).toBeDefined();
+    expect(component.errorMessage()).toBe('');
+    // The hand-off registers the challenge in Practical: without it the setup page would ask
+    // for the destination again and the workbench would never see a challenge to author.
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.VirtualPeerCodeReview,
+      DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      JAVA_COMPOSITION,
+    );
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
+      queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
+    });
   });
 
   it('reuses the creation key while the same payload is retried, and changes it with the payload', () => {

@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Params, Router, RouterLink, RouterOutlet } from '@angular/router';
 
-import { filter, fromEvent, skip } from 'rxjs';
+import { filter, fromEvent } from 'rxjs';
 
 import {
   GenericAppShell,
@@ -67,6 +67,19 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
 /** Help lives at the bottom of the rail, outside the role's navigation. */
 const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 'help' };
+
+/**
+ * Path of an app URL, without its query and its fragment: the part that names the screen.
+ *
+ * Two navigations that keep it are the same screen (a search or a filter written to the URL), not
+ * a new one to start at.
+ *
+ * @param url URL of the navigation, query and fragment included.
+ * @returns the path, as the router matched it.
+ */
+function pathOf(url: string): string {
+  return url.split('?')[0].split('#')[0];
+}
 
 /**
  * Shell for every authenticated route, built on the kit's `generic-app-shell`: a rail with the
@@ -396,11 +409,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       }
 
       /* Avoid duplicate back links when the active page already renders its own: app-page and
-         the standalone links draw a back-link element, generic-page-header draws an anchor. */
+         the standalone links draw a back-link element, generic-page-header draws an anchor, and
+         the attempt review screens (practical and theoretical) draw an arrow of their own. */
       .content:has(
           router-outlet ~ * app-back-link,
           router-outlet ~ * generic-back-link,
-          router-outlet ~ * generic-page-header a.back
+          router-outlet ~ * generic-page-header a.back,
+          router-outlet ~ * a[data-testid='review-back']
         )
         .shell-back-link {
         display: none;
@@ -559,7 +574,7 @@ export class MainLayoutComponent {
     const marketTab = '(?:store|catalog|showcase|chests|auctions|goals|inventory|movements|course)';
     return (
       new RegExp(
-        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|review-queue|ai-consumption(?:/[^/]+)?)/?$`,
+        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|submissions|ai-consumption(?:/[^/]+)?)/?$`,
       ).test(cleanPath) ||
       new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
       /^\/accounting(?:\/[^/]+)?\/?$/.test(cleanPath) ||
@@ -855,13 +870,28 @@ export class MainLayoutComponent {
         .subscribe(() => this.isScrolled.set(scroller.scrollTop > 8));
     });
     // After each in-app navigation, start keyboard and screen reader users at the new content.
+    // The navigation that only changes the query (a search or a filter written to the URL) or the
+    // fragment stays on the same screen: moving the focus to the content would take it out of the
+    // field the user is typing in, so it is left where it is.
+    let lastPath: string | null = null;
     this.router.events
       .pipe(
         filter(event => event instanceof NavigationEnd),
-        skip(1),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
+      .subscribe((event: NavigationEnd) => {
+        const path = pathOf(event.urlAfterRedirects);
+        // The first navigation is the one that brought the user here: it starts them nowhere.
+        if (lastPath === null) {
+          lastPath = path;
+          return;
+        }
+        if (path === lastPath) {
+          return;
+        }
+        lastPath = path;
+        this.main().nativeElement.focus({ preventScroll: true });
+      });
   }
 
   /** Moves focus to the page content so the next Tab starts there, not in the rail. */

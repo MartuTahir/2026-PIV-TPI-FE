@@ -9,18 +9,19 @@ import {
 } from '@angular/core';
 
 import {
-  GenericCallout,
   GenericEmptyState,
   GenericSkeleton,
   GenericStat,
   GenericTable,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
 import { DashboardAccessibleChartComponent } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
@@ -30,10 +31,6 @@ import {
   FINAL_SCORE_BUCKETS,
   GradesSummaryGradebook,
 } from '../../data-access/cohort-grades-summary.models';
-import {
-  GRADES_SUMMARY_LOCAL_STUDENT_LIMIT,
-  exceedsLocalSummaryLimit,
-} from '../../data-access/cohort-grades-summary.view';
 import { CohortGradesHeatmapComponent } from '../cohort-grades-heatmap/cohort-grades-heatmap.component';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
@@ -55,7 +52,6 @@ const KEYS = 'dashboards.course.summary.grades';
     CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
-    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericStat,
@@ -83,17 +79,10 @@ export class CohortGradesSummaryComponent {
   readonly gradesLink = input<readonly string[] | null>(null);
   readonly retry = output<void>();
 
-  protected readonly limit = GRADES_SUMMARY_LOCAL_STUDENT_LIMIT;
-
   /** Whether the section is open: it starts closed and opens on its own. */
   protected readonly open = signal(false);
 
   protected readonly hasData = computed<boolean>(() => this.summary()?.status === 'AVAILABLE');
-
-  protected readonly largeCohort = computed<boolean>(() => {
-    const data = this.summary();
-    return !!data && data.source === 'local' && exceedsLocalSummaryLimit(data.students.total);
-  });
 
   protected readonly distribution = computed(() =>
     FINAL_SCORE_BUCKETS.map(bucket => ({
@@ -140,6 +129,27 @@ export class CohortGradesSummaryComponent {
       { key: 'attempts', header: this.i18n.t(`${KEYS}.challenges.attempts`), align: 'right' },
       { key: 'pending', header: this.i18n.t(`${KEYS}.challenges.pending`), align: 'right' },
     ];
+  });
+
+  /**
+   * Rows per page of the challenges table: the list standard, so a course with many challenges
+   * keeps the section the same height and the professor pages through the rest.
+   */
+  protected readonly challengesPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly challengesPageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  protected readonly challengesPagination = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t(`${KEYS}.challenges.noun`),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
   });
 
   /** One row per challenge in roadmap order, never sorted by a metric. */

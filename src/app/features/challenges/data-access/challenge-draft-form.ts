@@ -18,6 +18,7 @@ import {
   toChallengeComposition,
 } from '../practical-challenges/data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { VPCR_ENABLED } from '../practical-challenges/data-access/vpcr.flag';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
@@ -93,6 +94,8 @@ export function createChallengeDraftForm() {
   const languageCatalog = inject(LanguageCatalogService);
   /** The technologies picked and the backend's answer; the language and frontend follow it. */
   const selection = inject(TechnologySelectionStore);
+  /** VPCR stays off the modality select while its screens are visually validated. */
+  const vpcrEnabled = inject(VPCR_ENABLED);
 
   const title = signal('');
   const description = signal('');
@@ -176,7 +179,9 @@ export function createChallengeDraftForm() {
     i18n.lang();
     const taken: readonly string[] = creatableTypes();
     const hasPick = selection.selection().length > 0;
-    return FORM_PRACTICAL_TYPES.map(value => {
+    return FORM_PRACTICAL_TYPES.filter(
+      value => vpcrEnabled || value !== PracticalChallengeType.VirtualPeerCodeReview,
+    ).map(value => {
       const label = i18n.t('contentPage.type.' + value);
       return {
         value,

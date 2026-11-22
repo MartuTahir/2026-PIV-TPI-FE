@@ -19,9 +19,16 @@ const OTHER_GROUP = 'gggggggg-0000-0000-0000-000000000003';
 const urlOf = (group: string): string =>
   `${environment.apiUrl}/roadmap/courses/${COURSE}/groups/${group}/progress`;
 
-function envelope(group: string, students: object[]): object {
+function envelope(group: string, students: object[], withAggregates = false): object {
   return {
-    data: { group: { id: group, name: '2W1' }, total_students: students.length, students },
+    data: {
+      group: { id: group, name: '2W1' },
+      total_students: students.length,
+      ...(withAggregates
+        ? { average_progress: 62, average_xp: 1150, students_without_progress: 4 }
+        : {}),
+      students,
+    },
     success: true,
     timestamp: '2026-10-10T00:00:00Z',
   };
@@ -209,18 +216,32 @@ describe('HttpGroupProgressAdapter', () => {
       );
       TestBed.tick();
 
-      const req1 = http.expectOne(urlOf(GROUP));
-      const req2 = http.expectOne(urlOf(OTHER_GROUP));
+      const req1 = http.expectOne(
+        request => request.url === urlOf(GROUP) && request.params.get('size') === '1',
+      );
+      const req2 = http.expectOne(
+        request => request.url === urlOf(OTHER_GROUP) && request.params.get('size') === '1',
+      );
       expect(req1.request.method).toBe('GET');
       expect(req2.request.method).toBe('GET');
+      for (const request of [req1, req2]) {
+        expect(request.request.params.get('page')).toBe('0');
+        expect(request.request.params.get('size')).toBe('1');
+      }
 
       req1.flush(
-        envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
+        envelope(
+          GROUP,
+          [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }],
+          true,
+        ),
       );
       req2.flush(
-        envelope(OTHER_GROUP, [
-          { student_id: 's-2', xp_total: 300, completed_nodes: 2, total_nodes: 4 },
-        ]),
+        envelope(
+          OTHER_GROUP,
+          [{ student_id: 's-2', xp_total: 300, completed_nodes: 2, total_nodes: 4 }],
+          true,
+        ),
       );
       await settle();
 
@@ -228,14 +249,53 @@ describe('HttpGroupProgressAdapter', () => {
         {
           group: { id: GROUP, name: '2W1' },
           totalStudents: 1,
+          averageProgress: 62,
+          averageXp: 1150,
+          studentsWithoutProgress: 4,
           students: [{ studentId: 's-1', xpTotal: 900, completedNodes: 5, totalNodes: 6 }],
         },
         {
           group: { id: OTHER_GROUP, name: '2W1' },
           totalStudents: 1,
+          averageProgress: 62,
+          averageXp: 1150,
+          studentsWithoutProgress: 4,
           students: [{ studentId: 's-2', xpTotal: 300, completedNodes: 2, totalNodes: 4 }],
         },
       ]);
+    });
+
+    it('falls back to the full roster when an older backend has no group-wide aggregates', async () => {
+      groupIds.set([GROUP]);
+      const cohortResource = TestBed.runInInjectionContext(() =>
+        adapter.cohortGroupsProgress(
+          () => COURSE,
+          () => groupIds(),
+        ),
+      );
+      TestBed.tick();
+
+      http
+        .expectOne(request => request.url === urlOf(GROUP) && request.params.get('size') === '1')
+        .flush(
+          envelope(GROUP, [
+            { student_id: 's-1', xp_total: 100, completed_nodes: 1, total_nodes: 5 },
+          ]),
+        );
+
+      http.expectOne(urlOf(GROUP)).flush(
+        envelope(GROUP, [
+          { student_id: 's-1', xp_total: 100, completed_nodes: 1, total_nodes: 5 },
+          { student_id: 's-2', xp_total: 200, completed_nodes: 2, total_nodes: 5 },
+          { student_id: 's-3', xp_total: 300, completed_nodes: 3, total_nodes: 5 },
+        ]),
+      );
+      await settle();
+
+      expect(cohortResource.value()?.[0]).toMatchObject({
+        totalStudents: 3,
+        students: [{ studentId: 's-1' }, { studentId: 's-2' }, { studentId: 's-3' }],
+      });
     });
 
     it('isolates failures per commission so a failing group does not break the others', async () => {
@@ -248,24 +308,35 @@ describe('HttpGroupProgressAdapter', () => {
       );
       TestBed.tick();
 
-      const req1 = http.expectOne(urlOf(GROUP));
-      const req2 = http.expectOne(urlOf(OTHER_GROUP));
-
-      req1.flush(
-        envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
+      const req1 = http.expectOne(
+        request => request.url === urlOf(GROUP) && request.params.get('size') === '1',
       );
-      req2.flush({ title: 'Internal Server Error' }, { status: 500, statusText: 'Server Error' });
+      const req2 = http.expectOne(
+        request => request.url === urlOf(OTHER_GROUP) && request.params.get('size') === '1',
+      );
+
+      req1.flush({ title: 'Internal Server Error' }, { status: 500, statusText: 'Server Error' });
+      req2.flush(
+        envelope(
+          OTHER_GROUP,
+          [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }],
+          true,
+        ),
+      );
       await settle();
 
       expect(cohortResource.value()).toEqual([
         {
-          group: { id: GROUP, name: '2W1' },
-          totalStudents: 1,
-          students: [{ studentId: 's-1', xpTotal: 900, completedNodes: 5, totalNodes: 6 }],
+          group: { id: GROUP, name: '' },
+          error: true,
         },
         {
-          group: { id: OTHER_GROUP, name: '' },
-          error: true,
+          group: { id: OTHER_GROUP, name: '2W1' },
+          totalStudents: 1,
+          averageProgress: 62,
+          averageXp: 1150,
+          studentsWithoutProgress: 4,
+          students: [{ studentId: 's-1', xpTotal: 900, completedNodes: 5, totalNodes: 6 }],
         },
       ]);
     });

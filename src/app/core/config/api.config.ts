@@ -274,6 +274,8 @@ export const API = {
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   accountingCourseEconomySummary: (courseId: string) =>
     `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
+  // Robot skins the student bought (tpi-market): `{ owned: ['ROBOT_SKIN_RED'] }`.
+  marketMyRobotSkins: `${API_BASE}/api/market/students/me/robot-skins`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,

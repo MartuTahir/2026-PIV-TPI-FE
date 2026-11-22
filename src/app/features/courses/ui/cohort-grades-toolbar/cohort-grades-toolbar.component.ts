@@ -129,12 +129,6 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
               {{ 'courses.grades.toolbar.recalculate' | t }}
             </a>
           }
-          @if (submissionsLink(); as link) {
-            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
-              <generic-icon name="scroll" [size]="14" label="" />
-              {{ 'courses.grades.toolbar.submissions' | t }}
-            </a>
-          }
           <generic-button
             variant="ghost"
             size="sm"
@@ -173,8 +167,6 @@ export class CohortGradesToolbarComponent {
   readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to recalculate the grades of the challenge the toolbar filters; null hides it. */
   readonly recalculationLink = input<string | null>(null);
-  /** Link to the submissions page of the course; null hides it. */
-  readonly submissionsLink = input<string | null>(null);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
   /** True while walking roster pages and generating the CSV. */

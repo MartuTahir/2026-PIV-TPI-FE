@@ -11,6 +11,10 @@ export class InFlightReads {
   readonly byKey = new Map<string, Observable<HttpEvent<unknown>>>();
 }
 
+function isWrite(request: HttpRequest<unknown>): boolean {
+  return !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
+}
+
 function isShareable(request: HttpRequest<unknown>): boolean {
   return request.method === 'GET' && request.responseType === 'json' && !request.reportProgress;
 }
@@ -30,21 +34,36 @@ function keyOf(request: HttpRequest<unknown>): string {
  * start their own read; this sends one and hands the answer to all of them.
  *
  * Only reads that are on their way are shared: once the answer arrives, the next read goes to the
- * backend again, so nothing is cached and a read after a change is never stale. It sits closest to
- * the network, after the interceptors that add headers, convert the keys of the answer and report
- * errors, so each caller still gets its own copy of the answer and its own error handling.
- * A caller that leaves does not cancel the read the others wait for.
+ * backend again, so nothing is cached. A read that left before a change could still be on its way
+ * when the screen reads again after the change, and sharing it would hand back the old data. So
+ * every write (any method but GET, HEAD and OPTIONS) stops sharing the reads on their way, when it
+ * leaves and again when it ends: a read asked after it always goes to the backend. Their callers
+ * still get their answer. Which reads a write touches is not known here (a top-up changes the
+ * course pool, the students and the summary), so it drops them all; the cost is at most one more
+ * request for a read that overlapped a write.
+ *
+ * It sits closest to the network, after the interceptors that add headers, convert the keys of
+ * the answer and report errors, so each caller still gets its own copy of the answer and its own
+ * error handling. A caller that leaves does not cancel the read the others wait for.
  */
 export const inFlightGetDedupeInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!isShareable(request)) return next(request);
   const inFlight = inject(InFlightReads).byKey;
+  if (isWrite(request)) {
+    inFlight.clear();
+    return next(request).pipe(finalize(() => inFlight.clear()));
+  }
+  if (!isShareable(request)) return next(request);
   const key = keyOf(request);
   let shared = inFlight.get(key);
   if (!shared) {
-    shared = next(request).pipe(
-      finalize(() => inFlight.delete(key)),
+    const read: Observable<HttpEvent<unknown>> = next(request).pipe(
+      // A write may have dropped this read and a newer one may hold the key: leave that one.
+      finalize(() => {
+        if (inFlight.get(key) === read) inFlight.delete(key);
+      }),
       share(),
     );
+    shared = read;
     inFlight.set(key, shared);
   }
   return shared;

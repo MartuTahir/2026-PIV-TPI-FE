@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Resources",
-      "label": "Apply settings",
-      "applyTo": "Apply settings to:",
+      "applyTo": "Apply settings to",
       "all": "All",
       "selected": "Selected",
-      "applySelected": "Apply these settings to the selected ones"
+      "source": "The settings of «{{ name }}», the resource you are editing, are copied.",
+      "applySelected": "Apply to the selected ones ({{ count }})",
+      "applyAll": "Apply to all ({{ count }})",
+      "applied": "Settings applied to {{ count }} of {{ total }} resources."
     },
     "errors": {
       "conflict": "Someone saved changes before you did. Check the resource and save again.",
@@ -73,6 +75,7 @@
       "kindMissing": "Choose what kind of resource it is.",
       "titleMissing": "Write a title: students see it.",
       "titleLength": "The title must be between {{ min }} and {{ max }} characters long.",
+      "titleDuplicate": "There is already a resource with this name in the unit. Choose another one.",
       "descriptionLength": "The description can't be longer than {{ max }} characters.",
       "urlLength": "The address can't be longer than {{ max }} characters.",
       "fieldRefused": "The roadmap does not accept this value. Check it and try again.",
@@ -253,6 +256,7 @@
         "content": "content"
       },
       "invalid": "Check the content",
+      "duplicate": "Repeated name",
       "stillUploading": "Some files are still uploading. You can add them when they finish.",
       "readyCount": "{{ ready }} of {{ total }} resources ready",
       "readyOne": "{{ ready }} of 1 resource ready"
@@ -923,6 +927,21 @@
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
       "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
+      "COPILOT_VALIDATION": "I could not understand that request. Check the text (up to 2000 characters) and try again.",
+      "COPILOT_AI_DISABLED": "AI is turned off for this course, so the assistant cannot help. You can keep working with the manual method.",
+      "COPILOT_SESSION_NOT_FOUND": "We could not find this conversation. Start a new one.",
+      "COPILOT_TURN_NOT_FOUND": "We could not find that answer. Refresh the page.",
+      "COPILOT_PROPOSAL_NOT_PENDING": "This proposal is no longer pending. Refresh the conversation.",
+      "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
+      "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
+      "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
+      "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
+      "COPILOT_TURN_LIMIT_REACHED": "This conversation has reached its message limit. You can hand over what you have or use the manual method.",
+      "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
+      "COPILOT_PROVIDER_UNAVAILABLE": "I could not answer right now. Your work is saved.",
+      "COPILOT_INVALID_RESPONSE": "I did not understand the answer. Could you say it another way?",
+      "CHALLENGE_RUBRIC_NOT_INHERITABLE": "This challenge cannot inherit the course rubric because the course has no active calibration. Choose its own rubric or calibrate the course first.",
+      "RUBRIC_BUNDLE_INVALID": "The calibration did not pass validation. Review what you built and try again.",
       "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
       "BYOK_TUTOR_NOT_ALLOWED": "The Socratic tutor does not use student keys.",
       "capacity_pool_not_found": "We could not find that Market quota in this course. Refresh the page to see the current quotas.",
@@ -1623,7 +1642,6 @@
     },
     "findings": {
       "title": "Findings",
-      "singleCasePassed": "The recorded test case passed",
       "passedScope": "This result covers the tests recorded by the grader; it is neither a teacher review nor an additional grade.",
       "noText": "Observation without a description.",
       "line": "line {{ line }}"
@@ -1637,11 +1655,18 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} tests that passed with the original code fail now: check that the fix does not break what already worked.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Behavior preserved: {{ passed }} of {{ total }} hidden regression tests pass.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Behavior not preserved: only {{ passed }} of {{ total }} hidden regression tests pass.",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "Maintainability met the policy (minimum complexity improvement {{ minImprovement }} %).",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "Maintainability did not meet the policy (minimum complexity improvement {{ minImprovement }} %)."
+    },
+    "findingCodesSingular": {
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "The recorded test case passed.",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "One more case did not pass either.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the test that failed with the original code passes now.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: the test that failed with the original code still fails.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "One test that passed with the original code fails now: check that the fix does not break what already worked."
     },
     "refactoring": {
       "title": "Refactoring correction",
@@ -1722,7 +1747,9 @@
       "loading": "Loading the AI-use evaluation…",
       "unavailable": "No AI-use evaluation has been published for this attempt. This does not mean a score of zero.",
       "failed": "Could not retrieve the AI-use evaluation",
-      "failedBody": "The technical review is still available. Try retrieving this evaluation again."
+      "failedBody": "The technical review is still available. Try retrieving this evaluation again.",
+      "underReview": "Your AI-use grade is under review by your teacher.",
+      "underReviewStaff": "The AI grade is held: the student does not see it until you confirm or correct it."
     },
     "rubric": {
       "title": "Technical evaluation rubric",
@@ -2466,7 +2493,120 @@
       "done": "Request sent: the AI is grading now and the grade updates by itself.",
       "error": "The AI retry could not be requested. Try again in a moment."
     },
-    "aiNotes": "AI notes for the teacher"
+    "aiNotes": "AI notes for the teacher",
+    "aiGradeReview": {
+      "title": "The AI doubted this grade",
+      "badge": "Under review",
+      "lead": "See how the AI evaluated and confirm its grade or correct it. Until you answer, the student does not see the grade.",
+      "readFailed": "We could not read how the AI evaluated this grade. It may be held for your review.",
+      "readRetry": "Retry",
+      "dueAt": "If nobody reviews it, it is released with the AI's grade on {{ date }}.",
+      "aiScore": "AI grade",
+      "disagreeing": "Dimensions in disagreement",
+      "repetitions": "Evaluator repetitions",
+      "repetition": "Repetition {{ number }}",
+      "team": {
+        "title": "What the evaluator team said",
+        "a": "Main evaluator",
+        "b": "Second evaluator",
+        "arbiter": "Arbiter",
+        "level": "Level: {{ level }}",
+        "noQuote": "No quote from the student",
+        "differ": "They differ",
+        "rule": "Settled by applying a rule of the rubric.",
+        "reason": "Reason: {{ reason }}",
+        "decisions": {
+          "A": "Sided with the main evaluator",
+          "B": "Sided with the second evaluator",
+          "DOUBT": "Declared doubt"
+        },
+        "levels": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "confirmAction": "Confirm the AI's grade",
+      "correctAction": "Correct the grade",
+      "sending": "Sending…",
+      "confirmReason": "Confirmed by the teacher without changes.",
+      "correct": {
+        "title": "Correct the grade",
+        "aiGave": "The AI gave {{ score }}",
+        "delta": "Difference: {{ delta }}",
+        "confirmLarge": "This is a change of {{ points }} points: I confirm I want it",
+        "total": "Final grade",
+        "reasonLabel": "Reason for the correction",
+        "reasonHint": "Required. It is recorded with your correction.",
+        "back": "Back",
+        "send": "Send correction"
+      },
+      "done": {
+        "UPHELD": "You confirmed the AI's grade. It is released to the student.",
+        "CORRECTED": "You corrected the grade. It is released to the student with your correction.",
+        "released": "This grade was already released: the deadline passed or someone answered it first. No change was recorded."
+      },
+      "rule": {
+        "title": "Rule for the AI",
+        "loading": "Preparing the proposed rule…",
+        "lead": "From what you resolved, the AI proposes this rule to grade the next cases better. It does not apply until you approve it.",
+        "editLabel": "Rule text",
+        "editHint": "One short sentence, no code. Up to {{ max }} characters; {{ left }} left.",
+        "edit": "Edit",
+        "approve": "Approve rule",
+        "reject": "Reject",
+        "back": "Back",
+        "retry": "Try again",
+        "conflictTitle": "It contradicts a rule in force",
+        "conflictBody": "This proposal clashes with something you approved before. Choose which one rules:",
+        "keepCurrent": "Keep the current one",
+        "approveReplace": "Let the new one rule",
+        "done": {
+          "approved": "You approved the rule.",
+          "rejected": "You discarded the proposal. No rule was saved.",
+          "recalibrate": "Recalibrate the course so the AI takes it into account."
+        },
+        "errors": {
+          "criterion": {
+            "required": "Write the rule.",
+            "tooLong": "The rule is too long: {{ max }} characters at most.",
+            "code": "Write the rule in your own words, without code."
+          },
+          "load": {
+            "validation": "We could not build a rule from this case.",
+            "forbidden": "You do not have permission to propose rules in this course.",
+            "notFound": "This case was not found.",
+            "conflict": "This case already has a proposed rule, or there is no room for more rules.",
+            "unavailable": "The rule could not be prepared. Try again."
+          },
+          "decide": {
+            "validation": "Check the rule text: it is not valid.",
+            "forbidden": "You do not have permission to decide on this rule.",
+            "notFound": "The rule was not found.",
+            "conflict": "The rule changed while you were looking at it, or it contradicts another one in force. Open it again.",
+            "unavailable": "Your decision could not be saved. Try again."
+          }
+        }
+      },
+      "errors": {
+        "validation": "Check the grades and the reason: one is not valid.",
+        "forbidden": "You are not allowed to answer this grade.",
+        "notFound": "The evaluation of this attempt was not found.",
+        "released": "This grade was already released: the deadline passed or someone answered it first.",
+        "underReview": "The grade is still under review. Reopen the case to respond.",
+        "unavailable": "Your answer could not be sent. Try again: it will not be recorded twice.",
+        "reason": {
+          "required": "Write the reason for the correction.",
+          "tooLong": "The reason is too long."
+        },
+        "score": {
+          "required": "Write the grade.",
+          "integer": "The grade must be a whole number.",
+          "range": "The grade goes from 0 to 100."
+        }
+      },
+      "uncalibrated": "This grade was given without a course calibration behind it. Review it more carefully."
+    }
   },
   "challengeForm": {
     "titleCheck": {
@@ -4833,57 +4973,12 @@
     }
   },
   "teacherCatalog": {
-    "title": "Challenge catalog",
-    "subtitle": "Manage your challenges, review their rules and check their status.",
-    "preview": "Preview",
-    "view": {
-      "label": "Catalog view",
-      "cards": "Grid",
-      "list": "Table"
-    },
     "noDueDate": "No deadline",
     "unavailableDate": "Date unavailable",
-    "coins": "Coins",
-    "multiplier": "{{ value }}×",
-    "engineDefault": "Default",
-    "defaultRewards": "Default rewards",
-    "retriesValue": "{{ count }} attempts that do not consume lives",
-    "coinsValue": "{{ count }} coins",
-    "xpValue": "up to {{ value }} XP",
-    "createdAt": "Created",
-    "closeDetails": "Close details",
-    "detailsTab": "Details",
-    "sidePanelSection": "Side panel section",
-    "sidePanelAria": "Challenge details",
-    "shared": "In the shared catalog",
-    "share": "Share with other professors",
-    "unshare": "Stop sharing",
-    "unshareNamed": "Stop sharing {{ title }}",
-    "sharing": {
-      "shared": "\"{{ title }}\" is now in the shared catalog.",
-      "withdrawn": "\"{{ title }}\" was withdrawn from the shared catalog.",
-      "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
-      "refusals": {
-        "practical": "Could not share \"{{ title }}\": only theoretical challenges can be shared.",
-        "archived": "Could not share \"{{ title }}\" because it is archived.",
-        "incomplete": "Could not share \"{{ title }}\" because it has no material yet. Load the content and try again.",
-        "no_content": "Could not share \"{{ title }}\" because Theory has no content for this challenge. Add the questions and try again.",
-        "unconfirmed": "Could not share \"{{ title }}\" because Theory has not confirmed the content yet. Try again in a few minutes."
-      },
-      "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
-      "error": "The shared catalog failed while processing \"{{ title }}\". Please try again.",
-      "confirmWithdraw": {
-        "title": "Stop sharing \"{{ title }}\"?",
-        "message": "It leaves the shared catalog and other professors will no longer find it there. You can share it again whenever you want.",
-        "confirm": "Stop sharing"
-      }
-    },
-    "removeNamed": "Archive {{ title }}",
     "columns": {
       "title": "Title",
       "difficulty": "Difficulty",
       "dueDate": "Due date",
-      "rules": "Evaluation",
       "rewards": "Rewards",
       "type": "Type",
       "material": "Material",
@@ -4905,21 +5000,9 @@
       "MEDIUM": "Medium",
       "ADVANCED": "Hard"
     },
-    "withMaterial": "With material",
-    "withoutMaterial": "Without material",
-    "description": "Challenge description",
-    "noDescription": "No description",
-    "difficulty": "Difficulty",
-    "character": "Requirement",
-    "mandatory": "Required",
-    "optional": "Optional",
-    "approval": "Passing threshold",
-    "retries": "Attempts that do not consume lives",
-    "materialReference": "Linked material",
-    "publish": "Publish",
-    "publishNamed": "Publish {{ title }}",
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "gradingPlanModeConflict": "This practical challenge has a grading plan, which only applies when the tests set the final grade. Change the grading to automatic, or remove the grading plan, and publish again.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
       "validating": "Validating the challenge against the original code before publishing it. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
@@ -4930,84 +5013,25 @@
       "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
-      "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
       "unavailable": "We could not publish the challenge. Try again in a few moments."
     },
-    "edit": "Edit",
-    "history": "History",
-    "viewAttempts": "View attempts",
-    "tracking": {
-      "title": "Attempt tracking",
-      "summary": "Choose a course to see your students' attempts.",
-      "cohort": "Course",
-      "chooseCohort": "Choose a course",
-      "preview": "Attempts will be shown for: {{ cohort }}",
-      "open": "View attempts",
-      "loading": "Loading your courses…",
-      "failed": "Your courses could not be loaded",
-      "failedHint": "Try again before opening tracking.",
-      "retry": "Retry",
-      "empty": "You have no courses available",
-      "emptyHint": "You must be a professor or manager of a course to see its attempts."
-    },
-    "remove": "Archive",
-    "loadContent": "Add content",
-    "editQuestions": "Edit quiz",
     "quizEdit": {
-      "title": "Quiz",
       "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
-    "create": "Create challenge",
-    "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",
     "theoretical": "Theoretical",
-    "loading": "Loading challenges…",
     "errorTitle": "We could not load the challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
     "retry": "Try again",
-    "emptyTitle": "You have no challenges yet",
-    "emptyDescription": "Create your first challenge to get started.",
-    "noResults": "No matching challenges",
-    "noResultsDescription": "Try different filters or check the other pages.",
-    "all": "All",
-    "published": "Published",
-    "drafts": "Drafts",
-    "archived": "Archived",
-    "search": "Search by challenge title",
-    "searchPlaceholder": "Enter challenge title",
-    "clear": "Clear search",
     "type": "Type",
-    "allTypes": "All types",
-    "material": "Material",
-    "filters": "Filters",
-    "allMaterials": "All materials",
-    "advanced": "More filters",
-    "allDifficulties": "All difficulties",
-    "mandatoryOnly": "Required only",
     "noun": "challenges",
-    "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
     "pagination": "Pagination for",
     "previous": "Previous page",
     "next": "Next page",
     "page": "Page",
-    "reset": "Clear filters",
-    "showing": "Showing",
-    "of": "of",
-    "minutesValue": "{{ count }} min",
-    "saveError": "We could not save the challenge changes. Check the details you entered and try again.",
-    "restoreWarning": "We could not update the challenge location in the catalog. Refresh the page to find it.",
-    "errors": {
-      "sessionExpired": "Your session has expired. Sign in again to access the challenge catalog.",
-      "forbidden": "You do not have permission to access this challenge catalog.",
-      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
-      "unavailable": "We could not load the challenge catalog right now. Try again later.",
-      "network": "We could not load the challenge catalog. Check your internet connection and try again.",
-      "generic": "We could not load the challenge catalog. Try again in a few moments."
-    },
-    "xpFlatValue": "{{ value }} XP",
-    "actionsOf": "Actions for {{ title }}"
+    "saveError": "We could not save the challenge changes. Check the details you entered and try again."
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -5039,7 +5063,7 @@
     "appealsTooltip": "Student appeals pending review for this questionnaire",
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
-    "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
+    "summaryNote": "The summary and table show one student per row based on their latest attempt; expand a row to see their full history. The score is the raw value reported by the grader, with no fixed scale.",
     "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -5071,7 +5095,8 @@
       "score": "Score",
       "action": "Action",
       "signals": "Signals to review",
-      "similarity": "Similarity"
+      "similarity": "Similarity",
+      "attempts": "Attempts"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -5103,76 +5128,35 @@
       "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
       "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
       "failed": "The signals of this challenge could not be read. The submissions can still be opened."
-    }
-  },
-  "challengeLibrary": {
-    "title": "Challenge library",
-    "catalog": "Challenge catalog",
-    "breadcrumb": "Library",
-    "navigation": "Breadcrumb",
-    "description": "Explore challenges published by teachers and inspect their available information.",
-    "search": "Search by title",
-    "searchPlaceholder": "Enter a title",
-    "clearSearch": "Clear search",
-    "metadataNote": "Author names, topics and clone counts are not available yet.",
-    "loading": "Loading library…",
-    "pageResults": "{{ count }} challenges visible on this page.",
-    "errorTitle": "The library could not be loaded",
-    "loadError": "We could not retrieve published challenges. Try again.",
-    "forbidden": "You do not have permission to access this library.",
-    "retry": "Try again",
-    "tableLabel": "Published challenges",
-    "unavailable": "Unavailable",
-    "clone": "Clone",
-    "cloneUnavailable": "Clone — cloning coming soon",
-    "preview": "Preview",
-    "previewFor": "Preview of {{ title }}",
-    "empty": "No published challenges on this page",
-    "emptyDetail": "Check again later or return to the first page.",
-    "noMatches": "No matches",
-    "noMatchesDetail": "Try another title or clear the search.",
-    "firstPage": "Return to the first page",
-    "noun": "challenges",
-    "showing": "Showing",
-    "of": "of",
-    "pagination": "Pagination for",
-    "previousPage": "Previous page",
-    "nextPage": "Next page",
-    "page": "Page",
-    "view": {
-      "label": "View",
-      "cards": "Cards",
-      "list": "List"
     },
-    "close": "Close preview",
-    "type": "Type",
-    "difficulty": "Difficulty",
-    "version": "Version",
-    "statement": "Description",
-    "previewScope": "Preview of the listing data. Does not include the full material or challenge questions.",
-    "columns": {
-      "challenge": "Challenge",
-      "author": "Author",
-      "topics": "Topics",
-      "clones": "Clone count",
-      "actions": "Actions"
+    "attemptsCountOne": "1 attempt",
+    "attemptsCount": "{{ count }} attempts",
+    "annulAttemptFor": "Cancel attempt {{ number }} of {{ name }}",
+    "filters": {
+      "bar": "Submission tracking filters",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by name or student number…",
+      "clearSearch": "Clear search",
+      "refine": "Your search matches more than 100 students. Enter a more specific term."
     },
-    "types": {
-      "THEORETICAL": "Theoretical",
-      "PRACTICAL": "Practical"
+    "sort": {
+      "label": "Sort by",
+      "name": "Name (A–Z)",
+      "recent": "Most recent start",
+      "status": "Status",
+      "scoreDesc": "Highest score",
+      "scoreAsc": "Lowest score"
     },
-    "difficulties": {
-      "BASIC": "Easy",
-      "MEDIUM": "Medium",
-      "ADVANCED": "Hard"
+    "pagination": {
+      "noun": "students"
     },
-    "errors": {
-      "sessionExpired": "Your session has expired. Sign in again to access the challenge library.",
-      "forbidden": "You do not have permission to access this challenge library.",
-      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
-      "unavailable": "We could not load the challenge library right now. Try again later.",
-      "network": "We could not connect to the challenge library. Check your internet connection and try again.",
-      "generic": "We could not load the challenge library. Try again in a few moments."
+    "history": {
+      "title": "Attempt history",
+      "column": "History",
+      "expand": "View attempt history",
+      "collapse": "Hide attempt history",
+      "empty": "No attempts recorded for this student.",
+      "error": "We could not load this student’s attempt history."
     }
   },
   "challengeHistory": {
@@ -8188,6 +8172,8 @@
         "category": "Category (optional)",
         "noCategory": "No category",
         "noCategoriesHint": "You don't have categories yet. You can create one here without leaving the form.",
+        "subcategory": "Subcategory (optional)",
+        "noSubcategory": "No subcategory",
         "origin": {
           "write": "Write",
           "bank": "Bank",
@@ -8618,16 +8604,11 @@
     },
     "draw": {
       "label": "Draw questions for each student",
-      "help": "Each student gets a different selection of the questions loaded, in random order. The points are split automatically between the ones they get.",
+      "help": "Each student gets a different selection of the questions loaded, in random order. The points are split automatically between the ones they get. If there are open questions, each student gets at least one, and all attempts stay pending until you grade them.",
       "helpLabel": "More information",
       "helpSplit": "The points of the quiz are split evenly between the questions each student gets.",
       "helpAll": "If they get all of them, nobody has different questions: only the order changes.",
       "unsupportedHelp": "This quiz has fixed questions next to drawn ones, or several draw groups. It was created outside the composer and the draw cannot be turned on or changed here.",
-      "openNotice": "There are open questions that cannot be part of the draw.",
-      "openHelp": "The professor grades open questions. If one were in the draw, a student who did not get it would wait for a grading that does not exist. For now only the self-graded ones are allowed.",
-      "openNotAllowed": "Open questions ({{ positions }}) cannot be part of the draw. Remove them from the quiz.",
-      "removeOpen": "Remove open questions",
-      "excluded": "Remove it to draw",
       "each": "Each student gets",
       "of": "of {{ total }} questions",
       "fewer": "One question fewer per student",
@@ -8679,8 +8660,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {}
+      "blockedTitle": "It cannot be saved yet"
     },
     "aiPending": {
       "title": "{{ count }} AI questions are still to review",
@@ -8814,7 +8794,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "priceOne": "{{ amount }} coin",
       "priceMany": "{{ amount }} coins",
@@ -8870,6 +8851,7 @@
       "aiCreditsSoldOut": "Sold out",
       "aiCreditsPackagesLeft": "{{ n }} packages left",
       "aiCreditsPackageLeftOne": "1 package left",
+      "stockQuotaUnknown": "Package count unknown",
       "finishPublish": "Finish publishing",
       "finishingPublish": "Finishing…",
       "finishPublishAria": "Finish publishing {{ name }}",
@@ -8919,6 +8901,9 @@
         "EXPIRED": "Expired"
       },
       "availableUntil": "Available until {{ date }}",
+      "daysLeftMany": "{{ count }} days",
+      "daysLeftOne": "1 day",
+      "daysLeftToday": "ends today",
       "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
@@ -8944,7 +8929,9 @@
       "minus": "minus",
       "youHaveLeft": "Remaining",
       "showMore": "Show more",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "alreadyOwned": "You already own it",
+      "robotSkinEquipNote": "Equip it from the IDE robot"
     },
     "offerForm": {
       "changeType": "Change type",
@@ -9003,6 +8990,7 @@
       "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
+      "descriptionCount": " ({used} of {max} characters)",
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",
@@ -9091,6 +9079,7 @@
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
         "priceSpecialCharacters": "Special characters are not allowed",
         "priceOverLimit": "999,999 max",
+        "valueOverLimit": "{{ max }} max",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",
@@ -9221,7 +9210,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
         "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
         "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
-        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged.",
+        "ALREADY_OWNED": "You already own this skin. Equip it from the IDE robot."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -9254,7 +9244,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Coins",
         "LIFE": "Lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
@@ -9313,7 +9304,8 @@
         "BOOST_XP": "XP boosters",
         "BOOST_COINS": "Coin boosters",
         "LIFE": "Extra lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "status": {
         "ALL": "All",
@@ -9410,7 +9402,8 @@
         "confirm": "Pause offer",
         "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
         "title": "Pause \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Fixed skin: price and status are set by the platform"
     },
     "misc": {
       "list": {
@@ -10099,6 +10092,28 @@
           "externalBenefitPlaceholder": "E.g. Extra office hours or special activity",
           "externalDesc": "External benefit details",
           "externalDescPlaceholder": "Detail conditions or how it will be granted",
+          "externalIcon": {
+            "note": "Optional. Students see it on the goal. Without a choice, a trophy shows.",
+            "hint": "Optional. Pick the icon students see for this benefit; by default it is a trophy.",
+            "changeAria": "Change icon (current: {{ shape }})",
+            "shapes": {
+              "shield": "Shield",
+              "heart": "Heart",
+              "xp": "Experience",
+              "xpBoost": "XP boost",
+              "coinsBoost": "Coins boost",
+              "coin": "Coin",
+              "aiToken": "AI token",
+              "chest": "Chest",
+              "chestCheap": "Cheap chest",
+              "chestIron": "Iron chest",
+              "chestEmerald": "Emerald chest",
+              "chestCoins": "Coin chest",
+              "chestHearts": "Life chest",
+              "fire": "Flame",
+              "trophy": "Trophy"
+            }
+          },
           "targetAmount": "Total coin target",
           "targetAmountPlaceholder": "E.g. 500",
           "contributionMode": "Contribution mode",
@@ -10533,7 +10548,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Coins",
           "LIFE": "Lives",
-          "AI_CREDITS": "AI credits"
+          "AI_CREDITS": "AI credits",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Newest",
@@ -10573,7 +10589,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "auctions": {
         "title": "Auctions",
@@ -11685,7 +11702,8 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation."
+      "openError": "Could not open the support conversation.",
+      "searchHint": "Type at least 2 characters to search."
     },
     "panel": {
       "partial": {
@@ -12369,7 +12387,6 @@
     },
     "attempt": {
       "resultTabs": {
-        "reward": "Reward",
         "review": "Review"
       },
       "monitoring": {
@@ -12506,7 +12523,6 @@
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
-        "viewAnswers": "See my answers",
         "viewSummary": "See summary",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -13370,137 +13386,6 @@
     "conflict": "This challenge was already prepared in another course. Its destination was not changed. Check the existing challenge.",
     "change": "Change destination",
     "retry": "Retry"
-  },
-  "challengeMarketplace": {
-    "title": "Shared catalog",
-    "catalog": "Challenge catalog",
-    "breadcrumb": "Shared catalog",
-    "navigation": "Shared catalog navigation",
-    "description": "Theoretical challenges shared by other professors. The newest appear first.",
-    "filters": "Shared catalog filters",
-    "search": "Search by title",
-    "searchPlaceholder": "E.g. recursion",
-    "clearSearch": "Clear search",
-    "difficulty": "Difficulty",
-    "allDifficulties": "All difficulties",
-    "authorNote": "The author is shown by identifier until the professor's name is available.",
-    "loading": "Loading shared challenges…",
-    "results": "{{ count }} shared challenges",
-    "errorTitle": "We couldn't load the shared catalog",
-    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
-    "forbidden": "Only professors can see the shared catalog.",
-    "retry": "Retry",
-    "listLabel": "Shared challenges",
-    "unavailable": "Unavailable",
-    "theoretical": "Theoretical",
-    "practical": "Practical",
-    "author": "Author",
-    "sharedAt": "Published",
-    "version": "Version",
-    "empty": "No shared challenges yet",
-    "emptyDetail": "When a professor shares a theoretical challenge, it shows up here.",
-    "noMatches": "No challenge matches the filters",
-    "noMatchesDetail": "Try another title or difficulty.",
-    "clearFilters": "Clear filters",
-    "firstPage": "Back to the first page",
-    "noun": "challenges",
-    "showing": "Showing",
-    "of": "of",
-    "pagination": "Shared catalog pagination",
-    "previousPage": "Previous page",
-    "nextPage": "Next page",
-    "page": "Page",
-    "view": {
-      "label": "View",
-      "cards": "Cards",
-      "list": "List"
-    },
-    "copy": {
-      "button": "Copy",
-      "ariaLabel": "Copy challenge",
-      "requesting": "Requesting the copy…",
-      "requestingDetail": "We are reserving your independent copy.",
-      "pending": "Copy in progress…",
-      "pendingDetail": "The content is being duplicated. This page will tell you when it finishes.",
-      "completed": "Copy created",
-      "completedDetail": "You now have an independent copy as a draft.",
-      "openDraft": "Open the draft",
-      "failed": "Could not copy",
-      "forbidden": "You do not have permission to copy this challenge.",
-      "notFound": "This challenge is no longer available to copy.",
-      "conflict": "We could not complete the challenge copy. Refresh the page and try again.",
-      "unavailable": "We could not complete the challenge copy. Try again in a few moments.",
-      "generic": "We could not create your copy of the challenge. Try again in a few moments. If the problem continues, refresh the page and try again."
-    },
-    "columns": {
-      "challenge": "Challenge",
-      "author": "Author",
-      "sharedAt": "Published",
-      "version": "Version",
-      "actions": "Actions"
-    },
-    "difficulties": {
-      "BASIC": "Easy",
-      "MEDIUM": "Medium",
-      "ADVANCED": "Hard"
-    },
-    "preview": {
-      "open": "Preview",
-      "openNamed": "Preview {{ title }}",
-      "title": "Challenge preview",
-      "close": "Close preview",
-      "loading": "Loading preview…",
-      "errorTitle": "We couldn't load the preview",
-      "retry": "Try again",
-      "contentLabel": "Visible challenge content",
-      "totalPoints": "Total points",
-      "staleTitle": "The content changed after publication",
-      "staleRevision": "We are hiding the current questions because they have not been shared. The author must publish the challenge again to refresh the preview and allow copies.",
-      "settingsTitle": "Quiz settings",
-      "settingsSummary": "How the content is presented and graded.",
-      "correctionLabel": "Grading",
-      "gradeScale": "Grade scale",
-      "quizModeLabel": "Quiz mode",
-      "presentationModeLabel": "Presentation",
-      "navigationLabel": "Navigation",
-      "levelKindLabel": "Level type",
-      "questionsTitle": "Questions",
-      "points": "{{ points }} points",
-      "optionsLabel": "Visible answer options",
-      "unknownQuestionType": "Question type unavailable",
-      "noQuestions": "This challenge has no questions to preview",
-      "noQuestionsDetail": "The author can add questions and publish the challenge again.",
-      "correction": {
-        "IMMEDIATE": "Immediate grading",
-        "DEFERRED": "Deferred grading"
-      },
-      "quizMode": {
-        "STANDARD": "Standard",
-        "WIZARD": "Wizard quiz"
-      },
-      "presentationMode": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      },
-      "navigation": {
-        "FREE": "Free",
-        "FORWARD_ONLY": "Forward only"
-      },
-      "levelKind": {
-        "WALKWAY": "Walkway",
-        "TOWER": "Tower"
-      },
-      "errors": {
-        "gone": "This challenge is no longer shared.",
-        "noContent": "Theoretical no longer has this challenge's content. Its author has to share it again.",
-        "unavailable": "We could not show the challenge preview. Try again in a few moments.",
-        "forbidden": "Only professors can view the shared catalog.",
-        "generic": "We could not show the challenge preview. Try again in a few moments."
-      }
-    },
-    "authorLoading": "Loading author…",
-    "authorUnknown": "Unidentified professor",
-    "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
     "teamNames": {
@@ -14993,7 +14878,8 @@
         "assistant": "Code agent",
         "platform": "Platform",
         "unattributed": "No feature reported",
-        "unknown": "Other domain"
+        "unknown": "Other domain",
+        "calibrationCopilot": "Calibration copilot"
       },
       "summary": {
         "title": "Month summary",
@@ -16315,6 +16201,7 @@
         "providers": "Providers",
         "models": "Functions",
         "calibration": "Calibration",
+        "baseGuide": "Evaluator base guide",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
         "aiDomains": "Features",
@@ -17891,7 +17778,56 @@
         "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
         "mineStaff": "Your personal API keys: only you see them and they are used in the courses where you turn them on. Their spending does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
-        "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
+        "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it.",
+        "limits": {
+          "section": "Limits for calibration",
+          "load": "Load limits",
+          "loadFor": "Load limits of {{ model }}",
+          "clear": "Remove manually loaded limits",
+          "clearFor": "Remove manually loaded limits of {{ model }}",
+          "clearing": "Removing…",
+          "state": {
+            "provider": "Provider limits ✓",
+            "manual": "Loaded by hand by an admin",
+            "missing": "No certified limits: it cannot be used for calibration"
+          },
+          "title": "Load model limits",
+          "intro": "The provider does not publish these values and calibration needs them to build requests. Load them by hand from its documentation.",
+          "window": "Context window (tokens)",
+          "windowHint": "How much text the model accepts per request. Look it up in the provider's documentation; for example, deepseek-v4.1-flash: 1,000,000.",
+          "tokenizer": "Tokenizer",
+          "tokenizerHint": "Defines how tokens are counted. If unsure, pick the generic one; the OpenAI ones only for models of that family.",
+          "tokenizerPlaceholder": "Choose a tokenizer",
+          "reason": "Reason",
+          "reasonHint": "Why you load these values and where they come from (for example, a link to the documentation).",
+          "save": "Save limits",
+          "saving": "Saving…",
+          "clearTitle": "Remove the limits of {{ model }}",
+          "clearBody": "The model goes back to having no certified limits and cannot be used for calibration until they are loaded again.",
+          "tokenizers": {
+            "generic": "Generic (recommended for non-OpenAI models such as deepseek or claude)",
+            "o200k": "Modern OpenAI (GPT-OSS, GPT-4o)",
+            "cl100k": "Classic OpenAI (GPT-4, GPT-3.5)"
+          },
+          "errors": {
+            "windowRequired": "Enter the context window.",
+            "windowInteger": "It must be a whole number of tokens.",
+            "windowRange": "It must be between {{ min }} and {{ max }} tokens.",
+            "tokenizerRequired": "Choose a tokenizer.",
+            "reasonRequired": "Tell us the reason.",
+            "reasonShort": "The reason needs at least {{ reasonMin }} characters.",
+            "reasonLong": "The reason allows up to {{ reasonMax }} characters.",
+            "badRequest": "The data is not valid. Check it and try again.",
+            "forbidden": "You do not have permission to load limits.",
+            "notFound": "The model no longer exists. We refreshed the list.",
+            "providerPublishes": "The provider already publishes this value; there is no need to load it.",
+            "failed": "We could not save the change. Try again."
+          },
+          "toast": {
+            "saved": "Limits of {{ model }} loaded",
+            "cleared": "Limits of {{ model }} removed"
+          }
+        }
       },
       "chatModeration": {
         "name": "Chat moderator",
@@ -18093,6 +18029,9 @@
           "chatVerified": "Tested in chat",
           "chatPending": "Not tested in chat",
           "free": "Free place",
+          "candidateScope": "Candidate for the organization",
+          "candidateInUseOne": "Candidate for the organization · In use in {{ n }} calibrated course",
+          "candidateInUseMany": "Candidate for the organization · In use in {{ n }} calibrated courses",
           "discard": "Discard",
           "discardLabel": "Discard the candidate {{ name }}",
           "discardConfirm": {
@@ -18182,7 +18121,9 @@
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
-          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again."
+          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again.",
+          "sameFamilyTitle": "The second evaluator is from the same model family",
+          "sameFamilyBody": "It was saved, but two models from the same family tend to make the same mistakes. Choosing one from another family gives the team a real second opinion."
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}",
@@ -18224,6 +18165,86 @@
           "save": "Save list",
           "saved": "List saved",
           "saveFailed": "The list could not be saved"
+        },
+        "CALIBRATION_COPILOT": {
+          "name": "Calibration copilot",
+          "description": "Assistant that guides the teacher to build the calibration of the evaluator."
+        },
+        "unknownName": "AI function",
+        "EVALUATOR_B": {
+          "name": "Second evaluator"
+        },
+        "EVALUATOR_ARBITER": {
+          "name": "Arbiter"
+        },
+        "SOCIAL_MODERATION": {
+          "name": "Social moderation"
+        },
+        "SOCIAL_MODERATION_QUEUE": {
+          "name": "Social moderation queue"
+        },
+        "SOCIAL_MODERATION_BATCH": {
+          "name": "Batch social moderation"
+        }
+      },
+      "team": {
+        "title": "Evaluation and calibration team",
+        "lede": "The models that grade students' AI use and help teachers calibrate. They apply to every course of the organization.",
+        "members": {
+          "evaluator": {
+            "name": "Main evaluator",
+            "role": "Grades the AI use of every attempt. It is the model that calibration certifies."
+          },
+          "evaluator_b": {
+            "name": "Second evaluator",
+            "role": "Grades the same attempt separately, without seeing the main one, to cross-check its grade. It should come from a different model family."
+          },
+          "evaluator_arbiter": {
+            "name": "Arbiter",
+            "role": "Steps in only where the two evaluators disagree on level: it picks one citing a rule or declares doubt."
+          },
+          "calibration_copilot": {
+            "name": "Calibration copilot",
+            "role": "Talks with the teacher and suggests changes to their course calibration."
+          }
+        },
+        "credential": "Credential",
+        "model": "Model",
+        "pickCredential": "Choose a credential",
+        "pickModel": "Choose a model",
+        "noModelAssigned": "No model assigned",
+        "noModelsInCredential": "This credential has no registered chat models.",
+        "limits": {
+          "loaded": "Limits loaded",
+          "missing": "No limits loaded",
+          "load": "Load limits",
+          "missingHint": "Without the model limits, what is sent to it cannot be sized."
+        },
+        "sameFamily": {
+          "title": "Same family as the main evaluator",
+          "body": "Two models of the same family tend to make the same mistakes, so the cross-check is worth less. You can save it, but a different family is better."
+        },
+        "principal": {
+          "changeNote": "It is changed by proposing another model on the Evaluator card, and it follows calibration. When it changes, the calibrations that certified it are suspended.",
+          "change": "Change the main evaluator"
+        },
+        "save": "Save",
+        "readOnly": "You can see the team, but only an administrator can change it.",
+        "loadError": "The team could not be loaded",
+        "loadErrorBody": "Try again in a moment.",
+        "retry": "Retry",
+        "saved": "{{ name }} was saved.",
+        "saveFailed": "{{ name }} could not be saved.",
+        "confirm": {
+          "title": "Change {{ name }}",
+          "recalibrate": "Teachers of courses with a valid calibration will receive a notice to recalibrate.",
+          "action": "Change",
+          "copilotNote": "The change applies from the copilot's next conversation."
+        },
+        "empty": {
+          "title": "No credentials yet",
+          "body": "Add a credential with a chat model to build the team.",
+          "action": "Go to Providers"
         }
       },
       "policy": {
@@ -18561,7 +18582,8 @@
           "count": "{{ count }} selected",
           "clear": "Clear selection"
         },
-        "customizeOne": "Customize"
+        "customizeOne": "Customize",
+        "unnamedCourse": "Unnamed course"
       },
       "notebookSettings": {
         "loadError": "We could not load the notebook settings.",
@@ -18657,6 +18679,106 @@
         "errors": {
           "min": "Enter a valid whole number.",
           "max": "It cannot go over {{ max }}."
+        }
+      },
+      "baseGuide": {
+        "title": "Evaluator base guide",
+        "subtitle": "The text every evaluator of the organization starts from. Each change creates a new version, and you can go back to any earlier version.",
+        "loading": "Loading the base guide",
+        "retry": "Try again",
+        "loadErrorTitle": "We could not show the base guide",
+        "leave": {
+          "title": "Leave without saving the base guide?",
+          "message": "The changes you made to the guide text will be lost.",
+          "confirm": "Leave without saving",
+          "cancel": "Keep editing"
+        },
+        "recalibrationNotice": "When you publish a new version, courses that already have a calibration will need to recalibrate to apply it.",
+        "editor": {
+          "title": "Version in use",
+          "savedBy": "Saved by {{ author }} on",
+          "textLabel": "Guide text",
+          "textHint": "This is what the evaluator reads before grading. Write it exactly as you want it applied.",
+          "tooLong": "The text cannot be longer than {{ max }} characters.",
+          "discard": "Discard my changes",
+          "reasonLabel": "Reason for the change",
+          "reasonHint": "It is recorded in the history together with your name.",
+          "save": "Save new version",
+          "saving": "Saving…"
+        },
+        "history": {
+          "title": "Version history",
+          "versionNumber": "Version {{ number }}",
+          "versionNumberCurrent": "Version {{ number }} (in use)",
+          "current": "In use",
+          "savedBy": "Saved by",
+          "platformAuthor": "The platform",
+          "authorLoading": "Loading author…",
+          "authorUnknown": "Unnamed user",
+          "noReason": "No reason recorded",
+          "floorChanged": "Changes the rules no teacher can modify",
+          "compare": "See differences",
+          "compareAria": "See the differences between version {{ number }} and the previous one",
+          "restore": "Go back to this version",
+          "restoreAria": "Go back to version {{ number }}",
+          "errorTitle": "We could not load the history",
+          "errorBody": "Check your connection and try again.",
+          "loading": "Loading the history",
+          "empty": "There are no saved versions yet.",
+          "source": {
+            "platform": "Platform version",
+            "organization": "Edited by the organization",
+            "revert": "Restored from an earlier version",
+            "revertFrom": "Restored from version {{ number }}"
+          }
+        },
+        "diff": {
+          "title": "Differences between versions",
+          "from": "Compare from",
+          "to": "To",
+          "pick": "Choose a version",
+          "same": "Unchanged line:",
+          "added": "Added line:",
+          "removed": "Removed line:",
+          "noPrevious": "This is the first version: there is no earlier one to compare it with.",
+          "loading": "Working out the differences",
+          "errorTitle": "We could not show the differences",
+          "identical": "Both versions have exactly the same text.",
+          "summary": "{{ added }} lines added and {{ removed }} lines removed.",
+          "floorChanged": "This comparison changes the rules no teacher can modify.",
+          "listLabel": "Lines that changed between the two versions"
+        },
+        "conflict": {
+          "title": "Someone else saved before you",
+          "reload": "Reload and keep my draft"
+        },
+        "revert": {
+          "title": "Go back to version {{ number }}",
+          "body": "A new version will be created with the same text as version {{ number }}. Earlier versions are not deleted.",
+          "draftLost": "Your unsaved draft will be replaced by that text.",
+          "cancel": "Cancel",
+          "confirm": "Go back to this version",
+          "sending": "Restoring…"
+        },
+        "floor": {
+          "title": "Confirm the change of rules",
+          "warningTitle": "You are changing rules no teacher can override",
+          "warning": "This change modifies the rules no teacher can override: they apply to every course of the organization and cannot be removed or changed from a course.",
+          "consequence": "If you continue, the new version is published with those rules changed.",
+          "understood": "I understand I am changing those rules for the whole organization",
+          "cancel": "Cancel",
+          "confirm": "Change the rules and save",
+          "sending": "Saving…"
+        },
+        "errors": {
+          "versionConflict": "Someone else saved a new version while you were editing. Reload to see the version in use: your draft is kept.",
+          "floorConfirmation": "This change modifies rules no teacher can override and has to be confirmed.",
+          "invalidText": "The guide text is not valid. Check it: it cannot be empty or longer than the character limit.",
+          "invalidReason": "The reason is not valid. Write a short reason for the change, up to 500 characters.",
+          "invalid": "Check the text and the reason for the change: one of them does not meet what is asked.",
+          "forbidden": "You do not have permission to view or change the evaluator base guide.",
+          "network": "There is no connection to the server. Check your connection and try again.",
+          "server": "Something failed on our side and nothing was saved. Try again in a few minutes."
         }
       }
     },
@@ -20083,7 +20205,16 @@
       "options": "Preview options",
       "visibility": "What students see",
       "fieldsTitle": "Classmates' data",
-      "fieldsDescription": "Choose which information appears in other students' rows. Peers' names and avatars are never shown: each student only sees their own identity. Each view has its own settings, and the preview shows the result.",
+      "conditions": "Promotion and risk criteria",
+      "recalculate": "Saving recalculates positions and statuses for this course.",
+      "promotionGroup": "Promotion (P90)",
+      "riskGroup": "At risk (P10)",
+      "maxLostLives": "Maximum lives lost",
+      "promotionPct": "Minimum percentage of required challenges passed",
+      "riskPct": "At risk when the percentage passed is below",
+      "unconfirmed": "Roadmap returned different settings. Reload the page to see which values were saved.",
+      "invalidThreshold": "Enter a whole number within the allowed range.",
+      "fieldsDescription": "The compact view obscures classmates’ names and avatars. The full view displays them. Choose which other data appears in each view.",
       "fieldVisible": "Visible",
       "fieldHidden": "Blurred",
       "ownDataVisible": "Students can always see their own data.",
@@ -20104,7 +20235,7 @@
       "scenePreview": "Participants in the 3D view",
       "reservedPreview": "Students see their position and up to two nearby classmates. Data follows these settings.",
       "podiumHidden": "3D podium hidden.",
-      "publishedPreview": "The full ranking shows the classmates' data you choose below.",
+      "publishedPreview": "The full ranking shows classmates’ names, avatars, and the other data you enable.",
       "podiumVisible": "3D podium available.",
       "order": "Ranking criterion"
     },
@@ -20174,7 +20305,7 @@
       "nextEmotes": "More emotes",
       "useDance": "Use this dance",
       "useDanceHint": "Everyone will see it on the podium",
-      "needsCharacter": "Build your character at the harbor to equip a dance.",
+      "needsCharacter": "Save your character at the harbor first. Then return to the podium to equip this dance.",
       "sceneView": "View in 3D",
       "back": "Back"
     },
@@ -20219,11 +20350,13 @@
         "data": "Data for this position is hidden"
       },
       "subtitle": {
-        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "student": "Your place in the course and nearby positions, with classmates’ identities obscured.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
       },
       "export": {
         "csv": "Export CSV",
+        "exporting": "Preparing CSV…",
+        "failed": "The CSV could not be prepared. Try again.",
         "position": "Place",
         "lastName": "Last name",
         "firstName": "First name"
@@ -20302,7 +20435,7 @@
         "p90Score": "P90 · grade cutoff",
         "p10": "P10 cutoff · risk zone",
         "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
-        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+        "p10Position": "P10 · first student at risk · position {{ position }} of {{ total }}"
       },
       "requirements": {
         "open": "View details and promotion requirements"
@@ -20449,9 +20582,9 @@
       },
       "checklist": {
         "title": "Conditions for a P90 place",
-        "lostLives": "Lose no lives",
+        "lostLives": "Lives lost (maximum {{ max }})",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Mandatory challenges passed",
+        "mandatory": "Mandatory challenges passed (minimum {{ min }}%)",
         "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
         "mandatoryEmptyBadge": "No challenges",
         "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
@@ -20471,9 +20604,9 @@
       "promo": {
         "title": "Promotion requirements",
         "step1": "The ranking places students who meet the promotion requirements first, then applies the configured criterion and its tiebreakers within each group. Only the top eligible places enter P90.",
-        "step2": "Complete and pass every mandatory challenge in the course.",
-        "step3": "Never lose a life during the course.",
-        "staff": "The ranking places students who passed every mandatory challenge and never lost a life first. Within each group it applies the configured criterion and its tiebreakers; only the top eligible students enter P90."
+        "step2": "Meet the course minimum for the percentage of mandatory challenges passed.",
+        "step3": "Keep the number of lives lost within the course limit.",
+        "staff": "The ranking places students who meet the course thresholds for lives lost and mandatory challenges first. Within each group it applies the ranking criterion and its tiebreakers. Only the top eligible students enter P90."
       }
     },
     "cinematic": {
@@ -21061,7 +21194,10 @@
       },
       "balanceAfter": "Total balance {{ balance }}",
       "unchanged": "No change",
-      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "truncated": "We only show the {{ count }} most recent movements, so the list may be incomplete. Choose a shorter period to see the rest.",
+      "xpTruncated": "Roadmap only gives us your {{ count }} most recent XP movements, so the XP of the period may be incomplete. Choose a shorter period.",
+      "xpPlacementFailed": "Some XP may be missing from this page: we could not place it",
+      "totalsFailed": "We could not load the totals of the period",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
       "loadErrorDescription": "Try again in a few seconds.",
@@ -21084,6 +21220,8 @@
         "coinOther": "coins",
         "lifeOne": "life",
         "lifeOther": "lives",
+        "lifeLostOne": "life lost",
+        "lifeLostOther": "lives lost",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21135,9 +21273,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "We could not load your item movements",
-      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21188,7 +21324,6 @@
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
-    "carousel": {},
     "itemLedger": {
       "title": "Item movements",
       "empty": "You have not bought or used items in this course yet.",
@@ -21253,7 +21388,6 @@
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
@@ -21596,6 +21730,10 @@
       "errorTitle": "We could not load this section",
       "errorHint": "Try again in a few seconds.",
       "retry": "Retry",
+      "forbidden": {
+        "title": "You don't have access to this section",
+        "description": "It is available to the course teaching team."
+      },
       "roadmap": {
         "title": "Roadmap progress",
         "xp": "Total XP",
@@ -23003,7 +23141,7 @@
       "challenges": "Challenges"
     },
     "nav": {
-      "reviewQueue": "Submissions to review",
+      "submissions": "Submissions",
       "aria": "Course navigation",
       "scrollStart": "Show previous tabs",
       "scrollEnd": "Show more tabs",
@@ -23132,7 +23270,7 @@
       },
       "gradesSubmissions": {
         "title": "Submissions",
-        "description": "The course challenges with how many students submitted, passed or are waiting for grading."
+        "description": "The course challenges with how many students submitted and passed."
       },
       "gradesAppeals": {
         "title": "Appeals",
@@ -23594,7 +23732,8 @@
       "dragHint": "Drag a section to change its order in the course.",
       "roadmap": "Roadmap",
       "prerequisitesPendingTitle": "The rule is still pending",
-      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map."
+      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map.",
+      "createdButNotReturned": "The section was created, but the app could not return to the course. Check the course content."
     },
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
@@ -25668,7 +25807,6 @@
         "clearAll": "Clear all",
         "challenge": "Challenge",
         "allChallenges": "All challenges",
-        "submissions": "View submissions",
         "recalculate": "Recalculate grades"
       },
       "table": {
@@ -25854,24 +25992,11 @@
         "tooLong": "The reason cannot be longer than {{ max }} characters."
       },
       "verification": {
-        "intro": "You can check that the active calibration is still within tolerance: the Golden Set runs again with the calibrated model.",
-        "verifyNow": "Verify now",
-        "drawerTitle": "Verify the active calibration",
-        "drawerBody": "The Golden Set runs again with the calibrated model and is compared against PAR-14. The calibration does not change while it runs.",
-        "confirm": "Verify",
         "state": {
-          "QUEUED": "Queued",
           "RUNNING": "Verifying",
           "PASSED": "Still within tolerance",
-          "FAILED_TOLERANCE": "Out of tolerance",
           "FAILED_OPERATIONAL": "Could not verify",
           "CANCELLED": "Cancelled"
-        },
-        "outcome": {
-          "passed": "The active calibration is still valid.",
-          "tolerance": "The model drifted: calibrating again is advised.",
-          "operational": "The provider did not answer. The calibration stays active; try later.",
-          "running": "We will show the result when it finishes."
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "A verification is already running for this course.",
@@ -25896,131 +26021,21 @@
       },
       "wizard": {
         "back": "Back to calibration",
-        "title": "Calibrate with a draft",
-        "intro": "Pick the rubric and the Golden Set, add skills if you want and start the run. The draft keeps your choice as you go.",
-        "readOnlyTitle": "Read only",
-        "readOnly": "Your role in the course does not allow starting calibrations.",
-        "steps": {
-          "resources": "Rubric and Golden Set",
-          "skills": "Skills",
-          "confirm": "Confirm"
-        },
-        "missingTitle": "Published resources are missing",
-        "missing": "You need a published rubric and a published Golden Set with at least 3 cases.",
-        "saving": "Saving…",
-        "next": "Next",
-        "previous": "Back",
-        "skillsIntro": "Optional: add Markdown files with instructions for the evaluator. They are kept in the draft.",
-        "skillLimits": "Up to {{ count }} skills and {{ size }} KB in all.",
-        "attached": "Added skills",
-        "noSkills": "You added no skills.",
-        "addSkill": "Add skill (.md)",
-        "version": "version {{ version }}",
-        "cases": "{{ count }} cases",
-        "skillsLabel": "Skills",
-        "requestLimits": "The course can start up to {{ requests }} runs every {{ minutes }} minutes.",
-        "noCancel": "A running calibration cannot be cancelled. If you made a mistake, wait for it to finish and start another one.",
-        "launching": "Starting…",
-        "launch": "Start calibration",
-        "backToCourse": "Back to the course calibration",
         "recalibrate": "Calibrate again with changes",
         "recalibrateHint": "A run is not edited: you start a new one with these versions selected.",
-        "wantedMissing": "The version you came with cannot be used to calibrate (it is not published or its Golden Set has too few cases), so another one is selected. Check the selection before continuing.",
-        "entryHint": "Want to add skills or come back later?",
-        "entry": "Calibrate with a draft",
         "errors": {
-          "resources": "Pick a published rubric and Golden Set.",
-          "notMarkdown": "Skills must be .md files.",
-          "tooManySkills": "You reached the maximum of {{ max }} skills.",
-          "skillTooLarge": "With this file the skills go over {{ max }} KB in all.",
           "CALIBRATION_VERSIONS_NOT_PUBLISHED": "The rubric or the Golden Set is no longer published. Pick others.",
-          "CALIBRATION_MODEL_NOT_SELECTED": "The Evaluator model of the course is not chosen yet.",
-          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
-          "stale": "The draft changed elsewhere. Go back to calibration and start again.",
-          "payloadTooLarge": "The skill goes over the calibration limits.",
-          "loadFailed": "We could not load the published versions. Try again.",
-          "forbidden": "You are not allowed to calibrate this course.",
-          "rejected": "The AI service rejected the request. Check your choice and try again.",
-          "generic": "It could not be completed. Try again in a moment.",
-          "network": "Could not connect to the server. Check your internet connection and try again.",
-          "serverError": "The calibration server could not process the request. Try again in a few moments.",
-          "notFound": "The requested resource was not found. Reload the page and try again."
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric."
         }
       },
-      "goldenSetRuns": {
-        "title": "Runs that used it",
-        "calibrate": "Calibrate with this Golden Set",
-        "loadError": "We could not load the runs of the course.",
-        "none": "None of the latest {{ count }} runs of the course used this version.",
-        "open": "View run",
-        "scope": "The latest {{ count }} runs of the course are checked."
-      },
       "challenge": {
-        "title": "Challenge calibration",
-        "intro": "A challenge uses the course calibration unless you give it its own. For now its own one only changes the Golden Set.",
-        "loading": "Loading the challenge calibration",
-        "loadError": "The calibration could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
-        "retry": "Retry",
         "noCourse": "This challenge is not linked to a course. Open it from the course to see its calibration.",
-        "none": {
-          "title": "This course has no active calibration yet",
-          "body": "To calibrate a challenge, first calibrate and activate the course evaluator.",
-          "goToCourse": "Go to the course calibration"
-        },
-        "governingLabel": "In use:",
-        "source": {
-          "challenge": "The challenge's own",
-          "course": "Inherited from the course"
-        },
-        "olderVersion": "It inherits an earlier version of the course calibration: its graded attempts keep it, or it was not migrated.",
         "errors": {
-          "title": "It could not be completed",
-          "generic": "Something went wrong. Try again in a few minutes.",
-          "rebaseRequired": "The course calibration changed since you created the draft. Update it before calibrating.",
-          "challengeLocked": "This challenge already has graded attempts: it keeps the calibration they started with.",
           "overlayChangeUnsupported": "For now a challenge's own calibration can only replace the Golden Set.",
           "modelNotSelected": "No model has been chosen for the Evaluator yet. Ask your organization's administrator to set it.",
           "runNotPassed": "Only a passed calibration can be put in use.",
           "draftRequired": "First create the challenge's own calibration.",
           "versionsNotPublished": "The chosen Golden Set is not published in the course. Choose a published one."
-        },
-        "rebase": "Update draft",
-        "inherit": "Go back to the course calibration",
-        "inheritConfirm": {
-          "title": "Go back to the course calibration?",
-          "body": "The challenge stops using its own calibration. You can create it again at any time.",
-          "cancel": "Cancel",
-          "confirm": "Go back",
-          "inheriting": "Going back…"
-        },
-        "own": {
-          "title": "Own calibration",
-          "onlyGoldenSet": "Choose a published course Golden Set for this challenge; the rubric and the rest come from the course calibration.",
-          "start": "Use an own calibration",
-          "recalibrate": "Calibrate again with another Golden Set",
-          "runCheckLost": "The state of this run cannot be read: it may no longer exist or you may not have access. We stopped checking it.",
-          "checkAgain": "Check again",
-          "noGoldenSets": "The course has no published Golden Sets yet.",
-          "goToGoldenSets": "Go to the course Golden Sets",
-          "goldenSet": "Challenge Golden Set",
-          "pickGoldenSet": "Choose a Golden Set…",
-          "goldenSetHint": "Only the course's published ones are offered.",
-          "useGoldenSet": "Use this Golden Set",
-          "readyBody": "Ready to calibrate. The server uses the course Evaluator model.",
-          "starting": "Starting…",
-          "run": "Calibrate the challenge",
-          "progress": "Calibration progress",
-          "mae": "Final mean error",
-          "maxError": "Largest individual error",
-          "versus": "{{ value }} (maximum {{ limit }})",
-          "withinTolerance": "Within tolerance: mean error up to 5 and no individual error above 10.",
-          "outOfTolerance": "Out of tolerance: the mean error must be up to 5 and no individual error above 10.",
-          "technicalFailure": "The calibration could not run. You can try again.",
-          "activate": "Put it in use",
-          "runAgain": "Calibrate again",
-          "applyingGoldenSet": "Applying…",
-          "activating": "Putting it in use…"
         },
         "runState": {
           "QUEUED": "Queued",
@@ -26029,129 +26044,12 @@
           "FAILED": "Not passed",
           "CANCELLED": "Cancelled",
           "EXPIRED": "Expired"
-        },
-        "goldenSetOption": "{{ name }} · version {{ version }}",
-        "readOnly": "You can see which calibration is in use, but not change it.",
-        "announce": {
-          "goldenSetSaved": "Golden Set chosen for the challenge.",
-          "started": "Challenge calibration started.",
-          "activated": "The own calibration is now in use for the challenge.",
-          "inherited": "The challenge uses the course calibration again.",
-          "rebased": "Draft updated to the current course calibration.",
-          "passed": "The challenge calibration passed.",
-          "failed": "The challenge calibration did not pass."
-        },
-        "rubric": {
-          "title": "Challenge rubric",
-          "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
-          "link": "View or edit the challenge rubric"
-        },
-        "rebasing": "Updating draft…"
-      },
-      "caseEditor": {
-        "addMessage": "Add message",
-        "content": "Message {{ position }}",
-        "context": "Challenge context",
-        "contextEmpty": "No context",
-        "conversation": "Conversation",
-        "conversationHint": "In the order they happened. At least one message is needed.",
-        "conversationSummary": "Messages: {{ count }}",
-        "down": "Down",
-        "editTitle": "Case {{ order }}",
-        "errors": {
-          "conflict": "This version no longer takes the change: it was published or already has the maximum number of cases. Reload to see its state.",
-          "emptyMessage": "Write the message or remove it.",
-          "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
-          "messages": "Write at least one message of the conversation.",
-          "score": "Enter a whole score from 0 to 100.",
-          "title": "Could not save",
-          "gone": "The case or its Golden Set no longer exists. Go back to the Golden Set to see its cases."
-        },
-        "externalChallengeId": "Challenge identifier",
-        "externalChallengeIdHint": "Optional. The code you know it by.",
-        "intro": "Enter the conversation between the student and the tutor, and the score you would give in each dimension. Personal data is anonymized on save.",
-        "justification": "Why this score (optional)",
-        "loadError": "The case could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
-        "moveDown": "Move message {{ position }} down",
-        "moveUp": "Move message {{ position }} up",
-        "newTitle": "New case",
-        "notFound": "The case does not exist",
-        "notFoundBody": "It may have been removed from the Golden Set. Go back to the Golden Set to see its cases.",
-        "readOnlyBody": "This Golden Set is already published or your role cannot edit it.",
-        "readOnlyTitle": "Read only",
-        "remove": "Remove",
-        "removeMessage": "Remove message {{ position }}",
-        "retry": "Try again",
-        "role": "Who writes message {{ position }}",
-        "roles": {
-          "STUDENT": "Student",
-          "TUTOR": "Tutor"
-        },
-        "save": "Save case",
-        "saving": "Saving…",
-        "score": "Score (0 to 100)",
-        "scores": "Reference scores",
-        "scoresHint": "The score a teacher would give. The evaluator is compared against these scores.",
-        "scoresSummary": "One score from 0 to 100 per dimension",
-        "statement": "Challenge statement",
-        "toast": {
-          "created": "Case added",
-          "saved": "Case saved"
-        },
-        "up": "Up"
+        }
       },
       "goldenSetEditor": {
-        "addCase": "Add case",
-        "back": "Back to calibration",
-        "cancel": "Cancel",
-        "caseCount": "Cases: {{ count }} (published with {{ min }} to {{ max }})",
-        "caseTitle": "Case {{ order }}",
-        "casesLabel": "Golden Set cases",
-        "createNext": "Create next version",
-        "edit": "Edit",
-        "editCase": "Edit case {{ order }}",
-        "emptyBody": "Add at least {{ min }} cases with the score of each dimension to publish.",
-        "emptyTitle": "No cases yet",
         "errors": {
-          "caseCount": "To publish the Golden Set you need from {{ min }} to {{ max }} cases.",
-          "forbidden": "Your course role does not allow this change.",
-          "generic": "The action could not be completed. Try again in a few minutes.",
-          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
-          "incompleteScores": "Every case needs the score of each dimension before publishing.",
-          "notDraft": "This version is no longer a draft: reload to see its state.",
-          "score": "A case is missing the {{ dimension }} score, or it is not between 0 and 100.",
-          "title": "Could not complete"
-        },
-        "incomplete": "Cases missing scores: {{ count }}",
-        "intro": "Real or sample cases with the score a teacher would give them. The evaluator is calibrated by comparing its score with these.",
-        "limit": "You reached the maximum of {{ max }} cases.",
-        "loadError": "The Golden Set could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
-        "noMessages": "No messages",
-        "publish": "Publish",
-        "publishing": "Publishing…",
-        "readOnlyNoPermission": "Your course role can view the Golden Set, not edit it.",
-        "readOnlyPublished": "This version is already published. To change it, create the next version.",
-        "readOnlyTitle": "Read only",
-        "remove": "Remove",
-        "removeBody": "Its conversation and scores are deleted from this draft. This cannot be undone.",
-        "removeCase": "Remove case {{ order }}",
-        "removeConfirm": "Remove case",
-        "removeTitle": "Remove case {{ order }}?",
-        "retry": "Try again",
-        "scoresComplete": "Scores complete",
-        "scoresMissing": "Scores missing",
-        "subject": "the Golden Set",
-        "title": "Course Golden Set",
-        "toast": {
-          "published": "Golden Set published",
-          "removed": "Case {{ order }} removed"
-        },
-        "version": "Version {{ version }}",
-        "view": "View",
-        "viewCase": "View case {{ order }}",
-        "removing": "Removing…"
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state."
+        }
       },
       "publishConfirm": {
         "cancel": "Cancel",
@@ -26163,15 +26061,12 @@
       "rubricEditor": {
         "anchors": "Anchors by level",
         "anchorsPending": "anchors incomplete",
-        "back": "Back to calibration",
         "balance": {
           "complete": "Total: {{ total }}%",
           "extra": "Total: {{ total }}% · {{ extra }}% over",
           "missing": "Total: {{ total }}% · {{ missing }}% missing"
         },
         "behavior": "What this level looks like",
-        "createNext": "Create next version",
-        "creatingNext": "Creating version…",
         "criterion": "What it assesses",
         "dimensions": {
           "AUTONOMY": "Autonomy",
@@ -26194,35 +26089,13 @@
           "weight": "Enter a whole-number weight from 1 to 100."
         },
         "example": "Example (optional)",
-        "intro": "Define what the evaluator looks at in each dimension, how much it weighs and what low, medium and high performance looks like. Weights must add up to exactly 100%.",
         "levels": {
           "high": "High level",
           "low": "Low level",
           "medium": "Medium level"
         },
-        "loadError": "The rubric could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
-        "name": "Rubric name",
         "noWeight": "No weight",
-        "publish": "Publish",
-        "publishing": "Publishing…",
-        "readOnlyNoPermission": "Your course role can view the rubric, not edit it.",
-        "readOnlyPublished": "This version is already published. To change it, create the next version.",
-        "readOnlyTitle": "Read only",
         "referenceScore": "Reference score (0 to 100)",
-        "reload": "Reload the draft",
-        "retry": "Try again",
-        "save": "Save draft",
-        "saving": "Saving…",
-        "staleBody": "The draft was updated on another device; reload before saving.",
-        "staleTitle": "There are newer changes",
-        "subject": "the rubric",
-        "title": "Course rubric",
-        "toast": {
-          "published": "Rubric published",
-          "saved": "Draft saved"
-        },
-        "version": "Version {{ version }}",
         "weight": "Weight (%)",
         "weightHint": "From 1 to 100. It is not adjusted for you: redistribute what is missing."
       },
@@ -26237,7 +26110,6 @@
       "loading": "Loading the course calibration",
       "retry": "Retry",
       "cancel": "Cancel",
-      "open": "Open",
       "nextVersion": "New version",
       "creating": "Creating…",
       "settingsLink": "Evaluator calibration",
@@ -26249,6 +26121,8 @@
         "title": "Active calibration",
         "badge": "Active",
         "since": "Active since {{ date }}.",
+        "skillsOutdatedTitle": "Recalibration needed",
+        "skillsOutdated": "The guidelines or teacher rules changed: recalibrate to apply them.",
         "none": "The course has no active calibration yet. Until then, AI does not grade with the course evaluator."
       },
       "readiness": {
@@ -26262,7 +26136,6 @@
       },
       "start": {
         "title": "Start a calibration",
-        "again": "Start a new calibration",
         "rubric": "Rubric",
         "goldenSet": "Golden Set",
         "versionOption": "{{ name }} · version {{ version }}",
@@ -26270,21 +26143,12 @@
         "model": "The server picks the model: the Evaluator the course chose or, if none, your organization's.",
         "thresholds": "It runs 3 times in a row. It passes if the mean error (MAE) is at most {{ mae }} and no case deviates more than {{ error }} points.",
         "submit": "Start calibration",
-        "submitAgain": "Start new calibration",
         "starting": "Starting…",
-        "busy": "A calibration is running: wait until it finishes.",
         "notReady": "First publish a course rubric and Golden Set.",
         "started": "Calibration started",
         "startedBody": "The 3 runs take a few minutes. This screen updates by itself."
       },
       "groups": {
-        "heading": "Calibrations",
-        "intro": "Each calibration is 3 runs. It can be activated when the 3 pass with similar results.",
-        "title": "Calibration of {{ date }}",
-        "empty": "No calibrations yet",
-        "emptyBody": "When you start one, its 3 runs and results show up here.",
-        "spread": "MAE difference between runs: {{ spread }}",
-        "active": "This is the active one",
         "state": {
           "RUNNING": "Running",
           "STABLE_PASSED": "Passed and stable",
@@ -26292,7 +26156,6 @@
         }
       },
       "run": {
-        "label": "Run {{ n }} of {{ total }}",
         "running": "Running {{ progress }} %",
         "state": {
           "QUEUED": "Queued",
@@ -26309,7 +26172,6 @@
         "outOfTolerance": "The results are outside what is allowed: check which cases and dimensions.",
         "expired": "This calibration no longer applies: the rubric or Golden Set changed, or the time limit passed. Calibrate again.",
         "metricsTitle": "Results per case",
-        "metricsSummary": "Teacher score against the model's, case by case",
         "metricsCaption": "Results per case of the run",
         "metricsEmpty": "There are no results per case.",
         "metricsError": "The results per case could not be loaded.",
@@ -26332,37 +26194,21 @@
           "CALIBRATION_EXECUTION_FAILED": "The run could not be completed.",
           "QUOTA_EXCEEDED": "The evaluator's quota for today ran out.",
           "EVALUATOR_UNAVAILABLE": "The evaluator was not available.",
-          "generic": "The run could not be completed."
+          "generic": "The run could not be completed.",
+          "PROVIDER_TIMEOUT": "The provider took too long to answer. Try again in a few minutes.",
+          "CALIBRATION_TIME_BUDGET_EXCEEDED": "The calibration exceeded the maximum time because the provider answered slowly. Try again in a few minutes."
         }
-      },
-      "activation": {
-        "activate": "Activate this calibration",
-        "title": "Activate the calibration",
-        "intro": "Choose which challenges move to this calibration. Those with graded attempts keep the one they started with.",
-        "migrable": "Challenges that update: {{ selected }} of {{ total }}",
-        "locked": "Challenges that do not change",
-        "lockedReason": "It already has graded attempts; it is not migrated.",
-        "noChallenges": "The course has no challenges yet: the calibration applies to the ones created later.",
-        "challenge": "Challenge {{ position }}",
-        "confirm": "Confirm activation",
-        "confirming": "Activating…",
-        "retryPreview": "Reload the list",
-        "success": "Calibration activated · {{ count }} challenges migrated"
       },
       "errors": {
         "loadTitle": "Could not load",
         "load": "Check the connection and try again.",
         "generic": "The operation could not be completed. Try again.",
+        "providerLimitsUnavailable": "The chosen model has no limits loaded: ask an administrator to load them in AI → Providers.",
+        "providerLimitsLink": "Load the limits",
         "startFailed": "We could not start the calibration. Check the chosen rubric and Golden Set and try again.",
-        "activationFailed": "We could not activate this calibration. Check the state of the run and try again.",
         "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
-        "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
-        "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
-        "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
-        "runNotPassed": "This calibration has not passed, so it cannot be activated.",
-        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration.",
-        "previewFailed": "The list of challenges could not be loaded. Try again."
+        "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension."
       },
       "rubric": {
         "title": "Course rubrics",
@@ -26376,7 +26222,6 @@
           "state": "State",
           "actions": "Actions"
         },
-        "openAria": "Open {{ name }}, version {{ version }}",
         "nextAria": "New version of {{ name }} from version {{ version }}",
         "createTitle": "Create a rubric",
         "createIntro": "It starts from an institutional template; then you adjust it to your course.",
@@ -26409,7 +26254,6 @@
         },
         "casesMissing": "{{ count }} cases · {{ missing }} missing",
         "casesReady": "{{ count }} cases",
-        "openAria": "Open {{ name }}, version {{ version }}",
         "nextAria": "New version of {{ name }} from version {{ version }}",
         "delete": "Delete",
         "deleteAria": "Delete the draft {{ name }}, version {{ version }}",
@@ -26419,16 +26263,6 @@
         "deleted": "The draft “{{ name }}” was deleted.",
         "deleteInUse": "It cannot be deleted: the Golden Set was published, calibrated or is linked to a challenge.",
         "createTitle": "Create a Golden Set",
-        "copyTitle": "Copy the institutional one",
-        "copyIntro": "You start with the cases and scores of the institutional Golden Set, and adjust them to your course.",
-        "base": "Institutional Golden Set",
-        "baseOption": "{{ name }} · version {{ version }} · {{ count }} cases",
-        "copy": "Copy",
-        "noBase": "Your organization has not published a Golden Set yet.",
-        "baseLoadError": {
-          "title": "We could not read the base versions",
-          "body": "Try again in a few seconds."
-        },
         "emptyTitle": "Start an empty one",
         "emptyIntro": "You enter the cases and scores yourself.",
         "name": "Golden Set name",
@@ -26439,8 +26273,6 @@
         "deleting": "Deleting…"
       },
       "history": {
-        "link": "View history",
-        "back": "Back to calibration",
         "title": "Calibration history",
         "intro": "Every run of the course, newest first.",
         "refresh": "Refresh",
@@ -26483,7 +26315,6 @@
         "versionUnavailable": "Version not available"
       },
       "runDetail": {
-        "open": "View detail",
         "back": "Back to the history",
         "title": "Run detail",
         "intro": "The state of the run and its results case by case. A run cannot be cancelled.",
@@ -26549,55 +26380,22 @@
         "add": "Add correction"
       },
       "assignments": {
-        "link": "Assignments and pending",
-        "title": "Assignments and pending evaluations",
-        "intro": "Which calibration run grades each challenge of the course, and which attempts wait for a calibration to be graded. They change when a calibration is activated.",
-        "heading": "Calibration of each challenge",
-        "caption": "Calibration run that grades each challenge",
-        "loadError": "The assignments could not be loaded.",
-        "emptyTitle": "No assignments",
-        "emptyBody": "When you activate a calibration, the challenges are assigned to it.",
-        "lockedAt": "Fixed since {{ date }}",
-        "notLocked": "Not fixed yet",
-        "stats": {
-          "challenges": "Assigned challenges",
-          "locked": "With a fixed calibration"
-        },
         "columns": {
           "challenge": "Challenge",
           "run": "Run",
           "locked": "State"
-        },
-        "challengeNumber": "Challenge {{ n }}",
-        "openRun": "View run",
-        "openRunFor": "View the run: {{ challenge }}"
+        }
       },
       "pending": {
-        "heading": "Pending evaluations",
-        "intro": "Submitted attempts that wait for an active calibration so the AI grades them.",
-        "caption": "Attempts waiting for a calibration",
-        "loadError": "The pending evaluations could not be loaded.",
-        "emptyTitle": "No pending evaluations",
-        "emptyBody": "No attempt is waiting for a calibration.",
-        "stats": {
-          "waiting": "Attempts waiting"
-        },
         "columns": {
           "attempt": "Attempt",
           "state": "State",
           "reason": "Reason",
           "queued": "Waiting since",
           "wait": "Wait"
-        },
-        "wait": {
-          "lessThanMinute": "less than a minute",
-          "minutes": "{{ n }} min",
-          "hours": "{{ n }} h",
-          "days": "{{ n }} days"
         }
       },
       "import": {
-        "open": "Import cases",
         "title": "Import cases into the Golden Set",
         "subtitle": "Up to {{ room }} more cases fit in this draft.",
         "format": "Format",
@@ -26631,8 +26429,7 @@
         "failed": "The batch could not be imported. No case was added: you can try again.",
         "import": "Import",
         "importing": "Importing…",
-        "cancel": "Cancel",
-        "done": "{{ count }} case(s) were imported into the Golden Set."
+        "cancel": "Cancel"
       },
       "context": {
         "skills": {
@@ -26668,30 +26465,12 @@
         }
       },
       "skillCatalog": {
-        "link": "Skill catalog",
-        "title": "Evaluator skill catalog",
-        "intro": "Public skills and your own. Which ones the course uses is chosen when starting the calibration.",
-        "tagLabel": "Filter by tag",
-        "tagPlaceholder": "For example, programming",
-        "clear": "Clear search",
-        "loadError": "The skill catalog could not be loaded.",
-        "empty": "No skills yet",
-        "noMatch": "No skill has that tag",
-        "emptyBody": "Try another tag or clear the filter.",
-        "version": "version {{ version }}",
-        "tags": "Tags",
-        "instruction": "See the instruction",
-        "instructionError": "The instruction of this skill could not be read.",
         "visibility": {
           "PUBLIC": "Public",
           "PRIVATE": "Private"
         }
       },
       "packs": {
-        "version": "version {{ version }}",
-        "edit": "Edit",
-        "view": "View",
-        "reload": "Reload",
         "editor": {
           "dimensions": "Dimensions",
           "totalWeight": "Weights: {{ total }} of 100",
@@ -26701,45 +26480,13 @@
           "addDimension": "Add dimension",
           "removeDimension": "Remove dimension",
           "example": "Example"
-        },
-        "errors": {
-          "required": "Fill in this field.",
-          "duplicateKey": "Another dimension already uses this key.",
-          "weights": "The weights add up to {{ total }}: they must add up to 100 to publish."
         }
       },
       "shadow": {
-        "link": "Shadow runs",
-        "title": "Shadow runs",
-        "intro": "A candidate rubric grades the same cases as the active calibration, without changing anything. The result says how far apart they are and whether to calibrate with it.",
-        "startTitle": "New shadow run",
-        "needsActive": "The course needs an active calibration to compare with.",
-        "noCandidate": "The course has no other rubric to try yet.",
-        "rubricsLoadError": {
-          "title": "We could not read the rubrics",
-          "body": "Try again in a few seconds."
-        },
-        "candidate": "Candidate rubric",
-        "candidateOption": "{{ name }} · version {{ version }} · {{ state }}",
-        "sourceLabel": "Cases",
         "source": {
           "GOLDEN_SET": "Course Golden Set",
           "TUTOR_CONVERSATIONS": "Tutor conversations"
         },
-        "noGoldenSet": "There is no published Golden Set with at least 3 cases: use the tutor conversations.",
-        "sampleSize": "Number of cases",
-        "sampleHint": "Empty uses {{ value }}, the maximum.",
-        "threshold": "Difference threshold",
-        "thresholdHint": "Points of difference to count a case as divergent. Empty uses {{ value }}.",
-        "start": "Start run",
-        "starting": "Starting…",
-        "started": "Shadow run queued",
-        "listTitle": "Course runs",
-        "empty": "No shadow runs yet",
-        "emptyBody": "Start one to compare a new rubric before calibrating.",
-        "meta": "{{ date }} · {{ source }} · {{ size }} cases · threshold {{ threshold }}",
-        "progress": "Run progress",
-        "failed": "The run failed ({{ code }}).",
         "state": {
           "QUEUED": "Queued",
           "RUNNING": "Running",
@@ -26755,85 +26502,13 @@
           "PROCEED_TO_CALIBRATION": "Both rubrics grade alike. The next step is a calibration with the candidate.",
           "REVIEW": "Some cases differ a lot: look at them before calibrating.",
           "INSUFFICIENT_DATA": "Too few cases were compared to conclude anything. Try with more cases."
-        },
-        "summary": {
-          "compared": "Cases compared",
-          "comparedValue": "{{ compared }} of {{ total }} ({{ failed }} with errors)",
-          "mae": "Average difference",
-          "bias": "Candidate bias",
-          "maxDivergence": "Largest difference",
-          "overThreshold": "Cases over the threshold",
-          "vsHuman": "Error against the teacher score",
-          "vsHumanValue": "active {{ baseline }} · candidate {{ candidate }}"
-        },
-        "divergentTitle": "Cases with the most difference",
-        "delta": "{{ position }}. Active {{ baseline }} · candidate {{ candidate }} · difference {{ delta }}",
-        "errors": {
-          "sampleSize": "The number of cases must be a whole number from 1 to 100.",
-          "threshold": "The threshold must be above 0.",
-          "noActive": "The course has no active calibration to compare with.",
-          "invalid": "The server rejected the run: check that the candidate is not the active rubric and that the number of cases is not over the maximum.",
-          "notFound": "The chosen rubric or Golden Set no longer exists in the course."
-        },
-        "unknownRubric": "Rubric not available"
-      },
-      "overlays": {
-        "title": "Challenge own rubric",
-        "intro": "A challenge can have its own rubric with the dimensions you define, instead of the course ones. It starts from a published course rubric and is published in versions.",
-        "back": "Back to the versions",
-        "createTitle": "New challenge rubric",
-        "name": "Name",
-        "baseline": "Source course rubric",
-        "baselineHint": "Only published course rubrics are offered.",
-        "noBaseline": "The course needs at least one published rubric to create a challenge rubric.",
-        "create": "Create draft",
-        "listTitle": "Versions",
-        "empty": "This challenge has no own rubric yet",
-        "emptyBody": "Create a draft to define its dimensions.",
-        "loadError": "The versions of this challenge could not be loaded.",
-        "loadOneError": "This version could not be loaded.",
-        "baselineLoadError": "The course rubrics could not be loaded.",
-        "leave": {
-          "title": "Leave without saving the rubric?",
-          "body": "The changes you did not save will be lost.",
-          "stay": "Keep editing",
-          "confirm": "Leave without saving"
-        },
-        "editor": {
-          "title": "Challenge rubric",
-          "intro": "Define one or more dimensions, each with a criterion, a weight and the three anchors (behavior, example and score). To publish, the weights must add up to 100.",
-          "general": "General data",
-          "userPrompt": "Message for the grading",
-          "userPromptHint": "Optional. Guides the evaluator on what to look at in this challenge.",
-          "noDimensions": "The rubric has no dimensions yet.",
-          "keyHint": "Unique in this rubric. It identifies the score of the dimension.",
-          "save": "Save draft",
-          "saving": "Saving…",
-          "saved": "Draft saved",
-          "publish": "Publish",
-          "publishing": "Publishing…",
-          "published": "Rubric published"
-        },
-        "effective": {
-          "title": "Effective profile",
-          "summary": "What applies to this challenge with this version",
-          "error": "The effective profile could not be loaded."
-        },
-        "errors": {
-          "noDimensions": "Add at least one dimension to publish.",
-          "invalid": "The server rejected the rubric: {{ detail }}",
-          "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
-          "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
-          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
-          "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
-          "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
       },
-      "leave": {
-        "title": "Leave without saving your changes?",
-        "body": "The changes you did not save on this page will be lost.",
-        "stay": "Keep editing",
-        "confirm": "Leave without saving"
+      "overlays": {
+        "editor": {
+          "noDimensions": "The rubric has no dimensions yet.",
+          "keyHint": "Unique in this rubric. It identifies the score of the dimension."
+        }
       }
     },
     "groupEdit": {
@@ -27410,7 +27085,14 @@
         "none": "No pending corrections left",
         "previous": "Previous pending attempt",
         "next": "Next pending attempt",
-        "leave": "Leave the pending list"
+        "leave": "Leave the pending list",
+        "refine": "The search matches too many students. Type more of the name to narrow it down.",
+        "noMatch": "No pending attempt matches the search",
+        "sort": {
+          "label": "Order of the pending attempts",
+          "oldest": "Oldest submissions first",
+          "newest": "Newest submissions first"
+        }
       },
       "columns": {
         "challenge": "Challenge",
@@ -27431,6 +27113,23 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "filters": {
+        "bar": "Submission filters"
+      },
+      "appealed": {
+        "show": "View challenges with appeals ({{ count }})",
+        "error": {
+          "title": "The appeals could not be loaded",
+          "description": "Try again in a moment."
+        }
+      },
+      "flagged": {
+        "show": "View challenges with alerts ({{ count }})",
+        "error": {
+          "title": "The submissions to review could not be loaded",
+          "description": "Try again in a moment."
+        }
       }
     },
     "reviewQueue": {
@@ -27445,7 +27144,9 @@
         "grave": "Grave",
         "normal": "Normal",
         "unmatched": "Not compared",
-        "unmatchedHint": "Submissions too small to compare"
+        "unmatchedHint": "Submissions too small to compare",
+        "aiDoubt": "AI doubted",
+        "aiDoubtHint": "Grades the AI held for teacher review"
       },
       "correction": {
         "COMPLETED": "Corrected",
@@ -27464,7 +27165,8 @@
           "all": "All",
           "review": "To review (grave and critical)",
           "critical": "Critical",
-          "grave": "Grave"
+          "grave": "Grave",
+          "doubt": "AI doubted"
         }
       },
       "levels": {
@@ -27508,13 +27210,21 @@
         "level": "Level",
         "signals": "Signals",
         "similarity": "Similarity",
-        "status": "Status"
+        "status": "Status",
+        "aiDoubt": "AI grade"
       },
       "status": {
         "submitted": "Submitted",
         "inProgress": "In progress"
       },
-      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more."
+      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more.",
+      "uncalibrated": {
+        "badge": "Not calibrated"
+      },
+      "aiDoubt": {
+        "badge": "The AI doubted this grade",
+        "failed": "Could not read which grades the AI doubted. The list is complete, but without that mark."
+      }
     },
     "editedChallenge": {
       "title": "The challenge changed",
@@ -28988,11 +28698,13 @@
       "title": "Leave without saving the changes?",
       "message": {
         "statement": "The statement has unsaved changes.",
-        "saving": "A save is still in progress."
+        "saving": "A save is still in progress.",
+        "review": "The VPCR authoring content has unsaved changes."
       },
       "warning": {
         "statement": "The statement is not saved on its own: if you leave now, its changes are lost. The files keep a local draft in this browser.",
-        "saving": "If you leave now, the save may not complete."
+        "saving": "If you leave now, the save may not complete.",
+        "review": "The review content is not saved on its own: if you leave now, its changes are lost. A local draft is kept in this browser."
       },
       "stay": "Keep editing",
       "confirm": "Leave without saving"
@@ -31511,6 +31223,10 @@
     "loadErrorHint": "We could not load the archipelago map. Check your connection and tap Retry.",
     "retry": "Try again",
     "notFound": "Archipelago not found",
+    "deniedTitle": "You are not enrolled in this course",
+    "deniedBody": "This archipelago belongs to a course where you are not listed as a student. If you think this is a mistake, ask your teacher.",
+    "forbiddenTitle": "You don't have access to this archipelago",
+    "forbiddenBody": "Your account or the chosen commission cannot see this map. Go back to My courses and open it from there; if it keeps happening, ask your teacher.",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
     "enterDock": "ENTER THE ISLAND",
@@ -31582,7 +31298,8 @@
       "locked": "🔒 LOCKED",
       "completed": "★ ★ ★ COMPLETED",
       "inProgress": "⚔️ IN PROGRESS"
-    }
+    },
+    "zonesAria": "Zones"
   },
   "unlockCelebration": {
     "nodeTitle": "Node unlocked",
@@ -31862,6 +31579,7 @@
       "expandAria": "Show the content of “{{ name }}”",
       "collapseAria": "Hide the content of “{{ name }}”",
       "collapsedCount": "{{ n }} items",
+      "collapsedCountOne": "1 item",
       "any": "Any of",
       "all": "All of these",
       "empty": "Empty: pick items from the list.",
@@ -33162,18 +32880,9 @@
       }
     },
     "result": "Result",
-    "yourGrade": "Your grade:",
-    "correctOne": "{{ correct }} of {{ total }} question correct ({{ percent }}%)",
-    "correctMany": "{{ correct }} of {{ total }} questions correct ({{ percent }}%)",
     "gradeOutOf": "/ {{ scale }}",
-    "verdict": {
-      "passed": "Passed",
-      "failed": "Failed"
-    },
     "attempt": {
       "title": "Your attempt",
-      "number": "Attempt no.: {{ number }}",
-      "deliveredAt": "Submission date: {{ date }}",
       "kpi": {
         "time": "Time",
         "attempt": "Attempt",
@@ -33198,7 +32907,6 @@
         "noCoins": "No coins",
         "noItems": "No items consumed"
       },
-      "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
         "hm": "{{ hours }} h {{ minutes }} min",
@@ -34015,6 +33723,13 @@
       "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
       "conflictLoad": "Load the current version",
       "conflictKeep": "Keep editing",
+      "automaticGradingTitle": "The plan needs automatic grading",
+      "automaticGradingBody": "The challenge is set to \"{{ mode }}\" and has an active plan. The grading plan only applies when the tests set the final grade, and the engine will not publish it in this state.",
+      "automaticGradingAction": "Switch to automatic",
+      "automaticGradingPrompt": "\"How it is graded\" is set to \"{{ mode }}\". The plan only applies when the tests set the final grade, so the engine will not publish the challenge. Switch to automatic and save the plan?",
+      "automaticGradingConfirm": "Switch and save",
+      "automaticGradingApplied": "The challenge now uses automatic grading.",
+      "automaticGradingFailed": "We could not change how the challenge is graded. Try again.",
       "simulation": {
         "tabEdit": "Edit",
         "tabTest": "Try it",
@@ -35220,7 +34935,9 @@
       "nextMonth": "Next month",
       "invalid": "Type a real date in the dd/mm/yyyy format.",
       "outOfRange": "Pick a date inside the allowed range."
-    }
+    },
+    "close": "Close",
+    "unknownValue": "Unspecified"
   },
   "groupProgress": {
     "title": "Progress by group",
@@ -36165,7 +35882,10 @@
         "enabled": "Sounds enabled",
         "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
-        "switchLabel": "Toggle notification sound alerts"
+        "switchLabel": "Toggle notification sound alerts",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Applies to every notification and chat sound, on this device only."
       },
       "chatSound": {
         "eyebrow": "Chat audio",
@@ -36543,13 +36263,6 @@
         "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name.",
         "staff": "Name of the challenge in the catalog; each node has its own. On creation the node takes this title; editing a linked one keeps the node name."
       },
-      "catalog": {
-        "title": "Challenge catalog",
-        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
-        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
-        "step3": "From each row's actions you can edit it, check its version history, view attempts by course, or share it in the shared catalog depending on its type and status.",
-        "staff": "The theoretical and practical challenges you manage. They start as drafts, need confirmed content to be published and, if removed, move to archived."
-      },
       "challengeForm": {
         "title": "Challenge creation form",
         "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
@@ -36569,20 +36282,6 @@
         "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
         "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
         "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
-      },
-      "marketplace": {
-        "title": "Shared catalog",
-        "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
-        "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
-        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original.",
-        "staff": "Challenges other professors published for reuse, in the version frozen when shared. Copying one creates an independent draft in your own catalog."
-      },
-      "marketplacePreviewQuestions": {
-        "title": "Questions",
-        "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
-        "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
-        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
-        "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
       }
     },
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."
@@ -36749,7 +36448,7 @@
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
         "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
-        "methodsRequired": "Choose at least one method",
+        "methodsRequired": "Choose at least one method.",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
         "tooMany": "At most 100 methods per test.",
@@ -36805,7 +36504,7 @@
         "idDuplicate": "Another test already has this ID.",
         "pointsRequired": "Enter the weight.",
         "pointsMin": "The minimum weight is 1 %.",
-        "pointsDecimals": "Use up to 2 decimals.",
+        "pointsDecimals": "Use up to 5 decimals.",
         "pointsMax": "The maximum weight is 100 %.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
@@ -36863,11 +36562,15 @@
       "diffTitle": "Changes against the saved version",
       "diffLoading": "Loading the change viewer...",
       "noChanges": "There are no changes against the saved version.",
-      "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
+      "lineSummary": "{{ added }} and {{ removed }}.",
+      "linesAddedOne": "1 line added",
+      "linesAddedMany": "{{ count }} lines added",
+      "linesRemovedOne": "1 line removed",
+      "linesRemovedMany": "{{ count }} lines removed",
       "neverPublishedTitle": "There is no saved version yet",
       "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save.",
       "valid": "Ready to save",
-      "validWithDiff": "Ready to save: {{ added }} lines added and {{ removed }} removed in the YAML.",
+      "validWithDiff": "Ready to save: {{ added }} and {{ removed }} in the YAML.",
       "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
       "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
       "noTests": "No tests. The YAML has no suites yet.",
@@ -36906,7 +36609,8 @@
         "byClass": "One for each {{ what }} in the repo…",
         "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
         "import": "Import from file…",
-        "importMax": "Import from file… (maximum 100 reached)"
+        "importMax": "Import from file… (maximum 100 reached)",
+        "importNoTree": "Import from file… (the repo has no tests to read)"
       },
       "emptySearch": {
         "title": "No tests match.",
@@ -36941,13 +36645,14 @@
         "selectNone": "Select none",
         "groupAriaLabel": "Available {{ classPlural }}",
         "summaryWillCreate": "{{ count }} {{ testLabel }} will be created.",
+        "summaryWillCreateOne": "1 test will be created.",
         "summaryMustSelect": "Select at least one.",
         "summaryOver": "Only {{ room }} more fit: the maximum is 100 tests. Deselect {{ excess }}.",
         "okButton": "Create {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Import tests from file",
         "help": "Load several tests at once from a file.",
         "downloadJson": "Download JSON template",
@@ -36972,18 +36677,21 @@
         "okButtonEmpty": "Import",
         "cancel": "Cancel",
         "chooseFile": "Choose file",
-        "canUndo": "You can undo it afterwards."
+        "noFreeMethods": "Every method in the repo is already in a test. The template only shows the format: it cannot be imported as it is."
       },
       "importErrors": {
         "fileEmpty": "The file is empty.",
         "notText": "The file is not text. Use a .json or a .csv file.",
-        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "jsonInvalid": "The JSON is not valid at line {{ line }}, column {{ column }}.",
+        "jsonInvalidNoPosition": "The JSON is not valid.",
+        "badExtension": "Only .json or .csv files are accepted.",
+        "multipleFiles": "You dropped several files: drop just one.",
         "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
         "noTests": "The file has no tests.",
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
         "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
         "missingName": "The name is missing.",
-        "badPoints": "Weight: enter a number from 1 to 100, with up to 2 decimals.",
+        "badPoints": "Weight: enter a number from 1 to 100, with up to 5 decimals.",
         "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
         "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
         "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
@@ -39716,8 +39424,6 @@
           "median": "Median",
           "noScore": "No scores",
           "distributionCaption": "Distribution of the final score of the students that already have one",
-          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
-          "sourceLocal": "Computed in the browser from the grades of Engine.",
           "updatedAt": "Data as of {{ date }}.",
           "noData": {
             "title": "No grades yet",
@@ -39738,7 +39444,8 @@
             "approval": "Approval",
             "attempts": "Average attempts",
             "pending": "To grade",
-            "noData": "No data"
+            "noData": "No data",
+            "noun": "challenges"
           },
           "heatmap": {
             "caption": "Grades by student and challenge",
@@ -39776,7 +39483,8 @@
             "score": "Average score",
             "noData": "No data",
             "untitled": "Practical {{ number }}",
-            "ai": "AI grading"
+            "ai": "AI grading",
+            "noun": "practical challenges"
           },
           "noData": {
             "title": "No submissions yet",
@@ -41150,7 +40858,7 @@
     },
     "emptyTitle": "No answers to revise",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
-    "noAttemptedVersions": "No version of the quiz has attempts in this course.",
+    "noAttemptedVersions": "This challenge has no attempts in this course yet.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",
     "loadError": "Could not load the answers. Try again.",
@@ -43783,7 +43491,9 @@
       "create": "Create rubric",
       "createDescription": "Criteria, levels and test cases of a new rubric, before calibrating.",
       "launch": "Launch calibration",
-      "launchDescription": "Calibrate a rubric that is ready and see the course history."
+      "launchDescription": "Calibrate a rubric that is ready and see the course history.",
+      "review": "Review calibration draft",
+      "reviewDescription": "Review the dimensions, skills and cases of the draft before calibrating."
     },
     "common": {
       "loading": "Loading…",
@@ -43807,15 +43517,12 @@
       "intro": "Test the AI evaluator with sample conversations to see whether it gives the scores you would give.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
-      "currentUnknown": "could not be checked.",
-      "none": "No calibration yet",
-      "noneHint": "build one with the options below.",
       "readOnlyTitle": "Read only",
       "readOnlyBody": "You can see the calibrations and their history, but not create rubrics or launch calibrations in this course.",
       "pendingTitle": "You have a proposal in progress",
       "pendingBody": "The organization AI is building «{{ name }}». You can go back to it.",
       "resume": "Resume",
-      "howTitle": "How do you want to build the rubric?",
+      "howTitle": "Other ways to build the rubric",
       "viewLabel": "How to show the options",
       "viewCards": "Cards",
       "viewList": "List",
@@ -43844,6 +43551,46 @@
           "description": "You calibrate a rubric that is ready.",
           "cta": "Open",
           "action": "Open: launch calibration"
+        },
+        "copilot": {
+          "title": "Calibrate with the platform assistant",
+          "description": "Chat with an assistant that builds the levels and the cases with you; then you review them.",
+          "cta": "Start",
+          "action": "Start: calibrate with the platform assistant"
+        }
+      },
+      "lastRun": "Latest test:",
+      "lastRunSee": "See the follow-up",
+      "lastRunState": {
+        "QUEUED": "queued",
+        "RUNNING": "running",
+        "PASSED": "passed",
+        "FAILED": "not passed",
+        "CANCELLED": "cancelled",
+        "EXPIRED": "expired"
+      },
+      "howHint": "Pick the way of working you prefer.",
+      "status": {
+        "retry": "Try again",
+        "unknown": {
+          "title": "We could not check the status",
+          "body": "We do not know which calibration is in force. Try the check again."
+        },
+        "active": {
+          "title": "It is used to evaluate",
+          "body": "The evaluator uses this calibration to give the scores."
+        },
+        "activeAfterFailed": {
+          "title": "The latest test did not pass",
+          "body": "The previous calibration is still active and is used to evaluate."
+        },
+        "inactive": {
+          "title": "There is no calibration yet",
+          "body": "Build one with the steps below."
+        },
+        "inactiveAfterFailed": {
+          "title": "The latest test did not pass",
+          "body": "So there is no active calibration yet. Review the result and try again."
         }
       }
     },
@@ -43953,14 +43700,6 @@
         "external": "Generate text to copy",
         "manual": "Write the levels"
       }
-    },
-    "proposal": {
-      "title": "Use the calibration the administration proposes?",
-      "message": "We propose «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
-      "accept": "Use the proposal",
-      "decline": "Start blank",
-      "stale": "The administration published another calibration while you were deciding. Review the new proposal.",
-      "notSaved": "We could not save your decision. You keep your choice for now, but we will ask again."
     },
     "undo": {
       "name": "change the name of «{{ name }}»",
@@ -44163,7 +43902,11 @@
       "justificationPlaceholder": "Why this score (optional)"
     },
     "problems": {
-      "whereLevel": "{{ criterion }} · {{ level }}",
+      "whereLevel": {
+        "low": "{{ criterion }} · low level",
+        "medium": "{{ criterion }} · medium level",
+        "high": "{{ criterion }} · high level"
+      },
       "whereCriterion": "{{ criterion }}",
       "whereCase": "Case {{ n }}",
       "whereCaseCriterion": "Case {{ n }} · {{ criterion }}",
@@ -44235,7 +43978,6 @@
       "profileChange": "Launching with this rubric and these cases changes your organization's institutional profile.",
       "profileUnknown": "The current institutional profile could not be read, so nothing is launched to avoid replacing it unseen. Try again.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
-      "newCases": "New test cases",
       "launch": "Launch",
       "launching": "Launching…",
       "errors": {
@@ -44254,7 +43996,10 @@
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
       },
       "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
-      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled.",
+      "launched": "The run is under way.",
+      "followRun": "Follow the run",
+      "platformHistory": "See the platform history"
     },
     "model": {
       "label": "Model for the calibration",
@@ -44277,7 +44022,8 @@
         "courseAssigned": "assigned to the course",
         "platformActive": "in use in your organization",
         "candidate": "candidate"
-      }
+      },
+      "recommended": "{{ name }} (recommended)"
     },
     "retire": {
       "action": "Retire",
@@ -44294,11 +44040,7 @@
       "inUsePlatform": "The template is in use: it is being calibrated or it is the one in your organization's calibration profile."
     },
     "newCases": {
-      "title": "New test cases",
       "updateTemplate": "Update the text to copy",
-      "intro": "New cases for «{{ name }}». The rubric does not change.",
-      "count": "How many cases?",
-      "whoLabel": "Who writes the conversations?",
       "who": {
         "manual": "Me, by hand",
         "manualHint": "You write each conversation and its score.",
@@ -44306,17 +44048,7 @@
         "platformHint": "The organization AI proposes the conversations. You review them.",
         "external": "With another AI",
         "externalHint": "You copy a text into the AI you use and paste its answer. You review it."
-      },
-      "promptLabel": "What cases you want",
-      "statementLabel": "Challenge statement (optional)",
-      "generate": "Generate cases",
-      "generating": "Generating cases…",
-      "notYet": "Not available yet: the server does not save new test cases for an existing rubric yet.",
-      "defaultName": "Cases for {{ name }} · v{{ version }} · {{ date }}",
-      "nameLabel": "Name of the cases",
-      "missing": "{{ n }} details are still missing in the cases.",
-      "noRubric": "The published rubric was not found. Go back to Launch calibration and pick it again.",
-      "nameTaken": "There are already test cases with that name in the course. Rename them."
+      }
     },
     "history": {
       "title": "History",
@@ -44389,8 +44121,6 @@
         "cancelled": "it stopped before finishing; you can launch it again."
       },
       "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist.",
-      "activate": "Activate in the course",
-      "activateNotStable": "It can be activated once the 3 runs of this calibration finish and agree.",
       "runsTitle": "The {{ n }} runs",
       "runLabel": "Run {{ n }} of {{ total }}",
       "runTitle": "The run",
@@ -44401,7 +44131,8 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion."
+      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
+      "previousStaysActive": "If you had an active calibration, it stays active: this run did not replace it."
     },
     "help": {
       "calibration": {
@@ -44491,8 +44222,8 @@
     },
     "notice": {
       "title": "The evaluator model changed",
-      "changedTo": "The administrator changed the evaluator model to",
-      "keptWith": "Your course keeps",
+      "changedTo": "The administrator changed the evaluator model. Offered:",
+      "keptWith": "Your course keeps:",
       "switchHint": "If you switch to {{ offered }}, the course keeps grading with {{ kept }} until you activate the new calibration.",
       "readOnly": "Only a teacher who can edit the course chooses whether to switch models.",
       "keep": "Keep {{ model }}",
@@ -44502,7 +44233,9 @@
         "notActivatable": "The model the administrator offered can no longer be used for calibration. Your course keeps its current model.",
         "forbidden": "You are not allowed to change the evaluator model of this course.",
         "failed": "We could not save your answer. Try again in a few seconds."
-      }
+      },
+      "offeredLabel": "New evaluator",
+      "keptLabel": "Current evaluator"
     },
     "scoreEditor": {
       "title": "Modify scores",
@@ -44545,6 +44278,560 @@
       "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
       "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
       "publishGeneric": "Try again in a moment."
+    },
+    "bundle": {
+      "title": "Calibrate with your AI agent",
+      "intro": "Follow the four steps: your AI agent prepares the file and we check it here before creating anything.",
+      "target": {
+        "label": "What do you want to calibrate?",
+        "course": "The whole course",
+        "hint": "Choose the whole course or one challenge by its name. That choice sets the package for your AI and what is checked and loaded.",
+        "currentCourse": "Calibrating: the whole course",
+        "currentChallenge": "Calibrating: challenge “{{name}}”",
+        "group": "What you are calibrating",
+        "mismatch": {
+          "challengeForChallenge": "This file is for the challenge “{{file}}” and you are calibrating “{{chosen}}”.",
+          "courseForChallenge": "This file is for the whole course and you are calibrating the challenge “{{chosen}}”.",
+          "challengeForCourse": "This file is for the challenge “{{file}}” and you are calibrating the whole course.",
+          "fix": "Choose above what you want to calibrate, or download the package for it and ask your AI to build the file again."
+        }
+      },
+      "download": "Download the package for my AI agent",
+      "downloading": "Downloading…",
+      "downloadError": "We could not download the package. Try again in a few minutes.",
+      "upload": "Choose .json file",
+      "file": "File: {{name}}",
+      "checking": "Checking the file…",
+      "readError": "We could not read the file. Try again or choose another.",
+      "notJson": "Ask your AI to generate the calibration file again and choose it here.",
+      "checkError": "We could not check the file right now. Nothing was saved.",
+      "retryCheck": "Check again",
+      "retry": "Retry",
+      "unavailableTitle": "The service is not available",
+      "unavailable": "We could not reach the platform. Your file was not lost or half-saved; try again in a moment.",
+      "platformTitle": "We could not load the file",
+      "platform": "We could not load the file because of a problem on the platform. Your file has no errors; try again and, if it keeps happening, tell support.",
+      "requestNumber": "Request number for support: {{id}}",
+      "pastedName": "pasted.json",
+      "errorsTitle": "Things to fix: {{count}}",
+      "errorsHint": "Ask your AI to fix them and choose the file again.",
+      "copyErrors": "Copy everything for my AI",
+      "copied": "Copied. You can paste it into your AI now.",
+      "copyFailed": "We could not copy automatically. Check the browser permissions.",
+      "clipboardHeader": "Please fix the calibration file:",
+      "warningsTitle": "Notices ({{count}}): they do not prevent creating the draft",
+      "validTitle": "The file is ready to create the draft",
+      "validBody": "Review the summary and create the draft. Nothing is calibrated yet.",
+      "create": "Create draft",
+      "creating": "Creating draft…",
+      "createError": "We could not create the draft. Retrying will not duplicate anything.",
+      "createConflict": "That attempt was already used with another file. Load the file again.",
+      "forbidden": "You do not have permission to create calibration drafts in this course.",
+      "place": {
+        "whole": "Whole file",
+        "dimensions": "Criterion",
+        "golden_cases": "Case",
+        "skills": "Evaluator guideline",
+        "transcript": "Message",
+        "levels": "Levels",
+        "reference_scores": "Reference score",
+        "score_source": "Score origin",
+        "score_justifications": "Justification",
+        "rehearsal_scores": "Score the AI would give",
+        "weight": "Weight",
+        "teacher_prompt": "Teacher instruction",
+        "schema_version": "File version"
+      },
+      "stepsLabel": "Steps to calibrate with your AI agent",
+      "step1": {
+        "title": "Download the package",
+        "body": "It brings the instructions and the material for your agent."
+      },
+      "step2": {
+        "title": "Ask your AI for the file",
+        "body": "Share the package and ask for the calibration file (.json)."
+      },
+      "step3": {
+        "title": "Load the file",
+        "body": "Pick the .json your AI built, not the .zip."
+      },
+      "step4": {
+        "title": "Review and calibrate",
+        "body": "Create the draft, review it and only then calibrate."
+      },
+      "stepDone": "Step done",
+      "downloaded": "Package downloaded. Open it and follow the instructions for your agent.",
+      "zoneLabel": "Calibration file",
+      "zoneTitle": "Drag and drop the file here",
+      "zoneHint": "The .json your AI built for you (not the .zip of the package).",
+      "remove": "Remove file",
+      "chooseAnother": "Choose another file",
+      "copyRequest": "Copy request for my AI",
+      "zipTitle": "This is the package ZIP",
+      "zipBody": "That file is for your AI. Choose the .json it prepared for you.",
+      "notJsonTitle": "We could not read this file",
+      "notJsonTechnical": "The file is not valid JSON.",
+      "technical": "See technical detail",
+      "technicalDetail": "Technical detail",
+      "howToFix": "How to fix it:",
+      "copiedRequest": "Copied. You can paste it into your AI now.",
+      "clipboardFooter": "Give me back the complete .json file.",
+      "clipboardRegenerate": "Please generate the calibration file again as valid JSON and give me back the complete .json file.",
+      "summaryTitle": "What you will create",
+      "summaryCriteria": "Criteria: {{count}}",
+      "summaryCases": "Test cases: {{count}}",
+      "summarySkills": "Guidelines for the evaluator: {{count}}",
+      "createBlocked": "Fix what is marked and choose the file again to create the draft.",
+      "explain": {
+        "group": {
+          "file": "In general",
+          "case": "Case {{n}}",
+          "criterion": "Criterion {{name}}"
+        },
+        "level": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "levelMissing": "The {{level}} level of {{criterion}} is missing",
+        "levelField": {
+          "behavior": "The behavior is missing in the {{level}} level of {{criterion}}",
+          "example": "An example is missing in the {{level}} level of {{criterion}}",
+          "reference_score": "The reference score is missing in the {{level}} level of {{criterion}}"
+        },
+        "levelFix": "Ask your AI to complete the {{level}} level of {{criterion}} with its behavior and an example.",
+        "levelsMissing": "The levels of {{criterion}} are missing",
+        "levelsFix": "Ask your AI to add the low, medium and high levels of {{criterion}}, each with its behavior and an example.",
+        "weight": "The weight of {{criterion}} is not valid",
+        "criterion": "Something needs a look in {{criterion}}",
+        "criterionFix": "Ask your AI to review {{criterion}} and generate the file again.",
+        "scoreOf": "In case {{n}} your score for {{criterion}} is missing or not valid",
+        "scoresMissing": "In case {{n}} your scores are missing",
+        "scoreFix": "Say which score you would give case {{n}} in each criterion and ask your AI to add it.",
+        "rehearsal": "The scores the AI would give in case {{n}} will not be imported",
+        "rehearsalFix": "You can continue: nothing needs to be done.",
+        "transcript": "The conversation of case {{n}} is not valid",
+        "transcriptFix": "Ask your AI to review the messages of case {{n}}: there must be messages from the student and the tutor.",
+        "justification": "The reason given for a score in case {{n}} is not valid",
+        "justificationFix": "Ask your AI to review the reasons of case {{n}}.",
+        "caseGeneric": "Something needs a look in case {{n}}",
+        "caseFix": "Ask your AI to review case {{n}} and generate the file again.",
+        "criteria": "Something needs a look in the criteria",
+        "criteriaFix": "Ask your AI to review the criteria of the file.",
+        "cases": "Something needs a look in the test cases",
+        "casesFix": "Ask your AI to review the test cases of the file.",
+        "skills": "Something needs a look in the evaluator guidelines",
+        "skillsFix": "Ask your AI to review the guidelines of the file.",
+        "generic": "Something in the file needs a look",
+        "genericFix": "Ask your AI to review the file and generate it again."
+      }
+    },
+    "review": {
+      "team": {
+        "PRIMARY": "chose the lead evaluator’s score",
+        "SECONDARY": "chose the second evaluator’s score",
+        "label": "Team result",
+        "requested": "The score you requested",
+        "requestedScore": "You requested: {{ score }}",
+        "AGREED": "They agreed",
+        "ARBITER_RESOLVED": "The arbiter resolved it",
+        "DOUBT": "Left in doubt"
+      },
+      "back": "Back to calibration",
+      "title": "Review the draft",
+      "intro": "Look at the dimensions, the skills and the cases. When everything looks right, calibrate.",
+      "loadError": "We could not load the draft",
+      "loadErrorBody": "Try again in a moment.",
+      "retry": "Retry",
+      "revisionUnreadable": "We couldn't read the latest version of the draft. Try again before editing so changes don't overwrite each other.",
+      "dimensionsTitle": "Dimensions",
+      "noDimensions": "This rubric has no dimensions to show. Check the file you loaded, or load it again before calibrating.",
+      "weight": "Weight {{weight}}%",
+      "level": {
+        "low": "Low level",
+        "medium": "Medium level",
+        "high": "High level"
+      },
+      "skillsTitle": "Skills of the draft",
+      "skillsCount": "Skills chosen: {{count}}",
+      "skillUpload": "Load a skill (.md)",
+      "casesTitle": "Cases ({{count}})",
+      "noCases": "The draft has no cases to calibrate.",
+      "calibrate": "Calibrate",
+      "calibrating": "Calibrating…",
+      "problem": {
+        "forbidden": "You do not have permission to calibrate in this course.",
+        "providerLimits": "The model lacks the information needed for calibration. Ask an administrator to check its limits.",
+        "noEvaluator": "No evaluator is available. Ask an administrator to configure one for the course.",
+        "failed": "We could not start the calibration. Retrying will not duplicate anything.",
+        "aiDisabled": "Course AI is disabled. Ask the course administrator to enable it in settings.",
+        "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+        "aiDisabledEditable": "Turn on “Use AI” in the course's artificial intelligence settings."
+      },
+      "caseTitle": "Case {{n}}",
+      "unstable": "Unstable case",
+      "doubtful": "To review",
+      "conversation": "Conversation",
+      "role": {
+        "STUDENT": "Student",
+        "TUTOR": "Tutor"
+      },
+      "scoresCaption": "Scores of case {{n}}",
+      "reference": "Reference score",
+      "rehearsal": "Model rehearsal",
+      "bigGap": "Big difference",
+      "rehearsalHint": "The model rehearsal is only a comparison: the reference score is the one that counts.",
+      "source": {
+        "TEACHER": "Your score",
+        "TARGET": "Case target",
+        "MODEL_ACCEPTED": "Accepted from the model"
+      },
+      "skillsCatalog": "Catalog skills",
+      "skillsEmpty": "The catalog has no skills available.",
+      "skillCatalogError": "We could not read the skills catalog.",
+      "skillsKeep": "Keep the {{count}} skills the draft already has",
+      "skillsApply": "Use these skills",
+      "skillsSaving": "Saving…",
+      "skillProblem": {
+        "limit": "The chosen skills are larger than the evaluator context allows (size limit). Remove one or pick a shorter one.",
+        "stale": "The draft changed while you were choosing. Reload the page and choose again.",
+        "forbidden": "You are not allowed to change the skills of this draft.",
+        "failed": "We could not save the skills. Try again."
+      },
+      "doubtfulFirst": "Doubtful cases come first ({{count}}): the model gave very different scores or differs a lot from your score.",
+      "summaryCases": "Cases to review: {{count}}",
+      "guidelinesTitle": "Evaluator guidelines",
+      "guidelinesHelp": "These are additional instructions. You can continue without adding any.",
+      "guidelinesPending": "You have unsaved guidelines. Save them before calibrating.",
+      "whatHappens": "The evaluator’s scores will be compared with the case scores. If approved, this calibration replaces the active one; otherwise, the current one remains active. You can follow the result on the progress page.",
+      "aiReady": "Course AI enabled",
+      "aiOff": "AI is disabled. Ask the course administrator to enable it in settings.",
+      "aiUnknown": "Course AI status could not be checked.",
+      "aiRequested": "AI requested: it turns on by itself when you approve the calibration.",
+      "aiOffEditable": "Turn on “Use AI” in the course's artificial intelligence settings.",
+      "aiSettingsLink": "Go to the AI settings",
+      "modelLoading": "Checking the calibration model…",
+      "modelUnknown": "The model could not be checked. Ask an administrator for help.",
+      "modelPresent": "A model is selected; its availability will be checked when calibration starts.",
+      "modelMissing": "No model is selected. Ask an administrator to configure one.",
+      "guidelinesSaved": "Guidelines saved",
+      "correctFile": "If you find a mistake, correct the original file and upload it again to create another draft.",
+      "coverage": {
+        "incompleteTitle": "Incomplete coverage: with fewer than 6 cases the evaluator is not tested on every level.",
+        "missingTitle": "Some levels have no cases to test them: calibration cannot start yet.",
+        "blocked": "Calibrate stays disabled until each criterion has at least 2 cases on every level."
+      }
+    },
+    "run": {
+      "back": "Back",
+      "title": "Calibration follow-up",
+      "intro": "Here you see how the calibration is going and how it ended.",
+      "loadError": "We could not load the calibration",
+      "loadErrorBody": "Try again in a moment.",
+      "retry": "Retry",
+      "progress": "Progress",
+      "following": "We are following the calibration and this page updates by itself.",
+      "created": "Started",
+      "finished": "Finished",
+      "running": "Calibrating: {{progress}}%",
+      "state": {
+        "QUEUED": "Queued",
+        "RUNNING": "Calibrating",
+        "PASSED": "Passed",
+        "FAILED": "Not passed",
+        "CANCELLED": "Cancelled",
+        "EXPIRED": "Expired"
+      },
+      "passedTitle": "Calibration passed",
+      "passed": {
+        "active": "Active: the evaluator already uses this calibration.",
+        "challengeNamed": "It rules the challenge “{{name}}”: the evaluator uses this calibration only in that challenge.",
+        "challenge": "It rules one challenge of this course: the evaluator uses this calibration only in that challenge.",
+        "pending": "It is not active yet: the evaluator does not use it until you activate it.",
+        "unknown": "We could not check whether it is active. Try again in a few moments.",
+        "platform": "The template calibration passed."
+      },
+      "notPassedTitle": "The calibration did not become active",
+      "expired": "The calibration expired before it was activated.",
+      "cancelled": "The calibration was cancelled.",
+      "noReason": "The service did not say why.",
+      "backToReview": "Back to the review",
+      "backToHub": "Back to calibration",
+      "derived": {
+        "title": "Derived run",
+        "body": "It comes from a score correction on another run, which did not change.",
+        "original": "See the original run",
+        "instant": "It was worked out instantly, without calling the model.",
+        "evaluating": "Evaluating {{count}} case(s) with the model; this may take a while.",
+        "noHumanReference": "No independent human reference: some reference score is the one the model itself gave."
+      },
+      "cases": {
+        "title": "Cases and scores",
+        "intro": "Compare your reference score with the model’s. If a reference score is wrong, fix it here: a new run is created and the original stays as it was.",
+        "loadError": "We could not read the cases of the run",
+        "loadErrorBody": "Try again in a few seconds.",
+        "unstableSummary": "The model gave very different scores in {{count}} case(s): they come first.",
+        "acceptAll": "Accept the model’s scores in every case",
+        "reVerdict": "Judge again with what is saved",
+        "sending": "Sending…",
+        "confirmTitle": "Confirm these big changes",
+        "confirmBody": "Some scores change by more than 20 points. Check them before going on:",
+        "difference": "Case {{n}} · {{dimension}}: from {{original}} to {{proposed}} (difference of {{difference}})",
+        "confirm": "Confirm and apply",
+        "cancel": "Cancel",
+        "unstableBadge": "Unstable",
+        "unstableHint": "The model gave very different scores in this case: take a look.",
+        "notEvaluated": "Not evaluated",
+        "conversation": "See the conversation",
+        "model": "Model",
+        "gap": "Difference",
+        "editLabel": "Reference score of {{name}}",
+        "invalidScore": "A whole number from 0 to 100",
+        "edit": "Fix scores",
+        "acceptModel": "Accept the model’s",
+        "retry": "Retry this case",
+        "problem": {
+          "forbidden": "You are not allowed to fix the scores of this course.",
+          "notFinished": "The run has not finished yet: wait for it to finish before fixing it.",
+          "notEvaluated": "The model gave no scores for that case: retry it before accepting them.",
+          "nothingToAccept": "No case has model scores to accept.",
+          "notRetriable": "That case neither failed nor came out unstable, so there is no need to retry it.",
+          "invalid": "The scores are not valid. Check them: whole numbers from 0 to 100.",
+          "levelsMissing": "With this change the cases no longer cover two low, two medium and two high scores per criterion. Your score is still typed in: adjust it or fix another case to compensate, then try again.",
+          "failed": "We could not apply the change. Nothing was created twice: try again."
+        },
+        "applyEdits": "Apply changes",
+        "discardEdits": "Discard changes",
+        "discardCase": "Discard this case’s changes",
+        "pendingCount": "Unapplied changes: {{count}}",
+        "pendingInvalid": "Some scores are not valid: fix them (whole numbers from 0 to 100) before applying."
+      }
+    },
+    "effect": {
+      "title": "What your package changes",
+      "caption": "Distance to your scores with and without the package",
+      "with": "With your package",
+      "without": "Without your package",
+      "distance": "Distance to your scores",
+      "agreement": "Same level as you",
+      "verdict": {
+        "ACERCA": "Your package brings the evaluator closer to your scores: the distance drops by {{ gain }}.",
+        "SIN_EFECTO": "Your package is not changing the evaluator: with and without it, it is just as far from your scores.",
+        "ALEJA": "Your package moves the evaluator away from your scores: the distance grows by {{ gain }}."
+      },
+      "notBlocking": "You can still activate the calibration. For the package to change anything, review the instructions, skills and rules, and recalibrate.",
+      "hint": "The same cases were evaluated twice, with the same team: once with your instructions, skills and rules, and once with only the rubric and its anchors."
+    },
+    "team": {
+      "title": "What each evaluator chose",
+      "incomplete": "Incomplete team: the calibration ran with the main evaluator only. You can still activate it; to add the second evaluator and the arbiter, assign them in the course models and recalibrate.",
+      "doubtSummary": "{{ n }} case(s) stayed in doubt: the team could not settle the level. A doubt does not count as a hit; review it with the conversation.",
+      "doubt": "Doubt",
+      "teacher": "Your level",
+      "team": "Team level",
+      "level": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "member": {
+        "a": "Main evaluator",
+        "b": "Second evaluator",
+        "arbiter": "Arbiter"
+      },
+      "resolution": {
+        "AGREED": "Both evaluators chose the same level.",
+        "ARBITER_A": "The evaluators differed; the arbiter sided with the main evaluator.",
+        "ARBITER_B": "The evaluators differed; the arbiter sided with the second evaluator.",
+        "DOUBT": "The evaluators differed and the arbiter could not settle it: it stays in doubt."
+      },
+      "arbiterChose": "Sided with: {{ side }}.",
+      "arbiterChoseByRule": "Sided with: {{ side }}, by a rule of the rubric.",
+      "byRule": "by a rule of the rubric",
+      "arbiterDoubt": "Could not settle it."
+    },
+    "challenges": {
+      "title": "Course challenges",
+      "intro": "Each challenge is graded with the course calibration unless it has its own. Calibrate one challenge with the assistant without touching the others.",
+      "unnamed": "Unnamed challenge",
+      "loading": "Loading the course challenges…",
+      "governing": {
+        "INHERITS": "Uses the course calibration",
+        "OWN": "Has its own calibration",
+        "FROZEN": "Frozen since the first attempt (it does not change even if you recalibrate)"
+      },
+      "frozenNote": "A new calibration is saved, but it does not replace the one that already graded the students.",
+      "frozenAt": "Frozen on {{ date }}",
+      "sessionActive": "Conversation in progress",
+      "newerTitle": "The course rubric is newer than this challenge's",
+      "newerBody": "Nothing changes by itself. If you want this challenge to use the new rubric, recalibrate it with the assistant.",
+      "action": "Calibrate with the assistant",
+      "continue": "Continue with the assistant",
+      "actionLabel": "Calibrate the challenge {name} with the assistant",
+      "continueLabel": "Continue with the assistant on the challenge {name}",
+      "emptyTitle": "This course has no challenges yet",
+      "emptyBody": "Once the course has published challenges, you can calibrate them one by one from here.",
+      "errorTitle": "We could not load the course challenges",
+      "errorBody": "Try again in a few seconds.",
+      "retry": "Retry"
+    },
+    "edit": {
+      "status": {
+        "clean": "No changes",
+        "dirty": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "error": "Could not save"
+      },
+      "save": "Save (Ctrl+S)",
+      "saving": "Saving…",
+      "undo": "Undo the last change",
+      "discard": "Discard (Esc)",
+      "close": "Close",
+      "count": "{used} of {max} characters",
+      "reason": {
+        "invalid": "check the marked fields",
+        "otherSaving": "another save is in progress"
+      },
+      "problem": {
+        "stale": "This draft changed in another tab. Reload to see the latest; what you typed here is still on screen.",
+        "calibrated": "This draft was already calibrated and can no longer be edited.",
+        "invalid": "Some fields are out of bounds. Check the marked ones.",
+        "forbidden": "You do not have permission to edit this draft.",
+        "failed": "Could not save. Try again: what you typed is still on screen."
+      },
+      "conflict": {
+        "stale": "This draft changed in another tab or session.",
+        "calibrated": "This draft was already calibrated: you can look at it, but it is no longer editable.",
+        "reload": "Reload"
+      },
+      "calibrateBlocked": "Save or discard your changes to be able to calibrate.",
+      "leave": {
+        "title": "Leave without saving?",
+        "message": "You have unsaved changes in the review. If you leave, they are lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      },
+      "criteria": {
+        "title": "Edit the criteria",
+        "help": "Change the name, the description and the weight. The weight is relative: when saved, the weights are adjusted to add up to 100.",
+        "name": "Criterion name",
+        "weight": "Weight",
+        "description": "What this criterion evaluates",
+        "totalOk": "The weights add up to 100.",
+        "totalAdjusts": "The weights add up to {{ total }}. When saved, they are adjusted to add up to 100.",
+        "share": "{{ percent }} % of the total",
+        "weightsAdjusted": "The weights were adjusted to add up to 100.",
+        "adjust": "Adjust to 100"
+      },
+      "levels": {
+        "summary": "Scores of the levels",
+        "problem": "Check the levels",
+        "edit": "Edit the levels",
+        "view": "View the levels",
+        "title": "Levels of “{{ name }}”",
+        "help": "Describe what is seen at each level and give an example. The low level's score must be lower than the medium's, and that one lower than the high's.",
+        "score": "Level score",
+        "scoreHint": "Between 0 and 100.",
+        "behavior": "What is observed",
+        "example": "Example"
+      },
+      "case": {
+        "title": "Edit case {{ n }}",
+        "hide": "Close the edit of case {{ n }}",
+        "help": "Fix the scores, the justification and the conversation. The whole case is saved together.",
+        "scores": "Reference scores",
+        "score": "Your score for “{{ name }}”",
+        "scoreHint": "Between 0 and 100.",
+        "changed": "Before {{ before }} ({{ diff }} points)",
+        "aiOnly": "The AI gave {{ ai }}",
+        "aiGap": "The AI gave {{ ai }} · {{ points }} points apart",
+        "reason": "Why that score for “{{ name }}”",
+        "turns": "Conversation: {{ count }} turns",
+        "editConversation": "Edit the conversation",
+        "viewConversation": "View the conversation"
+      },
+      "conversation": {
+        "title": "Conversation of case {{ n }}",
+        "help": "Between {{ min }} and {{ max }} turns, with at least one from the student and one from the tutor.",
+        "turn": "Turn {{ n }}",
+        "role": "Who speaks in turn {{ n }}",
+        "up": "Move turn {{ n }} up",
+        "down": "Move turn {{ n }} down",
+        "remove": "Remove turn {{ n }}",
+        "removeShort": "Remove",
+        "text": "Text of turn {{ n }}",
+        "add": "Add a turn",
+        "full": "The maximum of {{ max }} turns is reached."
+      },
+      "error": {
+        "required": "Fill in this field.",
+        "tooLong": "It is too long: the maximum is {{ max }} characters.",
+        "weightRange": "The weight must be above 0.",
+        "weightDecimals": "Use up to 2 decimals.",
+        "levelsOrder": "The low level's score must be lower than the medium's, and that one lower than the high's.",
+        "weightTotal": "The weights must add up to 100 (they add up to {{ total }} now).",
+        "score": "Enter a whole number from {{ min }} to {{ max }}.",
+        "turnCount": "The conversation needs between {{ min }} and {{ max }} turns.",
+        "roles": "The conversation needs at least one student turn and one tutor turn.",
+        "serverTooLong": "It is longer than allowed.",
+        "serverRange": "The value is out of bounds.",
+        "serverInvalid": "Check this field: it was not accepted.",
+        "weightTotalServer": "The weights must add up to 100."
+      }
+    },
+    "glossary": {
+      "helpLabel": "Help: {{ name }}",
+      "seeMore": "See more",
+      "inThisPanel": "In this section:"
+    },
+    "teacherRuleCodes": {
+      "conflict": "This rule conflicts with an active rule. Choose which one to keep.",
+      "limit": "The course has reached its active rule limit. Retire one before approving another.",
+      "copilotUnavailable": "The rule could not be prepared because the copilot is unavailable. Try again."
+    },
+    "teacherRules": {
+      "title": "Teacher rules",
+      "intro": "Criteria you approved so the AI grades like you. Each rule comes from a case you resolved.",
+      "budget": "{{ count }} of {{ limit }} in force",
+      "empty": "You have not approved any rule yet. They appear when you resolve a doubtful grade.",
+      "retry": "Try again",
+      "criterionOf": "Criterion",
+      "general": "General",
+      "origin": "From case {{ case }}",
+      "version": "Version {{ version }}",
+      "noVersion": "No version",
+      "state": {
+        "PROPOSED": "Pending",
+        "APPROVED": "In force",
+        "REJECTED": "Rejected",
+        "RETIRED": "Retired"
+      },
+      "retire": "Retire",
+      "retireLabel": "Retire the rule: {{ rule }}",
+      "retireTitle": "Retire this rule?",
+      "retireMessage": "The AI stops using “{{ rule }}”. Then you need to recalibrate the course.",
+      "retireConfirm": "Retire rule",
+      "retiring": "Retiring…",
+      "recalibrateTitle": "Recalibrate the course",
+      "recalibrateBody": "The approved rules changed and the calibration in force does not have them yet. Recalibrate so the AI uses them.",
+      "errors": {
+        "load": {
+          "validation": "We could not read the rules.",
+          "forbidden": "You do not have permission to see the rules of this course.",
+          "notFound": "The course was not found.",
+          "conflict": "We could not read the rules right now.",
+          "unavailable": "The rules could not be loaded. Try again."
+        },
+        "retire": {
+          "validation": "The rule could not be retired.",
+          "forbidden": "You do not have permission to retire rules.",
+          "notFound": "The rule no longer exists.",
+          "conflict": "The rule changed while you were looking at it. Reload the list.",
+          "unavailable": "The rule could not be retired. Try again."
+        }
+      },
+      "withoutEffect": "This rule did not change the grades. When the grades were measured without the cases the new rules came from, it did not bring them closer to the reference. You decide whether to keep it."
     }
   },
   "contentNodeCreate": {
@@ -44627,7 +44914,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
+      "visibleHint": "The challenge is published when created. This option only controls its visibility in this course. To start it, the student must also meet its dates and prerequisites.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -44665,15 +44952,16 @@
     "reviewStep": {
       "title": "Review and create the challenge",
       "hint": "See how it looks. «Change» takes you back to its step.",
-      "publishTitle": "Published on save",
-      "publishBody": "Students see it as soon as you create it.",
-      "toDraft": "Keep as draft",
-      "draftTitle": "Stays as a draft",
-      "draftBody": "Students will not see it until you publish it.",
-      "toPublish": "Publish on save",
+      "publishTitle": "Visible to students",
+      "publishBody": "The challenge is published when created. Students can access it from this course once they meet its dates and prerequisites.",
+      "toDraft": "Hide in this course",
+      "draftTitle": "Hidden from students",
+      "draftBody": "The challenge is published when created, but stays hidden in this course. To show it later, enable its visibility in the course.",
+      "toPublish": "Show in this course",
       "errorTitle": "We could not create the challenge",
       "baselineWaitTitle": "Validating the challenge",
       "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
+      "automaticGrading": "Switch to automatic grading and publish",
       "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Change {{ step }}",
       "icon": "Icon",
@@ -44689,8 +44977,7 @@
       "noClose": "No closing date",
       "prerequisites": "Prerequisites",
       "questions": "Questions",
-      "create": "Create challenge",
-      "saveDraft": "Save draft"
+      "create": "Create challenge"
     },
     "review": {
       "name": "Name",
@@ -44820,6 +45107,7 @@
       "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
+      "hideFailed": "The challenge was published, but its node could not be hidden. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
@@ -44849,7 +45137,7 @@
         "title": "How the practical challenge is built",
         "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
         "technologyMissing": "Choose at least one technology.",
-        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
       "publishRequiredTitle": "Content required",
@@ -44877,7 +45165,7 @@
         "runsPending": "Confirmed once the technologies are verified",
         "noTechnologies": "You have not chosen any technologies yet.",
         "starts": "Stays",
-        "startsDraft": "As a draft, with its node hidden",
+        "startsDraft": "As a draft until creation is finished",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
           "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
@@ -45003,7 +45291,7 @@
       "prerequisiteSome": "With prerequisites",
       "mandatory": "Mandatory",
       "mandatoryHint": "It counts to complete the unit and in the ranking.",
-      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "visibleHint": "Controls visibility in this course. The challenge is published when created; the student must also meet its dates and prerequisites.",
       "prerequisitesTitle": "Prerequisites",
       "summaryOne": "Has to complete 1 element first: {{ names }}",
       "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
@@ -46639,6 +46927,325 @@
       }
     }
   },
+  "calibrationCopilot": {
+    "coverage": {
+      "LOW": "{{ count }} low cases missing in {{ criterion }}",
+      "MEDIUM": "{{ count }} medium cases missing in {{ criterion }}",
+      "HIGH": "{{ count }} high cases missing in {{ criterion }}",
+      "fix": "Add cases with that grade on this criterion, or change the grades of the cases you have."
+    },
+    "intro": {
+      "title": "Before you begin",
+      "team": "The team includes the lead evaluator, second evaluator and arbiter.",
+      "confirm": "You confirm everything the copilot proposes.",
+      "frozen": "Rules for a challenge with graded attempts are frozen.",
+      "doubt": "A score is in doubt when the team cannot resolve a difference.",
+      "continue": "Start",
+      "skip": "Skip"
+    },
+    "proposal": {
+      "personalKey": "your own key",
+      "caseCount": "Number of conversations (1 to 12)",
+      "evaluatorOption": "Evaluator {{ n }}",
+      "criterion": "Criterion",
+      "behavior": "Behavior",
+      "example": "Example",
+      "guidance": "Guidance",
+      "catalogSkill": "Catalog guidance",
+      "useSkill": "Add {{ name }}",
+      "removeSkill": "Remove {{ name }}",
+      "removeCriterion": "Remove {{ name }}",
+      "inherit": "Use the course guidance",
+      "useSkills": "Use guidance",
+      "noSkills": "Continue without guidance",
+      "title": "Assistant proposal",
+      "accept": "Accept",
+      "pendingHint": "Review and accept or edit the proposal before continuing.",
+      "criteriaCount": "{{ count }} criteria"
+    },
+    "title": "Calibration assistant",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "turnCounter": "Message {{ n }} of {{ max }}",
+    "nearLimit": "{{ left }} messages left in this conversation.",
+    "thinking": "Thinking…",
+    "phases": {
+      "readingContext": "Reading the course program",
+      "drafting": "Drafting the proposal",
+      "validating": "Checking that it is valid",
+      "generatingCase": "Writing conversation {{ current }} of {{ total }}",
+      "rehearsingCase": "Rehearsing conversation {{ current }} of {{ total }}"
+    },
+    "stages": {
+      "scope": "Scope",
+      "focus": "Focus",
+      "criteria": "Criteria",
+      "skills": "Skills",
+      "cases": "Conversations",
+      "rehearsal": "Rehearsal",
+      "summary": "Summary",
+      "done": "Done",
+      "abandoned": "Abandoned"
+    },
+    "phaseGroups": {
+      "define": "What you evaluate",
+      "trials": "Practice conversations",
+      "review": "Final review"
+    },
+    "checklist": {
+      "LEVELS_MISSING": "Conversation coverage",
+      "LEVELS_INCOMPLETE": "Conversation coverage",
+      "PROPOSAL_PENDING": "Review the pending proposal",
+      "SCOPE_SET": "You chose what to calibrate",
+      "DIMENSIONS_COUNT": "You defined the criteria to evaluate",
+      "WEIGHTS_SUM_100": "Each criterion has its weight",
+      "CRITERIA_ALL": "Each criterion has its description",
+      "LEVELS_ALL": "Each criterion has its three grades: low, medium and high",
+      "SKILLS_DECIDED": "You decided whether the evaluator uses skills",
+      "CASES_COUNT": "You wrote the practice conversations",
+      "CASE_NOTES_CONFIRMED": "You confirmed the notes of each conversation",
+      "REHEARSAL_DONE": "You rehearsed the conversations",
+      "SUMMARY_APPROVED": "You approved the summary"
+    },
+    "caseStatus": {
+      "toReview": "To review",
+      "confirmed": "Confirmed"
+    },
+    "rehearsal": {
+      "none": "Not rehearsed",
+      "done": "Rehearsed",
+      "stale": "Rehearsal out of date",
+      "skipped": "Rehearsal skipped",
+      "doubtful": "{{ gap }} points or more away from the target: {{ names }}"
+    },
+    "notices": {
+      "network": "There is no connection to the server. Your text is still in the message box.",
+      "stillThinking": "I'm still thinking. You can wait or ask again.",
+      "unexpected": "Something did not go as expected. Try again in a moment."
+    },
+    "actions": {
+      "send": "Send",
+      "retry": "Retry",
+      "reload": "Refresh",
+      "continue": "Continue",
+      "advanceTo": "Go to {{ stage }}",
+      "back": "Back",
+      "abandon": "Start over",
+      "handoff": "Go to final review",
+      "requestProposal": "Request the proposal",
+      "continueWaitHint": "Wait for the assistant to finish before continuing."
+    },
+    "stageIncompleteHint": "This step is not complete yet",
+    "description": "Build the calibration with the assistant, task by task",
+    "tabs": {
+      "label": "View",
+      "guide": "Guide",
+      "assistant": "Assistant"
+    },
+    "phase": {
+      "label": "Phases",
+      "progress": "{{ done }} of {{ total }}",
+      "complete": "✓ Complete"
+    },
+    "taskState": {
+      "done": "Done",
+      "current": "You are here",
+      "pending": "Pending",
+      "inProgress": "In progress"
+    },
+    "taskLead": {
+      "scope": "We define what to calibrate: the whole course or one challenge.",
+      "focus": "We choose 2 to 5 criteria. By default they all weigh the same; if you want, you change how much each one weighs.",
+      "criteria": "For each dimension, one sentence that says what good looks like.",
+      "skills": "Own guidelines the evaluator will follow in this course.",
+      "cases": "From 6 to 12 trial conversations, with scores you confirm.",
+      "rehearsal": "We compare your score with the real evaluator's.",
+      "summary": "Last review before calibrating."
+    },
+    "taskTip": {
+      "scope": "If there is already an active calibration, we only ask what changes.",
+      "focus": "You can edit names and weights directly, or ask the assistant for a change.",
+      "criteria": "If a criterion does not convince you, edit it or ask the assistant to rewrite it.",
+      "skills": "A skill changes the real grade of the students.",
+      "cases": "If you have a real conversation, paste it and I will use it.",
+      "rehearsal": "A difference can reveal an ambiguous criterion.",
+      "summary": "If something falls short later, you fix a note without starting over."
+    },
+    "done": {
+      "scopeCourse": "Whole course",
+      "scopeChallenge": "One challenge",
+      "scopeChallengeOwn": "A challenge · own rubric",
+      "scopeChallengeInherit": "A challenge · course rubric",
+      "dimensions": "{{ count }} dimensions · weights {{ weights }}",
+      "criteria": "{{ count }} criteria written",
+      "cases": "{{ count }} conversations · {{ confirmed }} with confirmed notes",
+      "skillsUse": "{{ count }} skills chosen",
+      "skillsSkip": "No skills",
+      "rehearsal": "{{ done }} of {{ total }} rehearsed",
+      "skillsInherit": "The course skills"
+    },
+    "weights": {
+      "ok": "How each criterion counts: {{ shares }}",
+      "missing": "Each criterion needs a weight above 0",
+      "hint": "Each criterion needs a weight above 0"
+    },
+    "edit": {
+      "edit": "Edit",
+      "askChange": "Ask for a change",
+      "save": "Save",
+      "cancel": "Cancel",
+      "name": "Name",
+      "weight": "Weight",
+      "criterion": "Criterion",
+      "noteFor": "Notes for {{ name }}",
+      "editedByYou": "Edited by you",
+      "changedByAssistant": "Changed by the assistant",
+      "invalidWeight": "The weight must be between 1 and 100",
+      "emptyName": "The name cannot be empty",
+      "emptyCriterion": "The criterion cannot be empty",
+      "emptyLevel": "What it looks like and the example can't be empty",
+      "tooLong": "Each text must be 1000 characters or fewer",
+      "invalidScore": "Each score must be between 0 and 100",
+      "confirmNotes": "Confirm notes",
+      "generate": "Generate conversations",
+      "generateHint": "I build conversations with mixed levels per dimension.",
+      "rehearse": "Rehearse",
+      "rehearseAll": "Rehearse the conversations",
+      "skipRehearsal": "Skip rehearsal",
+      "teacherScore": "You: {{ score }}",
+      "evaluatorScore": "Evaluator: {{ score }}",
+      "noRehearsal": "Not rehearsed",
+      "skillsQuestion": "Does the evaluator follow a guideline from your course? Pick skills from the catalog or write your own.",
+      "skillsSkip": "Continue without skills",
+      "toReview": "To review",
+      "confirmed": "Confirmed",
+      "caseName": "Conversation {{ n }}",
+      "skillsInherited": "Inherited from the course",
+      "skillsInheritedHint": "This challenge uses the skills of the course. If you pick others, they replace them: they are not combined.",
+      "skillsInheritedError": "We could not read the skills of the course.",
+      "skillsInheritedEmpty": "The course has no active skills.",
+      "skillsRetry": "Try again",
+      "skillsChange": "Change",
+      "skillsChosen": "Chosen skills",
+      "skillsNoneChosen": "The evaluator will continue without skills.",
+      "skillsNoneYet": "You have not chosen any yet.",
+      "skillsInline": "Your own",
+      "skillsChars": "{{ count }} of {{ max }} characters",
+      "skillsRemove": "Remove",
+      "skillsTotal": "Total of your own skills: {{ count }} of {{ max }} characters",
+      "skillsCatalog": "Catalog skills",
+      "skillsCatalogError": "We could not read the skills catalog.",
+      "skillsCatalogEmpty": "The catalog has no skills available.",
+      "skillsInlineTitle": "Write your own skill",
+      "skillsInlineName": "Skill name",
+      "skillsInlineText": "Content in Markdown",
+      "skillsInlineAdd": "Add your own skill",
+      "skillsEmptyName": "Write a name for the skill.",
+      "skillsNameTooLong": "The name is too long (up to 120 characters).",
+      "skillsEmptyText": "Write the content of the skill.",
+      "skillsTextTooLong": "The skill is over 4000 characters.",
+      "skillsTotalTooLong": "Your own skills add up to more than 12000 characters. Shorten one or remove another.",
+      "skillsInherit": "Inherit the course skills",
+      "skillsProblem": {
+        "SKILL_UNKNOWN": "That skill is not in the catalog.",
+        "SKILL_KEY_UNAVAILABLE": "That skill is no longer available to you. Pick another from the catalog.",
+        "SKILL_CONTENT_REJECTED": "The content of the skill is not valid. Check it and try again.",
+        "SKILL_NOT_SELECTED": "That skill is no longer chosen."
+      }
+    },
+    "levels": {
+      "low": "Low grade",
+      "medium": "Medium grade",
+      "high": "High grade",
+      "pending": "Pending",
+      "behavior": "What it looks like",
+      "example": "Example",
+      "exampleLabel": "Example",
+      "askLabel": "{{ level }} of {{ name }}"
+    },
+    "focus": {
+      "label": "Change request about: {{ label }}",
+      "remove": "Remove topic",
+      "placeholder": "Tell me what you want to change…"
+    },
+    "guideMode": {
+      "title": "How would you like me to guide you?",
+      "firstTime": "It's my first time: explain everything",
+      "direct": "I've done this before: let's get to the point",
+      "recommended": "Recommended",
+      "currentFirstTime": "Mode: first time",
+      "currentDirect": "Mode: straight to the point",
+      "switchToDirect": "Switch to straight to the point",
+      "switchToFirstTime": "Switch to first time"
+    },
+    "chat": {
+      "author": "Assistant",
+      "placeholder": "Write what you want to evaluate…",
+      "emptyTitle": "No messages yet",
+      "emptyBody": "Write your first question to get started.",
+      "preparingTitle": "Preparing the proposal…",
+      "preparingBody": "It will appear here in a few seconds.",
+      "legend": "It proposes in the guide; you confirm what stays.",
+      "counter": "Message {{ n }} of {{ max }}",
+      "failure": "I could not answer now. Your work is saved.",
+      "retry": "Retry",
+      "otherMethod": "Upload the calibration file",
+      "conflict": "It was updated in another tab. We reloaded the state; your text is still in the box.",
+      "reload": "Reload"
+    },
+    "page": {
+      "loading": "Loading the conversation…",
+      "emptyTitle": "No open conversation",
+      "emptyBody": "Open the calibration to start.",
+      "blocked": "This conversation cannot continue. You can continue with the other method."
+    },
+    "map": {
+      "open": "See the whole journey",
+      "title": "Calibration journey",
+      "go": "Go to {{ task }}",
+      "close": "Close"
+    },
+    "summary": {
+      "sentence": "You will calibrate with {{ cases }} conversations and {{ notes }} notes you reviewed.",
+      "dimensions": "Dimensions",
+      "criteria": "Criteria",
+      "cases": "Conversations",
+      "approve": "Approve summary",
+      "approved": "Summary approved",
+      "handoffHint": "Once the summary is approved, go to the final review.",
+      "doubtful": "Review these conversations before the handoff: {{ names }}.",
+      "challengeRules": "If you approve, this calibration rules this challenge from the next attempt.",
+      "challengeFrozen": "This challenge already has graded students: the new calibration is saved, but it does not replace the one that graded them."
+    },
+    "live": {
+      "reply": "Assistant reply"
+    },
+    "scope": {
+      "question": "Which rubric grades this challenge?",
+      "label": "Challenge rubric",
+      "inherit": "Use the course rubric",
+      "own": "Build its own rubric",
+      "inheritUnavailable": "The course has no active calibration yet, so there is no rubric to inherit. Build its own or calibrate the course first.",
+      "inheritHint": "The challenge is graded with the dimensions of the active calibration of the course. We only build its trial conversations.",
+      "ownHint": "We define the criteria of this challenge in the next steps."
+    },
+    "resumed": "You are continuing the conversation you started on {{ from }}.",
+    "restart": {
+      "title": "Start over?",
+      "body": "This conversation and everything you built in it are deleted. The calibrations you already sent do not change.",
+      "confirm": "Delete and start over",
+      "cancel": "Keep this one"
+    },
+    "opening": {
+      "continueHint": "I could not prepare the opening right now. You can continue the conversation from the message box.",
+      "request": {
+        "scope": "Propose the scope for this calibration",
+        "focus": "Propose the criteria for this stage",
+        "criteria": "Propose the descriptions and levels for this stage",
+        "skills": "Propose the guidelines for this stage"
+      }
+    }
+  },
   "studentKeys": {
     "title": "Student keys",
     "intro": {
@@ -47030,5 +47637,233 @@
       "foot": "What you do not change follows the institution values.",
       "links": "Links and notes"
     }
+  },
+  "vpcr": {
+    "files": "Files",
+    "submittedAt": "Submitted at",
+    "autoGrade": {
+      "title": "Automatic grade",
+      "quality": "Score",
+      "sourceAutomatic": "Calculated automatically",
+      "gradedAt": "Graded"
+    },
+    "submittedReview": "Submitted review",
+    "loadingContent": "Loading review content...",
+    "loadingReview": "Loading the review...",
+    "errorLoadingTitle": "Error loading content",
+    "errorLoadingMessage": "Could not load the virtual peer code review content.",
+    "untitled": "Untitled",
+    "pullRequest": "Pull request",
+    "prTitle": "Title",
+    "prDescription": "Description",
+    "prAuthor": "Author",
+    "prNumber": "PR number",
+    "prStateLabel": "PR state",
+    "headBranch": "Source branch",
+    "baseBranch": "Target branch",
+    "conventions": "Conventions",
+    "codeChanges": "Code changes",
+    "submitReview": "Submit review",
+    "yourComments": "Your comments",
+    "noCommentsYet": "No comments yet",
+    "addComment": "Add comment",
+    "file": "File",
+    "side": "Side",
+    "targetType": "Target type",
+    "targetTypeFile": "File",
+    "targetTypePrMessage": "PR message",
+    "sideOld": "Original",
+    "sideNew": "Modified",
+    "branchRole": "Branch role",
+    "branchRoleSource": "Source",
+    "branchRoleTarget": "Target",
+    "prPart": "PR part",
+    "prPartTitle": "Title",
+    "prPartDescription": "Description",
+    "prPartBranch": "Branch",
+    "prPartGeneral": "General",
+    "commentBody": "Comment body",
+    "commentPlaceholder": "Write your comment here...",
+    "suggestedFix": "Suggested fix",
+    "suggestedFixPlaceholder": "Write the suggested fix here...",
+    "decision": "Decision",
+    "decisionApprove": "Approve",
+    "decisionRequestChanges": "Request changes",
+    "decisionCommentOnly": "Comment only",
+    "submissionSummary": "Review summary",
+    "summarizeYourReview": "Summarize your code review...",
+    "submissionSuccess": "Review submitted successfully",
+    "submissionError": "Could not submit the review",
+    "submissionAlreadySubmitted": "The review was already submitted",
+    "severity": "Severity",
+    "severityBlocker": "Blocker",
+    "severityMajor": "Major",
+    "severityMinor": "Minor",
+    "severitySuggestion": "Suggestion",
+    "fileStatusAdded": "Added",
+    "fileStatusRemoved": "Removed",
+    "fileStatusModified": "Modified",
+    "fileStatusUnchanged": "Unchanged",
+    "fileStatusUnknown": "Unknown",
+    "noFilesToDisplay": "No files to display",
+    "noNewlineAtEnd": "No newline at end of file",
+    "previewRequired": "Generate a preview before continuing.",
+    "statusReady": "Published",
+    "statusDraft": "Draft",
+    "statusEmpty": "No content",
+    "version": "Version",
+    "markReady": "Mark as ready",
+    "expectedFindings": "Expected findings",
+    "unavailableTitle": "Review content unavailable",
+    "unavailableBody": "There is no published version of this review for the attempt.",
+    "backToCourse": "Back to the course",
+    "startLine": "Start line",
+    "endLine": "End line",
+    "selectedRange": "Selected range",
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
+    "prState": {
+      "OPEN": "Open",
+      "DRAFT": "Draft",
+      "MERGED": "Merged",
+      "CLOSED": "Closed"
+    },
+    "errors": {
+      "load": "Could not load the review content. Try again.",
+      "preview": "Could not generate the preview. Check the files and try again.",
+      "anchor": "Could not validate the anchor. Pick a range from the current diff.",
+      "save": "Could not save the draft. Try again.",
+      "ready": "Could not publish the content. Fix the problems and try again.",
+      "forbidden": "You do not have permission to do this.",
+      "notFound": "The requested review was not found.",
+      "conflict": "Someone else saved changes while you were editing. Review the current version.",
+      "validation": "Check the marked fields and try again.",
+      "submit": "Could not submit the review. Try again in a few seconds.",
+      "invalidComment": "Check the comment before adding it.",
+      "submissionReadTitle": "Could not read your submission",
+      "submissionUnavailable": "We could not check whether you already submitted this review. Your local draft keeps being saved, and you can try again.",
+      "conflictIncoming": "Version {{ version }} arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictIncomingUnknown": "A newer version arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictTakeIncoming": "Take the incoming version",
+      "conflictResolved": "The incoming version is on screen now.",
+      "submissionConflict": "There is a more recent version of your submission. Please review the changes."
+    },
+    "teacher": {
+      "noSubmissionTitle": "No review yet",
+      "noSubmissionBody": "The student has not submitted a review for this attempt."
+    },
+    "localDraft": {
+      "restoreTitle": "A local draft is available",
+      "restoreMessage": "We found a draft saved in this browser for this content version. Restore it or discard it?",
+      "authoringRestoreMessage": "We found authoring changes saved in this browser. They do not replace the draft saved on the server.",
+      "restore": "Restore draft",
+      "discard": "Discard draft",
+      "unavailableTitle": "The local draft is unavailable",
+      "storageError": "We could not read or save the draft in this browser. You can continue and save or submit your changes manually.",
+      "invalid": "The local draft is invalid and was discarded. You can continue with the content from the server.",
+      "incompatible": "The draft is not compatible with this review's limits. Discard it or check its contents.",
+      "versionUnavailable": "We could not identify the content version, so this draft cannot be saved in the browser.",
+      "saving": "Saving the draft in this browser...",
+      "saved": "Draft saved in this browser."
+    },
+    "validation": {
+      "filesRequired": "Add at least one file.",
+      "filesLimit": "You can add up to 10 files.",
+      "invalidFileExtension": "Format not supported for the file extension.",
+      "duplicatePath": "Two files cannot share the same path.",
+      "fileContentRequired": "The file needs original or modified content.",
+      "fileBytes": "A file exceeds the 128 KiB limit.",
+      "fileLines": "A file exceeds the 1,000-line limit.",
+      "fileChangeRequired": "At least one file must have changes.",
+      "fileNoChange": "This file has no changes.",
+      "previewRequired": "Generate a current preview before publishing.",
+      "findingRequired": "Add at least one finding with a valid anchor.",
+      "commentBodyRequired": "Write the comment body.",
+      "commentBodyLimit": "The comment exceeds the character limit.",
+      "suggestedFixLimit": "The suggested fix exceeds the character limit.",
+      "fileRequired": "Pick a file.",
+      "startLineRequired": "Enter a valid start line.",
+      "endLineRequired": "The end line must be greater than or equal to the start line.",
+      "sideRequired": "Pick the diff side.",
+      "prPartRequired": "Pick the PR part.",
+      "branchRoleRequired": "Pick the branch role.",
+      "commentsLimit": "You reached the maximum number of comments.",
+      "commentsRequired": "Add at least one comment before submitting.",
+      "summaryLimit": "The summary exceeds the character limit.",
+      "anchorRequired": "Pick a range and a finding for the anchor.",
+      "anchorFileRequired": "The anchor and the finding must belong to the same file.",
+      "prNumberInvalid": "The pull request number must be a positive whole number.",
+      "titleRequired": "Add a title for the challenge.",
+      "statementRequired": "Write the challenge statement.",
+      "findingIncomplete": "Every finding needs a title, a file and at least one anchor.",
+      "submission": "The review is not ready to be sent"
+    },
+    "authoring": {
+      "title": "Create Virtual Peer Code Review",
+      "basicInfo": "Basic information",
+      "titleLabel": "Title",
+      "statementLabel": "Statement",
+      "languageLabel": "Programming language",
+      "unsupportedLanguageTitle": "Unsupported programming language",
+      "unsupportedLanguageMessage": "This review uses a language this version does not support. Choose an available language to edit it.",
+      "draftSaved": "Draft saved successfully",
+      "published": "Content published successfully",
+      "noFiles": "No files",
+      "addFile": "Add file",
+      "preview": "Diff preview",
+      "filePath": "File path",
+      "originalContent": "Original content",
+      "modifiedContent": "Modified content",
+      "noPreview": "No preview available",
+      "loadExample": "Load initial example",
+      "noContentTitle": "No content yet",
+      "noContentBody": "Save a draft or load the initial example to start.",
+      "messageTitle": "Authoring status",
+      "problemsTitle": "Review these points",
+      "conventionsLabel": "Review conventions",
+      "conventionsHint": "One convention per line.",
+      "filesHint": "Each file uses a relative path with an extension supported by the selected language. Null original or modified content means added or deleted.",
+      "noFilesHint": "Add at least one file before previewing.",
+      "addFinding": "Add finding",
+      "findingsHint": "Findings are private: students do not see them. At least one needs a current anchor to publish.",
+      "findingTitle": "Finding title",
+      "findingExplanation": "Explanation",
+      "noAnchors": "No anchors yet.",
+      "noFindings": "No expected findings",
+      "noFindingsHint": "Add at least one to publish the review.",
+      "previewStale": "Preview is out of date",
+      "previewStaleHint": "Generate the preview again after editing the content.",
+      "warnings": "Warnings",
+      "anchorTitle": "Anchor a finding in the diff",
+      "anchorHint": "Pick a finding and a diff range.",
+      "attachAnchor": "Add anchor",
+      "previewHint": "Generate the preview to inspect the diff and anchor findings.",
+      "anchorAdded": "Anchor added to the finding.",
+      "fixProblems": "Fix the listed points and try again.",
+      "exampleTitle": "Code review: discounts",
+      "exampleStatement": "Review the discount service change. Identify business problems, leave anchored comments on the diff, and choose a decision.",
+      "exampleConventions": "Discounts must respect the defined minimum amount.\nA comment must explain the impact and propose a fix.",
+      "examplePrTitle": "Apply discounts to totals",
+      "examplePrDescription": "Discount rules are added for standard and member customers to the totals service.",
+      "exampleFinding1Title": "The exact minimum subtotal is incorrectly excluded",
+      "exampleFinding1Explanation": "The minimum is inclusive, but this comparison omits a subtotal of exactly 100.00.",
+      "exampleFinding2Title": "Tests do not cover the inclusive minimum limit",
+      "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value.",
+      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again.",
+      "warningNoFinalNewlineOriginal": "The original file has no final newline: the diff shows the last line as changed.",
+      "warningNoFinalNewlineModified": "The modified file has no final newline: the diff shows the last line as changed.",
+      "warningNoChanges": "This file has no changes: the diff shows nothing to review.",
+      "warningUnknown": "The preview reported a condition this screen cannot explain yet.",
+      "removeFile": "Remove the file {{ path }}",
+      "removeFinding": "Remove the finding {{ title }}",
+      "pullRequest": "Pull Request"
+    },
+    "diffLineAdded": "Added",
+    "diffLineRemoved": "Removed",
+    "submissionStatusSubmitted": "Submitted"
   }
 }

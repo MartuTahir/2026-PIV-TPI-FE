@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, type UrlTree } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map, switchMap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -79,6 +79,7 @@ import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
   challengePublicationErrorKey,
+  isGradingPlanModeConflict,
 } from '../../../challenges/data-access/challenge-page-errors';
 import { PublicationBaselineUnusableError } from '../../../challenges/data-access/publication-baseline-wait';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
@@ -432,6 +433,8 @@ interface Progress {
   readonly challenge: SavedChallenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
+  /** Last confirmed `available` state of the created node, so retries can reconcile changes. */
+  readonly nodeAvailable?: boolean;
   /**
    * The content of the «Contenido» step is saved for the challenge: the quiz, or the practical
    * editor handing the challenge back with its content saved.
@@ -1725,10 +1728,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
   /**
-   * A new challenge that will be published when it is added: the Motor refuses to publish a challenge
-   * without its content.
+   * An authored challenge is published regardless of its node's visibility in the course.
+   * The Motor requires its content before publication.
    */
-  readonly mustPublish = computed(() => this.ownsChallenge() && this.publishVisible());
+  readonly mustPublish = computed(() => this.ownsChallenge());
   /**
    * The quiz composer of a new theoretical challenge. It stays on the page from the first step on
    * (hidden outside «Contenido»), so its questions survive going back and forth.
@@ -1755,9 +1758,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () => this.contentState() === 'configured' || this.contentState() === 'generated',
   );
   /**
-   * A quiz started has to add up before going on; an empty one may stay empty unless the challenge
-   * is going to be published, which requires its content. A practical challenge has to be generated
-   * and saved in its editor first.
+   * An authored quiz must be complete before going on, including when hidden in the course.
+   * A practical challenge has to be generated and saved in its editor first.
    */
   readonly contentStepValid = computed(() => {
     if (this.source() === 'existing') return true;
@@ -1769,12 +1771,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const composer = this.composer();
       return !composer?.hasUnsavedComposition() || composer.contentProblem() === null;
     }
-    if (this.mustPublish()) return this.contentReady();
-    return (
-      this.contentState() !== 'invalid' &&
-      this.contentState() !== 'notGenerated' &&
-      this.contentState() !== 'unsaved'
-    );
+    return this.contentReady();
   });
   /**
    * What the review says about the content: its state and the figures of a configured quiz. A quiz
@@ -2250,7 +2247,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   /**
    * What to fix on the wizard's theoretical «Contenido», beside «Siguiente», once the teacher tried
-   * (Figma 2.8d and 2.8f). Same rule as before: an empty quiz only stops a challenge to publish.
+   * (Figma 2.8d and 2.8f): an empty quiz always stops a newly authored challenge, even when hidden.
    */
   readonly quizMissingHint = computed(() => {
     this.i18n.lang();
@@ -2672,6 +2669,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
+  /**
+   * The failure on screen is the engine refusing the publication because an active grading plan
+   * needs `AUTOMATIC` grading. The review then offers the action that resolves it: the rules step
+   * is locked for a challenge that already exists, so the mode cannot be changed there.
+   */
+  readonly gradingPlanModeConflict = signal(false);
+  /**
+   * Challenge whose publication the engine refused with that code. It is read back by the action
+   * that fixes it: `finish()` can publish a challenge that `progress` does not hold (it falls back
+   * to the one linked to the node), and there the id would be missing.
+   */
+  private gradingPlanConflictId = '';
   private readonly progress = signal<Progress>(NOTHING_SAVED);
   /**
    * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
@@ -2691,11 +2700,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     if (this.nodeId()) return 'entityEditor.save';
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
-    // The wizard says what saving does (Figma 2.9a/b): the banner above switches it.
+    // Visibility only changes the course node; both choices create a published challenge.
     if (this.rulesInWizard()) {
-      return this.publishVisible()
-        ? 'challengeNodeCreate.reviewStep.create'
-        : 'challengeNodeCreate.reviewStep.saveDraft';
+      return 'challengeNodeCreate.reviewStep.create';
     }
     return 'challengeNodeCreate.actions.save';
   });
@@ -3499,6 +3506,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setLivesMode(value: string): void {
     if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
+    if (value === 'NONE') this.clearRetries();
   }
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
@@ -3578,7 +3586,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return this.form.selection.options().find(option => option.id === id)?.name ?? id;
   }
 
-  /** The checkbox publishes a new challenge and makes the node available: content is no longer optional. */
+  /** Controls whether the course node is visible to students; new challenges always publish. */
   setPublishVisible(value: boolean): void {
     this.publishVisible.set(value);
   }
@@ -3593,6 +3601,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
+    // An exam takes no life and allows no items; with no life there are no free attempts either.
+    if (on) {
+      this.setItemsAllowed('off');
+      this.clearRetries();
+    }
+  }
+
+  /** «No consume vida» has no attempts without losing one: the value goes back to none. */
+  private clearRetries(): void {
+    this.form.retries.set('0');
+    this.form.settings.update(s => ({
+      ...s,
+      cooldownMinutes: 0,
+      retryPenaltyPercent: 0,
+      countedAttempt: 'BEST',
+    }));
   }
 
   /** «Sin» sends no prerequisite but keeps what was marked; «Con» gives it back and unfolds. */
@@ -3748,6 +3772,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (!this.unit()) {
+      // Written straight into the message: the pending publication refusal no longer applies, so
+      // its action must not travel with this other reason.
+      this.gradingPlanModeConflict.set(false);
+      this.gradingPlanConflictId = '';
       this.errorMessage.set(this.i18n.t('challengeNodeCreate.errors.unitMissing'));
       return;
     }
@@ -4217,7 +4245,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // reusing it keeps the flow going instead of failing with a duplicate name.
     const existing = this.existingNodeOf(unitId, dto);
     if (existing) {
-      this.progress.update(progress => ({ ...progress, nodeId: existing.id }));
+      this.progress.update(progress => ({
+        ...progress,
+        nodeId: existing.id,
+        nodeAvailable: existing.available,
+      }));
       this.writeDraft();
       this.saveContent();
       return;
@@ -4227,7 +4259,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
         return;
       }
-      this.progress.update(progress => ({ ...progress, nodeId: node.id }));
+      this.progress.update(progress => ({
+        ...progress,
+        nodeId: node.id,
+        nodeAvailable: node.available ?? dto.available,
+      }));
       this.writeDraft();
       this.saveContent();
     };
@@ -4254,7 +4290,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
             return;
           }
-          this.progress.update(progress => ({ ...progress, nodeId: stored.id }));
+          this.progress.update(progress => ({
+            ...progress,
+            nodeId: stored.id,
+            nodeAvailable: stored.available,
+          }));
           this.writeDraft();
           this.saveContent();
         },
@@ -4422,9 +4462,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Everything is saved: the page goes back to the course. A new challenge travels with it, as the
-   * content editors hand it back; a practical one was already generated in «Contenido». When the
-   * teacher asked for it to be visible, the challenge is published first: the course then enables
-   * its node, so neither of them is ever shown while the other is still a draft.
+   * content editors hand it back; a practical one was already generated in «Contenido». The
+   * challenge is published first, even when hidden. The course node's availability alone
+   * determines whether students can see it.
    */
   private finish(): void {
     const nodeId = this.progress().nodeId;
@@ -4449,10 +4489,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.publishAndLeave(challengeId);
       return;
     }
-    // A new challenge is born not startable: the teacher asked for it, so it is enabled here
-    // instead of depending on the course's hand-back.
-    if (this.source() === 'new' && this.publishVisible()) {
-      this.enableNodeAndLeave(challengeId);
+    // Reconcile the node's course visibility with the teacher's latest choice before leaving.
+    if (this.source() === 'new') {
+      this.syncNodeVisibilityAndLeave(challengeId);
       return;
     }
     this.leaveWithChallenge(challengeId);
@@ -4757,9 +4796,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * Publishes the challenge just created; its node is enabled by the course once this succeeds.
-   * The engine may have published it already when its content was confirmed, so the state is read
-   * first and the request is only sent when it is still needed.
+   * Publishes the challenge just created; its node is only enabled afterwards when visibility was
+   * requested. The engine may have published it already when its content was confirmed, so the
+   * state is read first and the request is only sent when it is still needed.
    */
   private publishAndLeave(challengeId: string): void {
     this.leaveConfirmed = false;
@@ -4811,7 +4850,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private markPublishedAndLeave(challengeId: string): void {
     this.progress.update(progress => ({ ...progress, published: true }));
     this.writeDraft();
-    this.enableNodeAndLeave(challengeId);
+    this.syncNodeVisibilityAndLeave(challengeId);
   }
 
   /**
@@ -4819,6 +4858,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * the refusal is then the state, not a failure of this page, so the flow goes on.
    */
   private publishFailure(challengeId: string, error: unknown): void {
+    const conflict = isGradingPlanModeConflict(error);
+    this.gradingPlanConflictId = conflict ? challengeId : '';
     this.challenges
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -4830,29 +4871,107 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             this.markPublishedAndLeave(challengeId);
             return;
           }
-          this.fail(this.i18n.t(challengePublicationErrorKey(error)));
+          this.fail(this.i18n.t(challengePublicationErrorKey(error)), conflict);
         },
         // The publication error is the one to tell; the read that tried to explain it is quiet.
-        error: () => this.fail(this.i18n.t(challengePublicationErrorKey(error))),
+        error: () => this.fail(this.i18n.t(challengePublicationErrorKey(error)), conflict),
       });
   }
 
   /**
-   * Enables the node before leaving when the teacher asked for it. The course repeats this on the
-   * hand-back, but the page does not depend on that: a failed publish retry or a reload could leave
-   * the node blocked even though its challenge is published and it has no prerequisites.
+   * Writes the `AUTOMATIC` grading mode an active grading plan requires and publishes again.
+   *
+   * The engine holds the contradiction and will not publish until one of the two settings moves;
+   * the «Reglas» step is locked for a challenge that already exists, so the page edits it here.
+   * The definition sent is the one the wizard created the challenge with, which carries no
+   * deadline and no opening date (only the node owns a window), so both travel empty, as they
+   * were stored.
    */
-  private enableNodeAndLeave(challengeId: string): void {
-    const nodeId = this.progress().nodeId;
-    if (!nodeId) {
+  automaticGradingAndPublish(): void {
+    // The refusal names its own challenge: `progress` may not carry it when the node did.
+    const challengeId = this.gradingPlanConflictId || (this.progress().challenge?.id ?? '');
+    const type = this.progress().challenge?.type;
+    if (!challengeId || this.saving()) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.gradingPlanModeConflict.set(false);
+    // The AI decision travels as the creation sent it: the form holds the raw settings, and only
+    // `settingsToSend` normalises the tutor type and the retry options the engine would reject.
+    const llmAllowed =
+      Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
+    this.challenges
+      .getChallenge(challengeId, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        switchMap(current =>
+          current.currentVersion === null
+            ? throwError(() => new Error('The challenge has no version to edit'))
+            : this.challenges
+                .updateChallenge(
+                  challengeId,
+                  {
+                    title: this.form.title(),
+                    description: this.form.description(),
+                    difficulty: this.form.difficulty(),
+                    retries: Number(this.form.retries()),
+                    approvalThreshold: Number(this.form.approvalThreshold()),
+                    dueDate: null,
+                    opensAt: null,
+                    settings: { ...this.form.settingsToSend(llmAllowed), gradingMode: 'AUTOMATIC' },
+                    baseVersion: current.currentVersion,
+                  },
+                  { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+                )
+                .pipe(map(() => current)),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: current => {
+          this.gradingPlanConflictId = '';
+          this.form.settings.update(settings => ({ ...settings, gradingMode: 'AUTOMATIC' }));
+          // The publication needs the type of the challenge, and `progress` does not carry it when
+          // the node did: the read above always answers it.
+          this.requestPublication(challengeId, type ?? current.type);
+        },
+        // The mode did not move: the reason still holds, so the message and the action stay up.
+        error: (err: unknown) =>
+          this.fail(
+            this.i18n.t(challengeMutationErrorKey(err, 'challengeNodeCreate.errors.contentFailed')),
+            true,
+          ),
+      });
+  }
+
+  /**
+   * Aligns the node's course visibility before leaving. When visible was requested, enables the
+   * node explicitly instead of relying on the course hand-back. When hidden was requested after
+   * a previous attempt already created the node as available, hides it before leaving.
+   */
+  private syncNodeVisibilityAndLeave(challengeId: string): void {
+    const { nodeId, nodeAvailable } = this.progress();
+    const visible = this.publishVisible();
+    if (!nodeId || (!visible && nodeAvailable !== true)) {
       this.leaveWithChallenge(challengeId);
       return;
     }
     this.store.updateAvailability(
       nodeId,
-      true,
-      () => this.leaveWithChallenge(challengeId),
-      () => this.fail(this.i18n.t('challengeNodeCreate.errors.enableFailed')),
+      visible,
+      () => {
+        this.progress.update(progress => ({ ...progress, nodeAvailable: visible }));
+        this.writeDraft();
+        this.leaveWithChallenge(challengeId);
+      },
+      () =>
+        this.fail(
+          this.i18n.t(
+            visible
+              ? 'challengeNodeCreate.errors.enableFailed'
+              : 'challengeNodeCreate.errors.hideFailed',
+          ),
+        ),
       { silent: true },
     );
   }
@@ -4892,11 +5011,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return this.router.serializeUrl(tree);
   }
 
-  private fail(message: string): void {
+  private fail(message: string, gradingPlanModeConflict = false): void {
     if (this.destroyRef.destroyed) return;
     this.openingPractical = false;
     this.leaveConfirmed = false;
     this.saving.set(false);
+    this.gradingPlanModeConflict.set(gradingPlanModeConflict);
+    // The id exists exactly while the refusal that names it is the one on screen.
+    if (!gradingPlanModeConflict) this.gradingPlanConflictId = '';
     this.errorMessage.set(message);
   }
 

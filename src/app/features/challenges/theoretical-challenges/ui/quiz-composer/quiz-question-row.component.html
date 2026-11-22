@@ -13,11 +13,6 @@
         {{ current.typeLabel }}
       </generic-badge>
     }
-    @if (current.excludedFromDraw) {
-      <generic-badge tone="gold" appearance="soft" size="sm">
-        {{ 'myQuiz.draw.excluded' | t }}
-      </generic-badge>
-    }
     @if (current.pendingBankWrite) {
       <generic-badge tone="secondary" appearance="soft" size="sm">
         {{ 'myQuiz.composer.pendingBankWrite' | t }}

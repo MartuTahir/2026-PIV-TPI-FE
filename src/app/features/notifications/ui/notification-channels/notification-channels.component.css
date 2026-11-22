@@ -21,9 +21,12 @@
   }
 }
 
+/* The two cards share a row and take the height of the taller one. Their content sits in the
+   middle, so the Telegram icon and button line up with the sound switch and the volume. */
 .integration-card {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: stretch;
   gap: var(--space-3);
   min-width: 0;
@@ -118,6 +121,37 @@
 .sound-control {
   flex: 0 0 auto;
   min-width: 0;
+}
+
+.sound-volume {
+  display: block;
+  width: min(100%, 18rem);
+  margin-top: var(--space-3);
+}
+
+/* The kit stacks the label, a large value and the range. Here the value sits beside "Volumen" at
+   label size, so the card stays as short as the Telegram one next to it. */
+.sound-volume ::ng-deep .slider-label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.sound-volume ::ng-deep .slider-value {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.sound-volume ::ng-deep .slider {
+  grid-column: 1 / -1;
+}
+
+.sound-volume-hint {
+  margin: var(--space-1) 0 0;
+  max-width: 18rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
 }
 
 .help-mark {

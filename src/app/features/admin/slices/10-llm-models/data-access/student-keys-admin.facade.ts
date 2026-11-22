@@ -34,6 +34,11 @@ const CODEX_PROVIDER = 'chatgpt-codex';
  * State of the organization's student keys. It joins the three reads of the Backoffice into the
  * view of the shared panel and sends every change back to llm-service, reloading what the change
  * touched. Failures are shown by the panel, so the requests skip the global toast.
+ *
+ * A switch or a checkbox of the panel flips itself on the click, before the facade hears of it.
+ * So every change shows the requested value at once and puts the saved one back if the save
+ * fails: the binding then changes, and the control goes back with it. Writing the same old value
+ * again would not move it, because Angular only passes a binding on when its value changes.
  */
 @Injectable()
 export class StudentKeysAdminFacade {
@@ -124,6 +129,8 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
+    const saved = this.settings();
+    this.settings.set(saved && { ...saved, enabled });
     this.service
       .saveSettings(enabled)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -133,6 +140,7 @@ export class StudentKeysAdminFacade {
           this.refreshAfterSave(enabled ? 'studentKeys.toast.mainOn' : 'studentKeys.toast.mainOff');
         },
         error: (error: unknown) => {
+          this.settings.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -143,6 +151,12 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
+    const saved = this.providers();
+    this.providers.set(
+      saved.map(provider =>
+        provider.provider === toggle.provider ? { ...provider, enabled: toggle.enabled } : provider,
+      ),
+    );
     this.service
       .saveProvider(toggle.provider, toggle.enabled)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -154,6 +168,7 @@ export class StudentKeysAdminFacade {
           this.refreshAfterSave('studentKeys.toast.saved');
         },
         error: (error: unknown) => {
+          this.providers.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -264,6 +279,8 @@ export class StudentKeysAdminFacade {
     if (this.busy() || enabled === undefined) return;
     this.error.set(null);
     this.busy.set(true);
+    const saved = this.settings();
+    this.settings.set(saved && { ...saved, teachersCanAdd: value });
     this.service
       .saveSettings(enabled, value)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -274,6 +291,7 @@ export class StudentKeysAdminFacade {
           this.toast.success(this.i18n.t('studentKeys.toast.saved'));
         },
         error: (error: unknown) => {
+          this.settings.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -325,8 +343,10 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
-    const models = this.models()
-      .map(change)
+    const saved = this.models();
+    const changed = saved.map(change);
+    this.models.set(changed);
+    const models = changed
       // The PUT replaces every mark and the backend drops the ones with no function on.
       .filter(model => model.codeAgentEnabled)
       .map(model => ({
@@ -342,6 +362,7 @@ export class StudentKeysAdminFacade {
       .subscribe({
         next: () => this.refreshAfterSave(toastKey),
         error: (error: unknown) => {
+          this.models.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },

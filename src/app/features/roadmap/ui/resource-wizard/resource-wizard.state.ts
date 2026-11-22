@@ -58,11 +58,20 @@ export function emptyResourceDraft(): ResourceDraft {
 
 /**
  * A field that stops the content step. `missing` = empty, `invalid` = written but wrong, `length` =
- * written but outside the length the roadmap accepts.
+ * written but outside the length the roadmap accepts, `duplicate` = a title already used in the unit
+ * or by another resource of the batch (the roadmap refuses two nodes with the same name in a unit).
  */
 export interface ContentIssue {
   readonly field: 'kind' | 'title' | 'description' | 'file' | 'link' | 'video' | 'text';
-  readonly reason: 'missing' | 'invalid' | 'length';
+  readonly reason: 'missing' | 'invalid' | 'length' | 'duplicate';
+}
+
+/**
+ * A title as the roadmap compares names: without the outer spaces and ignoring case. `toLowerCase`
+ * and not `toLocaleLowerCase`, so the comparison does not depend on the browser's language.
+ */
+export function comparableTitle(title: string): string {
+  return title.trim().toLowerCase();
 }
 
 /** The draft fields a roadmap refusal can point to; changing one of them clears that refusal. */
@@ -416,7 +425,16 @@ export class ResourceWizardState {
   /** The field the roadmap refused on the last try; cleared when the teacher changes that content. */
   readonly serverError = signal<ServerFieldError | null>(null);
 
-  readonly issues = computed(() => contentIssues(this.draft()));
+  /** The content issues, plus a repeated title when the batch says the title is already taken. */
+  readonly issues = computed<readonly ContentIssue[]>(() => {
+    const issues = contentIssues(this.draft());
+    if (issues.some(issue => issue.field === 'title') || !this.titleTaken()) return issues;
+    const duplicate: ContentIssue = { field: 'title', reason: 'duplicate' };
+    const index = issues.findIndex(issue => issue.field !== 'kind');
+    return index < 0
+      ? [...issues, duplicate]
+      : [...issues.slice(0, index), duplicate, ...issues.slice(index)];
+  });
   /** Whether the content step holds: this resource's own, or every resource of a batch. */
   readonly contentValid: Signal<boolean>;
   readonly availabilityProblem = computed(() => availabilityIssue(this.availability()));
@@ -431,7 +449,14 @@ export class ResourceWizardState {
    * A resource of a batch gets the steps of the batch and its own availability and requirement
    * (`shared`), so moving between steps is the batch's. Alone, it keeps its own.
    */
-  constructor(shared?: SharedWizardSignals) {
+  /**
+   * @param titleTaken Whether the title is used by another resource of the unit or of the batch; a
+   * lone resource has no unit to compare with, so its title is never taken.
+   */
+  constructor(
+    shared?: SharedWizardSignals,
+    private readonly titleTaken: () => boolean = () => false,
+  ) {
     this.availability = shared?.availability ?? signal<AvailabilityDraft>(emptyAvailability());
     this.requirement = shared?.requirement ?? signal<RequirementDraft>(emptyRequirement());
     this.step = shared?.step ?? signal<WizardStep>(1);

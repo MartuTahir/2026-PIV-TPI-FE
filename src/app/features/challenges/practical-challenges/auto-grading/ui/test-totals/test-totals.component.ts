@@ -75,7 +75,9 @@ export class TestTotalsComponent {
   readonly adjust = output<number[]>();
 
   readonly displayedServerErrors = computed(() =>
-    this.serverErrors().filter(error => error.rule !== 'POINTS_SUM'),
+    this.serverErrors().filter(
+      error => error.rule !== 'POINTS_SUM' || this.weightsError() === null,
+    ),
   );
 
   /**

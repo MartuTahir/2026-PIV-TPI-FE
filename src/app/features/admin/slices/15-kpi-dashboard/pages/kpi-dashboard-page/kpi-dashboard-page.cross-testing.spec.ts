@@ -12,6 +12,7 @@ import { SystemSettingsService } from '../../../../../../core/config/system-sett
 import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { fakeCourseKpiPageBackend } from '../../testing/fake-course-kpi-page.testing';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 /** Regression coverage: KPI endpoints have no period, so the page must not imply date filtering. */
@@ -44,6 +45,7 @@ describe('KpiDashboardPageComponent unsupported period regression', () => {
         {
           provide: KpiDashboardService,
           useValue: {
+            coursePageResource: fakeCourseKpiPageBackend(() => [COURSE_KPI]).coursePageResource,
             kpi: signal<CsatKpi | null>(PLATFORM_KPI),
             courseKpis: signal<CsatKpi[]>([COURSE_KPI]),
             platformKpis: {

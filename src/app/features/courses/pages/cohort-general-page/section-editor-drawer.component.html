@@ -1,13 +1,36 @@
-<generic-drawer
-  [closeLabel]="'common.actions.close' | t"
-  [open]="true"
-  size="lg"
-  [title]="'sectionDrawer.title' | t"
-  [subtitle]="section().title"
-  (closed)="close()"
->
-  <generic-tabs idPrefix="section-drawer" [tabs]="tabs()" [(activeId)]="activeTab" />
+@if (presentation() === 'drawer') {
+  <generic-drawer
+    [closeLabel]="'common.actions.close' | t"
+    [open]="true"
+    size="lg"
+    [title]="'sectionDrawer.title' | t"
+    [subtitle]="section().title"
+    (closed)="close()"
+  >
+    <generic-tabs idPrefix="section-drawer" [tabs]="tabs()" [(activeId)]="activeTab" />
+    <ng-container [ngTemplateOutlet]="body" />
 
+    <div footer class="dialog-actions">
+      @if (saveError()) {
+        <p class="save-error" role="alert">{{ saveError() }}</p>
+      }
+      <generic-button variant="secondary" size="sm" [disabled]="saving()" (click)="close()">
+        {{ 'entityEditor.cancel' | t }}
+      </generic-button>
+      <generic-button size="sm" [disabled]="saving()" (click)="save()">
+        {{ (saving() ? 'sectionDrawer.saving' : 'sectionDrawer.save') | t }}
+      </generic-button>
+    </div>
+  </generic-drawer>
+} @else {
+  <!-- In a page the steps and the buttons are the page's; the error is shown here. -->
+  @if (saveError()) {
+    <generic-callout tone="danger">{{ saveError() }}</generic-callout>
+  }
+  <ng-container [ngTemplateOutlet]="body" />
+}
+
+<ng-template #body>
   <!-- The form keeps every part in the DOM and shows the one of the tab, so nothing typed is lost. -->
   <div class="editor-panel">
     <app-section-settings-editor
@@ -155,16 +178,4 @@
       }
     </div>
   </div>
-
-  <div footer class="dialog-actions">
-    @if (saveError()) {
-      <p class="save-error" role="alert">{{ saveError() }}</p>
-    }
-    <generic-button variant="secondary" size="sm" [disabled]="saving()" (click)="close()">
-      {{ 'entityEditor.cancel' | t }}
-    </generic-button>
-    <generic-button size="sm" [disabled]="saving()" (click)="save()">
-      {{ (saving() ? 'sectionDrawer.saving' : 'sectionDrawer.save') | t }}
-    </generic-button>
-  </div>
-</generic-drawer>
+</ng-template>

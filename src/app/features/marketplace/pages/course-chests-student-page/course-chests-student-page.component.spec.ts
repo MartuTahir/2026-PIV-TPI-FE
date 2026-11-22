@@ -487,7 +487,13 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(reloadAccountSpy).toHaveBeenCalled();
     expect(reloadChestsSpy).toHaveBeenCalled();
     expect(flySpy).toHaveBeenCalledTimes(1);
-    expect(flySpy).toHaveBeenCalledWith(expect.objectContaining({ tier: 1, variant: 'azure' }));
+    // The prize takes off from the art of the tile the roulette stopped on.
+    const winnerArt = root.querySelector('[data-roulette-winner] app-item-art');
+    expect(winnerArt).not.toBeNull();
+    expect(flySpy).toHaveBeenCalledWith(
+      expect.objectContaining({ tier: 1, variant: 'azure' }),
+      winnerArt,
+    );
   });
 
   it('says a drawn life was not credited when the student already had every life', () => {

@@ -194,7 +194,7 @@ describe('AiConsumptionService', () => {
       );
     });
 
-    it('allDomainDetailsResource_asksT07ForTheThirteenDomainsItRecords', () => {
+    it('allDomainDetailsResource_asksT07ForTheFourteenDomainsItRecords', () => {
       // GIVEN / WHEN
       start(() =>
         service.allDomainDetailsResource(() => ({
@@ -216,6 +216,7 @@ describe('AiConsumptionService', () => {
         'authoring',
         'open_answer_grader',
         'practical_grader',
+        'calibration_copilot',
         'assistant',
         'platform',
         'unattributed',

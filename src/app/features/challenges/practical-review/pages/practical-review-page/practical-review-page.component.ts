@@ -66,6 +66,7 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { AiGradeReviewActionComponent } from '../../ui/ai-grade-review-action/ai-grade-review-action.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
@@ -107,6 +108,7 @@ import {
   ResolutionMode,
 } from '../../../practical-challenges/data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
+import { VPCR_ENABLED } from '../../../practical-challenges/data-access/vpcr.flag';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -170,11 +172,22 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
+import { VpcrTeacherSubmissionComponent } from '../../../practical-challenges/ui/vpcr-teacher-submission/vpcr-teacher-submission.component';
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
-import { authorFullName } from '../../../utils/marketplace-author.util';
 import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+
+/** Joins first and last names, dropping blanks and repeated spaces; empty when both are blank. */
+export function authorFullName(
+  firstNames: string | null | undefined,
+  lastNames: string | null | undefined,
+): string {
+  return [firstNames, lastNames]
+    .map(part => (part ?? '').trim().replace(/\s+/g, ' '))
+    .filter(part => part !== '')
+    .join(' ');
+}
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
@@ -337,6 +350,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     HelpHintComponent,
     HelpHintBesideTitleDirective,
     AiEvaluationComponent,
+    AiGradeReviewActionComponent,
     AiUsageFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
@@ -351,6 +365,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     InlineCompletionReviewComponent,
     ReviewBarComponent,
     AttemptReviewPackageComponent,
+    VpcrTeacherSubmissionComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -371,6 +386,7 @@ export class PracticalReviewPageComponent {
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
@@ -740,33 +756,6 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
-  /**
-   * The state of the attempt's sessions, shown in the page header so it stays visible on every
-   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
-   */
-  readonly sessionBadge = computed<{
-    label: string;
-    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
-  } | null>(() => {
-    this.i18n.lang();
-    const sessions = this.evidenceSummary()?.sessions ?? [];
-    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
-    if (!state) return null;
-    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
-      state === 'REVOKED'
-        ? 'danger'
-        : state === 'ACTIVE'
-          ? 'primary'
-          : state === 'ENDED'
-            ? 'success'
-            : state === 'EXPIRED'
-              ? 'gold'
-              : 'neutral';
-    return {
-      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
-      tone,
-    };
-  });
   /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
@@ -1398,6 +1387,23 @@ export class PracticalReviewPageComponent {
       ? this.projectId()
       : undefined,
   );
+  /**
+   * Where the teacher answers a grade the AI doubted: the course and the attempt of an open review of
+   * a git delivery, under the same conditions as the AI evaluation it sits next to. The card shows
+   * nothing unless the grade is held.
+   */
+  readonly aiReviewTarget = computed(() => {
+    const courseId = this.current()?.courseId;
+    const attemptId = this.attemptId();
+    return this.isTeacher &&
+      this.aiEvaluationRequested() &&
+      !this.isSqlReview() &&
+      this.gitDelivery() &&
+      courseId &&
+      attemptId
+      ? { courseId, attemptId }
+      : null;
+  });
   readonly aiEvaluationData = computed(() => {
     const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
     return value?.attemptId === this.attemptId() &&
@@ -2450,6 +2456,14 @@ export class PracticalReviewPageComponent {
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() => this.challengeId() ?? undefined);
+  /** Teacher review of a VPCR attempt reads the submitted review instead of a correction. */
+  readonly teacherVpcr = computed(
+    () =>
+      this.vpcrFlag &&
+      this.isTeacher &&
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
   /** Student-only: the inline read is owner-authorized, never a teacher fallback. */
   readonly isSqlReview = computed(() => {
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;

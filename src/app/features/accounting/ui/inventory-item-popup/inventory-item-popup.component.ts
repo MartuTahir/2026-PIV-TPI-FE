@@ -11,8 +11,9 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
-import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { ItemIcon3dComponent } from '../../../marketplace/ui/item-icon-3d/item-icon-3d.component';
 import { TPipe } from '../../../../core/i18n';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
@@ -39,7 +40,7 @@ export interface ItemUses {
     GenericBadge,
     GenericButton,
     GenericIcon,
-    GenericItemIcon,
+    ItemIcon3dComponent,
     PlatformMascotComponent,
   ],
   templateUrl: './inventory-item-popup.component.html',
