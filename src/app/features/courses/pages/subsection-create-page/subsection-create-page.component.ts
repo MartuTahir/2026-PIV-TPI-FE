@@ -329,6 +329,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           this.creating.set(true);
           this.store.syncSections({
             quiet: true,
+            includeSecondary: true,
             onOk: () => {
               const unit = this.store.unitOfCourseSection(section.title, section.id);
               if (!unit) {

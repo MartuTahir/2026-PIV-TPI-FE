@@ -329,21 +329,6 @@
         @if (removalError()) {
           <generic-callout tone="danger">{{ removalError() }}</generic-callout>
         }
-        @if (creationRuleError()) {
-          <generic-callout tone="danger">
-            {{ creationPartialMessage() }}
-            <button
-              type="button"
-              genericButton
-              variant="secondary"
-              size="sm"
-              [disabled]="creationSaving()"
-              (click)="retryCreatedRule()"
-            >
-              {{ 'graphEditor.save.retry' | t }}
-            </button>
-          </generic-callout>
-        }
         @if (connectionError(); as error) {
           <generic-callout tone="danger">
             {{ error }}
@@ -674,22 +659,13 @@
 </section>
 
 @if (creationContext(); as context) {
-  @if (!sectionFormOpen()) {
-    <app-create-type-chooser
-      [sections]="store.sections()"
-      [initialSectionId]="context.sectionId ?? ''"
-      [allowSectionCreation]="canCreateSections() && !context.sectionId"
-      (chosen)="onCreateChosen($event)"
-      (cancelled)="closeCreation()"
-    />
-  } @else {
-    <app-section-create-form
-      [sections]="store.sections()"
-      [saving]="creationSaving()"
-      (cancelled)="closeCreation()"
-      (sectionCompleted)="saveCreatedSection($event)"
-    />
-  }
+  <app-create-type-chooser
+    [sections]="store.sections()"
+    [initialSectionId]="context.sectionId ?? ''"
+    [allowSectionCreation]="canCreateSections() && !context.sectionId"
+    (chosen)="onCreateChosen($event)"
+    (cancelled)="closeCreation()"
+  />
 }
 
 <generic-modal
@@ -723,42 +699,6 @@
       (click)="changeSectionBiome(biomeDraft())"
     >
       {{ 'graphEditor.sectionActions.save' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
-  [open]="zoneFormOpen()"
-  [dismissable]="!zoneSaving()"
-  [title]="'graphEditor.dialogs.newZone' | t"
-  [closeLabel]="'common.actions.cancel' | t"
-  (openChange)="!$event && closeEditDialog('zone')"
->
-  <generic-input
-    [label]="'graphEditor.wizard.zoneName' | t"
-    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
-    [value]="zoneName()"
-    (valueChange)="zoneName.set($event)"
-  />
-  <div footer>
-    <generic-button variant="ghost" [disabled]="zoneSaving()" (click)="closeEditDialog('zone')">
-      {{ 'common.actions.cancel' | t }}
-    </generic-button>
-    <generic-button
-      variant="primary"
-      [disabled]="
-        zoneSaving() ||
-        creationSaving() ||
-        !!pendingCreated() ||
-        selectedSectionManaged() ||
-        selectedSectionDepth() < 1 ||
-        selectedSectionDepth() >= 5 ||
-        zoneName().trim().length < 3 ||
-        zoneName().trim().length > 80
-      "
-      (click)="createZone()"
-    >
-      {{ 'graphEditor.wizard.createZone' | t }}
     </generic-button>
   </div>
 </generic-modal>
@@ -842,27 +782,6 @@
     [requestError]="managedError()"
     (submitted)="saveOwnSectionEdit($event)"
     (cancelled)="ownSectionEditing.set(null)"
-  />
-}
-@if (managedCreating()) {
-  <app-section-form-modal
-    mode="create"
-    entityKind="section"
-    [defaultVisible]="true"
-    [submitting]="sectionActionBusy()"
-    [requestError]="managedError()"
-    (submitted)="createManagedSection($event)"
-    (cancelled)="managedCreating.set(false)"
-  />
-}
-@if (managedParent()) {
-  <app-section-form-modal
-    mode="create"
-    entityKind="subsection"
-    [submitting]="sectionActionBusy()"
-    [requestError]="managedError()"
-    (submitted)="saveManagedSection($event)"
-    (cancelled)="managedParent.set(null)"
   />
 }
 @if (managedDeleting(); as section) {

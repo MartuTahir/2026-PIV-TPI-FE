@@ -368,32 +368,52 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.liveAlert()).toBe('Cycle detected');
   });
 
-  it('does not create a subsection without a valid section and name', () => {
-    const { page } = mount();
-    const store = TestBed.inject(RoadmapStore);
-    page.selectedUnitId.set('u1');
-    page.zoneName.set('ab');
-    page.createZone();
-    expect(store.addZone).not.toHaveBeenCalled();
-    page.zoneName.set('New subsection');
-    page.createZone();
-    expect(store.addZone).toHaveBeenCalledWith(
-      'u1',
-      'New subsection',
-      expect.any(Function),
-      expect.any(Object),
+  it('navigates to SubsectionCreatePage from the section menu add action for Courses and OWN-roadmap sections', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
     );
-  });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-  it('blocks repeated subsection creation until its callback settles', () => {
-    const { page } = mount();
-    const store = TestBed.inject(RoadmapStore);
-    page.selectedUnitId.set('u1');
-    page.zoneName.set('New subsection');
-    page.createZone();
-    page.createZone();
-    expect(store.addZone).toHaveBeenCalledTimes(1);
-    expect(page.zoneSaving()).toBe(true);
+    page.sectionAction({ id: 'u1', action: 'add' });
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'subsection', 'new'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: 'primary',
+          group: undefined,
+          prerequisiteId: undefined,
+          prerequisiteKind: undefined,
+          returnUrl: router.url,
+        },
+      },
+    );
+
+    TestBed.resetTestingModule();
+    const own = mount({ roadmap: 'secondary' });
+    const ownRouter = TestBed.inject(Router);
+    const ownNavigate = vi.spyOn(ownRouter, 'navigate').mockResolvedValue(true);
+
+    own.page.sectionAction({ id: 'u1', action: 'add' });
+
+    expect(ownNavigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'subsection', 'new'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: 'secondary',
+          group: undefined,
+          prerequisiteId: undefined,
+          prerequisiteKind: undefined,
+          returnUrl: ownRouter.url,
+        },
+      },
+    );
   });
 
   it('opens creation with the canvas section and prerequisite context', () => {
@@ -1194,41 +1214,32 @@ describe('GraphEditorPageComponent creation entry points', () => {
     expect(extras?.queryParams).not.toHaveProperty('type');
   });
 
-  it('routes a course-managed section through the form, Courses and roadmap sync', () => {
+  it('navigates to general/section/new for a course-managed section without opening SectionFormModal', () => {
     const { page, view } = mount({});
-    const sections = TestBed.inject(SectionsService);
-    const store = TestBed.inject(RoadmapStore);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
     page.onAddNode();
     page.onCreateChosen({ kind: 'section', sectionId: '' });
     view.detectChanges();
-    expect(
-      (view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
-    ).toBeTruthy();
-    const value = { title: 'New section', description: 'Description', isVisible: true };
-    page.createManagedSection(value);
-    expect(sections.createSection).toHaveBeenCalledWith('course-1', value);
-    const options = vi.mocked(store.syncSections).mock.calls[0][0];
-    expect(options?.quiet).toBe(true);
-    expect(options?.includeSecondary).toBe(true);
-    expect(typeof options?.onOk).toBe('function');
+
+    expect((view.nativeElement as HTMLElement).querySelector('app-section-form-modal')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'general', 'section', 'new'], {
+      queryParams: { returnUrl: router.url },
+    });
   });
 
-  it('routes an OWN roadmap section through the creation drawer and store', () => {
+  it('navigates to general/section/new with roadmapId for an OWN roadmap section', () => {
     const { page, view } = mount({ roadmap: 'secondary' });
-    const store = TestBed.inject(RoadmapStore);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
     page.onAddNode();
     page.onCreateChosen({ kind: 'section', sectionId: '' });
     view.detectChanges();
-    expect(
-      (view.nativeElement as HTMLElement).querySelector('app-section-create-form'),
-    ).toBeTruthy();
-    const section = { name: 'New section', xpThreshold: 0 };
-    page.saveCreatedSection({ section, position: '__end', ruleIds: [], ruleMode: 'AND' });
-    expect(store.addSection).toHaveBeenCalledWith(
-      section,
-      '__end',
-      expect.any(Function),
-      expect.any(Function),
-    );
+
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'general', 'section', 'new'], {
+      queryParams: { returnUrl: router.url, roadmapId: 'secondary' },
+    });
   });
 });

@@ -35,7 +35,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  GenericInput,
   GenericModal,
   GenericPageLoading,
   GenericSearchField,
@@ -180,10 +179,6 @@ import {
   type CreateChoice,
 } from '../../ui/create-type-chooser/create-type-chooser.component';
 import {
-  SectionCreateFormComponent,
-  type SectionCreateResult,
-} from '../../ui/section-create-form/section-create-form.component';
-import {
   GraphStructureTreeComponent,
   type GraphTreeSelection,
 } from '../../ui/graph-structure-tree/graph-structure-tree.component';
@@ -291,7 +286,6 @@ interface PendingConnection {
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
-    GenericInput,
     GenericModal,
     GenericPageLoading,
     GenericSearchField,
@@ -300,7 +294,6 @@ interface PendingConnection {
     NodeConnectionsComponent,
     NodeInspectorComponent,
     CreateTypeChooserComponent,
-    SectionCreateFormComponent,
     NgTemplateOutlet,
     GraphStructureTreeComponent,
     GraphOverviewPanelComponent,
@@ -353,14 +346,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.itemCatalog.error() ? [] : (this.itemCatalog.value() ?? []).map(mapOffer),
   );
   private readonly toast = inject(ToastService);
-  /** Kind picked in the type chooser; empty while the chooser is still open. */
-  readonly sectionFormOpen = signal(false);
   /** Course name for the top bar subtitle. */
   readonly courseName = injectCourseName(() => this.courseCohortId());
   /** Any save in flight: the top bar reads «Guardando…» until it settles. */
-  readonly saving = computed(
-    () => !!this.savingOwner() || this.creationSaving() || this.editingNodeSaving(),
-  );
+  readonly saving = computed(() => !!this.savingOwner() || this.editingNodeSaving());
   readonly materialsOf = (id: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
     this.store.materialChoicesOf(id);
   /** Gives the course id (on the parent route) and the `?node=` entry point. */
@@ -534,7 +523,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
-    this.sectionFormOpen.set(false);
     this.resourceWizardUnitId.set(null);
     this.resourceWizardEdit.set(null);
     this.repositoryDrawerUnitId.set(null);
@@ -1405,10 +1393,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
 
-  closeEditDialog(kind: 'biome' | 'zone' | 'move'): void {
-    if (this.sectionActionBusy() || this.zoneSaving() || this.moveSectionBusy()) return;
+  closeEditDialog(kind: 'biome' | 'move'): void {
+    if (this.sectionActionBusy() || this.moveSectionBusy()) return;
     if (kind === 'biome') this.biomeDialogOpen.set(false);
-    else if (kind === 'zone') this.zoneFormOpen.set(false);
     else this.moveDialogOpen.set(false);
     const origin = this.dialogOrigin;
     this.dialogOrigin = null;
@@ -1481,16 +1468,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.editSectionFromGraph(section);
       return;
     }
+    if (request.action === 'add') {
+      this.navigateCreateSubsection(section);
+      return;
+    }
     if (section.courseSectionId) {
       this.managedSectionAction(section, request.action);
       return;
     }
     switch (request.action) {
-      case 'add':
-        this.captureDialogOrigin();
-        this.zoneName.set('');
-        this.zoneFormOpen.set(true);
-        break;
       case 'delete':
         this.deletingSectionId.set(section.id);
         break;
@@ -1634,9 +1620,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   readonly managedDeleting = signal<SectionResponse | null>(null);
-  readonly managedParent = signal<SectionResponse | null>(null);
   readonly managedError = signal('');
-  readonly managedCreating = signal(false);
   private readonly cohortContext = inject(CohortContextFacade);
   /** Same rule as the General view: a write role on a cohort that is not archived. */
   readonly canCreateSections = computed(
@@ -1656,71 +1640,46 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : '';
   });
 
-  /** «Nueva sección» (structure pane, empty map): the chooser's section path, without the chooser. */
+  /** «Nueva sección» (chooser, empty map): navigates to `SubsectionCreatePage` (`kind=section`). */
   openNewSection(): void {
-    if (!this.canCreateSections() || this.creationSaving() || this.sectionActionBusy()) return;
-    if (this.isOwnRoadmap()) {
-      this.openCreation({});
-      this.sectionFormOpen.set(true);
-      return;
-    }
-    this.managedError.set('');
-    this.managedCreating.set(true);
+    const cohortId = this.courseCohortId();
+    if (!cohortId || !this.canCreateSections() || this.sectionActionBusy()) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'section', 'new'], {
+      queryParams: {
+        returnUrl: this.router.url,
+        ...(this.isOwnRoadmap() && this.store.roadmapId()
+          ? { roadmapId: this.store.roadmapId() }
+          : {}),
+        ...(this.selectedGroupId() ? { group: this.selectedGroupId() } : {}),
+      },
+    });
   }
 
-  /**
-   * Creates a Courses-managed section like the General view does, then syncs the roadmap so the
-   * frame appears, and selects it.
-   */
-  createManagedSection(value: SectionFormValue): void {
-    if (this.sectionActionBusy()) return;
-    this.sectionActionBusy.set(true);
-    this.managedError.set('');
-    this.coursesSections
-      .createSection(this.courseCohortId(), {
-        title: value.title,
-        description: value.description,
-        isVisible: value.isVisible,
-      })
-      .subscribe({
-        next: created => {
-          this.store.syncSections({
-            quiet: true,
-            includeSecondary: true,
-            onOk: () => {
-              this.managedCreating.set(false);
-              this.sectionActionBusy.set(false);
-              const section = this.store
-                .sections()
-                .find(item => item.courseSectionId === created.id);
-              if (!section) {
-                // Created in Courses, but the roadmap sync has not brought it in yet.
-                const message = this.i18n.t('graphEditor.sectionActions.createdPending');
-                this.liveStatus.set(message);
-                this.toast.show('info', message);
-                return;
-              }
-              this.selectedRelationKey.set(null);
-              this.selectedId.set(null);
-              this.selectedUnitId.set(section.id);
-              this.openContextualPanel();
-              this.announce('graphEditor.sectionActions.created', { name: section.name });
-              afterNextRender(
-                () => this.graphCanvas()?.focusElement({ id: section.id, kind: 'section' }),
-                { injector: this.injector },
-              );
-            },
-            onError: () => {
-              this.managedCreating.set(false);
-              this.sectionActionFailed();
-            },
-          });
+  /** «Agregar subsección» (chooser or ⋮ menu): navigates to `SubsectionCreatePage`. */
+  private navigateCreateSubsection(unit: Section, context?: LearningMapCreateRequest): void {
+    const cohortId = this.courseCohortId();
+    if (!cohortId) return;
+    const courseSectionId = this.isOwnRoadmap() ? undefined : unit.courseSectionId;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        'subsection',
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          prerequisiteId: context?.prerequisiteId,
+          prerequisiteKind: context?.prerequisiteKind,
+          returnUrl: this.router.url,
         },
-        error: () => {
-          this.sectionActionBusy.set(false);
-          this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
-        },
-      });
+      },
+    );
   }
 
   private managedSectionAction(section: Section, action: string): void {
@@ -1734,10 +1693,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.sectionActionFailed();
           return;
         }
-        if (action === 'delete' || action === 'add') {
+        if (action === 'delete') {
           this.sectionActionBusy.set(false);
-          if (action === 'delete') this.managedDeleting.set(target);
-          else this.managedParent.set(target);
+          this.managedDeleting.set(target);
           return;
         }
         if (action === 'show' || action === 'hide') {
@@ -1793,31 +1751,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       },
       error: () => this.sectionActionFailed(),
     });
-  }
-
-  saveManagedSection(value: SectionFormValue): void {
-    const parent = this.managedParent();
-    const id = this.selectedUnitId();
-    if (!parent || !id || this.sectionActionBusy()) return;
-    this.sectionActionBusy.set(true);
-    this.managedError.set('');
-    this.coursesSections
-      .createSection(this.courseCohortId(), {
-        title: value.title,
-        description: value.description,
-        isVisible: value.isVisible,
-        parentSectionId: parent.id,
-      })
-      .subscribe({
-        next: () => {
-          this.managedParent.set(null);
-          this.managedActionComplete(id);
-        },
-        error: () => {
-          this.sectionActionBusy.set(false);
-          this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
-        },
-      });
   }
 
   deleteManagedSection(): void {
@@ -1885,60 +1818,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.liveAlert.set(this.i18n.t('graphEditor.sectionActions.failed'));
   }
 
-  readonly zoneFormOpen = signal(false);
-  readonly zoneSaving = signal(false);
-  readonly zoneName = signal('');
-  readonly selectedSectionManaged = computed(() =>
-    isSectionManagedInCourses(this.store.sectionById(this.selectedUnitId() ?? '')),
-  );
-  readonly selectedSectionDepth = computed(() => {
-    const find = (sections: readonly Section[], depth: number): number => {
-      for (const section of sections) {
-        if (section.id === this.selectedUnitId()) return depth;
-        const nested = find(section.subsections ?? [], depth + 1);
-        if (nested) return nested;
-      }
-      return 0;
-    };
-    return find(this.store.sections(), 1);
-  });
-
-  createZone(): void {
-    const id = this.selectedUnitId();
-    const name = this.zoneName().trim();
-    if (
-      !id ||
-      this.zoneSaving() ||
-      this.creationSaving() ||
-      this.pendingCreated() ||
-      this.selectedSectionManaged() ||
-      this.selectedSectionDepth() < 1 ||
-      this.selectedSectionDepth() >= 5 ||
-      name.length < 3 ||
-      name.length > 80
-    )
-      return;
-    const origin = this.creationSnapshot();
-    this.zoneSaving.set(true);
-    this.store.addZone(
-      id,
-      name,
-      section => {
-        this.zoneSaving.set(false);
-        const returnFocus = this.dialogOrigin;
-        this.closeEditDialog('zone');
-        this.zoneName.set('');
-        this.createdEntity(section.id, 'section', origin, returnFocus);
-      },
-      {
-        onError: () => {
-          this.zoneSaving.set(false);
-          this.sectionActionFailed();
-        },
-      },
-    );
-  }
-
   /**
    * An arrow clicked on the map opens the same relation inspector as the list. Unlike a row,
    * pressing the selected arrow again keeps it open; an unknown key is ignored.
@@ -1957,11 +1836,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   openCreation(context: LearningMapCreateRequest): void {
-    if (this.createdRuleRetry() || this.pendingCreated()) return;
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
-    this.sectionFormOpen.set(false);
     if (context.sectionId) {
       const section = this.nameOf(context.sectionId, 'section');
       if (context.prerequisiteId)
@@ -1978,17 +1855,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.store.loadMaterials();
   }
 
-  /** The chooser's pick: the shared editor drawer (or the section form) opens for it. */
+  /** The chooser's pick: opens the same screen or wizard the simple view uses. */
   onCreateChosen(choice: CreateChoice): void {
     const context = this.creationContext();
     if (!context) return;
-    if (choice.kind === 'section' && !this.isOwnRoadmap()) {
+    if (choice.kind === 'section') {
       this.closeCreation();
       this.openNewSection();
-      return;
-    }
-    if (choice.kind === 'section') {
-      this.sectionFormOpen.set(true);
       return;
     }
     const cohortId = this.courseCohortId();
@@ -2017,16 +1890,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       }
       return;
     }
-    const courseSectionId =
-      choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
-    const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
+    if (choice.kind === 'subsection') {
+      this.creationContext.set(null);
+      this.navigateCreateSubsection(unit, context);
+      return;
+    }
+    const courseSectionId = unit.courseSectionId;
     void this.router.navigate(
       [
         '/courses',
         cohortId,
         'general',
         ...(courseSectionId ? ['sections', courseSectionId] : []),
-        kind,
+        'challenge',
         'new',
       ],
       {
@@ -2157,194 +2033,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   closeCreation(): void {
     this.creationContext.set(null);
-    this.sectionFormOpen.set(false);
     this.resourceWizardUnitId.set(null);
     this.resourceWizardEdit.set(null);
     this.repositoryDrawerUnitId.set(null);
     this.contextualPanelOpen.set(false);
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });
-  }
-
-  private creationSnapshot(): {
-    context: LearningMapCreateRequest | null;
-    nodeId: string | null;
-    sectionId: string | null;
-    relation: string | null;
-    course: string | null;
-    roadmap: string | null;
-  } {
-    return {
-      context: this.creationContext(),
-      nodeId: this.selectedId(),
-      sectionId: this.selectedUnitId(),
-      relation: this.selectedRelationKey(),
-      course: this.store.courseCohortId(),
-      roadmap: this.store.roadmapId(),
-    };
-  }
-
-  private createdEntity(
-    id: string,
-    kind: 'node' | 'section',
-    origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>,
-    returnFocus?: HTMLElement | null,
-  ): void {
-    this.pendingCreated.set({ id, kind, origin, returnFocus });
-    this.reconcileCreatedEntity();
-  }
-
-  private reconcileCreatedEntity(): void {
-    const pending = this.pendingCreated();
-    if (!pending) return;
-    this.creationSaving.set(true);
-    if (
-      this.store.courseCohortId() !== pending.origin.course ||
-      this.store.roadmapId() !== pending.origin.roadmap
-    ) {
-      this.creationSaving.set(false);
-      this.pendingCreated.set(null);
-      return;
-    }
-    this.store.reloadConfirmed(
-      () => {
-        this.creationSaving.set(false);
-        const exists =
-          pending.kind === 'section'
-            ? !!this.store.sectionById(pending.id)
-            : this.allSections().some(section =>
-                section.activities.some(node => node.id === pending.id),
-              );
-        if (!exists) {
-          this.createdReadFailed();
-          return;
-        }
-        this.pendingCreated.set(null);
-        this.creationRuleError.set(false);
-        const origin = pending.origin;
-        if (
-          this.creationContext() !== origin.context ||
-          this.selectedId() !== origin.nodeId ||
-          this.selectedUnitId() !== origin.sectionId ||
-          this.selectedRelationKey() !== origin.relation
-        )
-          return;
-        if (origin.context) this.closeCreation();
-        this.selectedRelationKey.set(null);
-        this.selectedUnitId.set(pending.kind === 'section' ? pending.id : null);
-        this.selectedId.set(pending.kind === 'node' ? pending.id : null);
-        this.openContextualPanel();
-        this.announce('graphEditor.save.saved');
-        if (pending.returnFocus?.isConnected) {
-          afterNextRender(() => pending.returnFocus?.focus(), { injector: this.injector });
-          return;
-        }
-        afterNextRender(
-          () => {
-            const stillSelected =
-              pending.kind === 'node'
-                ? this.selectedId() === pending.id
-                : this.selectedUnitId() === pending.id;
-            if (
-              stillSelected &&
-              this.store.roadmapId() === origin.roadmap &&
-              this.store.courseCohortId() === origin.course
-            )
-              this.graphCanvas()?.focusElement({ id: pending.id, kind: pending.kind });
-          },
-          { injector: this.injector },
-        );
-      },
-      () => this.createdReadFailed(),
-    );
-  }
-
-  private createdReadFailed(): void {
-    this.creationSaving.set(false);
-    this.creationRuleError.set(true);
-    this.creationPartialMessage.set(this.i18n.t('graphEditor.save.refreshFailed'));
-    this.liveAlert.set(this.creationPartialMessage());
-  }
-
-  saveCreatedSubsection(result: { parentId: string; name: string }): void {
-    if (this.creationSaving() || this.pendingCreated()) return;
-    const origin = this.creationSnapshot();
-    this.creationSaving.set(true);
-    this.store.addZone(
-      result.parentId,
-      result.name,
-      section => this.createdEntity(section.id, 'section', origin),
-      { onError: () => this.creationSaving.set(false) },
-    );
-  }
-
-  saveCreatedSection(result: SectionCreateResult): void {
-    if (!this.isOwnRoadmap() || this.creationSaving() || this.pendingCreated()) return;
-    const origin = this.creationSnapshot();
-    this.creationSaving.set(true);
-    this.store.addSection(
-      result.section,
-      result.position,
-      section => {
-        this.pendingCreated.set({ id: section.id, kind: 'section', origin });
-        if (!result.ruleIds.length) {
-          this.reconcileCreatedEntity();
-          return;
-        }
-        this.createdRuleRetry.set({
-          id: section.id,
-          kind: 'section',
-          rule: { op: result.ruleMode, operands: result.ruleIds.map(elementId => ({ elementId })) },
-        });
-        this.retryCreatedRule();
-      },
-      () => this.creationSaving.set(false),
-    );
-  }
-
-  retryCreatedRule(): void {
-    const retry = this.createdRuleRetry();
-    if (!retry) {
-      this.reconcileCreatedEntity();
-      return;
-    }
-    if (this.savingOwner()) return;
-    this.creationSaving.set(true);
-    if (this.createdRuleRefreshPending()) {
-      this.createdRuleRetry.set(null);
-      this.createdRuleRefreshPending.set(false);
-      this.reconcileCreatedEntity();
-      return;
-    }
-    this.session.saveConnectionRule(
-      retry.id,
-      retry.kind,
-      retry.rule,
-      () => {
-        this.createdRuleRetry.set(null);
-        this.reconcileCreatedEntity();
-      },
-      error => {
-        this.creationSaving.set(false);
-        this.creationRuleError.set(true);
-        const refreshFailed = error === 'refresh-failed';
-        this.createdRuleRefreshPending.set(refreshFailed);
-        const reason = this.i18n.t(
-          refreshFailed ? 'graphEditor.save.refreshFailed' : 'graphEditor.save.failed',
-        );
-        this.creationPartialMessage.set(
-          refreshFailed
-            ? reason
-            : this.i18n.t(
-                retry.kind === 'section'
-                  ? 'graphEditor.save.sectionPartial'
-                  : 'graphEditor.save.nodePartial',
-                { reason },
-              ),
-        );
-        this.liveAlert.set(this.creationPartialMessage());
-      },
-    );
   }
 
   /**
@@ -2799,21 +2493,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   protected readonly savingOwner = this.session.savingOwner;
 
   readonly creationContext = signal<LearningMapCreateRequest | null>(null);
-  readonly creationSaving = signal(false);
-  readonly creationRuleError = signal(false);
-  readonly creationPartialMessage = signal('');
-  private readonly createdRuleRefreshPending = signal(false);
-  readonly createdRuleRetry = signal<{
-    id: string;
-    kind: 'node' | 'section';
-    rule: RuleGroup;
-  } | null>(null);
-  readonly pendingCreated = signal<{
-    id: string;
-    kind: 'node' | 'section';
-    origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>;
-    returnFocus?: HTMLElement | null;
-  } | null>(null);
   private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);
   readonly connectionRetry = signal<LearningMapConnectionRequest | null>(null);
