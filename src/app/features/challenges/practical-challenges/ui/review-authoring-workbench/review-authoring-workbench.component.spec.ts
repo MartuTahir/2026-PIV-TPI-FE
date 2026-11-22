@@ -12,10 +12,17 @@ const localStorageMock = {
   getItem: vi.fn((): string | null => null),
   setItem: vi.fn(),
   removeItem: vi.fn(),
+  clear: vi.fn(),
 };
+/** The real storage, so the mock cannot outlive this file and starve the specs that follow. */
+const realLocalStorage = window.localStorage;
 
 beforeEach(() => {
   Object.defineProperty(window, 'localStorage', { value: localStorageMock, writable: true });
+});
+
+afterEach(() => {
+  Object.defineProperty(window, 'localStorage', { value: realLocalStorage, writable: true });
 });
 
 function resourceOf<T>(value: T | undefined, error?: unknown): unknown {
