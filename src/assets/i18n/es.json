@@ -39319,7 +39319,8 @@
             "approval": "Aprobación",
             "attempts": "Intentos promedio",
             "pending": "A corregir",
-            "noData": "Sin datos"
+            "noData": "Sin datos",
+            "noun": "desafíos"
           },
           "heatmap": {
             "caption": "Mapa de notas por alumno y desafío",

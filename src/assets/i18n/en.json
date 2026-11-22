@@ -39319,7 +39319,8 @@
             "approval": "Approval",
             "attempts": "Average attempts",
             "pending": "To grade",
-            "noData": "No data"
+            "noData": "No data",
+            "noun": "challenges"
           },
           "heatmap": {
             "caption": "Grades by student and challenge",
