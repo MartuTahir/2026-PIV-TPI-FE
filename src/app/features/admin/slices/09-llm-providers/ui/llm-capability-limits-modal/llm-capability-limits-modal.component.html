@@ -62,28 +62,23 @@
     </div>
   </generic-modal>
 } @else {
-  <generic-modal
+  <generic-confirm-modal
     [open]="true"
-    size="sm"
-    tone="danger"
     [title]="'admin.llm.providers.limits.clearTitle' | t: { model: modelId() }"
-    [closeLabel]="'admin.llm.common.close' | t"
-    [dismissable]="!busy()"
-    (closed)="closed.emit()"
+    [message]="'admin.llm.providers.limits.clearBody' | t"
+    [cancelLabel]="'admin.llm.common.cancel' | t"
+    [confirmLabel]="
+      (busy() ? 'admin.llm.providers.limits.clearing' : 'admin.llm.providers.limits.clear') | t
+    "
+    destructive
+    [closeOnConfirm]="false"
+    [confirmDisabled]="busy()"
+    [cancelDisabled]="busy()"
+    (cancelled)="closed.emit()"
+    (confirmed)="cleared.emit()"
   >
-    <p class="intro">{{ 'admin.llm.providers.limits.clearBody' | t }}</p>
     @if (error(); as message) {
       <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
     }
-    <div footer class="actions">
-      <generic-button variant="ghost" [disabled]="busy()" (click)="closed.emit()">
-        {{ 'admin.llm.common.cancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" [disabled]="busy()" (click)="cleared.emit()">
-        {{
-          (busy() ? 'admin.llm.providers.limits.clearing' : 'admin.llm.providers.limits.clear') | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
+  </generic-confirm-modal>
 }

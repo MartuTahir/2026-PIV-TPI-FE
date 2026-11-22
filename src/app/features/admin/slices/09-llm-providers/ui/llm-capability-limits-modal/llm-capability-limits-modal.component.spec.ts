@@ -108,6 +108,9 @@ describe('LlmCapabilityLimitsModalComponent', () => {
   it('clearAsksForConfirmationAndEmitsOnConfirm', () => {
     render('clear');
     fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal'),
+    ).not.toBeNull();
 
     expect(document.body.textContent).toContain('Quitar los límites de deepseek-v4.1-flash');
     const danger = Array.from(document.querySelectorAll<HTMLElement>('generic-button button')).find(
@@ -117,5 +120,14 @@ describe('LlmCapabilityLimitsModalComponent', () => {
 
     expect(cleared).toBe(1);
     expect(text()).toBeDefined();
+  });
+
+  it('keeps the confirmation open and shows the failure while clearing', () => {
+    render('clear', { error: 'No se pudieron quitar los límites.' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+    expect(document.body.textContent).toContain('No se pudieron quitar los límites.');
+    expect(document.body.textContent).toContain('Quitar los límites de deepseek-v4.1-flash');
   });
 });

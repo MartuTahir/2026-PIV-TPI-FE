@@ -11,6 +11,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericModal,
   GenericSelect,
@@ -40,6 +41,7 @@ import {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericModal,
     GenericSelect,

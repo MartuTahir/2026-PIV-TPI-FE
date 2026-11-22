@@ -38,23 +38,15 @@
     <p class="resumed" role="status">{{ 'calibrationCopilot.resumed' | t: { from } }}</p>
   }
 
-  <generic-modal
-    size="sm"
-    [open]="restartOpen()"
+  <generic-confirm-modal
+    [(open)]="restartOpen"
     [title]="'calibrationCopilot.restart.title' | t"
-    [closeLabel]="'calibrationCopilot.restart.cancel' | t"
-    (openChange)="$event ? null : restartOpen.set(false)"
-  >
-    <p>{{ 'calibrationCopilot.restart.body' | t }}</p>
-    <div class="restart-actions">
-      <button genericButton variant="secondary" type="button" (click)="restartOpen.set(false)">
-        {{ 'calibrationCopilot.restart.cancel' | t }}
-      </button>
-      <button genericButton variant="danger" type="button" (click)="restart()">
-        {{ 'calibrationCopilot.restart.confirm' | t }}
-      </button>
-    </div>
-  </generic-modal>
+    [message]="'calibrationCopilot.restart.body' | t"
+    [cancelLabel]="'calibrationCopilot.restart.cancel' | t"
+    [confirmLabel]="'calibrationCopilot.restart.confirm' | t"
+    destructive
+    (confirmed)="restart()"
+  />
 
   @if (showIntro()) {
     <section class="intro" aria-labelledby="copilot-intro-title">

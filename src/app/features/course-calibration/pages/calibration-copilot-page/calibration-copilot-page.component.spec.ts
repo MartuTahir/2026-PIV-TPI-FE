@@ -288,6 +288,7 @@ describe('CalibrationCopilotPageComponent', () => {
       setUp({ resumedFrom: '2026-11-19T23:54:17Z' });
       buttonWith('calibrationCopilot.actions.abandon')?.click();
       fixture.detectChanges();
+      expect(root(fixture).querySelector('generic-confirm-modal')).not.toBeNull();
       expect(text()).toContain('calibrationCopilot.restart.body');
       expect(store.abandon).not.toHaveBeenCalled();
 
