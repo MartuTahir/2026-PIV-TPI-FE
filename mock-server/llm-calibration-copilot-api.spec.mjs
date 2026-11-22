@@ -442,7 +442,11 @@ test('goes to the next stage only when the current one is complete, opens forwar
       'FOCUS opening brings a pending proposal',
     );
     for (const option of focusOpened.turn.quick_options) {
-      assert.equal(/^\s*(\d+[.)]|[a-z][.)]|[-•])/.test(option), false, 'quick options are unnumbered');
+      assert.equal(
+        /^\s*(\d+[.)]|[a-z][.)]|[-•])/.test(option),
+        false,
+        'quick options are unnumbered',
+      );
     }
 
     const back = await call('POST', stagePath, {

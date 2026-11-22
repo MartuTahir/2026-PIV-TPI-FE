@@ -100,9 +100,9 @@ test('the copilot answers, offers quick options, and shows the provider failure'
   // see a rejection on its own, remove, and switch to none.
   await expect(next).toBeEnabled();
   await next.click();
-  await expect(
-    page.getByText('Te propongo usar Rigor pedagógico').first(),
-  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Te propongo usar Rigor pedagógico').first()).toBeVisible({
+    timeout: 60_000,
+  });
   await page.getByRole('button', { name: 'Aceptar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Skills elegidas' })).toBeVisible();
   const chosen = page.getByRole('list', { name: 'Skills elegidas' });

@@ -341,7 +341,8 @@ function scriptFor(session, text, isOpening = false) {
     const patch = [...criteria, ...levels];
     if (patch.length === 0) {
       return {
-        message: 'Los criterios y niveles ya están completos. Cuando quieras, tocá «Pasar a Skills».',
+        message:
+          'Los criterios y niveles ya están completos. Cuando quieras, tocá «Pasar a Skills».',
         patch: [],
         quick_options: [],
         stage_suggestion: 'SKILLS',
@@ -357,7 +358,8 @@ function scriptFor(session, text, isOpening = false) {
   if (stage === 'SKILLS') {
     if (session.challenge_id !== null && session.skills_decision === 'INHERIT') {
       return {
-        message: 'El desafío hereda las pautas del curso. Cuando quieras, tocá «Pasar a Conversaciones».',
+        message:
+          'El desafío hereda las pautas del curso. Cuando quieras, tocá «Pasar a Conversaciones».',
         patch: [],
         quick_options: ['Elegir pautas propias', 'Seguir sin pautas'],
         stage_suggestion: 'CASES',
@@ -365,7 +367,8 @@ function scriptFor(session, text, isOpening = false) {
     }
     if (isOpening && session.skills_decision !== 'PENDING') {
       return {
-        message: 'Ya definiste las pautas para esta calibración. Cuando quieras, tocá «Pasar a Conversaciones».',
+        message:
+          'Ya definiste las pautas para esta calibración. Cuando quieras, tocá «Pasar a Conversaciones».',
         patch: [],
         quick_options: [],
         stage_suggestion: 'CASES',
