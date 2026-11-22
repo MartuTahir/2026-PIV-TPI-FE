@@ -454,6 +454,32 @@ describe('CommentThreadComponent', () => {
       expect(cancelled).toHaveBeenCalledWith(baseComment);
     });
 
+    it('keeps the edit open when Escape is pressed, so typed text is not lost', () => {
+      const cancelled = vi.fn();
+      component.editCancelled.subscribe(cancelled);
+      startEditing('Texto nuevo');
+
+      root()
+        .querySelector('#comment-c-1 textarea')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(cancelled).not.toHaveBeenCalled();
+      expect(root().querySelector('#comment-c-1 textarea')).not.toBeNull();
+    });
+
+    it('focuses the editor on open and the comment menu once the edit closes', async () => {
+      startEditing('Texto nuevo');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(root().querySelector('#comment-c-1 textarea'));
+
+      fixture.componentRef.setInput('editingCommentId', '');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(menuButton('c-1'));
+    });
+
     it('disables the buttons and shows the saving label while the host saves', () => {
       startEditing('Texto nuevo');
       fixture.componentRef.setInput('updating', true);

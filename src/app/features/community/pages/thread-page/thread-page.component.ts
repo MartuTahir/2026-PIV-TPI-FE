@@ -695,6 +695,10 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
+    if (this.isUpdatingComment()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
+      return;
+    }
     const otherEditDirty = this.isAnswerEditDirty() || this.isCommentEditDirty();
     const started = this.moderation.startEditAnswer(answer, false, otherEditDirty, () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
@@ -755,14 +759,19 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   isCommentEditDirty(): boolean {
     const id = this.editingCommentId();
     if (!id) return false;
-    const saved = this.findComment(id)?.contentText ?? '';
-    return this.commentEditDraft() !== saved;
+    const saved = this.findComment(id);
+    // A comment gone from the thread (reloaded without it) has nothing left to keep.
+    if (!saved) return false;
+    return this.commentEditDraft() !== (saved.contentText ?? '');
   }
 
-  /** Opens the inline editor of an own comment, unless another edit holds unsaved changes. */
+  /**
+   * Opens the inline editor of an own comment, unless another edit holds unsaved changes or an
+   * answer is still being saved (closing its editor then would lose the text if the save fails).
+   */
   startEditComment(comment: PostComment): void {
     if (this.editingCommentId() === comment.id) return;
-    if (this.isCommentEditDirty() || this.isAnswerEditDirty()) {
+    if (this.isCommentEditDirty() || this.isAnswerEditDirty() || this.isUpdatingAnswer()) {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
@@ -1044,8 +1053,18 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   /** Puts the edited comment in place of the old one, in the question or in its answer. */
   private replaceComment(commentId: string, updated: PostComment): void {
+    // The edit response carries no attachments: an edit only changes the text, so the ones
+    // already shown are kept.
     const swap = (comments: PostComment[]): PostComment[] =>
-      comments.map(c => (c.id === commentId ? { ...c, ...updated } : c));
+      comments.map(c =>
+        c.id === commentId
+          ? {
+              ...c,
+              ...updated,
+              attachments: updated.attachments?.length ? updated.attachments : c.attachments,
+            }
+          : c,
+      );
     this.post.update(p => (p?.comments ? { ...p, comments: swap(p.comments) } : p));
     this.answers.update(list =>
       list.map(a => (a.comments ? { ...a, comments: swap(a.comments) } : a)),
@@ -1204,6 +1223,16 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       const postTitle = this.post()?.title;
       const communityLabel = this.i18n.t('community.title');
       this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
+    });
+    // A reload can bring the thread back without the comment being edited: drop that edit.
+    effect(() => {
+      const id = this.editingCommentId();
+      if (!id || !this.post() || this.findComment(id)) return;
+      untracked(() => {
+        this.editingCommentId.set('');
+        this.commentEditDraft.set('');
+        this.isUpdatingComment.set(false);
+      });
     });
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       const redirected =

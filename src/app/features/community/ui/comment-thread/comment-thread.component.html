@@ -43,7 +43,6 @@
               <div class="comment-composer comment-edit">
                 <app-community-content-editor
                   #commentEditEditor
-                  (keydown.escape)="cancelEdit()"
                   [label]="'community.thread.edit.contentLabel' | t"
                   [rows]="4"
                   [allowHtml]="false"
