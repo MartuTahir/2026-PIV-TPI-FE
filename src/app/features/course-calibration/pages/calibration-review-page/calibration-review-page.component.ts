@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -25,14 +26,21 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { coverageLines } from '../../data-access/bundle-errors';
 import { criteriaFromRubric, CriterionDraft } from '../../data-access/review-edit';
 import { I18nText } from '../../data-access/bundle-draft';
 import { isDoubtful, ReviewCase } from '../../data-access/bundle-review';
-import { CalibrationModelsService } from '../../data-access/calibration-models';
+import {
+  CalibrationModelsService,
+  isDefaultMissing,
+  isModelChosen,
+  isPlatformModel,
+  modelOptionLabel,
+  modelOptionsOf,
+} from '../../data-access/calibration-models';
 import { failureAnswer, LEVELS, RubricAnchor } from '../../data-access/calibration.models';
 import { SkillSelectionItem } from '../../data-access/calibration-bundle.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
@@ -49,6 +57,7 @@ import {
 } from '../../ui/review-case-card/review-case-card.component';
 import { ReviewCaseEditorComponent } from '../../ui/review-edit/case-editor.component';
 import { ReviewCriteriaEditorComponent } from '../../ui/review-edit/criteria-editor.component';
+import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import { GlossaryHintComponent } from '../../ui/glossary-hint/glossary-hint.component';
 
 /** A dimension of the draft's rubric with its weight and its three levels. */
@@ -96,6 +105,7 @@ export interface NumberedCase {
   selector: 'app-calibration-review-page',
   imports: [
     GlossaryHintComponent,
+    CalibrationModelSelectComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -119,6 +129,7 @@ export interface NumberedCase {
 })
 export class CalibrationReviewPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
   private readonly modelsApi = inject(CalibrationModelsService);
   private readonly bundleApi = inject(CourseCalibrationBundleService);
   private readonly rubricsApi = inject(CourseRubricsService);
@@ -144,6 +155,27 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
   readonly platform = computed(() => this.scope() === 'platform' && this.flow !== null);
   readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
   readonly models = this.modelsApi.modelsResource(() => this.courseId());
+  readonly modelOptions = computed(() => {
+    this.i18n.lang();
+    const labels = {
+      COURSE_ASSIGNED: this.i18n.t('calibrationFlow.model.source.courseAssigned'),
+      PLATFORM_ACTIVE: this.i18n.t('calibrationFlow.model.source.platformActive'),
+      CANDIDATE: this.i18n.t('calibrationFlow.model.source.candidate'),
+    };
+    return modelOptionsOf(
+      (this.models.value()?.items ?? []).filter(isPlatformModel).map(item => ({
+        id: item.id,
+        label: modelOptionLabel(item, labels),
+        credential: item.credential_name,
+      })),
+    );
+  });
+  readonly modelDefaultId = computed(() => this.models.value()?.default_deployment_id ?? '');
+  readonly modelDefaultMissing = computed(() =>
+    isDefaultMissing(this.modelDefaultId(), this.modelOptions()),
+  );
+  readonly modelId = linkedSignal(() => (this.modelDefaultMissing() ? '' : this.modelDefaultId()));
+
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled);
   /** The AI was asked for: it turns itself on when the calibration is approved. */
   readonly aiRequested = computed(() => !!this.facade.cohort()?.aiRequestedAt);
@@ -345,7 +377,10 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
       !this.coverageBlocks() &&
       !this.hasUnsavedChanges() &&
       (this.platform() ||
-        (!this.skillsPending() && (this.aiUsable() || this.aiEnabled() !== false))),
+        (!this.skillsPending() &&
+          (this.aiUsable() || this.aiEnabled() !== false) &&
+          !this.models.isLoading() &&
+          isModelChosen(this.modelOptions(), this.modelId(), !!this.models.error()))),
   );
 
   constructor() {
@@ -534,7 +569,9 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
     this.calibrating.set(true);
     this.runProblem.set(null);
     this.runKeys
-      .send(this.draftId(), key => this.bundleApi.startRun(courseId, this.draftId(), key))
+      .send(this.draftId(), key =>
+        this.bundleApi.startRun(courseId, this.draftId(), key, this.modelId()),
+      )
       .pipe(
         finalize(() => this.calibrating.set(false)),
         takeUntilDestroyed(this.destroyRef),
