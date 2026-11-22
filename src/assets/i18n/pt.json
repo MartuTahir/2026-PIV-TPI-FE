@@ -11280,12 +11280,14 @@
           "coins": {
             "title": "Moedas",
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
-            "add": "Adicionar moedas"
+            "add": "Adicionar moedas",
+            "addedListTitle": "Prêmios de moedas carregados"
           },
           "xp": {
             "title": "XP",
             "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
-            "add": "Adicionar XP"
+            "add": "Adicionar XP",
+            "addedListTitle": "Prêmios de XP carregados"
           },
           "pausedReason": "Oferta pausada: ative-a para adicioná-la como prêmio."
         },
