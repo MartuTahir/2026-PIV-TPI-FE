@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { bindCasinoCourseCrumb } from '../../data-access/casino-course-crumb';
 import { casinoNow } from '../../data-access/casino-clock';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
@@ -244,6 +245,13 @@ export class CasinoRoomDetailPageComponent {
       destructive: action !== 'publish',
     };
   });
+
+  constructor() {
+    bindCasinoCourseCrumb(this.courseId, () => {
+      const roomName = this.room()?.name;
+      return roomName ? { label: roomName } : null;
+    });
+  }
 
   protected reload(): void {
     this.roomResource.reload();

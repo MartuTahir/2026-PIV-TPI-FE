@@ -28,6 +28,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* The app shell locks to 100dvh and scrolls inside .shell-panel, so the document itself must
+   never reserve a gutter or produce a second outer scrollbar (e.g. from subpixel 100vh rounding). */
+html:has(app-main-layout) {
+  scrollbar-gutter: auto;
+  height: 100%;
+  overflow: hidden;
+}
+
 /* Full-screen pages (the roadmap worlds) never scroll: a kept gutter would be a bare strip there. */
 html:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
   scrollbar-gutter: auto;
@@ -50,6 +58,12 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+body:has(app-main-layout) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 h1,
@@ -111,7 +125,7 @@ h6 {
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
   --shell-pad-top: 12px;
-  --shell-pad-inline: 32px;
+  --shell-pad-inline: 48px;
   --shell-pad-bottom: 32px;
 
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
@@ -172,6 +186,56 @@ generic-disclosure.student-section-disclosure .title-text {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* TODO(ui-kit#551): Replicates PR #556 (GenericDisclosure appearance="section", Figma 587:3964)
+   until @2026-p4-fe/ui > 0.21.0 releases: right-aligned status meta, neutral closed card, and
+   tinted open header with accented border and 4px left accent bar. */
+.student-section > generic-disclosure.student-section-disclosure > .shell {
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell > .head > .slot-meta {
+  margin-left: auto;
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell
+  > .head
+  > .slot-meta
+  ~ .slot-actions:not(:empty) {
+  margin-left: var(--space-3);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open {
+  border-color: var(--accent-primary);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open > .head {
+  --text-muted: var(--text-primary);
+
+  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface));
+  box-shadow: inset 4px 0 0 var(--accent-primary);
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell.is-open
+  > .head:has(> .title .toggle:hover) {
+  background: color-mix(in srgb, var(--accent-primary) 20%, var(--bg-surface));
+}
+
+/* TODO(ui-kit#550): Abbreviate large coin balances inside GenericCoursePill until @2026-p4-fe/ui
+   ships [compactCoins]. GenericCoursePill keeps announcing the full exact count in aria-label. */
+generic-course-pill .stat.coins[data-compact-coins] > .tpi-num {
+  display: none;
+}
+
+generic-course-pill .stat.coins[data-compact-coins]::after {
+  content: attr(data-compact-coins);
+  font-variant-numeric: tabular-nums;
 }
 
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
@@ -847,6 +911,41 @@ body.student-tour-open [role='tooltip'] {
   z-index: 999999999;
   width: 9rem;
   pointer-events: none;
+}
+
+/* TODO(ui-kit#562): move active sober accent tint, expanded fold alignment and secondary divider
+   into GenericAppShell; keeps the active rail item text/icon aligned with a custom sober accent. */
+:root[data-appearance='sober'] generic-app-shell .shell-rail .shell-item[aria-current='page'],
+:root[data-appearance='sober']
+  generic-app-shell
+  .shell-rail.is-expanded
+  .shell-item[aria-current='page'] {
+  color: color-mix(in srgb, var(--accent-primary-fill) 70%, var(--text-primary));
+}
+
+/* Align the collapse button with the brand row when expanded, and separate secondary help items. */
+generic-app-shell .shell-rail {
+  transition: box-shadow 0.15s ease;
+}
+
+generic-app-shell .shell-rail.is-expanded .shell-fold {
+  top: 50px;
+  right: 16px;
+  left: auto;
+}
+
+generic-app-shell .shell-rail .shell-secondary {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+/* Center student course header tabs (General, Mi progreso, Ranking, Comunidad) while keeping overflow reachable. */
+generic-app-shell:has([data-focus-task]) generic-course-header {
+  display: none;
+}
+
+generic-course-header .header.student .tabs .tpi-tabs {
+  justify-content: safe center;
 }
 
 /* TODO(ui-kit#593): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any

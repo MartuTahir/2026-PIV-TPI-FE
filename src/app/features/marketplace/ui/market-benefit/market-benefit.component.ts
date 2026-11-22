@@ -18,7 +18,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       <div class="benefit" [class]="'is-' + layout()">
         @if (b.type === 'ITEM') {
           <div class="item-benefit">
-            @if (layout() !== 'inline') {
+            @if (showArt() && layout() !== 'inline') {
               <div class="art" aria-hidden="true">
                 @if (use3d()) {
                   <app-item-icon-3d
@@ -59,7 +59,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
           </div>
         } @else if (b.type === 'EXTERNAL') {
           <div class="external-benefit">
-            @if (layout() !== 'inline') {
+            @if (showArt() && layout() !== 'inline') {
               <div class="art" aria-hidden="true">
                 <generic-item-icon kind="trophy" [size]="computedIconSize()" />
               </div>
@@ -87,6 +87,8 @@ export class MarketBenefitComponent {
   readonly benefit = input<MarketBenefit | null | undefined>();
   /** `inline` is one line (no art, no description) for dense list rows. */
   readonly layout = input<'card' | 'row' | 'detail' | 'inline'>('card');
+  /** false hides the art when the host already shows the reward icon. */
+  readonly showArt = input(true);
   readonly use3d = input(false);
   readonly iconSize = input<number | undefined>(undefined);
 

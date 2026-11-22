@@ -136,7 +136,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
 
         @if (benefit(); as b) {
           <div class="goal-benefit-box">
-            <app-market-benefit [benefit]="b" layout="card" />
+            <app-market-benefit [benefit]="b" layout="card" [showArt]="false" />
           </div>
         }
 

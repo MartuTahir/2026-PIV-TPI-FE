@@ -53,7 +53,8 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
- * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
+ * Creates an auction (`manage/:courseId/auctions/new`, in the drawer over the auctions list, or
+ * `manage/:courseId/publish/auction`, in the catalog's) or edits a draft or a scheduled one
  * (`manage/:courseId/auctions/:auctionId/edit`). The last step decides how it starts: saved as a
  * draft, scheduled (draft + schedule) or opened now (direct launch, or open for an edited draft).
  */
@@ -200,8 +201,18 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   readonly courseId = input.required<string>();
   /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
   readonly embedded = input(false);
+  /** Section to return to after save or close (`auctions`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
   /** Set on the edit route only. */
   readonly auctionId = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded() ? this.link(this.courseId()) : this.sectionLink();
+  }
 
   readonly editing = computed(() => !!this.auctionId());
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -323,7 +334,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   /** Cancel: goes back to the list, through the guard when there are changes. */
   backToSection(): void {
-    void this.router.navigate(this.embedded() ? this.link(this.courseId()) : this.sectionLink());
+    void this.router.navigate(this.returnTarget());
   }
 
   save(value: AuctionFormValue): void {
@@ -333,9 +344,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       next: () => {
         this.saving.set(false);
         this.toast.success(this.successMessage(value));
-        this.leave.leaveAfterSave(
-          this.embedded() ? this.link(this.courseId()) : this.sectionLink(),
-        );
+        this.leave.leaveAfterSave(this.returnTarget());
       },
       error: (error: unknown) => {
         this.saving.set(false);

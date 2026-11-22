@@ -15,6 +15,10 @@
   overflow-wrap: anywhere;
 }
 
+.student-section.is-locked {
+  opacity: 0.85;
+}
+
 .section-heading,
 .section-meta {
   display: flex;
@@ -170,6 +174,11 @@
   background: var(--body-tint, transparent);
 }
 
+.student-section .section-body {
+  padding: var(--space-1) 0 0;
+  background: transparent;
+}
+
 .section-card.compact .section-body,
 .student-section.compact .section-body {
   padding-block: 0.3rem 0.4rem;
@@ -264,11 +273,19 @@
   display: grid;
 }
 
-.subsection-list > app-general-subsection-card + app-general-subsection-card {
-  border-top: 1px solid var(--tpi-border);
-}
-
 @media (prefers-reduced-motion: no-preference) {
+  .student-section app-section-resources-container,
+  .student-section .locked-message {
+    animation: student-section-in 180ms var(--ease-out);
+  }
+
+  @keyframes student-section-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
   :root:not([data-appearance='sober']) .section-card {
     transition:
       transform 120ms var(--ease-out),

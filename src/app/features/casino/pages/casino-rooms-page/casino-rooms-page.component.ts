@@ -29,6 +29,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatPlatformNumber } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, SpringPagedModel } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -152,6 +153,13 @@ export class CasinoRoomsPageComponent {
     const cohort = this.cohorts.value()?.content.find(item => item.id === this.courseId());
     return cohort ? cohortDisplayName(cohort) : undefined;
   });
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const name = this.courseName();
+      return name ? [{ label: name }] : [];
+    });
+  }
 
   protected readonly bank = computed(() => valueOr(this.bankResource, undefined));
   protected readonly bankMissing = computed(() => isBankNotConfigured(this.bankResource.error()));

@@ -672,6 +672,7 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Ese destino está inactivo y no se puede asignar. Activalo o elegí otro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "No hay un destino de ejecución activo para corregir este desafío. Avisá a un administrador para que active uno.",
       "COMMUNITY_READ_ONLY": "Esta comunidad está archivada y solo se puede leer. No podés publicar, comentar ni votar; si necesitás participar, consultalo con un docente.",
+      "COMMUNITY_FORUM_ARCHIVED": "Este foro está archivado y solo se puede leer: no se puede publicar, responder, comentar, votar, editar ni borrar.",
       "COMMUNITY_SELF_VOTE": "No podés votar tu propio contenido. Votá publicaciones o comentarios de otras personas.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "El archivo pesa más de lo permitido. Elegí uno más liviano o comprimilo y volvé a subirlo.",
       "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "Ese tipo de archivo no se puede adjuntar. Elegí un archivo en un formato admitido y volvé a subirlo.",
@@ -726,6 +727,10 @@
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
+      "COURSE_INVITATION_CODE_INVALID": "Ese código de invitación no corresponde a ningún curso. Revisalo e intentá de nuevo.",
+      "COURSE_ENROLLMENT_CLOSED": "La inscripción a este curso está cerrada.",
+      "COURSE_COHORT_FULL": "El curso ya alcanzó su cupo máximo de alumnos.",
+      "COURSE_STUDENT_NUMBER_TAKEN": "Ese legajo ya pertenece a otro alumno. Revisá el número ingresado.",
       "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso.",
       "COURSE_GROUP_NAME_TAKEN": "Ya existe un grupo con ese nombre en este curso. Elegí otro nombre.",
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.",
@@ -5911,6 +5916,19 @@
       "GESTOR": "Gestor",
       "ADMIN": "Administrador"
     },
+    "backTo": "Volver a {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Tu estado en este curso",
+      "lives": "Vidas",
+      "coins": "Monedas",
+      "aiCredits": "Créditos de IA",
+      "adventureMode": "Modo Aventura",
+      "myBadges": "Mis insignias",
+      "showAgent": "Mostrar asistente",
+      "practicalEnvironment": "Instalar el IDE",
+      "openStatus": "Ver tu estado en el curso",
+      "menuAria": "Estado del curso {{ name }}"
+    },
     "languages": {
       "es": "Español",
       "en": "Inglés",
@@ -7432,13 +7450,14 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Leer",
+          "label": "Lectura",
           "description": "Consultar tus cursos, cuestionarios y rúbricas."
         },
         "agent.draft": {
-          "label": "Preparar borradores",
-          "description": "Crear y editar borradores. Nada se publica sin que lo revises."
-        }
+          "label": "Escritura",
+          "description": "Crear borradores ocultos y preguntas en tu banco. Nada se publica sin que lo revises."
+        },
+        "hint": "«Escritura» solo crea borradores ocultos y preguntas de banco: nunca publica ni borra nada."
       },
       "dialog": {
         "title": "Crear token para agente",
@@ -7489,6 +7508,197 @@
         "ineligible": "Tu cuenta no puede crear tokens de agente.",
         "limit": "Llegaste al máximo de tokens activos. Revocá alguno para crear otro.",
         "unknown": "No se pudo crear el token. Revisá los datos e intentá de nuevo."
+      },
+      "tabs": {
+        "label": "Secciones de acceso para agentes",
+        "tokens": "Tokens",
+        "connect": "Conectar agente",
+        "tools": "Herramientas"
+      },
+      "install": {
+        "intro": {
+          "title": "Cómo funciona",
+          "short": {
+            "reads": "Lee tus cursos, preguntas y rúbricas",
+            "drafts": "Crea borradores ocultos y preguntas",
+            "never": "Nunca publica ni ve datos de un alumno"
+          },
+          "server": "Dirección del servidor"
+        },
+        "security": {
+          "title": "Tu token es como tu contraseña",
+          "short": "Se ve una sola vez: no lo pegues en chats ni repositorios."
+        },
+        "pick": {
+          "title": "Tu equipo",
+          "os": "Sistema operativo",
+          "client": "Herramienta"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "No probado",
+        "untested": "No probado por el equipo",
+        "untestedNote": "Todavía no probamos esta herramienta con AulaQuest. Los pasos siguen su documentación oficial: si algo no coincide, avisanos.",
+        "showing": "Mostrando los pasos para {{ client }} en {{ os }}.",
+        "steps": {
+          "title": "Pasos para {{ client }} en {{ os }}",
+          "requirements": {
+            "title": "Revisá los requisitos",
+            "http": "Tené {{ client }} instalado y actualizado. No hace falta instalar nada más: {{ client }} se conecta directo al servidor de AulaQuest.",
+            "powershell": "Los comandos son para PowerShell, no para el Símbolo del sistema."
+          },
+          "token": {
+            "title": "Creá un token",
+            "text": "Marcá Lectura y, si querés que el agente prepare borradores, también Escritura: las herramientas de borrador necesitan los dos permisos. Copiá el token apenas aparece."
+          },
+          "save": {
+            "title": "Cargá el token sin dejarlo en el historial",
+            "prompt": "Pegá tu token",
+            "unix": "Pegá el token y apretá Enter: no se ve en pantalla y no queda en el historial. Vale para esta terminal; si abrís otra, repetilo.",
+            "fish": "Si usás fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Pegá el token y apretá Enter: no se ve en pantalla y el historial guarda solo el nombre de la variable. Vale para esta ventana de PowerShell.",
+            "persistTitle": "Para no repetirlo en cada terminal",
+            "persistUnix": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo en un archivo que solo vos podés leer y cargalo desde {{ file }}:",
+            "persistWindows": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo como variable de tu usuario de Windows (queda en texto plano, como cualquier variable de entorno) y volvé a abrir {{ client }}:"
+          },
+          "register": {
+            "title": "Registrá el servidor",
+            "claudeCode": "Claude Code guarda el token en {{ file }}, en texto plano: no compartas ese archivo.",
+            "codex": "Codex guarda solo el nombre de la variable, nunca el token. Por eso TPI_MCP_TOKEN tiene que existir en la terminal donde abrís codex: si falta, se conecta sin token y el servidor lo rechaza.",
+            "gemini": "Gemini CLI guarda el token en {{ file }}, en texto plano. Google lo reemplazó por Antigravity CLI: si ya te pasaste, el comando puede ser distinto.",
+            "opencodeEdit": "Después abrí {{ file }} y agregá \"oauth\": false (sin eso, opencode intenta iniciar sesión por su cuenta). La entrada queda así:"
+          },
+          "verify": {
+            "title": "Comprobá que conectó",
+            "claudeCode": "Tiene que decir Connected. Dentro de Claude Code, /mcp muestra aulaquest con sus herramientas.",
+            "codex": "aulaquest tiene que aparecer en la lista. Dentro de Codex, /mcp muestra sus herramientas.",
+            "gemini": "aulaquest tiene que aparecer como conectado.",
+            "opencode": "aulaquest tiene que aparecer como conectado."
+          }
+        },
+        "try": {
+          "title": "Probalo",
+          "lead": "Pedile algo en lenguaje natural; el agente elige solo qué herramienta usar. Por ejemplo:",
+          "cohorts": "Listá mis cohortes y decime cuáles están en borrador.",
+          "sections": "¿Qué unidades y secciones tiene mi cohorte de Programación IV?",
+          "question": "Creá en el banco de preguntas de esa cohorte una pregunta de opción múltiple sobre herencia en Java, con 4 opciones.",
+          "unit": "Armá una unidad oculta con tres enlaces de lectura sobre testing en mi cohorte en borrador.",
+          "copy": "Copiar ejemplo",
+          "copied": "Ejemplo copiado",
+          "copyFailed": "No se pudo copiar",
+          "note": "Lo que el agente crea queda oculto, en borrador o en tu banco de preguntas. Revisalo y publicalo vos desde AulaQuest."
+        },
+        "manage": {
+          "title": "Cambiar o revocar el token",
+          "revoke": "Para revocarlo, tocá Revocar en su fila de la pestaña Tokens. El agente pierde el acceso en su próxima acción.",
+          "rotate": "Para cambiarlo (por ejemplo, cuando vence), creá un token nuevo, cargalo como en el paso 3 y después:",
+          "rotateClaudeCode": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateGemini": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateEnv": "Nada más: {{ client }} lee el token nuevo del entorno. Si lo guardaste en un archivo o en una variable de usuario, reemplazalo ahí."
+        },
+        "trouble": {
+          "title": "Si algo falla",
+          "rejected": {
+            "label": "Token inválido (401)",
+            "text": "Revisá que copiaste el token completo y que no venció ni lo revocaste. Si la herramienta lo lee del entorno, fijate que TPI_MCP_TOKEN exista donde la abriste."
+          },
+          "login": {
+            "label": "Te pide iniciar sesión",
+            "text": "La herramienta no está enviando el token. Revisá la variable de entorno; en opencode, que la entrada tenga \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "No tiene permiso para crear",
+            "text": "Tu token tiene solo Lectura. Creá otro con Lectura y Escritura."
+          },
+          "rateLimited": {
+            "label": "Demasiadas solicitudes (429)",
+            "text": "Esperá los segundos que indica el mensaje y probá de nuevo."
+          },
+          "unavailable": {
+            "label": "Una página de error en lugar de una respuesta",
+            "text": "El servidor no está disponible o la red lo bloquea. Probá más tarde; si sigue, avisá a quien administra AulaQuest en tu institución."
+          }
+        },
+        "tools": {
+          "title": "Herramientas del agente",
+          "lead": "Las {{ total }} acciones que el agente puede usar. Las elige solo según lo que le pidas: no hace falta nombrarlas.",
+          "search": "Buscar herramienta",
+          "clearSearch": "Limpiar búsqueda",
+          "scope": "Permiso",
+          "all": "Todas",
+          "results": "{{ count }} de {{ total }} herramientas",
+          "emptyTitle": "Ninguna herramienta coincide.",
+          "emptyText": "Probá con otra palabra o mostralas todas.",
+          "clear": "Limpiar filtros",
+          "groups": {
+            "course": "Cursos y estructura",
+            "courseDrafts": "Borradores de curso",
+            "cohortSummaries": "Resúmenes de cohorte",
+            "courseImport": "Curso completo en un paso",
+            "questionBank": "Banco de preguntas",
+            "challenges": "Desafíos",
+            "rubrics": "Rúbricas y catálogos",
+            "market": "Mercado"
+          },
+          "items": {
+            "listCourseBases": "Lista las materias (bases de curso) de una institución o las de tus cohortes.",
+            "listMyCohorts": "Lista las cohortes que dictás, con su estado.",
+            "getCohort": "Muestra una de tus cohortes.",
+            "listSections": "Lista las unidades y secciones de una cohorte.",
+            "listContents": "Lista los materiales de una cohorte o de una sección.",
+            "getCourseStructure": "Muestra de una vez el árbol de una cohorte que dictás: unidades, secciones y materiales.",
+            "createCohortDraft": "Crea una cohorte en borrador para una materia existente.",
+            "cloneCohortDraft": "Copia una cohorte que dictás en una cohorte nueva en borrador, con todo oculto y vos como único profesor.",
+            "createHiddenSection": "Crea una unidad o sección oculta en una cohorte en borrador.",
+            "createLinkContent": "Agrega un enlace o un video externo (https) a una sección oculta.",
+            "getCohortSummary": "Muestra los totales de una cohorte que dictás: inscripciones, invitaciones, grupos y asistencia.",
+            "getPendingCorrectionsSummary": "Cuenta las respuestas sin corregir y las apelaciones abiertas de una cohorte, sin mostrar las respuestas.",
+            "getGradeSummary": "Muestra las notas agregadas de una cohorte (promedio, mediana, distribución), nunca la de un alumno.",
+            "validateCourseImport": "Revisa un curso completo antes de crearlo, sin crear nada.",
+            "importCourse": "Crea un curso completo en borrador: cohorte, unidades, secciones, materiales y cuestionarios ocultos.",
+            "getCourseImport": "Muestra cómo va la creación de un curso completo.",
+            "listCourseImports": "Lista las creaciones de cursos completos de una cohorte.",
+            "searchItems": "Busca en tu banco de preguntas, sin mostrar las respuestas correctas.",
+            "listBankCategories": "Lista las categorías del banco de preguntas de una cohorte que dictás.",
+            "getItem": "Muestra una pregunta del banco, con su clave de corrección.",
+            "createItem": "Crea una pregunta en el banco de una cohorte que dictás.",
+            "createItems": "Crea de 1 a 20 preguntas de una vez en ese banco.",
+            "listChallenges": "Lista tus desafíos, de todas tus cohortes o de una.",
+            "getChallenge": "Muestra un desafío y su estado.",
+            "getTheoreticalContent": "Muestra el cuestionario de un desafío teórico, con sus claves de corrección.",
+            "createTheoreticalChallenge": "Crea un desafío teórico en borrador, sin preguntas y sin publicar.",
+            "composeTheoreticalQuiz": "Arma el cuestionario de un desafío teórico en borrador con preguntas del banco o nuevas, sin publicarlo.",
+            "getRubric": "Muestra la rúbrica de evaluación de un desafío práctico.",
+            "listEvaluationProfiles": "Lista los perfiles de evaluación publicados o los tuyos.",
+            "getCriteriaCatalog": "Muestra el catálogo de criterios de rúbrica.",
+            "getCriteriaPresets": "Muestra criterios sugeridos para un lenguaje de programación.",
+            "getTechnologyCatalog": "Muestra el catálogo de tecnologías de los desafíos prácticos.",
+            "validateRubric": "Revisa una rúbrica en JSON o YAML sin guardarla.",
+            "listMarketTemplates": "Lista las plantillas de objetos del mercado y cuáles puede usar el agente.",
+            "listMarketItems": "Lista las ofertas, cofres, metas o borradores de subasta del mercado de una cohorte que dictás.",
+            "createMarketOfferDraft": "Crea una oferta pausada de escudo, vida extra o potenciador de XP en el mercado de una cohorte.",
+            "createChestDraft": "Crea un cofre en borrador con premios de ofertas de la cohorte y probabilidades visibles.",
+            "createGoalDraft": "Crea una meta colectiva sin publicar; si no se alcanza, devuelve las monedas.",
+            "createAuctionDraft": "Crea una subasta en borrador y sin fecha; quienes pierden nunca pagan."
+          }
+        },
+        "cannot": {
+          "title": "Lo que el agente no puede hacer",
+          "lead": "Aunque se lo pidas, AulaQuest lo rechaza:",
+          "publish": "Publicar, activar ni archivar cursos, secciones o desafíos.",
+          "edit": "Editar ni borrar nada que ya exista, salvo armar el cuestionario de un desafío teórico en borrador.",
+          "visible": "Mostrar algo a tus alumnos: todo lo que crea queda oculto, en borrador o pausado.",
+          "market": "Activar ofertas ni publicar cofres, metas o subastas del mercado, cobrarle a quien pierde una subasta ni ofrecer créditos de IA o potenciadores de monedas.",
+          "grade": "Calificar o corregir, ni ver datos de un alumno (inscripciones, entregas, intentos o notas): de una cohorte solo ve resúmenes agregados.",
+          "files": "Subir archivos, crear repositorios ni crear desafíos prácticos.",
+          "settings": "Guardar rúbricas, asignar profesores ni activar el asistente de IA de un curso.",
+          "accounts": "Ver códigos de invitación, otros usuarios ni otros tokens.",
+          "keysTitle": "Ve lo mismo que vos",
+          "keys": "Puede leer las claves de corrección de tus preguntas y desafíos, como vos. Tenelo en cuenta antes de compartir lo que responde."
+        }
       }
     },
     "assistantKey": {
@@ -22722,6 +22932,7 @@
       "retryMembership": "Reintentar consulta",
       "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
+      "backToHome": "Volver al Inicio",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
       "readOnlyTitle": "Acceso de solo lectura",
@@ -23349,7 +23560,7 @@
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} secciones · {{ activities }} actividades",
       "expandAll": "Expandir todo",
-      "collapseAll": "Cerrar todo",
+      "collapseAll": "Contraer todo",
       "moreActions": "Más acciones",
       "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
@@ -24371,7 +24582,6 @@
       "loading": "Cargando asistencia…",
       "nav": {
         "aria": "Secciones de asistencia",
-        "take": "Tomar asistencia",
         "history": "Historial y alertas",
         "ranking": "Ranking",
         "settings": "Configuración"
@@ -24425,18 +24635,13 @@
         "conflict": "La cursada está archivada o el cambio choca con otro ya hecho."
       },
       "start": {
-        "methodTitle": "Métodos de asistencia",
         "errorTitle": "No pudimos abrir la lista",
         "manual": {
           "title": "Carga manual",
-          "body": "Marcá a cada alumno con el teclado o con casillas.",
-          "action": "Abrir lista",
           "opening": "Abriendo lista…"
         },
         "qr": {
           "title": "Código QR",
-          "body": "Los alumnos escanean un código que cambia y confirman desde su celular.",
-          "action": "Iniciar clase con QR",
           "opening": "Abriendo clase…"
         },
         "existing": {
@@ -24449,8 +24654,6 @@
         },
         "qrExit": {
           "title": "QR de salida",
-          "body": "Cada alumno muestra su pase desde la app. Vos o tus ayudantes lo escanean al salir y recién ahí queda presente.",
-          "action": "Iniciar clase con QR de salida",
           "opening": "Abriendo clase…"
         }
       },
@@ -24481,8 +24684,8 @@
         "noName": "Alumno sin nombre",
         "endOfList": "Llegaste al final de la lista.",
         "noClassTitle": "No hay una clase abierta",
-        "noClassBody": "Abrí una lista desde «Tomar asistencia» para empezar a marcar.",
-        "backToStart": "Ir a Tomar asistencia",
+        "noClassBody": "Abrí una lista desde «Clase de hoy», arriba del historial, para empezar a marcar.",
+        "backToStart": "Ir a Asistencias",
         "loadError": "No pudimos cargar la clase.",
         "modeLabel": "Forma de carga",
         "modeKeys": "Teclado",
@@ -24543,7 +24746,7 @@
         "matrix": {
           "title": "Asistencia por clase",
           "emptyTitle": "Todavía no hay clases para mostrar.",
-          "emptyBody": "Abrí una lista desde «Tomar asistencia» para empezar el historial.",
+          "emptyBody": "Abrí una lista desde «Clase de hoy», acá arriba, para empezar el historial.",
           "saved": "Cambio guardado.",
           "cellAria": "Estado de {{ student }} en la clase del {{ date }}: {{ status }}",
           "hint": "Hacé clic en una celda para elegir Presente o Ausente y sus etiquetas; cada cambio se guarda al momento. Con la celda elegida también podés usar las letras de los estados y las flechas para moverte. Hacé clic en el ícono de la observación para verla.",
@@ -24678,8 +24881,6 @@
       "qr": {
         "codeAlt": "Código QR para registrar la asistencia",
         "countdown": "Tiempo hasta que el código cambie",
-        "presentCaption": "presentes",
-        "ofTotal": "de {{ total }} alumnos",
         "loadErrorTitle": "No pudimos cargar la clase",
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
         "liveSyncErrorTitle": "No se pudo actualizar la asistencia en vivo.",
@@ -24693,7 +24894,6 @@
           "confirm": "Cerrar clase y salir"
         },
         "tabPanel": "Panel del docente",
-        "tabProjector": "Vista del proyector",
         "live": "En vivo",
         "closed": "Cerrada",
         "projectorClosedTitle": "La clase está cerrada.",
@@ -24768,7 +24968,31 @@
           "body": "Los alumnos ya no podrán registrar su asistencia.",
           "confirm": "Cerrar clase"
         },
-        "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
+        "reopenedToast": "Clase reabierta. El código vuelve a funcionar.",
+        "titleToday": "Clase de hoy · {{ day }}",
+        "titleOtherDay": "Clase del {{ day }}",
+        "presentOfTotal": "{{ present }} de {{ total }}",
+        "changesIn": "El código cambia en {{ seconds }} s para que no se pueda compartir con una foto.",
+        "howTo": {
+          "title": "Cómo registrarse",
+          "body": "Escaneen el código con la cámara del celular e inicien sesión para confirmar."
+        },
+        "fullscreen": {
+          "open": "Proyectar QR",
+          "exit": "Salir de pantalla completa",
+          "close": "Cerrar asistencia"
+        },
+        "static": {
+          "title": "QR fijo",
+          "body": "El código no cambia hasta que cierres la asistencia. Si alguien lo comparte con una foto, lo vas a ver en las alertas del panel.",
+          "enable": "Dejar QR fijo",
+          "disable": "Volver al QR que cambia",
+          "confirmTitle": "¿Dejar el QR fijo?",
+          "confirmBody": "El código va a dejar de cambiar hasta que cierres la asistencia. Sirve si los celulares tardan en escanear, pero cualquiera que tenga una foto del código podría registrarse sin estar en el aula.",
+          "confirm": "Dejar fijo",
+          "soonTitle": "Disponible pronto",
+          "soonBody": "El QR fijo todavía no está conectado: por ahora el código sigue cambiando para que no se pueda compartir con una foto."
+        }
       },
       "scan": {
         "invalidCode": "El enlace del QR está incompleto o no es válido. Volvé a escanear el QR del proyector.",
@@ -24887,7 +25111,17 @@
           "NOT_IN_ROSTER": "El alumno ya no está habilitado en este curso."
         },
         "otherClass": "Ese pase es de otra clase."
-      }
+      },
+      "today": {
+        "title": "Clase de hoy · {{ day }}",
+        "none": "Todavía no tomaste asistencia. Elegí cómo.",
+        "done": "Ya tomaste asistencia hoy. Si necesitás otra toma, elegí cómo.",
+        "running": "Hay una clase en curso: {{ method }}.",
+        "resume": "Volver a la clase",
+        "loadError": "No pudimos ver si ya hay clases hoy. Podés reintentar o elegir cómo tomar asistencia igual."
+      },
+      "settingsTitle": "Configuración de asistencia",
+      "settingsDescription": "Estados, toma por QR y alertas por faltas de este curso."
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -26726,7 +26960,7 @@
     },
     "preview": {
       "routeTitle": "Vista previa del archivo",
-      "back": "Volver al curso",
+      "back": "Volver al Curso",
       "loading": "Cargando la vista previa...",
       "retry": "Reintentar",
       "openInNewTab": "Abrir en pestaña nueva",
@@ -46298,6 +46532,7 @@
       "subtitleStaff": "Las salas que creaste en este curso, su banca y el resumen del casino.",
       "subtitleStudent": "Las salas publicadas de este curso y lo que necesitás para entrar.",
       "back": "Todos los cursos",
+      "backToLobby": "Volver a Sala de Juegos",
       "listTitle": "Salas",
       "region": "Salas del curso",
       "loading": "Cargando las salas",
