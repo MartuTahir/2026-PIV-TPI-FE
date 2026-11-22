@@ -60,6 +60,7 @@ import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
+import { fitPirateBuilding, isPirateBuilding } from './pirate-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
@@ -1393,7 +1394,7 @@ export class World3dService {
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
-    if (isLavaBuilding(model) || isSnowBuilding(model))
+    if (isLavaBuilding(model) || isSnowBuilding(model) || isPirateBuilding(model))
       return this.assets.loadStaticBuilding(model);
     if (this.layout?.city && isJapanProp(model) && model !== JAPAN_KIT.panda)
       return this.assets.loadStaticBuilding(model);
@@ -2964,6 +2965,7 @@ export class World3dService {
       fitDesertBuilding(m, model);
       fitLavaBuilding(m, model, this.tileTop);
       fitSnowBuilding(m, model, this.tileTop);
+      fitPirateBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -3019,6 +3021,7 @@ export class World3dService {
       fitDesertBuilding(g, m.model);
       fitLavaBuilding(g, m.model, this.tileTop);
       fitSnowBuilding(g, m.model, this.tileTop);
+      fitPirateBuilding(g, m.model, this.tileTop);
       g.position.y += this.groundY(g.position.x, g.position.z);
       shadowed(g);
       this.scene.add(g);
@@ -3126,6 +3129,7 @@ export class World3dService {
       fitDesertBuilding(g, x.model);
       fitLavaBuilding(g, x.model, this.tileTop);
       fitSnowBuilding(g, x.model, this.tileTop);
+      fitPirateBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -3150,7 +3154,10 @@ export class World3dService {
       );
       spr.scale.set(0.55, 0.55, 1);
       const iconY =
-        isDesertBuilding(x.model) || isLavaBuilding(x.model) || isSnowBuilding(x.model)
+        isDesertBuilding(x.model) ||
+        isLavaBuilding(x.model) ||
+        isSnowBuilding(x.model) ||
+        isPirateBuilding(x.model)
           ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
           : this.groundY(px, pz) + 1.6;
       spr.position.set(px, iconY, pz);

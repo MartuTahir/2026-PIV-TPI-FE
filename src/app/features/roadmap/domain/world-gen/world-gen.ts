@@ -67,6 +67,7 @@ import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
 import { LAVA_KIT } from './lava-kit';
+import { PIRATE_KIT } from './pirate-kit';
 import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
@@ -157,6 +158,12 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  pirate: {
+    tower: { model: PIRATE_KIT.tower },
+    annexes: [PIRATE_KIT.annex],
+    castle: PIRATE_KIT.castle,
+    castleScale: 1,
+  },
   snow: {
     tower: { model: SNOW_KIT.tower },
     annexes: [SNOW_KIT.annex],

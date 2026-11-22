@@ -281,7 +281,7 @@ layout is the same as meadow's. `?biome=pirate` previews it without editing
 the section.
 
 **Assets** — `decoration/pirate/` (Quaternius _Pirate Kit_, **CC0**, with its
-`LICENSE.txt`): 71 models, **13.07 MB** in the repo; a section only downloads
+`LICENSE.txt`): the original 71 models, **13.07 MB** in the repo; a section only downloads
 the 19 placed models (**3.08 MB**). Palms and rocks on free tiles and the
 peninsulas; barrels, chests, cannons, skulls, gold and gems as decor and next
 to the market; bare mountains on the outer ring. The kit's `bird` is a flying
@@ -291,8 +291,19 @@ the procedural sky flock already covers birds. Scales in `PIRATE_SCALE`
 (0.55 / 0.61); the dock also sinks 0.14 (`PIRATE_SINK`) so the piles meet the
 shore.
 
-**Buildings** — no entry in `BIOME_BUILDINGS`: challenge towers and annexes
-keep the medieval pack, positions unchanged. The dock is placed by
+**Buildings** — `BIOME_BUILDINGS.pirate` uses three project-supplied GLBs from
+`Piratas`, documented separately in `decoration/pirate/PROVIDED_BUILDINGS.md`:
+`torre_pirata_tierra.glb` for challenges, `oficina_costera_tierra.glb` for annexes
+and readings, and `edificio_barco_jefe.glb` for the final castle. Their combined
+download is approximately **4.25 MB**, once per world cache. Static batching
+reduces their 682–900 source meshes to 5–7 per building, preserving geometry and
+materials. `pirate-buildings.ts` fits them to 1.92 / 2.28 / 3.84 world-unit
+footprints (annex / tower / castle), faces their doors toward the approach paths
+and seats their bases on each hex level. The existing measured colliders keep
+them solid, and content icons sit above their roofs. Node placement and ocean
+animations retain their existing behavior.
+
+The dock is placed by
 `world-gen.ts`, not by the table: on the sand/water boundary next to the
 market, pushed 0.8 toward the water and rotated to face it
 (`faceDoor(...) - π/2`). Red X marks (`red_x.glb`) are pinned to the hex
