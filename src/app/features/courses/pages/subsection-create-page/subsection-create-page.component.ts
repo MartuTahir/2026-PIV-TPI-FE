@@ -111,6 +111,7 @@ function blockContainers(
   // The step strip is projected into the page header: its rules are scoped by the host tag.
   encapsulation: ViewEncapsulation.None,
   host: {
+    class: 'section-form-page',
     '(window:beforeunload)': 'onBeforeUnload($event)',
     'data-hide-course-header': '',
     'data-hide-course-nav': '',
@@ -136,10 +137,17 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly group = input<string>();
   readonly prerequisiteId = input<string>();
   readonly prerequisiteKind = input<'node' | 'section'>();
-  readonly roadmapOnly = computed(
-    () => !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
+  /** Route data `kind`: `section` creates a top-level section with this same form. */
+  readonly kind = input<'section' | 'subsection'>('subsection');
+  readonly isSection = computed(() => this.kind() === 'section');
+  readonly roadmapOnly = computed(() =>
+    this.isSection()
+      ? !!this.roadmapId()
+      : !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
   );
-  readonly parentId = computed(() => this.nodeUnitId() ?? this.sectionId() ?? '');
+  readonly parentId = computed(() =>
+    this.isSection() ? '' : (this.nodeUnitId() ?? this.sectionId() ?? ''),
+  );
   /** Query `roadmapId`: the secondary roadmap the section belongs to; absent in the primary one. */
   readonly roadmapId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
@@ -178,7 +186,16 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
       (!this.roadmapOnly() && this.parentResource.isLoading()),
   );
-  readonly parentMissing = computed(() => !this.loading() && !this.parentName());
+  readonly parentMissing = computed(
+    () => !this.isSection() && !this.loading() && !this.parentName(),
+  );
+  readonly createKey = computed(() =>
+    this.isSection() ? 'courses.sectionForm.createSection' : 'courses.sectionForm.createSubsection',
+  );
+  /** Subtitle under the title: the parent section, or what a new section does. */
+  readonly subtitle = computed(() =>
+    this.isSection() ? this.i18n.t('courses.sectionForm.subtitles.section') : this.parentName(),
+  );
 
   /**
    * The section the subsection goes into and every one above it: a subsection cannot require a
@@ -263,7 +280,9 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     if (!this.canWrite() || this.creating()) return;
     this.creating.set(true);
     this.errorMessage.set('');
-    const entity = this.i18n.t('courses.general.entity.subsection');
+    const entity = this.i18n.t(
+      this.isSection() ? 'courses.general.entity.section' : 'courses.general.entity.subsection',
+    );
 
     if (this.roadmapOnly()) {
       // A secondary roadmap owns its units: the store creates it and shows the result itself.
@@ -272,7 +291,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           name: value.title,
           description: value.description,
           xpThreshold: 0,
-          parentSectionId: this.parentId(),
+          ...(this.isSection() ? {} : { parentSectionId: this.parentId() }),
         },
         '__end',
         created => {
@@ -290,7 +309,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
-      parentSectionId: this.sectionId()!,
+      ...(this.isSection() ? {} : { parentSectionId: this.sectionId()! }),
     };
     this.sectionsService
       .createSection(cohortId, payload)
