@@ -20749,7 +20749,6 @@
       "export": "Exportar no entregadas",
       "exportFileName": "invitaciones-no-entregadas",
       "sendToNotInvited": "Enviar pendientes",
-      "refresh": "Actualizar estados",
       "summary": {
         "label": "Resumen de invitaciones",
         "stats": {
@@ -24412,6 +24411,8 @@
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
+      "templateHint": "El archivo lleva un correo institucional por fila, bajo la columna",
+      "templateDownload": "Descargar plantilla",
       "fileErrorTitle": "Revisá el archivo",
       "processing": "Procesando...",
       "upload": "Subir padrón",
@@ -24774,6 +24775,11 @@
         "existing": {
           "title": "Ya hay una clase hoy",
           "body": "Esta comisión ya tiene una clase con la fecha de hoy. ¿Querés continuar con esa o crear otra?",
+          "bodyMany": "Esta comisión ya tiene varias clases de este tipo con la fecha de hoy. Elegí cuál continuar o creá otra.",
+          "pickLabel": "Clase a continuar",
+          "option": "Clase {{ number }} · {{ method }}",
+          "running": "En curso",
+          "closed": "Cerrada",
           "labelField": "Etiqueta de la nueva clase (opcional)",
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
           "continue": "Usar la existente",
@@ -24891,6 +24897,10 @@
           "menu": {
             "base": "Asistencia",
             "tags": "Etiquetas"
+          },
+          "scroll": {
+            "previous": "Clases anteriores",
+            "next": "Clases siguientes"
           }
         }
       },
@@ -24918,7 +24928,8 @@
         },
         "method": {
           "MANUAL": "Manual",
-          "QR": "QR"
+          "QR": "QR",
+          "QR_EXIT": "QR de salida"
         },
         "noun": "clases"
       },
@@ -25243,7 +25254,7 @@
         "title": "Clase de hoy · {{ day }}",
         "none": "Todavía no tomaste asistencia. Elegí cómo.",
         "done": "Ya tomaste asistencia hoy. Si necesitás otra toma, elegí cómo.",
-        "running": "Hay una clase en curso: {{ method }}.",
+        "running": "Hay una clase en curso: {{ method }}. Podés volver a ella o abrir otra.",
         "resume": "Volver a la clase",
         "loadError": "No pudimos ver si ya hay clases hoy. Podés reintentar o elegir cómo tomar asistencia igual."
       },

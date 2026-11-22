@@ -20749,7 +20749,6 @@
       "export": "Exportar não entregues",
       "exportFileName": "convites não entregues",
       "sendToNotInvited": "Enviar pendentes",
-      "refresh": "Atualizar status",
       "summary": {
         "label": "Resumo do convite",
         "stats": {
@@ -24415,6 +24414,8 @@
       "csvSuccessTitle": "Arquivo processado",
       "dropTitle": "Arraste o arquivo CSV aqui",
       "dropHint": "ou clique para escolhê-lo. Somente arquivos .csv são aceitos.",
+      "templateHint": "O arquivo leva um e-mail institucional por linha, na coluna",
+      "templateDownload": "Baixar modelo",
       "fileErrorTitle": "Verifique o arquivo",
       "processing": "Processando...",
       "upload": "Carregar lista",
@@ -24778,6 +24779,11 @@
         "existing": {
           "title": "Já há aula hoje",
           "body": "Esta comissão já tem uma aula com a data de hoje. Quer continuar com essa ou criar outra?",
+          "bodyMany": "Esta comissão já tem várias aulas deste tipo com a data de hoje. Escolha qual continuar ou crie outra.",
+          "pickLabel": "Aula a continuar",
+          "option": "Aula {{ number }} · {{ method }}",
+          "running": "Em andamento",
+          "closed": "Encerrada",
           "labelField": "Rótulo da nova classe (opcional)",
           "labelHint": "Por exemplo, «Antes do intervalo» ou «Depois do intervalo».",
           "continue": "Usar a existente",
@@ -24895,6 +24901,10 @@
           "menu": {
             "base": "Presença",
             "tags": "Rótulos"
+          },
+          "scroll": {
+            "previous": "Aulas anteriores",
+            "next": "Aulas seguintes"
           }
         }
       },
@@ -24922,7 +24932,8 @@
         },
         "method": {
           "MANUAL": "Manual",
-          "QR": "QR"
+          "QR": "QR",
+          "QR_EXIT": "QR de saída"
         },
         "noun": "aulas"
       },
@@ -25247,7 +25258,7 @@
         "title": "Aula de hoje · {{ day }}",
         "none": "Você ainda não registrou a presença. Escolha como.",
         "done": "Você já registrou a presença hoje. Se precisar de outro registro, escolha como.",
-        "running": "Há uma aula em andamento: {{ method }}.",
+        "running": "Há uma aula em andamento: {{ method }}. Você pode voltar a ela ou abrir outra.",
         "resume": "Voltar para a aula",
         "loadError": "Não conseguimos verificar se já há aulas hoje. Você pode tentar de novo ou escolher como registrar a presença mesmo assim."
       },
