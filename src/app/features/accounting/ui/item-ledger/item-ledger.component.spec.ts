@@ -71,7 +71,7 @@ describe('ItemLedgerComponent', () => {
     );
   });
 
-  it('lists the ten latest movements only; "Ver más" opens the rest', async () => {
+  it('lists the five latest movements only; "Ver más" opens the rest', async () => {
     const many = Array.from({ length: 14 }, (_, index) => ({ ...PURCHASE, id: `m-${index}` }));
     fixture.componentRef.setInput('movements', many);
     await fixture.whenStable();

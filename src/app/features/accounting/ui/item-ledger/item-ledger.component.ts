@@ -22,7 +22,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
 
 /** Movements the card lists: the latest ones; "Ver más" opens the full list. */
-export const ITEM_LEDGER_ROWS = 10;
+export const ITEM_LEDGER_ROWS = 5;
 
 /**
  * Ledger of item movements under the equipment: purchases, charges spent or given back and

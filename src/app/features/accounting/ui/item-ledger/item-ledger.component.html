@@ -29,7 +29,7 @@
   } @else if (movements().length === 0) {
     <p class="empty">{{ 'accounting.itemLedger.empty' | t }}</p>
   } @else {
-    <!-- The latest ten only; "Ver más" opens the full list. -->
+    <!-- The latest five only; "Ver más" opens the full list. -->
     <ul class="list" [attr.aria-label]="'accounting.itemLedger.title' | t">
       @for (movement of latest(); track movement.id) {
         <li class="row">
