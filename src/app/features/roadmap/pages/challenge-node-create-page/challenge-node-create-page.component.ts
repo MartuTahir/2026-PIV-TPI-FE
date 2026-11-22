@@ -2673,6 +2673,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * is locked for a challenge that already exists, so the mode cannot be changed there.
    */
   readonly gradingPlanModeConflict = signal(false);
+  /**
+   * Challenge whose publication the engine refused with that code. It is read back by the action
+   * that fixes it: `finish()` can publish a challenge that `progress` does not hold (it falls back
+   * to the one linked to the node), and there the id would be missing.
+   */
+  private gradingPlanConflictId = '';
   private readonly progress = signal<Progress>(NOTHING_SAVED);
   /**
    * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
@@ -3764,6 +3770,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (!this.unit()) {
+      // Written straight into the message: the pending publication refusal no longer applies, so
+      // its action must not travel with this other reason.
+      this.gradingPlanModeConflict.set(false);
+      this.gradingPlanConflictId = '';
       this.errorMessage.set(this.i18n.t('challengeNodeCreate.errors.unitMissing'));
       return;
     }
@@ -4820,6 +4830,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private publishFailure(challengeId: string, error: unknown): void {
     const conflict = isGradingPlanModeConflict(error);
+    this.gradingPlanConflictId = conflict ? challengeId : '';
     this.challenges
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -4848,7 +4859,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * were stored.
    */
   automaticGradingAndPublish(): void {
-    const challengeId = this.progress().challenge?.id;
+    // The refusal names its own challenge: `progress` may not carry it when the node did.
+    const challengeId = this.gradingPlanConflictId || (this.progress().challenge?.id ?? '');
     const type = this.progress().challenge?.type;
     if (!challengeId || this.saving()) return;
     this.saving.set(true);
@@ -4882,12 +4894,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       )
       .subscribe({
         next: () => {
+          this.gradingPlanConflictId = '';
           this.form.settings.update(settings => ({ ...settings, gradingMode: 'AUTOMATIC' }));
           this.requestPublication(challengeId, type);
         },
+        // The mode did not move: the reason still holds, so the message and the action stay up.
         error: (err: unknown) =>
           this.fail(
             this.i18n.t(challengeMutationErrorKey(err, 'challengeNodeCreate.errors.contentFailed')),
+            true,
           ),
       });
   }
@@ -4953,6 +4968,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.leaveConfirmed = false;
     this.saving.set(false);
     this.gradingPlanModeConflict.set(gradingPlanModeConflict);
+    // The id exists exactly while the refusal that names it is the one on screen.
+    if (!gradingPlanModeConflict) this.gradingPlanConflictId = '';
     this.errorMessage.set(message);
   }
 

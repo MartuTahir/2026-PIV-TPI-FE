@@ -3238,6 +3238,103 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
     });
 
+    it('fixes the challenge the refusal named, even when the page does not hold it in progress', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      // `finish()` can publish a challenge the node carries and `progress` does not: the action
+      // must write the one the refusal named, not the one this page happens to remember.
+      (
+        page as unknown as {
+          progress: { update(change: (progress: object) => object): void };
+        }
+      ).progress.update(progress => ({ ...progress, challenge: null }));
+
+      page.automaticGradingAndPublish();
+      await settle();
+
+      expect(updateChallenge).toHaveBeenCalledOnce();
+      expect(updateChallenge.mock.calls[0][0]).toBe(CREATED.id);
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the reason and the action when writing the mode fails', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      updateChallenge.mockReturnValueOnce(throwError(() => new Error('write failed')));
+      page.automaticGradingAndPublish();
+      await settle();
+
+      // The mode did not move, so the plan still blocks the publication: say so and keep the exit.
+      expect(page.gradingPlanModeConflict()).toBe(true);
+      expect(page.errorMessage()).not.toBe('');
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the grading plan action when another reason takes the message', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      // The unit the node goes into is gone: the message changes to that reason, and with it the
+      // action the other one offered. `submit` writes this message outside `fail`.
+      store.sections.set([]);
+
+      page.submit();
+      await settle();
+
+      expect(page.gradingPlanModeConflict()).toBe(false);
+      expect(page.errorMessage()).not.toContain('plan de corrección');
+    });
+
     it('publishes with the type kept from its creation when its state cannot be read (#2431)', async () => {
       fillTheoretical();
       fakeComposer(null, () => page.onContentSaved());
