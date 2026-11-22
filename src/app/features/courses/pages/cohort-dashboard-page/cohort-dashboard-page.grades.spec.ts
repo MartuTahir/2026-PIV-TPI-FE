@@ -14,8 +14,8 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
   GradebookColumn,
-  GradebookContext,
-  GradebookSnapshot,
+  GradebookPage,
+  GradebookPageQuery,
 } from '../../data-access/cohort-grades.models';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
@@ -83,7 +83,7 @@ const wireSummary = (courseId: string): Record<string, unknown> => ({
   ],
 });
 
-const snapshot: GradebookSnapshot = {
+const snapshot: GradebookPage = {
   columns: [
     {
       challengeId: 'c1',
@@ -123,6 +123,7 @@ const snapshot: GradebookSnapshot = {
       },
     ],
   },
+  pagination: { page: 0, size: 10, totalElements: 2, totalPages: 1 },
 };
 
 describe('CohortDashboardPageComponent · grades and practical blocks', () => {
@@ -131,8 +132,8 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
   let capabilities: WritableSignal<ReadonlySet<string>>;
   let summaryFails = false;
   let watched: { scope: () => unknown; onChange: () => void } | undefined;
-  let loadGradebook: ReturnType<
-    typeof vi.fn<(context: GradebookContext) => Observable<GradebookSnapshot>>
+  let loadGradebookPage: ReturnType<
+    typeof vi.fn<(query: GradebookPageQuery) => Observable<GradebookPage>>
   >;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -170,7 +171,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     capabilities = signal(new Set([GRADES, PRACTICAL]));
     summaryFails = false;
     watched = undefined;
-    loadGradebook = vi.fn((_context: GradebookContext) => of(snapshot));
+    loadGradebookPage = vi.fn((_query: GradebookPageQuery) => of(snapshot));
 
     await TestBed.configureTestingModule({
       imports: [CohortDashboardPageComponent],
@@ -201,7 +202,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
         {
           provide: CohortGradesService,
           useValue: {
-            loadGradebook,
+            loadGradebookPage,
             pagedRoadmapColumns: (): Observable<GradebookColumn[]> => of(snapshot.columns),
             rosterPage: (): Observable<{ totalElements: number }> => of({ totalElements: 2 }),
           },
@@ -239,17 +240,17 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
 
     expect(grades()).toBeNull();
     expect(practical()).toBeNull();
-    expect(loadGradebook).not.toHaveBeenCalled();
+    expect(loadGradebookPage).not.toHaveBeenCalled();
     http.expectNone(practicalUrl('cohort-a'));
   });
 
-  it('withTheGradesCapability_readsTheEngineSummaryAndTheHeatmapGradebook', async () => {
+  it('withTheGradesCapability_readsTheEngineSummaryAndOnlyTheFirstPageOfTheGradebook', async () => {
     capabilities.set(new Set([GRADES]));
 
     fixture.detectChanges();
     await settle();
 
-    expect(loadGradebook).toHaveBeenCalledWith({ cohortId: 'cohort-a' });
+    expect(loadGradebookPage).toHaveBeenCalledWith({ cohortId: 'cohort-a', page: 0, size: 10 });
     expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
     http.expectNone(practicalUrl('cohort-a'));
   });
@@ -272,7 +273,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     await settle();
 
     expect(summaryLine(practical())).toBe('Entregados: 96 de 120 · Tardías: 9');
-    expect(loadGradebook).not.toHaveBeenCalled();
+    expect(loadGradebookPage).not.toHaveBeenCalled();
   });
 
   it('practicalBlock_namesAChallengeWithTheTitleOfTheGradebookWhenPracticalsSendsNone', async () => {
@@ -324,7 +325,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     retry?.click();
     await settle();
 
-    expect(loadGradebook).toHaveBeenCalledTimes(2);
+    expect(loadGradebookPage).toHaveBeenCalledTimes(2);
     expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
   });
 

@@ -62,7 +62,10 @@ export interface GradesSummaryChallenge {
  */
 export interface GradesSummaryGradebook {
   columns: GradebookColumn[];
+  /** The first page of the roster only: the heatmap draws a handful of students. */
   rows: GradebookRow[];
+  /** Students of the whole roster, so the heatmap can say it shows only some. */
+  total: number;
 }
 
 export interface CourseGradesSummaryView {

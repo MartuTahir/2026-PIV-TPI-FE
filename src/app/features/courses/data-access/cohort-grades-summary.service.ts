@@ -13,12 +13,12 @@ import {
   EngineGradesSummaryDto,
   GradesSummaryGradebook,
 } from './cohort-grades-summary.models';
-import { emptySummary, summaryFromEngine } from './cohort-grades-summary.view';
+import { HEATMAP_PAGE_SIZE, emptySummary, summaryFromEngine } from './cohort-grades-summary.view';
 
 /** What the grades section of the summary needs: the summary and the grades per student. */
 export interface CohortGradesSummaryData {
   summary: CourseGradesSummaryView;
-  /** Per student, which the summary does not answer: it always comes from the gradebook. */
+  /** Per student, which the summary does not answer: the first page of the gradebook. */
   gradebook: GradesSummaryGradebook;
 }
 
@@ -58,13 +58,18 @@ export class CohortGradesSummaryService {
         id
           ? forkJoin({
               read: this.engineSummary(id),
-              snapshot: this.grades.loadGradebook({ cohortId: id }),
+              page: this.grades.loadGradebookPage({
+                cohortId: id,
+                page: 0,
+                size: HEATMAP_PAGE_SIZE,
+              }),
             }).pipe(
-              map(({ read, snapshot }) => ({
+              map(({ read, page }) => ({
                 summary: read.summary,
                 gradebook: {
-                  columns: snapshot.columns,
-                  rows: gradebookRows(snapshot.students, snapshot.columns, snapshot.matrix),
+                  columns: page.columns,
+                  rows: gradebookRows(page.students, page.columns, page.matrix),
+                  total: page.pagination.totalElements,
                 },
               })),
             )
