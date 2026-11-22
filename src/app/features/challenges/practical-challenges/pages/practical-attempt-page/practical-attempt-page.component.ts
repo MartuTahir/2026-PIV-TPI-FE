@@ -52,6 +52,7 @@ import {
   goToReturnLink,
 } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
@@ -304,6 +305,7 @@ export class PracticalAttemptPageComponent {
   private readonly router = inject(Router);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
 
   readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
 
@@ -393,6 +395,9 @@ export class PracticalAttemptPageComponent {
 
   /** A VPCR attempt opens the review screen, never the desktop launch or the inline workbench. */
   readonly isVirtualPeerReview = computed(() => {
+    // With the feature flag off the review screens stay unreachable: the attempt falls back
+    // to the launch view until the VPCR visuals are validated.
+    if (!this.vpcrFlag) return false;
     // value() throws while the resource is in an error state: a failed challenge read
     // must fall back to the launch view, not crash the page.
     const challenge = this.challengeResource.hasValue()

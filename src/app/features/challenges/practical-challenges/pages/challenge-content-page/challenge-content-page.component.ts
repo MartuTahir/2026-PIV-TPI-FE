@@ -134,6 +134,7 @@ import {
 } from '../../data-access/challenge-title-editor';
 import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
 import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-access/sql-setup';
+import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
   nodeHandBackState,
@@ -1190,6 +1191,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly toast = inject(ToastService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
   readonly destination = signal<TeachingDestination | undefined>(undefined);
   readonly destinationLabel = computed(() => {
     const chosen = this.destination();
@@ -1417,7 +1419,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Whether the challenge is a virtual peer code review, authored through the VPCR workbench. */
   readonly isReview = computed(
-    () => this.challengeDetail()?.type === ChallengeType.VirtualPeerCodeReview,
+    () => this.vpcrFlag && this.challengeDetail()?.type === ChallengeType.VirtualPeerCodeReview,
   );
 
   /** Whether the VPCR authoring workbench takes the page. */

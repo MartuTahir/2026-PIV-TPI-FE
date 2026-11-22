@@ -108,6 +108,7 @@ import {
   ResolutionMode,
 } from '../../../practical-challenges/data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
+import { VPCR_ENABLED } from '../../../practical-challenges/data-access/vpcr.flag';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -385,6 +386,7 @@ export class PracticalReviewPageComponent {
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
@@ -2457,6 +2459,7 @@ export class PracticalReviewPageComponent {
   /** Teacher review of a VPCR attempt reads the submitted review instead of a correction. */
   readonly teacherVpcr = computed(
     () =>
+      this.vpcrFlag &&
       this.isTeacher &&
       this.codeChallenge.hasValue() &&
       this.codeChallenge.value()?.type === ChallengeType.VirtualPeerCodeReview,
