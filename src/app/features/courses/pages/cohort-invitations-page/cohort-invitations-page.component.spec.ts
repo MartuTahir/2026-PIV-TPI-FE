@@ -554,14 +554,6 @@ describe('CohortInvitationsPageComponent', () => {
     expect(savedBlobs[0].filename).toMatch(/^invitaciones-no-entregadas-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
-  it('refreshes the roster from "Más acciones"', () => {
-    const { component } = setup();
-
-    component.onHeaderAction({ id: 'refresh', label: '' });
-
-    expect(service.reloadCalls).toBe(1);
-  });
-
   it('hides the write actions for a read-only professor', () => {
     const { fixture, host, component } = setup(false);
     service.rosterValue.set(roster());

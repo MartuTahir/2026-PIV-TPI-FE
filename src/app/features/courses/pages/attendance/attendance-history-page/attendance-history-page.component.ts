@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -15,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericSearchField,
   GenericSkeleton,
   GenericStat,
@@ -26,6 +29,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
@@ -47,6 +51,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_POLL_SLOW_MS } from '../../../data-access/courses-poll';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceMarkMenuComponent } from '../../../ui/attendance/attendance-mark-menu/attendance-mark-menu.component';
@@ -59,6 +64,13 @@ const CLASS_COLUMN_PREFIX = 'class-';
 
 /** Width of the student number column, the same in the alerts and in the matrix. */
 const STUDENT_NUMBER_COLUMN_WIDTH = '8rem';
+
+/**
+ * Width, in rem, of the columns that stay in place while the matrix scrolls sideways: the student
+ * number and the name on the left, the absences on the right. Kept in step with the styles below.
+ */
+const MATRIX_FIXED_START_REM = 24;
+const MATRIX_FIXED_END_REM = 7;
 
 /** The cell of the matrix the keys change: one student in one class. */
 interface SelectedCell {
@@ -78,6 +90,7 @@ interface SelectedCell {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericSearchField,
     GenericSkeleton,
     GenericStat,
@@ -228,6 +241,27 @@ interface SelectedCell {
                   "
                   [label]="'courses.attendance.history.matrix.helpLabel' | t"
                 />
+              </div>
+              <!-- The matrix starts on the latest classes; these move it one screen of classes. -->
+              <div class="class-scroll">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="atFirstClasses()"
+                  (click)="scrollClasses(-1)"
+                >
+                  <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
+                  {{ 'courses.attendance.history.matrix.scroll.previous' | t }}
+                </generic-button>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="atLatestClasses()"
+                  (click)="scrollClasses(1)"
+                >
+                  {{ 'courses.attendance.history.matrix.scroll.next' | t }}
+                  <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
+                </generic-button>
               </div>
             </div>
 
@@ -381,6 +415,14 @@ interface SelectedCell {
     :host ::ng-deep .matrix .tpi-table-wrap {
       max-height: 35rem;
       overflow: auto;
+      /* A cell reached with the arrow keys is never left under the columns that stay in place. */
+      scroll-padding-inline: 24rem 7rem;
+    }
+
+    .class-scroll {
+      display: flex;
+      gap: var(--space-2, 0.5rem);
+      margin-inline-start: auto;
     }
 
     :host ::ng-deep .matrix table.tpi-data thead th,
@@ -575,12 +617,73 @@ export class AttendanceHistoryPageComponent {
   /** Every class of the cohort: the table scrolls sideways instead of being filtered. */
   protected readonly classes = computed(() => this.history.value()?.classes ?? []);
 
+  /** Whether the matrix shows the oldest classes, or the latest ones: a button stops there. */
+  protected readonly atFirstClasses = signal(true);
+  protected readonly atLatestClasses = signal(true);
+
+  /** Box of the matrix that scrolls, and where it was left when the table is drawn again. */
+  private scrollBox: HTMLElement | null = null;
+  private lastScrollLeft: number | null = null;
+  private readonly updateScrollEdges = (): void => {
+    const box = this.scrollBox;
+    if (!box) return;
+    this.lastScrollLeft = box.scrollLeft;
+    this.atFirstClasses.set(box.scrollLeft <= 1);
+    this.atLatestClasses.set(box.scrollLeft + box.clientWidth >= box.scrollWidth - 1);
+  };
+
+  /**
+   * Finds the box of the matrix each time the table is drawn. A new one starts on the latest
+   * classes, the ones the professor looks at; when the table is only drawn again (the alerts open
+   * or close), it keeps the place where the professor left it.
+   */
+  protected readonly trackScrollBox = afterRenderEffect(() => {
+    this.matrixColumns();
+    this.matrixRows();
+    this.showFlagged();
+    const box = this.host.nativeElement.querySelector<HTMLElement>('.matrix .tpi-table-wrap');
+    if (box !== this.scrollBox) {
+      this.scrollBox?.removeEventListener('scroll', this.updateScrollEdges);
+      this.scrollBox = box;
+      if (box) {
+        box.addEventListener('scroll', this.updateScrollEdges, { passive: true });
+        box.scrollLeft = this.lastScrollLeft ?? box.scrollWidth;
+      }
+    }
+    this.updateScrollEdges();
+  });
+
+  private readonly releaseScrollBox = inject(DestroyRef).onDestroy(() =>
+    this.scrollBox?.removeEventListener('scroll', this.updateScrollEdges),
+  );
+
+  /** Moves the matrix one screen of classes back (-1) or forward (1). */
+  protected scrollClasses(direction: -1 | 1): void {
+    const box = this.scrollBox;
+    if (!box) return;
+    const rem = parseFloat(getComputedStyle(box.ownerDocument.documentElement).fontSize) || 16;
+    const fixed = (MATRIX_FIXED_START_REM + MATRIX_FIXED_END_REM) * rem;
+    const step = Math.max(box.clientWidth - fixed, 10 * rem);
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    box.scrollBy({ left: direction * step, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
   /** Cell the keys change, and whether the keyboard belongs to the matrix. */
   private readonly selected = signal<SelectedCell | undefined>(undefined);
   private readonly armed = signal(false);
 
   /** Saves sent and not answered yet: the history is read again only when none is left. */
   private pendingSaves = 0;
+
+  /**
+   * Marks taken by other professors show up without F5: the history is read again in the
+   * background, keeping the matrix on screen. Skipped while a save is pending or a cell is being
+   * changed, so a read never moves the cell under the professor's keys.
+   */
+  private readonly keepFresh = pollEvery(() => this.history.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () => this.history.isLoading() || this.pendingSaves > 0 || this.armed(),
+  });
 
   /**
    * Marks the professor just set, shown until the history is read again. A read that lands while

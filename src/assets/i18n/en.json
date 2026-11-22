@@ -20749,7 +20749,6 @@
       "export": "Export undelivered",
       "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Send pending",
-      "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
         "stats": {
@@ -24412,6 +24411,8 @@
       "csvSuccessTitle": "File processed",
       "dropTitle": "Drag the CSV file here",
       "dropHint": "or click to pick it. Only .csv files are accepted.",
+      "templateHint": "The file carries one institutional email per row, under the column",
+      "templateDownload": "Download template",
       "fileErrorTitle": "Check the file",
       "processing": "Processing...",
       "upload": "Upload roster",
@@ -24774,6 +24775,11 @@
         "existing": {
           "title": "There is already a class today",
           "body": "This course already has a class dated today. Do you want to continue with it or create another one?",
+          "bodyMany": "This course already has several classes of this kind dated today. Choose which one to continue or create another one.",
+          "pickLabel": "Class to continue",
+          "option": "Class {{ number }} · {{ method }}",
+          "running": "Running",
+          "closed": "Closed",
           "labelField": "Label of the new class (optional)",
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
@@ -24891,6 +24897,10 @@
           "menu": {
             "base": "Attendance",
             "tags": "Tags"
+          },
+          "scroll": {
+            "previous": "Earlier classes",
+            "next": "Later classes"
           }
         }
       },
@@ -24918,7 +24928,8 @@
         },
         "method": {
           "MANUAL": "Manual",
-          "QR": "QR"
+          "QR": "QR",
+          "QR_EXIT": "Exit QR"
         },
         "noun": "classes"
       },
@@ -25243,7 +25254,7 @@
         "title": "Today's class · {{ day }}",
         "none": "You have not taken attendance yet. Choose how.",
         "done": "You already took attendance today. If you need another one, choose how.",
-        "running": "A class is in progress: {{ method }}.",
+        "running": "A class is running: {{ method }}. You can go back to it or open another one.",
         "resume": "Back to the class",
         "loadError": "We could not check whether there are classes today. You can retry or choose how to take attendance anyway."
       },
