@@ -43,6 +43,8 @@ const SKILLS = [
       'Considerá si el estudiante prueba casos borde y elige nombres claros. Es un criterio menor.',
   },
 ];
+/** The keys of the catalog, for the copilot mock to validate `select_skill` against. */
+export const CATALOG_SKILL_KEYS = SKILLS.map(skill => skill.skill_key);
 const LIMIT_TOKENS = 8192;
 
 /** About four characters per token, like llm-service when it has no exact tokenizer. */
@@ -57,67 +59,75 @@ export function registerLlmCalibrationCatalogMock(
     state.activeSkills ??= new Set(['rigor-pedagogico']);
     return state.activeSkills;
   };
-  const skillView = (skill, active) => ({
+  // The versioned catalog: one version per skill, its id derived from the key so a test can follow it.
+  const versionIdOf = skill => `version-${skill.skill_key}`;
+  const catalogEntry = skill => ({
+    skill_version_id: versionIdOf(skill),
+    artifact_id: `artifact-${skill.skill_key}`,
     skill_key: skill.skill_key,
     name: skill.name,
     description: skill.description,
-    tool_type: skill.tool_type,
-    is_active: active,
-    version: 1,
     visibility: 'PUBLIC',
     state: 'AVAILABLE',
+    execution_order: 0,
     tags: skill.tags ?? [],
-    is_favorite: false,
+    version: 1,
   });
-  const courseSkills = state => {
-    const active = skillsOf(state);
-    return SKILLS.map(skill => skillView(skill, active.has(skill.skill_key)));
-  };
+  const versionView = (skill, withContent) => ({
+    skill_version_id: versionIdOf(skill),
+    artifact_id: `artifact-${skill.skill_key}`,
+    skill_key: skill.skill_key,
+    name: skill.name,
+    description: skill.description,
+    version: 1,
+    state: 'AVAILABLE',
+    content_hash: `hash-${skill.skill_key}`.padEnd(64, '0'),
+    ...(withContent ? { content_markdown: skill.system_instruction } : {}),
+  });
+  const attachedSkills = state => SKILLS.filter(skill => skillsOf(state).has(skill.skill_key));
 
   app.get(
-    '/api/llm/evaluator-skills',
+    '/api/llm/evaluator-skill-catalog',
     route((req, res) => {
       const tag = String(req.query.tag ?? '').toLowerCase();
       const list = tag ? SKILLS.filter(skill => (skill.tags ?? []).includes(tag)) : SKILLS;
+      return send(res, 200, list.map(catalogEntry));
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/evaluator-skill-attachments',
+    route((req, res, state) =>
+      send(
+        res,
+        200,
+        attachedSkills(state).map(skill => versionView(skill, false)),
+      ),
+    ),
+  );
+  app.put(
+    '/api/llm/courses/:courseId/evaluator-skill-attachments',
+    route((req, res, state) => {
+      const ids = req.body?.skill_version_ids ?? [];
+      const chosen = Array.isArray(ids)
+        ? ids.map(id => SKILLS.find(skill => versionIdOf(skill) === id))
+        : [undefined];
+      if (chosen.some(skill => skill === undefined))
+        return problem(res, 404, 'SKILL_VERSION_NOT_FOUND', 'La versión de la skill no existe');
+      state.activeSkills = new Set(chosen.map(skill => skill.skill_key));
       return send(
         res,
         200,
-        list.map(skill => skillView(skill, skill.skill_key === 'rigor-pedagogico')),
+        attachedSkills(state).map(skill => versionView(skill, false)),
       );
     }),
   );
   app.get(
-    '/api/llm/courses/:courseId/evaluator-skills',
-    route((req, res, state) => send(res, 200, courseSkills(state))),
-  );
-  app.put(
-    '/api/llm/courses/:courseId/evaluator-skills',
-    route((req, res, state) => {
-      const keys = req.body?.active_skill_keys ?? [];
-      if (!Array.isArray(keys) || keys.some(key => !SKILLS.some(s => s.skill_key === key)))
-        return problem(
-          res,
-          422,
-          'UNKNOWN_SKILL_KEY',
-          'Una o más skills especificadas no existen en el catálogo',
-        );
-      state.activeSkills = new Set(keys);
-      return send(res, 200, courseSkills(state));
-    }),
-  );
-  app.get(
-    '/api/llm/evaluator-skills/:skillKey/content',
+    '/api/llm/evaluator-skill-versions/:skillVersionId/content',
     route((req, res) => {
-      const skill = SKILLS.find(item => item.skill_key === req.params.skillKey);
+      const skill = SKILLS.find(item => versionIdOf(item) === req.params.skillVersionId);
       return skill
-        ? send(res, 200, {
-            skill_key: skill.skill_key,
-            name: skill.name,
-            system_instruction: skill.system_instruction,
-            version: 1,
-            content_hash: `hash-${skill.skill_key}`,
-          })
-        : problem(res, 404, 'not_found', 'Skill no encontrada');
+        ? send(res, 200, versionView(skill, true))
+        : problem(res, 404, 'SKILL_VERSION_NOT_FOUND', 'La versión de la skill no existe');
     }),
   );
   app.post(

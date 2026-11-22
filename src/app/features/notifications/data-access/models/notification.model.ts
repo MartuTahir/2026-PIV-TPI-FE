@@ -66,7 +66,7 @@ export interface NotificationCategoriesResponse {
 
 /** Live events pushed by `GET /api/notifications/stream`. */
 export type NotificationStreamEventType =
-  'NOTIFICATION_RECEIVED' | 'NOTIFICATION_READ' | 'ALL_NOTIFICATIONS_READ';
+  'NOTIFICATION_RECEIVED' | 'NOTIFICATION_UPDATED' | 'NOTIFICATION_READ' | 'ALL_NOTIFICATIONS_READ';
 
 /** Payload of one server-sent notification event. */
 export interface NotificationStreamEvent {
@@ -78,6 +78,7 @@ export interface NotificationStreamEvent {
 
 const STREAM_EVENT_TYPES: readonly NotificationStreamEventType[] = [
   'NOTIFICATION_RECEIVED',
+  'NOTIFICATION_UPDATED',
   'NOTIFICATION_READ',
   'ALL_NOTIFICATIONS_READ',
 ];

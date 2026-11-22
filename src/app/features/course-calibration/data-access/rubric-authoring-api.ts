@@ -10,12 +10,6 @@ import {
   AuthoringDimensionInput,
   AuthoringErrorCode,
   DetailedPrompt,
-  GoldenCasesBundle,
-  GoldenCasesExternalTemplate,
-  GoldenCasesExternalValidation,
-  GoldenCasesProposalInput,
-  GoldenSetConfirmation,
-  GoldenSetConfirmationInput,
   PreflightResult,
   RubricAssistInput,
   RubricAssistJob,
@@ -36,9 +30,13 @@ import {
  * everything and starts the calibration. Every screen explains its own failures, so all requests
  * go without the global error toast. A 404 means the server has the feature switched off.
  *
- * Every method takes a scope: a course id, or `PLATFORM_SCOPE` for the admin, whose same routes hang
- * from `/admin/rubric-authoring/*` and save the institutional template (llm-service P8).
+ * The prompt, template, validation and confirmation take a scope: a course id, or `PLATFORM_SCOPE`
+ * for the admin, whose same routes hang from `/admin/rubric-authoring/*` and save the institutional
+ * template (llm-service P8). The AI jobs (preflight, proposal, lock) are platform-only: the course
+ * routes were retired.
  */
+const PLATFORM_AI_PATH = '/llm/admin/rubric-authoring/';
+
 @Injectable({ providedIn: 'root' })
 export class RubricAuthoringService {
   private readonly http = inject(HttpGenericService);
@@ -88,46 +86,45 @@ export class RubricAuthoringService {
     );
   }
 
+  /** The AI jobs of the platform mode: only the admin has them, a course no longer has these routes. */
   requestPreflight(
-    courseId: string,
     input: RubricAssistInput,
     idempotencyKey: string,
   ): Observable<RubricAssistJob<PreflightResult>> {
     return this.http.post<RubricAssistJob<PreflightResult>>(
-      this.path(courseId, 'preflights'),
+      PLATFORM_AI_PATH + 'preflights',
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  preflight(courseId: string, id: string): Observable<RubricAssistJob<PreflightResult>> {
+  preflight(id: string): Observable<RubricAssistJob<PreflightResult>> {
     return this.http.get<RubricAssistJob<PreflightResult>>(
-      this.path(courseId, `preflights/${encodeURIComponent(id)}`),
+      `${PLATFORM_AI_PATH}preflights/${encodeURIComponent(id)}`,
       QUIET_WIRE,
     );
   }
 
   requestProposal(
-    courseId: string,
     input: RubricAssistInput,
     idempotencyKey: string,
   ): Observable<RubricAssistJob<RubricBundle>> {
     return this.http.post<RubricAssistJob<RubricBundle>>(
-      this.path(courseId, 'proposals'),
+      PLATFORM_AI_PATH + 'proposals',
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
-  proposal(courseId: string, id: string): Observable<RubricAssistJob<RubricBundle>> {
+  proposal(id: string): Observable<RubricAssistJob<RubricBundle>> {
     return this.http.get<RubricAssistJob<RubricBundle>>(
-      this.path(courseId, `proposals/${encodeURIComponent(id)}`),
+      `${PLATFORM_AI_PATH}proposals/${encodeURIComponent(id)}`,
       QUIET_WIRE,
     );
   }
 
-  lock(courseId: string): Observable<RubricAuthoringLock> {
-    return this.http.get<RubricAuthoringLock>(this.path(courseId, 'lock'), QUIET_WIRE);
+  lock(): Observable<RubricAuthoringLock> {
+    return this.http.get<RubricAuthoringLock>(PLATFORM_AI_PATH + 'lock', QUIET_WIRE);
   }
 
   /** One transaction: nothing is created when it fails. The same key replays the first answer. */
@@ -181,98 +178,6 @@ export class RubricAuthoringService {
     return this.http.get<GoldenSetDetail>(
       `/llm/admin/golden-sets/${encodeURIComponent(versionId)}`,
       QUIET_WIRE,
-    );
-  }
-
-  private casesPath(courseId: string, rubricVersionId: string, rest: string): string {
-    const version = encodeURIComponent(rubricVersionId);
-    // The admin's institutional template has the same routes under /admin/rubric-templates.
-    return courseId === PLATFORM_SCOPE
-      ? `/llm/admin/rubric-templates/${version}/golden-set-authoring/${rest}`
-      : `${coursePath(courseId)}/rubric-packs/${version}/golden-set-authoring/${rest}`;
-  }
-
-  /**
-   * New test cases with AI for a published rubric (or, for `PLATFORM_SCOPE`, an institutional
-   * template): the prompt already loaded with the rubric.
-   */
-  previewCasesPrompt(
-    courseId: string,
-    rubricVersionId: string,
-    caseCount: number,
-  ): Observable<RubricPromptPreview> {
-    return this.http.post<RubricPromptPreview>(
-      this.casesPath(courseId, rubricVersionId, 'prompt-previews'),
-      { case_count: caseCount },
-      QUIET_WIRE,
-    );
-  }
-
-  casesExternalTemplate(
-    courseId: string,
-    rubricVersionId: string,
-    userPrompt: string,
-    caseCount: number,
-  ): Observable<GoldenCasesExternalTemplate> {
-    return this.http.post<GoldenCasesExternalTemplate>(
-      this.casesPath(courseId, rubricVersionId, 'external-templates'),
-      { user_prompt: userPrompt, case_count: caseCount },
-      QUIET_WIRE,
-    );
-  }
-
-  validateCasesExternal(
-    courseId: string,
-    rubricVersionId: string,
-    pastedText: string,
-  ): Observable<GoldenCasesExternalValidation> {
-    return this.http.post<GoldenCasesExternalValidation>(
-      this.casesPath(courseId, rubricVersionId, 'external-validations'),
-      { pasted_text: pastedText },
-      QUIET_WIRE,
-    );
-  }
-
-  requestCasesProposal(
-    courseId: string,
-    rubricVersionId: string,
-    input: GoldenCasesProposalInput,
-    idempotencyKey: string,
-  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
-    return this.http.post<RubricAssistJob<GoldenCasesBundle>>(
-      this.casesPath(courseId, rubricVersionId, 'proposals'),
-      input,
-      idempotent(idempotencyKey, QUIET_WIRE),
-    );
-  }
-
-  casesProposal(
-    courseId: string,
-    rubricVersionId: string,
-    id: string,
-  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
-    return this.http.get<RubricAssistJob<GoldenCasesBundle>>(
-      this.casesPath(courseId, rubricVersionId, `proposals/${encodeURIComponent(id)}`),
-      QUIET_WIRE,
-    );
-  }
-
-  /**
-   * New test cases for a published rubric (by hand or with AI): they are published prepared for it
-   * and its calibration starts (`POST rubric-packs/{versionId}/golden-set-confirmations`).
-   */
-  confirmCases(
-    courseId: string,
-    rubricVersionId: string,
-    input: GoldenSetConfirmationInput,
-    idempotencyKey: string,
-  ): Observable<GoldenSetConfirmation> {
-    return this.http.post<GoldenSetConfirmation>(
-      courseId === PLATFORM_SCOPE
-        ? `/llm/admin/rubric-templates/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`
-        : `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`,
-      input,
-      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 }

@@ -207,6 +207,6 @@ describe('PendingCorrectionBarComponent', () => {
     leave?.click();
 
     expect(queue().isMember('a1')).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'grades', 'submissions']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'submissions']);
   });
 });

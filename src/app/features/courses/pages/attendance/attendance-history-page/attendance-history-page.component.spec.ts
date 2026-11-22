@@ -326,8 +326,8 @@ describe('AttendanceHistoryPageComponent', () => {
 
     expect(host.querySelector('.legend-group app-attendance-help')).not.toBeNull();
     expect(host.querySelector('p.hint')).toBeNull();
-    expect(help.text()).toContain('Seleccioná una celda para editarla con las teclas');
-    expect(help.text()).toContain('hacé clic en el ícono de la observación para verla');
+    expect(help.text()).toContain('también podés usar las letras de los estados y las flechas');
+    expect(help.text()).toContain('Hacé clic en el ícono de la observación para verla');
   });
 
   it('selects a cell without opening any panel under the table', () => {

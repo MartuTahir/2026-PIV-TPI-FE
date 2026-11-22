@@ -435,4 +435,54 @@ describe('LlmProvidersService', () => {
     expect(failure).toBeInstanceOf(ApiError);
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  it('setCapabilityLimits_putsTheBodyOnTheDeploymentRoute', () => {
+    let answer: unknown;
+    service
+      .setCapabilityLimits('p 1', 'd1', {
+        contextWindowTokens: 1_000_000,
+        tokenizerId: 'utf8-codepoint/4',
+        reason: 'Documentación oficial del modelo',
+      })
+      .subscribe(value => (answer = value));
+
+    const request = http.expectOne(
+      '/api/llm/admin/provider-credentials/p%201/deployments/d1/capability-limits',
+    );
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      context_window_tokens: 1_000_000,
+      tokenizer_id: 'utf8-codepoint/4',
+      reason: 'Documentación oficial del modelo',
+    });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      context_window_tokens: 1_000_000,
+      tokenizer_id: 'utf8-codepoint/4',
+      snapshot_version: 3,
+      signature: 'sig',
+      observed_at: '2026-11-18T10:00:00Z',
+      source: 'MANUAL',
+      declared_by_user_id: 'u1',
+      reason: 'Documentación oficial del modelo',
+    });
+
+    expect(answer).toMatchObject({
+      contextWindowTokens: 1_000_000,
+      snapshotVersion: 3,
+      source: 'MANUAL',
+      declaredByUserId: 'u1',
+    });
+  });
+
+  it('clearCapabilityLimits_deletesTheSameRoute', () => {
+    service.clearCapabilityLimits('p1', 'd1').subscribe();
+
+    const request = http.expectOne(
+      '/api/llm/admin/provider-credentials/p1/deployments/d1/capability-limits',
+    );
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

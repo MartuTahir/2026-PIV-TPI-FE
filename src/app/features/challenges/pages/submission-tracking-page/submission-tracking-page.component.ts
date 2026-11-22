@@ -181,11 +181,11 @@ export class SubmissionTrackingPageComponent {
     return current ? `${current.cohortId}|${current.challengeId}` : '';
   });
 
-  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
+  /** Back to the Entregas tab of the cohort it was opened from, or to the courses without one. */
   readonly backTree = computed(() => {
     const cohortId = this.context()?.cohortId;
     return cohortId
-      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
+      ? this.router.createUrlTree(['/courses', cohortId, 'submissions'])
       : this.router.createUrlTree(['/courses']);
   });
 
@@ -209,8 +209,8 @@ export class SubmissionTrackingPageComponent {
         });
       }
       crumbs.push({
-        label: this.i18n.t('courses.routes.grades.title'),
-        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+        label: this.i18n.t('courses.routes.gradesSubmissions.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/submissions`,
       });
       return crumbs;
     }

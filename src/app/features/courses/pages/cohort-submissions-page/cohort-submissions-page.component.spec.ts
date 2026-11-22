@@ -1,127 +1,80 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { GradebookColumn } from '../../data-access/cohort-grades.models';
-import {
-  CourseGradesSummaryView,
-  GradesSummaryChallenge,
-} from '../../data-access/cohort-grades-summary.models';
-import {
-  CohortGradesSummaryService,
-  CohortSubmissionsData,
-} from '../../data-access/cohort-grades-summary.service';
-import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
-import {
-  PendingCorrection,
-  PendingCorrectionsService,
-  PendingQueuePage,
-  PendingQueueQuery,
-  StudentSearchResult,
-} from '../../data-access/pending-corrections.service';
+import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import type {
+  PracticalIntegritySummary,
+  TheorySubmissionsSummary,
+} from '../../data-access/submissions-summary.models';
 import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
 
-const pendingAttempt = (over: Partial<PendingCorrection> = {}): PendingCorrection => ({
-  attemptId: 'att-1',
-  challengeId: 'c2',
-  challengeTitle: 'Theory quiz',
-  contentType: 'THEORETICAL',
-  studentId: 'a',
-  studentName: 'Ana',
-  attemptNumber: 1,
-  submittedAt: '2026-11-01T10:00:00Z',
-  ...over,
-});
-
-const challengeFigures = (
-  challengeId: string,
-  title: string,
-  over: Partial<GradesSummaryChallenge> = {},
-): GradesSummaryChallenge => ({
-  challengeId,
-  title,
-  mandatory: true,
-  approvalRatePct: null,
-  averageAttempts: null,
-  avgResolutionSeconds: null,
-  lateSubmissions: null,
-  pendingCorrection: 0,
-  submitted: 0,
-  passed: 0,
-  failed: 0,
-  annulledAttempts: null,
-  ...over,
-});
-
-const column = (
-  challengeId: string,
-  title: string,
-  contentType: 'PRACTICAL' | 'THEORETICAL',
-): GradebookColumn => ({
-  challengeId,
-  title,
-  sectionId: 's1',
-  sectionName: 'Unit 1',
-  mandatory: true,
-  approvalThreshold: null,
-  contentType,
-});
-
-const summaryOf = (challenges: GradesSummaryChallenge[]): CourseGradesSummaryView => ({
-  courseId: 'cohort-1',
-  generatedAt: null,
-  status: 'AVAILABLE',
-  source: 'engine',
-  rule: 'AVERAGE_MANDATORY',
-  approvalThreshold: 60,
-  students: {
-    total: 2,
-    approved: 0,
-    failed: 0,
-    inProgress: 1,
-    notStarted: 1,
-    pendingCorrectionAttempts: 1,
+const snapshot = (): GradebookSnapshot => ({
+  columns: [
+    {
+      challengeId: 'c1',
+      title: 'Loops TP',
+      sectionId: 's1',
+      sectionName: 'Unit 1',
+      mandatory: true,
+      approvalThreshold: null,
+      contentType: 'PRACTICAL',
+    },
+    {
+      challengeId: 'c2',
+      title: 'Theory quiz',
+      sectionId: 's1',
+      sectionName: 'Unit 1',
+      mandatory: true,
+      approvalThreshold: null,
+      contentType: 'THEORETICAL',
+    },
+  ],
+  students: [
+    { userId: 'a', fullName: 'Ana', studentNumber: null, groupIds: [] },
+    { userId: 'b', fullName: 'Beto', studentNumber: null, groupIds: [] },
+  ],
+  matrix: {
+    courseId: 'cohort-1',
+    calculatedAt: null,
+    rule: 'AVERAGE_MANDATORY',
+    approvalThreshold: 60,
+    challenges: [],
+    rows: [
+      {
+        studentId: 'a',
+        status: 'IN_PROGRESS',
+        finalScore: null,
+        cells: [
+          {
+            challengeId: 'c2',
+            countedScore: null,
+            countedAttemptId: null,
+            verdict: null,
+            status: 'IN_PROGRESS',
+            attemptsUsed: 1,
+            pendingCorrection: true,
+          },
+        ],
+      },
+    ],
   },
-  finalScore: {
-    average: null,
-    median: null,
-    distribution: { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 0 },
-  },
-  challenges,
-});
-
-/** The summary of the course as the page reads it: the theory quiz has one attempt to correct. */
-const snapshot = (): CohortSubmissionsData => ({
-  columns: [column('c1', 'Loops TP', 'PRACTICAL'), column('c2', 'Theory quiz', 'THEORETICAL')],
-  summary: summaryOf([
-    challengeFigures('c1', 'Loops TP'),
-    challengeFigures('c2', 'Theory quiz', { submitted: 1, pendingCorrection: 1 }),
-  ]),
 });
 
 describe('CohortSubmissionsPageComponent', () => {
   let fixture: ComponentFixture<CohortSubmissionsPageComponent>;
-  const value = signal<CohortSubmissionsData | undefined>(undefined);
+  const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
-  const pendingResult = signal<PendingQueuePage>({ items: [], total: 0 });
-  const page = vi.fn((_query: PendingQueueQuery, _scope: unknown) => of(pendingResult()));
-  const count = vi.fn((_cohortId: string) => of(1));
-  const students = signal<StudentSearchResult>({ students: new Map(), tooBroad: false });
-  const searchStudents = vi.fn((_cohortId: string, _term: string) => of(students()));
-  let watched: { scope: () => unknown; onChange: () => void } | undefined;
-  const watch = vi.fn(
-    (_resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
-      watched = { scope, onChange };
-      return () => undefined;
-    },
-  );
+  let granted = new Set<string>();
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -129,25 +82,23 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
-    page.mockClear();
-    count.mockClear();
-    searchStudents.mockClear();
-    watch.mockClear();
-    watched = undefined;
-    students.set({ students: new Map(), tooBroad: false });
-    pendingResult.set({ items: [pendingAttempt()], total: 1 });
+    granted = new Set(['readTheoreticalChallenges', 'viewAttemptEvidence']);
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
-        { provide: PendingCorrectionsService, useValue: { page, count, searchStudents } },
-        { provide: ResourceInvalidationService, useValue: { watch } },
         {
-          provide: CohortGradesSummaryService,
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => granted.has(capability) },
+        },
+        {
+          provide: CohortGradesService,
           useValue: {
-            submissionsResource: (): object => ({
+            gradebook: (): object => ({
               hasValue: (): boolean => value() !== undefined,
               value,
               status,
@@ -175,29 +126,226 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(text()).toContain('Loops TP');
   });
 
-  it('challengesViewComesFromTheSummary', () => {
-    const data = snapshot();
-    data.summary.challenges[0] = challengeFigures('c1', 'Loops TP', { submitted: 9, passed: 5 });
-    value.set(data);
-    status.set('resolved');
-    fixture.detectChanges();
+  const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
 
-    // Counts and the type come from the engine summary and the roadmap columns, no gradebook.
-    expect(fixture.componentInstance.tableRows()).toEqual([
-      { id: 'c2', challenge: 'Theory quiz', type: 'Teórico', submitted: 1, passed: 0, pending: 1 },
-      { id: 'c1', challenge: 'Loops TP', type: 'Práctico', submitted: 9, passed: 5, pending: 0 },
-    ]);
+  const theory = (over: Partial<TheorySubmissionsSummary> = {}): TheorySubmissionsSummary => ({
+    courseCohortId: 'cohort-1',
+    generatedAt: '2026-11-22T10:00:00Z',
+    totals: { openAppeals: 1, openAlerts: 2 },
+    challenges: {
+      content: [{ challengeId: 'c2', openAppeals: 1, openAlerts: 2 }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    },
+    ...over,
   });
 
-  it('goes back to the grades of the course', () => {
+  const practical = (over: Partial<PracticalIntegritySummary> = {}): PracticalIntegritySummary => ({
+    courseId: 'cohort-1',
+    generatedAt: '2026-11-22T10:00:00Z',
+    totals: { attemptsWithSimilarityAlert: 1 },
+    nextCursor: null,
+    challenges: [{ challengeId: 'c1', attemptsWithSimilarityAlert: 1 }],
+    ...over,
+  });
+
+  const THEORY_URL = '/theoretical-challenge/courses/cohort-1/submissions-summary';
+  const PRACTICAL_URL = '/practical-challenge/courses/cohort-1/attempts/integrity/summary';
+
+  /** Answers the summaries waiting to be read: a body, an error, or nothing for one not expected. */
+  const answer = async (bodies: {
+    theory?: TheorySubmissionsSummary | 'error';
+    practical?: PracticalIntegritySummary | 'error';
+  }): Promise<void> => {
+    fixture.detectChanges();
+    TestBed.tick();
+    for (const [url, body] of [
+      [THEORY_URL, bodies.theory],
+      [PRACTICAL_URL, bodies.practical],
+    ] as const) {
+      if (body === undefined) continue;
+      const request = http().expectOne(item => item.url.endsWith(url));
+      if (body === 'error') {
+        request.flush({}, { status: 503, statusText: 'Unavailable' });
+      } else {
+        request.flush(body);
+      }
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const button = (label: string): HTMLButtonElement | undefined =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(item =>
+      item.textContent?.includes(label),
+    );
+
+  /** Presses a button that narrows the table: it reads the summaries again, answered here. */
+  const press = async (label: string, bodies: Parameters<typeof answer>[0]): Promise<void> => {
+    button(label)?.click();
+    await answer(bodies);
+  };
+
+  it('counts the challenges each filter lists, joining both backends for alerts', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    const request = http().match(() => true);
+    expect(request).toEqual([]);
+    expect(text()).toContain('Ver desafíos con apelaciones (1)');
+    expect(text()).toContain('Ver desafíos con alertas (2)');
+    // The pending corrections are a column now, not a button.
+    expect(text()).not.toContain('Ver pendientes de corrección');
+  });
+
+  it('reads one page of each summary as wide as the backends allow', () => {
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(
+      http()
+        .expectOne(item => item.url.endsWith(THEORY_URL))
+        .request.params.get('size'),
+    ).toBe('100');
+    expect(
+      http()
+        .expectOne(item => item.url.endsWith(PRACTICAL_URL))
+        .request.params.get('limit'),
+    ).toBe('100');
+  });
+
+  it('narrows the challenges table to those with appeals, and back, without leaving the page', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    // Appeals are theoretical only: pressing it reads the theoretical summary again, nothing else.
+    await press('Ver desafíos con apelaciones', { theory: theory() });
+    expect(http().match(() => true)).toEqual([]);
+    expect(fixture.componentInstance.view()).toBe('appeals');
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+    expect(text()).toContain('Theory quiz');
+    expect(text()).not.toContain('Loops TP');
+
+    button('Ver todos los desafíos')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.view()).toBe('challenges');
+    expect(text()).toContain('Loops TP');
+  });
+
+  it('keeps every challenge when an appealed quiz is linked to no challenge', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    const unlinked = theory({
+      challenges: {
+        content: [{ challengeId: null, openAppeals: 1, openAlerts: 0 }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: unlinked, practical: practical() });
+
+    await press('Ver desafíos con apelaciones', { theory: unlinked });
+
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
+  });
+
+  it('narrows the same challenges table to those with alerts in either backend', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    await press('Ver desafíos con alertas', { theory: theory(), practical: practical() });
+
+    expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+      'challenge',
+      'type',
+      'submitted',
+      'passed',
+      'pending',
+    ]);
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
+  });
+
+  it('counts only the alerts a backend may show: null is not available, never zero', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    const noIntegrity = theory({
+      totals: { openAppeals: 1, openAlerts: null },
+      challenges: {
+        content: [{ challengeId: 'c2', openAppeals: 1, openAlerts: null }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: noIntegrity, practical: practical() });
+
+    expect(text()).toContain('Ver desafíos con alertas (1)');
+    await press('Ver desafíos con alertas', { theory: noIntegrity, practical: practical() });
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
+  });
+
+  it('offers no alerts button when the account may not see alerts in any backend', async () => {
+    // Without the practical evidence capability that summary is never read.
+    granted = new Set(['readTheoreticalChallenges']);
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory({ totals: { openAppeals: 1, openAlerts: null } }) });
+
+    expect(text()).toContain('Ver desafíos con apelaciones (1)');
+    expect(text()).not.toContain('Ver desafíos con alertas');
+    http().verify();
+  });
+
+  it('does not let a backend that fails hold the other one', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: 'error' });
+
+    expect(text()).toContain('Ver desafíos con alertas (1)');
+    await press('Ver desafíos con alertas', { theory: theory(), practical: 'error' });
+    expect(fixture.componentInstance.narrowWait()).toBeNull();
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+  });
+
+  it('offers a retry in place of the table when every summary it narrows by failed', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    await press('Ver desafíos con apelaciones', { theory: 'error' });
+
+    expect(fixture.componentInstance.narrowWait()?.failed).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('offers neither list without the capability its screen asks for, and reads neither', () => {
+    granted = new Set();
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(text()).not.toContain('Ver desafíos con apelaciones');
+    expect(text()).not.toContain('Ver desafíos con alertas');
+    http().verify();
+  });
+
+  it('has no back link: it is a course tab of its own', () => {
     value.set(snapshot());
     status.set('resolved');
     fixture.detectChanges();
 
-    const back = (fixture.nativeElement as HTMLElement).querySelector(
-      'a[href="/courses/cohort-1/grades"]',
-    );
-    expect(back?.textContent).toContain('Calificaciones');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-back-link')).toBeNull();
   });
 
   it('renders the table in the page body, not in the header actions slot', () => {
@@ -250,7 +398,7 @@ describe('CohortSubmissionsPageComponent', () => {
     });
   });
 
-  it('shows the counts as badges, the pending ones highlighted only when there are any', () => {
+  it('shows the counts as badges, the pending ones in their own column sorted first', () => {
     value.set(snapshot());
     status.set('resolved');
     fixture.detectChanges();
@@ -261,8 +409,10 @@ describe('CohortSubmissionsPageComponent', () => {
     // The cell template receives the whole row: each badge shows its own count, never the row object.
     expect(badges(rows[0])).toEqual(['1', '0', '1']);
     expect(badges(rows[1])).toEqual(['0', '0', '0']);
-    expect(fixture.componentInstance.pendingTone({ pending: 1 })).toBe('gold');
-    expect(fixture.componentInstance.pendingTone({ pending: 0 })).toBe('neutral');
+    expect(text()).toContain('Pendientes de corregir');
+    // The header shows the order the table opens with: the most pending first.
+    expect(fixture.componentInstance.sortKey()).toBe('pending');
+    expect(fixture.componentInstance.sortDir()).toBe('desc');
   });
 
   it('pages the challenges twenty at a time', () => {
@@ -272,10 +422,7 @@ describe('CohortSubmissionsPageComponent', () => {
       challengeId: 'c' + i,
       title: 'Challenge ' + i,
     }));
-    value.set({
-      columns,
-      summary: summaryOf(columns.map(item => challengeFigures(item.challengeId, item.title))),
-    });
+    value.set({ ...base, columns, matrix: null });
     status.set('resolved');
     fixture.detectChanges();
 
@@ -283,305 +430,11 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   it('says so when the course has no challenges', () => {
-    value.set({ columns: [], summary: summaryOf([]) });
+    value.set({ ...snapshot(), columns: [] });
     status.set('resolved');
     fixture.detectChanges();
 
     expect(text()).toContain('Este curso todavía no tiene desafíos');
-  });
-
-  describe('pending corrections', () => {
-    const settle = async (): Promise<void> => {
-      for (let round = 0; round < 3; round++) {
-        fixture.detectChanges();
-        await fixture.whenStable();
-      }
-    };
-    const open = async (): Promise<void> => {
-      value.set(snapshot());
-      status.set('resolved');
-      fixture.detectChanges();
-      fixture.componentInstance.togglePending();
-      await settle();
-    };
-    const search = async (term: string): Promise<void> => {
-      fixture.componentInstance.search.set(term);
-      fixture.detectChanges();
-      fixture.componentInstance.applySearchNow();
-      await settle();
-    };
-    const lastQuery = (): PendingQueueQuery => page.mock.lastCall![0];
-    const button = (): HTMLButtonElement | undefined =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-        candidate =>
-          /pendientes de corrección|todos los desafíos/.test(candidate.textContent ?? ''),
-      );
-
-    it('pendingButtonCountComesFromTheServerTotal', async () => {
-      count.mockReturnValue(of(7));
-      value.set(snapshot());
-      status.set('resolved');
-      await settle();
-
-      expect(count).toHaveBeenCalledWith('cohort-1');
-      expect(fixture.componentInstance.pendingTotal()).toBe(7);
-      expect(button()?.textContent).toContain('Ver pendientes de corrección (7)');
-    });
-
-    it('disables the button when nothing is waiting for a correction', async () => {
-      count.mockReturnValue(of(0));
-      value.set(snapshot());
-      status.set('resolved');
-      await settle();
-
-      expect(button()?.disabled).toBe(true);
-    });
-
-    it('pendingListShowsOnePageWithServerTotal', async () => {
-      pendingResult.set({ items: [pendingAttempt()], total: 45 });
-      await open();
-
-      expect(page).toHaveBeenCalledTimes(1);
-      expect(lastQuery()).toEqual({
-        cohortId: 'cohort-1',
-        page: 0,
-        size: 20,
-        sort: 'submitted_at_asc',
-        challengeIds: [],
-        studentIds: [],
-        matchAny: false,
-      });
-      const rows = fixture.componentInstance.pendingRows();
-      expect(rows.map(row => [row['id'], row['student'], row['challenge']])).toEqual([
-        ['att-1', 'Ana', 'Theory quiz'],
-      ]);
-      expect(fixture.componentInstance.pendingShownTotal()).toBe(45);
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-pagination')).not.toBeNull();
-      expect(host.querySelector('[role="status"]')?.textContent).toContain('45');
-      expect(button()?.textContent).toContain('Ver todos los desafíos');
-    });
-
-    it('passes the course challenges and no roster names', async () => {
-      await open();
-
-      const scope = page.mock.lastCall![1] as {
-        cohortId: string;
-        challenges: { challengeId: string }[];
-        students: Map<string, string>;
-      };
-      expect(scope.cohortId).toBe('cohort-1');
-      // Every column, not only the pending ones: a new delivery joins the list on the next read.
-      expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2', 'c1']);
-      // The page no longer reads the roster: the students are named when the page is read.
-      expect([...scope.students.values()]).toEqual([]);
-    });
-
-    it('searchByChallengeTitleSendsChallengeIds', async () => {
-      await open();
-
-      await search('LOOPS');
-
-      expect(lastQuery()).toMatchObject({ challengeIds: ['c1'], studentIds: [], matchAny: false });
-    });
-
-    it('searchByStudentSendsStudentIds', async () => {
-      students.set({ students: new Map([['b', 'Beto']]), tooBroad: false });
-      await open();
-
-      await search('bet');
-
-      expect(searchStudents).toHaveBeenCalledWith('cohort-1', 'bet');
-      expect(lastQuery()).toMatchObject({ challengeIds: [], studentIds: ['b'], matchAny: false });
-    });
-
-    it('does not look for students with fewer than three characters', async () => {
-      await open();
-
-      await search('lo');
-
-      expect(searchStudents).not.toHaveBeenCalled();
-      expect(lastQuery()).toMatchObject({ challengeIds: ['c1'], studentIds: [] });
-    });
-
-    it('searchMatchingBothUsesMatchAny', async () => {
-      students.set({ students: new Map([['b', 'Beto Theory']]), tooBroad: false });
-      await open();
-
-      await search('theory');
-
-      expect(lastQuery()).toMatchObject({
-        challengeIds: ['c2'],
-        studentIds: ['b'],
-        matchAny: true,
-      });
-    });
-
-    it('tooBroadStudentSearchAsksToRefine', async () => {
-      students.set({ students: new Map(), tooBroad: true });
-      await open();
-      page.mockClear();
-
-      await search('mar');
-
-      expect(page).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.pendingState()).toBe('refine');
-      expect(text()).toContain('coincide con demasiados alumnos');
-    });
-
-    it('says nothing matches when the text is neither a challenge nor a student', async () => {
-      await open();
-      page.mockClear();
-
-      await search('zzzz');
-
-      expect(page).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.pendingRows()).toEqual([]);
-      expect(text()).toContain('Ningún intento pendiente coincide con la búsqueda');
-    });
-
-    it('sortSelectSendsSubmittedAtDesc', async () => {
-      await open();
-
-      fixture.componentInstance.setPendingSort('submitted_at_desc');
-      await settle();
-
-      expect(lastQuery()).toMatchObject({ sort: 'submitted_at_desc', page: 0 });
-    });
-
-    it('goes back to the first page when the search, the sort or the size changes', async () => {
-      pendingResult.set({ items: [pendingAttempt()], total: 200 });
-      await open();
-      fixture.componentInstance.onPendingPageChange(3);
-      await settle();
-      expect(lastQuery().page).toBe(3);
-
-      fixture.componentInstance.setPendingSort('submitted_at_desc');
-      await settle();
-      expect(lastQuery().page).toBe(0);
-
-      fixture.componentInstance.onPendingPageChange(2);
-      await settle();
-      fixture.componentInstance.onPendingPageSizeChange(50);
-      await settle();
-      expect(lastQuery()).toMatchObject({ page: 0, size: 50 });
-    });
-
-    it('moves to the last page when the page asked for is empty and the queue is not', async () => {
-      pendingResult.set({ items: [pendingAttempt()], total: 45 });
-      await open();
-      fixture.componentInstance.onPendingPageChange(4);
-      pendingResult.set({ items: [], total: 45 });
-      await settle();
-
-      expect(lastQuery().page).toBe(2);
-    });
-
-    it('reloadsTheSamePageOnInvalidation', async () => {
-      pendingResult.set({ items: [pendingAttempt()], total: 200 });
-      await open();
-      await search('loops');
-      fixture.componentInstance.onPendingPageChange(2);
-      await settle();
-      page.mockClear();
-      count.mockClear();
-
-      expect(watch).toHaveBeenCalledWith(
-        'course-attempts',
-        expect.any(Function),
-        expect.any(Function),
-      );
-      expect(watched?.scope()).toEqual({ courseId: 'cohort-1' });
-      watched?.onChange();
-      await settle();
-
-      expect(page).toHaveBeenCalledTimes(1);
-      expect(lastQuery()).toMatchObject({ page: 2, challengeIds: ['c1'] });
-      expect(count).toHaveBeenCalledTimes(1);
-      // The page on screen stays while it is read again: no skeleton in its place.
-      expect(fixture.componentInstance.pendingRows().length).toBe(1);
-    });
-
-    it('reloadsTheSummaryOnInvalidation', () => {
-      value.set(snapshot());
-      status.set('resolved');
-      fixture.detectChanges();
-
-      watched?.onChange();
-
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('noPollingTimerIsRegistered', async () => {
-      const interval = vi.spyOn(globalThis, 'setInterval');
-      await open();
-      await search('loops');
-
-      expect(interval).not.toHaveBeenCalled();
-      interval.mockRestore();
-    });
-
-    it('narrows the challenges by title and clears the search when the view changes', () => {
-      value.set(snapshot());
-      status.set('resolved');
-      fixture.detectChanges();
-
-      fixture.componentInstance.search.set('loops');
-      expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
-      fixture.componentInstance.togglePending();
-      expect(fixture.componentInstance.search()).toBe('');
-    });
-
-    it('keeps one search in the pending list too', async () => {
-      await open();
-
-      expect(fixture.componentInstance.showPending()).toBe(true);
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelectorAll('generic-search-field').length).toBe(1);
-      expect(host.querySelector('generic-table input')).toBeNull();
-    });
-
-    it('goes back to the challenges table', async () => {
-      await open();
-      fixture.componentInstance.togglePending();
-      await settle();
-
-      expect(fixture.componentInstance.showPending()).toBe(false);
-      expect(text()).toContain('Loops TP');
-    });
-
-    it('starts the queue with the page on screen and opens the review of the chosen attempt', async () => {
-      pendingResult.set({
-        items: [
-          pendingAttempt(),
-          pendingAttempt({ attemptId: 'att-2', challengeId: 'c1', contentType: 'PRACTICAL' }),
-        ],
-        total: 30,
-      });
-      await open();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const queue = TestBed.inject(PendingCorrectionQueue);
-
-      fixture.componentInstance.startQueue({ id: 'att-2' });
-
-      expect(queue.items().map(item => item.attemptId)).toEqual(['att-1', 'att-2']);
-      expect(queue.total()).toBe(30);
-      expect(queue.hasNextPage()).toBe(true);
-      expect(queue.isMember('att-1')).toBe(true);
-      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2', 'review'], {
-        queryParams: { cohortId: 'cohort-1' },
-        state: { studentName: 'Ana' },
-      });
-    });
-
-    it('does nothing when the chosen attempt is not in the list', async () => {
-      await open();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      fixture.componentInstance.startQueue({ id: 'unknown' });
-
-      expect(navigate).not.toHaveBeenCalled();
-    });
   });
 
   it('offers a retry when the gradebook cannot be read', () => {

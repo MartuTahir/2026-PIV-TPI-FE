@@ -700,7 +700,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('vuelve al curso de donde se abrió el seguimiento', () => {
     const host = render().nativeElement as HTMLElement;
     const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/submissions');
     expect(link?.textContent).toContain('Volver al curso');
   });
 

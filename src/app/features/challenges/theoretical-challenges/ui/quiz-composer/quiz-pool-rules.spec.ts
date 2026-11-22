@@ -4,7 +4,6 @@ import {
   adjacentFittingCount,
   clampDrawCount,
   editableDrawCount,
-  excludedPositions,
   nearestFittingCount,
   poolPointsFit,
   poolRules,
@@ -60,13 +59,6 @@ describe('quiz-pool-rules', () => {
     expect(clampDrawCount(3, 5)).toBe(3);
     expect(clampDrawCount(Number.NaN, 5)).toBe(1);
     expect(clampDrawCount(3, 0)).toBe(1);
-  });
-
-  it('finds the open questions by position', () => {
-    expect(
-      excludedPositions(['MULTIPLE_CHOICE', 'OPEN_ANSWER', 'TRUE_FALSE', 'OPEN_ANSWER']),
-    ).toEqual([2, 4]);
-    expect(excludedPositions(['MULTIPLE_CHOICE'])).toEqual([]);
   });
 
   it('writes one rule over every question', () => {

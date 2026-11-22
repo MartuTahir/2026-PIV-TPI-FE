@@ -32,7 +32,7 @@ function calibrationForTest(): Route {
   const group = original.children![0];
   const page = (path: string, component: typeof PageStub | typeof EditorStub): Route => {
     const originalPage = group.children!.find(route => route.path === path)!;
-    return { ...originalPage, loadComponent: undefined, component };
+    return { ...originalPage, canActivate: [], loadComponent: undefined, component };
   };
   return {
     ...original,
@@ -40,11 +40,7 @@ function calibrationForTest(): Route {
     children: [
       {
         ...group,
-        children: [
-          page('', PageStub),
-          page('history', PageStub),
-          page('rubrics/:versionId', EditorStub),
-        ],
+        children: [page('', PageStub), page('history', PageStub), page('create', EditorStub)],
       },
     ],
   };
@@ -96,7 +92,7 @@ describe('calibration routing', () => {
   it('keeps an editor navigation pending until its existing leave guard resolves', async () => {
     setup();
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/courses/c1/ai-consumption/calibration/rubrics/v1');
+    await harness.navigateByUrl('/courses/c1/ai-consumption/calibration/create');
     const editor = harness.routeDebugElement!.query(By.directive(EditorStub))
       .componentInstance as EditorStub;
     const router = TestBed.inject(Router);
@@ -109,6 +105,6 @@ describe('calibration routing', () => {
     expect(settled).toBe(false);
     editor.resolveLeave!(false);
     expect(await navigation).toBe(false);
-    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/rubrics/v1');
+    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/create');
   });
 });

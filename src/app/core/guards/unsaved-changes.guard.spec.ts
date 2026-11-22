@@ -28,6 +28,10 @@ function run(
 }
 
 describe('unsavedChangesGuard', () => {
+  it('lets the navigation through when the page has no canLeave to ask', () => {
+    expect(run({} as LeaveConfirmable, '/courses')).toBe(true);
+  });
+
   it('asks the page with the URL it is heading to', () => {
     const canLeave = vi.fn(() => false);
 

@@ -1011,7 +1011,9 @@ describe('CohortGradesPageComponent', () => {
       await render();
       await tick();
 
-      expect(interval).not.toHaveBeenCalled();
+      // Frame-rate timers (about 16 ms) come from the UI kit; a poll would be seconds long.
+      const polls = interval.mock.calls.filter(([, delay]) => Number(delay ?? 0) >= 1000);
+      expect(polls).toEqual([]);
       interval.mockRestore();
     });
 

@@ -49,17 +49,3 @@ const BY_ID = new Map(CHAT_SOUNDBOARD_SOUNDS.map(sound => [sound.id, sound]));
 export function chatSoundboardSoundById(soundId: string): ChatSoundboardSound | null {
   return BY_ID.get(soundId) ?? null;
 }
-
-export function playChatSoundboardLocal(soundId: string): boolean {
-  const sound = chatSoundboardSoundById(soundId);
-  if (!sound || typeof Audio === 'undefined') {
-    return false;
-  }
-  try {
-    const audio = new Audio(encodeURI(sound.path));
-    void audio.play().catch(() => undefined);
-    return true;
-  } catch {
-    return false;
-  }
-}

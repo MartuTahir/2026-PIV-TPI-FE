@@ -1,29 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
-  effect,
   inject,
   linkedSignal,
   signal,
-  untracked,
-  viewChild,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-
-import { of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -33,73 +23,86 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { RegionalFormatService } from '../../../../core/format';
+import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import {
-  PAGE_SIZE,
-  PAGE_SIZE_OPTIONS,
-  lastPageIndex,
-  persistedPageSize,
-} from '../../../../core/pagination';
-import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
-import { debouncedSearch } from '../../../../core/utils/debounced-search';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { foldText } from '../../../../core/utils/fold-text';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import type { ChallengeSubmissions } from '../../data-access/cohort-grades.models';
-import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
-import { challengeSubmissionsOf } from '../../data-access/cohort-grades-summary.view';
-import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { challengeSubmissions } from '../../data-access/cohort-grades.view';
 import {
-  MIN_STUDENT_SEARCH_LENGTH,
-  PendingCorrectionsService,
-  PendingQueuePage,
-  PendingQueueQuery,
-  PendingQueueSort,
-  PendingScope,
-  pendingReviewCommands,
-} from '../../data-access/pending-corrections.service';
+  type PracticalIntegritySummary,
+  type TheorySubmissionsSummary,
+  practicalIntegritySummaryPath,
+  theorySubmissionsSummaryPath,
+} from '../../data-access/submissions-summary.models';
 
-/** What the search text means for the pending queue, once it is resolved against the course. */
-type PendingFilter =
-  | {
-      kind: 'ready';
-      challengeIds: string[];
-      studentIds: string[];
-      matchAny: boolean;
-    }
-  | { kind: 'refine' }
-  | { kind: 'none' };
+/** Deliveries arrive while the page stays open: the counts are read again this often. */
+const SUBMISSIONS_REFRESH_MS = 30_000;
 
-const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | undefined): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+/** The list the table shows: the challenges, or the submissions of one kind in place of them. */
+type SubmissionsView = 'challenges' | 'appeals' | 'integrity';
+
+/** The views that narrow the challenges to those with something of one kind. */
+type NarrowView = 'appeals' | 'integrity';
+
+/**
+ * Most challenges a page of each summary may carry, the backends' maximum.
+ * shortcut: one page holds a course (a few dozen challenges); read the next pages if one ever has more.
+ */
+const SUMMARY_PAGE_SIZE = 100;
+
+/**
+ * The challenges of a theoretical summary with something of the view, or null when one of them is
+ * a quiz linked to no challenge: the table cannot tell where it goes and lists every challenge.
+ */
+function theoryIds(
+  summary: TheorySubmissionsSummary,
+  view: NarrowView,
+): ReadonlySet<string> | null {
+  const ids = summary.challenges.content
+    .filter(row => (view === 'appeals' ? row.openAppeals > 0 : (row.openAlerts ?? 0) > 0))
+    .map(row => row.challengeId);
+  if (ids.includes(null)) return null;
+  return new Set(ids.filter((id): id is string => id !== null));
+}
+
+/** The challenges of a practical summary with some attempt under a similarity alert. */
+function practicalIds(summary: PracticalIntegritySummary): ReadonlySet<string> {
+  return new Set(
+    summary.challenges
+      .filter(row => row.attemptsWithSimilarityAlert > 0)
+      .map(row => row.challengeId),
+  );
+}
+
+/** Where the texts of each list of submissions live. */
+const VIEW_KEYS = {
+  appeals: 'courses.submissions.appealed',
+  integrity: 'courses.submissions.flagged',
+} as const;
 
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
  * a correction, the most pending first, and the way into the submission tracking of each one. The
- * counts come from Motor's grades summary, the same aggregate the course dashboard reads, so they
- * always agree with it. The pending view lists the attempts that wait for a correction one server page at a time, and both
- * views read again when the engine says the course's attempts changed.
+ * counts come from the same gradebook the grades tab reads, so they always agree with it.
  */
 @Component({
   selector: 'app-cohort-submissions-page',
   imports: [
-    AnnouncePaginationDirective,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    ListFilterBarComponent,
     PageComponent,
     TPipe,
   ],
@@ -108,8 +111,7 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
     <app-page
       [title]="'courses.submissions.title' | t"
       [subtitle]="'courses.submissions.description' | t"
-      [backLink]="gradesLink()"
-      [backLabel]="'courses.routes.grades.title' | t"
+      backHidden
     >
       <!-- Wrapped: app-page projects anything matching [actions] into its header, and the table binds [actions]. -->
       <div class="submissions">
@@ -122,7 +124,7 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
               [title]="'courses.submissions.error.title' | t"
               [description]="'courses.submissions.error.description' | t"
               [retryLabel]="'common.actions.retry' | t"
-              (retry)="summary.reload()"
+              (retry)="gradebook.reload()"
             />
           }
           @case ('empty') {
@@ -132,122 +134,43 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
             />
           }
           @default {
+            <!-- The kit search field in the table's own size and place, with the filter buttons beside it. -->
             <div class="table-area">
-              <app-list-filter-bar
-                [label]="'courses.submissions.filters.bar' | t"
-                [activeCount]="search().trim() ? 1 : 0"
-                [total]="barTotal()"
-                (cleared)="clearSearch()"
-              >
+              <div class="toolbar-row">
                 <generic-search-field
-                  search
+                  class="search"
                   size="sm"
                   [(value)]="search"
                   [placeholder]="searchLabel()"
                   [label]="searchLabel()"
                   [clearLabel]="'courses.submissions.clearSearch' | t"
-                  (keydown.enter)="applySearchNow()"
                 />
-                @if (showPending()) {
-                  <generic-select
-                    end
-                    class="sort"
-                    variant="listbox"
-                    [ariaLabel]="'courses.submissions.queue.sort.label' | t"
-                    [options]="sortOptions()"
-                    [value]="pendingSort()"
-                    (valueChange)="setPendingSort($event)"
-                  />
-                }
-                <generic-button
-                  end
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="!showPending() && pendingTotal() === 0"
-                  (click)="togglePending()"
-                >
-                  {{
-                    showPending()
-                      ? ('courses.submissions.queue.showAll' | t)
-                      : ('courses.submissions.queue.show' | t: { count: pendingTotal() })
-                  }}
-                </generic-button>
-              </app-list-filter-bar>
-              @if (showPending()) {
-                @if (isPendingPageError()) {
-                  <generic-callout
-                    tone="danger"
-                    [title]="'courses.submissions.queue.error.title' | t"
+                @for (filter of filters(); track filter.view) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="view() !== filter.view && filter.count === 0"
+                    (click)="toggleView(filter.view)"
                   >
-                    <p>{{ 'courses.submissions.queue.error.description' | t }}</p>
-                    <generic-button variant="secondary" size="sm" (click)="pendingList.reload()">
-                      {{ 'common.actions.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
+                    {{
+                      view() === filter.view
+                        ? ('courses.submissions.queue.showAll' | t)
+                        : (filter.label | t: { count: filter.count ?? '…' })
+                    }}
+                  </generic-button>
                 }
-                <div
-                  class="results"
-                  #results
-                  tabindex="-1"
-                  [attr.aria-busy]="isPendingRefreshing()"
-                >
-                  @switch (pendingState()) {
-                    @case ('refine') {
-                      <generic-callout tone="info">
-                        <p>{{ 'courses.submissions.queue.refine' | t }}</p>
-                      </generic-callout>
-                    }
-                    @case ('loading') {
-                      <generic-skeleton variant="text" [lines]="skeletonLines" />
-                    }
-                    @case ('error') {
-                      <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
-                      <app-error-state
-                        [title]="'courses.submissions.queue.error.title' | t"
-                        [description]="'courses.submissions.queue.error.description' | t"
-                        [retryLabel]="'common.actions.retry' | t"
-                        (retry)="pendingList.reload()"
-                      />
-                    }
-                    @default {
-                      <generic-table
-                        [caption]="'courses.submissions.queue.caption' | t"
-                        [searchable]="false"
-                        [columns]="pendingColumns()"
-                        [rows]="pendingRows()"
-                        rowKey="id"
-                        [pageSize]="pendingRows().length || 1"
-                        [emptyMessage]="pendingEmptyMessage()"
-                        [actions]="pendingActions()"
-                        [actionsHeader]="'courses.submissions.actions' | t"
-                        actionsMode="buttons"
-                        (actionClick)="startQueue($event.row)"
-                        (rowClick)="startQueue($event)"
-                      />
-                    }
-                  }
-                </div>
-                @if (pendingShownTotal() > pageSizeOptions[0]) {
-                  <div class="pagination">
-                    <generic-pagination
-                      appAnnouncePagination
-                      [page]="pendingPage()"
-                      [pageSize]="tablePageSize()"
-                      [pageSizeOptions]="pageSizeOptions"
-                      allowCustomPageSize
-                      [total]="pendingShownTotal()"
-                      [noun]="'courses.submissions.queue.noun' | t"
-                      [showingLabel]="'common.pagination.showing' | t"
-                      [ofLabel]="'common.pagination.of' | t"
-                      [pageSizeLabel]="'common.pagination.pageSize' | t"
-                      [navLabel]="'common.pagination.nav' | t"
-                      [previousLabel]="'common.pagination.previous' | t"
-                      [nextLabel]="'common.pagination.next' | t"
-                      [pageLabel]="'common.pagination.page' | t"
-                      (pageChange)="onPendingPageChange($event)"
-                      (pageSizeChange)="onPendingPageSizeChange($event)"
-                    />
-                  </div>
+              </div>
+              @if (narrowWait(); as wait) {
+                @if (wait.failed) {
+                  <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
+                  <app-error-state
+                    [title]="wait.keys + '.error.title' | t"
+                    [description]="wait.keys + '.error.description' | t"
+                    [retryLabel]="'common.actions.retry' | t"
+                    (retry)="wait.retry()"
+                  />
+                } @else {
+                  <generic-skeleton variant="text" [lines]="skeletonLines" />
                 }
               } @else {
                 <generic-table
@@ -265,6 +188,8 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
                   [actions]="actions()"
                   [actionsHeader]="'courses.submissions.actions' | t"
                   actionsMode="buttons"
+                  [(sortKey)]="sortKey"
+                  [(sortDir)]="sortDir"
                   (actionClick)="open($event.row)"
                   (rowClick)="open($event)"
                 >
@@ -277,9 +202,9 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
                   </ng-template>
                   <ng-template genericTableCell="pending" let-row>
                     <generic-badge
+                      size="sm"
                       [tone]="pendingTone(row)"
                       [appearance]="row['pending'] ? 'soft' : 'outline'"
-                      size="sm"
                     >
                       {{ row['pending'] }}
                     </generic-badge>
@@ -308,15 +233,16 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
       flex-direction: column;
       gap: var(--space-3);
     }
-    .results {
-      min-width: 0;
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
     }
-    .pagination {
-      display: block;
-      width: 100%;
-    }
-    .sort {
-      min-width: 12rem;
+    /* Same width as the search bar of the kit table: it grows from 240px up to 360px. */
+    .search {
+      flex: 1 1 15rem;
+      max-width: 22.5rem;
     }
   `,
 })
@@ -324,9 +250,159 @@ export class CohortSubmissionsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
+  private readonly http = inject(HttpGenericService);
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
-  readonly summary = inject(CohortGradesSummaryService).submissionsResource(this.cohortId);
+
+  /** Which list the table shows: the challenges, or the submissions of one kind in place of them. */
+  readonly view = signal<SubmissionsView>('challenges');
+
+  /** The course, while the account may read the theoretical summary (`correction.read`). */
+  private readonly theoryCohort = computed(() =>
+    this.permissions.can('readTheoreticalChallenges') ? this.cohortId() : undefined,
+  );
+
+  /** The course, while the account may read the practical evidence (`assessment-evidence.read`). */
+  private readonly practicalCohort = computed(() =>
+    this.permissions.can('viewAttemptEvidence') ? this.cohortId() : undefined,
+  );
+
+  /**
+   * Appeals and open alerts of every theoretical challenge of the course, in one answer. Its alerts
+   * are null without `integrity.read`.
+   */
+  readonly theorySummary = this.http.resource<TheorySubmissionsSummary>(() => {
+    const cohortId = this.theoryCohort();
+    return cohortId
+      ? {
+          url: theorySubmissionsSummaryPath(cohortId),
+          params: { page: 0, size: SUMMARY_PAGE_SIZE },
+          context: skipErrorToast(),
+        }
+      : undefined;
+  });
+
+  /**
+   * Similarity alerts of every practical challenge of the course, in one answer. It follows the rules
+   * of the integrity board: the evidence permission and a teacher of the course. Practical challenges
+   * have no appeals.
+   */
+  readonly practicalSummary = this.http.resource<PracticalIntegritySummary>(() => {
+    const cohortId = this.practicalCohort();
+    return cohortId
+      ? {
+          url: practicalIntegritySummaryPath(cohortId),
+          params: { limit: SUMMARY_PAGE_SIZE },
+          context: skipErrorToast(),
+        }
+      : undefined;
+  });
+
+  /**
+   * The summaries the open view narrows by, each with the challenges it tells: undefined while it
+   * is read or after it failed, null when it cannot tell them.
+   */
+  private readonly narrowSources = computed(() => {
+    const view = this.view();
+    return view === 'appeals' || view === 'integrity' ? this.sourcesOf(view) : [];
+  });
+
+  /** The summaries that tell which challenges have something of one narrowing view. */
+  private sourcesOf(view: NarrowView): {
+    ref: { error(): unknown; reload(): boolean };
+    ids: ReadonlySet<string> | null | undefined;
+  }[] {
+    const sources: {
+      ref: { error(): unknown; reload(): boolean };
+      ids: ReadonlySet<string> | null | undefined;
+    }[] = [];
+    if (this.theoryCohort()) {
+      const theory = valueOr(this.theorySummary, undefined);
+      sources.push({ ref: this.theorySummary, ids: theory ? theoryIds(theory, view) : undefined });
+    }
+    if (view === 'integrity' && this.practicalCohort()) {
+      const practical = valueOr(this.practicalSummary, undefined);
+      sources.push({
+        ref: this.practicalSummary,
+        ids: practical ? practicalIds(practical) : undefined,
+      });
+    }
+    return sources;
+  }
+
+  /**
+   * The challenges the table narrows to while appeals or alerts are shown: those with some appealed
+   * submission, or with some submission under open alerts. Undefined while a summary is read and for
+   * the views that show every challenge; null when a summary cannot tell the challenges. A summary
+   * that failed does not hold the other back.
+   */
+  readonly narrowIds = computed(() => this.idsOf(this.narrowSources()));
+
+  /** Union of what the loaded sources tell; a source that failed does not hold the others back. */
+  private idsOf(
+    sources: ReturnType<CohortSubmissionsPageComponent['sourcesOf']>,
+  ): ReadonlySet<string> | null | undefined {
+    const loaded = sources.filter(source => source.ids !== undefined);
+    const reading = sources.some(source => source.ids === undefined && !source.ref.error());
+    if (reading || !loaded.length) return undefined;
+    if (loaded.some(source => source.ids === null)) return null;
+    return new Set(loaded.flatMap(source => [...(source.ids ?? [])]));
+  }
+
+  /**
+   * How many challenges of the course a narrowing view lists, so the count on its button matches
+   * the table it opens. Null while its summaries are read ("…"); every challenge when a summary
+   * cannot tell them apart, as the table then shows every one.
+   */
+  private challengeCount(view: NarrowView): number | null {
+    const challenges = this.challenges();
+    const ids = this.idsOf(this.sourcesOf(view));
+    if (!challenges || ids === undefined) return null;
+    return ids === null
+      ? challenges.length
+      : challenges.filter(challenge => ids.has(challenge.challengeId)).length;
+  }
+
+  /** While the summaries that narrow the table are read, or after all failed: what to show instead. */
+  readonly narrowWait = computed(() => {
+    const view = this.view();
+    const sources = this.narrowSources();
+    if (
+      (view !== 'appeals' && view !== 'integrity') ||
+      !sources.length ||
+      this.narrowIds() !== undefined
+    ) {
+      return null;
+    }
+    return {
+      keys: VIEW_KEYS[view],
+      failed: sources.every(source => !!source.ref.error()),
+      retry: (): void => {
+        sources.forEach(source => source.ref.reload());
+      },
+    };
+  });
+
+  /**
+   * Submissions with open alerts in both backends: the parts each one could tell. Null while none
+   * has a number yet (the button shows "…"); undefined when neither may show alerts to this account.
+   */
+  readonly alertTotal = computed<number | null | undefined>(() => {
+    const parts: (number | null | undefined)[] = [];
+    if (this.theoryCohort()) parts.push(valueOr(this.theorySummary, undefined)?.totals.openAlerts);
+    if (this.practicalCohort()) {
+      parts.push(valueOr(this.practicalSummary, undefined)?.totals.attemptsWithSimilarityAlert);
+    }
+    const numbers = parts.filter((part): part is number => typeof part === 'number');
+    if (numbers.length) return numbers.reduce((sum, part) => sum + part, 0);
+    // Every part answered without the permission to show alerts: there is nothing to count.
+    return parts.length && parts.every(part => part === null) ? undefined : null;
+  });
+  readonly gradebook = inject(CohortGradesService).gradebook(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? { cohortId } : undefined;
+  });
 
   readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -351,34 +427,23 @@ export class CohortSubmissionsPageComponent {
     this.i18n.t('courses.submissions.range', range);
 
   /**
-   * Back goes to the grades tab, where the submissions page is opened from: the parent crumb is the
-   * course, because the course routes are siblings.
-   */
-  readonly gradesLink = computed(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? '/courses/' + encodeURIComponent(cohortId) + '/grades' : undefined;
-  });
-
-  /**
    * A failed load must not throw from `value()`; the error has its own state. A failed background
    * read keeps the counts already on screen instead of replacing them with the error.
    */
   private readonly challenges = linkedSignal<
-    ChallengeSubmissions[] | undefined,
-    ChallengeSubmissions[] | undefined
+    ReturnType<typeof challengeSubmissions> | undefined,
+    ReturnType<typeof challengeSubmissions> | undefined
   >({
-    source: () => {
-      const data = this.summary.hasValue() ? this.summary.value() : undefined;
-      return data ? challengeSubmissionsOf(data.summary, data.columns) : undefined;
-    },
+    source: () =>
+      this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
     computation: (next, previous) =>
-      next ?? (this.summary.status() === 'error' ? previous?.value : undefined),
+      next ?? (this.gradebook.status() === 'error' ? previous?.value : undefined),
   });
 
   readonly state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
     const challenges = this.challenges();
     if (!challenges) {
-      return this.summary.status() === 'error' ? 'error' : 'loading';
+      return this.gradebook.status() === 'error' ? 'error' : 'loading';
     }
     return challenges.length ? 'ready' : 'empty';
   });
@@ -400,29 +465,27 @@ export class CohortSubmissionsPageComponent {
     return [{ id: 'tracking', label: this.i18n.t('courses.submissions.tracking') }];
   });
 
-  /**
-   * Search of the page: it narrows the challenges at once, and the pending queue on the server once
-   * the typing pauses (or Enter is pressed).
-   */
-  private readonly searchBox = debouncedSearch();
+  /** The table opens with the most pending corrections first, and its header says so. */
+  readonly sortKey = signal('pending');
+  readonly sortDir = signal<'asc' | 'desc'>('desc');
 
-  /** Text of the search field: it narrows the challenges, or the pending attempts, whichever is shown. */
-  readonly search = this.searchBox.text;
+  /** Text of the search field: it narrows the challenges by title. */
+  readonly search = signal('');
 
   private readonly searchTerm = computed(() => foldText(this.search()));
 
-  /** Name of the search field, also its placeholder: what it looks for depends on the list shown. */
+  /** Name of the search field, also its placeholder. */
   readonly searchLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t(
-      this.showPending() ? 'courses.submissions.queue.search' : 'courses.submissions.search',
-    );
+    return this.i18n.t('courses.submissions.search');
   });
 
   readonly tableRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const term = this.searchTerm();
+    const narrow = this.narrowIds();
     return (this.challenges() ?? [])
+      .filter(challenge => !narrow || narrow.has(challenge.challengeId))
       .filter(challenge => !term || foldText(challenge.title).includes(term))
       .map(challenge => ({
         id: challenge.challengeId,
@@ -434,345 +497,53 @@ export class CohortSubmissionsPageComponent {
       }));
   });
 
-  // ---- Pending corrections: every delivered attempt that waits for a professor ----
-  private readonly pendingService = inject(PendingCorrectionsService);
-  private readonly queue = inject(PendingCorrectionQueue);
-  private readonly regional = inject(RegionalFormatService);
-  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-
-  /** Whether the table lists the attempts waiting for a correction instead of the challenges. */
-  readonly showPending = signal(false);
-
-  readonly pendingSort = signal<PendingQueueSort>('submitted_at_asc');
-
-  /** Zero-based page of the queue; a new search, sort, page size or list starts over at the first. */
-  readonly pendingPage = linkedSignal<unknown, number>({
-    source: () => ({
-      term: this.searchBox.applied(),
-      sort: this.pendingSort(),
-      size: this.tablePageSize(),
-      cohortId: this.cohortId(),
-      shown: this.showPending(),
-    }),
-    computation: () => 0,
-  });
-
-  /** How many attempts wait in the whole course: the pending button and the empty view read it. */
-  readonly pendingCount = rxResource({
-    params: () => ({ cohortId: this.cohortId() }),
-    stream: ({ params }) =>
-      params.cohortId ? this.pendingService.count(params.cohortId) : of(undefined),
-  });
-
-  /** The last count read keeps showing while a background read runs or fails. */
-  readonly pendingTotal = linkedSignal<number | undefined, number>({
-    source: () => (this.pendingCount.hasValue() ? this.pendingCount.value() : undefined),
-    computation: (next, previous) => next ?? previous?.value ?? 0,
-  });
-
-  /** The students a search of three or more characters matches; shorter texts never look for people. */
-  private readonly studentLookup = rxResource({
-    params: () => {
-      const cohortId = this.cohortId();
-      const term = this.searchBox.applied();
-      return this.showPending() && cohortId && term.length >= MIN_STUDENT_SEARCH_LENGTH
-        ? { cohortId, term }
-        : undefined;
-    },
-    stream: ({ params }) =>
-      params ? this.pendingService.searchStudents(params.cohortId, params.term) : of(undefined),
-  });
-
-  /** Names the search already read; the rest of the students are named by the service. */
-  private readonly knownNames = computed<ReadonlyMap<string, string>>(() => {
-    const names = new Map<string, string>();
-    if (this.studentLookup.hasValue()) {
-      for (const [id, name] of this.studentLookup.value()?.students ?? []) names.set(id, name);
-    }
-    return names;
-  });
-
-  /**
-   * The course's challenges and the names known. Every challenge is in scope, not only those pending
-   * at the last count, so a delivery to another challenge joins the list on the next read.
-   */
-  private readonly pendingScope = computed<PendingScope | undefined>(() => {
-    const cohortId = this.cohortId();
-    const challenges = this.challenges();
-    if (!cohortId || !challenges) return undefined;
-    return {
-      cohortId,
-      challenges: challenges.map(challenge => ({
-        challengeId: challenge.challengeId,
-        title: challenge.title,
-        contentType: challenge.contentType,
-      })),
-      students: this.knownNames(),
-    };
-  });
-
-  /**
-   * What the search text asks of the queue. Text that matches a challenge title narrows by those
-   * challenges; text of three or more characters also narrows by the students it matches (the server
-   * keeps the attempts that match either). More than a hundred students asks to refine the search
-   * and sends nothing.
-   */
-  private readonly pendingFilter = computed<PendingFilter>(() => {
-    const term = this.searchBox.applied();
-    if (!term) return { kind: 'ready', challengeIds: [], studentIds: [], matchAny: false };
-    const folded = foldText(term);
-    const challengeIds = (this.challenges() ?? [])
-      .filter(challenge => foldText(challenge.title).includes(folded))
-      .map(challenge => challenge.challengeId);
-    let studentIds: string[] = [];
-    if (term.length >= MIN_STUDENT_SEARCH_LENGTH) {
-      const found = this.studentLookup.hasValue() ? this.studentLookup.value() : undefined;
-      if (found?.tooBroad) return { kind: 'refine' };
-      studentIds = found ? [...found.students.keys()] : [];
-    }
-    if (!challengeIds.length && !studentIds.length) return { kind: 'none' };
-    return {
-      kind: 'ready',
-      challengeIds,
-      studentIds,
-      matchAny: challengeIds.length > 0 && studentIds.length > 0,
-    };
-  });
-
-  /** The page of the queue to read; undefined while the view is hidden or nothing is to be asked. */
-  private readonly pendingQuery = computed<PendingQueueQuery | undefined>(
-    () => {
-      const cohortId = this.cohortId();
-      const filter = this.pendingFilter();
-      if (!this.showPending() || !cohortId || !this.pendingScope() || filter.kind !== 'ready') {
-        return undefined;
-      }
-      // A search that looks for students waits for them: asking earlier would read the wrong page.
-      if (this.studentLookup.isLoading()) return undefined;
-      return {
-        cohortId,
-        page: this.pendingPage(),
-        size: this.tablePageSize(),
-        sort: this.pendingSort(),
-        challengeIds: filter.challengeIds,
-        studentIds: filter.studentIds,
-        matchAny: filter.matchAny,
-      };
-    },
-    { equal: sameQuery },
-  );
-
-  readonly pendingList = rxResource({
-    params: () => ({ query: this.pendingQuery() }),
-    stream: ({ params }) => {
-      const scope = this.pendingScope();
-      return params.query && scope ? this.pendingService.page(params.query, scope) : of(undefined);
-    },
-  });
-
-  /** The last page read keeps showing while a background read runs or fails. */
-  readonly pendingResult = linkedSignal<PendingQueuePage | undefined, PendingQueuePage | undefined>(
-    {
-      source: () => (this.pendingList.hasValue() ? this.pendingList.value() : undefined),
-      computation: (next, previous) => next ?? (this.showPending() ? previous?.value : undefined),
-    },
-  );
-
-  /** The page on screen: none while the search asks nothing of the queue. */
-  private readonly pendingShown = computed(() =>
-    this.pendingFilter().kind === 'ready' ? this.pendingResult() : undefined,
-  );
-
-  /** Attempts of the queue under the search, for the paginator and the result count. */
-  readonly pendingShownTotal = computed(() => this.pendingShown()?.total ?? 0);
-
-  /** Result count of the filter bar; unknown (hidden) while the first page loads. */
-  readonly barTotal = computed<number | null>(() => {
-    if (!this.showPending()) return null;
-    const kind = this.pendingFilter().kind;
-    if (kind === 'refine') return null;
-    if (kind === 'none') return 0;
-    return this.pendingShown()?.total ?? null;
-  });
-
-  readonly pendingState = computed<'refine' | 'loading' | 'error' | 'ready'>(() => {
-    const kind = this.pendingFilter().kind;
-    if (kind === 'refine') return 'refine';
-    if (kind === 'none') return 'ready';
-    if (this.pendingShown()) return 'ready';
-    return this.pendingList.status() === 'error' ? 'error' : 'loading';
-  });
-
-  /**
-   * A read nobody asked for: the push of the engine, or a reconnection. It must not mark the results
-   * busy (a screen reader would announce it) nor flash an error over the page on screen.
-   */
-  private readonly backgroundRead = signal(false);
-  private readonly silentFailure = signal(false);
-  private readonly shouldFocusResultsAfterLoad = signal(false);
-
-  private readonly endBackgroundRead = effect(() => {
-    const loading = this.pendingList.isLoading();
-    const failed = this.pendingList.status() === 'error';
-    untracked(() => {
-      if (loading) {
-        if (!this.backgroundRead()) this.silentFailure.set(false);
-        return;
-      }
-      this.silentFailure.set(failed && this.backgroundRead());
-      this.backgroundRead.set(false);
-    });
-  });
-
-  readonly isPendingRefreshing = computed(
-    () => this.pendingList.isLoading() && !!this.pendingShown() && !this.backgroundRead(),
-  );
-
-  readonly isPendingPageError = computed(
-    () => this.pendingList.status() === 'error' && !!this.pendingShown() && !this.silentFailure(),
-  );
-
-  /**
-   * Starts the walk of the page and reads again when the engine reports a change in the course:
-   * the same page, with the same search and sort, since they live in signals.
-   */
-  private readonly watching = inject(ResourceInvalidationService).watch(
-    'course-attempts',
-    () => {
-      const courseId = this.cohortId();
-      return courseId ? { courseId } : null;
-    },
-    () => this.reloadAfterChange(),
-  );
-
-  readonly pendingColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    const header = (key: string): string => this.i18n.t(`courses.submissions.queue.columns.${key}`);
-    return [
-      { key: 'student', header: header('student') },
-      { key: 'challenge', header: header('challenge') },
-      { key: 'type', header: header('type'), priority: 'secondary' },
-      { key: 'delivered', header: header('delivered'), align: 'right' },
-    ];
-  });
-
-  readonly pendingActions = computed<GenericTableAction[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'correct', label: this.i18n.t('courses.submissions.queue.correct') }];
-  });
-
-  readonly sortOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'submitted_at_asc', label: this.i18n.t('courses.submissions.queue.sort.oldest') },
-      { value: 'submitted_at_desc', label: this.i18n.t('courses.submissions.queue.sort.newest') },
-    ];
-  });
-
-  readonly pendingEmptyMessage = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.searchBox.applied()
-        ? 'courses.submissions.queue.noMatch'
-        : 'courses.submissions.queue.empty',
-    );
-  });
-
-  readonly pendingRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return (this.pendingShown()?.items ?? []).map(item => {
-      const date = item.submittedAt ? new Date(item.submittedAt) : null;
-      return {
-        id: item.attemptId,
-        student: item.studentName,
-        challenge: item.challengeTitle,
-        type: this.i18n.t(`courses.submissions.types.${item.contentType ?? 'unknown'}`),
-        delivered: date && !Number.isNaN(date.getTime()) ? this.regional.dateTime(date) : '—',
-      };
-    });
-  });
-
-  constructor() {
-    // The page that was asked for may be gone by the time the answer arrives (attempts corrected
-    // meanwhile): an empty page of a queue that still has attempts moves to the last one.
-    effect(() => {
-      const result = this.pendingList.hasValue() ? this.pendingList.value() : undefined;
-      if (!result) return;
-      untracked(() => {
-        const page = this.pendingPage();
-        if (result.items.length === 0 && result.total > 0 && page > 0) {
-          this.pendingPage.set(lastPageIndex(result.total, this.tablePageSize()));
-          return;
-        }
-        if (this.shouldFocusResultsAfterLoad()) {
-          this.shouldFocusResultsAfterLoad.set(false);
-          this.results()?.nativeElement.focus();
-        }
-      });
-    });
-  }
-
-  togglePending(): void {
-    this.searchBox.clear();
-    this.showPending.update(on => !on);
-  }
-
-  clearSearch(): void {
-    this.searchBox.clear();
-  }
-
-  /** Enter applies the search without waiting for the typing to pause. */
-  applySearchNow(): void {
-    this.searchBox.applyNow();
-  }
-
-  setPendingSort(value: string): void {
-    if (value === 'submitted_at_asc' || value === 'submitted_at_desc') {
-      this.pendingSort.set(value);
-    }
-  }
-
-  onPendingPageChange(page: number): void {
-    this.shouldFocusResultsAfterLoad.set(true);
-    this.pendingPage.set(page);
-  }
-
-  onPendingPageSizeChange(size: number): void {
-    this.shouldFocusResultsAfterLoad.set(true);
-    this.tablePageSize.set(size);
-  }
-
-  /** Reads the lists again keeping what is on screen: the engine reported a change in the course. */
-  private reloadAfterChange(): void {
-    this.pendingCount.reload();
-    if (this.showPending()) {
-      this.backgroundRead.set(true);
-      this.pendingList.reload();
-    } else {
-      this.summary.reload();
-    }
-  }
-
-  /**
-   * Opens the attempt to correct and keeps the page of the queue it belongs to as the walk, so the
-   * review screen can move to the previous and next pending ones, across pages.
-   */
-  startQueue(row: GenericTableRow): void {
-    const scope = this.pendingScope();
-    const query = this.pendingQuery();
-    const page = this.pendingShown();
-    const chosen = page?.items.find(item => item.attemptId === String(row['id']));
-    if (!scope || !query || !page || !chosen) return;
-    this.queue.start(scope, query, page.items, page.total);
-    void this.router.navigate(pendingReviewCommands(chosen), {
-      queryParams: { cohortId: scope.cohortId },
-      state: { studentName: chosen.studentName },
-    });
-  }
-
   /** Pending corrections call for attention; none at all stays quiet. */
   pendingTone(row: GenericTableRow): 'gold' | 'neutral' {
     return row['pending'] ? 'gold' : 'neutral';
+  }
+
+  /** The buttons that narrow the challenges to those with something of one kind, each with its count. */
+  readonly filters = computed(() => {
+    const filters: { view: NarrowView; label: string; count: number | null }[] = [];
+    // Without the capability there is no course to count in: no request, no button.
+    if (this.theoryCohort()) {
+      filters.push({
+        view: 'appeals',
+        label: `${VIEW_KEYS.appeals}.show`,
+        count: this.challengeCount('appeals'),
+      });
+    }
+    const alerts = this.alertTotal();
+    if (alerts !== undefined && (this.theoryCohort() || this.practicalCohort())) {
+      filters.push({
+        view: 'integrity',
+        label: `${VIEW_KEYS.integrity}.show`,
+        count: this.challengeCount('integrity'),
+      });
+    }
+    return filters;
+  });
+
+  /**
+   * Students deliver while a professor keeps this page open: the counts are read again in the
+   * background, keeping what is on screen, and at once when the tab is shown again. The summaries of
+   * appeals and alerts are not polled: they change seldom and are read when a filter opens.
+   */
+  private readonly keepFresh = pollEvery(() => this.gradebook.reload(), {
+    intervalMs: SUBMISSIONS_REFRESH_MS,
+    isBusy: () => this.gradebook.isLoading(),
+  });
+
+  /** Narrows the challenges to those with something of one kind, or shows them all again. */
+  toggleView(view: NarrowView): void {
+    this.search.set('');
+    const next = this.view() === view ? 'challenges' : view;
+    this.view.set(next);
+    // Narrowing reads the summaries again, so a button pressed later still filters by fresh counts.
+    if (next === 'appeals' || next === 'integrity') {
+      if (this.theoryCohort()) this.theorySummary.reload();
+      if (next === 'integrity' && this.practicalCohort()) this.practicalSummary.reload();
+    }
   }
 
   open(row: GenericTableRow): void {

@@ -275,7 +275,7 @@ describe('SubmissionTrackingService', () => {
       { headers: { 'X-Total-Count': '1' } },
     );
 
-    const poolReq = http.expectOne('/api/practical-challenges/challenges/challenge-1/variants');
+    const poolReq = http.expectOne('/api/practical-challenge/challenges/challenge-1/variants');
     expect(poolReq.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     poolReq.flush([
       {

@@ -23,12 +23,9 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
-  GenericNavTabLink,
-  GenericNavTabs,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -36,6 +33,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  filterMovements,
   hasChallengeMovements,
   isMovementResourceFilter,
   isUnchanged,
@@ -197,8 +195,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericSectionCard,
     AccountingLoadErrorComponent,
     GenericPageLoading,
-    GenericNavTabLink,
-    GenericNavTabs,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -232,26 +228,6 @@ export class AccountingPageComponent {
 
   protected readonly movementsPath = computed(() => economyPath(null, 'movements'));
 
-  /**
-   * The two sections the links next to the title lead to (the full list belongs to the wallet).
-   * The course travels in `?course=`, so the student keeps looking at the same one.
-   */
-  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
-    const course = this.selected()?.courseId;
-    const queryParams = { ...(course ? { course } : {}), ...this.returnQuery() };
-    return (['wallet', 'inventory'] as const).map(section => {
-      const link = economyPath(null, section);
-      return {
-        id: section,
-        label: this.label(
-          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
-        ),
-        href: link,
-        link,
-        queryParams,
-      };
-    });
-  });
   protected readonly walletPath = computed(() => economyPath(null, 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -271,8 +247,6 @@ export class AccountingPageComponent {
   protected readonly isMovements = computed(() => this.view() === 'movements');
   /** The wallet itself, the only view with the summary strip. */
   private readonly isWallet = computed(() => this.view() === 'wallet');
-  /** Section the switch marks: the full list of movements counts as the wallet. */
-  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -777,6 +751,27 @@ export class AccountingPageComponent {
       this.aiCreditOrders(),
     ),
   );
+  /**
+   * Item transactions shown under the backpack. This is the same projection as the full
+   * movements screen filtered by items: purchases keep their coins debit beside the item they
+   * gave, and challenge transactions keep every resource they moved in one row.
+   */
+  protected readonly inventoryItemMovements = computed(() =>
+    filterMovements(
+      joinWalletTransactions(
+        mergeMovements(
+          this.movements(),
+          itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+        ),
+        (key, params) => this.label(key, params),
+        this.chestOrders(),
+        this.aiCreditOrders(),
+      ),
+      'items',
+      '',
+    ),
+  );
+
   /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
   protected readonly recentMovements = computed(() =>
     joinWalletTransactions(
@@ -968,6 +963,11 @@ export class AccountingPageComponent {
         ...(resource === 'all' ? {} : { resource }),
       },
     });
+  }
+
+  protected reloadItemLedger(): void {
+    this.itemMovements.reload();
+    this.reloadMovements();
   }
 
   protected reloadMovements(): void {
