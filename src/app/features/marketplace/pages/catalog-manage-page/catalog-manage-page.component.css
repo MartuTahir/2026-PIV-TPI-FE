@@ -33,9 +33,13 @@
 }
 
 /* Cards are the student shop card: the same 17rem columns, every card the height of the tallest in
-   its row. Manage cards never lift on hover, so the grid needs no extra room around them. */
+   its row. Manage cards never lift on hover, so the grid needs no extra room around them.
+   Columns cap at 4 so every card page size (12, 24, 48) fills its rows with no gaps. */
 .offers:not([data-view='list']) {
-  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(max(17rem, (100% - 3 * var(--space-3)) / 4), 100%), 1fr)
+  );
   align-items: stretch;
 }
 
