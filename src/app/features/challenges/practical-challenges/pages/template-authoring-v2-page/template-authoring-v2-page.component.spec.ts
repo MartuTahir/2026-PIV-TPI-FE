@@ -3204,6 +3204,120 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
+
+    describe('missing grading.yml selectors on execution incomplete', () => {
+      const gradingDraft = (methods: readonly string[]): { path: string; content: string }[] => [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/CalcTest.java',
+          content: 'class CalcTest { @Test void adds() {} }',
+        },
+        {
+          path: 'tests/grading.yml',
+          content: [
+            'schemaVersion: 1',
+            'profile: java21-junit',
+            'suites:',
+            '  - id: core',
+            '    points: 100',
+            '    scoring: proportional',
+            '    select:',
+            '      classes:',
+            '        - ar.edu.utn.hidden.CalcTest',
+            '      methods:',
+            ...methods.map(method => `        - ${method}`),
+            '',
+          ].join('\n'),
+        },
+      ];
+
+      const executionIncompleteError = (): ChallengeAuthoringWriteError =>
+        new ChallengeAuthoringWriteError(409, 'Raw execution incomplete', {
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          type: undefined,
+          title: undefined,
+          detail: 'Raw execution incomplete',
+          retryAfter: undefined,
+        });
+
+      it('names missing grading.yml selectors in saveError() on 409 execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(fixture.componentInstance.saveError()).not.toContain('Raw execution incomplete');
+        expect(fixture.componentInstance.saveError()).not.toContain('{{');
+        expect(text('generic-callout[role="alert"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('keeps generic executionIncomplete in saveError() when grading.yml selectors match', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toBe(
+          'La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.',
+        );
+      });
+
+      it('names missing grading.yml selectors on synchronous preview failure', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        fixture.componentInstance.rerunBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+
+      it('names missing grading.yml selectors when async preview fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenPreview({
+          status: 'FAILED',
+          errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+        });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(String(toast.show.mock.lastCall?.[2])).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('names missing grading.yml selectors when retrying stored baseline fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'FAILED' });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.retryStoredBugFixBaseline.mockReturnValueOnce(
+          throwError(() => executionIncompleteError()),
+        );
+
+        fixture.componentInstance.retryStoredBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+    });
   });
 
   describe('refactoring baseline (starter validation)', () => {

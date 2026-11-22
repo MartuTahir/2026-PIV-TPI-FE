@@ -196,11 +196,6 @@ export function bugFixExecutionIncompleteMissing(
  * @param files current draft files, used when `failure` has no backend `missingSelectors`
  * @returns `{ component }` or `{ selectors }` when the resolved key interpolates it, otherwise undefined
  */
-export function bugFixRequestProblemParams(failure: unknown): { component: string } | undefined;
-export function bugFixRequestProblemParams(
-  failure: unknown,
-  files: readonly WorkspaceFileDto[] | undefined,
-): BugFixRequestProblemParams | undefined;
 export function bugFixRequestProblemParams(
   failure: unknown,
   files?: readonly WorkspaceFileDto[],
