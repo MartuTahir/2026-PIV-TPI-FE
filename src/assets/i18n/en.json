@@ -16323,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Search parameter",
-            "placeholder": "Search by key, name or description"
+            "placeholder": "Search by key, name or description",
+            "tooShort": "Type at least 2 letters to search."
           },
           "filter": {
             "statusLabel": "Parameter status",

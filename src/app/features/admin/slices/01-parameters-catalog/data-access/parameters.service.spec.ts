@@ -223,6 +223,149 @@ describe('ParametersService wire contract', () => {
     ]);
   });
 
+  it('catalogPageResource_query_sendsPageSizeTypeAndOnlyTheFiltersThatApply', async () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogPageResource(() => ({
+        type: 'COURSE',
+        status: 'ACTIVE',
+        search: 'vidas',
+        sort: { column: 'name', direction: 'desc' },
+        page: 2,
+        size: 20,
+      })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    const request = httpTesting.expectOne(
+      candidate => candidate.url === '/api/backoffice/parameters',
+    );
+    request.flush({
+      content: [
+        {
+          key: 'PAR-12',
+          value: { initial_lives: 3, max_lives: 3 },
+          version: 2,
+          status: 'CONFIRMED',
+          value_type: 'JSON',
+          parameter_type: 'COURSE',
+        },
+      ],
+      page: 2,
+      size: 20,
+      total_elements: 41,
+      total_pages: 3,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: the filters travel as the Backoffice names them, the value keeps its stored keys
+    const params = request.request.params;
+    expect(params.get('page')).toBe('2');
+    expect(params.get('size')).toBe('20');
+    expect(params.get('type')).toBe('COURSE');
+    expect(params.get('status')).toBe('ACTIVE');
+    expect(params.get('q')).toBe('vidas');
+    expect(params.get('sort')).toBe('name,desc');
+    expect(request.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(resource.value()).toEqual({
+      items: [
+        {
+          key: 'PAR-12',
+          value: { initial_lives: 3, max_lives: 3 },
+          version: 2,
+          status: 'CONFIRMED',
+          valueType: 'JSON',
+          parameterType: 'COURSE',
+        },
+      ],
+      total: 41,
+    });
+  });
+
+  it('catalogPageResource_noFilters_sendsNeitherStatusNorSearchNorSort', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    TestBed.runInInjectionContext(() =>
+      service.catalogPageResource(() => ({ type: 'SYSTEM', page: 0, size: 10 })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    const request = httpTesting.expectOne(
+      candidate => candidate.url === '/api/backoffice/parameters',
+    );
+    request.flush({ content: [], total_elements: 0 });
+
+    // THEN
+    expect(request.request.params.keys().sort()).toEqual(['page', 'size', 'type']);
+  });
+
+  it('catalogPageResource_bodyIsNotAnEnvelope_readsAsAnEmptyPage', async () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogPageResource(() => ({ type: 'COURSE', page: 0, size: 10 })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/parameters').flush(null);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.error()).toBeUndefined();
+    expect(resource.value()).toEqual({ items: [], total: 0 });
+  });
+
+  it('catalogTab_severalPages_readsThemOneAfterAnotherAndEmitsTheWholeTab', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    let received: string[] | undefined;
+    const parameter = (key: string): object => ({ key, value: 1, version: 1, status: 'CONFIRMED' });
+
+    // WHEN
+    service.catalogTab('SYSTEM').subscribe(parameters => (received = parameters.map(p => p.key)));
+    const first = httpTesting.expectOne(
+      candidate =>
+        candidate.url === '/api/backoffice/parameters' && candidate.params.get('page') === '0',
+    );
+    first.flush({
+      content: Array.from({ length: 100 }, (_, index) => parameter(`SYS-${index}`)),
+      total_elements: 101,
+    });
+    const second = httpTesting.expectOne(
+      candidate =>
+        candidate.url === '/api/backoffice/parameters' && candidate.params.get('page') === '1',
+    );
+    second.flush({ content: [parameter('SYS-100')], total_elements: 101 });
+
+    // THEN: the whole tab, whatever its status, with no global toast
+    expect(first.request.params.get('size')).toBe('100');
+    expect(first.request.params.get('type')).toBe('SYSTEM');
+    expect(first.request.params.has('status')).toBe(false);
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(received?.length).toBe(101);
+    expect(received?.at(-1)).toBe('SYS-100');
+  });
+
+  it('catalogTab_onePage_asksOnlyOnce', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    let received: number | undefined;
+
+    // WHEN
+    service.catalogTab('COURSE').subscribe(parameters => (received = parameters.length));
+    httpTesting
+      .expectOne(candidate => candidate.url === '/api/backoffice/parameters')
+      .flush({ content: [{ key: 'PAR-01', value: 1, version: 1 }], total_elements: 1 });
+
+    // THEN: verify() in afterEach fails on any further request
+    expect(received).toBe(1);
+  });
+
   const notAnArray: { label: string; body: object | null }[] = [
     { label: 'Null', body: null },
     {
