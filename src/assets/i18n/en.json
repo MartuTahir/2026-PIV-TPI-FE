@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Resources",
-      "label": "Apply settings",
-      "applyTo": "Apply settings to:",
+      "applyTo": "Apply settings to",
       "all": "All",
       "selected": "Selected",
-      "applySelected": "Apply these settings to the selected ones"
+      "source": "The settings of «{{ name }}», the resource you are editing, are copied.",
+      "applySelected": "Apply to the selected ones ({{ count }})",
+      "applyAll": "Apply to all ({{ count }})",
+      "applied": "Settings applied to {{ count }} of {{ total }} resources."
     },
     "errors": {
       "conflict": "Someone saved changes before you did. Check the resource and save again.",
@@ -73,6 +75,7 @@
       "kindMissing": "Choose what kind of resource it is.",
       "titleMissing": "Write a title: students see it.",
       "titleLength": "The title must be between {{ min }} and {{ max }} characters long.",
+      "titleDuplicate": "There is already a resource with this name in the unit. Choose another one.",
       "descriptionLength": "The description can't be longer than {{ max }} characters.",
       "urlLength": "The address can't be longer than {{ max }} characters.",
       "fieldRefused": "The roadmap does not accept this value. Check it and try again.",
@@ -253,6 +256,7 @@
         "content": "content"
       },
       "invalid": "Check the content",
+      "duplicate": "Repeated name",
       "stillUploading": "Some files are still uploading. You can add them when they finish.",
       "readyCount": "{{ ready }} of {{ total }} resources ready",
       "readyOne": "{{ ready }} of 1 resource ready"
@@ -31191,6 +31195,10 @@
     "loadErrorHint": "We could not load the archipelago map. Check your connection and tap Retry.",
     "retry": "Try again",
     "notFound": "Archipelago not found",
+    "deniedTitle": "You are not enrolled in this course",
+    "deniedBody": "This archipelago belongs to a course where you are not listed as a student. If you think this is a mistake, ask your teacher.",
+    "forbiddenTitle": "You don't have access to this archipelago",
+    "forbiddenBody": "Your account or the chosen commission cannot see this map. Go back to My courses and open it from there; if it keeps happening, ask your teacher.",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
     "enterDock": "ENTER THE ISLAND",
@@ -31542,6 +31550,7 @@
       "expandAria": "Show the content of “{{ name }}”",
       "collapseAria": "Hide the content of “{{ name }}”",
       "collapsedCount": "{{ n }} items",
+      "collapsedCountOne": "1 item",
       "any": "Any of",
       "all": "All of these",
       "empty": "Empty: pick items from the list.",

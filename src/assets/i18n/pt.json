@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Recursos",
-      "label": "Aplicar configuração",
-      "applyTo": "Aplicar configuração a:",
+      "applyTo": "Aplicar configuração a",
       "all": "Todos",
       "selected": "Selecionados",
-      "applySelected": "Aplicar esta configuração aos selecionados"
+      "source": "A configuração de «{{ name }}», o recurso que você está editando, é copiada.",
+      "applySelected": "Aplicar aos selecionados ({{ count }})",
+      "applyAll": "Aplicar a todos ({{ count }})",
+      "applied": "Configuração aplicada a {{ count }} de {{ total }} recursos."
     },
     "errors": {
       "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
@@ -73,6 +75,7 @@
       "kindMissing": "Escolha que tipo de recurso é.",
       "titleMissing": "Escreva um título: é o que os alunos veem.",
       "titleLength": "O título deve ter entre {{ min }} e {{ max }} caracteres.",
+      "titleDuplicate": "Já existe um recurso com este nome na unidade. Escolha outro.",
       "descriptionLength": "A descrição não pode ter mais de {{ max }} caracteres.",
       "urlLength": "O endereço não pode ter mais de {{ max }} caracteres.",
       "fieldRefused": "O roadmap não aceita este dado. Revise e tente de novo.",
@@ -253,6 +256,7 @@
         "content": "conteúdo"
       },
       "invalid": "Revise o conteúdo",
+      "duplicate": "Nome repetido",
       "stillUploading": "Há arquivos sendo enviados. Você pode adicionar quando terminarem.",
       "readyCount": "{{ ready }} de {{ total }} recursos prontos",
       "readyOne": "{{ ready }} de 1 recurso pronto"
@@ -31172,6 +31176,10 @@
     "loadErrorHint": "Não foi possível carregar o mapa do arquipélago. Verifique sua conexão e toque em Tentar novamente.",
     "retry": "Tentar novamente",
     "notFound": "Arquipélago não encontrado",
+    "deniedTitle": "Você não está inscrito neste curso",
+    "deniedBody": "Este arquipélago é de um curso em que você não consta como aluno. Se acha que é um erro, fale com seu professor.",
+    "forbiddenTitle": "Você não tem acesso a este arquipélago",
+    "forbiddenBody": "Sua conta ou a turma escolhida não pode ver este mapa. Volte para Meus cursos e entre por lá; se continuar, fale com seu professor.",
     "backToClasses": "Voltar para Meus cursos",
     "updated": "🗺️ Arquipélago Atualizado",
     "enterDock": "ENTRAR NA ILHA",
@@ -31523,6 +31531,7 @@
       "expandAria": "Mostrar o conteúdo de «{{ name }}»",
       "collapseAria": "Ocultar o conteúdo de «{{ name }}»",
       "collapsedCount": "{{ n }} elementos",
+      "collapsedCountOne": "1 elemento",
       "any": "Qualquer uma de",
       "all": "Todas estas",
       "empty": "Vazio: escolha elementos da lista.",
