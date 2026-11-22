@@ -134,6 +134,16 @@ describe('AiGradeReviewActionComponent', () => {
     expect(textOf(fixture)).toContain('La IA dudó con esta nota');
   });
 
+  it('shows nothing when the attempt has no AI evaluation (404)', async () => {
+    await setup();
+    readFailure = new HttpErrorResponse({ status: 404 });
+    fixture.componentRef.setInput('attemptId', 'a2');
+    await settle();
+    expect(component.readFailed()).toBe(false);
+    expect(component.visible()).toBe(false);
+    expect(textOf(fixture)).toBe('');
+  });
+
   it('says why the AI doubted: its grades per repetition, the dimension in disagreement and the deadline', async () => {
     await setup();
     const text = textOf(fixture);

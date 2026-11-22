@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe, translateOr } from '../../../../../core/i18n';
 import { failureAnswer } from '../../../../course-calibration/data-access/calibration.models';
 import { IdempotencyKeys } from '../../../../course-calibration/data-access/course-calibration-api';
@@ -130,9 +131,13 @@ export class AiGradeReviewActionComponent {
   /** The answer this component gave, which stays on screen after the evaluation says it is no longer held. */
   readonly result = signal<AiGradeReviewResult | null>(null);
   /** The read of the evaluation failed and nothing else is shown: the teacher must not lose a held grade in silence. */
-  readonly readFailed = computed(
-    () => this.read.error() !== undefined && !this.held() && this.result() === null,
-  );
+  readonly readFailed = computed(() => {
+    const error = this.read.error();
+    // A 404 is an attempt the AI did not grade (a course without AI, or not graded yet): nothing to show.
+    return (
+      error !== undefined && httpStatusOf(error) !== 404 && !this.held() && this.result() === null
+    );
+  });
   readonly visible = computed(() => this.held() || this.result() !== null || this.readFailed());
 
   /** Reads the evaluation again after a failure. */
