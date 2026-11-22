@@ -19,11 +19,11 @@
   white-space: nowrap;
 }
 
+/* The badges stay under the statement on their own line: a row would push them to the right
+   whenever the statement is short, so their place would change from one question to the next. */
 .question-header {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
@@ -35,8 +35,8 @@
 
 .question-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  flex-shrink: 0;
 }
 
 .ordering-list {
