@@ -273,7 +273,14 @@ export class LlmFunctionPolicyComponent {
   readonly dirty = computed(() => {
     const stored = this.stored();
     if (this.dialogMode()) {
-      return this.mode() !== stored.mode || this.limitDirty();
+      return (
+        (this.current() === null && this.baseline() !== null) ||
+        this.mode() !== stored.mode ||
+        this.limitDirty() ||
+        (this.holdApplies() &&
+          this.mode() !== 'ORGANIZATION' &&
+          this.holdHours().trim() !== stored.hold)
+      );
     }
     return (
       this.mode() !== stored.mode ||

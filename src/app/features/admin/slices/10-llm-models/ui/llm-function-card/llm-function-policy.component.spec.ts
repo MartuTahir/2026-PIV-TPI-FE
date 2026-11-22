@@ -945,7 +945,7 @@ describe('LlmFunctionPolicyComponent', () => {
   });
 
   describe('dialogMode dirty tracking', () => {
-    it('is false on open for a course exception, a null policy with baseline, and the general policy', () => {
+    it('is false on open for a course exception and for the general policy', () => {
       const exception = policy({
         mode: 'TEACHER_KEY_ONLY',
         fallbackToOrganization: false,
@@ -965,19 +965,44 @@ describe('LlmFunctionPolicyComponent', () => {
         fallbackCapUsd: 15,
         fallbackCapPeriod: 'COURSE',
       });
+      render('TUTOR', general);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('is true on open for a course without an exception when values match the baseline', () => {
+      const general = policy({
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 15,
+        fallbackCapPeriod: 'COURSE',
+      });
       render('TUTOR', null);
       fixture.componentRef.setInput('courseId', 'course-2');
       fixture.componentRef.setInput('baseline', general);
       fixture.componentRef.setInput('dialogMode', true);
       fixture.detectChanges();
-      expect(cmp.mode()).toBe('OFF');
-      expect(cmp.dirty()).toBe(false);
 
-      TestBed.resetTestingModule();
-      render('TUTOR', general);
+      expect(cmp.mode()).toBe('OFF');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is true on open for a bulk selection with a baseline even without edits', () => {
+      const general = policy({
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 15,
+        fallbackCapPeriod: 'COURSE',
+      });
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseIds', ['course-2', 'course-3']);
+      fixture.componentRef.setInput('baseline', general);
       fixture.componentRef.setInput('dialogMode', true);
       fixture.detectChanges();
-      expect(cmp.dirty()).toBe(false);
+
+      expect(cmp.mode()).toBe('OFF');
+      expect(cmp.dirty()).toBe(true);
     });
 
     it('stays false after typing only a reason or changing only the effective choice', () => {
@@ -1038,6 +1063,55 @@ describe('LlmFunctionPolicyComponent', () => {
       cmp.capPeriod.set('WEEK');
       expect(cmp.dirty()).toBe(true);
       cmp.capPeriod.set('MONTH');
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('becomes true in dialogMode when only retention hours change where they apply', () => {
+      render(
+        'EVALUATOR',
+        policy({
+          function: 'EVALUATOR',
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: false,
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.holdHours.set('48');
+      expect(cmp.dirty()).toBe(true);
+      cmp.holdHours.set('72');
+      expect(cmp.dirty()).toBe(false);
+
+      TestBed.resetTestingModule();
+      render(
+        'PRACTICAL_GRADER',
+        policy({
+          function: 'PRACTICAL_GRADER',
+          mode: 'OFF',
+          fallbackToOrganization: false,
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      cmp.holdHours.set('24');
+      expect(cmp.dirty()).toBe(true);
+
+      TestBed.resetTestingModule();
+      render(
+        'EVALUATOR',
+        policy({
+          function: 'EVALUATOR',
+          mode: 'ORGANIZATION',
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      cmp.holdHours.set('48');
       expect(cmp.dirty()).toBe(false);
     });
   });
