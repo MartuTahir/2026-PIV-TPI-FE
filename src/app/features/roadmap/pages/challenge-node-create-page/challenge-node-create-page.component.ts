@@ -72,6 +72,7 @@ import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-sk
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -1155,7 +1156,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** A copy is in flight: the footer waits and the review says it. */
   readonly copyPending = computed(() => this.copyStatus() === 'pending');
   /** The linked challenge already exists in this course as the copy of this same page. */
-  private readonly copyApplied = computed(
+  readonly copyApplied = computed(
     () => this.copyStatus() === 'completed' && this.copiedFromId() === this.existingId(),
   );
   /**
@@ -5241,11 +5242,4 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
 function isExecutionFunction(value: unknown): value is ExecutionFunction {
   return value === 'BACKEND' || value === 'FRONTEND';
-}
-
-/** HTTP status of a failed request (`ApiError`, `HttpErrorResponse`), or null when it has none. */
-function httpStatusOf(error: unknown): number | null {
-  if (typeof error !== 'object' || error === null) return null;
-  const status = (error as { status?: unknown }).status;
-  return typeof status === 'number' ? status : null;
 }

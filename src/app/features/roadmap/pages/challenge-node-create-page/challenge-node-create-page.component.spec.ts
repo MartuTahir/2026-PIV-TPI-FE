@@ -1,6 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { GenericCheckbox, GenericConfirmModal, GenericTooltip } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -6199,7 +6200,22 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
 
   it('explains a 403 copy as a missing assignment and retries with the same key', async () => {
     await createPage();
-    copyToCohort.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+    copyToCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'forbidden',
+              title: 'Forbidden',
+              status: 403,
+              detail: '',
+              instance: '',
+              requestId: '',
+            },
+            null,
+          ),
+      ),
+    );
     page.setSource('existing');
     page.chooseExisting('existing-1');
 
@@ -6220,7 +6236,7 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
 
   it('explains a 503 copy as a service to retry, without creating the node', async () => {
     await createPage();
-    copyToCohort.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    copyToCohort.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
     page.setSource('existing');
     page.chooseExisting('existing-1');
 
