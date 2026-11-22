@@ -710,6 +710,16 @@ describe('ExecutionLimitsFormComponent', () => {
       ).toBe(0);
     });
 
+    it('asks for the numeric keyboard on both custom fields without changing their type', () => {
+      const host = setup();
+
+      for (const testId of ['timeout-custom', 'memory-custom']) {
+        const input = host.querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
+        expect(input?.getAttribute('inputmode')).toBe('numeric');
+        expect(input?.type).toBe('text');
+      }
+    });
+
     it('keeps the custom field empty when the value is one of the presets', () => {
       const host = setup();
 
