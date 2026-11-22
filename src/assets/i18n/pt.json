@@ -45098,6 +45098,14 @@
         "draftNotice": "Ao terminar, o desafio é montado no editor. Fica como rascunho, com o nó oculto, até você publicá-lo.",
         "buildInEditor": "Montar no editor"
       },
+      "bugFixingTutor": {
+        "title": "O tutor agêntico resolve o bug se pedirem",
+        "body": "Em um desafio de correção de erros, o tutor agêntico corrige o bug assim que o aluno pede. Recomendamos o tutor socrático ou o assistido, que orientam sem resolver. Você pode mudar aqui, sem voltar a «Regras».",
+        "useSocratic": "Usar tutor socrático",
+        "useAssisted": "Usar assistido",
+        "keepAgent": "Manter agêntico",
+        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras»."
+      },
       "publishRequiredTitle": "Conteúdo obrigatório",
       "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado).",
       "practical": {

@@ -961,6 +961,54 @@
             }
 
             @case ('content') {
+              <!-- The agent tutor fixes the bug when a student asks it to: recommend another tutor,
+                   change it here without leaving the step, or keep it. Shared by both layouts. -->
+              <ng-template #bugFixingTutorNotice>
+                @if (bugFixingAgentWarning()) {
+                  <generic-callout
+                    tone="warning"
+                    density="compact"
+                    [title]="'challengeNodeCreate.content.bugFixingTutor.title' | t"
+                    data-testid="bug-fixing-tutor-warning"
+                  >
+                    <p>{{ 'challengeNodeCreate.content.bugFixingTutor.body' | t }}</p>
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      data-testid="bug-fixing-tutor-socratic"
+                      [disabled]="saving()"
+                      (click)="useTutorForBugFixing('SOCRATIC_TUTOR')"
+                    >
+                      {{ 'challengeNodeCreate.content.bugFixingTutor.useSocratic' | t }}
+                    </generic-button>
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      data-testid="bug-fixing-tutor-assisted"
+                      [disabled]="saving()"
+                      (click)="useTutorForBugFixing('ASSISTED')"
+                    >
+                      {{ 'challengeNodeCreate.content.bugFixingTutor.useAssisted' | t }}
+                    </generic-button>
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      data-testid="bug-fixing-tutor-keep"
+                      [disabled]="saving()"
+                      (click)="keepAgentForBugFixing()"
+                    >
+                      {{ 'challengeNodeCreate.content.bugFixingTutor.keepAgent' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+              </ng-template>
+
               <!-- What the technology pick says about itself, shared by both layouts of the step. -->
               <ng-template #technologyNotices>
                 <!-- The SQL row also stands for the project's H2 database: unticking Java
@@ -1147,7 +1195,7 @@
                           [label]="'challengeCreate.ui.definition.modality' | t"
                           [hint]="modalityHint()"
                           [value]="form.practicalType()"
-                          (valueChange)="form.chooseModality($event)"
+                          (valueChange)="chooseModality($event)"
                           [options]="practicalTypeOptions()"
                           [disabled]="saving()"
                           [required]="true"
@@ -1164,6 +1212,8 @@
                         />
                       }
                     </div>
+
+                    <ng-container [ngTemplateOutlet]="bugFixingTutorNotice" />
 
                     <!-- Under the row that builds the practical: what the stack decides, in view. -->
                     @if (technologySummaryState() === 'ready') {
@@ -1275,7 +1325,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.chooseModality($event)"
+                            (valueChange)="chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
@@ -1284,6 +1334,7 @@
                             <p class="cn-field-hint">{{ modalityHint() }}</p>
                           }
                         </div>
+                        <ng-container [ngTemplateOutlet]="bugFixingTutorNotice" />
                       </div>
 
                       <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">

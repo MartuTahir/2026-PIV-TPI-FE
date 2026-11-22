@@ -45029,6 +45029,14 @@
         "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
         "buildInEditor": "Build in the editor"
       },
+      "bugFixingTutor": {
+        "title": "The agentic tutor fixes the bug when asked",
+        "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules».",
+        "useSocratic": "Use Socratic tutor",
+        "useAssisted": "Use assisted",
+        "keepAgent": "Keep agentic",
+        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules»."
+      },
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {

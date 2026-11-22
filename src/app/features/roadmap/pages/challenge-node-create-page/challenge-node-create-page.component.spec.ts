@@ -1920,6 +1920,87 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('content');
   }
 
+  describe('the tutor of a bug-fixing challenge', () => {
+    const BUG_FIXING = 'BUG_FIXING';
+
+    /** Reaches «Contenido» with the AI on and the given tutor chosen in «Reglas». */
+    function reachContentWithTutor(tutorMode: 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT'): void {
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true, tutorMode }));
+      reachPracticalContent();
+    }
+
+    beforeEach(() => success.mockClear());
+
+    it('warns when bug fixing is picked with the agentic tutor, and only then', () => {
+      reachContentWithTutor('AGENT');
+      expect(page.bugFixingAgentWarning()).toBe(false);
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.bugFixingAgentWarning()).toBe(true);
+
+      page.form.settings.update(settings => ({ ...settings, tutorMode: 'SOCRATIC_TUTOR' }));
+      expect(page.bugFixingAgentWarning()).toBe(false);
+
+      page.form.settings.update(settings => ({
+        ...settings,
+        tutorMode: 'AGENT',
+        llmAllowed: false,
+      }));
+      expect(page.bugFixingAgentWarning()).toBe(false);
+    });
+
+    it.each([
+      ['SOCRATIC_TUTOR', 'Tutor socrático'],
+      ['ASSISTED', 'Asistido'],
+    ] as const)(
+      'switches the tutor to %s on the spot, says so and leaves the step as it was',
+      (tutorMode, name) => {
+        reachContentWithTutor('AGENT');
+        page.chooseModality(BUG_FIXING);
+
+        page.useTutorForBugFixing(tutorMode);
+
+        expect(page.form.settings().tutorMode).toBe(tutorMode);
+        expect(page.form.settings().llmAllowed).toBe(true);
+        expect(page.step()).toBe('content');
+        expect(page.form.practicalType()).toBe(BUG_FIXING);
+        expect(page.bugFixingAgentWarning()).toBe(false);
+        expect(success).toHaveBeenCalledTimes(1);
+        expect(success.mock.calls[0][0]).toContain(name);
+      },
+    );
+
+    it('shows the tutor picked in the warning when the teacher goes back to «Reglas»', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.useTutorForBugFixing('ASSISTED');
+
+      page.back();
+      page.back();
+
+      expect(page.step()).toBe('rules');
+      expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    });
+
+    it('keeps the agentic tutor when the teacher says so, until another modality is picked', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+
+      page.keepAgentForBugFixing();
+
+      expect(page.form.settings().tutorMode).toBe('AGENT');
+      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(success).not.toHaveBeenCalled();
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.bugFixingAgentWarning()).toBe(false);
+
+      page.chooseModality('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      page.chooseModality(BUG_FIXING);
+      expect(page.bugFixingAgentWarning()).toBe(true);
+    });
+  });
+
   it('asks the practical modality and technologies in «Contenido», not on the first step', () => {
     page.form.title.set('Parcial');
     page.form.type.set('PRACTICAL');
@@ -5222,6 +5303,57 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', CREATED.id],
       expect.anything(),
+    );
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing challenge', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const byTestId = (id: string): HTMLElement | null =>
+    host().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    page.form.settings.update(settings => ({
+      ...settings,
+      llmAllowed: true,
+      tutorMode: 'AGENT',
+    }));
+    reachPracticalContent();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    success.mockClear();
+  });
+
+  it('shows the warning under the modality with its three choices once bug fixing is picked', () => {
+    expect(byTestId('bug-fixing-tutor-warning')).toBeNull();
+
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('bug-fixing-tutor-warning');
+    // The kit components are unknown elements here: the title is the bound property.
+    expect(callout?.title).toBe('El tutor agéntico resuelve el bug si se lo piden');
+    expect(callout?.textContent).toContain('Recomendamos el tutor socrático o el asistido');
+    expect(byTestId('bug-fixing-tutor-socratic')?.textContent?.trim()).toBe('Usar tutor socrático');
+    expect(byTestId('bug-fixing-tutor-assisted')?.textContent?.trim()).toBe('Usar asistido');
+    expect(byTestId('bug-fixing-tutor-keep')?.textContent?.trim()).toBe('Mantener agéntico');
+  });
+
+  it('changes the tutor from its button and hides the warning without leaving «Contenido»', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    byTestId('bug-fixing-tutor-assisted')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    expect(page.step()).toBe('content');
+    expect(byTestId('bug-fixing-tutor-warning')).toBeNull();
+    expect(success).toHaveBeenCalledWith(
+      'Listo: el tutor de IA ahora es «Asistido». Lo podés cambiar en «Reglas».',
     );
   });
 });
