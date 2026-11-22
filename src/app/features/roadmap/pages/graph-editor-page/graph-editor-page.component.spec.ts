@@ -157,8 +157,8 @@ function mount(
       {
         provide: CourseContentService,
         useValue: {
-          listContents: () => ({
-            hasValue: () => true,
+          listContents: (): unknown => ({
+            hasValue: (): boolean => true,
             value: contentsSignal,
             error: signal(null),
             isLoading: signal(false),
@@ -171,7 +171,7 @@ function mount(
         provide: CourseRoadmapsService,
         useValue: {
           create: createRoadmap,
-          listResource: () => ({
+          listResource: (): unknown => ({
             reload: listReload,
             value: signal([
               { roadmapId: 'primary', name: 'Primary', isPrimary: true, sectionSource: 'COURSE' },
@@ -192,7 +192,7 @@ function mount(
       {
         provide: CohortGroupsService,
         useValue: {
-          listGroups: () => ({
+          listGroups: (): unknown => ({
             value: signal([{ id: 'group-1', name: 'Group 1' }]),
             error: signal(null),
           }),
@@ -210,8 +210,8 @@ function mount(
         provide: SectionsService,
         useValue: {
           createSection,
-          getSectionById: () => ({
-            hasValue: () => false,
+          getSectionById: (): unknown => ({
+            hasValue: (): boolean => false,
             value: signal(undefined),
             isLoading: signal(false),
             error: signal(null),

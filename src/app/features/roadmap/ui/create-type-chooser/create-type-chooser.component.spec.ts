@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import { CreateTypeChooserComponent } from './create-type-chooser.component';
 describe('CreateTypeChooserComponent', () => {
   async function create(
     sections: Section[] = [{ id: 'unit', name: 'Unit', xpThreshold: 0, order: 1, activities: [] }],
-  ) {
+  ): Promise<ComponentFixture<CreateTypeChooserComponent>> {
     await TestBed.configureTestingModule({
       imports: [CreateTypeChooserComponent],
       providers: [provideFakeI18n()],

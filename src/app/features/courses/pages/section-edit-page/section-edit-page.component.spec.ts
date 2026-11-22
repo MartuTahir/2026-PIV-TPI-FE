@@ -60,8 +60,8 @@ describe('SectionEditPageComponent', () => {
           provide: SectionsService,
           useValue: {
             // No section loaded: the page shows its not-found callout and mounts no editor.
-            getSectionById: () => resourceOf(undefined),
-            listCohortSections: () =>
+            getSectionById: (): unknown => resourceOf(undefined),
+            listCohortSections: (): unknown =>
               resourceOf({
                 content: [
                   section('root', null, 0),
@@ -75,11 +75,11 @@ describe('SectionEditPageComponent', () => {
         },
         {
           provide: CohortGroupsService,
-          useValue: { listGroups: () => resourceOf([{ id: 'g1' }, { id: 'g2' }]) },
+          useValue: { listGroups: (): unknown => resourceOf([{ id: 'g1' }, { id: 'g2' }]) },
         },
         {
           provide: CourseRoadmapsService,
-          useValue: { listResource: () => resourceOf(roadmaps()) },
+          useValue: { listResource: (): unknown => resourceOf(roadmaps()) },
         },
       ],
     }).compileComponents();
