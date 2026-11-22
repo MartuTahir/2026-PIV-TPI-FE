@@ -64,7 +64,6 @@ describe('shell navigation', () => {
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses/market',
-      '/game-rooms',
       '/accounting',
       '/accounting/inventory',
     ]);
@@ -75,12 +74,7 @@ describe('shell navigation', () => {
   });
 
   it('gives professors the home, the courses and the game rooms: the rest are tabs of each course', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/marketplace',
-      '/game-rooms',
-    ]);
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses', '/marketplace']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
