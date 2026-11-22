@@ -47,7 +47,7 @@ export class WorldMinimapComponent implements AfterViewInit {
   private renderer: WorldMinimapRenderer | null = null;
   private builtLayout: WorldLayout | null = null;
   private frame: WorldMinimapSnapshot | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private animationFrame: number | null = null;
   private pointsSignature = '';
   private dragging: { id: number; x: number; y: number } | null = null;
   protected readonly expanded = signal(false);
@@ -115,22 +115,24 @@ export class WorldMinimapComponent implements AfterViewInit {
   }
 
   protected toggle(): void {
-    this.expanded.update(value => !value);
-    if (this.expanded())
-      afterNextRender(
-        () => {
-          this.start();
-          if (this.expanded()) this.collapseButton().nativeElement.focus();
-        },
-        { injector: this.injector },
-      );
-    else this.stop();
+    if (this.expanded()) {
+      this.close();
+      return;
+    }
+    this.expanded.set(true);
+    afterNextRender(
+      () => {
+        this.start();
+        if (this.expanded()) this.collapseButton().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
-  protected close(event: Event): void {
+  protected close(event?: Event): void {
     if (!this.expanded()) return;
-    event.preventDefault();
-    event.stopPropagation();
+    event?.preventDefault();
+    event?.stopPropagation();
     this.expanded.set(false);
     this.stop();
     afterNextRender(
@@ -142,16 +144,33 @@ export class WorldMinimapComponent implements AfterViewInit {
   }
 
   private start(): void {
-    if (!this.expanded() || this.timer || this.canvas().nativeElement.ownerDocument.hidden) return;
+    if (
+      !this.expanded() ||
+      this.animationFrame !== null ||
+      this.canvas().nativeElement.ownerDocument.hidden
+    )
+      return;
     this.zone.runOutsideAngular(() => {
       this.paint();
-      this.timer = setInterval(() => this.paint(), 200);
+      // The cartography and glyphs stay cached. Only the live overlay follows the screen,
+      // capped at 30 Hz so the minimap leaves rendering time for the 3D world.
+      const interval = 1000 / 30;
+      let lastPaint = performance.now();
+      const tick = (now: number): void => {
+        const elapsed = now - lastPaint;
+        if (elapsed >= interval) {
+          lastPaint = now - (elapsed % interval);
+          this.paint();
+        }
+        this.animationFrame = requestAnimationFrame(tick);
+      };
+      this.animationFrame = requestAnimationFrame(tick);
     });
   }
 
   private stop(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
+    this.animationFrame = null;
     this.dragging = null;
   }
 

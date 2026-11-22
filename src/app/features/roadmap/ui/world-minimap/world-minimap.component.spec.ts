@@ -97,6 +97,32 @@ describe('collapsible world minimap', () => {
     expect(document.activeElement).toBe(button());
   });
 
+  it('tracks movement at a bounded screen cadence instead of five jumps per second', () => {
+    const { read, toggle } = mount();
+    toggle();
+    read.mockClear();
+    vi.advanceTimersByTime(1000);
+    expect(read.mock.calls.length).toBeGreaterThanOrEqual(25);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(31);
+  });
+
+  it('keeps the canvas for the exit transition but immediately disables folded controls', () => {
+    const { fixture, toggle } = mount();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.radar')!;
+    const canvas = panel.querySelector('canvas');
+    expect(panel.hasAttribute('inert')).toBe(true);
+    toggle();
+    expect(panel.hasAttribute('inert')).toBe(false);
+    expect(panel.getAttribute('aria-hidden')).toBe('false');
+    toggle();
+    expect(panel.hidden).toBe(false);
+    expect(panel.hasAttribute('inert')).toBe(true);
+    expect(panel.getAttribute('aria-hidden')).toBe('true');
+    toggle();
+    expect(panel.querySelector('canvas')).toBe(canvas);
+    expect(panel.hasAttribute('inert')).toBe(false);
+  });
+
   it('pauses updates in a hidden tab and resumes only while expanded', () => {
     const { read, toggle } = mount();
     toggle();
@@ -143,6 +169,7 @@ describe('collapsible world minimap', () => {
     expect(button().getAttribute('aria-expanded')).toBe('true');
     key('keydown');
     expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button());
   });
 
   it('leaves text entry and modified M shortcuts alone', () => {

@@ -19,7 +19,9 @@
   id="world-minimap-panel"
   class="radar"
   tabindex="-1"
-  [hidden]="!expanded()"
+  [class.radar-open]="expanded()"
+  [attr.inert]="expanded() ? null : ''"
+  [attr.aria-hidden]="!expanded()"
   [attr.aria-label]="'worldMinimap.title' | t"
   (keydown.escape)="close($event)"
 >
