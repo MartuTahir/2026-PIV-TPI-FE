@@ -18283,7 +18283,8 @@
           "coursesMissing": "Não encontramos estes cursos: {{ courses }}. A lista foi recarregada.",
           "selectionLimit": "Selecione no máximo {{ count }} cursos por operação.",
           "modelFailed": "Não foi possível salvar o modelo. As credenciais e os limites não foram salvos.",
-          "policyAfterModel": "O modelo foi salvo, mas as credenciais e os limites não. Revise-os e tente novamente."
+          "policyAfterModel": "O modelo foi salvo, mas as credenciais e os limites não. Revise-os e tente novamente.",
+          "noTargets": "Esse curso não tem mais uma personalização. Atualizamos a lista."
         },
         "removalEffectiveAt": "Data e hora para voltar à configuração geral",
         "historyAllCourses": "Histórico da organização",
@@ -18310,8 +18311,6 @@
         "applyTitleOne": "Personalizar {{ course }}",
         "applyTitleMany": "Personalizar {{ count }} cursos",
         "applyConfirm": "Aplicar",
-        "removeDialogTitle": "Voltar à configuração geral",
-        "removeDialogOne": "A personalização de {{ course }} é removida: o curso volta a usar a configuração geral.",
         "removeConfirm": "Voltar à geral",
         "sections": {
           "model": "Modelo",
@@ -18352,8 +18351,6 @@
         "customize": {
           "open": "Personalizar"
         },
-        "affects": "Afeta {{ count }} cursos",
-        "affectsOne": "Afeta 1 curso",
         "courses": {
           "title": "Cursos"
         },
@@ -18397,6 +18394,7 @@
           "customized": "Personalizada"
         },
         "filterMenu": {
+          "label": "Filtrar por configuração de credencial",
           "trigger": "Configuração: {{ label }} ({{ count }})",
           "all": "Todas",
           "own": "Personalizadas",
@@ -18447,7 +18445,8 @@
             "noticesMany": "Avisos: {{ count }} docentes"
           },
           "noticeRule": "Apenas os docentes que ativaram sua chave no curso e na função são avisados.",
-          "acknowledge": "Entendo que {{ function }} deixa de responder em {{ count }} cursos."
+          "acknowledge": "Entendo que {{ function }} deixa de responder em {{ count }} cursos.",
+          "acknowledgeUnknown": "Entendo que {{ function }} deixa de responder em todos os cursos que usam a configuração geral."
         },
         "removeDialog": {
           "title": "Remover a personalização?",

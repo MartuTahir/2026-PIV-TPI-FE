@@ -115,4 +115,31 @@ describe('GeneralPolicySummaryComponent', () => {
     expect(text()).not.toContain('Docente');
     expect(host.querySelector('generic-callout')).toBeNull();
   });
+
+  it('showsEmDashAndHidesDetailsWhenUnreadable', () => {
+    render({ policy: null, unreadable: true });
+    expect(host.querySelector('.mode-title')?.textContent?.trim()).toBe('—');
+    expect(host.querySelector('.mode-description')).toBeNull();
+    expect(host.querySelector('generic-icon')).toBeNull();
+    expect(text()).not.toContain('Organización');
+    expect(host.querySelector('.fallback')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
+
+    render({
+      policy: policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: true,
+        pendingMode: 'OFF',
+        pendingEffectiveAt: '2026-12-01T12:00:00',
+      }),
+      unreadable: true,
+    });
+    expect(host.querySelector('.mode-title')?.textContent?.trim()).toBe('—');
+    expect(host.querySelector('.mode-description')).toBeNull();
+    expect(host.querySelector('generic-icon')).toBeNull();
+    expect(text()).not.toContain('Docente');
+    expect(text()).not.toContain('Respaldo de la organización');
+    expect(host.querySelector('.fallback')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
 });

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import type { FunctionHistoryRow } from '../../data-access/function-history-rows';
 import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
 import { FunctionHistoryTableComponent } from './function-history-table.component';
@@ -104,6 +105,22 @@ describe('FunctionHistoryTableComponent', () => {
     expect(text()).toContain('admin.llm.functionPage.historyTable.emptyTitle');
     expect(text()).toContain('admin.llm.functionPage.historyTable.emptyDescription');
     expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('uses emptyDescription instead of the default empty description when provided', () => {
+    setup({
+      rows: [],
+      emptyDescription: 'Este curso no tiene una excepción propia.',
+    });
+
+    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+    expect(text()).toContain('admin.llm.functionPage.historyTable.emptyTitle');
+    expect(text()).toContain('Este curso no tiene una excepción propia.');
+    expect(text()).not.toContain('admin.llm.functionPage.historyTable.emptyDescription');
+
+    fixture.componentRef.setInput('emptyDescription', '');
+    fixture.detectChanges();
+    expect(text()).toContain('admin.llm.functionPage.historyTable.emptyDescription');
   });
 
   it('renders a skeleton while loading', () => {
@@ -249,12 +266,12 @@ describe('FunctionHistoryTableComponent', () => {
     expect(text()).toContain('Change 20');
   });
 
-  it('offers 10/20/50 page sizes and resets the page to 0 when the size changes', () => {
+  it('offers shared list page size options and resets the page to 0 when the size changes', () => {
     setup({ rows: Array.from({ length: 60 }, (_, idx) => row(idx + 1)) });
     const pagination = fixture.debugElement.query(By.css('generic-pagination'));
-    expect((pagination.componentInstance as GenericPagination).pageSizeOptions()).toEqual([
-      10, 20, 50,
-    ]);
+    expect((pagination.componentInstance as GenericPagination).pageSizeOptions()).toEqual(
+      PAGE_SIZE_OPTIONS.list,
+    );
 
     pagination.triggerEventHandler('pageChange', 2);
     fixture.detectChanges();

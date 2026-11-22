@@ -18283,7 +18283,8 @@
           "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
           "selectionLimit": "Select no more than {{ count }} courses per operation.",
           "modelFailed": "The model could not be saved. The credentials and limits were not saved.",
-          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again."
+          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again.",
+          "noTargets": "That course no longer has a customization. We updated the list."
         },
         "removalEffectiveAt": "Date and time to go back to the general settings",
         "historyAllCourses": "Organization history",
@@ -18310,8 +18311,6 @@
         "applyTitleOne": "Customize {{ course }}",
         "applyTitleMany": "Customize {{ count }} courses",
         "applyConfirm": "Apply",
-        "removeDialogTitle": "Back to the general settings",
-        "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
         "removeConfirm": "Back to general",
         "sections": {
           "model": "Model",
@@ -18352,8 +18351,6 @@
         "customize": {
           "open": "Customize"
         },
-        "affects": "Affects {{ count }} courses",
-        "affectsOne": "Affects 1 course",
         "courses": {
           "title": "Courses"
         },
@@ -18397,6 +18394,7 @@
           "customized": "Customized"
         },
         "filterMenu": {
+          "label": "Filter by credential settings",
           "trigger": "Settings: {{ label }} ({{ count }})",
           "all": "All",
           "own": "Customized",
@@ -18447,7 +18445,8 @@
             "noticesMany": "Notices: {{ count }} teachers"
           },
           "noticeRule": "Only teachers who activated their key for the course and function are notified.",
-          "acknowledge": "I understand that {{ function }} will stop responding in {{ count }} courses."
+          "acknowledge": "I understand that {{ function }} will stop responding in {{ count }} courses.",
+          "acknowledgeUnknown": "I understand that {{ function }} will stop responding in all courses that use the general settings."
         },
         "removeDialog": {
           "title": "Remove the customization?",

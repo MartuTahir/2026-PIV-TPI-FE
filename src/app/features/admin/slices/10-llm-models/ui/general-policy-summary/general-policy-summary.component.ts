@@ -31,19 +31,30 @@ const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
 export class GeneralPolicySummaryComponent {
   private readonly i18n = inject(I18nPort);
 
+  /** General credential policy to summarize, or `null` when default or unavailable. */
   readonly policy = input<FunctionPolicy | null>(null);
+  /** Whether the general policy is currently loading; renders a skeleton while true. */
   readonly loading = input(false);
+  /** Whether the policy failed to load; renders "—" and hides mode details, fallback, and pending changes. */
+  readonly unreadable = input(false);
+  /** Disables the "Editar" action button when editing is blocked. */
   readonly editDisabled = input(false);
   /** Id of the element that says why "Editar" is disabled; `null` leaves `aria-describedby` out. */
   readonly editDescribedBy = input<string | null>(null);
+  /** Emits when the user activates the "Editar" button to modify the general policy. */
   readonly edit = output<void>();
 
   readonly mode = computed<FunctionMode>(() => this.policy()?.mode ?? 'ORGANIZATION');
   readonly icon = computed(() => MODE_ICONS[this.mode()]);
-  readonly modeTitle = computed(() => this.i18n.t(`admin.llm.policy.segment.${this.mode()}`));
+  readonly modeTitle = computed(() =>
+    this.unreadable() ? '—' : this.i18n.t(`admin.llm.policy.segment.${this.mode()}`),
+  );
 
   /** The same texts the option cards show; without a teacher key the organization one omits it. */
   readonly modeDescription = computed(() => {
+    if (this.unreadable()) {
+      return '';
+    }
     const mode = this.mode();
     const fn = this.policy()?.function;
     const orgOnly = mode === 'ORGANIZATION' && !!fn && !modesOf(fn).includes('TEACHER_KEY_ONLY');
@@ -56,6 +67,9 @@ export class GeneralPolicySummaryComponent {
 
   /** The organization fallback line; only the teacher-key mode has one. */
   readonly fallbackLine = computed<string | null>(() => {
+    if (this.unreadable()) {
+      return null;
+    }
     const policy = this.policy();
     if (this.mode() !== 'TEACHER_KEY_ONLY') {
       return null;
@@ -76,6 +90,9 @@ export class GeneralPolicySummaryComponent {
   });
 
   readonly pending = computed(() => {
+    if (this.unreadable()) {
+      return null;
+    }
     const policy = this.policy();
     return policy?.pendingMode && policy.pendingEffectiveAt
       ? { mode: policy.pendingMode, at: policy.pendingEffectiveAt }

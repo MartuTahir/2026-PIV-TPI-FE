@@ -223,8 +223,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.historyCourseId(),
   );
   /** A course that never had an exception answers 404: it is not a failure. */
-  readonly courseHistoryMissing = computed(() =>
-    isCourseWithoutException(this.courseHistory.error()),
+  readonly courseHistoryMissing = computed(
+    () => Boolean(this.historyCourseId()) && isCourseWithoutException(this.courseHistory.error()),
   );
   /** Organization history entries, empty while loading or in error (`value()` throws on error). */
   private readonly generalHistoryEntries = computed<readonly FunctionPolicyHistoryEntry[]>(() =>
@@ -543,11 +543,14 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       !needsDependentsAcknowledge(this.functionKey(), mode)
     );
   });
-  /** Turning OFF more than one course asks for an acknowledgement: the selection, or what the impact reports. */
+  /**
+   * Turning OFF more than one course — or the general policy when its impact could not be read —
+   * asks for an acknowledgement.
+   */
   readonly needsOffAcknowledge = computed(() => {
     if (!this.showInlineImpact() || this.applyEditor()?.mode() !== 'OFF') return false;
     return this.generalEditOpen()
-      ? (this.applyImpact()?.coursesAffected ?? 0) > 1
+      ? this.applyImpactError() || (this.applyImpact()?.coursesAffected ?? 0) > 1
       : (this.applyIds()?.length ?? 0) > 1;
   });
   readonly offAcknowledged = linkedSignal(() => {
@@ -921,10 +924,13 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   }
   confirmRemoval(): void {
     const selected = this.removalTargets();
-    if (!selected.length || !this.withinLimit(selected)) {
-      if (!selected.length) {
-        this.error.set(this.i18n.t('admin.llm.functionPage.reasonRequired'));
-      }
+    if (!selected.length) {
+      this.removeIds.set(null);
+      this.error.set(this.i18n.t('admin.llm.functionPage.errors.noTargets'));
+      this.exceptions.reload();
+      return;
+    }
+    if (!this.withinLimit(selected)) {
       return;
     }
     const reason = this.reason().trim();

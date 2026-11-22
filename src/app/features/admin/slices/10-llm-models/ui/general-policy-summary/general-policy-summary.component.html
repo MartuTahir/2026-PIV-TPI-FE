@@ -15,6 +15,8 @@
 
   @if (loading()) {
     <generic-skeleton variant="text" [lines]="2" />
+  } @else if (unreadable()) {
+    <p class="mode-title">{{ modeTitle() }}</p>
   } @else {
     <div class="mode">
       <generic-icon class="mode-icon" [name]="icon()" aria-hidden="true" />

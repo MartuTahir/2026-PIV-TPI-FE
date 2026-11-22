@@ -59,6 +59,7 @@
           <app-general-policy-summary
             [policy]="policyOfFunction()"
             [loading]="policy.isLoading()"
+            [unreadable]="policyUnreadable()"
             [editDisabled]="generalEditDisabled()"
             [editDescribedBy]="modelDirty() ? 'general-edit-blocked' : null"
             (edit)="openGeneralEdit()"
@@ -166,6 +167,9 @@
         [courseId]="historyCourseId()"
         [loading]="historyLoading()"
         [error]="historyError()"
+        [emptyDescription]="
+          courseHistoryMissing() ? ('admin.llm.functionPage.historyNoException' | t) : ''
+        "
         (courseIdChange)="historyCourseId.set($event)"
         (retry)="retryHistory()"
       />
@@ -208,7 +212,6 @@
               } @else if (applyImpact(); as impact) {
                 <generic-callout
                   [tone]="applyImpactTone()"
-                  [attr.tone]="applyImpactTone()"
                   [title]="applyImpactTitle(impact, applyEditor.mode())"
                 >
                   @if (applyEditor.mode() !== 'OFF') {
@@ -232,8 +235,11 @@
           <generic-checkbox
             class="off-acknowledge"
             [label]="
-              'admin.llm.functionPage.impact.acknowledge'
-                | t: { function: functionName(), count: applyImpactCount() }
+              generalEditOpen() && applyImpactError()
+                ? ('admin.llm.functionPage.impact.acknowledgeUnknown'
+                  | t: { function: functionName() })
+                : ('admin.llm.functionPage.impact.acknowledge'
+                  | t: { function: functionName(), count: applyImpactCount() })
             "
             [checked]="offAcknowledged()"
             (checkedChange)="offAcknowledged.set($event)"

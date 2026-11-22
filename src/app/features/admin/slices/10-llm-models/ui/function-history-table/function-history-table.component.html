@@ -62,7 +62,9 @@
         @if (rows().length === 0) {
           <generic-empty-state
             [title]="'admin.llm.functionPage.historyTable.emptyTitle' | t"
-            [description]="'admin.llm.functionPage.historyTable.emptyDescription' | t"
+            [description]="
+              emptyDescription() || ('admin.llm.functionPage.historyTable.emptyDescription' | t)
+            "
           />
         } @else {
           <div #results class="history-results" tabindex="-1">

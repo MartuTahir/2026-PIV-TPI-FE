@@ -8,7 +8,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { expect, vi } from 'vitest';
 
-import { GenericPagination, GenericSelect, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericPagination, GenericSelect, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -28,6 +28,8 @@ import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-p
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
+import { FunctionHistoryTableComponent } from '../../ui/function-history-table/function-history-table.component';
+import { GeneralPolicySummaryComponent } from '../../ui/general-policy-summary/general-policy-summary.component';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
 import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
@@ -107,6 +109,22 @@ const failedResource = (): {
 /** The editor of the policy drawer (general or course): it exists only while the drawer is open. */
 const editorOf = (page: LlmFunctionPageComponent): LlmFunctionPolicyComponent =>
   (page as unknown as { applyEditor(): LlmFunctionPolicyComponent }).applyEditor();
+
+/** Reads the inline impact callout inside the drawer via `By.directive(GenericCallout)`. */
+const drawerImpactCallout = (
+  harness: RouterTestingHarness,
+): { element: HTMLElement; tone: string } => {
+  const de = harness
+    .routeDebugElement!.queryAll(By.directive(GenericCallout))
+    .find(item => (item.nativeElement as HTMLElement).closest('generic-drawer') !== null);
+  if (!de) {
+    throw new Error('Expected a generic-callout inside generic-drawer');
+  }
+  return {
+    element: de.nativeElement as HTMLElement,
+    tone: (de.componentInstance as GenericCallout).tone(),
+  };
+};
 
 describe('LlmFunctionPageComponent', () => {
   const catalog = {
@@ -226,6 +244,8 @@ describe('LlmFunctionPageComponent', () => {
         provideFakeI18n({
           'admin.llm.functionPage.historyTable.reason': 'Motivo: {{ reason }}',
           'admin.llm.functionPage.errors.coursesMissing': 'Courses missing: {{ courses }}',
+          'admin.llm.functionPage.errors.noTargets':
+            'That course no longer has a customization. List refreshed.',
           'admin.llm.functionPage.selectCourse': 'Select {{ course }}',
           'admin.llm.functionPage.scheduledRemoval': 'baja programada {{ date }}',
           'admin.llm.functionPage.subtitle.oneCustom': '{{ general }} general · 1 custom',
@@ -254,6 +274,8 @@ describe('LlmFunctionPageComponent', () => {
             'Only teachers who activated their key for the course and function are notified.',
           'admin.llm.functionPage.impact.acknowledge':
             'Acknowledge {{ function }} in {{ count }} courses',
+          'admin.llm.functionPage.impact.acknowledgeUnknown':
+            'Acknowledge {{ function }} in all general courses',
           'admin.llm.functionPage.removeDialog.one': 'Remove {{ course }} -> {{ mode }}',
           'admin.llm.functionPage.removeDialog.many': 'Remove {{ count }} courses -> {{ mode }}',
         }),
@@ -507,6 +529,39 @@ describe('LlmFunctionPageComponent', () => {
     expect(rows[0].textContent).toContain('Org rule only');
   });
 
+  it('passes historyNoException as emptyDescription when the selected course has no exception', async () => {
+    const missing = failedResource();
+    missing.error.set(
+      new ApiError(
+        { status: 404, code: 'LLM_COURSE_COHORT_NOT_FOUND' } as unknown as ProblemDetails,
+        null,
+      ),
+    );
+    models.policyHistoryResource
+      .mockReturnValueOnce(resource([]))
+      .mockReturnValueOnce(missing as never);
+
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    const table = harness.routeDebugElement!.query(By.directive(FunctionHistoryTableComponent))
+      .componentInstance as FunctionHistoryTableComponent;
+    expect(table.emptyDescription()).toBe('');
+
+    page.historyCourseId.set('c1');
+    harness.detectChanges();
+
+    expect(page.courseHistoryMissing()).toBe(true);
+    expect(table.emptyDescription()).toBe('admin.llm.functionPage.historyNoException');
+    expect(
+      harness.routeNativeElement?.querySelector('app-function-history-table generic-empty-state')
+        ?.textContent,
+    ).toContain('admin.llm.functionPage.historyNoException');
+
+    page.historyCourseId.set('');
+    harness.detectChanges();
+    expect(table.emptyDescription()).toBe('');
+  });
+
   it('an error shows retry, and retry reloads the failed resource', async () => {
     const failedGeneral = failedResource();
     failedGeneral.error.set(new HttpErrorResponse({ status: 500 }));
@@ -714,12 +769,15 @@ describe('LlmFunctionPageComponent', () => {
 
   it('blocksSavingWithoutBreakingThePageWhenThePoliciesCannotBeRead', async () => {
     models.policiesResource.mockReturnValueOnce(failedResource() as never);
-    const { page, stub } = await settings();
+    const { harness, page, stub } = await settings();
     stub.modelDirty.set(true);
 
+    const summary = harness.routeDebugElement!.query(By.directive(GeneralPolicySummaryComponent))
+      .componentInstance as GeneralPolicySummaryComponent;
     expect(page.policyOfFunction()).toBeNull();
     expect(page.organizationMode()).toBe('ORGANIZATION');
     expect(page.policyUnreadable()).toBe(true);
+    expect(summary.unreadable()).toBe(true);
     expect(page.saveBlocked()).toBe(true);
     expect(page.generalEditDisabled()).toBe(true);
     page.openGeneralEdit();
@@ -1333,6 +1391,40 @@ describe('LlmFunctionPageComponent', () => {
       );
     });
 
+    it('gates Aplicar behind acknowledgeUnknown when general OFF impact fails to load', async () => {
+      generalInOrganization();
+      models.policyImpact.mockReturnValueOnce(throwError(() => new Error('boom')));
+      const { harness, page, root, editor } = await openGeneral();
+      editor.onMode('OFF');
+      editor.reason.set('Switch off without impact');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(page.applyImpactError()).toBe(true);
+      expect(page.needsOffAcknowledge()).toBe(true);
+      expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
+        'admin.llm.policy.impact.loadError',
+      );
+      const checkboxHost = root.querySelector('generic-drawer generic-checkbox')!;
+      expect(checkboxHost.textContent).toContain('Acknowledge Tutor in all general courses');
+      expect(applyButton(root).disabled).toBe(true);
+
+      root
+        .querySelector<HTMLInputElement>('generic-drawer generic-checkbox input[type="checkbox"]')!
+        .click();
+      harness.detectChanges();
+      expect(applyButton(root).disabled).toBe(false);
+
+      applyButton(root).click();
+      harness.detectChanges();
+      expect(models.savePolicy).toHaveBeenCalledWith(
+        'TUTOR',
+        expect.objectContaining({ mode: 'OFF', reason: 'Switch off without impact' }),
+        expect.any(String),
+      );
+    });
+
     it('keeps the MODERATOR dependents dialog through the confirmation', async () => {
       const { harness, root, editor } = await openGeneral('/admin/llm/models/moderator');
       editor.onMode('TEACHER_KEY_ONLY');
@@ -1699,6 +1791,111 @@ describe('LlmFunctionPageComponent', () => {
     expect(root.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
       '1 general · 2 custom',
     );
+  });
+
+  describe('headerSubtitle', () => {
+    it('shows the singular form for 1 custom course and the plural form for 0 or many', async () => {
+      const exceptions = resource([
+        {
+          courseId: 'c1',
+          courseName: 'Algebra',
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          version: 1,
+          fallbackToOrganization: true,
+          aiHoldHours: 72,
+          updatedAt: null,
+          pendingRemoval: false,
+        },
+      ]);
+      models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+      const { harness, page, root } = await settings();
+
+      expect(page.headerSubtitle()).toBe('2 general · 1 custom');
+      expect(root.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
+        '2 general · 1 custom',
+      );
+
+      exceptions.value.set([]);
+      harness.detectChanges();
+      expect(page.headerSubtitle()).toBe('3 general · 0 custom');
+      expect(root.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
+        '3 general · 0 custom',
+      );
+
+      exceptions.value.set([
+        {
+          courseId: 'c1',
+          courseName: 'Algebra',
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          version: 1,
+          fallbackToOrganization: true,
+          aiHoldHours: 72,
+          updatedAt: null,
+          pendingRemoval: false,
+        },
+        {
+          courseId: 'c2',
+          courseName: 'Programming',
+          function: 'TUTOR',
+          mode: 'ORGANIZATION',
+          version: 1,
+          fallbackToOrganization: false,
+          aiHoldHours: 72,
+          updatedAt: null,
+          pendingRemoval: false,
+        },
+      ]);
+      harness.detectChanges();
+      expect(page.headerSubtitle()).toBe('1 general · 2 custom');
+      expect(root.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
+        '1 general · 2 custom',
+      );
+    });
+
+    it('hides the subtitle while the catalog or exceptions are loading', async () => {
+      const exceptions = resource([]);
+      models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+      const { harness, page, root } = await settings();
+
+      try {
+        catalog.state.set('loading');
+        harness.detectChanges();
+        expect(page.headerSubtitle()).toBe('');
+        expect(root.querySelector('generic-subtitle')).toBeNull();
+
+        catalog.state.set('ready');
+        exceptions.isLoading.set(true);
+        harness.detectChanges();
+        expect(page.headerSubtitle()).toBe('');
+        expect(root.querySelector('generic-subtitle')).toBeNull();
+      } finally {
+        catalog.state.set('ready');
+        exceptions.isLoading.set(false);
+      }
+    });
+
+    it('hides the subtitle when the catalog or exceptions fail to load', async () => {
+      const exceptions = resource([]);
+      models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+      const { harness, page, root } = await settings();
+
+      try {
+        catalog.state.set('error');
+        harness.detectChanges();
+        expect(page.headerSubtitle()).toBe('');
+        expect(root.querySelector('generic-subtitle')).toBeNull();
+
+        catalog.state.set('ready');
+        exceptions.error.set(new Error('load failed'));
+        harness.detectChanges();
+        expect(page.headerSubtitle()).toBe('');
+        expect(root.querySelector('generic-subtitle')).toBeNull();
+      } finally {
+        catalog.state.set('ready');
+      }
+    });
   });
 
   it('updates pageSize and resets page to 0 when the page-size picker changes', async () => {
@@ -2160,8 +2357,8 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
 
       expect(models.coursePolicyImpact).toHaveBeenCalledWith('TUTOR', 'c1', 'OFF');
-      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
-      expect(callout).toBeTruthy();
+      const { element: callout, tone } = drawerImpactCallout(harness);
+      expect(tone).toBe('warning');
       expect(callout.textContent).toContain('Algebra off for Tutor');
       expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
         '1 course affected · 0 teacher keys · Notices: no teacher',
@@ -2259,7 +2456,8 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
 
       expect(models.bulkCoursePolicyImpact).toHaveBeenCalledWith('TUTOR', ['c2', 'c3'], 'OFF');
-      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
+      const { element: callout, tone } = drawerImpactCallout(harness);
+      expect(tone).toBe('warning');
       expect(callout.textContent).toContain('2 courses off for Tutor');
       expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
         '2 courses affected · 3 teacher keys · Notices: 3 teachers',
@@ -2599,7 +2797,147 @@ describe('LlmFunctionPageComponent', () => {
       ).toContain('errors.conflict');
     });
 
-    it('disables Aplicar with hint on open for exception, course without exception, and bulk, and enables it after a real change', async () => {
+    it('reuses the removal idempotency key on retry and generates a new key when courseIds, versions, reason, or effectiveAt change', async () => {
+      models.policiesResource.mockReturnValueOnce(
+        resource([{ function: 'TUTOR', mode: 'TEACHER_KEY_ONLY', version: 1 }]),
+      );
+      const makeException = (
+        courseId: string,
+        courseName: string,
+        version: number,
+      ): {
+        courseId: string;
+        courseName: string;
+        function: 'TUTOR';
+        mode: 'ORGANIZATION';
+        version: number;
+        fallbackToOrganization: boolean;
+        aiHoldHours: number;
+        updatedAt: null;
+        pendingRemoval: boolean;
+      } => ({
+        courseId,
+        courseName,
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        version,
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        updatedAt: null,
+        pendingRemoval: false,
+      });
+      const exceptions = resource([
+        makeException('c1', 'Algebra', 2),
+        makeException('c2', 'Programming', 4),
+        makeException('c3', 'Databases', 5),
+      ]);
+      models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+      const { page } = await settings();
+
+      page.openRemoval(['c1', 'c2', 'c3']);
+      page.reason.set('Bulk restore');
+      page.setRemovalChoice('scheduled');
+      page.removalEffectiveAt.set('2027-05-10T14:30');
+
+      const fail = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 500 }));
+      models.removeCoursePolicies
+        .mockReturnValueOnce(fail())
+        .mockReturnValueOnce(fail())
+        .mockReturnValueOnce(fail())
+        .mockReturnValueOnce(fail())
+        .mockReturnValueOnce(fail())
+        .mockReturnValueOnce(of({ items: [] }));
+
+      const keyAt = (index: number): string =>
+        (models.removeCoursePolicies.mock.calls as unknown as [string, unknown, string][])[
+          index
+        ][2];
+
+      page.confirmRemoval();
+      page.confirmRemoval();
+      const firstKey = keyAt(0);
+      const retryKey = keyAt(1);
+      expect(firstKey).toBeTruthy();
+      expect(retryKey).toBe(firstKey);
+
+      page.reason.set('Updated reason');
+      page.confirmRemoval();
+      const reasonChangedKey = keyAt(2);
+      expect(reasonChangedKey).not.toBe(firstKey);
+
+      page.removalEffectiveAt.set('2027-06-15T09:00');
+      page.confirmRemoval();
+      const effectiveAtChangedKey = keyAt(3);
+      expect(effectiveAtChangedKey).not.toBe(reasonChangedKey);
+
+      exceptions.value.set([
+        makeException('c1', 'Algebra', 3),
+        makeException('c2', 'Programming', 4),
+        makeException('c3', 'Databases', 5),
+      ]);
+      page.confirmRemoval();
+      const versionsChangedKey = keyAt(4);
+      expect(versionsChangedKey).not.toBe(effectiveAtChangedKey);
+
+      exceptions.value.set([
+        makeException('c1', 'Algebra', 3),
+        makeException('c3', 'Databases', 5),
+      ]);
+      page.confirmRemoval();
+      const courseIdsChangedKey = keyAt(5);
+      expect(courseIdsChangedKey).not.toBe(versionsChangedKey);
+      expect(
+        new Set([
+          firstKey,
+          reasonChangedKey,
+          effectiveAtChangedKey,
+          versionsChangedKey,
+          courseIdsChangedKey,
+        ]).size,
+      ).toBe(5);
+      expect(page.removeIds()).toBeNull();
+    });
+
+    it('closes the removal modal, reloads exceptions, and shows errors.noTargets when no target course remains', async () => {
+      const exceptions = resource([
+        {
+          courseId: 'c1',
+          courseName: 'Algebra',
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          version: 2,
+          fallbackToOrganization: true,
+          aiHoldHours: 72,
+          updatedAt: null,
+          pendingRemoval: false,
+        },
+      ]);
+      models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+      const { harness, page, root } = await settings();
+
+      page.openRemoval(['c1']);
+      harness.detectChanges();
+      expect(root.querySelector('generic-modal')).toBeTruthy();
+
+      exceptions.value.set([]);
+      harness.detectChanges();
+      page.confirmRemoval();
+      harness.detectChanges();
+
+      expect(page.removeIds()).toBeNull();
+      expect(root.querySelector('generic-modal')).toBeNull();
+      expect(exceptions.reload).toHaveBeenCalledTimes(1);
+      expect(models.removeCoursePolicy).not.toHaveBeenCalled();
+      expect(models.removeCoursePolicies).not.toHaveBeenCalled();
+      expect(page.error()).toBe('That course no longer has a customization. List refreshed.');
+      expect(page.error()).not.toContain('reasonRequired');
+      expect(
+        root.querySelector('#course-exceptions generic-callout[tone="danger"]')?.textContent,
+      ).toContain('That course no longer has a customization. List refreshed.');
+    });
+
+    it('disables Aplicar with hint on open for an existing exception, and enables it on open for a course without exception or bulk', async () => {
       const { harness, page, root } = await settings();
       const applyBtn = (): HTMLButtonElement =>
         Array.from(root.querySelectorAll<HTMLButtonElement>('generic-drawer [footer] button')).find(
@@ -2630,38 +2968,26 @@ describe('LlmFunctionPageComponent', () => {
       page.closeApply();
       harness.detectChanges();
 
-      // 2. Course without an exception (c2: compares against general OFF)
+      // 2. Course without an exception (c2: creating the exception is itself a change)
       page.openApply(['c2']);
       harness.detectChanges();
       await harness.fixture.whenStable();
       harness.detectChanges();
       const plainEditor = editorOf(page);
       expect(plainEditor.baseline()).toEqual(page.policyOfFunction());
-      expect(applyBtn().disabled).toBe(true);
-      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
-      expect(applyBtn().getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
-
-      plainEditor.onMode('ORGANIZATION');
-      harness.detectChanges();
       expect(applyBtn().disabled).toBe(false);
       expect(hint()).toBeNull();
       expect(applyBtn().getAttribute('aria-describedby')).toBeNull();
       page.closeApply();
       harness.detectChanges();
 
-      // 3. Bulk selection (c2, c3: compares against general OFF)
+      // 3. Bulk selection (c2, c3: creating exceptions is itself a change)
       page.openApply(['c2', 'c3']);
       harness.detectChanges();
       await harness.fixture.whenStable();
       harness.detectChanges();
       const bulkEditor = editorOf(page);
       expect(bulkEditor.baseline()).toEqual(page.policyOfFunction());
-      expect(applyBtn().disabled).toBe(true);
-      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
-      expect(applyBtn().getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
-
-      bulkEditor.onMode('ORGANIZATION');
-      harness.detectChanges();
       expect(applyBtn().disabled).toBe(false);
       expect(hint()).toBeNull();
       expect(applyBtn().getAttribute('aria-describedby')).toBeNull();
@@ -2844,7 +3170,6 @@ describe('LlmFunctionPageComponent with real model panel', () => {
   it('renders the Spanish impact summary and notice rule in the customize drawer without a disclosure', async () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor');
     harness.detectChanges();
-    const root = harness.routeNativeElement!;
     const page = harness.routeDebugElement!.componentInstance as LlmFunctionPageComponent;
 
     page.openApply(['c1']);
@@ -2858,8 +3183,8 @@ describe('LlmFunctionPageComponent with real model panel', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
-    expect(callout).toBeTruthy();
+    const { element: callout, tone } = drawerImpactCallout(harness);
+    expect(tone).toBe('warning');
     expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
       '1 curso afectado · 0 keys de docentes · Avisos: ningún docente',
     );

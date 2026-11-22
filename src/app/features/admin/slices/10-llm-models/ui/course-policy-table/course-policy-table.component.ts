@@ -26,6 +26,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 
 import {
   COURSE_POLICY_FILTERS,
@@ -34,9 +35,6 @@ import {
   type CoursePolicyRow,
   type CoursePolicyRowActionEvent,
 } from './course-policy-table.models';
-
-const DEFAULT_PAGE_SIZE = 10;
-const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
 
 /**
  * Presentational table for course-level LLM policy overrides: search and filter toolbar,
@@ -72,9 +70,9 @@ export class CoursePolicyTableComponent {
   /** Zero-based current page index. */
   readonly page = input(0);
   /** Number of rows shown per page. */
-  readonly pageSize = input(DEFAULT_PAGE_SIZE);
+  readonly pageSize = input<number>(PAGE_SIZE.list);
   /** Choices offered in the pagination page-size selector. */
-  readonly pageSizeOptions = input<readonly number[]>(DEFAULT_PAGE_SIZE_OPTIONS);
+  readonly pageSizeOptions = input<readonly number[]>(PAGE_SIZE_OPTIONS.list);
   /** Currently selected course IDs across pages. */
   readonly selected = input<readonly string[]>([]);
   /** Current search query string. */
@@ -94,18 +92,26 @@ export class CoursePolicyTableComponent {
   /** Disables interactive controls while a mutation is in flight. */
   readonly disabled = input(false, { transform: booleanAttribute });
 
+  /** Emits the updated list of selected course IDs across pages when row selection changes. */
   readonly selectedChange = output<string[]>();
+  /** Emits the zero-based page index when the user moves to another page. */
   readonly pageChange = output<number>();
+  /** Emits the chosen rows-per-page value when the user changes the page size. */
   readonly pageSizeChange = output<number>();
+  /** Emits the search text when the course search input changes. */
   readonly queryChange = output<string>();
+  /** Emits the selected credential configuration filter (`'all'`, `'own'`, or `'general'`). */
   readonly filterChange = output<CoursePolicyFilter>();
+  /** Emits the course ID and chosen action (`'edit'`, `'remove'`, or `'customize'`) from a row menu. */
   readonly rowAction = output<CoursePolicyRowActionEvent>();
+  /** Emits the bulk action (`'clear'`, `'remove'`, or `'customize'`) triggered from the selection bar. */
   readonly bulkAction = output<CoursePolicyBulkAction>();
+  /** Emits when the user activates the empty-state action button. */
   readonly emptyAction = output<void>();
 
   protected readonly filterLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('admin.llm.functionPage.tabs.settings');
+    return this.i18n.t('admin.llm.functionPage.filterMenu.label');
   });
 
   protected readonly filterOptions = computed<GenericSelectOption[]>(() => {

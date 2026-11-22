@@ -26,19 +26,18 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import {
   SearchableSelectComponent,
   type SearchableSelectOption,
 } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
-import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import type {
   FunctionHistoryRow,
   FunctionHistoryScope,
 } from '../../data-access/function-history-rows';
 
-const DEFAULT_PAGE_SIZE = 10;
 const MAX_SKELETON_LINES = 10;
-const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 
 const SCOPE_LABEL_KEY: Record<FunctionHistoryScope, string> = {
   general: 'admin.llm.functionPage.sourceGeneral',
@@ -89,11 +88,14 @@ export class FunctionHistoryTableComponent {
   /** Whether loading failed. */
   readonly error = input<boolean>(false);
 
+  /** Optional empty-state description; uses the default empty history message when blank. */
+  readonly emptyDescription = input<string>('');
+
   /** Initial number of rows shown per page; the user can change it with the page-size picker. */
-  readonly pageSize = input<number>(DEFAULT_PAGE_SIZE);
+  readonly pageSize = input<number>(PAGE_SIZE.list);
 
   /** Page-size choices offered by the pager. */
-  protected readonly pageSizeOptions: number[] = [...PAGE_SIZE_OPTIONS];
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Active page size: follows the `pageSize` input and is overridden by the picker. */
   readonly size = linkedSignal<number>(() => this.pageSize());

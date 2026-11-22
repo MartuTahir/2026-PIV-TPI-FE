@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 
 import { CoursePolicyTableComponent } from './course-policy-table.component';
 import type {
@@ -60,7 +61,11 @@ describe('CoursePolicyTableComponent', () => {
   function setup(inputs: Record<string, unknown> = {}): void {
     TestBed.configureTestingModule({
       imports: [CoursePolicyTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n({
+          'admin.llm.functionPage.filterMenu.label': 'Filtrar por configuración de credencial',
+        }),
+      ],
     });
     fixture = TestBed.createComponent(CoursePolicyTableComponent);
     component = fixture.componentInstance;
@@ -240,7 +245,7 @@ describe('CoursePolicyTableComponent', () => {
     expect(selectCmp.inline()).toBe(false);
     expect(selectCmp.size()).toBe('md');
     expect(selectCmp.labelHidden()).toBe(true);
-    expect(selectCmp.label()).toBe('Configuración');
+    expect(selectCmp.label()).toBe('Filtrar por configuración de credencial');
     expect((selectDebug.nativeElement as HTMLElement).classList.contains('is-inline')).toBe(false);
     expect(selectCmp.options()).toEqual([
       { value: 'all', label: 'Configuración: Todas (27)' },
@@ -255,10 +260,10 @@ describe('CoursePolicyTableComponent', () => {
     const selectLabel = root.querySelector<HTMLLabelElement>('generic-select label')!;
     expect(selectLabel).toBeTruthy();
     expect(selectLabel.classList.contains('tpi-sr-only')).toBe(true);
-    expect(selectLabel.textContent?.trim()).toBe('Configuración');
+    expect(selectLabel.textContent?.trim()).toBe('Filtrar por configuración de credencial');
     expect(selectLabel.getAttribute('for')).toBe(nativeSelect.id);
     expect(Array.from(nativeSelect.labels ?? []).map(label => label.textContent?.trim())).toEqual([
-      'Configuración',
+      'Filtrar por configuración de credencial',
     ]);
     expect(Array.from(nativeSelect.options).map(option => option.textContent?.trim())).toEqual([
       'Configuración: Todas (27)',
@@ -283,11 +288,11 @@ describe('CoursePolicyTableComponent', () => {
     expect(queries).toEqual(['Álgebra']);
   });
 
-  it('hides pagination when total <= min(pageSizeOptions) and emits pageChange and pageSizeChange when shown', () => {
-    setup({ total: 10, page: 0, pageSize: 10, pageSizeOptions: [10, 20, 50] });
+  it('hides pagination when total <= min(pageSizeOptions) and uses shared options and common labels when shown', () => {
+    setup({ total: 10, page: 0, pageSize: 10 });
     expect(root.querySelector('generic-pagination')).toBeNull();
 
-    // Even if pageSize is 20, total (15) > min([10, 20, 50]) keeps the pager visible.
+    // Even if pageSize is 20, total (15) > min(PAGE_SIZE_OPTIONS.list) keeps the pager visible.
     fixture.componentRef.setInput('total', 15);
     fixture.componentRef.setInput('pageSize', 20);
     fixture.detectChanges();
@@ -299,8 +304,15 @@ describe('CoursePolicyTableComponent', () => {
 
     const pager = fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
-    expect(pager.pageSizeLabel()).toBe('Por página:');
+    expect(pager.pageSizeOptions()).toEqual(PAGE_SIZE_OPTIONS.list);
     expect(pager.noun()).toBe('cursos');
+    expect(pager.showingLabel()).toBe('Mostrando');
+    expect(pager.ofLabel()).toBe('de');
+    expect(pager.navLabel()).toBe('Paginación de');
+    expect(pager.previousLabel()).toBe('Página anterior');
+    expect(pager.nextLabel()).toBe('Página siguiente');
+    expect(pager.pageLabel()).toBe('Página');
+    expect(pager.pageSizeLabel()).toBe('Por página');
 
     const pageSpy = vi.fn();
     const sizeSpy = vi.fn();
