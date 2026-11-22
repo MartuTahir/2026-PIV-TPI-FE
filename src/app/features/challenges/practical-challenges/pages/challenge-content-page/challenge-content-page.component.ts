@@ -2079,7 +2079,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly pendingLeave = this.leave.pending;
 
   /** What the leave confirmation says is at stake. */
-  readonly leaveScope = signal<'statement' | 'saving'>('statement');
+  readonly leaveScope = signal<'statement' | 'saving' | 'review'>('statement');
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
@@ -2510,7 +2510,15 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   canLeave(targetUrl: string): boolean {
     if (this.isReview()) {
-      return this.reviewWorkbench()?.canLeave() ?? true;
+      // The review workbench keeps its own edits: they are lost with the page,
+      // so the same confirmation holds the navigation back.
+      const workbench = this.reviewWorkbench();
+      if (!workbench || workbench.canLeave()) return true;
+      if (this.leave.isBypassed()) return true;
+      if (this.leave.hold(targetUrl)) {
+        this.leaveScope.set('review');
+      }
+      return false;
     }
     if (this.leave.isBypassed() || !this.hasUnsavedWork()) return true;
     if (this.leave.hold(targetUrl)) {
@@ -2592,12 +2600,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   private returnToOrigin(): void {
     const returnUrl = this.authoringContext().returnUrl;
-    if (returnUrl) {
-      const state = nodeHandBackState(this.authoringContext(), this.challengeId(), true);
-      void this.leave.runUnguarded(() => this.router.navigateByUrl(returnUrl, { state }));
-    } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
+    const navigate = (): Promise<boolean> =>
+      returnUrl
+        ? this.router.navigateByUrl(returnUrl, {
+            state: nodeHandBackState(this.authoringContext(), this.challengeId(), true),
+          })
+        : this.router.navigate(['/courses']);
+    // The review workbench keeps unsaved edits that only it holds: it asks
+    // before leaving, so the navigation runs guarded and the guard holds it.
+    const workbench = this.reviewWorkbench();
+    if (workbench && !workbench.canLeave()) {
+      void navigate();
+      return;
     }
+    void this.leave.runUnguarded(navigate);
   }
 
   /**

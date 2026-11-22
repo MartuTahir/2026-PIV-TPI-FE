@@ -363,13 +363,28 @@ public sealed class DiscountServiceTests
             <generic-button variant="ghost" size="sm" (click)="back.emit()">
               {{ 'common.actions.back' | t }}
             </generic-button>
-            <generic-button variant="ghost" size="sm" (click)="loadExample()" [disabled]="">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              (click)="loadExample()"
+              [disabled]="!canWrite() || saving() || markingReady()"
+            >
               {{ 'vpcr.authoring.loadExample' | t }}
             </generic-button>
-            <generic-button variant="primary" size="sm" (click)="saveDraft()" [disabled]="">
+            <generic-button
+              variant="primary"
+              size="sm"
+              (click)="saveDraft()"
+              [disabled]="!canWrite() || saving() || markingReady()"
+            >
               {{ 'common.actions.save' | t }}
             </generic-button>
-            <generic-button variant="success" size="sm" (click)="markReady()" [disabled]="">
+            <generic-button
+              variant="success"
+              size="sm"
+              (click)="markReady()"
+              [disabled]="!canWrite() || saving() || markingReady()"
+            >
               {{ 'vpcr.markReady' | t }}
             </generic-button>
           </div>
@@ -722,8 +737,6 @@ public sealed class DiscountServiceTests
             </generic-callout>
           }
         </section>
-
-        <section class="section"></section>
       </main>
     }
   `,
@@ -881,6 +894,8 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly unsupportedLanguage = signal<string | null>(null);
   private readonly checkedDraftKey = signal<string | null>(null);
   private loadedDraftKey: string | null = null;
+  /** True once the first authoring response filled the form; later reloads keep the local edits. */
+  private initialAdopted = false;
   private readonly authoringDraftKey = computed(() =>
     vpcrAuthoringDraftKey(
       this.challengeId(),
@@ -941,7 +956,14 @@ export class ReviewAuthoringWorkbenchComponent {
     effect(() => {
       const response = this.authoring.value();
       if (!response) return;
-      this.adopt(response, true);
+      if (!this.initialAdopted) {
+        this.initialAdopted = true;
+        this.adopt(response, true);
+        return;
+      }
+      // A later reload (after a save or a conflict) must not overwrite the local
+      // edits: only the version metadata is refreshed, the form is left alone.
+      this.adopt(response, false);
     });
 
     effect(() => {
@@ -1335,7 +1357,7 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected markReady(): void {
-    if (!this.canWrite() || this.markingReady()) return;
+    if (!this.canWrite() || this.markingReady() || this.saving()) return;
     const problems = vpcrReadyProblems(
       this.files(),
       this.findings(),
@@ -1346,7 +1368,9 @@ export class ReviewAuthoringWorkbenchComponent {
       this.showProblems(problems);
       return;
     }
-    if (!this.authoring.hasValue()) {
+    // Unpublished edits are only on the screen: save them first and publish
+    // the saved draft, otherwise the published version would be the stale one.
+    if (!this.authoring.hasValue() || this.dirty()) {
       this.saveDraftForReady();
       return;
     }
@@ -1481,11 +1505,14 @@ export class ReviewAuthoringWorkbenchComponent {
         .filter(Boolean),
       language: this.language(),
       lockVersion: this.lockVersion(),
-      files: this.files(),
+      files: this.files().map(file => ({
+        ...file,
+        path: file.path.trim(),
+      })),
       expectedFindings: this.findings().map(finding => ({
         title: finding.title.trim(),
         severity: finding.severity,
-        filePath: finding.filePath,
+        filePath: finding.filePath.trim(),
         anchors: finding.anchors,
         explanation: finding.explanation.trim() || null,
       })),
