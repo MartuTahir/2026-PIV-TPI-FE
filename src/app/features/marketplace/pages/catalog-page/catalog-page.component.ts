@@ -605,7 +605,7 @@ export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
-  /** Skins del robot que el alumno ya tiene: una visita a la tienda, una consulta. */
+  /** Robot skins the student already owns: one request per shop visit. */
   private readonly skins = inject(RobotSkinOwnershipService);
   /** The tracked order is a confirmed AI credits purchase whose credits LLM is still adding. */
   readonly creditsPending = computed(() => {

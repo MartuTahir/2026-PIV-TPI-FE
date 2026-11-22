@@ -25,7 +25,7 @@ export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   BOOST_COINS: 'coins-boost',
   LIFE: 'heart',
   AI_CREDITS: 'ai-token',
-  // Un tipo del kit que nunca se dibuja: una skin muestra el robot (ver robotSkinId).
+  // A kit kind that is never drawn: a skin shows the robot instead (see robotSkinId).
   ROBOT_SKIN: 'shield',
 };
 

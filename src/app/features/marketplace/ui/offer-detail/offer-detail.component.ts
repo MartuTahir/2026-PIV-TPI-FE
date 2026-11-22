@@ -19,10 +19,9 @@ import {
   describeStock,
 } from '../../data-access/offer-effect.text';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
-import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { TYPE_KINDS, TYPE_TONES, robotSkinOf } from '../catalog-offer/catalog-offer-view';
 import { ItemArtComponent } from '../item-art/item-art.component';
 import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
-import { robotSkinOf } from '../catalog-offer/catalog-offer-view';
 
 /** One term and its definition in the offer data list. */
 interface OfferDetailRow {
