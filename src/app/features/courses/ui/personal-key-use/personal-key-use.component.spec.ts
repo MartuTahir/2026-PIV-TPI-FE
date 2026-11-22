@@ -478,6 +478,39 @@ describe('PersonalKeyUseComponent', () => {
       expect(saved).toEqual([{ studentCapUsd: 8, studentCapPeriod: 'MONTH' }]);
     });
 
+    it('aReloadOfTheRowsKeepsTheCapBeingTyped_untilTheSavedCapReallyChanges', () => {
+      const saved = activation({ studentCapUsd: 5, studentCapPeriod: 'MONTH' });
+      const host = render({
+        options: OPTIONS,
+        hasKeys: true,
+        current: 'k1|llama',
+        terms: TERMS,
+        row: row({ state: 'mine', activation: saved }),
+      });
+      const panel = fixture.componentInstance;
+
+      type(host, 'Tope en USD', '8');
+      panel.capPeriod.set('WEEK');
+      // Another key was turned on: the rows come again, with new objects and the same cap.
+      fixture.componentRef.setInput('row', row({ state: 'mine', activation: { ...saved } }));
+      fixture.detectChanges();
+
+      expect(panel.capAmount()).toBe('8');
+      expect(panel.capPeriod()).toBe('WEEK');
+
+      fixture.componentRef.setInput(
+        'row',
+        row({
+          state: 'mine',
+          activation: { ...saved, studentCapUsd: 3, studentCapPeriod: 'COURSE' },
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(panel.capAmount()).toBe('3');
+      expect(panel.capPeriod()).toBe('COURSE');
+    });
+
     it('anEmptyAmountRemovesTheCap', () => {
       const host = render({
         options: OPTIONS,
