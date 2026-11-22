@@ -8,12 +8,38 @@
   min-height: 0;
 }
 
-/* The order takes what its longest label needs ("Ordenar por: Menos usos restantes", 280px with its
+/* On desktop the search, filter and sort controls fit together on a single line. */
+:host ::ng-deep .filter-bar .controls {
+  flex-wrap: nowrap;
+}
+
+:host ::ng-deep .filter-bar .search {
+  flex: 1 1 auto;
+  min-width: 8rem;
+}
+
+:host ::ng-deep .filter-bar .clear {
+  flex: 0 0 auto;
+}
+
+/* The order takes what its longest label needs ("Ordenar por: Menos usos restantes", 232px with its
    padding and arrow), so the search gives it that room and no choice is cut. */
 .sort {
-  flex: 0 1 17.5rem;
+  flex: 0 0 auto;
+  width: 14.5rem;
+  max-width: 15rem;
   align-self: center;
   min-width: 0;
+}
+
+@media (width <= 640px) {
+  :host ::ng-deep .filter-bar .controls {
+    flex-wrap: wrap;
+  }
+
+  .sort {
+    width: 100%;
+  }
 }
 
 /* The order select and its menu below follow the Sober design of the Figma, so they are Sober only:
@@ -92,6 +118,8 @@
   --control-height: 38px;
   --control-padding-x: 12px;
   --control-bg: transparent;
+
+  flex: 0 0 auto;
 }
 
 /* ui-review: fixed in the kit (ui-kit#588), pending release */

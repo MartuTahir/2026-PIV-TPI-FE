@@ -38,6 +38,7 @@ import {
   aiCreditsMockListed,
   withAiCreditsMock,
 } from '../../data-access/ai-credits-mock.flag';
+import { withoutRobotSkins } from '../../data-access/robot-skin';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -235,7 +236,11 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   /** Templates the form offers: the ones of tpi-market plus, in a review build, the AI credits mock. */
   readonly formTemplates = computed(() => {
     this.i18n.lang();
-    return withAiCreditsMock(this.templates.value() ?? [], this.aiCreditsMockEnabled, this.i18n);
+    return withAiCreditsMock(
+      withoutRobotSkins(this.templates.value() ?? []),
+      this.aiCreditsMockEnabled,
+      this.i18n,
+    );
   });
 
   /** The AI credits template on offer is the mock, whose save creates nothing. */

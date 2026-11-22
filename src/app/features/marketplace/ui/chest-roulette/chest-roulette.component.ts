@@ -37,6 +37,11 @@ export interface RouletteTile {
 
 export const ROULETTE_TILES = 60;
 export const ROULETTE_WINNER_INDEX = 50;
+/**
+ * Art of the tile the strip stops on, under the marker: the won prize takes off from it on its
+ * flight to the wallet, so the flight follows the roulette wherever the layout places it.
+ */
+export const ROULETTE_WINNER_ART = '[data-roulette-winner] app-item-art';
 export const ROULETTE_TILE_WIDTH = 160;
 export const ROULETTE_TILE_GAP = 8;
 export const ROULETTE_SPIN_DURATION_MS = 3000;
@@ -99,7 +104,10 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward, i18n: I18nP
         (transitionend)="finish()"
       >
         @for (tile of tiles(); track $index) {
-          <li [class]="'tile ' + rarityClass(tile.rarity)">
+          <li
+            [class]="'tile ' + rarityClass(tile.rarity)"
+            [attr.data-roulette-winner]="$index === winnerIndex ? '' : null"
+          >
             <app-item-art
               [kind]="tile.kind"
               [tier]="tile.iconShape ?? 1"
@@ -127,6 +135,7 @@ export class ChestRouletteComponent {
 
   protected readonly transition = `transform ${ROULETTE_SPIN_DURATION_MS}ms cubic-bezier(0.08, 0.6, 0.12, 1)`;
   protected readonly waitSpeed = ROULETTE_WAIT_SPEED_PX_S;
+  protected readonly winnerIndex = ROULETTE_WINNER_INDEX;
   protected readonly tiles = signal<readonly RouletteTile[]>([]);
   protected readonly offset = signal(0);
   protected readonly animate = signal(false);

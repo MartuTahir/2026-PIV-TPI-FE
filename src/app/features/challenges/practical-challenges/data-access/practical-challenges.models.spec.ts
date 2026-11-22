@@ -19,6 +19,7 @@ describe('Practical challenge models', () => {
     expect(FORM_PRACTICAL_TYPES).toEqual([
       ...CREATABLE_WORKSPACE_TYPES,
       ChallengeType.SqlQuery,
+      ChallengeType.VirtualPeerCodeReview,
       ChallengeType.BugHunting,
       ChallengeType.CodeCompletion,
     ]);

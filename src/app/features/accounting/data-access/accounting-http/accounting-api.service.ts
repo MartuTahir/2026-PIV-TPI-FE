@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import type { MovementDirection } from '../accounting-movements';
 import { readAllPages } from '../read-all-pages';
 import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
 import {
@@ -18,8 +19,17 @@ import {
   BackendInventory,
   BackendItemHistoryEntry,
   BackendItemMovement,
+  BackendItemStatus,
   BackendLivesMovement,
+  BackendOwnMovement,
+  BackendStudentEconomySummary,
 } from './backend-accounting.dto';
+
+/** States of an item the student still has: what the inventory of the economy asks for. */
+const OWNED_STATUSES: readonly BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED'];
+
+/** Largest page of movements Accounting takes. */
+export const MOVEMENTS_PAGE_SIZE = 100;
 
 /** Zero-based page and page size; unset values are left to the backend defaults. */
 export interface AccountingPageQuery {
@@ -36,6 +46,16 @@ export interface AccountingHistoryQuery extends AccountingPageQuery {
   from?: string;
   /** Exclusive upper bound, ISO-8601 with zone. */
   to?: string;
+}
+
+/** Window and filters of the own movements; a page counts whole transactions. */
+export interface OwnMovementsQuery extends AccountingHistoryQuery {
+  /** Ledgers, any of them; unset is the three. */
+  resources?: readonly BackendOwnMovement['resource'][];
+  /** Movement types, any of them; unset is every one. */
+  types?: readonly string[];
+  /** Side of the net coins of a transaction; unset is both. */
+  direction?: MovementDirection;
 }
 
 /** One student account: accounts are per student and course. */
@@ -60,9 +80,9 @@ export interface AccountingStudentItemsHistoryQuery
  * (taken by the backend from the gateway identity); `student*` methods take an explicit
  * student and are meant for staff views, with the role each endpoint documents.
  *
- * The `*Resource` factories wrap `httpResource` (the own movements, `rxResource`, since they
- * read several pages) and must be called in an injection context (field initializer or
- * constructor); returning `undefined` from the request function skips the call.
+ * The `*Resource` factories wrap `httpResource` (the ones that read several pages, `rxResource`)
+ * and must be called in an injection context (field initializer or constructor); returning
+ * `undefined` from the request function skips the call.
  *
  * Every call carries `SKIP_ERROR_TOAST`: the screens explain an Accounting failure by its
  * `code` (`toAccountingLoadError`), so the global toast would repeat it with the backend
@@ -111,32 +131,77 @@ export class AccountingApiService {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myAccount(id));
   }
 
-  /** Signal-based query of the own inventory in a course. */
+  /**
+   * Signal-based query of the own items the student still has. Only for an inventory: the summary
+   * of an attempt and the store need the consumed ones too, and read `myItemsResource`.
+   */
+  ownedItemsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<BackendInventory | undefined> {
+    return this.query(courseId, id => ({
+      url: ACCOUNTING_ENDPOINTS.myItems(id),
+      params: { status: OWNED_STATUSES },
+    }));
+  }
+
+  /** Signal-based query of the own inventory in a course, in any state. */
   myItemsResource(
     courseId: () => string | undefined,
   ): HttpResourceRef<BackendInventory | undefined> {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
   }
 
+  /** One page of the own movements of coins, lives and items, by whole transactions. */
+  myMovementsResource(
+    query: () => OwnMovementsQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendOwnMovement> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.myMovements(q.courseId),
+      params: ownMovementsParams(q),
+    }));
+  }
+
   /**
-   * Signal-based query of the own coins movements, newest first. It reads every page of the
-   * window up to `MAX_PAGES_PER_READ` and answers them as one merged page, so the screen can
-   * filter and total the whole period; `totalElements` still tells when the cap cut it.
+   * Every page of the own movements of a query, up to `MAX_PAGES_PER_READ`: only for what
+   * Accounting cannot filter, the XP of Roadmap and the search by translated title. `totalPages`
+   * still says when the cap cut it.
    */
-  myCoinsMovementsResource(
-    query: () => AccountingHistoryQuery | undefined,
-  ): ResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined> {
-    return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myCoinsMovements(q.courseId));
+  allMyMovementsResource(
+    query: () => OwnMovementsQuery | undefined,
+  ): ResourceRef<BackendHistoryPage<BackendOwnMovement> | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendHistoryPage<BackendOwnMovement>>(
+              ACCOUNTING_ENDPOINTS.myMovements(params.courseId),
+              {
+                params: ownMovementsParams({ ...params, page, size: MOVEMENTS_PAGE_SIZE }),
+                context: quietContext(),
+              },
+            ),
+          row => `${row.resource}-${(row.coins ?? row.lives ?? row.item)?.id ?? ''}`,
+          first => first.totalPages,
+          (first, content) => ({ ...first, content }),
+        ),
+    });
   }
 
-  /** Signal-based query of the own lives movements, newest first; see `myCoinsMovementsResource`. */
-  myLivesMovementsResource(
+  /** Own totals of a window: a page of movements cannot add them up. */
+  myEconomySummaryResource(
     query: () => AccountingHistoryQuery | undefined,
-  ): ResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
-    return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myLivesMovements(q.courseId));
+  ): HttpResourceRef<BackendStudentEconomySummary | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.myEconomySummary(q.courseId),
+      params: historyParams(q),
+    }));
   }
 
-  /** Signal-based query of the own item movements, newest first; see `myCoinsMovementsResource`. */
+  /**
+   * Every page of the own item movements, up to `MAX_PAGES_PER_READ`, as one merged page, for the
+   * review of an attempt; `totalElements` still tells when the cap cut it.
+   */
   myItemsMovementsResource(
     query: () => AccountingHistoryQuery | undefined,
   ): ResourceRef<BackendHistoryPage<BackendItemMovement> | undefined> {
@@ -246,6 +311,20 @@ export function pageParams(query: AccountingPageQuery): Record<string, number> {
   if (query.page !== undefined) params['page'] = query.page;
   if (query.size !== undefined) params['size'] = query.size;
   return params;
+}
+
+/** Query string of the own movements: the history one, the filters and whole transactions. */
+function ownMovementsParams(
+  query: OwnMovementsQuery,
+): Record<string, string | number | readonly string[]> {
+  const { resources, types, direction } = query;
+  return {
+    ...historyParams(query),
+    group: 'transaction',
+    ...(resources?.length ? { resource: resources } : {}),
+    ...(types?.length ? { movement_type: types } : {}),
+    ...(direction && direction !== 'all' ? { direction } : {}),
+  };
 }
 
 /** Query string of a movements history request, including its optional time window. */

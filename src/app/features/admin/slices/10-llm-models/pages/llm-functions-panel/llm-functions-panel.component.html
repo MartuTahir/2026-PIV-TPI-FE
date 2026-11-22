@@ -97,7 +97,6 @@
             [modelSummary]="modelSummary()"
             [scopeKind]="scope().kind"
             [choices]="choices()"
-            [fullProviders]="fullProviders()"
             [saved]="savedDrafts()[fn.key]"
             [busy]="busy()[fn.key] ?? false"
             [chainDisabled]="
@@ -140,7 +139,6 @@
             [loading]="chatModerationChain.isLoading()"
             [failed]="chatModerationFailed()"
             [choices]="choices()"
-            [fullProviders]="fullProviders()"
             [saved]="chatModerationSaved()"
             [busy]="chatModerationBusy()"
             [tests]="tests()"
@@ -154,7 +152,7 @@
     </div>
 
     @if (showsEvaluationTeam()) {
-      <app-evaluation-team-section />
+      <app-evaluation-team-section [choices]="choices()" />
     }
 
     @if (showsPracticalGraderModels()) {

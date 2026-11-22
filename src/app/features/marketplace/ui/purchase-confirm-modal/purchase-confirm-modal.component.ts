@@ -36,6 +36,7 @@ import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 
 function prefersReducedMotion(): boolean {
@@ -64,6 +65,7 @@ function prefersReducedMotion(): boolean {
     TPipe,
     ItemArtComponent,
     ItemIcon3dComponent,
+    RobotSkinIconComponent,
     NgTemplateOutlet,
     GenericSpinner,
   ],
@@ -213,7 +215,9 @@ function prefersReducedMotion(): boolean {
 
       <!-- The item turning in 3D as on its offer card, or the flat sprite when the market has 3D off. -->
       <ng-template #itemArt let-view let-size="size">
-        @if (art3d) {
+        @if (view.robotSkinId) {
+          <app-robot-skin-icon [skin]="view.robotSkinId" [size]="size ?? 64" />
+        } @else if (art3d) {
           <app-item-icon-3d
             [kind]="view.kind"
             [tier]="view.tier"

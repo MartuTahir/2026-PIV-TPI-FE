@@ -200,6 +200,7 @@
           [confirmChange]="confirmPolicyChange"
           [errorText]="applyErrorText"
           (saveDone)="onApplySaved($event)"
+          (policyStale)="onPolicyStale()"
         >
           @if (showInlineImpact()) {
             <div class="impact-block" policyImpact>

@@ -88,6 +88,54 @@ describe('inFlightGetDedupeInterceptor', () => {
     expect(controller.expectOne('/api/me').cancelled).toBe(true);
   });
 
+  it('a read asked after a write never gets the answer of a read that left before it', () => {
+    const answers: unknown[] = [];
+    http.get('/api/pool').subscribe(answer => answers.push(['before', answer]));
+    http.put('/api/pool', {}).subscribe();
+    controller.expectOne(request => request.method === 'PUT').flush({});
+
+    // The read that left before the write is still on its way.
+    http.get('/api/pool').subscribe(answer => answers.push(['after', answer]));
+    const reads = controller.match(request => request.method === 'GET');
+    expect(reads).toHaveLength(2);
+    reads[0].flush({ total: 1 });
+    reads[1].flush({ total: 2 });
+
+    expect(answers).toEqual([
+      ['before', { total: 1 }],
+      ['after', { total: 2 }],
+    ]);
+  });
+
+  it('a read asked while a write is on its way is not shared after the write either', () => {
+    http.get('/api/pool').subscribe();
+    http.post('/api/pool/allocations', {}).subscribe();
+    http.get('/api/pool').subscribe();
+    controller.expectOne(request => request.method === 'POST').flush({});
+    http.get('/api/pool').subscribe();
+
+    const reads = controller.match(request => request.method === 'GET');
+    expect(reads).toHaveLength(3);
+    for (const read of reads) read.flush({});
+  });
+
+  it('an old read that ends does not drop the newer read that took its place', () => {
+    const answers: unknown[] = [];
+    http.get('/api/pool').subscribe();
+    http.delete('/api/pool/1').subscribe();
+    controller.expectOne(request => request.method === 'DELETE').flush({});
+    http.get('/api/pool').subscribe(answer => answers.push(answer));
+    const [old, newer] = controller.match(request => request.method === 'GET');
+    old.flush({ total: 1 });
+
+    // Still on its way: a third caller shares it instead of sending another read.
+    http.get('/api/pool').subscribe(answer => answers.push(answer));
+    controller.expectNone(request => request.method === 'GET');
+    newer.flush({ total: 2 });
+
+    expect(answers).toEqual([{ total: 2 }, { total: 2 }]);
+  });
+
   it('never shares anything but a GET', () => {
     http.post('/api/orders', {}).subscribe();
     http.post('/api/orders', {}).subscribe();

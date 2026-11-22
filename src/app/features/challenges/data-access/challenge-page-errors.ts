@@ -23,12 +23,7 @@ const GIT_AUTHORING_ERROR_KEYS: Readonly<Record<string, string>> = {
  * @returns the key of the agreed message, or null when this is not a Git authoring refusal
  */
 export function challengeGitAuthoringErrorKey(error: unknown): string | null {
-  const code =
-    error instanceof ApiError
-      ? error.code
-      : error instanceof HttpErrorResponse
-        ? problemCode(error.error)
-        : null;
+  const code = contractCode(error);
   return code ? (GIT_AUTHORING_ERROR_KEYS[code] ?? null) : null;
 }
 
@@ -37,6 +32,29 @@ function problemCode(body: unknown): string | null {
   if (!body || typeof body !== 'object') return null;
   const code = (body as Record<string, unknown>)['code'];
   return typeof code === 'string' ? code : null;
+}
+
+/** Stable contract `code` of a failure in either error representation, or null when it carries none. */
+function contractCode(error: unknown): string | null {
+  if (error instanceof ApiError) return error.code;
+  if (error instanceof HttpErrorResponse) return problemCode(error.error);
+  return null;
+}
+
+/**
+ * Whether the engine refused to publish because the challenge owns an active grading plan while its
+ * grading mode is not `AUTOMATIC`: the plan is only honoured on the automatic path, so the two
+ * settings contradict each other.
+ *
+ * The status cannot tell this apart: every publication refusal is a 409, and the teacher needs to
+ * know which of the two settings to change. Only the stable `code` names the cause, so the server's
+ * title and detail never reach the UI (see `localized-api-error-copy`).
+ *
+ * @param error failure returned by a publication request
+ * @returns true only for that refusal
+ */
+export function isGradingPlanModeConflict(error: unknown): boolean {
+  return contractCode(error) === 'ENGINE_GRADING_PLAN_MODE_CONFLICT';
 }
 
 /** Only dictionary keys reach the page; server messages and details never do. */
@@ -89,6 +107,10 @@ export function challengePublicationErrorKey(error: unknown): string {
     // before what only needs waiting, so a refusal with both never asks to wait for nothing.
     const key = FREEZE_DIAGNOSTIC_KEYS.find(([code]) => error.diagnostics.includes(code))?.[1];
     return key ?? 'teacherCatalog.publication.freezeRejected';
+  }
+  // Before every status branch: the 409 of this refusal is the same as any other conflict's.
+  if (isGradingPlanModeConflict(error)) {
+    return 'teacherCatalog.publication.gradingPlanModeConflict';
   }
   const slug =
     error instanceof ApiError

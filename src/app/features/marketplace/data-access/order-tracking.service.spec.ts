@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import {
   OrderTrackingService,
+  ORDER_FAST_READS_MS,
   ORDER_POLL_INTERVAL_MS,
   ORDER_POLL_LIMIT,
 } from './order-tracking.service';
@@ -57,8 +58,10 @@ describe('OrderTrackingService', () => {
     stream.next(initial);
     expect(stream.observed).toBe(false);
     stream.complete();
-    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
     expect(reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT);
     expect(tracker.interrupted()).toBe(true);
     const calls = reload.mock.calls.length;
@@ -115,6 +118,27 @@ describe('OrderTrackingService', () => {
     expect(tracker.interrupted()).toBe(false);
     visibility.mockRestore();
   });
+  it('runs a fast read skipped while the tab was hidden once the tab is shown again', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
+    expect(reload).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+  });
+  it('retries once the last fast read when it was skipped while a read was pending', () => {
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[1]);
+    expect(reload).toHaveBeenCalledTimes(2);
+    loading.set(true);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[2] - ORDER_FAST_READS_MS[1]);
+    expect(reload).toHaveBeenCalledTimes(2);
+    loading.set(false);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
+    expect(reload).toHaveBeenCalledTimes(3);
+  });
   it('follows an AI credits order past CONFIRMED until LLM delivered the credits', () => {
     tracker.start({ ...initial, awaitsAiCredits: true });
     const order: StudentOrderDetail = {
@@ -132,19 +156,19 @@ describe('OrderTrackingService', () => {
     TestBed.tick();
     expect(tracker.event()?.aiCreditsDelivery).toBe('PENDING');
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
 
     detail.set({ ...order, aiCredits: { creditsQuantity: 50, deliveryStatus: 'DELIVERED' } });
     TestBed.tick();
     expect(tracker.event()?.aiCreditsDelivery).toBe('DELIVERED');
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 3);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
   });
   it('keeps knowing an order buys AI credits when the stream does not say it', () => {
     tracker.start({ ...initial, awaitsAiCredits: true });
     stream.next({ ...initial, status: 'CONFIRMED' });
     expect(tracker.event()?.awaitsAiCredits).toBe(true);
     vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(ORDER_FAST_READS_MS.length + 1);
   });
 });

@@ -352,20 +352,21 @@ describe('StaffStudentProgressPageComponent', () => {
       xpResource,
     ]) {
       resource.value.set(undefined);
-      resource.error.set(new Error('403'));
+      resource.error.set(new HttpErrorResponse({ status: 403 }));
     }
     const page = await open('', null);
 
     expect(() => page.view()).not.toThrow();
+    // A 403 is not a failure: every refused section says the reader may not see it.
     expect(page.view().states).toMatchObject({
-      roadmap: 'error',
-      level: 'error',
-      account: 'error',
-      grade: 'error',
-      attendance: 'error',
+      roadmap: 'forbidden',
+      level: 'forbidden',
+      account: 'forbidden',
+      grade: 'forbidden',
+      attendance: 'forbidden',
     });
-    expect(page.view().riskState).toBe('error');
-    expect(page.view().attendanceClassesState).toBe('error');
+    expect(page.view().riskState).toBe('forbidden');
+    expect(page.view().attendanceClassesState).toBe('forbidden');
     expect(page.studentName()).toBe('');
     expect(page.groups()).toEqual([]);
   });

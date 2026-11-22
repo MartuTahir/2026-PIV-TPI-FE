@@ -32,6 +32,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -82,6 +83,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   selector: 'app-chests-manage-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     ErrorStateComponent,
     GenericButton,

@@ -4,10 +4,12 @@ import {
   Component,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { map, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -15,7 +17,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericEmptyState,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -29,6 +30,7 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   GLOBAL_SCOPE,
   ProviderCard,
+  toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import {
@@ -42,6 +44,7 @@ import {
   sameModelFamily,
 } from '../../data-access/evaluation-team.models';
 import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
+import { ModelChoice } from '../../data-access/function-models.models';
 
 /** Local ONNX embeddings only run inside llm-service: they never grade. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
@@ -89,7 +92,6 @@ interface TeamRow {
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericEmptyState,
     GenericSelect,
     GenericSkeleton,
     GenericTitle,
@@ -101,6 +103,8 @@ interface TeamRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvaluationTeamSectionComponent {
+  /** The same discovered and registered models offered by the function cards. */
+  readonly choices = input<readonly ModelChoice[]>([]);
   private readonly api = inject(EvaluationTeamService);
   private readonly providers = inject(LlmProvidersService);
   private readonly permissions = inject(PermissionsService);
@@ -126,11 +130,13 @@ export class EvaluationTeamSectionComponent {
         (this.cards.isLoading() && this.cards.value().length === 0)),
   );
 
-  /** Registered chat models by credential: the only ones a row offers. */
+  /** Credentials with registered or discovered chat models. */
   private readonly chatCards = computed<readonly ProviderCard[]>(() =>
     valueOr(this.cards, []).filter(
       card =>
-        card.providerKey !== LOCAL_EMBEDDINGS && card.models.some(model => model.kind === 'chat'),
+        card.providerKey !== LOCAL_EMBEDDINGS &&
+        (card.models.some(model => model.kind === 'chat') ||
+          (card.state === 'ACTIVE' && this.modelsFor(card.id).length > 0)),
     ),
   );
 
@@ -157,9 +163,11 @@ export class EvaluationTeamSectionComponent {
       const saved = memberOf(team, fn);
       const draft = drafts[fn];
       const card = this.chatCards().find(item => item.id === draft.credentialId);
+      const choice = this.choiceOf(draft.credentialId, draft.deploymentId);
       const chosen = card?.models.find(model => model.id === draft.deploymentId);
       const keepsSaved = !!saved && draft.deploymentId === saved.modelDeploymentId;
-      const modelName = chosen?.modelId ?? (keepsSaved ? (saved?.modelId ?? '') : '');
+      const modelName =
+        chosen?.modelId ?? choice?.modelId ?? (keepsSaved ? (saved?.modelId ?? '') : '');
       const sameFamily = keepsSaved
         ? team?.warning?.code === SAME_FAMILY_WARNING && fn === 'evaluator_b'
         : fn === 'evaluator_b' && sameModelFamily(principalModel, modelName);
@@ -180,7 +188,8 @@ export class EvaluationTeamSectionComponent {
             ? !!saved?.limitsCertified
             : null,
         sameFamily,
-        credentialWithoutModels: !!draft.credentialId && !!card && modelsOf(card).length === 0,
+        credentialWithoutModels:
+          !!draft.credentialId && !!card && this.modelOptions(card, draft, saved).length === 0,
       };
     });
   });
@@ -205,8 +214,21 @@ export class EvaluationTeamSectionComponent {
     saved: { modelDeploymentId: string | null; modelId: string | null } | undefined,
   ): GenericSelectOption[] {
     const options = card
-      ? modelsOf(card).map(model => ({ value: model.id, label: model.modelId }))
+      ? this.modelsFor(card.id).map(model => ({
+          value:
+            model.ref === draft.deploymentId
+              ? model.ref
+              : (model.deploymentId ??
+                card.models.find(registered => registered.modelId === model.modelId)?.id ??
+                model.ref),
+          label: model.modelId,
+        }))
       : [];
+    for (const model of card?.models ?? []) {
+      if (model.kind === 'chat' && !options.some(option => option.label === model.modelId)) {
+        options.push({ value: model.id, label: model.modelId });
+      }
+    }
     if (
       saved?.modelDeploymentId &&
       saved.modelId &&
@@ -218,16 +240,32 @@ export class EvaluationTeamSectionComponent {
     return options;
   }
 
+  private modelsFor(credentialId: string): readonly ModelChoice[] {
+    return this.choices().filter(
+      choice => choice.credentialId === credentialId && choice.kind === 'chat',
+    );
+  }
+
+  private choiceOf(credentialId: string | null, selected: string | null): ModelChoice | undefined {
+    return this.choices().find(
+      choice =>
+        choice.credentialId === credentialId &&
+        (choice.ref === selected || choice.deploymentIds.includes(selected ?? '')),
+    );
+  }
+
   /**
    * @param fn the row
    * @param credentialId the credential picked; its only model is chosen right away
    */
   pickCredential(fn: EvaluationTeamFunction, credentialId: string): void {
     const card = this.chatCards().find(item => item.id === credentialId);
-    const models = card ? modelsOf(card) : [];
+    const models = card
+      ? this.modelOptions(card, { credentialId, deploymentId: null }, undefined)
+      : [];
     this.drafts.update(current => ({
       ...current,
-      [fn]: { credentialId, deploymentId: models.length === 1 ? models[0].id : null },
+      [fn]: { credentialId, deploymentId: models.length === 1 ? models[0].value : null },
     }));
   }
 
@@ -285,21 +323,33 @@ export class EvaluationTeamSectionComponent {
     }
     const name = this.i18n.t(`admin.llm.team.members.${fn}.name`);
     this.busy.set(fn);
-    this.api.assign(fn, deploymentId, crypto.randomUUID()).subscribe({
+    const choice = this.choiceOf(this.drafts()[fn].credentialId, deploymentId);
+    const registered =
+      choice && !choice.deploymentId
+        ? this.providers
+            .registerModel(GLOBAL_SCOPE, choice.credentialId, choice.modelId, 'chat')
+            .pipe(map(model => model.id))
+        : of(choice?.ref === deploymentId ? (choice.deploymentId ?? deploymentId) : deploymentId);
+    registered.pipe(switchMap(id => this.api.assign(fn, id, crypto.randomUUID()))).subscribe({
       next: () => {
         this.busy.set(null);
         this.team.reload();
         this.cards.reload();
         this.toast.success(this.i18n.t('admin.llm.team.saved', { name }));
       },
-      error: () => {
+      error: (failure: unknown) => {
         this.busy.set(null);
-        this.toast.error(this.i18n.t('admin.llm.team.saveFailed', { name }));
+        const problem = toProviderProblem(failure);
+        this.toast.error(
+          this.i18n.t('admin.llm.team.saveFailed', { name }),
+          problem.error === 'model_limit'
+            ? this.i18n.t('admin.llm.functions.limitBody')
+            : problem.status === 429
+              ? this.i18n.t('admin.llm.common.rateLimited')
+              : this.i18n.t('admin.llm.common.unavailable'),
+        );
+        this.cards.reload();
       },
     });
   }
-}
-
-function modelsOf(card: ProviderCard): ProviderCard['models'] {
-  return card.models.filter(model => model.kind === 'chat');
 }

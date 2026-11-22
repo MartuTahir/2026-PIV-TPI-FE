@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericButton,
@@ -9,6 +9,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { MonacoDiffEditorComponent } from '../../../ui/monaco/monaco-diff-editor.component';
 import { summarizeGradingYamlDiff } from '../../data-access/grading-diff.util';
@@ -71,6 +72,12 @@ export class GradingYamlPanelComponent {
   /** Card validation errors to show in the blocked banner. */
   readonly cardErrors = input<readonly CardErrorSummary[]>([]);
 
+  /**
+   * Why the page cannot save when no card carries a field error to list (an empty class, empty
+   * methods, weights that do not add up to 100): the banner then warns instead of saying "ready".
+   */
+  readonly blockedReason = input<string | null>(null);
+
   /** Execution target change, if modified compared to the saved target. */
   readonly targetChange = input<TargetChangeSummary | null>(null);
 
@@ -91,6 +98,19 @@ export class GradingYamlPanelComponent {
     summarizeGradingYamlDiff(this.publishedYaml(), this.compiledYaml()),
   );
 
+  private readonly i18n = inject(I18nPort);
+
+  /** The two counts as phrases that agree with their number ("1 línea agregada"), in the live language. */
+  readonly lineTexts = computed(() => {
+    this.i18n.lang();
+    const { addedLines, removedLines } = this.lineSummary();
+    const phrase = (kind: 'Added' | 'Removed', count: number): string =>
+      count === 1
+        ? this.i18n.t(`autoGrading.yamlPanel.lines${kind}One`)
+        : this.i18n.t(`autoGrading.yamlPanel.lines${kind}Many`, { count });
+    return { added: phrase('Added', addedLines), removed: phrase('Removed', removedLines) };
+  });
+
   /** Whether there are differences between working copy and published version. */
   readonly hasYamlChanges = computed(() => {
     if (!this.hasPublishedVersion()) {
@@ -107,7 +127,7 @@ export class GradingYamlPanelComponent {
 
   /** State banner category driving tone and message. */
   readonly bannerState = computed<'danger' | 'warning-no-tests' | 'info' | 'success'>(() => {
-    if (this.cardErrors().length > 0) {
+    if (this.cardErrors().length > 0 || this.blockedReason()) {
       return 'danger';
     }
     if (this.cardsCount() === 0) {

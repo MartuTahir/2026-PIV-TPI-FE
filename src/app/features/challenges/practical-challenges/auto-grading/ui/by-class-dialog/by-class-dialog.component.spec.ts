@@ -109,7 +109,7 @@ describe('ByClassDialogComponent', () => {
     component.toggle('ej4.ColaTest');
     fixture.detectChanges();
 
-    expect(text()).toContain('Se van a crear 1 prueba.');
+    expect(text()).toContain('Se va a crear 1 prueba.');
     expect(confirm()?.textContent?.trim()).toBe('Crear 1 prueba');
   });
 

@@ -170,6 +170,19 @@ describe('PodiumStage', () => {
     );
   });
 
+  it('omits the score line entirely when the teacher hides XP', () => {
+    const fillText = stubCanvasContext();
+    const stage = new PodiumStage();
+    stage.setTexts({ xp: 'XP', score: 'Nota', empty: 'Libre' });
+    fillText.mockClear();
+    stage.update([step('gold', { label: 'Alumno oculto', value: null })]);
+
+    const written = fillText.mock.calls.map(([text]) => text);
+    expect(written).toContain('Alumno oculto');
+    expect(written).not.toContain('— XP');
+    expect(written).not.toContain('XP');
+  });
+
   it('rises step by step and holds still at the start of the entrance', () => {
     const stage = new PodiumStage();
     stage.update([step('gold'), step('silver'), step('bronze')]);

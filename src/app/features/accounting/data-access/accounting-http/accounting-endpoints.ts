@@ -24,11 +24,18 @@ export const ACCOUNTING_ENDPOINTS = {
   myLivesMovements: (courseId: string): string => `${accounts(courseId)}/me/lives-movements`,
   /** STUDENT: own item movements (purchases, charges, revocations), paged. */
   myItemsMovements: (courseId: string): string => `${accounts(courseId)}/me/items-movements`,
+  /** STUDENT: own coins, lives and items in one list, filtered and paged. */
+  myMovements: (courseId: string): string => `${accounts(courseId)}/me/movements`,
+  /** STUDENT: own totals of a period. */
+  myEconomySummary: (courseId: string): string => `${accounts(courseId)}/me/economy-summary`,
   /** STUDENT (PUT): replaces the whole set of own equipped item instances. */
   myEquippedItems: (courseId: string): string => `${accounts(courseId)}/me/items/equipped`,
 
   /** ADMIN, PROFESSOR: balance and lives of a student. */
   studentAccount: (courseId: string, studentId: string): string => student(courseId, studentId),
+  /** PROFESSOR of the cohort, ADMIN, GESTOR: totals of one student of the cohort. */
+  studentEconomySummary: (courseId: string, studentId: string): string =>
+    `/accounting/courses/${encodeURIComponent(courseId)}/economy/students/${encodeURIComponent(studentId)}/summary`,
   /** ADMIN: item instances of a student. */
   studentItems: (courseId: string, studentId: string): string =>
     `${student(courseId, studentId)}/items`,

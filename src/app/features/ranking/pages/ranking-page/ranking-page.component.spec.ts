@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { GenericPagination } from '@2026-p4-fe/ui';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
@@ -199,8 +199,13 @@ function internals(c: RankingPageComponent): {
   selectedGroup(): string;
   selectOptions(): { value: string; label: string }[];
   onGroupChange(value: string): void;
+  onSearchChange(q: string): void;
   loading(): boolean;
   groupOptions(): { id: string; name: string }[];
+  podiumRows: RankingPageComponent['podiumRows'];
+  studentRows: RankingPageComponent['studentRows'];
+  cutPlaces: RankingPageComponent['cutPlaces'];
+  lines: RankingPageComponent['lines'];
 } {
   return c as unknown as ReturnType<typeof internals>;
 }
@@ -308,9 +313,12 @@ describe('RankingPageComponent', () => {
             stage
               .steps()
               .filter(step => step.label)
-              .map(step => step.label),
+              .map(step => step.avatarSeed ?? step.label),
           ).size,
         ).toBe(stage.steps().filter(step => step.label).length);
+        for (const step of stage.steps().filter(step => step.label && !step.isMe)) {
+          expect(step).toMatchObject({ label: 'Alumno oculto', labelBlurred: true });
+        }
       },
     );
 
@@ -319,6 +327,14 @@ describe('RankingPageComponent', () => {
       const { fixture, stage, positions } = render(list, list[86], 'FULL');
       expect(positions()).toEqual([2, 1, 3]);
       expect(stage.steps().every(step => step.variant === 'podium')).toBe(true);
+      expect(stage.steps().find(step => step.position === 1)).toMatchObject({
+        label: 'Ana N1',
+        labelBlurred: false,
+      });
+      expect(internals(fixture.componentInstance).podiumRows()[0]).toMatchObject({
+        label: 'Ana N1',
+        blurredFields: [],
+      });
       const page = fixture.componentInstance as unknown as {
         podium(): { position: number | null }[];
         selected(): { position: number } | null;
@@ -326,7 +342,6 @@ describe('RankingPageComponent', () => {
       expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
       stage.stepOpened.emit('silver');
       fixture.detectChanges();
-      // RF-RNK-03: classmates are anonymous, so the opened step is identified by its place.
       expect(page.selected()?.position).toBe(list[1].position);
     });
 
@@ -389,7 +404,7 @@ describe('RankingPageComponent', () => {
       ),
     ).toEqual([
       'P90 · candidatos a promoción hasta el puesto 1 de 10',
-      'P10 · inicio del 10 % inferior · puesto 10 de 10',
+      'P10 · primer alumno en riesgo · puesto 10 de 10',
     ]);
   });
 
@@ -585,7 +600,10 @@ describe('RankingPageComponent', () => {
       return { ...rest, pseudonym: `Estudiante #${String(i).padStart(2, '0')}` };
     };
 
-    function student(view: Partial<StudentRankingView> & { me: RankingRow }): HTMLElement {
+    function student(
+      view: Partial<StudentRankingView> & { me: RankingRow },
+      load?: () => Observable<StudentRankingView>,
+    ): HTMLElement {
       const full: StudentRankingView = {
         role: 'STUDENT',
         top3: [],
@@ -605,7 +623,7 @@ describe('RankingPageComponent', () => {
           ...signedIn(),
           {
             provide: RankingDataPort,
-            useValue: { getRanking: (): Observable<StudentRankingView> => of(full) },
+            useValue: { getRanking: load ?? (() => of(full)) },
           },
         ],
       });
@@ -614,6 +632,87 @@ describe('RankingPageComponent', () => {
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     }
+
+    it.each([
+      [7, [1, 2, 3, 7, 11, 12, 13]],
+      [13, [1, 2, 3, 11, 12, 13]],
+    ] as const)(
+      'shows the ends and the student at position %i on the 3D board',
+      (position, places) => {
+        const me = row(position);
+        student({
+          me,
+          visibility: 'FULL',
+          totalEnrolled: 13,
+          list: Array.from({ length: 13 }, (_, i) => (i + 1 === position ? me : anon(i + 1))),
+        });
+        expect(
+          internals(studentFixture.componentInstance)
+            .podiumRows()
+            .map(item => item.position),
+        ).toEqual(places);
+      },
+    );
+
+    it.each([
+      ['COMPACT', [1]],
+      ['COMPACT', [1, 1]],
+      ['COMPACT', [1, 2]],
+      ['FULL', [1]],
+      ['FULL', [1, 1]],
+      ['FULL', [1, 2]],
+    ] as const)('preserves the actual %s positions %j in a small cohort', (visibility, places) => {
+      const me = row(1);
+      student({
+        me,
+        visibility,
+        totalEnrolled: places.length,
+        list: places.map((position, index) => (index === 0 ? me : anon(position))),
+      });
+      const component = internals(studentFixture.componentInstance);
+      expect(component.studentRows().map(item => item['pos'])).toEqual(places);
+      expect(component.podiumRows().map(item => item.position)).toEqual(places);
+      expect(component.cutPlaces()).toBeNull();
+    });
+
+    it('updates the open student ranking when the tab becomes visible again', async () => {
+      let me = row(13, { percentile: 8, zone: 'p10', mandatoryPassedPct: 0, rankingState: 'risk' });
+      const load = vi.fn(() =>
+        of<StudentRankingView>({
+          role: 'STUDENT',
+          me,
+          list: [me],
+          top3: [],
+          bottom3: [],
+          cutoffs: null,
+          totalEnrolled: 13,
+        }),
+      );
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      try {
+        const el = student({ me }, load);
+        expect(el.textContent).toContain('En riesgo');
+        expect(
+          internals(studentFixture.componentInstance)
+            .podiumRows()
+            .find(row => row.isMe),
+        ).toMatchObject({ position: 13, percentile: 8, standing: 'risk' });
+        me = { ...me, percentile: 11, zone: 'none', rankingState: 'none' };
+        document.dispatchEvent(new Event('visibilitychange'));
+        await studentFixture.whenStable();
+        studentFixture.detectChanges();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(el.textContent).not.toContain('En riesgo');
+        expect(el.textContent).toContain('11');
+        expect(
+          internals(studentFixture.componentInstance)
+            .podiumRows()
+            .find(row => row.isMe),
+        ).toMatchObject({ position: 13, percentile: 11, standing: 'regular', cut: null });
+      } finally {
+        visibility.mockRestore();
+      }
+    });
 
     it('preserves the bottom positions and P10 risk in a partial course response', () => {
       const me = row(2);
@@ -665,7 +764,7 @@ describe('RankingPageComponent', () => {
       ).toBe(true);
     });
 
-    it('names each anonymous row with a different programming name', () => {
+    it('hides classmates’ aliases and profile avatars in the table', () => {
       const me = row(5);
       const list = Array.from({ length: 10 }, (_, i) => (i === 4 ? me : anon(i + 1)));
       const el = student({ me, list });
@@ -675,11 +774,25 @@ describe('RankingPageComponent', () => {
         .map(r => anonymousAlias('c-1', r.position, 'es')!);
 
       expect(el.textContent).not.toContain('Estudiante #');
-      for (const alias of aliases) expect(el.textContent).toContain(alias);
-      expect(new Set(aliases).size).toBe(aliases.length);
+      for (const alias of aliases) expect(el.textContent).not.toContain(alias);
+      expect(el.querySelectorAll('tbody generic-avatar')).toHaveLength(1);
     });
 
-    it('gives each row of a shared position its own name', () => {
+    it('shows classmates’ names and avatars in the full table', () => {
+      const me = row(2);
+      const el = student({
+        me,
+        visibility: 'FULL',
+        totalEnrolled: 2,
+        list: [row(1), me],
+      });
+
+      expect(el.querySelector('tbody tr .who-open')?.textContent).toContain('Ana N1');
+      expect(el.querySelector('tbody tr generic-avatar')).not.toBeNull();
+      expect(el.querySelector('tbody tr .who .blurred')).toBeNull();
+    });
+
+    it('keeps each shared position anonymized', () => {
       const me = row(1, { xpTotal: 400 });
       // Three rows tied on position 3, as the backend sends a shared position.
       const tied = (): RankingAnonRow => anon(3, { xpTotal: 0, tiebreak: 'shared' });
@@ -687,10 +800,7 @@ describe('RankingPageComponent', () => {
       const others = [...el.querySelectorAll(DATA_ROWS)].filter(tr => !isOwnRow(tr));
 
       expect(others).toHaveLength(4);
-      // Named by their place in the list (2..5), so each tied row has a name of its own.
-      const aliases = [2, 3, 4, 5].map(place => anonymousAlias('c-1', place, 'es')!);
-      expect(new Set(aliases).size).toBe(4);
-      others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
+      others.forEach(row => expect(row.textContent).toContain('Alumno oculto'));
     });
 
     it('renders each of two tied rows past the first places as itself in a partial list', () => {
@@ -703,7 +813,9 @@ describe('RankingPageComponent', () => {
         list: [anon(1), me, anon(3), tied(), tied(), anon(30)],
       });
       const rows = [...el.querySelectorAll(DATA_ROWS)];
-      const texts = rows.map(tr => tr.textContent?.replace(/\s+/g, ' ').trim());
+      const texts = internals(studentFixture.componentInstance)
+        .lines()
+        .map(line => line.label);
 
       expect(rows).toHaveLength(6);
       // Each row shows its own line, not the last one sharing its place twice.
@@ -777,7 +889,7 @@ describe('RankingPageComponent', () => {
       expect(positions[1]).toContain('3.');
       expect(positions[2]).toContain('4.');
       expect(positions[3]).toContain('5.');
-      expect(positions[4]).toBe('12. Datos de este puesto ocultos');
+      expect(positions[4]).toBe('Datos de este puesto ocultos');
     });
 
     it('blurs every hidden compact table value instead of showing dashes', () => {
@@ -789,10 +901,11 @@ describe('RankingPageComponent', () => {
         list: [anon(3), me, anon(5)],
       });
       const distant = [...el.querySelectorAll('generic-table.student-table tbody tr')].filter(tr =>
-        tr.querySelector('.blurred'),
+        tr.querySelector('.hidden-metric'),
       );
 
       expect(distant).toHaveLength(2);
+      expect(cellText(distant[1].querySelector('td'))).toBe('');
       for (const row of distant) {
         expect(row.querySelectorAll('.hidden-metric')).toHaveLength(5);
         expect(row.textContent).not.toContain('—');
@@ -856,9 +969,7 @@ describe('RankingPageComponent', () => {
         ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:nth-child(2)'),
       ];
 
-      expect(cells[0].querySelector('button.who-open')?.textContent).toContain(
-        anonymousAlias('c-1', 1, 'es')!,
-      );
+      expect(cells[0].querySelector('button.who-open')?.textContent).toContain('Alumno oculto');
       expect(cells[1].querySelector('button.who-open')).not.toBeNull();
     });
 
@@ -1471,8 +1582,7 @@ describe('RankingPageComponent', () => {
       ),
     ];
 
-    // The anonymous row carries a programming name instead of the backend's "Estudiante #01".
-    expect(bodyRows[0].textContent).toContain(anonymousAlias('c-1', 1, 'es')!);
+    expect(bodyRows[0].textContent).toContain('Alumno oculto');
     expect(bodyRows[0].textContent).not.toContain('Estudiante #01');
     expect(bodyRows[0].querySelector('.place-mark')?.textContent).toContain(
       'Desempate por ejercicios',
@@ -1748,7 +1858,11 @@ describe('RankingPageComponent', () => {
     params.next(convertToParamMap({ cohortId: 'b' }));
     fixture.detectChanges();
 
-    expect(getRanking).toHaveBeenCalledWith('b', null);
+    expect(getRanking).toHaveBeenCalledWith(
+      'b',
+      null,
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     expect(page.page()).toBe(0);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(3);
@@ -1956,7 +2070,10 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
               of({ maxLives: maxLives, coins: 40 }),
           },
         },
-        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'teacher', role: 'professor', name: 'Profe' }) },
+        },
         {
           provide: BadgesDataPort,
           useValue: {
@@ -2224,7 +2341,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     el: HTMLElement;
     router: Router;
     route: ActivatedRoute;
-    getRanking: ReturnType<typeof vi.fn>;
+    getRanking: Mock<RankingDataPort['getRanking']>;
     queryParamSubject: BehaviorSubject<import('@angular/router').ParamMap>;
   } {
     const params: Record<string, string> = {};
@@ -2232,14 +2349,27 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       params['group'] = options.queryGroup;
     }
     const queryParamSubject = new BehaviorSubject(convertToParamMap(params));
-    const getRanking = vi.fn(
-      (_id: string, _group?: string | null) =>
-        options.ranking$ ??
-        of({
-          ...staffOf(25),
-          groupMembers: membersOf(options.groups ?? []),
-        }),
-    );
+    const getRanking = vi.fn<RankingDataPort['getRanking']>((_id, group) => {
+      const view = staffOf(group === 'g-1' ? 3 : group === 'g-2' ? 22 : 25);
+      const official =
+        group === 'g-2'
+          ? {
+              ...view,
+              cutoffs: { p90: 2, p10: 0 },
+              rows: view.rows.map((item, index) =>
+                index < 2
+                  ? {
+                      ...item,
+                      percentile: index === 0 ? 100 : 95,
+                      zone: 'p90' as const,
+                      rankingState: 'candidate' as const,
+                    }
+                  : item,
+              ),
+            }
+          : view;
+      return options.ranking$ ?? of({ ...official, groupMembers: membersOf(options.groups ?? []) });
+    });
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
@@ -2295,7 +2425,38 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     ]);
   });
 
-  it('filters by group on the page, with no backend flag and no new request', () => {
+  it('asks the server once after the typing pauses, and at once when the search is cleared', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, getRanking } = createWithFilter({ groups: GROUPS });
+      const page = internals(fixture.componentInstance);
+      const searches = (): (string | undefined)[] => getRanking.mock.calls.map(call => call[2]?.q);
+      getRanking.mockClear();
+
+      for (const typed of ['g', 'ga', 'gar']) {
+        page.onSearchChange(typed);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(100);
+      }
+      expect(getRanking).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(searches()).toContain('gar');
+      expect(searches()).not.toContain('g');
+      expect(searches()).not.toContain('ga');
+      const asked = getRanking.mock.calls.length;
+
+      page.onSearchChange('');
+      fixture.detectChanges();
+      expect(getRanking.mock.calls.length).toBeGreaterThan(asked);
+      expect(searches().at(-1)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('loads the official group ranking from Roadmap', () => {
     // The table view, to read the places.
     const { fixture, el, router, route, queryParamSubject, getRanking } = createWithFilter({
       groups: GROUPS,
@@ -2310,13 +2471,25 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
     queryParamSubject.next(convertToParamMap({ group: 'g-1' }));
     fixture.detectChanges();
-    expect(getRanking).toHaveBeenCalledTimes(1);
-    expect(getRanking).toHaveBeenCalledWith('c-1', null);
+    expect(getRanking).toHaveBeenCalledWith(
+      'c-1',
+      'g-1',
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     // Only the three members, numbered among themselves, out of three.
     const places = [
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),
     ].map(td => cellText(td));
     expect(places).toEqual(['1', '2', '3']);
+  });
+
+  it('uses the same P90 boundary and candidate percentile in the table and 3D for a commission', () => {
+    const { fixture, el } = createWithFilter({ groups: GROUPS, queryGroup: 'g-2' });
+    expect(el.textContent).toContain('Candidato');
+    expect(el.querySelector('.cut-rule')?.textContent).toContain('P90');
+    const board = internals(fixture.componentInstance).podiumRows();
+    expect(board[0]).toMatchObject({ position: 1, percentile: 100, standing: 'promo' });
+    expect(board.find(row => row.cut === 'p90')?.position).toBe(3);
   });
 
   it('combines the group with the state filter and clears both together', () => {

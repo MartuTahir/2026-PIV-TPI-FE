@@ -57,6 +57,9 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
+  CourseKpiPage,
+  CourseKpiPageQuery,
+  CourseKpiSortColumn,
   KpiDashboardService,
   KpiExportRequest,
   kpiExportFileName,
@@ -90,6 +93,28 @@ const NPS_DETRACTOR_SCORES = ['1', '2', '3', '4', '5', '6'];
 const countScores = (distribution: Partial<Record<string, number>>, scores: string[]): number =>
   scores.reduce((total, score) => total + (distribution[score] ?? 0), 0);
 
+/**
+ * Column the Backoffice sorts each table header by. The course name is not here: the names live in
+ * Courses, so the screen orders the ids it sends by name instead.
+ */
+const COURSE_KPI_SORT_COLUMNS: Readonly<Record<string, CourseKpiSortColumn | undefined>> = {
+  satisfiedPct: 'satisfied_pct',
+  detractorPct: 'detractor_pct',
+  responses: 'responses',
+  abstentions: 'abstentions',
+  npsScore: 'nps',
+  participationPct: 'participation',
+  status: 'status',
+};
+
+/** Whether two lists of course ids are the same, in the same order (null for every course). */
+const sameIds = (left: readonly string[] | null, right: readonly string[] | null): boolean =>
+  left === right ||
+  (left !== null &&
+    right !== null &&
+    left.length === right.length &&
+    left.every((id, index) => id === right[index]));
+
 /** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
 export type KpiTab = 'general' | 'courses';
 
@@ -108,7 +133,8 @@ export const KPI_COURSES_PAGE_SIZE_KEY = 'admin.kpiCourses';
  * "Descargar" menu (CSV, PDF, Excel) of the course on screen or of the whole platform. The
  * "General" tab shows the consolidated ones of the platform until the admin picks a course by
  * its name, which shows that course's; the "Cursos" tab shows one card or table row per course.
- * Data comes from the Backoffice platform endpoint, which already answers one entry per course.
+ * The "General" tab reads the Backoffice platform endpoint, which answers one entry per course; the
+ * "Cursos" tab asks the Backoffice for one page at a time, filtered and sorted there.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
@@ -226,10 +252,10 @@ export class KpiDashboardPageComponent {
     return new Map(entries.map(entry => [entry.id, entry]));
   });
 
-  /** Resolved course names keyed by course id for both cards and list table views. */
+  /** Resolved course names keyed by course id for the list table view of the page on screen. */
   protected readonly courseNamesMap = computed<ReadonlyMap<string, string>>(() => {
     const map = new Map<string, string>();
-    for (const entry of this.courseKpis()) {
+    for (const entry of this.visibleCourseKpis()) {
       if (entry.courseId !== null) {
         map.set(entry.courseId, this.courseName(entry.courseId));
       }
@@ -237,80 +263,129 @@ export class KpiDashboardPageComponent {
     return map;
   });
 
-  /**
-   * Courses in the Cursos tab filtered by course name and catalog date bounds.
-   * When the date range is reversed (`coursePeriodError() !== null`), only the search
-   * filter applies so the user sees the warning without losing the visible results.
-   */
-  readonly filteredCourseKpis = computed<CsatKpi[]>(() => {
-    const query = foldText(this.courseSearch());
-    const periodInvalid = this.coursePeriodError() !== null;
-    const from = periodInvalid ? '' : this.courseFromDate();
-    const to = periodInvalid ? '' : this.courseToDate();
-    const catalog = this.catalogByCourseId();
-
-    return this.courseKpis().filter(entry => {
-      if (query !== '') {
-        const name = foldText(this.courseName(entry.courseId));
-        if (!name.includes(query)) {
-          return false;
-        }
-      }
-      if (from !== '' || to !== '') {
-        const catalogEntry = entry.courseId !== null ? catalog.get(entry.courseId) : undefined;
-        if (catalogEntry && !isCourseInRange(catalogEntry, from, to)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  });
-
   /** Sort applied to the whole filtered collection, shared by list and card views. */
   readonly coursesSort = signal<CourseKpiSort>({ key: '', direction: 'asc' });
 
-  /** All matching courses ordered before the current page is selected. Null metrics stay last. */
-  readonly sortedCourseKpis = computed<CsatKpi[]>(() => {
-    const { key, direction } = this.coursesSort();
-    const items = this.filteredCourseKpis();
-    const language = this.i18n.lang();
-    if (key === '') {
-      return items;
-    }
-    const sign = direction === 'asc' ? 1 : -1;
-    return [...items].sort((left, right) => {
-      const a = this.courseSortValue(left, key);
-      const b = this.courseSortValue(right, key);
-      if (a === null || b === null) {
-        return a === b ? 0 : a === null ? 1 : -1;
+  /**
+   * Courses the Backoffice is asked for, in the order to show them; null asks for every course.
+   * The names and the dates of the courses live in Courses, so the search, the dates and the order
+   * by name are resolved here over the courses this screen knows (the catalog and the ones with
+   * KPIs). When the date range is reversed (`coursePeriodError() !== null`), only the search
+   * applies, so the user sees the warning without losing the results.
+   */
+  readonly requestedCourseIds = computed<readonly string[] | null>(
+    () => {
+      const query = foldText(this.courseSearch());
+      const periodInvalid = this.coursePeriodError() !== null;
+      const from = periodInvalid ? '' : this.courseFromDate();
+      const to = periodInvalid ? '' : this.courseToDate();
+      const { key, direction } = this.coursesSort();
+      const byName = key === 'courseName';
+      if (query === '' && from === '' && to === '' && !byName) {
+        return null;
       }
-      return (
-        sign *
-        (typeof a === 'number' && typeof b === 'number'
-          ? a - b
-          : String(a).localeCompare(String(b), language, { sensitivity: 'base', numeric: true }))
-      );
-    });
-  });
+      const catalog = this.catalogByCourseId();
+      const language = this.i18n.lang();
+      const known = [...new Set([...catalog.keys(), ...this.courseIds()])];
+      const matching = known.filter(id => {
+        if (query !== '' && !foldText(this.courseName(id)).includes(query)) {
+          return false;
+        }
+        const catalogEntry = catalog.get(id);
+        return from === '' && to === ''
+          ? true
+          : catalogEntry === undefined || isCourseInRange(catalogEntry, from, to);
+      });
+      const sign = direction === 'desc' ? -1 : 1;
+      return matching
+        .map(id => ({ id, name: this.courseName(id) }))
+        .sort(
+          (left, right) =>
+            sign *
+            (left.name.localeCompare(right.name, language, {
+              sensitivity: 'base',
+              numeric: true,
+            }) || left.id.localeCompare(right.id)),
+        )
+        .map(entry => entry.id);
+    },
+    { equal: sameIds },
+  );
 
   /** Zero-based current page in Cursos; resets to 0 whenever filters, sort or page size change. */
   readonly coursesPage = linkedSignal({
-    source: () => ({ items: this.sortedCourseKpis(), size: this.coursesPageSize() }),
+    source: () => ({
+      ids: this.requestedCourseIds(),
+      sort: this.coursesSort(),
+      size: this.coursesPageSize(),
+    }),
     computation: () => 0,
   });
 
+  /** What the Cursos tab asks the Backoffice for; nothing outside the tab or when no course matches. */
+  private readonly coursePageQuery = computed<CourseKpiPageQuery | undefined>(() => {
+    const courseIds = this.requestedCourseIds();
+    if (this.activeTab() !== 'courses' || courseIds?.length === 0) {
+      return undefined;
+    }
+    const { key, direction } = this.coursesSort();
+    const column = COURSE_KPI_SORT_COLUMNS[key];
+    return {
+      courseIds,
+      sort: column ? { column, direction } : null,
+      page: this.coursesPage(),
+      size: this.coursesPageSize(),
+    };
+  });
+
+  /** The page of the Cursos tab, filtered, sorted and paged by the Backoffice. */
+  readonly coursePage = this.service.coursePageResource(() => this.coursePageQuery());
+
+  /** The last page that arrived, kept while the next one loads so the list does not blink. */
+  private readonly lastCoursePage = linkedSignal<
+    CourseKpiPage | undefined,
+    CourseKpiPage | undefined
+  >({
+    source: () => (this.coursePage.hasValue() ? this.coursePage.value() : undefined),
+    computation: (next, previous) => next ?? previous?.value,
+  });
+
+  /** Whether no known course matches the search or the dates: nothing is asked. */
+  private readonly noMatchingCourse = computed(() => this.requestedCourseIds()?.length === 0);
+
   /** Courses shown on the active page in Cursos. */
-  readonly visibleCourseKpis = computed<CsatKpi[]>(() => {
-    const size = this.coursesPageSize();
-    const start = this.coursesPage() * size;
-    return this.sortedCourseKpis().slice(start, start + size);
+  readonly visibleCourseKpis = computed<CsatKpi[]>(() =>
+    this.noMatchingCourse() ? [] : (this.lastCoursePage()?.items ?? []),
+  );
+
+  /** Courses that match the search and the dates, on every page. */
+  readonly coursesTotal = computed(() =>
+    this.noMatchingCourse() ? 0 : (this.lastCoursePage()?.total ?? 0),
+  );
+
+  /** Whether the first page of the Cursos tab is still on its way. */
+  readonly coursesLoading = computed(
+    () =>
+      !this.noMatchingCourse() && this.lastCoursePage() === undefined && !this.coursePage.error(),
+  );
+
+  /** Load failure of the page of the Cursos tab. */
+  readonly coursesError = computed(() =>
+    this.noMatchingCourse() ? undefined : this.coursePage.error(),
+  );
+
+  /** Why the page of the Cursos tab could not be read, in the user's language. */
+  readonly coursesErrorReason = computed(() => {
+    this.i18n.lang();
+    const error = this.coursesError();
+    return error ? backofficeErrorText(error, this.i18n).message : '';
   });
 
   /** Shows the pager only once items exceed the smallest preset option or the chosen size. */
   protected readonly showCoursesPagination = computed(
     () =>
-      this.filteredCourseKpis().length > this.coursesPageSizeOptions()[0] ||
-      this.filteredCourseKpis().length > this.coursesPageSize(),
+      this.coursesTotal() > this.coursesPageSizeOptions()[0] ||
+      this.coursesTotal() > this.coursesPageSize(),
   );
 
   /** Course the "General" menu downloads: the one picked, or null for the whole platform. */
@@ -462,36 +537,6 @@ export class KpiDashboardPageComponent {
     this.coursesPageSize.set(nextSize);
   }
 
-  /** Values match the table columns, including translated status labels. */
-  private courseSortValue(entry: CsatKpi, key: string): string | number | null {
-    switch (key) {
-      case 'courseName':
-        return this.courseName(entry.courseId);
-      case 'satisfiedPct':
-        return entry.satisfiedPct;
-      case 'detractorPct':
-        return entry.detractorPct;
-      case 'responses':
-        return entry.responses;
-      case 'abstentions':
-        return entry.abstentions;
-      case 'npsScore':
-        return entry.nps?.score ?? null;
-      case 'participationPct':
-        return entry.participation?.ratePct ?? null;
-      case 'status': {
-        const status = csatKpiStatus(entry);
-        return status === 'INSUFFICIENT_SAMPLE'
-          ? this.i18n.t('admin.kpiDashboard.insufficientSample.title')
-          : status === 'AVAILABLE_AFTER_COURSE_CLOSE'
-            ? this.i18n.t('admin.kpiDashboard.availableAfterClose.title')
-            : '\u2014';
-      }
-      default:
-        return null;
-    }
-  }
-
   /** Resets the search and cohort date filters in the Cursos tab. */
   clearCourseFilters(): void {
     this.courseSearch.set('');
@@ -580,6 +625,11 @@ export class KpiDashboardPageComponent {
    */
   reload(): void {
     this.service.platformKpis.reload();
+  }
+
+  /** Retries the page of the Cursos tab after a failure. */
+  reloadCoursePage(): void {
+    this.coursePage.reload();
   }
 
   /**

@@ -15,7 +15,7 @@ import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
-import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -23,17 +23,27 @@ import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibili
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
 
 /** One movement of the items, so the panel has something to open the full list for. */
-const LEDGER_ENTRY: ItemLedgerEntry = {
+const LEDGER_ENTRY: WalletMovement = {
   id: 'm-1',
-  kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
-  purchase: true,
-  itemName: 'Escudo',
-  art: { kind: 'shield', tier: 2 },
+  resource: 'items',
   amount: 1,
-  unit: 'unit',
+  title: 'Escudo',
+  auction: false,
+  reversed: false,
   orderId: 'o-1',
-  usesLeft: 2,
-  maxUses: 2,
+  item: {
+    id: 'm-1',
+    kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+    purchase: true,
+    itemName: 'Escudo',
+    art: { kind: 'shield', tier: 2 },
+    amount: 1,
+    unit: 'unit',
+    orderId: 'o-1',
+    usesLeft: 2,
+    maxUses: 2,
+    occurredAt: new Date('2026-10-27T10:15:00Z'),
+  },
   occurredAt: new Date('2026-10-27T10:15:00Z'),
 };
 
@@ -176,7 +186,7 @@ describe('EconomyInventoryComponent', () => {
 
   it('keeps the slots usable when there are items to equip', () => {
     expect(host.querySelectorAll('generic-item-slot button').length).toBeGreaterThan(0);
-    expect(host.querySelector('.suitcase .target')?.textContent).not.toContain(
+    expect(host.querySelector('.suitcase .target')?.textContent ?? '').not.toContain(
       'Todavía no tenés ítems para equipar',
     );
   });
@@ -510,10 +520,8 @@ describe('EconomyInventoryComponent', () => {
     });
   });
 
-  it('still tells how to equip when the backpack has items', () => {
-    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
-      'Tocá una ranura libre para elegir qué ítem va ahí.',
-    );
+  it('does not show the slot hint under the backpack on full screen', () => {
+    expect(host.querySelector('.target')).toBeNull();
   });
 
   it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
@@ -695,10 +703,8 @@ describe('EconomyInventoryComponent', () => {
 
     expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
     expect(freeSlots(1)[1].getAttribute('aria-label')).toBe('Ranura elegida de Teóricos');
-    // On the full screen the chosen slot opens a menu, and the text under the slots stays the usual one.
-    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
-      'Tocá una ranura libre para elegir qué ítem va ahí.',
-    );
+    // On the full screen the chosen slot opens a menu, and the idle hint under the slots is omitted.
+    expect(host.querySelector('.target')).toBeNull();
 
     doubleClick(poolTile('General'));
 
@@ -1335,5 +1341,89 @@ describe('EconomyInventoryComponent', () => {
     });
 
     expect(text()).toContain('Tenés más ítems equipados de los que entran');
+  });
+
+  describe('duplicate effects in row', () => {
+    const stashMove = (): unknown =>
+      (fixture.componentInstance as unknown as { stashMove: () => unknown }).stashMove();
+
+    it('does not equip an item into a row that already has its effect, sets the notice and does not animate', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'PRACTICAL_ONLY' }),
+        'PRACTICAL',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'PRACTICAL_ONLY',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      doubleClick(poolTile('Escudo 2'));
+
+      expect(host.querySelector('.target')?.textContent).toContain(
+        'Esa fila ya tiene un ítem de ese efecto. Usá otra fila.',
+      );
+      expect(stashMove()).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('rejects placing into a chosen slot that already has that effect without triggering animation', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'ALL' }),
+        'ALL_CHALLENGES',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      click(freeSlots(2)[0]);
+      expect(host.querySelector('.drop.chosen')).not.toBeNull();
+
+      click(poolTile('Escudo 2'));
+      expect(popupText()).toContain('Esa fila ya tiene un ítem de ese efecto. Usá otra fila.');
+      const equipBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'),
+      ).find(b => b.textContent?.includes('Equipar'));
+      expect(equipBtn?.disabled).toBe(true);
+      expect(stashMove()).toBeNull();
+    });
+
+    it('equips into another row that does not have that effect', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'ALL' }),
+        'ALL_CHALLENGES',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      doubleClick(poolTile('Escudo 2'));
+
+      expect(titles('.compartment:nth-child(1)')).toEqual(['Escudo 2']);
+      expect(stashMove()).toEqual({
+        direction: 'in',
+        art: shield2.art,
+      });
+      expect(selection).toHaveBeenCalledTimes(1);
+    });
   });
 });
