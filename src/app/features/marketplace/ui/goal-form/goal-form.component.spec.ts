@@ -1,12 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { EXTERNAL_ICON_KINDS } from '../../data-access/goal-benefit-art';
 import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
 import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { GoalFormComponent } from './goal-form.component';
 
 /** The manage row tpi-market sends for an offer, before `mapOffer`. */
@@ -1850,6 +1853,100 @@ describe('GoalFormComponent', () => {
       });
       fixture.detectChanges();
       expect(component.step()).toBe(1);
+    });
+  });
+
+  describe('external benefit icon', () => {
+    const picker = (): ItemIconPickerComponent | undefined =>
+      fixture.debugElement.query(By.directive(ItemIconPickerComponent))?.componentInstance as
+        ItemIconPickerComponent | undefined;
+
+    function fillExternalGoal(): void {
+      component.title.set('Meta con ícono');
+      component.targetAmountStr.set('500');
+      component.benefitType.set('EXTERNAL');
+      component.externalBenefitTitle.set('Beneficio');
+      component.contributionMode.set('FREE');
+      component.maxPerStudentStr.set('10');
+      component.closesAt.set('2026-10-25T23:59');
+      fixture.detectChanges();
+    }
+
+    function storedGoal(overrides: Partial<GoalProfessorView>): GoalProfessorView {
+      return {
+        goalId: 20,
+        title: 'Meta editable',
+        status: 'DRAFT',
+        benefitType: 'EXTERNAL',
+        externalBenefit: { title: 'Puntos extra', icon: 'chest-coins' },
+        contributionMode: 'FIXED',
+        fixedAmount: 50,
+        onFailure: 'REFUND',
+        targetAmount: 500,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-12-01T23:59:59',
+        remainingSeconds: 3600,
+        hasContributions: false,
+        ...overrides,
+      };
+    }
+
+    it('offers the icon picker only for an external benefit', () => {
+      expect(picker()).toBeUndefined();
+
+      component.benefitType.set('EXTERNAL');
+      fixture.detectChanges();
+
+      expect(picker()).toBeDefined();
+      expect(picker()?.shapeKinds()).toEqual(EXTERNAL_ICON_KINDS);
+      expect(picker()?.showColors()).toBe(false);
+    });
+
+    it('shows the trophy while nothing is picked and sends no icon', () => {
+      const drafts: GoalCreateRequest[] = [];
+      component.saveDraft.subscribe(req => drafts.push(req));
+      fillExternalGoal();
+
+      expect(picker()?.shape()).toBe(EXTERNAL_ICON_KINDS.indexOf('trophy') + 1);
+
+      component.submitCreate(false);
+
+      expect(drafts[0].externalBenefit).toEqual({ title: 'Beneficio', description: undefined });
+    });
+
+    it('sends the picked icon', () => {
+      const drafts: GoalCreateRequest[] = [];
+      component.saveDraft.subscribe(req => drafts.push(req));
+      fillExternalGoal();
+
+      picker()?.shapeSelect.emit(EXTERNAL_ICON_KINDS.indexOf('fire') + 1);
+      fixture.detectChanges();
+      expect(picker()?.shape()).toBe(EXTERNAL_ICON_KINDS.indexOf('fire') + 1);
+
+      component.submitCreate(false);
+
+      expect(drafts[0].externalBenefit?.icon).toBe('fire');
+    });
+
+    it('loads the stored icon when editing', () => {
+      fixture.componentRef.setInput('initialGoal', storedGoal({}));
+      fixture.detectChanges();
+
+      expect(component.externalIcon()).toBe('chest-coins');
+      expect(picker()?.shape()).toBe(EXTERNAL_ICON_KINDS.indexOf('chest-coins') + 1);
+    });
+
+    it('hides the picker once the goal has contributions, like the rest of the benefit', () => {
+      fixture.componentRef.setInput(
+        'initialGoal',
+        storedGoal({ status: 'OPEN', contributorsCount: 2, hasContributions: true }),
+      );
+      fixture.detectChanges();
+
+      expect(picker()).toBeUndefined();
     });
   });
 });

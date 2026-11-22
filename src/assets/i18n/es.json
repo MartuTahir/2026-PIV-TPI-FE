@@ -10099,6 +10099,28 @@
           "externalBenefitPlaceholder": "Ej. Clase de consulta extra o actividad especial",
           "externalDesc": "Detalles del beneficio externo",
           "externalDescPlaceholder": "Detallá las condiciones o cómo se otorgará",
+          "externalIcon": {
+            "note": "Opcional. Los alumnos lo ven en la meta. Sin elegir, se muestra un trofeo.",
+            "hint": "Opcional. Elegí el ícono que ven los alumnos para este beneficio; por defecto es un trofeo.",
+            "changeAria": "Cambiar ícono (actual: {{ shape }})",
+            "shapes": {
+              "shield": "Escudo",
+              "heart": "Corazón",
+              "xp": "Experiencia",
+              "xpBoost": "Boost de XP",
+              "coinsBoost": "Boost de monedas",
+              "coin": "Moneda",
+              "aiToken": "Token de IA",
+              "chest": "Cofre",
+              "chestCheap": "Cofre barato",
+              "chestIron": "Cofre de hierro",
+              "chestEmerald": "Cofre esmeralda",
+              "chestCoins": "Cofre de monedas",
+              "chestHearts": "Cofre de vidas",
+              "fire": "Llama",
+              "trophy": "Trofeo"
+            }
+          },
           "targetAmount": "Meta total de monedas",
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",

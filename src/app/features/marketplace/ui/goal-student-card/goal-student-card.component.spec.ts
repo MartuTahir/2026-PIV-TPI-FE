@@ -7,6 +7,7 @@ import { GenericProgress } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
+import { itemIconKinds } from '../../../../testing/dom.testing';
 import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 import { GoalStudentCardComponent } from './goal-student-card.component';
 
@@ -117,9 +118,19 @@ describe('GoalStudentCardComponent', () => {
 
     expect(host().querySelector('.benefit-box app-market-benefit')).toBeTruthy();
     expect(host().querySelector('.benefit-box .name')?.textContent).toBe('Punto adicional');
-    expect(host().querySelector('.benefit-box generic-item-icon[kind="trophy"]')).toBeNull();
-    expect(host().querySelectorAll('generic-item-icon[kind="trophy"]')).toHaveLength(1);
-    expect(host().querySelector('.art generic-item-icon[kind="trophy"]')).toBeTruthy();
+    expect(itemIconKinds(fixture, '.benefit-box')).toEqual([]);
+    expect(itemIconKinds(fixture)).toEqual(['trophy']);
+    expect(itemIconKinds(fixture, '.art')).toEqual(['trophy']);
+  });
+
+  it('draws the icon picked for an external benefit in the art band', () => {
+    show({
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Punto adicional', icon: 'chest-hearts' },
+    });
+
+    expect(itemIconKinds(fixture)).toEqual(['chest-hearts']);
+    expect(itemIconKinds(fixture, '.art')).toEqual(['chest-hearts']);
   });
 
   it('shows the reward of an item as one compact line in row layout: no second icon, no description', () => {
