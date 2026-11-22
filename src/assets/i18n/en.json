@@ -672,6 +672,7 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "That target is inactive and can't be assigned. Activate it or choose another.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "There is no active execution target to grade this challenge. Tell an administrator so they can activate one.",
       "COMMUNITY_READ_ONLY": "This community is archived and read-only. You can no longer post, comment or vote; if you need to take part, ask a teacher.",
+      "COMMUNITY_FORUM_ARCHIVED": "This forum is archived and read-only: you cannot post, answer, comment, vote, edit or delete.",
       "COMMUNITY_SELF_VOTE": "You can't vote on your own content. Vote on posts or comments from other people.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "The file is larger than allowed. Choose a smaller one or compress it, then upload it again.",
       "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "This type of file can't be attached. Choose a file in a supported format and upload it again.",
@@ -726,6 +727,10 @@
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
       "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
+      "COURSE_INVITATION_CODE_INVALID": "That invitation code does not match any course. Check it and try again.",
+      "COURSE_ENROLLMENT_CLOSED": "Enrollment for this course is closed.",
+      "COURSE_COHORT_FULL": "The course has reached its maximum number of students.",
+      "COURSE_STUDENT_NUMBER_TAKEN": "That student number already belongs to another student. Check the number you entered.",
       "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course.",
       "COURSE_GROUP_NAME_TAKEN": "A group with that name already exists in this course. Choose another name.",
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
@@ -5836,7 +5841,7 @@
     },
     "language": "Language",
     "items": {
-      "dashboard": "Dashboard",
+      "dashboard": "Home",
       "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
@@ -5852,7 +5857,6 @@
       "wallet": "Wallet",
       "resources": "Wallet",
       "backpack": "Backpack",
-      "gameRooms": "Game Room",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -5910,6 +5914,19 @@
       "PROFESSOR": "Professor",
       "GESTOR": "Manager",
       "ADMIN": "Administrator"
+    },
+    "backTo": "Back to {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Your status in this course",
+      "lives": "Lives",
+      "coins": "Coins",
+      "aiCredits": "AI credits",
+      "adventureMode": "Adventure Mode",
+      "myBadges": "My badges",
+      "showAgent": "Show assistant",
+      "practicalEnvironment": "Install the IDE",
+      "openStatus": "See your status in the course",
+      "menuAria": "Course status for {{ name }}"
     },
     "languages": {
       "es": "Spanish",
@@ -7432,13 +7449,14 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Read",
+          "label": "Read access",
           "description": "Look up your courses, quizzes and rubrics."
         },
         "agent.draft": {
-          "label": "Prepare drafts",
-          "description": "Create and edit drafts. Nothing is published without your review."
-        }
+          "label": "Write access",
+          "description": "Create hidden drafts and questions in your bank. Nothing is published without your review."
+        },
+        "hint": "\"Write access\" only creates hidden drafts and bank questions: it never publishes or deletes anything."
       },
       "dialog": {
         "title": "Create agent token",
@@ -7489,6 +7507,197 @@
         "ineligible": "Your account cannot create agent tokens.",
         "limit": "You reached the maximum of active tokens. Revoke one to create another.",
         "unknown": "The token could not be created. Check the data and try again."
+      },
+      "tabs": {
+        "label": "Agent access sections",
+        "tokens": "Tokens",
+        "connect": "Connect agent",
+        "tools": "Tools"
+      },
+      "install": {
+        "intro": {
+          "title": "How it works",
+          "short": {
+            "reads": "Reads your courses, questions and rubrics",
+            "drafts": "Creates hidden drafts and questions",
+            "never": "Never publishes or sees a student's data"
+          },
+          "server": "Server address"
+        },
+        "security": {
+          "title": "Your token is like your password",
+          "short": "It is shown only once: do not paste it into chats or repositories."
+        },
+        "pick": {
+          "title": "Your setup",
+          "os": "Operating system",
+          "client": "Tool"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "Not tested",
+        "untested": "Not tested by the team",
+        "untestedNote": "We have not tested this tool with AulaQuest yet. The steps follow its official documentation: if something does not match, let us know.",
+        "showing": "Showing the steps for {{ client }} on {{ os }}.",
+        "steps": {
+          "title": "Steps for {{ client }} on {{ os }}",
+          "requirements": {
+            "title": "Check the requirements",
+            "http": "Have {{ client }} installed and up to date. Nothing else needs to be installed: {{ client }} connects straight to the AulaQuest server.",
+            "powershell": "The commands are for PowerShell, not for the Command Prompt."
+          },
+          "token": {
+            "title": "Create a token",
+            "text": "Check Read access and, if you want the agent to prepare drafts, also Write access: the draft tools need both permissions. Copy the token as soon as it appears."
+          },
+          "save": {
+            "title": "Load the token without leaving it in the history",
+            "prompt": "Paste your token",
+            "unix": "Paste the token and press Enter: it is not shown on screen and is not kept in the history. It applies to this terminal; if you open another one, repeat it.",
+            "fish": "If you use fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Paste the token and press Enter: it is not shown on screen and the history keeps only the variable name. It applies to this PowerShell window.",
+            "persistTitle": "To avoid repeating it in every terminal",
+            "persistUnix": "{{ client }} reads the token from the environment every time it starts. Save it in a file only you can read and load it from {{ file }}:",
+            "persistWindows": "{{ client }} reads the token from the environment every time it starts. Save it as a variable of your Windows user (it stays in plain text, like any environment variable) and open {{ client }} again:"
+          },
+          "register": {
+            "title": "Register the server",
+            "claudeCode": "Claude Code stores the token in {{ file }}, in plain text: do not share that file.",
+            "codex": "Codex stores only the variable name, never the token. That is why TPI_MCP_TOKEN must exist in the terminal where you open codex: if it is missing, it connects without a token and the server rejects it.",
+            "gemini": "Gemini CLI stores the token in {{ file }}, in plain text. Google replaced it with Antigravity CLI: if you already switched, the command may be different.",
+            "opencodeEdit": "Then open {{ file }} and add \"oauth\": false (without it, opencode tries to sign in on its own). The entry ends up like this:"
+          },
+          "verify": {
+            "title": "Check that it connected",
+            "claudeCode": "It must say Connected. Inside Claude Code, /mcp shows aulaquest with its tools.",
+            "codex": "aulaquest must appear in the list. Inside Codex, /mcp shows its tools.",
+            "gemini": "aulaquest must appear as connected.",
+            "opencode": "aulaquest must appear as connected."
+          }
+        },
+        "try": {
+          "title": "Try it",
+          "lead": "Ask it something in plain language; the agent picks the tool on its own. For example:",
+          "cohorts": "List my cohorts and tell me which ones are drafts.",
+          "sections": "Which units and sections does my Programming IV cohort have?",
+          "question": "Create a multiple-choice question about inheritance in Java, with 4 options, in the question bank of that cohort.",
+          "unit": "Build a hidden unit with three reading links about testing in my draft cohort.",
+          "copy": "Copy example",
+          "copied": "Example copied",
+          "copyFailed": "Could not copy",
+          "note": "Whatever the agent creates stays hidden, as a draft or in your question bank. Review it and publish it yourself from AulaQuest."
+        },
+        "manage": {
+          "title": "Change or revoke the token",
+          "revoke": "To revoke it, select Revoke on its row in the Tokens tab. The agent loses access on its next action.",
+          "rotate": "To change it (for example, when it expires), create a new token, load it as in step 3 and then:",
+          "rotateClaudeCode": "Remove the previous registration and repeat step 4:",
+          "rotateGemini": "Remove the previous registration and repeat step 4:",
+          "rotateEnv": "Nothing else: {{ client }} reads the new token from the environment. If you saved it in a file or in a user variable, replace it there."
+        },
+        "trouble": {
+          "title": "If something fails",
+          "rejected": {
+            "label": "Invalid token (401)",
+            "text": "Check that you copied the whole token and that it has not expired or been revoked. If the tool reads it from the environment, make sure TPI_MCP_TOKEN exists where you opened it."
+          },
+          "login": {
+            "label": "It asks you to sign in",
+            "text": "The tool is not sending the token. Check the environment variable; in opencode, that the entry has \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "It has no permission to create",
+            "text": "Your token has Read access only. Create another one with Read and Write access."
+          },
+          "rateLimited": {
+            "label": "Too many requests (429)",
+            "text": "Wait the seconds the message says and try again."
+          },
+          "unavailable": {
+            "label": "An error page instead of an answer",
+            "text": "The server is not available or the network blocks it. Try later; if it persists, tell whoever runs AulaQuest at your institution."
+          }
+        },
+        "tools": {
+          "title": "Agent tools",
+          "lead": "The {{ total }} actions the agent can use. It picks them on its own from what you ask: no need to name them.",
+          "search": "Search tool",
+          "clearSearch": "Clear search",
+          "scope": "Permission",
+          "all": "All",
+          "results": "{{ count }} of {{ total }} tools",
+          "emptyTitle": "No tool matches.",
+          "emptyText": "Try another word or show them all.",
+          "clear": "Clear filters",
+          "groups": {
+            "course": "Courses and structure",
+            "courseDrafts": "Course drafts",
+            "cohortSummaries": "Cohort summaries",
+            "courseImport": "Whole course in one step",
+            "questionBank": "Question bank",
+            "challenges": "Challenges",
+            "rubrics": "Rubrics and catalogs",
+            "market": "Market"
+          },
+          "items": {
+            "listCourseBases": "Lists the subjects (course bases) of an institution or those of your cohorts.",
+            "listMyCohorts": "Lists the cohorts you teach, with their status.",
+            "getCohort": "Shows one of your cohorts.",
+            "listSections": "Lists the units and sections of a cohort.",
+            "listContents": "Lists the materials of a cohort or of a section.",
+            "getCourseStructure": "Shows at once the tree of a cohort you teach: units, sections and materials.",
+            "createCohortDraft": "Creates a draft cohort for an existing subject.",
+            "cloneCohortDraft": "Copies a cohort you teach into a new draft cohort, with everything hidden and you as the only professor.",
+            "createHiddenSection": "Creates a hidden unit or section in a draft cohort.",
+            "createLinkContent": "Adds a link or an external video (https) to a hidden section.",
+            "getCohortSummary": "Shows the totals of a cohort you teach: enrollments, invitations, groups and attendance.",
+            "getPendingCorrectionsSummary": "Counts the uncorrected answers and open appeals of a cohort, without showing the answers.",
+            "getGradeSummary": "Shows the aggregated grades of a cohort (average, median, distribution), never a single student's.",
+            "validateCourseImport": "Checks a whole course before creating it, without creating anything.",
+            "importCourse": "Creates a whole draft course: cohort, units, sections, materials and hidden quizzes.",
+            "getCourseImport": "Shows how the creation of a whole course is going.",
+            "listCourseImports": "Lists the whole-course creations of a cohort.",
+            "searchItems": "Searches your question bank, without showing the correct answers.",
+            "listBankCategories": "Lists the categories of the question bank of a cohort you teach.",
+            "getItem": "Shows one question of the bank, with its answer key.",
+            "createItem": "Creates a question in the bank of a cohort you teach.",
+            "createItems": "Creates 1 to 20 questions at once in that bank.",
+            "listChallenges": "Lists your challenges, from all your cohorts or from one.",
+            "getChallenge": "Shows a challenge and its status.",
+            "getTheoreticalContent": "Shows the quiz of a theoretical challenge, with its answer keys.",
+            "createTheoreticalChallenge": "Creates a draft theoretical challenge, with no questions and unpublished.",
+            "composeTheoreticalQuiz": "Builds the quiz of a draft theoretical challenge with bank or new questions, without publishing it.",
+            "getRubric": "Shows the evaluation rubric of a practical challenge.",
+            "listEvaluationProfiles": "Lists the published evaluation profiles or your own.",
+            "getCriteriaCatalog": "Shows the catalog of rubric criteria.",
+            "getCriteriaPresets": "Shows suggested criteria for a programming language.",
+            "getTechnologyCatalog": "Shows the technology catalog of practical challenges.",
+            "validateRubric": "Checks a rubric in JSON or YAML without saving it.",
+            "listMarketTemplates": "Lists the market item templates and which ones the agent can use.",
+            "listMarketItems": "Lists the offers, chests, goals or auction drafts of the market of a cohort you teach.",
+            "createMarketOfferDraft": "Creates a paused shield, extra life or XP booster offer in the market of a cohort.",
+            "createChestDraft": "Creates a draft chest with prizes from the cohort offers and visible odds.",
+            "createGoalDraft": "Creates an unpublished collective goal; if it is not reached, the coins are refunded.",
+            "createAuctionDraft": "Creates an unscheduled draft auction; losing bidders never pay."
+          }
+        },
+        "cannot": {
+          "title": "What the agent cannot do",
+          "lead": "Even if you ask it to, AulaQuest refuses:",
+          "publish": "Publish, activate or archive courses, sections or challenges.",
+          "edit": "Edit or delete anything that already exists, except building the quiz of a draft theoretical challenge.",
+          "visible": "Show anything to your students: everything it creates stays hidden, as a draft or paused.",
+          "market": "Activate offers or publish market chests, goals or auctions, charge losing bidders, or offer AI credits or coin boosters.",
+          "grade": "Grade or correct, or see a student's data (enrollments, submissions, attempts or grades): of a cohort it only sees aggregated summaries.",
+          "files": "Upload files, create repositories or create practical challenges.",
+          "settings": "Save rubrics, assign professors or turn on the AI assistant of a course.",
+          "accounts": "See invitation codes, other users or other tokens.",
+          "keysTitle": "It sees what you see",
+          "keys": "It can read the answer keys of your questions and challenges, as you can. Keep that in mind before sharing what it answers."
+        }
       }
     },
     "assistantKey": {
@@ -10296,8 +10505,7 @@
         "filtersActive": "Filters ({{ count }} active)",
         "filtersDone": "Done",
         "results": "Results",
-        "chests": "Chests",
-        "gameRooms": "Game room"
+        "chests": "Chests"
       },
       "store": {
         "typeLabel": "Type",
@@ -11072,12 +11280,14 @@
           "coins": {
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
-            "add": "Add coins"
+            "add": "Add coins",
+            "addedListTitle": "Loaded coin prizes"
           },
           "xp": {
             "title": "XP",
             "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
-            "add": "Add XP"
+            "add": "Add XP",
+            "addedListTitle": "Loaded XP prizes"
           },
           "pausedReason": "Paused offer: activate it to add it as a prize."
         },
@@ -22720,6 +22930,7 @@
       "retryMembership": "Retry access check",
       "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
+      "backToHome": "Back to Home",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
       "readOnlyTitle": "Read-only access",
@@ -23132,11 +23343,6 @@
           "one": "1 link set up",
           "many": "{{ count }} links and channels set up"
         },
-        "gameRoom": {
-          "title": "Game Room",
-          "summaryOn": "Enabled",
-          "summaryOff": "Disabled"
-        },
         "integrations": {
           "title": "Integrations",
           "none": "No connected services",
@@ -23159,13 +23365,6 @@
           "modified": "Modified",
           "invalid": "Has errors"
         }
-      },
-      "gameRoom": {
-        "switch": "Game Room",
-        "warningTitle": "Game Room for adults only",
-        "warningMessage": "The game room is only for people aged 18 or older.",
-        "confirm": "Enable",
-        "cancel": "Cancel"
       },
       "leave": {
         "title": "Unsaved changes",
@@ -24369,7 +24568,6 @@
       "loading": "Loading attendance…",
       "nav": {
         "aria": "Attendance sections",
-        "take": "Take attendance",
         "history": "History and alerts",
         "ranking": "Ranking",
         "settings": "Settings"
@@ -24423,18 +24621,13 @@
         "conflict": "The course is archived or the change clashes with another one."
       },
       "start": {
-        "methodTitle": "Attendance methods",
         "errorTitle": "We could not open the list",
         "manual": {
           "title": "Manual entry",
-          "body": "Mark each student with the keyboard or with checkboxes.",
-          "action": "Open list",
           "opening": "Opening list…"
         },
         "qr": {
           "title": "QR code",
-          "body": "Students scan a changing code and confirm from their phone.",
-          "action": "Start class with QR",
           "opening": "Opening class…"
         },
         "existing": {
@@ -24447,8 +24640,6 @@
         },
         "qrExit": {
           "title": "Exit QR",
-          "body": "Each student shows their pass from the app. You or your assistants scan it at the door, and only then they are present.",
-          "action": "Start class with exit QR",
           "opening": "Opening class…"
         }
       },
@@ -24479,8 +24670,8 @@
         "noName": "Student without a name",
         "endOfList": "You reached the end of the list.",
         "noClassTitle": "There is no open class",
-        "noClassBody": "Open a list from “Take attendance” to start marking.",
-        "backToStart": "Go to Take attendance",
+        "noClassBody": "Open a list from “Today's class”, above the history, to start marking.",
+        "backToStart": "Go to Attendance",
         "loadError": "We could not load the class.",
         "modeLabel": "Entry mode",
         "modeKeys": "Keyboard",
@@ -24541,7 +24732,7 @@
         "matrix": {
           "title": "Attendance by class",
           "emptyTitle": "There are no classes to show yet.",
-          "emptyBody": "Open a list from “Take attendance” to start the history.",
+          "emptyBody": "Open a list from “Today's class”, right above, to start the history.",
           "saved": "Change saved.",
           "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
           "hint": "Click a cell to choose Present or Absent and its tags; each change is saved at once. With the cell chosen you can also use the status letters and the arrows to move around. Click the note icon to read it.",
@@ -24676,8 +24867,6 @@
       "qr": {
         "codeAlt": "QR code to register attendance",
         "countdown": "Time until the code changes",
-        "presentCaption": "present",
-        "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "liveSyncErrorTitle": "Live attendance could not be updated.",
@@ -24691,7 +24880,6 @@
           "confirm": "Close class and leave"
         },
         "tabPanel": "Professor panel",
-        "tabProjector": "Projector view",
         "live": "Live",
         "closed": "Closed",
         "projectorClosedTitle": "The class is closed.",
@@ -24766,7 +24954,31 @@
           "body": "Students will no longer be able to record their attendance.",
           "confirm": "Close class"
         },
-        "reopenedToast": "Class reopened. The code works again."
+        "reopenedToast": "Class reopened. The code works again.",
+        "titleToday": "Today's class · {{ day }}",
+        "titleOtherDay": "Class of {{ day }}",
+        "presentOfTotal": "{{ present }} of {{ total }}",
+        "changesIn": "The code changes in {{ seconds }} s so it cannot be shared with a photo.",
+        "howTo": {
+          "title": "How to register",
+          "body": "Scan the code with your phone camera and sign in to confirm."
+        },
+        "fullscreen": {
+          "open": "Project QR",
+          "exit": "Exit full screen",
+          "close": "Close attendance"
+        },
+        "static": {
+          "title": "Fixed QR",
+          "body": "The code does not change until you close the attendance. If someone shares it with a photo, you will see it in the panel alerts.",
+          "enable": "Keep QR fixed",
+          "disable": "Back to the changing QR",
+          "confirmTitle": "Keep the QR fixed?",
+          "confirmBody": "The code will stop changing until you close the attendance. It helps when phones are slow to scan, but anyone with a photo of the code could register without being in the classroom.",
+          "confirm": "Keep fixed",
+          "soonTitle": "Coming soon",
+          "soonBody": "The fixed QR is not connected yet: for now the code keeps changing so it cannot be shared with a photo."
+        }
       },
       "scan": {
         "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
@@ -24885,7 +25097,17 @@
           "NOT_IN_ROSTER": "The student is no longer enabled in this course."
         },
         "otherClass": "That pass belongs to another class."
-      }
+      },
+      "today": {
+        "title": "Today's class · {{ day }}",
+        "none": "You have not taken attendance yet. Choose how.",
+        "done": "You already took attendance today. If you need another one, choose how.",
+        "running": "A class is in progress: {{ method }}.",
+        "resume": "Back to the class",
+        "loadError": "We could not check whether there are classes today. You can retry or choose how to take attendance anyway."
+      },
+      "settingsTitle": "Attendance settings",
+      "settingsDescription": "Statuses, QR attendance and absence alerts of this course."
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -26724,7 +26946,7 @@
     },
     "preview": {
       "routeTitle": "File preview",
-      "back": "Back to the course",
+      "back": "Back to Course",
       "loading": "Loading the preview...",
       "retry": "Try again",
       "openInNewTab": "Open in a new tab",
@@ -41211,12 +41433,6 @@
           "hint": "They are missing the logo or the name shown at sign-in.",
           "action": "Complete branding",
           "actionFor": "Complete branding of {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspended",
-          "hint": "Their members cannot sign in until you reactivate them.",
-          "action": "Reactivate",
-          "actionFor": "Reactivate {{ name }}"
         }
       }
     },
@@ -42368,11 +42584,6 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
-    "visibility": {
-      "title": "Relations for the student",
-      "hide": "Hide",
-      "requiresNote": "Hiding \"requires\" only changes the drawing, not the unlock."
-    },
     "batch": {
       "start": "Connect multiple sources",
       "close": "Close connect prerequisites",
@@ -46275,1072 +46486,6 @@
       "unavailable": "I cannot answer from here right now. Try again later.",
       "blocked": "I could not process that message. Check it and try again.",
       "failed": "Your message could not be sent. Try again."
-    }
-  },
-  "casino": {
-    "title": "Game Room",
-    "picker": {
-      "subtitle": "Pick a course to see its game rooms. Only the courses with the game room enabled in their settings are listed.",
-      "loading": "Loading your courses",
-      "region": "Your courses",
-      "emptyTitle": "You have no active courses",
-      "emptyDescription": "Once you have an active course, its game rooms will show up here.",
-      "noneEnabledTitle": "No course has the game room enabled",
-      "noneEnabledDescription": "The teaching team can enable it in the course settings.",
-      "toCourses": "Go to my courses",
-      "enter": "View rooms",
-      "enterAria": "View the rooms of {{ name }}",
-      "roomsNone": "No rooms",
-      "roomsNonePublished": "No published rooms",
-      "roomCountOne": "{{ n }} room",
-      "roomCountOther": "{{ n }} rooms",
-      "openCountOne": "{{ n }} open now",
-      "openCountOther": "{{ n }} open now",
-      "openCountNone": "None open now"
-    },
-    "rooms": {
-      "subtitleStaff": "The rooms you created in this course, its bank and the casino summary.",
-      "subtitleStudent": "The published rooms of this course and what you need to join.",
-      "back": "All courses",
-      "listTitle": "Rooms",
-      "region": "Rooms of the course",
-      "loading": "Loading the rooms",
-      "emptyStaffTitle": "This course has no rooms yet",
-      "emptyStaffDescription": "Once you create a roulette, blackjack or truco room it will show up here.",
-      "emptyStudentTitle": "There are no published rooms",
-      "emptyStudentDescription": "Once your teacher publishes a room it will show up here.",
-      "detail": "View details",
-      "detailAria": "View the details of {{ name }}",
-      "openNow": "Open now",
-      "closedNow": "Closed now",
-      "noun": "rooms",
-      "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} rooms)",
-      "backPrefix": "Back to",
-      "open": "Open",
-      "closedOpensAt": "Closed · opens at {{ time }}",
-      "opensAt": "Opens at {{ time }}",
-      "rules": "Rules",
-      "rulesAria": "View rules for {{ name }}",
-      "playAria": "Play in {{ name }}",
-      "editAria": "Edit {{ name }}"
-    },
-    "detail": {
-      "back": "Rooms of the course",
-      "loading": "Loading the room",
-      "summaryTitle": "Summary",
-      "commission": "House commission",
-      "commissionHint": "of what the losing team loses",
-      "match": "Match",
-      "matchWithFlor": "To {{ n }} points, with flor",
-      "matchWithoutFlor": "To {{ n }} points, without flor",
-      "range": "{{ min }} to {{ max }}",
-      "maxCashOut": "Maximum cash-out",
-      "maxPayoutSpin": "Maximum payout per spin",
-      "maxPayoutRound": "Maximum payout per round",
-      "ofBudget": "{{ percent }} % of the bank budget",
-      "overBudget": "Over the bank",
-      "betTypes": "Bet types",
-      "betTypesCount": "{{ n }} of {{ total }}",
-      "argentineTime": "Argentine time",
-      "sessionsPerDay": "Sessions per day",
-      "sessionsValue": "Up to {{ n }} per student",
-      "idleTruco": "Outside a match",
-      "bank": "Bank",
-      "trucoBank": "Does not play: it only takes the commission",
-      "perTurn": "Per turn",
-      "plays": "Plays",
-      "toBet": "To bet",
-      "flor": "Flor",
-      "withFlor": "With flor",
-      "withoutFlor": "Without flor",
-      "betGroup": {
-        "straight": "Straight",
-        "simple": "Even-money",
-        "dozens": "Dozen and column"
-      },
-      "notOffered": "Not offered",
-      "payout": "{{ n }} to 1",
-      "noCap": "Up to the bet per spin",
-      "columnType": "Bet type",
-      "columnPayout": "Payout",
-      "columnCap": "Cap per spin",
-      "betsCaption": "Roulette bet types by group, with what each one pays and its cap per spin",
-      "rulesTitle": {
-        "roulette": "Bet types and payouts",
-        "blackjack": "Table rules",
-        "truco": "Match rules"
-      },
-      "openSessions": "Sessions already open keep the settings they started with: your changes apply to the next ones.",
-      "pausedNotice": "The room is paused: it takes no new sessions or bets. Whoever was playing can only cash out their chips.",
-      "beforePublish": "Before publishing",
-      "bankShort": "The bank does not cover the maximum payout per {{ per }}: it needs {{ need }} coins and the budget is {{ budget }}. Raise the bank budget or lower the maximum bet.",
-      "coinRange": "{{ min }} to {{ max }} coins",
-      "sessionsStaffOne": "1 per student",
-      "sessionsStaffOther": "Up to {{ n }} per student",
-      "sessionsStudentOne": "1 session",
-      "sessionsStudentOther": "Up to {{ n }} sessions",
-      "playOpensAt": "Play · opens at {{ time }}",
-      "playClosed": "Play · closed now",
-      "seatsOne": "{{ n }} seat",
-      "seatsOther": "{{ n }} seats",
-      "decksOne": "{{ n }} deck",
-      "decksOther": "{{ n }} decks",
-      "trucoSummary": "{{ mode }} · {{ points }}"
-    },
-    "status": {
-      "draft": "Draft",
-      "published": "Published",
-      "paused": "Paused"
-    },
-    "game": {
-      "roulette": "Roulette",
-      "blackjack": "Blackjack",
-      "truco": "Truco"
-    },
-    "error": {
-      "forbiddenTitle": "You have no access to the rooms of this course",
-      "forbiddenDescription": "Game rooms are only visible to the teaching staff and the enrolled students of the course.",
-      "notFoundTitle": "We could not find this room",
-      "notFoundDescription": "It may have been paused or removed. Go back to the list of rooms.",
-      "genericTitle": "We could not load the Game Room",
-      "genericDescription": "Check your connection and try again.",
-      "retry": "Retry",
-      "unavailableTitle": "The casino is not available in this course",
-      "unavailableDescription": "The course may not have the casino enabled yet. Try again later.",
-      "disabledTitle": "Game room not enabled",
-      "disabledDescription": "This course does not have the game room enabled."
-    },
-    "bank": {
-      "title": "Course bank",
-      "loading": "Loading the bank",
-      "budget": "Budget",
-      "balance": "Balance",
-      "reserved": "Reserved for bets in play",
-      "available": "Available for new bets",
-      "refill": "Automatic refill",
-      "refillWeek": "Every Monday, up to the budget",
-      "refillCohort": "No automatic refill",
-      "maxNetWinDay": "Maximum win per student per day",
-      "maxNetWinWeek": "Maximum win per student per week",
-      "missingTitle": "This course has no bank yet",
-      "missingDescription": "Without a bank no room can be published and no bet can be taken.",
-      "loadFailed": "We could not load the bank. Try again.",
-      "configure": "Set up bank",
-      "topUp": "Top up",
-      "configTitle": "Set up the bank",
-      "configSubtitle": "Budget, automatic refill and win caps per student.",
-      "topUpTitle": "Top up the bank",
-      "topUpSubtitle": "Adds coins to the balance, even above the budget.",
-      "budgetHint": "When the bank is created, the balance starts at this value.",
-      "capHint": "Empty: no cap.",
-      "topUpAmount": "Coins to add",
-      "save": "Save bank",
-      "topUpConfirm": "Top up bank",
-      "saving": "Saving…",
-      "cancel": "Cancel",
-      "close": "Close",
-      "saved": "Bank set up",
-      "toppedUp": "Bank topped up",
-      "errors": {
-        "required": "Fill in this field.",
-        "integer": "Enter a whole number, without decimals.",
-        "min": "It must be 1 or more."
-      }
-    },
-    "summary": {
-      "title": "Casino summary",
-      "hint": "Totals since the course opened its casino.",
-      "loading": "Loading the summary",
-      "buyIns": "Coins that came in",
-      "payouts": "Coins that were cashed out",
-      "netIssuance": "Net issuance (cash-outs minus buy-ins)",
-      "sessions": "Game sessions",
-      "rounds": "Rounds played",
-      "loadFailed": "We could not load the summary. Try again."
-    },
-    "groups": {
-      "general": "General",
-      "buyIn": "Buy-in and cash-out",
-      "bets": "Bets",
-      "betTypes": "Bet types and payouts",
-      "table": "Table",
-      "payouts": "Payouts",
-      "rules": "Rules",
-      "times": "Timing",
-      "match": "Match",
-      "stake": "Stake",
-      "waits": "Waiting times"
-    },
-    "config": {
-      "game": "Game",
-      "schedule": "Schedule",
-      "sessionsPerDay": "Sessions per day per student",
-      "idleTimeout": "Closed when idle for",
-      "buyIn": "Buy-in",
-      "minBuyIn": "Minimum buy-in",
-      "maxBuyIn": "Maximum buy-in",
-      "maxCashOut": "Maximum cash-out per session",
-      "bet": "Bet per round",
-      "betPerSpin": "Bet per spin",
-      "minBet": "Minimum bet",
-      "maxBet": "Maximum bet",
-      "maxBetPerSpin": "Maximum bet per spin",
-      "seats": "Seats per table",
-      "decks": "Decks",
-      "blackjackPayout": "Blackjack payout",
-      "allowDouble": "Doubling allowed",
-      "allowSplit": "Splitting allowed",
-      "allowInsurance": "Insurance allowed",
-      "dealerHitsSoft17": "Dealer hits on soft 17",
-      "bettingWindow": "Time to bet",
-      "turnTimeout": "Time per turn",
-      "mode": "Mode",
-      "points": "Points of the match",
-      "withFlor": "Played with flor",
-      "stake": "Stake per player",
-      "commission": "Table commission",
-      "waitSeconds": "Wait to fill the table",
-      "disconnectTolerance": "Disconnection tolerance"
-    },
-    "betType": {
-      "straight": "Straight up",
-      "red": "Red",
-      "black": "Black",
-      "even": "Even",
-      "odd": "Odd",
-      "low": "Low (1 to 18)",
-      "high": "High (19 to 36)",
-      "dozen": "Dozen",
-      "column": "Column"
-    },
-    "payout": {
-      "threeToTwo": "3 to 2",
-      "sixToFive": "6 to 5"
-    },
-    "mode": {
-      "oneVsOne": "1 vs 1",
-      "twoVsTwo": "2 vs 2",
-      "threeVsThree": "3 vs 3"
-    },
-    "value": {
-      "coinOne": "{{ n }} coin",
-      "coinOther": "{{ n }} coins",
-      "coinRange": "{{ min }} to {{ max }} coins",
-      "chipOne": "{{ n }} chip",
-      "chipOther": "{{ n }} chips",
-      "chipRange": "{{ min }} to {{ max }} chips",
-      "secondOne": "{{ n }} second",
-      "secondOther": "{{ n }} seconds",
-      "minuteOne": "{{ n }} minute",
-      "minuteOther": "{{ n }} minutes",
-      "yes": "Yes",
-      "no": "No",
-      "noLimit": "No limit",
-      "schedule": "From {{ from }} to {{ to }}",
-      "allDay": "All day",
-      "points": "To {{ n }} points",
-      "percent": "{{ n }}%",
-      "payout": "Pays {{ n }} to 1",
-      "payoutWithCap": "Pays {{ n }} to 1, up to {{ max }} per spin"
-    },
-    "errors": {
-      "versionConflict": "Someone else changed the room while you were editing it. What you typed is still here: reload the room to take its latest version and save again.",
-      "bankInsufficient": "The course bank does not cover the maximum payout of this room. Top up the bank or lower the maximum bet.",
-      "bankNotConfigured": "The course has no bank yet. Set it up on the rooms list before publishing.",
-      "stateConflict": "The room does not allow that action in its current status. Reload the page to see where it stands.",
-      "roomNotFound": "The room no longer exists. Go back to the rooms list.",
-      "gameNotAvailable": "That game is not available yet.",
-      "disabledForCourse": "This course does not have the game room enabled.",
-      "invalidField": "Check \"{{ field }}\": the value is not valid.",
-      "invalid": "Some values are not valid. Check the form.",
-      "forbidden": "You are not allowed to do this in this course.",
-      "generic": "We could not complete the action. Try again."
-    },
-    "actions": {
-      "create": "Create room",
-      "edit": "Edit",
-      "publish": "Publish",
-      "pause": "Pause",
-      "delete": "Delete",
-      "working": "One moment…",
-      "deleteTitle": "Delete the room \"{{ name }}\"?",
-      "deleteMessage": "The room stops being available and cannot be recovered.",
-      "deleteConfirm": "Delete room",
-      "cancel": "Cancel",
-      "published": "Room published",
-      "paused": "Room paused",
-      "deleted": "Room deleted",
-      "created": "Room created as a draft",
-      "saved": "Changes saved",
-      "editRoom": "Edit room",
-      "publishRoom": "Publish room",
-      "pauseRoom": "Pause room",
-      "deleteRoom": "Delete room",
-      "publishTitle": "Publish the room?",
-      "publishMessage": "Students will see it in the list of rooms and can play during its hours.",
-      "publishConfirm": "Publish",
-      "pauseTitle": "Pause the room?",
-      "pauseMessage": "It will take no new sessions or bets. Whoever is playing can only cash out. You can publish it again whenever you want.",
-      "pauseConfirm": "Pause"
-    },
-    "form": {
-      "createTitle": "New room",
-      "editTitle": "Edit room",
-      "createSubtitle": "Pick the game, start from a template and adjust what you want. The room stays a draft until you publish it.",
-      "editSubtitle": "Changes do not affect the sessions that are already open.",
-      "loading": "Loading the form",
-      "steps": {
-        "game": "Game",
-        "room": "Room",
-        "coins": "Coins",
-        "rules": "Rules",
-        "review": "Review"
-      },
-      "backTo": "Back to {{ step }}",
-      "nextTo": "Next: {{ step }}",
-      "stepInvalid": "Check the marked fields before going on.",
-      "gameTitle": "Which room do you want to open?",
-      "game": "Game",
-      "template": "Template",
-      "fixedTitle": "It cannot be changed",
-      "fixed": "The game and the template stay fixed once the room is created. Change the values in the next steps.",
-      "gameCard": {
-        "roulette": "Each student bets chips on numbers, colours or groups, against the bank of the course.",
-        "blackjack": "Each student plays their hand against the bank: whoever gets closest to 21 without going over wins.",
-        "truco": "Matches between students. The bank does not play: it can keep a commission."
-      },
-      "gameTag": {
-        "banked": "Against the bank",
-        "players": "Between students"
-      },
-      "difficulty": {
-        "easy": "Easy",
-        "medium": "Medium",
-        "hard": "Hard"
-      },
-      "difficultyWhy": {
-        "easy": "Low bets and rules in favour of the student.",
-        "medium": "Medium bets.",
-        "hard": "High bets and rules in favour of the bank."
-      },
-      "tierFacts": "Buy-in from {{ min }} to {{ max }} coins, bets up to {{ bet }} chips.",
-      "tierFactsTruco": "{{ mode }}, {{ stake }} coins per player, {{ commission }} % commission.",
-      "infoLabel": "More information",
-      "roomTitle": "Room details",
-      "name": "Room name",
-      "nameCount": "{{ n }} of {{ max }} characters",
-      "sessionsPerDay": "Sessions per day",
-      "scheduleBlock": "When it is played",
-      "allDay": "Open all day",
-      "allDayOn": "Students can come in at any time.",
-      "allDayOff": "Sessions only open within the schedule.",
-      "opensAt": "Opens at",
-      "closesAt": "Closes at",
-      "hour": "Hour",
-      "minute": "Minutes",
-      "coinsTitle": "How much goes in and out",
-      "coinsTrucoTitle": "How much is played",
-      "buyInBlock": "Buy-in and cash-out",
-      "betsBlock": "Bets",
-      "bank": {
-        "covered": "A round can pay up to {{ need }} coins; the bank budget ({{ budget }}) covers it.",
-        "short": "A round can pay up to {{ need }} coins and the bank budget is {{ budget }}: you will not be able to publish it like this.",
-        "notConfigured": "The course has no bank yet: set it up before publishing the room.",
-        "unknown": "We could not read the bank of the course: if it falls short, you will see it when publishing."
-      },
-      "rulesTitle": {
-        "roulette": "Roulette rules",
-        "blackjack": "Blackjack rules",
-        "truco": "Truco rules"
-      },
-      "timesBlock": "Times",
-      "tableBlock": "Table",
-      "playsBlock": "Allowed plays",
-      "matchBlock": "Match",
-      "betTypesBlock": "Bet types and payouts",
-      "betTable": {
-        "label": "Bet types",
-        "type": "Type",
-        "payout": "Pays",
-        "cap": "Cap per spin",
-        "payoutOf": "Payout of {{ type }}",
-        "capOf": "Cap of {{ type }}",
-        "payoutUnit": "to 1"
-      },
-      "reviewTitle": "Review the room",
-      "review": {
-        "template": "Template",
-        "name": "Name",
-        "buyIn": "Buy-in",
-        "bet": "Bet",
-        "offered": "Bets offered",
-        "offeredValue": "{{ n }} of {{ total }}",
-        "table": "Table",
-        "tableValue": "{{ seats }} seats · {{ decks }} decks",
-        "plays": "Double / split / insure",
-        "soft17": "Hits on soft 17",
-        "waitSeconds": "Table wait",
-        "none": "No"
-      },
-      "preview": {
-        "title": "How your students see it",
-        "sub": "It updates while you fill in the form.",
-        "unnamed": "Unnamed room",
-        "draft": "While it is a draft, only the teaching team sees it.",
-        "edit": "The changes show in the next session that opens."
-      },
-      "reading": {
-        "banked": "A student comes in with {{ buyIn }} and bets {{ bet }} per {{ per }}.",
-        "perSpin": "spin",
-        "perRound": "round",
-        "buyInRange": "{{ min }} to {{ max }} coins",
-        "betRange": "{{ min }} to {{ max }} chips",
-        "cashOut": "Once they reach {{ chips }} they can no longer bet and leave with all of them.",
-        "truco": "Each player puts in {{ stake }}. If their team wins, they get it back and add {{ each }}; if it loses, they are left with nothing.",
-        "trucoBank": "The bank keeps {{ coins }} per match.",
-        "trucoNoBank": "No commission: the bank neither wins nor loses."
-      },
-      "unit": {
-        "coins": "coins",
-        "chips": "chips",
-        "seconds": "seconds",
-        "percent": "%"
-      },
-      "flor": {
-        "label": "Flor",
-        "yes": "With flor",
-        "no": "Without flor"
-      },
-      "tips": {
-        "template": "Fills in every value of the room. Easy: low bets and rules in favour of the student. Hard: high bets and rules in favour of the bank. You adjust whatever you want afterwards.",
-        "name": "It is what students see in the list of rooms. Up to 150 characters.",
-        "schedule": "Outside this schedule nobody can open a session, bet or sit at a table. Argentina time.",
-        "sessionsPerDay": "How many times a day each student can open a session in this room. The day is counted in Argentina time.",
-        "buyIn": "In coins of the student wallet. When opening a session they pick how many become chips; when leaving, every chip left goes back to their wallet.",
-        "minBuyIn": "The least a student has to turn into chips to open a session.",
-        "maxBuyIn": "The most they can turn into chips when opening a session.",
-        "maxCashOut": "When the chips of the session reach this amount, the student can no longer bet and has to leave. They take all their chips. It cannot be lower than the maximum buy-in.",
-        "bets": "In chips: one chip is worth one coin.",
-        "minBet": "The smallest bet accepted.",
-        "maxBet": "The largest bet accepted per round. Each bet reserves in the bank what it could pay.",
-        "maxBetPerSpin": "The sum of every bet of one spin. Each spin reserves in the bank what it could pay.",
-        "betType": "Turn off the bet types you do not want to offer.",
-        "payout": "How much it pays per chip bet, on top of returning it: «35 to 1» returns the chip and adds 35.",
-        "cap": "Cap of what can be bet on that type in one spin. Empty: only the maximum bet per spin limits it.",
-        "times": "How long each player is waited for before going on without them.",
-        "turnBlackjack": "If the student does not play their turn in time, they stand automatically.",
-        "turnTruco": "If the player does not play in time, the system plays for them: it declines the pending call or plays their lowest card.",
-        "idleTimeoutSeconds": "If the student does nothing for this long, the session closes and their chips go back to their wallet.",
-        "idleTruco": "If the student does nothing for this long, the session closes and their chips go back to their wallet. It does not apply during a match in play: there the disconnection tolerance counts.",
-        "bettingWindowSeconds": "Starts with the first bet of the round. When it ends, cards are dealt to those who bet; if everyone seated bet, they are dealt earlier.",
-        "seats": "How many students play at once at a table.",
-        "decks": "With more decks it is harder to keep count of the cards already played.",
-        "blackjackPayout": "What the student gets for a blackjack with their first two cards. 3 to 2 favours them; 6 to 5 favours the bank.",
-        "allowDouble": "With the first two cards, double the bet in exchange for a single extra card.",
-        "allowSplit": "Split two cards of the same value into two hands, once per round.",
-        "allowInsurance": "When the bank shows an ace, bet half the bet aside that it has blackjack.",
-        "dealerHitsSoft17": "With 17 counting an ace as 11, the bank draws another card instead of standing. Favours the bank.",
-        "mode": "How many players each team has. The match starts when the table is full.",
-        "points": "How many points the match is played to.",
-        "withFlor": "Three cards of the same suit are worth 3 points. Played without contraflor.",
-        "stake": "What each player puts in when sitting down; it is also their buy-in. If their team loses, they lose it; if it wins, they take their share of what the other team lost.",
-        "commissionPercent": "The part of what the losing team loses that the bank keeps.",
-        "waitSeconds": "If the table is not full within this time, it closes and every player gets their buy-in back.",
-        "disconnectToleranceSeconds": "If a player lets their turns pass for this long, their team loses the match."
-      },
-      "hint": {
-        "stake": "It is also the buy-in of each player.",
-        "range": "From {{ min }} to {{ max }}.",
-        "rangeUnit": "From {{ min }} to {{ max }} {{ unit }}."
-      },
-      "save": "Save changes",
-      "create": "Create room",
-      "saving": "Saving…",
-      "cancel": "Cancel",
-      "reload": "Reload the room",
-      "errors": {
-        "required": "Fill in this field.",
-        "blank": "Fill in this field.",
-        "maxLength": "Use up to 150 characters.",
-        "integer": "Enter a whole number, without decimals.",
-        "range": "It must be between {{ min }} and {{ max }}.",
-        "belowMin": "It cannot be lower than the minimum.",
-        "belowBuyIn": "It cannot be lower than the maximum buy-in.",
-        "aboveBuyIn": "It cannot be higher than the maximum buy-in.",
-        "sameTime": "Opening and closing cannot be at the same time.",
-        "noTypes": "Enable at least one bet type.",
-        "typeCap": "It must be between the minimum bet and the maximum per spin.",
-        "server": "The server did not accept this value: check it."
-      },
-      "readingStudent": {
-        "banked": "You come in with {{ buyIn }} and bet {{ bet }} per {{ per }}.",
-        "cashOut": "Once you reach {{ chips }} you can no longer bet and leave with all of them.",
-        "truco": "You put in {{ stake }}. If your team wins, you get it back and add {{ each }}; if it loses, you are left with nothing."
-      }
-    },
-    "help": {
-      "roomEditor": {
-        "title": "New room",
-        "step1": "Pick the game, start from a template and adjust what you want."
-      },
-      "roomGame": {
-        "title": "Which room to open",
-        "step1": "The game stays fixed once the room is created. The template only fills in the values: you change them in the next steps."
-      },
-      "roomData": {
-        "title": "The room",
-        "step1": "How it shows in the list of rooms, when it can be played and how many times a day each student comes in."
-      },
-      "roomCoins": {
-        "title": "Coins",
-        "step1": "How much a student brings in and how much they can bet. Each bet reserves in the bank of the course what it could pay: to publish the room, the bank has to cover the payout of the largest bet."
-      },
-      "roomCoinsTruco": {
-        "title": "Truco coins",
-        "step1": "In truco the bank does not play: what one team loses goes to the other, minus the commission."
-      },
-      "roomRules": {
-        "title": "Rules",
-        "step1": "How long players are waited for and the rules of the game."
-      },
-      "roomReview": {
-        "title": "Review",
-        "step1": "The room is saved as a draft: students do not see it until you publish it from its detail."
-      }
-    },
-    "play": {
-      "actions": {
-        "play": "Play"
-      },
-      "backToRoom": "Back to room",
-      "backToRooms": "Back to rooms",
-      "roomDetailLabel": "Room details",
-      "roomsListLabel": "Course rooms",
-      "loadingSession": "Loading your session",
-      "lobby": {
-        "title": "Buy your chips to start",
-        "chipsExplain": "1 chip equals 1 coin. When you cash out, your remaining chips go back to your wallet.",
-        "sessionsWarning": "We could not check whether you already have an open session. You can start a new one or reload the page.",
-        "closedTitle": "This room is closed right now",
-        "closedSchedule": "Opening hours: {{ schedule }} (Argentina time). Come back during that window to play.",
-        "closedGeneric": "This room is not accepting entries right now. Please come back later.",
-        "fixedStakeLabel": "Fixed match buy-in",
-        "fixedStakeHint": "In truco every player enters with the table fixed stake.",
-        "buyInLabel": "Choose how many coins to bring",
-        "buyInExactLabel": "Exact amount",
-        "buyInRangeHint": "Allowed: {{ range }} coins.",
-        "buyButton": "Buy chips",
-        "buying": "Buying chips…",
-        "walletBalance": "You have {{ coins }} in this course.",
-        "insufficientBalance": "Not enough coins: you need at least {{ min }} to enter this room.",
-        "clamped": {
-          "min": "Adjusted to {{ amount }}, the room minimum.",
-          "max": "Adjusted to {{ amount }}, the room maximum.",
-          "balance": "Adjusted to {{ amount }}, what you have in your wallet."
-        }
-      },
-      "waiting": {
-        "title": "Preparing your chips…",
-        "description": "We are confirming your entry with your wallet. This only takes a few seconds.",
-        "spinnerLabel": "Confirming chip purchase",
-        "announced": "Confirming your entry to prepare your chips.",
-        "timeoutError": "We have not received confirmation from your wallet yet. Try checking again.",
-        "retry": "Check again"
-      },
-      "rejected": {
-        "title": "Could not complete your entry",
-        "description": "Your wallet rejected the chip purchase, likely due to insufficient balance. Try a smaller amount or check your coins.",
-        "announced": "The chip purchase was rejected.",
-        "tryAgain": "Try another amount"
-      },
-      "active": {
-        "readyAnnounced": "Session ready with {{ chips }}."
-      },
-      "hud": {
-        "region": "Game bar",
-        "chipsLabel": "Your chips",
-        "chipsUnit": "chips",
-        "rules": "Rules",
-        "rulesTitle": "Room rules",
-        "closeRules": "Close rules",
-        "cashOut": "Cash out",
-        "cashingOut": "Cashing out…",
-        "cashOutTitle": "Cash out from this room?",
-        "cashOutMessage": "Your {{ chips }} will be credited as {{ coins }} to your wallet.",
-        "cashOutEmptyMessage": "You have no chips left to credit. The session will close.",
-        "cashOutConfirm": "Yes, cash out",
-        "cancel": "Keep playing"
-      },
-      "summary": {
-        "title": "Session summary",
-        "buyIn": "Buy-in",
-        "cashedOut": "Cashed out",
-        "net": "Net result",
-        "reasonLabel": "Close reason",
-        "statusPending": "Crediting coins…",
-        "statusCredited": "Coins credited",
-        "statusNoPayout": "Session closed",
-        "statusFailed": "Payout pending review",
-        "pendingHint": "Your coins are on their way to your wallet. You can wait here or go back to the rooms.",
-        "failedHint": "We could not credit your coins yet. Staff can review it and it retries automatically.",
-        "pendingAnnounced": "Cash-out requested. Crediting your coins.",
-        "closedAnnounced": "Session closed.",
-        "playAgain": "Play again"
-      },
-      "closeReason": {
-        "cashOut": "Voluntary cash-out",
-        "busted": "Out of chips",
-        "idle": "Closed due to inactivity",
-        "roomPaused": "Room paused by instructor",
-        "unenrolled": "Unenrolled from course",
-        "courseArchived": "Course archived"
-      },
-      "comingSoon": {
-        "rouletteTitle": "Roulette table coming soon",
-        "blackjackTitle": "Blackjack table coming soon",
-        "trucoTitle": "Truco table coming soon",
-        "description": "Your session is active and your chips are ready. The game table will be available shortly."
-      },
-      "savedPlays": {
-        "soonTitle": "Coming soon",
-        "soonDescription": "Soon you will be able to save your plays and repeat them in one tap.",
-        "title": "My plays",
-        "nameLabel": "Save current play",
-        "namePlaceholder": "e.g. Safe dozens",
-        "saveAction": "Save",
-        "saving": "Saving…",
-        "loading": "Loading your saved plays",
-        "emptyTitle": "No saved plays yet",
-        "emptyDescription": "Set up your play and save it with a name to apply it in one tap in any room for this game.",
-        "apply": "Apply",
-        "renameLabel": "New play name",
-        "renameAria": "Rename {{ name }}",
-        "deleteAria": "Delete {{ name }}",
-        "saveRename": "Save name",
-        "cancel": "Cancel",
-        "deleteTitle": "Delete \"{{ name }}\"?",
-        "deleteMessage": "This saved play will be removed from all your devices.",
-        "deleteConfirm": "Delete",
-        "rouletteSummary": "{{ count }} bets · {{ chips }}",
-        "errors": {
-          "nameRequired": "Enter a name to save this play.",
-          "nameTooLong": "Name can be at most {{ max }} characters long.",
-          "limitReached": "You reached the maximum of {{ max }} saved plays for this game. Delete one to save another.",
-          "busy": "We are still saving your previous change. Wait a moment and try again."
-        }
-      },
-      "errors": {
-        "roomClosed": "This room is closed or paused right now.",
-        "sessionNotFound": "We could not find that session. Return to the room to start again.",
-        "sessionNotActive": "Your session is no longer active for playing.",
-        "limitReached": "You reached the allowed limit for this room or game.",
-        "betOutOfLimits": "The amount is outside the limits of this room.",
-        "tableNotFound": "We could not find that table. Try sitting down again.",
-        "notYourTurn": "It is not your turn at the table yet.",
-        "tableStateConflict": "You cannot do that while a hand or match is in progress.",
-        "savedPlayNameTaken": "You already have a saved play with that name. Choose another.",
-        "savedPlayNotFound": "That saved play no longer exists. Your list has been refreshed.",
-        "savedPlayVersionConflict": "That play changed on another device. Your list has been refreshed so you can try again."
-      }
-    },
-    "3d": {
-      "blackjackPayoutThreeToTwo": "BLACKJACK PAYS 3 TO 2",
-      "blackjackPayoutSixToFive": "BLACKJACK PAYS 6 TO 5",
-      "blackjackDealerRuleStand17": "Dealer draws to 16 and stands on all 17s",
-      "blackjackDealerRuleHitSoft17": "Dealer draws to 16 and hits soft 17",
-      "blackjackInsurance": "INSURANCE PAYS 2 TO 1",
-      "roulettePlaceBets": "Place your bets",
-      "rouletteNoMoreBets": "No more bets",
-      "fallbackNotice": "2D view active because WebGL is not available in this browser."
-    },
-    "roulette": {
-      "colors": {
-        "green": "Green",
-        "red": "Red",
-        "black": "Black"
-      },
-      "wheel": {
-        "spinning": "Spinning the wheel…"
-      },
-      "croupier": {
-        "resultReady": "Winning number",
-        "sessionEnded": "Session ended"
-      },
-      "window": {
-        "timerLabel": "Time left to place bets",
-        "restartedNoBets": "30 seconds passed with no bets. Starting a new betting window: place your bets."
-      },
-      "history": {
-        "label": "Recent winning numbers",
-        "title": "Last 10:",
-        "empty": "No spins yet in this session.",
-        "itemAria": "{{ number }} {{ color }}"
-      },
-      "board": {
-        "region": "Roulette betting board",
-        "gridLabel": "European roulette betting spots",
-        "totalBet": "Total wagered",
-        "availableChips": "Available chips",
-        "limitsLine": "Bet: {{ min }} to {{ max }} chips",
-        "twoToOne": "2:1",
-        "dozen1": "1st 12 (1–12)",
-        "dozen2": "2nd 12 (13–24)",
-        "dozen3": "3rd 12 (25–36)",
-        "lowShort": "1–18",
-        "highShort": "19–36",
-        "evenShort": "EVEN",
-        "oddShort": "ODD",
-        "redShort": "RED",
-        "blackShort": "BLACK",
-        "straightName": "Straight {{ n }}",
-        "dozenName": "Dozen {{ n }}",
-        "columnName": "Column {{ n }}",
-        "cellAriaWithBet": "{{ name }}, {{ chips }}",
-        "cellAriaEmpty": "{{ name }}, no chips",
-        "cellAriaDisabled": "{{ name }}, disabled in this room",
-        "payoutTooltip": "Pays {{ payout }} to 1",
-        "payoutWithCapTooltip": "Pays {{ payout }} to 1 · Cap {{ cap }}",
-        "disabledTooltip": "This bet type is not enabled in this room.",
-        "removeHint": "Left click adds a chip; right click or Remove mode takes one off."
-      },
-      "layout": {
-        "hideBoard": "Hide board",
-        "showBoard": "Show board"
-      },
-      "controls": {
-        "chipRack": "Chip denomination selector",
-        "chipAria": "{{ chips }} chip",
-        "modeLabel": "Board click mode",
-        "modePlace": "Place",
-        "modeRemove": "Remove"
-      },
-      "actions": {
-        "spin": "Spin",
-        "spinning": "Spinning…",
-        "clear": "Clear",
-        "repeat": "Repeat last",
-        "double": "Double"
-      },
-      "validation": {
-        "empty": "Place at least one chip on the board to spin.",
-        "typeDisabled": "That bet type is not enabled in this room.",
-        "invalidSelection": "The selected spot is not valid for that bet type.",
-        "belowMinBet": "Each bet must be at least {{ min }}.",
-        "aboveTypeCap": "That bet exceeds the maximum cap for its bet type.",
-        "aboveSpinCap": "Total wager exceeds the maximum of {{ max }} per spin.",
-        "insufficientChips": "Your {{ chips }} cannot cover that bet.",
-        "maxBetsReached": "You can place up to {{ max }} distinct bets per spin."
-      },
-      "notices": {
-        "lockedDuringSpin": "Wait for the current spin to finish before changing your bets.",
-        "savedPlayCannotApply": "Could not apply \"{{ name }}\": {{ reason }}"
-      },
-      "announcements": {
-        "noMoreBets": "No more bets! Spinning the wheel.",
-        "boardCleared": "Board cleared.",
-        "lastRepeated": "Repeated your last bet layout.",
-        "boardDoubled": "Doubled all bets on the board.",
-        "savedPlayApplied": "Saved play \"{{ name }}\" applied and ready to spin.",
-        "resultWon": "Landed on {{ number }} {{ color }}. You won {{ chips }}.",
-        "resultLost": "Landed on {{ number }} {{ color }}. You lost {{ chips }}.",
-        "resultPush": "Landed on {{ number }} {{ color }}. You broke even."
-      },
-      "errors": {
-        "bankInsufficient": "The room bank cannot cover the maximum payout of this play. Try lowering your wager."
-      }
-    },
-    "truco": {
-      "checkingSeat": "Checking if you are already seated at a table…",
-      "streamReconnecting": "Reconnecting to the live table…",
-      "tableRegion": "Truco table",
-      "tableEmpty": "No cards have been played in this hand yet.",
-      "controlsRegion": "Hand cards and turn actions",
-      "yourCards": "Your cards",
-      "turnTimeoutNote": "If your turn expires, the server plays automatically for you.",
-      "cardLabel": "{{ number }} of {{ suit }}",
-      "playCardAria": "Play {{ card }} (key {{ key }})",
-      "teamNumber": "Team {{ team }}",
-      "manoBadge": "First",
-      "turnBadge": "Turn",
-      "yourTurnBadge": "Your turn",
-      "trickRow": "Trick {{ trick }}",
-      "trickShort": "Trick {{ trick }}",
-      "tricksSummaryLabel": "Cards played per trick",
-      "parda": "Tie",
-      "envidoWonByYou": "Envido: you won with {{ points }}",
-      "envidoWonByPlayer": "Envido: Player {{ seat }} won with {{ points }}",
-      "badges": {
-        "points": "To {{ points }} pts",
-        "withFlor": "With flor",
-        "withoutFlor": "No flor",
-        "stake": "Stake: {{ stake }}"
-      },
-      "suits": {
-        "espadas": "Swords",
-        "bastos": "Clubs",
-        "oros": "Coins",
-        "copas": "Cups"
-      },
-      "seats": {
-        "you": "You",
-        "player": "Player {{ seat }}",
-        "empty": "Open seat",
-        "rosterTitle": "Players at the table",
-        "rosterLabel": "Table seats and teams",
-        "cardsLeft": "{{ count }} cards"
-      },
-      "join": {
-        "title": "Take a seat at a Truco table",
-        "teamLabel": "Team preference (optional)",
-        "teamAny": "Any team",
-        "teamOne": "Team 1 (odd seats)",
-        "teamTwo": "Team 2 (even seats)",
-        "teamHint": "Team 1 takes odd seats and Team 2 takes even seats.",
-        "quickTitle": "Quick match",
-        "quickDescription": "Sit at the first open table or start a new one for your group.",
-        "findTable": "Find a table",
-        "joining": "Joining table…",
-        "codeTitle": "Join with a code",
-        "codeDescription": "If a classmate already opened a table, enter their invite code.",
-        "codeLabel": "Invite code",
-        "codePlaceholder": "E.g. AB12CD34",
-        "codeHint": "{{ length }} uppercase letters or digits (A–Z, 0–9).",
-        "codeInvalidChars": "Use only letters (A–Z) and digits (0–9).",
-        "codeTooShort": "The code must be {{ length }} characters long.",
-        "joinByCode": "Join with code"
-      },
-      "waiting": {
-        "title": "Waiting room",
-        "subtitle": "Share the code or QR with your classmates. The match starts as soon as every seat is filled.",
-        "tableNote": "Waiting for players to fill all seats…",
-        "deadlineLabel": "Wait time remaining",
-        "deadlineExpired": "Wait time expired",
-        "codeLabel": "Invite code",
-        "copyCode": "Copy code",
-        "copyLink": "Copy invite link",
-        "copied": "Copied",
-        "qrLabel": "Link to join Truco table {{ code }}",
-        "seatsLabel": "Waiting seats",
-        "seatsCount": "Seats ({{ current }} / {{ total }})",
-        "seatReady": "Ready",
-        "seatOpen": "Open",
-        "leave": "Leave table",
-        "leaving": "Leaving…",
-        "leftAnnounced": "You left the waiting table.",
-        "seatsAnnounced": "{{ current }} of {{ total }} players seated."
-      },
-      "status": {
-        "handNumber": "Hand {{ hand }}",
-        "handValue": "Hand worth {{ value }}",
-        "manoIs": "First: {{ player }}",
-        "yourTurn": "It is your turn!",
-        "otherTurn": "Player {{ seat }}'s turn",
-        "turnTimerLabel": "Turn timer",
-        "turnTimerExpired": "Turn time expired"
-      },
-      "groups": {
-        "response": "Respond to call",
-        "envido": "Envido & Flor",
-        "truco": "Truco",
-        "mazo": "Fold hand"
-      },
-      "actions": {
-        "playCard": "Play card",
-        "envido": "Envido",
-        "realEnvido": "Real envido",
-        "faltaEnvido": "Falta envido",
-        "flor": "Flor",
-        "truco": "Truco",
-        "retruco": "Retruco",
-        "valeCuatro": "Vale cuatro",
-        "quiero": "Accept (Quiero)",
-        "noQuiero": "Decline (No quiero)",
-        "mazo": "Fold hand (Mazo)"
-      },
-      "calls": {
-        "envido": "Envido!",
-        "realEnvido": "Real envido!",
-        "faltaEnvido": "Falta envido!",
-        "flor": "Flor!",
-        "truco": "Truco!",
-        "retruco": "Retruco!",
-        "valeCuatro": "Vale cuatro!",
-        "quiero": "Accepted!",
-        "noQuiero": "Declined",
-        "mazo": "Folded"
-      },
-      "scoreboard": {
-        "title": "Scoreboard",
-        "region": "Truco match scoreboard",
-        "us": "Us",
-        "them": "Them",
-        "target": "To {{ points }}",
-        "malas": "Malas (1–15)",
-        "buenas": "Buenas (16–30)",
-        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (to {{ target }} points)"
-      },
-      "mazoConfirm": {
-        "title": "Fold this hand?",
-        "message": "Your team concedes this hand for {{ value }} point(s) and the next hand is dealt.",
-        "confirm": "Yes, fold hand",
-        "cancel": "Keep playing"
-      },
-      "abandon": {
-        "button": "Abandon match",
-        "leaving": "Abandoning…",
-        "title": "Abandon the match?",
-        "message": "If you abandon now, your team immediately loses the match and forfeits your stake.",
-        "confirm": "Yes, abandon match",
-        "cancel": "Keep playing"
-      },
-      "end": {
-        "wonBadge": "Victory",
-        "lostBadge": "Defeat",
-        "wonTitle": "You won!",
-        "lostTitle": "You lost",
-        "wonSubtitle": "Great match! The pot has been split across your team and will be credited to your wallet.",
-        "lostSubtitle": "They took this one. You can review your session summary or play another match.",
-        "finalScore": "Final score",
-        "potLabel": "Net pot won",
-        "perWinnerLabel": "Net gain per player",
-        "commissionLabel": "Room commission",
-        "viewSummary": "View session summary",
-        "loadingSummary": "Updating session…",
-        "wonAnnounced": "Your team won the Truco match!",
-        "lostAnnounced": "Your team lost the Truco match."
-      },
-      "announcements": {
-        "call": "{{ player }} called {{ call }}",
-        "newHand": "New hand {{ hand }} dealt."
-      }
-    },
-    "blackjack": {
-      "joining": "Taking a seat at the Blackjack table…",
-      "retrySit": "Try again",
-      "tableHeader": "Table · {{ occupied }}/{{ total }} seats",
-      "streamDisconnected": "Live table connection was lost. Reconnect to see the latest moves.",
-      "reconnect": "Reconnect",
-      "tableRegion": "Blackjack table",
-      "seatsRegion": "Table seats",
-      "controlsRegion": "Blackjack controls",
-      "total": "Total {{ total }}",
-      "cardLabel": "{{ rank }} of {{ suit }}",
-      "handNumber": "Hand {{ number }}",
-      "insuranceBadge": "Insurance: {{ chips }}",
-      "suits": {
-        "spades": "spades",
-        "hearts": "hearts",
-        "diamonds": "diamonds",
-        "clubs": "clubs"
-      },
-      "dealer": {
-        "title": "Dealer",
-        "waiting": "Waiting for bets",
-        "cardsAria": "Dealer cards",
-        "holeCard": "Face-down hole card"
-      },
-      "seat": {
-        "you": "You",
-        "player": "Player {{ number }}",
-        "empty": "Seat {{ number }} open",
-        "numberShort": "Seat {{ number }}",
-        "mySeatLabel": "Your seat: {{ number }}",
-        "leaving": "Leaving after round",
-        "sittingOut": "Sitting out this round",
-        "noBetYet": "No bet yet"
-      },
-      "hand": {
-        "doubled": "Doubled"
-      },
-      "phase": {
-        "waiting": "Waiting for bets",
-        "betting": "Betting open",
-        "playing": "Playing"
-      },
-      "timer": {
-        "bettingLabel": "Betting countdown",
-        "turnLabel": "Turn countdown",
-        "expired": "Time expired"
-      },
-      "turn": {
-        "activeBadge": "Current turn",
-        "yours": "Your turn",
-        "other": "Player {{ number }}'s turn",
-        "dealerPlaying": "Dealer playing",
-        "waitNote": "Wait for the current turn to finish.",
-        "yourTurnAnnounced": "It is your turn at the Blackjack table."
-      },
-      "bet": {
-        "windowOpen": "Choose your chips before betting closes",
-        "waitingHint": "Place a bet to open the next round",
-        "bettorsAria": "Players who already placed a bet",
-        "alreadyBet": "Already bet:",
-        "placedBadge": "Bet {{ chips }}",
-        "confirmed": "Your bet of {{ chips }} is on the table. Waiting for other seats…",
-        "chipsAria": "Chip selector",
-        "addChipAria": "Add {{ amount }} chip",
-        "min": "Min",
-        "max": "Max",
-        "clear": "Clear",
-        "amountLabel": "Your bet",
-        "rangeHint": "Between {{ min }} and {{ max }} chips.",
-        "repeat": "Repeat bet ({{ chips }})",
-        "submit": "Place bet",
-        "betting": "Placing bet…",
-        "notEnoughChips": "You do not have enough chips for the minimum bet. You can cash out from the top bar.",
-        "validation": {
-          "invalidAmount": "Enter a valid bet greater than zero.",
-          "belowMinBet": "The minimum bet for this room is {{ min }} chips.",
-          "aboveMaxBet": "The maximum bet for this room is {{ max }} chips.",
-          "insufficientChips": "You do not have enough chips for that bet."
-        }
-      },
-      "actions": {
-        "barAria": "Available actions on your turn",
-        "buttonAria": "{{ action }} (shortcut {{ key }})",
-        "shortcutHint": "Keyboard shortcuts: H Hit · S Stand · D Double · P Split · I Insurance",
-        "hit": "Hit",
-        "stand": "Stand",
-        "double": "Double",
-        "split": "Split",
-        "insurance": "Insurance"
-      },
-      "outcome": {
-        "win": "Win",
-        "lose": "Lose",
-        "push": "Push",
-        "blackjack": "Blackjack",
-        "bust": "Bust"
-      },
-      "settlement": {
-        "region": "Round result",
-        "title": "Round settled",
-        "dealerSummary": "Dealer finished on {{ total }}",
-        "announced": "Round settled. Dealer finished on {{ dealerTotal }}. Your outcome: {{ outcomes }}. Net: {{ net }}.",
-        "tableAnnounced": "Round settled. Dealer finished on {{ dealerTotal }}."
-      },
-      "savedPlays": {
-        "cannotApplyNow": "You can only apply a saved bet while the table is accepting bets."
-      },
-      "leave": {
-        "button": "Leave table",
-        "leavingButton": "Leaving table…",
-        "confirmTitle": "Leave the table with a hand in play?",
-        "confirmMessage": "Your active hand will stand automatically and your seat will be released once the round ends.",
-        "confirmAction": "Yes, leave table",
-        "cancel": "Keep playing",
-        "leftTitle": "You left the table",
-        "leftDescription": "Your chips are still in your session. You can take a seat again or cash out from the top bar.",
-        "rejoin": "Sit back down",
-        "leftAnnounced": "You left the Blackjack table.",
-        "leavingAnnounced": "Your hand stood automatically and you will leave once the round finishes."
-      },
-      "errors": {
-        "bankInsufficient": "The course bank cannot cover that bet right now. Try a smaller amount.",
-        "betOutOfLimits": "That amount is outside this table's allowed limits.",
-        "limitReached": "You reached the room limit or the table hit its live connection limit.",
-        "tableStateConflict": "The table state changed and does not allow that action right now."
-      }
     }
   },
   "studentTour": {

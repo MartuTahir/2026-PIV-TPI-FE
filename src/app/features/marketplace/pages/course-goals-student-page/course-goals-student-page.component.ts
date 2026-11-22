@@ -54,6 +54,8 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
@@ -488,6 +490,21 @@ export class CourseGoalsStudentPageComponent {
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
+
+    // Goals and benefit counts reload silently in the background so newly created or
+    // funded goals appear without pressing F5.
+    pollEvery(
+      () => {
+        this.goalsResource.reload();
+        for (const count of this.benefitCounts) {
+          count.reload();
+        }
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () => this.goalsResource.isLoading() || this.benefitCounts.some(c => c.isLoading()),
+      },
+    );
 
     // A reload can shrink the list (e.g. a goal got funded and moved to "Terminadas"):
     // go back to the last page that still exists.

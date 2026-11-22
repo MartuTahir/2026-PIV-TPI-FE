@@ -15,6 +15,7 @@ import { ChestStepPrizesComponent } from './chest-step-prizes.component';
 describe('ChestStepPrizesComponent coins prizes', () => {
   let fixture: ComponentFixture<ChestStepPrizesComponent>;
   let added: number[];
+  let removed: number[];
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const card = (): HTMLElement | null => host().querySelector('.coins-card');
@@ -40,7 +41,9 @@ describe('ChestStepPrizesComponent coins prizes', () => {
     });
     fixture = TestBed.createComponent(ChestStepPrizesComponent);
     added = [];
+    removed = [];
     fixture.componentInstance.coinsPrizeAdded.subscribe(amount => added.push(amount));
+    fixture.componentInstance.prizeRemoved.subscribe(id => removed.push(id));
     fixture.componentRef.setInput('form', value);
     fixture.componentRef.setInput('isFrozen', frozen);
     fixture.detectChanges();
@@ -108,5 +111,48 @@ describe('ChestStepPrizesComponent coins prizes', () => {
     render(true, form({ prizes }));
 
     expect(addButton().disabled).toBe(true);
+  });
+
+  it('renders already added coins prizes with icon, amount, rarity and accessible remove button', () => {
+    const initialForm = form({
+      prizes: [
+        {
+          id: 42,
+          kind: 'COINS',
+          sourceOfferId: null,
+          coinAmount: 250,
+          rarity: 'EPIC',
+          suggestedRarity: 'EPIC',
+          isCustomRarity: false,
+        },
+      ],
+    });
+    render(true, initialForm);
+
+    const list = card()!.querySelector('ul.added-prizes')!;
+    expect(list.getAttribute('aria-label')).toBe('Premios de monedas cargados');
+
+    const prizeRow = card()!.querySelector('.added-prize-row')!;
+    expect(prizeRow).not.toBeNull();
+    expect(prizeRow.textContent).toContain('250');
+    expect(prizeRow.textContent).toContain('monedas');
+    expect(prizeRow.textContent).toContain('Épica');
+
+    const icon = prizeRow.querySelector('generic-item-icon')!;
+    expect(icon).not.toBeNull();
+
+    const removeBtn = prizeRow.querySelector<HTMLButtonElement>('.prize-remove button')!;
+    expect(removeBtn).not.toBeNull();
+    expect(removeBtn.getAttribute('aria-label')).toBe('Quitar 250 monedas de los premios');
+
+    removeBtn.click();
+    fixture.detectChanges();
+
+    expect(removed).toEqual([42]);
+
+    fixture.componentRef.setInput('form', form({ prizes: [] }));
+    fixture.detectChanges();
+
+    expect(card()!.querySelector('.added-prize-row')).toBeNull();
   });
 });

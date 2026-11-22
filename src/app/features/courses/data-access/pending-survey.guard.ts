@@ -26,6 +26,18 @@ import { SurveysService } from './surveys.service';
  * redirected then. A student whose survey falls overdue while they browse may therefore see a
  * course screen for a moment before the redirect.
  */
+/** Survey page of a cohort, `/courses/:cohortId/survey`, with or without the organization prefix. */
+const SURVEY_PAGE = /^\/courses\/[^/]+\/survey(\/|$)/;
+
+/**
+ * Whether a URL is the survey page itself. Only the path counts: a query parameter or a fragment
+ * that happens to contain `/survey` does not skip the guard.
+ * @param url URL of the navigation
+ */
+function isSurveyPage(url: string): boolean {
+  return SURVEY_PAGE.test(stripOrganizationRoutePrefix(url));
+}
+
 export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
   const tokenStore = inject(TokenStoreService);
   const surveysService = inject(SurveysService);
@@ -38,7 +50,7 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
   }
 
   // Allow navigation to the survey response pages themselves
-  if (state.url.includes('/survey')) {
+  if (isSurveyPage(state.url)) {
     return true;
   }
 
@@ -56,7 +68,7 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
       const overdue = firstOverdueSurvey(pending, new Date());
       // Only a student still inside a course is sent to the survey; elsewhere it can wait.
       const path = stripOrganizationRoutePrefix(router.url);
-      if (overdue && path.startsWith('/courses/') && !path.includes('/survey')) {
+      if (overdue && path.startsWith('/courses/') && !isSurveyPage(router.url)) {
         void router.navigateByUrl(surveyOf(overdue, router.url));
       }
     });

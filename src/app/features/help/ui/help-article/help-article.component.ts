@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpRichTextComponent } from '../../../../core/ui/help-steps/help-rich-text/help-rich-text.component';
@@ -33,7 +33,6 @@ import {
   imports: [
     RouterLink,
     GenericButtonStyle,
-    GenericIcon,
     HelpBlockComponent,
     HelpRichTextComponent,
     HelpStepImageComponent,

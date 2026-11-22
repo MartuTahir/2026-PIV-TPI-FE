@@ -19,6 +19,7 @@ import { ChestStepPrizesComponent } from './chest-step-prizes.component';
 describe('ChestStepPrizesComponent XP prizes', () => {
   let fixture: ComponentFixture<ChestStepPrizesComponent>;
   let added: number[];
+  let removed: number[];
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const card = (): HTMLElement | null => host().querySelector('.xp-card');
@@ -55,7 +56,9 @@ describe('ChestStepPrizesComponent XP prizes', () => {
     });
     fixture = TestBed.createComponent(ChestStepPrizesComponent);
     added = [];
+    removed = [];
     fixture.componentInstance.xpPrizeAdded.subscribe(amount => added.push(amount));
+    fixture.componentInstance.prizeRemoved.subscribe(id => removed.push(id));
     fixture.componentRef.setInput('form', value);
     fixture.componentRef.setInput('isFrozen', frozen);
     fixture.detectChanges();
@@ -151,5 +154,48 @@ describe('ChestStepPrizesComponent XP prizes', () => {
     render(true, form({ prizes }));
 
     expect(addButton().disabled).toBe(true);
+  });
+
+  it('renders already added XP prizes with icon, amount, rarity and accessible remove button', () => {
+    const initialForm = form({
+      prizes: [
+        {
+          id: 55,
+          kind: 'XP',
+          sourceOfferId: null,
+          xpAmount: 500,
+          rarity: 'RARE',
+          suggestedRarity: 'RARE',
+          isCustomRarity: false,
+        },
+      ],
+    });
+    render(true, initialForm);
+
+    const list = card()!.querySelector('ul.added-prizes')!;
+    expect(list.getAttribute('aria-label')).toBe('Premios de XP cargados');
+
+    const prizeRow = card()!.querySelector('.added-prize-row')!;
+    expect(prizeRow).not.toBeNull();
+    expect(prizeRow.textContent).toContain('500');
+    expect(prizeRow.textContent).toContain('XP');
+    expect(prizeRow.textContent).toContain('Rara');
+
+    const icon = prizeRow.querySelector('generic-item-icon')!;
+    expect(icon).not.toBeNull();
+
+    const removeBtn = prizeRow.querySelector<HTMLButtonElement>('.prize-remove button')!;
+    expect(removeBtn).not.toBeNull();
+    expect(removeBtn.getAttribute('aria-label')).toBe('Quitar 500 XP de los premios');
+
+    removeBtn.click();
+    fixture.detectChanges();
+
+    expect(removed).toEqual([55]);
+
+    fixture.componentRef.setInput('form', form({ prizes: [] }));
+    fixture.detectChanges();
+
+    expect(card()!.querySelector('.added-prize-row')).toBeNull();
   });
 });

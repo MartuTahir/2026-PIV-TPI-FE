@@ -277,6 +277,37 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.state.contentErrorsShown()).toBe(true);
   });
 
+  it('does not leave the availability step while another resource has no date', () => {
+    const batch = batchWith();
+    const first = batch.active();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.add();
+    const second = batch.active();
+    second.state.pickKind('link');
+    second.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+    second.state.setAvailability({ kind: 'from', from: '' });
+    expect(batch.goTo(2)).toBe(true);
+
+    select(batch, first.id);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.active().id).toBe(second.id);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.availabilityErrorsShown()).toBe(true);
+  });
+
+  it('marks the step where a multi-step jump stops as reached', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '' });
+
+    expect(batch.state.reached()).toBe(1);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.reached()).toBe(2);
+  });
+
   it('gives every resource, in order, with the common settings once all are valid', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
