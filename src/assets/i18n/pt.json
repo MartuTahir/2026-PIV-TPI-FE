@@ -36090,7 +36090,10 @@
         "enabled": "Sons ativados",
         "loadFailed": "Não foi possível ler suas preferências de som, então não sabemos como você as salvou.",
         "disabled": "Sons silenciados",
-        "switchLabel": "Alternar alertas sonoros de notificação"
+        "switchLabel": "Alternar alertas sonoros de notificação",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Vale para todos os sons de notificações e do chat, só neste dispositivo."
       },
       "chatSound": {
         "eyebrow": "Áudio do chat",
