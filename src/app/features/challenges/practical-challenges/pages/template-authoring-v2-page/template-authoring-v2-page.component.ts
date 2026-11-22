@@ -1901,7 +1901,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Set when a header commit opened from Contenido, so only that save asks afterwards. */
   private askExitAfterCommit = false;
   /** What the header exit is about to discard while its confirmation is open. */
-  readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
+  readonly discardTarget = signal<'files' | 'rubric' | 'both' | 'budget' | null>(null);
   /** Drawer that generates the one-use local clone command. */
   readonly cloneDrawerOpen = signal(false);
   readonly cloneGroupPageSize = 6;
@@ -3395,11 +3395,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // The turn budget of the execution tab has its own Save: an unsaved value is named apart.
     return this.autoGradingPage()?.budgetDirty() ? 'budget' : 'saving';
   });
+  /** The execution tab holds a turn budget of the assistant that is not saved yet. */
+  readonly budgetDirty = computed(() => !!this.autoGradingPage()?.budgetDirty());
   // The header is global: one state for the files (which include the grading.yml edited in the
-  // execution tab) and the rubric, identical on every tab.
-  readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty());
-  readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
-  readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
+  // execution tab), the rubric and the turn budget, identical on every tab.
+  readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty() || this.budgetDirty());
+  readonly headerPending = computed(
+    () => this.pendingChanges() + this.rubricPending() + (this.budgetDirty() ? 1 : 0),
+  );
+  readonly headerSaving = computed(
+    () =>
+      this.saving() || !!this.rubricTab()?.isSaving() || !!this.autoGradingPage()?.budgetSaving(),
+  );
 
   /** Goes up each time a save finishes, so the retest notice compares the saved tests again. */
   readonly retestRevision = signal(0);
@@ -4874,7 +4881,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     const files = this.isDirty();
     const rubric = this.rubricDirty();
-    this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
+    this.discardTarget.set(
+      files && rubric ? 'both' : rubric ? 'rubric' : files ? 'files' : 'budget',
+    );
   }
 
   /**
@@ -4895,6 +4904,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.discardTarget.set(null);
     if (target === 'rubric' || target === 'both') this.rubricTab()?.discardChanges();
     if (target === 'files' || target === 'both') this.cancelChanges();
+    // An unsaved turn budget is dropped with whatever else the confirmation named.
+    this.autoGradingPage()?.cancelBudgetChange();
     this.leaveToBackTarget();
   }
 
@@ -4914,11 +4925,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   leaveAfterCommit(): void {
     this.postCommitOpen.set(false);
-    if (this.exitBlocked()) {
-      this.exitHelpOpen.set(true);
-      return;
-    }
-    this.leaveToBackTarget();
+    // The same exit as the header button: a turn budget left unsaved still asks before leaving.
+    this.cancelHeader();
   }
 
   /**
@@ -4957,6 +4965,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.holdForStarterOnly(() => this.saveHeader())) return;
     // The execution tab holds its CI choice outside the draft files, so the save carries it first.
     const grading = this.autoGradingPage();
+    // The turn budget has its own endpoint: it is saved beside the files, and alone when only it changed.
+    if (grading?.budgetDirty()) {
+      grading.saveBudgetChange();
+      if (!this.isDirty() && !this.rubricDirty() && !this.statementPendingPublish()) return;
+    }
     if (!grading) {
       this.persistHeaderSave();
       return;

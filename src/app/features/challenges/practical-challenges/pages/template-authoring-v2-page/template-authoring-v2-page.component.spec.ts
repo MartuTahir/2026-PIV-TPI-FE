@@ -157,6 +157,7 @@ import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AssistantUsageBudgetService } from '../../data-access/assistant-usage-budget.service';
+import { AssistantUsageBudgetSectionComponent } from '../../ui/assistant-usage-budget-section/assistant-usage-budget-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
@@ -5755,6 +5756,80 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.testFiles().map(file => file.path)).toContain(
       'tests/src/test/java/a/HiddenTest.java',
     );
+  });
+
+  describe('a turn budget left unsaved in the execution tab', () => {
+    const openExecution = (): AutoGradingPageComponent => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      render([{ path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' }]);
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+        .componentInstance as AutoGradingPageComponent;
+    };
+    /** Types a budget in the form of the execution tab, the way the teacher would. */
+    const leaveBudgetDirty = (page: AutoGradingPageComponent): void => {
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('7');
+      fixture.detectChanges();
+      expect(page.budgetDirty()).toBe(true);
+    };
+
+    it('counts in the header and names the budget in the leave notice', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+
+      expect(fixture.componentInstance.headerDirty()).toBe(true);
+      expect(fixture.componentInstance.headerPending()).toBe(1);
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      expect(fixture.componentInstance.leaveScope()).toBe('budget');
+      fixture.detectChanges();
+      expect(document.body.textContent).toContain(
+        'Hay un cambio sin guardar en el presupuesto de turnos del asistente.',
+      );
+      expect(document.body.textContent).toContain('El presupuesto no se guarda solo');
+    });
+
+    it('asks before the header exit drops it, and drops it when confirmed', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+      const dropped = vi.spyOn(page, 'cancelBudgetChange');
+      // The exit then navigates to the context's destination, which this test bed has no route for.
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      expect(fixture.componentInstance.discardTarget()).toBe('budget');
+
+      fixture.componentInstance.confirmDiscard();
+      expect(dropped).toHaveBeenCalled();
+    });
+
+    it('asks too when leaving after a commit', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+
+      fixture.componentInstance.leaveAfterCommit();
+
+      expect(fixture.componentInstance.discardTarget()).toBe('budget');
+    });
+
+    it('is saved by the header Save, alone when nothing else changed', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+      const saved = vi.spyOn(page, 'saveBudgetChange').mockImplementation(() => undefined);
+
+      fixture.componentInstance.saveHeader();
+
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('holds the navigation back while the turn budget of the execution tab is being saved', () => {

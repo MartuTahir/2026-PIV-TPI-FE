@@ -34519,7 +34519,8 @@
       "message": {
         "files": "The files go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
         "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}.",
-        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}."
+        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
+        "budget": "The assistant's turn budget goes back to the saved value. Pending changes: {{ count }}."
       },
       "irreversible": "This cannot be undone.",
       "confirm": "Discard changes",
@@ -38685,16 +38686,12 @@
     "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
   "assistantUsageBudget": {
-    "title": "Assistant turn budget",
-    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
-    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
     "readOnly": "You can see this budget, but you do not have permission to change it.",
     "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
     "mode": {
       "unlimited": "Unlimited",
       "custom": "With a limit"
     },
-    "unlimitedHint": "No turn limit in each attempt.",
     "customLabel": "Amount per attempt",
     "turns": {
       "label": "Limit",
@@ -38716,7 +38713,8 @@
       "loadForbidden": "You do not have permission to see the budget of this challenge",
       "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
       "loadNotFound": "We could not find the budget of this challenge",
-      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again.",
+      "tooLarge": "The number is too large. Enter a smaller one."
     },
     "cardTitle": "AI assistant",
     "cardSubtitle": "Questions the student can ask per attempt",
@@ -38729,7 +38727,8 @@
       "turns": "{{ count }} turns",
       "turnsOne": "1 turn",
       "invalid": "invalid value"
-    }
+    },
+    "scope": "Applies to the attempts opened after saving: open ones keep theirs. Ask and Agent count against the same budget; the Socratic tutor and the steps do not count."
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",

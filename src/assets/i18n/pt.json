@@ -34668,7 +34668,8 @@
       "message": {
         "files": "Os arquivos retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}.",
         "rubric": "A rubrica volta à última versão salva. Alterações pendentes: {{ count }}.",
-        "both": "Os arquivos e a rubrica retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}."
+        "both": "Os arquivos e a rubrica retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}.",
+        "budget": "O orçamento de turnos do assistente volta ao valor salvo. Alterações pendentes: {{ count }}."
       },
       "irreversible": "Esta ação não pode ser desfeita.",
       "confirm": "Descartar alterações",
@@ -38822,16 +38823,12 @@
     "contextNote": "O limite vale para qualquer chave que pague o turno: a da plataforma ou a do aluno, se o curso admitir chaves de alunos."
   },
   "assistantUsageBudget": {
-    "title": "Orçamento de turnos do assistente",
-    "intro": "Quantas perguntas (turnos) o aluno pode fazer ao assistente de IA em cada tentativa deste desafio. Escolha \"Sem limite\" ou um valor próprio.",
-    "scopeNote": "É contado por tentativa completa: o modo Consulta (Ask) e o modo Agente somam no mesmo orçamento. Um turno é uma pergunta do aluno. Não vale para o tutor socrático: só contam os modos Consulta (Ask) e Agente. Os passos (idas e voltas do assistente com o modelo) são registrados como métrica e não são limitados, porque quantos passos um turno precisa depende do modelo. Só vale para as tentativas abertas depois de salvar: as que já estão abertas mantêm o seu.",
     "readOnly": "Você pode ver este orçamento, mas não tem permissão para alterá-lo.",
     "costNote": "\"Sem limite\" não significa custo ilimitado: os limites da plataforma por turno (tokens e tempo) continuam valendo. Se também não houver limite de tokens por tentativa, o gasto só é limitado pela cota do provedor de IA.",
     "mode": {
       "unlimited": "Sem limite",
       "custom": "Com limite"
     },
-    "unlimitedHint": "Sem limite de turnos em cada tentativa.",
     "customLabel": "Quantidade por tentativa",
     "turns": {
       "label": "Limite",
@@ -38853,7 +38850,8 @@
       "loadForbidden": "Você não tem permissão para ver o orçamento deste desafio",
       "loadForbiddenBody": "Ler o orçamento exige a permissão da rubrica do desafio. Peça a um administrador que a conceda.",
       "loadNotFound": "Não encontramos o orçamento deste desafio",
-      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
+      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo.",
+      "tooLarge": "O número é grande demais. Digite um menor."
     },
     "cardTitle": "Assistente de IA",
     "cardSubtitle": "Perguntas que o aluno pode fazer por tentativa",
@@ -38866,7 +38864,8 @@
       "turns": "{{ count }} turnos",
       "turnsOne": "1 turno",
       "invalid": "valor inválido"
-    }
+    },
+    "scope": "Vale para as tentativas abertas depois de salvar: as abertas mantêm o seu. Consulta e Agente somam ao mesmo orçamento; o tutor socrático e os passos não contam."
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",

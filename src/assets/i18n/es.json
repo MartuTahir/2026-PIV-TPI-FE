@@ -34519,7 +34519,8 @@
       "message": {
         "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
         "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}.",
-        "both": "Los archivos y la rúbrica vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}."
+        "both": "Los archivos y la rúbrica vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
+        "budget": "El presupuesto de turnos del asistente vuelve al valor guardado. Cambios pendientes: {{ count }}."
       },
       "irreversible": "Esta acción no se puede deshacer.",
       "confirm": "Descartar cambios",
@@ -38685,16 +38686,12 @@
     "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
   },
   "assistantUsageBudget": {
-    "title": "Presupuesto de turnos del asistente",
-    "intro": "Cuántas preguntas (turnos) puede hacer el alumno al asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio.",
-    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno. No rige para el tutor socrático: solo cuentan los modos Consulta (Ask) y Agente. Los pasos (idas y vueltas del asistente con el modelo) se registran como métrica y no se limitan, porque cuántos pasos necesita un turno depende del modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
     "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
     "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
     "mode": {
       "unlimited": "Sin límite",
       "custom": "Con límite"
     },
-    "unlimitedHint": "Sin límite de turnos en cada intento.",
     "customLabel": "Cantidad por intento",
     "turns": {
       "label": "Límite",
@@ -38716,7 +38713,8 @@
       "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
       "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
       "loadNotFound": "No encontramos el presupuesto de este desafío",
-      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo.",
+      "tooLarge": "El número es demasiado grande. Ingresá uno más chico."
     },
     "cardTitle": "Asistente de IA",
     "cardSubtitle": "Preguntas que el alumno puede hacer por intento",
@@ -38729,7 +38727,8 @@
       "turns": "{{ count }} turnos",
       "turnsOne": "1 turno",
       "invalid": "valor inválido"
-    }
+    },
+    "scope": "Aplica a los intentos que se abran después de guardar: los abiertos conservan el suyo. Consulta y Agente suman al mismo presupuesto; el tutor socrático y los pasos no cuentan."
   },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
