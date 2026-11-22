@@ -3,6 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -83,6 +84,8 @@ import { StudentTourService } from '../../../student-tour/student-tour.service';
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
 const KEY = 'homeSummary.student';
+/** Wheel ticks closer than this belong to the same gesture (a mouse wheel spin, a trackpad swipe). */
+const WHEEL_GESTURE_GAP_MS = 300;
 
 /** Where the "see all" action of each widget goes; attendance has no page across courses. */
 const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
@@ -123,6 +126,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
 export class StudentHomeComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
@@ -167,8 +171,21 @@ export class StudentHomeComponent {
   protected readonly atEnd = signal(true);
   private pendingScrollLeft: number | null = null;
   private pendingScrollUntil = 0;
+  /** Time stamp of the last wheel tick that scrolled the page rather than the carousel. */
+  private lastPageWheelAt = Number.NEGATIVE_INFINITY;
 
   constructor() {
+    // A wheel gesture that starts on the page keeps scrolling the page when the pointer crosses the
+    // carousel; only one that starts on the carousel moves it sideways (see onTrackWheel).
+    afterNextRender(() => {
+      const onPageWheel = (event: WheelEvent): void => {
+        if (!this.track()?.nativeElement.contains(event.target as Node)) {
+          this.lastPageWheelAt = event.timeStamp;
+        }
+      };
+      document.addEventListener('wheel', onPageWheel, { passive: true });
+      this.destroyRef.onDestroy(() => document.removeEventListener('wheel', onPageWheel));
+    });
     afterNextRender(() => {
       const hasCourses = this.cohorts().length > 0;
       if (this.tour.startIfPending(hasCourses)) return;
@@ -243,14 +260,24 @@ export class StudentHomeComponent {
 
   /**
    * Translates vertical mouse-wheel ticks inside the carousel into horizontal scrolling while
-   * there is room in that direction, releasing vertical page scroll at either end.
+   * there is room in that direction, releasing vertical page scroll at either end. A gesture that
+   * was already scrolling the page (ticks less than WHEEL_GESTURE_GAP_MS apart) is left to the
+   * page, so scrolling down the home never gets caught by the carousel on the way.
    */
   protected onTrackWheel(event: WheelEvent): void {
     const el = this.track()?.nativeElement;
     if (!el || el.scrollWidth <= el.clientWidth + 1) return;
     if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.deltaY === 0) return;
+    if (event.timeStamp - this.lastPageWheelAt < WHEEL_GESTURE_GAP_MS) {
+      this.lastPageWheelAt = event.timeStamp;
+      return;
+    }
     const canScroll = event.deltaY > 0 ? !this.atEnd() : !this.atStart();
-    if (!canScroll) return;
+    if (!canScroll) {
+      // The carousel is at its end: the rest of this gesture belongs to the page.
+      this.lastPageWheelAt = event.timeStamp;
+      return;
+    }
     event.preventDefault();
     this.pendingScrollLeft = null;
     this.pendingScrollUntil = 0;
