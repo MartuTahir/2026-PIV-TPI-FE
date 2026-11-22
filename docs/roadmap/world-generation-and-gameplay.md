@@ -149,6 +149,11 @@ Pre-publication verification against integrated `develop` at `6310840bb5a3`:
   was approximately 0.71ms on this machine; this is a local sample, not a performance guarantee.
 - `npm run verify` passed; the readiness scan reported zero errors and zero warnings.
 
+The final publication sync also integrated develop `6394d0d7aa58`, including the upstream
+casino removal. A further 342 tests passed in 12 files, rechecking root/navigation contracts,
+dictionaries and world/minimap integration after that sync. The map implementation and assets
+were unchanged by it. The normal push hook repeats the static verification on the published head.
+
 The broader local sweep completed 720 spec files. Its seven stale assertions/translation-contract
 failures were corrected and their files reran successfully in the checks above. The full suite
 remains a CI requirement: compiling the complete catalogue exceeded this 16GB development
