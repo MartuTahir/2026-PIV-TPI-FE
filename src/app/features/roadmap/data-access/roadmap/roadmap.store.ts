@@ -739,12 +739,19 @@ export class RoadmapStore {
           return;
         }
         if (selectedRoadmapId) {
-          this._sectionSync.set({ status: 'idle' });
+          // The sync is not over until the secondary roadmap is read again: a queued sync sent
+          // meanwhile would race that read. Still 'syncing', so requests asked now queue too.
+          // `reload` always answers one of the two callbacks (a newer read fails the older one).
+          const settle = (done?: () => void): void => {
+            if (this.courseCohortId() !== courseCohortId) return;
+            this._sectionSync.set({ status: 'idle' });
+            done?.();
+            this.runQueuedSyncs();
+          };
           this.reloadConfirmed(
-            () => options.onOk?.(),
-            () => options.onError?.(),
+            () => settle(options.onOk),
+            () => settle(options.onError),
           );
-          this.runQueuedSyncs();
           return;
         }
         this._retiredUnits.set(
@@ -784,6 +791,8 @@ export class RoadmapStore {
     if (queued.length === 0) return;
     this.queuedSyncs = [];
     this.syncSections({
+      // One follow-up answers them all: if any caller wanted the success toast, it is shown
+      // (once), since that caller would otherwise lose it; quiet callers just see it too.
       quiet: queued.every(request => request.quiet),
       includeSecondary: queued.some(request => request.includeSecondary),
       onOk: () => queued.forEach(request => request.onOk?.()),
