@@ -26,6 +26,7 @@ import {
   WhitelistEntry,
   WhitelistListQuery,
   WhitelistRequest,
+  WhitelistRequestStatus,
 } from '../../data-access/admin-users.model';
 import {
   GenericBadge,
@@ -67,6 +68,9 @@ const FILTER_ROLES: readonly WhitelistableRole[] = ['PROFESSOR', 'GESTOR', 'ADMI
 /** Columns the backend can order the whitelist by. */
 type EntrySortKey = NonNullable<WhitelistListQuery['sort']>;
 const ENTRY_SORT_KEYS: readonly string[] = ['email', 'createdAt'] satisfies EntrySortKey[];
+
+/** Statuses shown in the resolved requests tab. */
+const RESOLVED_STATUSES: readonly WhitelistRequestStatus[] = ['APPROVED', 'REJECTED', 'EXPIRED'];
 
 /** Tone of the badge that tells how a finished request ended. */
 const STATUS_TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
@@ -112,6 +116,7 @@ export class WhitelistAdminPageComponent {
   private readonly backofficeStatus = inject(BackofficeStatusService, { optional: true });
   private entriesRequest?: Subscription;
   private pendingRequest?: Subscription;
+  private doneRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
   private readonly confirmedExpiredIds = new Set<string>();
@@ -141,6 +146,10 @@ export class WhitelistAdminPageComponent {
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly requestsError = signal('');
+  protected readonly donePage = signal(0);
+  protected readonly doneTotalElements = signal(0);
+  protected readonly doneTotalPages = signal(0);
+  protected readonly doneLoading = signal(false);
   protected readonly pendingItems = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly pendingPage = signal(0);
   protected readonly pendingTotalElements = signal(0);
@@ -256,6 +265,10 @@ export class WhitelistAdminPageComponent {
 
   protected readonly showPendingPager = computed(
     () => this.view() === 'pending' && !!this.pendingItems() && this.pendingTotalElements() > 0,
+  );
+
+  protected readonly showDonePager = computed(
+    () => this.view() === 'done' && !!this.requests() && this.doneTotalElements() > 0,
   );
 
   protected readonly roleOptions = computed<GenericFilterChipOption[]>(() => {
@@ -553,7 +566,31 @@ export class WhitelistAdminPageComponent {
   }
 
   protected retryRequests(): void {
-    this.load();
+    if (!this.doneLoading()) this.load();
+  }
+
+  /** Moves to a page of resolved requests; ignored while loading or out of range. */
+  protected goToDonePage(target: number): void {
+    if (this.doneLoading() || this.requests() == null) return;
+    if (target < 0 || target >= this.doneTotalPages() || target === this.donePage()) return;
+    this.load(true, target);
+  }
+
+  /** Changes rows per page of the resolved list and goes back to its first page. */
+  protected setDonePageSize(size: number): void {
+    if (size === this.requestsPageSize()) return;
+    this.requestsPageSize.set(size);
+    this.donePage.set(0);
+    this.load(false, 0);
+  }
+
+  /** Updates the resolved-status filter chips; queries the server when results span multiple pages. */
+  protected onResultsChange(statuses: string[]): void {
+    this.results.set(statuses);
+    if (this.doneTotalPages() > 1) {
+      this.donePage.set(0);
+      this.load(false, 0);
+    }
   }
 
   protected retryPending(): void {
@@ -800,14 +837,24 @@ export class WhitelistAdminPageComponent {
   }
 
   /**
-   * Loads every request for the resolved tab and approved-reason lookup until `tpi-users#293`
-   * adds multi-status filtering to `/api/users/whitelist/requests/paged`.
+   * Loads one server-paginated page of resolved requests (`status=APPROVED,REJECTED,EXPIRED`, or
+   * the active result-filter subset) without draining the whole review queue.
    */
-  private load(): void {
-    this.requests.set(undefined);
+  private load(showLoading = true, requestedPage = this.donePage()): void {
+    this.doneRequest?.unsubscribe();
+    this.doneLoading.set(true);
     this.requestsError.set('');
-    this.adminService
-      .listWhitelistRequests()
+    if (showLoading && this.requests() == null) this.requests.set(undefined);
+    const activeStatuses = this.results().length
+      ? (this.results() as WhitelistRequestStatus[])
+      : RESOLVED_STATUSES;
+    this.doneRequest = this.adminService
+      .listWhitelistRequestsPage({
+        status: activeStatuses,
+        page: requestedPage,
+        size: this.requestsPageSize(),
+        quiet: true,
+      })
       .pipe(
         catchError((error: unknown) => {
           this.requestsError.set(
@@ -817,14 +864,21 @@ export class WhitelistAdminPageComponent {
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(list => {
-        const next =
-          list?.map(request =>
-            request.status === 'PENDING' && this.confirmedExpiredIds.has(request.id)
-              ? { ...request, status: 'EXPIRED' as const }
-              : request,
-          ) ?? null;
+      .subscribe(response => {
+        this.doneLoading.set(false);
+        if (!response) {
+          this.requests.set(null);
+          return;
+        }
+        const next = response.content.map(request =>
+          request.status === 'PENDING' && this.confirmedExpiredIds.has(request.id)
+            ? { ...request, status: 'EXPIRED' as const }
+            : request,
+        );
         this.requests.set(next);
+        this.donePage.set(response.page);
+        this.doneTotalElements.set(response.totalElements);
+        this.doneTotalPages.set(response.totalPages);
       });
   }
 }

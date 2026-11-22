@@ -80,7 +80,8 @@ const isPendingRequestQueue = (request: HttpRequest<unknown>): boolean =>
   request.params.get('status') === 'PENDING';
 
 const isRequestQueue = (request: HttpRequest<unknown>): boolean =>
-  request.url === '/api/users/whitelist/requests/paged' && !request.params.has('status');
+  request.url === '/api/users/whitelist/requests/paged' &&
+  request.params.get('status') === 'APPROVED,REJECTED,EXPIRED';
 
 /** One-page answer of the paged review queue, as the page walks it. */
 const requestQueuePage = (
@@ -1628,6 +1629,73 @@ describe('WhitelistAdminPageComponent in English', () => {
     const text = normalize((fixture.nativeElement as HTMLElement).textContent);
     expect(text).toContain('pending-10@example.com');
     expect(text).not.toContain('pending-0@example.com');
+    http.verify();
+  });
+
+  it('paginates resolved requests on the server using status=APPROVED,REJECTED,EXPIRED', async () => {
+    // GIVEN
+    await TestBed.configureTestingModule({
+      imports: [WhitelistAdminPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: {} },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    const page0Items = Array.from({ length: 10 }, (_, index) => ({
+      id: `done-${index}`,
+      email: `done-${index}@example.com`,
+      status: 'APPROVED' as const,
+    }));
+    const page1Items = [
+      {
+        id: 'done-10',
+        email: 'done-10@example.com',
+        status: 'REJECTED' as const,
+        rejectionReason: 'Not staff',
+      },
+    ];
+
+    // WHEN
+    http.expectOne(isPendingRequestQueue).flush(requestQueuePage([]));
+    const req0 = http.expectOne(isRequestQueue);
+    expect(req0.request.params.get('page')).toBe('0');
+    expect(req0.request.params.get('size')).toBe(String(PAGE_SIZE));
+    req0.flush(requestQueuePage(page0Items, 0, PAGE_SIZE, 11));
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
+    fixture.detectChanges();
+
+    const doneTab = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.toolbar generic-filter-chips:first-of-type button',
+      ),
+    ).find(item => item.textContent?.trim().startsWith('Finalizadas'));
+    expect(doneTab).toBeDefined();
+    doneTab!.click();
+    fixture.detectChanges();
+
+    const nextBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find(item => item.getAttribute('aria-label') === 'Página siguiente');
+    expect(nextBtn).toBeDefined();
+    nextBtn!.click();
+    fixture.detectChanges();
+
+    const req1 = http.expectOne(isRequestQueue);
+    expect(req1.request.params.get('page')).toBe('1');
+    expect(req1.request.params.get('size')).toBe(String(PAGE_SIZE));
+    req1.flush(requestQueuePage(page1Items, 1, PAGE_SIZE, 11));
+    fixture.detectChanges();
+
+    // THEN
+    const text = normalize((fixture.nativeElement as HTMLElement).textContent);
+    expect(text).toContain('done-10@example.com');
+    expect(text).not.toContain('done-0@example.com');
     http.verify();
   });
 });

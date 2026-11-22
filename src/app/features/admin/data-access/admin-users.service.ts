@@ -147,7 +147,7 @@ export class AdminUsersService {
    */
   listWhitelistRequestsPage(
     options: {
-      status?: WhitelistRequestStatus;
+      status?: WhitelistRequestStatus | readonly WhitelistRequestStatus[];
       page?: number;
       size?: number | null;
       quiet?: boolean;
@@ -155,7 +155,11 @@ export class AdminUsersService {
   ): Observable<WhitelistRequestPageResponse> {
     const params: Record<string, string | number> = { page: options.page ?? 0 };
     if (options.size !== null) params['size'] = options.size ?? 10;
-    if (options.status) params['status'] = options.status;
+    if (typeof options.status === 'string') {
+      params['status'] = options.status;
+    } else if (options.status?.length) {
+      params['status'] = options.status.join(',');
+    }
     return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, {
       params,
       context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),

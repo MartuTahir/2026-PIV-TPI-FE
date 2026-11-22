@@ -28,7 +28,7 @@
         [multiple]="true"
         [options]="resultOptions()"
         [value]="results()"
-        (valueChange)="results.set($event)"
+        (valueChange)="onResultsChange($event)"
       />
     }
   </div>
@@ -257,15 +257,12 @@
         </generic-callout>
       } @else if (visibleResolved().length) {
         <generic-table
+          [attr.aria-busy]="doneLoading()"
           [caption]="'admin.whitelist.views.done' | t"
           [columns]="doneColumns()"
           [rows]="doneRows()"
           [searchable]="false"
-          [(pageSize)]="requestsPageSize"
-          [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
-          [paginationLabels]="requestsPagination()"
-          [rangeLabel]="requestsRange"
+          [pageSize]="requestsPageSize()"
         >
           <ng-template genericTableCell="reason" let-row>
             <span class="reason">{{ row['reason'] || '—' }}</span>
@@ -290,6 +287,29 @@
             <span class="date">{{ row['date'] | localDay }}</span>
           </ng-template>
         </generic-table>
+
+        @if (showDonePager()) {
+          <div class="pager-row">
+            <generic-pagination
+              appAnnouncePagination
+              [noun]="'admin.whitelist.nounRequests' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [page]="donePage()"
+              [pageSize]="requestsPageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
+              [total]="doneTotalElements()"
+              (pageChange)="goToDonePage($event)"
+              (pageSizeChange)="setDonePageSize($event)"
+            />
+          </div>
+        }
       } @else {
         <generic-empty-state
           [title]="
