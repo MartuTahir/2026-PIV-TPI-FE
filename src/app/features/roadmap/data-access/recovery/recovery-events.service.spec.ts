@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import {
   RECOVERY_EVENT_SOURCE_FACTORY,
   RecoveryEventsService,
@@ -32,12 +33,15 @@ class FakeEventSource {
 
 describe('RecoveryEventsService', () => {
   let service: RecoveryEventsService;
+  let sessionRole: string;
 
   beforeEach(() => {
     FakeEventSource.last = null;
+    sessionRole = 'teacher';
     TestBed.configureTestingModule({
       providers: [
         RecoveryEventsService,
+        { provide: AuthService, useValue: { roles: (): string => sessionRole } },
         {
           provide: RECOVERY_EVENT_SOURCE_FACTORY,
           useValue: (url: string, withCredentials: boolean): EventSource =>
@@ -58,6 +62,32 @@ describe('RecoveryEventsService', () => {
     FakeEventSource.last?.emit('recovery_retry_exhausted', { job_id: 'j-1' });
 
     expect(received).toEqual([{ type: 'recovery_retry_exhausted', payload: { job_id: 'j-1' } }]);
+  });
+
+  it.each(['teacher', 'admin', 'gestor'])('opens the staff stream for a %s session', role => {
+    sessionRole = role;
+
+    service.connect('c-1', () => undefined);
+
+    expect(FakeEventSource.last?.url).toBe('/api/roadmap/courses/c-1/events');
+  });
+
+  it('opens the student stream for a student session, which cannot open the staff one', () => {
+    sessionRole = 'student';
+    const received: { type: RecoveryStreamEvent; payload: unknown }[] = [];
+
+    service.connect('course 1', (type, payload) => received.push({ type, payload }));
+
+    expect(FakeEventSource.last?.url).toBe('/api/roadmap/courses/course%201/students/me/events');
+    expect(FakeEventSource.last?.options?.withCredentials).toBe(true);
+
+    FakeEventSource.last?.emit('ranking_changed', {});
+    FakeEventSource.last?.emit('badges_changed', { change: 'awarded' });
+
+    expect(received).toEqual([
+      { type: 'ranking_changed', payload: {} },
+      { type: 'badges_changed', payload: { change: 'awarded' } },
+    ]);
   });
 
   it('forwards roadmap, badge and ranking invalidation events', () => {

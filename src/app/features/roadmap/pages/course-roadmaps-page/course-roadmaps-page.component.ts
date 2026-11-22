@@ -65,6 +65,7 @@ import {
   roadmapErrorKey,
 } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { RecoveryEventsService } from '../../data-access/recovery/recovery-events.service';
 import {
   readRoadmapsView,
   type RoadmapsViewPreference,
@@ -134,6 +135,7 @@ export class CourseRoadmapsPageComponent {
   private readonly courses = inject(CoursesService);
   private readonly cohortGroups = inject(CohortGroupsService);
   private readonly injector = inject(Injector);
+  private readonly events = inject(RecoveryEventsService);
 
   readonly nameMaxLength = ROADMAP_NAME_MAX_LENGTH;
 
@@ -289,6 +291,18 @@ export class CourseRoadmapsPageComponent {
 
   constructor() {
     effect(() => storeRoadmapsView(this.viewMode()));
+    // Someone else created, edited, archived or re-shared a roadmap, or changed the multiple-roadmaps
+    // switch: read both again instead of waiting for a reload of the page.
+    effect(onCleanup => {
+      const courseId = this.courseId();
+      if (!courseId) return;
+      const unsubscribe = this.events.subscribe(courseId, type => {
+        if (type !== 'roadmaps_changed') return;
+        this.list.reload();
+        this.settings.reload();
+      });
+      onCleanup(unsubscribe);
+    });
     effect(() => {
       const error = this.cloneCoursesResource()?.error();
       if (error) untracked(() => this.diagnose(error, 'courses'));

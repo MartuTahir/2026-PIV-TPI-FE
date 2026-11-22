@@ -1,5 +1,7 @@
 import { InjectionToken, Injectable, inject } from '@angular/core';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+
 /** Opens the course event stream; tests replace the browser EventSource. */
 export type RecoveryEventSourceFactory = (url: string, withCredentials: boolean) => EventSource;
 
@@ -43,6 +45,7 @@ const EVENTS: readonly RecoveryStreamEvent[] = [
 @Injectable({ providedIn: 'root' })
 export class RecoveryEventsService {
   private readonly createEventSource = inject(RECOVERY_EVENT_SOURCE_FACTORY);
+  private readonly auth = inject(AuthService);
   private readonly subscribers = new Map<
     string,
     Set<(type: RecoveryStreamEvent, payload: unknown) => void>
@@ -84,8 +87,10 @@ export class RecoveryEventsService {
 
   private open(courseCohortId: string): void {
     try {
+      // Students cannot open the staff stream (403): they have their own, with only what concerns them.
+      const stream = this.auth.roles() === 'student' ? 'students/me/events' : 'events';
       const source = this.createEventSource(
-        `/api/roadmap/courses/${encodeURIComponent(courseCohortId)}/events`,
+        `/api/roadmap/courses/${encodeURIComponent(courseCohortId)}/${stream}`,
         true,
       );
       for (const type of EVENTS) {
