@@ -128,6 +128,7 @@ import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-w
 import {
   emptyAvailability,
   emptyRequirement,
+  resourceRowKey,
   type ResourceKind,
   type WizardPanelRow,
 } from '../../ui/resource-wizard/resource-wizard.state';
@@ -694,7 +695,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   rowKey(row: NodeRow): string {
-    return row.kind === 'node' ? row.node.id : `resource:${row.resource.id}`;
+    return row.kind === 'node' ? row.node.id : resourceRowKey(row.resource.id);
   }
 
   titleOf(row: NodeRow): string {

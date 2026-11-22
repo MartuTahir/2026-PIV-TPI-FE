@@ -136,6 +136,11 @@ export interface WizardPanelRow {
   readonly requirement: string | null;
 }
 
+/** Id of the row of a content that no node reads yet, in the unit list and in the panel. */
+export function resourceRowKey(contentId: string): string {
+  return `resource:${contentId}`;
+}
+
 /** One resource that the requirement can pick. A later one comes with the reason it cannot. */
 export interface RequirementOption {
   readonly id: string;
