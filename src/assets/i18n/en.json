@@ -5063,7 +5063,7 @@
     "appealsTooltip": "Student appeals pending review for this questionnaire",
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
-    "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
+    "summaryNote": "The summary and table show one student per row based on their latest attempt; expand a row to see their full history. The score is the raw value reported by the grader, with no fixed scale.",
     "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -5095,7 +5095,8 @@
       "score": "Score",
       "action": "Action",
       "signals": "Signals to review",
-      "similarity": "Similarity"
+      "similarity": "Similarity",
+      "attempts": "Attempts"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -5127,6 +5128,35 @@
       "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
       "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
       "failed": "The signals of this challenge could not be read. The submissions can still be opened."
+    },
+    "attemptsCountOne": "1 attempt",
+    "attemptsCount": "{{ count }} attempts",
+    "annulAttemptFor": "Cancel attempt {{ number }} of {{ name }}",
+    "filters": {
+      "bar": "Submission tracking filters",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by name or student number…",
+      "clearSearch": "Clear search",
+      "refine": "Your search matches more than 100 students. Enter a more specific term."
+    },
+    "sort": {
+      "label": "Sort by",
+      "name": "Name (A–Z)",
+      "recent": "Most recent start",
+      "status": "Status",
+      "scoreDesc": "Highest score",
+      "scoreAsc": "Lowest score"
+    },
+    "pagination": {
+      "noun": "students"
+    },
+    "history": {
+      "title": "Attempt history",
+      "column": "History",
+      "expand": "View attempt history",
+      "collapse": "Hide attempt history",
+      "empty": "No attempts recorded for this student.",
+      "error": "We could not load this student’s attempt history."
     }
   },
   "challengeHistory": {
@@ -27046,7 +27076,14 @@
         "none": "No pending corrections left",
         "previous": "Previous pending attempt",
         "next": "Next pending attempt",
-        "leave": "Leave the pending list"
+        "leave": "Leave the pending list",
+        "refine": "The search matches too many students. Type more of the name to narrow it down.",
+        "noMatch": "No pending attempt matches the search",
+        "sort": {
+          "label": "Order of the pending attempts",
+          "oldest": "Oldest submissions first",
+          "newest": "Newest submissions first"
+        }
       },
       "columns": {
         "challenge": "Challenge",
@@ -27067,6 +27104,9 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "filters": {
+        "bar": "Submission filters"
       },
       "appealed": {
         "show": "View challenges with appeals ({{ count }})",
@@ -39370,8 +39410,6 @@
           "median": "Median",
           "noScore": "No scores",
           "distributionCaption": "Distribution of the final score of the students that already have one",
-          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
-          "sourceLocal": "Computed in the browser from the grades of Engine.",
           "updatedAt": "Data as of {{ date }}.",
           "noData": {
             "title": "No grades yet",

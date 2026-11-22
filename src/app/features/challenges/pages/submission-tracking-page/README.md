@@ -6,93 +6,51 @@ no default challenge, implicit cohort or global selection state.
 
 ## Data contracts
 
-- Motor: `GET /engine-challenge/challenges/{id}` and a single
-  `GET /engine-challenge/courses/{cohortId}/challenges/{id}/attempts`, the professor
-  view of the challenge in the cohort. Each item names its student and already
-  carries status, score, verdict and closure reason, so no per-attempt detail is
-  requested. Only students that were ever validated in the cohort are kept, and a
-  cohort without them sends no attempts request.
-- Courses: `GET /course/course-cohorts/{cohortId}`, paginated
-  `/{cohortId}/enrollments` and `/{cohortId}/students`.
-- Mutations: `POST /engine-challenge/challenges/{id}/intentos/{attemptId}/anulacion`
-  with a non-blank `reason`. The view reloads only after success. An HTTP 409
-  preserves the reason and reports that the attempt has already closed.
+- Header (loaded once per context):
+  - Motor: `GET /engine-challenge/challenges/{id}/summary`
+  - Courses: `GET /course/course-cohorts/{cohortId}`
+- Summary cards:
+  - Motor: `GET /engine-challenge/courses/{cohortId}/challenges/{id}/attempts/summary`
+    (`students_with_attempts`, `solving`, `pending`, `finished`)
+  - Courses: `GET /course/course-cohorts/{cohortId}/participants?role=STUDENT&status=VALIDATED&page=0&size=1`
+    (`totalElements` for `total` and `notStarted = max(0, enrolled - students_with_attempts)`)
+- Table page (one row per student, server-paginated with standalone `generic-pagination`):
+  - **Roster view** (default, sort by `name`, includes not started):
+    `GET /course/course-cohorts/{cohortId}/participants?role=STUDENT&status=VALIDATED&sort=NAME&page&size[&search]`
+    joined with
+    `GET /engine-challenge/courses/{cohortId}/challenges/{id}/students/latest-attempts?student_ids=<page ids>&page=0&size=<count>`.
+  - **Attempts view** (sort by `started_at_desc | status | score_desc | score_asc`, or `hideNotStarted` in theoretical tracking):
+    `GET /engine-challenge/courses/{cohortId}/challenges/{id}/students/latest-attempts?sort&page&size[&status][&student_ids]`
+    (`X-Total-Count` for total), naming students through `MiniProfileService.names(ids)` (or the participants lookup when searching; more than 100 matches asks the teacher to refine the search).
+- Per-student attempt history (loaded lazily on row expand via `GenericTableRowDetail` and cached until the next invalidation or annulment):
+  - Motor: `GET /engine-challenge/courses/{cohortId}/challenges/{id}/attempts?student_ids=<studentId>`.
+- Live updates:
+  - Subscribes to `ResourceInvalidationService.watch('course-attempts', { courseId, challengeId }, ...)`
+    instead of polling; reloads the current page, summary, and any open row history in the background while preserving page, search, and sort.
+- Mutations:
+  - `POST /engine-challenge/challenges/{id}/intentos/{attemptId}/anulacion` with a non-blank `reason`.
+    Row actions act on the student's latest attempt; older attempts can be annulled from the expanded row detail.
+    An HTTP 409 preserves the reason and reports that the attempt cannot be annulled in its current state.
 
-All requests use the application's HTTP client, interceptors and session. Motor's
-`course_id` receives the frontend's `courseCohortId` when opening an attempt.
-Student identity is joined by `studentId` in enrollments and `studentNumber`
-in the official roster. Missing names/numbers remain explicitly unavailable.
+All requests use the application's HTTP client, interceptors and session. Switching context cancels pending requests.
 
-All enrollment and roster pages are fetched. Switching context cancels pending
-requests.
+## Summary & row semantics
 
-Motor filters by cohort and challenge on the server, so attempts from other cohorts
-are never downloaded, and the request count no longer grows with the cohort size:
-the screen used to send one history request per student.
-
-A failed roster is shown with a warning instead of an empty screen: every attempt
-is kept and names are reported as unavailable. The challenge, the cohort, the
-enrollments and the attempts are required; the query fails when the attempts read
-is rejected (for example a 403 when the professor is not assigned to the cohort).
-
-## Summary semantics
-
-- Rows retain every attempt for this challenge/cohort, plus active validated
-  enrollments without any attempt.
-- Summary counts unique students by latest attempt timestamp. A provisioning
-  attempt without a start timestamp is treated as the current open attempt.
-- Active validated enrollment is used for **Not started**; the APIs do not expose
-  a separate challenge-assignment roster. This is not a claim about individually
-  assigned students or their prerequisite eligibility.
-- Historical students with attempts remain visible and are labelled when they no
-  longer have an active validated enrollment.
-- **Finished** includes completed attempts and exceptional closures, as its card
-  hint states. Pending correction has its own card; unknown states are counted
-  separately in the explanatory text.
-- Scores are displayed as returned, including zero; no `/100` scale is invented.
-  The column is labelled as the grader's score. `null` remains unavailable.
-  Approval is taken from `verdict`.
-- Closures without an academic result (annulled, expired, abandoned, closed without
-  result) use an outlined badge, so an annulled attempt is not read as a failed grade.
-- Annulment is `FAILED` with `closureReason: CANCELLED`. Only known open statuses
-  show the action, labelled with the student's name. The action column appears
-  when the cohort role allows annulment (`PROFESSOR` or `GESTOR`) or when the
-  viewer has the `viewAttemptEvidence` capability on a `PRACTICAL` challenge.
-  The evidence hand-off is offered per attempt row and only for practical
-  challenges: the evidence route belongs to the practical slice, and a
-  theoretical attempt has no evidence route. Annulment itself remains limited
-  to `canWrite` (the `PROFESSOR`/`GESTOR` cohort role). Hiding the control is UX
-  only; the backend enforces authorization.
+- Each table row represents one student with their latest attempt and total attempt count.
+- Summary counts unique students by their latest attempt (computed on the server by Motor) combined with validated cohort enrollments for **Not started**.
+- **Finished** includes completed attempts and exceptional closures, as its card hint states. Pending correction has its own card; unknown states are counted separately in the explanatory text.
+- Scores are displayed as returned, including zero; no `/100` scale is invented. `null` remains unavailable. Approval is taken from `verdict`.
+- Closures without an academic result (annulled, expired, abandoned, closed without result) use an outlined badge, so an annulled attempt is not read as a failed grade.
+- Annulment is `FAILED` with `closureReason: CANCELLED`. Only known open statuses show the action, labelled with the student's name (and attempt number in the history detail). The action column appears when the cohort role allows annulment (`PROFESSOR` or `GESTOR`) or when the viewer has the `viewAttemptEvidence` capability on a `PRACTICAL` challenge.
 
 ## Evidence hand-off
 
 The per-row entry point is `EvidenceEntryLinkComponent`, imported directly from
 `practical-challenges/evidence/ui/evidence-entry-link`. It navigates to
-`/challenges/practical/attempts/:intentoId/evidence`; both the control and the
-route guard require the `viewAttemptEvidence` capability. The deprecated Monaco
-workspace no longer offers this entry point.
-
-## Catalog integration
-
-The back link returns to the grades of the cohort (`/courses/:cohortId/grades`), or to
-`/courses` without one, and navigates through the router, without reloading the
-application. The catalog owns
-the inbound entry: the row action of a published challenge opens its side panel with
-the tracking section, where the professor picks one of their own cohorts and confirms
-it before navigating. A draft exposes no entry, since no attempt can exist yet. On the
-return trip the catalog expands the requested row — moving to the page that holds it
-when it is not the loaded one — and prefills the cohort from the query parameters, so
-open tracking never happens without that explicit confirmation. This screen does not
-modify the catalog or shell.
+`/challenges/practical/attempts/:intentoId/review`; both the control and the
+route guard require the `viewAttemptEvidence` capability.
 
 ## Verification
 
-Run `npm test -- --include="src/app/features/challenges/**/submission-tracking*.spec.ts"`
-and `npm run verify`. Tests cover joins, complete pagination, missing identity,
-multiple attempts, scores, cancellation states/reasons, loading, partial loads,
-errors, navigation and request cancellation.
-
-The browser QA uses intercepted synthetic responses outside application source.
-It proves rendering and interactions, not live authorization or deployed service
-compatibility. A real teacher session and real challenge/cohort IDs are required
-for the final integration check.
+Run `npx ng test --no-watch --include=src/app/features/challenges/data-access --include=src/app/features/challenges/pages/submission-tracking-page`
+and `npm run verify`.

@@ -46,9 +46,14 @@ describe('CohortGradesHeatmapComponent', () => {
     fixture = TestBed.createComponent(CohortGradesHeatmapComponent);
   });
 
-  function show(rows: GradebookRow[], gradesLink: readonly string[] | null = null): void {
+  function show(
+    rows: GradebookRow[],
+    gradesLink: readonly string[] | null = null,
+    total: number = rows.length,
+  ): void {
     fixture.componentRef.setInput('columns', [column('c1', 'Quiz 1'), column('c2', 'Práctico 1')]);
     fixture.componentRef.setInput('rows', rows);
+    fixture.componentRef.setInput('total', total);
     fixture.componentRef.setInput('gradesLink', gradesLink);
     fixture.detectChanges();
   }
@@ -99,15 +104,16 @@ describe('CohortGradesHeatmapComponent', () => {
   });
 
   it('rows_aboveThePageSize_areCutAndTheCutIsStated', () => {
-    const many = Array.from({ length: HEATMAP_PAGE_SIZE + 5 }, (_, index) =>
+    const firstPage = Array.from({ length: HEATMAP_PAGE_SIZE }, (_, index) =>
       row('s' + index, [{ challengeId: 'c1', score: 70, state: 'passed' }]),
     );
 
-    show(many);
+    show(firstPage, null, HEATMAP_PAGE_SIZE + 15);
 
+    // The page hands over only the first page: the heatmap draws it all and states the roster total.
     expect(bodyRows().length).toBe(HEATMAP_PAGE_SIZE);
     expect(root().textContent).toContain(
-      `Mostrando ${HEATMAP_PAGE_SIZE} de ${many.length} alumnos`,
+      `Mostrando ${HEATMAP_PAGE_SIZE} de ${HEATMAP_PAGE_SIZE + 15} alumnos`,
     );
   });
 

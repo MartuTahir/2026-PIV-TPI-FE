@@ -5063,7 +5063,7 @@
     "appealsTooltip": "Apelações de alunos pendentes de revisão neste questionário",
     "appealsError": "Não foi possível consultar as apelações",
     "appealsNoContent": "Sem questionário associado",
-    "summaryNote": "O resumo conta alunos únicos com base na última tentativa; A tabela mostra uma linha por tentativa. Inclui inscritos ativos e históricos com tentativas. A pontuação é o valor informado pelo corretor, sem escala fixa.",
+    "summaryNote": "O resumo e a tabela mostram um aluno por linha com base na última tentativa; expanda uma linha para ver todo o histórico. A pontuação é o valor informado pelo corretor, sem escala fixa.",
     "hideNotStarted": "Ocultar quem não começou",
     "otherCount": "Outros estados: {{ count }}.",
     "empty": "Não há alunos nem entregas",
@@ -5095,7 +5095,8 @@
       "score": "Pontuação",
       "action": "Ação",
       "signals": "Sinais a revisar",
-      "similarity": "Similaridade"
+      "similarity": "Similaridade",
+      "attempts": "Tentativas"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -5127,6 +5128,35 @@
       "loading": "Calculando os sinais e a similaridade de cada tentativa. Pode levar alguns segundos.",
       "ready": "Sinais e similaridade são motivos para olhar uma tentativa, não um veredicto: não mudam a nota. Abra «Ver entrega» para ver a evidência.",
       "failed": "Não foi possível ler os sinais deste desafio. As entregas ainda podem ser abertas."
+    },
+    "attemptsCountOne": "1 tentativa",
+    "attemptsCount": "{{ count }} tentativas",
+    "annulAttemptFor": "Cancelar tentativa {{ number }} de {{ name }}",
+    "filters": {
+      "bar": "Filtros do acompanhamento de entregas",
+      "searchLabel": "Buscar aluno",
+      "searchPlaceholder": "Buscar por nome ou registro acadêmico…",
+      "clearSearch": "Limpar busca",
+      "refine": "Sua busca corresponde a mais de 100 alunos. Digite um termo mais específico."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name": "Nome (A–Z)",
+      "recent": "Início mais recente",
+      "status": "Estado",
+      "scoreDesc": "Maior pontuação",
+      "scoreAsc": "Menor pontuação"
+    },
+    "pagination": {
+      "noun": "alunos"
+    },
+    "history": {
+      "title": "Histórico de tentativas",
+      "column": "Histórico",
+      "expand": "Ver histórico de tentativas",
+      "collapse": "Ocultar histórico de tentativas",
+      "empty": "Não há tentativas registradas para este aluno.",
+      "error": "Não foi possível carregar o histórico de tentativas deste aluno."
     }
   },
   "challengeHistory": {
@@ -27147,7 +27177,14 @@
         "none": "Não restam pendentes",
         "previous": "Pendente anterior",
         "next": "Próximo pendente",
-        "leave": "Sair dos pendentes"
+        "leave": "Sair dos pendentes",
+        "refine": "A busca corresponde a muitos alunos. Digite mais do nome para restringi-la.",
+        "noMatch": "Nenhuma tentativa pendente corresponde à busca",
+        "sort": {
+          "label": "Ordem das pendentes",
+          "oldest": "Entregas mais antigas primeiro",
+          "newest": "Entregas mais recentes primeiro"
+        }
       },
       "columns": {
         "challenge": "Desafio",
@@ -27168,6 +27205,9 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "filters": {
+        "bar": "Filtros de entregas"
       },
       "appealed": {
         "show": "Ver desafios com recursos ({{ count }})",
@@ -39488,8 +39528,6 @@
           "median": "Mediana",
           "noScore": "Sem notas",
           "distributionCaption": "Distribuição da nota final dos alunos que já têm nota",
-          "largeCohort": "Este curso tem mais de {{ limit }} alunos: as contas são feitas no navegador e podem demorar para carregar.",
-          "sourceLocal": "Calculado no navegador com as notas do Engine.",
           "updatedAt": "Dados em {{ date }}.",
           "noData": {
             "title": "Ainda não há notas",
