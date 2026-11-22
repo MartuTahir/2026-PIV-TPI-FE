@@ -1123,7 +1123,7 @@ describe('RoadmapStore', () => {
       expect(store.roadmapMissing()).toBe(false);
     });
 
-    it('waits for the answer and ignores a second request meanwhile', () => {
+    it('waits for the answer before sending a second request asked meanwhile', () => {
       store.open(COURSE_SEED_ID);
       const pending = new Subject<Roadmap>();
       const sync = vi.spyOn(port, 'syncSections').mockReturnValue(pending.asObservable());
@@ -1132,6 +1132,129 @@ describe('RoadmapStore', () => {
       store.syncSections();
 
       expect(store.sectionSync()).toEqual({ status: 'syncing' });
+      expect(sync).toHaveBeenCalledTimes(1);
+    });
+
+    it('syncs once more after the running sync, so a change made meanwhile reaches the roadmap', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const zone = {
+        ...unit,
+        id: 'zona-1',
+        name: 'Zona',
+        parentSectionId: unit.id,
+        activities: [],
+      };
+      const beforeHiding: Roadmap = {
+        ...current,
+        sections: [{ ...unit, subsections: [{ ...zone, visible: true }] }],
+      };
+      const afterHiding: Roadmap = {
+        ...current,
+        sections: [{ ...unit, subsections: [{ ...zone, visible: false }] }],
+      };
+      const first = new Subject<Roadmap>();
+      const second = new Subject<Roadmap>();
+      const sync = vi
+        .spyOn(port, 'syncSections')
+        .mockReturnValueOnce(first.asObservable())
+        .mockReturnValueOnce(second.asObservable());
+      const firstOk = vi.fn();
+      const okAfterHiding = vi.fn();
+      const errorAfterHiding = vi.fn();
+
+      // The page opens and syncs; the professor hides the zone before that sync answers.
+      store.syncSections({ quiet: true, onOk: firstOk });
+      store.syncSections({ quiet: true, onOk: okAfterHiding, onError: errorAfterHiding });
+      first.next(beforeHiding);
+      first.complete();
+
+      expect(firstOk).toHaveBeenCalledTimes(1);
+      expect(sync).toHaveBeenCalledTimes(2);
+      expect(store.sectionSync()).toEqual({ status: 'syncing' });
+      expect(okAfterHiding).not.toHaveBeenCalled();
+
+      second.next(afterHiding);
+      second.complete();
+
+      expect(store.sections()[0].subsections?.[0].visible).toBe(false);
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+      expect(okAfterHiding).toHaveBeenCalledTimes(1);
+      expect(errorAfterHiding).not.toHaveBeenCalled();
+    });
+
+    it('folds every request asked meanwhile into a single follow-up sync', () => {
+      store.open(COURSE_SEED_ID);
+      const first = new Subject<Roadmap>();
+      const sync = vi.spyOn(port, 'syncSections').mockReturnValueOnce(first.asObservable());
+      const ok = vi.fn();
+
+      store.syncSections({ quiet: true });
+      store.syncSections({ quiet: true, onOk: ok });
+      store.syncSections({ quiet: true, onOk: ok });
+      first.error(Object.assign(new Error('Courses is down'), { status: 503 }));
+
+      // The in-memory port answers the follow-up right away.
+      expect(sync).toHaveBeenCalledTimes(2);
+      expect(ok).toHaveBeenCalledTimes(2);
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it('sends the queued sync only after a secondary roadmap is read again', () => {
+      store.open(COURSE_SEED_ID);
+      const seed = store.roadmap();
+      if (!seed) throw new Error('The seed course has no roadmap');
+      const reread = new Subject<Roadmap>();
+      const read = vi
+        .spyOn(port, 'getRoadmap')
+        .mockReturnValueOnce(of(seed))
+        .mockReturnValueOnce(reread.asObservable())
+        .mockReturnValue(of(seed));
+      store.open(COURSE_SEED_ID, 'secundario');
+      const first = new Subject<Roadmap>();
+      const sync = vi
+        .spyOn(port, 'syncSections')
+        .mockReturnValueOnce(first.asObservable())
+        .mockReturnValue(of(seed));
+      const firstOk = vi.fn();
+      const queuedOk = vi.fn();
+
+      store.syncSections({ quiet: true, includeSecondary: true, onOk: firstOk });
+      store.syncSections({ quiet: true, includeSecondary: true, onOk: queuedOk });
+      first.next(seed);
+      first.complete();
+
+      // The secondary roadmap is still being read: the queued sync waits for it.
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(sync).toHaveBeenCalledTimes(1);
+      expect(store.sectionSync()).toEqual({ status: 'syncing' });
+      expect(firstOk).not.toHaveBeenCalled();
+
+      reread.next(seed);
+      reread.complete();
+
+      expect(firstOk).toHaveBeenCalledTimes(1);
+      expect(sync).toHaveBeenCalledTimes(2);
+      expect(queuedOk).toHaveBeenCalledTimes(1);
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it('drops the queued sync, telling its caller, when another course opens meanwhile', () => {
+      store.open(COURSE_SEED_ID);
+      const first = new Subject<Roadmap>();
+      const sync = vi.spyOn(port, 'syncSections').mockReturnValueOnce(first.asObservable());
+      const ok = vi.fn();
+      const error = vi.fn();
+
+      store.syncSections({ quiet: true });
+      store.syncSections({ quiet: true, onOk: ok, onError: error });
+      store.open(OTHER_COURSE);
+      first.complete();
+
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(ok).not.toHaveBeenCalled();
       expect(sync).toHaveBeenCalledTimes(1);
     });
 
