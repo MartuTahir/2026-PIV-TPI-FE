@@ -251,14 +251,18 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
   });
 
+  /** Parsed return URL so `[routerLink]` preserves query parameters and fragments. */
+  readonly returnLink = computed(() => this.router.parseUrl(this.returnUrl()));
+
   /** Back link label: «Volver al mapa» when it returns to the graph editor, «Volver» otherwise. */
-  readonly backLabel = computed(() =>
-    this.i18n.t(
-      this.returnUrl().endsWith('/graph')
+  readonly backLabel = computed(() => {
+    const path = this.returnUrl().split(/[?#]/, 1)[0];
+    return this.i18n.t(
+      path.endsWith('/graph') || path.endsWith('/map')
         ? 'requirementsPicker.backToMap'
         : 'requirementsPicker.back',
-    ),
-  );
+    );
+  });
 
   /** Page title naming the owner; the name is empty while the canvas loads or the owner is gone. */
   readonly heading = computed(() =>
