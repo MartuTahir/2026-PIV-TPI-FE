@@ -36165,7 +36165,10 @@
         "enabled": "Sounds enabled",
         "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
-        "switchLabel": "Toggle notification sound alerts"
+        "switchLabel": "Toggle notification sound alerts",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Applies to every notification and chat sound, on this device only."
       },
       "chatSound": {
         "eyebrow": "Chat audio",
