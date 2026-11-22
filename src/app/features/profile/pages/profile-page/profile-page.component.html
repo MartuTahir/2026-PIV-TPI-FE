@@ -195,74 +195,78 @@
               <h2 id="profile-appearance-title">{{ 'profile.appearance.title' | t }}</h2>
               <p class="lead">{{ 'profile.appearance.lead' | t }}</p>
 
-              <div class="modes">
-                <div class="mode">
-                  <span class="mode-label">
-                    {{ 'profile.appearance.style' | t }}
-                  </span>
-                  <generic-segmented
-                    [label]="'profile.appearance.style' | t"
-                    [options]="appearanceOptions()"
-                    [value]="appearance()"
-                    (valueChange)="setAppearance($event)"
-                  />
-                </div>
-                <div class="mode">
-                  <span class="mode-label">{{ 'profile.appearance.theme' | t }}</span>
-                  <generic-segmented
-                    [label]="'profile.appearance.theme' | t"
-                    [options]="themeOptions()"
-                    [value]="theme()"
-                    (valueChange)="setTheme($event)"
-                  />
-                </div>
-                <div class="mode">
-                  <span class="mode-label">{{ 'navbar.language' | t }}</span>
-                  <app-language-switcher />
-                </div>
-                <div class="mode">
-                  <span class="mode-label">{{ 'profile.appearance.accessibility' | t }}</span>
-                  <div class="switches">
-                    <div class="switch-row">
-                      <generic-switch
-                        data-testid="colorblind-switch"
-                        [label]="'profile.appearance.colorblind' | t"
-                        [checked]="colorblind()"
-                        (checkedChange)="setColorblind($event)"
-                      />
-                      <app-help-hint [topic]="help.colorblind" />
-                    </div>
-                    <div class="switch-row">
-                      <generic-switch
-                        data-testid="dyslexia-switch"
-                        [label]="'profile.appearance.dyslexia' | t"
-                        [checked]="dyslexia()"
-                        (checkedChange)="setDyslexia($event)"
-                      />
-                      <app-help-hint [topic]="help.dyslexia" />
+              <!-- The colour block shares the width of the modes row, so the picker ends under the
+                   dyslexia switch whatever the language or the font. -->
+              <div class="appearance-body">
+                <div class="modes">
+                  <div class="mode">
+                    <span class="mode-label">
+                      {{ 'profile.appearance.style' | t }}
+                    </span>
+                    <generic-segmented
+                      [label]="'profile.appearance.style' | t"
+                      [options]="appearanceOptions()"
+                      [value]="appearance()"
+                      (valueChange)="setAppearance($event)"
+                    />
+                  </div>
+                  <div class="mode">
+                    <span class="mode-label">{{ 'profile.appearance.theme' | t }}</span>
+                    <generic-segmented
+                      [label]="'profile.appearance.theme' | t"
+                      [options]="themeOptions()"
+                      [value]="theme()"
+                      (valueChange)="setTheme($event)"
+                    />
+                  </div>
+                  <div class="mode">
+                    <span class="mode-label">{{ 'navbar.language' | t }}</span>
+                    <app-language-switcher />
+                  </div>
+                  <div class="mode">
+                    <span class="mode-label">{{ 'profile.appearance.accessibility' | t }}</span>
+                    <div class="switches">
+                      <div class="switch-row">
+                        <generic-switch
+                          data-testid="colorblind-switch"
+                          [label]="'profile.appearance.colorblind' | t"
+                          [checked]="colorblind()"
+                          (checkedChange)="setColorblind($event)"
+                        />
+                        <app-help-hint [topic]="help.colorblind" />
+                      </div>
+                      <div class="switch-row">
+                        <generic-switch
+                          data-testid="dyslexia-switch"
+                          [label]="'profile.appearance.dyslexia' | t"
+                          [checked]="dyslexia()"
+                          (checkedChange)="setDyslexia($event)"
+                        />
+                        <app-help-hint [topic]="help.dyslexia" />
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              @if (colorblind()) {
-                <generic-callout tone="info">
-                  {{ 'profile.appearance.accentColorblindNote' | t }}
-                </generic-callout>
-              } @else if (appearance() === 'sober') {
-                <!-- The kit's AccentService leaves the sober palette alone: say where the color shows. -->
-                <generic-callout tone="info">
-                  {{ 'profile.appearance.accentSoberNote' | t }}
-                </generic-callout>
-              }
-              <app-accent-picker
-                class="accent"
-                [value]="accent()"
-                [theme]="theme()"
-                (previewColor)="previewAccent($event)"
-                (saveColor)="saveAccent($event)"
-                (resetColor)="resetAccent()"
-              />
+                @if (colorblind()) {
+                  <generic-callout tone="info">
+                    {{ 'profile.appearance.accentColorblindNote' | t }}
+                  </generic-callout>
+                } @else if (appearance() === 'sober') {
+                  <!-- The kit's AccentService leaves the sober palette alone: say where the color shows. -->
+                  <generic-callout tone="info">
+                    {{ 'profile.appearance.accentSoberNote' | t }}
+                  </generic-callout>
+                }
+                <app-accent-picker
+                  class="accent"
+                  [value]="accent()"
+                  [theme]="theme()"
+                  (previewColor)="previewAccent($event)"
+                  (saveColor)="saveAccent($event)"
+                  (resetColor)="resetAccent()"
+                />
+              </div>
             </section>
           </generic-card>
         }
