@@ -18,24 +18,25 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericAvatar,
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
+  GenericFilter,
   GenericFilterChips,
+  GenericFilterGroup,
+  GenericFilterSelection,
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
+  GenericStatusLabel,
+  GenericStatusTone,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
-  Tone,
 } from '@2026-p4-fe/ui';
 
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
@@ -102,34 +103,30 @@ function sortOptionValue(key: SortKey, dir: SortDir): string {
 const ROLE_RANK: Record<Role, number> = { STUDENT: 0, PROFESSOR: 1, GESTOR: 2, ADMIN: 3 };
 const STATUS_ORDER: readonly AccountStatus[] = [
   'ACTIVE',
+  'DEACTIVATED',
   'PENDING_EMAIL',
   'PENDING_COURSE',
-  'DEACTIVATED',
 ];
 
 interface StatusMeta {
   label: string;
-  tone: Tone;
-  appearance: 'soft' | 'outline';
+  tone: GenericStatusTone | 'neutral';
 }
 
 /** Only the states that need attention carry warm colour; the normal state is green. */
 const STATUS_META: Record<string, StatusMeta> = {
-  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success', appearance: 'soft' },
+  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success' },
   PENDING_EMAIL: {
     label: 'admin.usersList.status.PENDING_EMAIL',
-    tone: 'gold',
-    appearance: 'soft',
+    tone: 'warning',
   },
   PENDING_COURSE: {
     label: 'admin.usersList.status.PENDING_COURSE',
-    tone: 'gold',
-    appearance: 'soft',
+    tone: 'warning',
   },
   DEACTIVATED: {
     label: 'admin.usersList.status.DEACTIVATED',
     tone: 'neutral',
-    appearance: 'outline',
   },
 };
 
@@ -172,7 +169,6 @@ function statusValues(raw: string | undefined): string[] {
     RoleLabelPipe,
     RouterLink,
     GenericAvatar,
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -181,11 +177,12 @@ function statusValues(raw: string | undefined): string[] {
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
+    GenericFilter,
     GenericFilterChips,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
+    GenericStatusLabel,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -254,6 +251,21 @@ export class UsersListPageComponent {
     }));
   });
 
+  protected readonly statusFilterGroups = computed<readonly GenericFilterGroup[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'status',
+        label: this.i18n.t('admin.usersList.columns.status'),
+        options: this.statusOptions(),
+      },
+    ];
+  });
+
+  protected readonly statusFilterSelection = computed<GenericFilterSelection>(() => ({
+    status: this.statusFilter(),
+  }));
+
   /**
    * Constant arrays per language: a new one per change detection pass would re-render the
    * dropdown every time.
@@ -298,9 +310,6 @@ export class UsersListPageComponent {
     ),
   );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
-  protected readonly hasFilters = computed(
-    () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
-  );
 
   protected readonly sortKey = computed<SortKey>(() => {
     const requested = this.sort();
@@ -317,29 +326,27 @@ export class UsersListPageComponent {
     return dir === 'asc' || dir === 'desc' ? dir : DEFAULT_DIR[this.sortKey()];
   });
 
-  protected readonly sortOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return SORT_OPTIONS.map(option => ({
-      value: sortOptionValue(option.key, option.dir),
-      label: this.i18n.t(option.label),
-    }));
-  });
-
   /** The order in effect, so the select always says how the list is sorted. */
   protected readonly sortValue = computed(() => sortOptionValue(this.sortKey(), this.sortDir()));
 
   /**
-   * Columns of the table. None is `sortable`: the table only gets the page on screen, so its own
-   * sort would order those rows alone; the order comes from the select and covers every account.
+   * Columns of the table. Sortable headers emit `sortChange` under `[manualSort]="true"` so
+   * `sorted()` orders the full filtered list before pagination and keeps the URL in sync.
    */
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`admin.usersList.columns.${column}`);
     return [
-      { key: 'name', header: header('user') },
-      { key: 'role', header: header('role'), priority: 'secondary', width: '1%' },
-      { key: 'status', header: header('status'), width: '1%' },
-      { key: 'createdAt', header: header('createdAt'), priority: 'secondary', width: '1%' },
+      { key: 'name', header: header('user'), sortable: true },
+      { key: 'role', header: header('role'), priority: 'secondary', width: '1%', sortable: true },
+      { key: 'status', header: header('status'), width: '1%', sortable: true },
+      {
+        key: 'createdAt',
+        header: header('createdAt'),
+        priority: 'secondary',
+        width: '1%',
+        sortable: true,
+      },
       { key: 'actions', header: header('actions'), align: 'right', width: '1%' },
     ];
   });
@@ -470,9 +477,7 @@ export class UsersListPageComponent {
   protected statusMeta(status: AccountStatus): StatusMeta {
     const meta = STATUS_META[status] as StatusMeta | undefined;
     // An unknown status the backend adds later shows as typed instead of a missing key.
-    return meta
-      ? { ...meta, label: this.i18n.t(meta.label) }
-      : { label: status, tone: 'neutral', appearance: 'outline' };
+    return meta ? { ...meta, label: this.i18n.t(meta.label) } : { label: status, tone: 'neutral' };
   }
 
   /** Each account action appears only when the current permission allows that specific change. */
@@ -501,6 +506,11 @@ export class UsersListPageComponent {
     });
   }
 
+  /** Connects GenericTable header clicks to the global URL-backed sort before pagination. */
+  protected onTableSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.setSort(sortOptionValue(event.key as SortKey, event.direction));
+  }
+
   protected setQuery(q: string): void {
     this.searchText.set(q);
     this.pageIndex.set(0);
@@ -516,6 +526,10 @@ export class UsersListPageComponent {
     this.updateParams({ status: statuses.length ? statuses.join(',') : null, page: null });
   }
 
+  protected onStatusFilterChange(selection: GenericFilterSelection): void {
+    this.setStatus([...(selection['status'] ?? [])]);
+  }
+
   protected setPage(index: number): void {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
   }
@@ -525,14 +539,6 @@ export class UsersListPageComponent {
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
     this.updateParams({ size: size === PAGE_SIZE.list ? null : String(size), page: null });
-  }
-
-  protected clearFilters(): void {
-    this.cancelPendingSearch();
-    this.searchText.set('');
-    this.appliedQuery = '';
-    this.pageIndex.set(0);
-    this.updateParams({ q: null, role: null, status: null, page: null });
   }
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {

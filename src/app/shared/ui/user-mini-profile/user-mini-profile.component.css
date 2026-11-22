@@ -15,6 +15,10 @@
   text-underline-offset: 3px;
 }
 
+.trigger:has(> generic-avatar) {
+  text-decoration: none;
+}
+
 .card {
   overflow: hidden;
   color: var(--tpi-text);

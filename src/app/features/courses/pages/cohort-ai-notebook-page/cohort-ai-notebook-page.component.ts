@@ -31,6 +31,7 @@ import { userErrorMessage } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { CyclicNumberDirective } from '../../../../shared/ui/cyclic-number/cyclic-number.directive';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiUnsavedChangesRegistry } from '../../data-access/course-ai-unsaved-changes.guard';
@@ -57,7 +58,8 @@ import {
 
 type Status = 'loading' | 'ready' | 'error';
 const PERIODS: readonly NotebookResetPeriod[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
-const LAST_MONTH_DAY = 28;
+/** Highest day of the month; a shorter month resets on its last day. */
+const MAX_MONTH_DAY = 31;
 const WEEK_DAYS = 7;
 
 /**
@@ -68,6 +70,7 @@ const WEEK_DAYS = 7;
 @Component({
   selector: 'app-cohort-ai-notebook-page',
   imports: [
+    CyclicNumberDirective,
     CourseAiHeaderComponent,
     CourseAiSectionNavComponent,
     ErrorStateComponent,
@@ -133,7 +136,7 @@ export class CohortAiNotebookPageComponent {
         label: this.i18n.t('courseNotebookSettings.weekDay.' + (i + 1)),
       }));
     }
-    const days = Array.from({ length: LAST_MONTH_DAY }, (_, i) => ({
+    const days = Array.from({ length: MAX_MONTH_DAY }, (_, i) => ({
       value: String(i + 1),
       label: this.i18n.t('courseNotebookSettings.monthDay', { day: i + 1 }),
     }));
@@ -295,6 +298,14 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** Error text of a field, or '' when it is valid. */
+  /** One message for the hour and the minutes, below the row: inside the short fields it breaks it. */
+  protected timeError(): string {
+    const wrong = this.invalid();
+    return wrong.includes('hour') || wrong.includes('minute')
+      ? this.i18n.t('courseNotebookSettings.errors.time')
+      : '';
+  }
+
   protected fieldError(field: NotebookDraftField): string {
     if (!this.invalid().includes(field)) return '';
     const top =
@@ -311,23 +322,19 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** "Referencia de la institución: 10 · máximo 50" with the teacher key; nothing otherwise. */
-  protected hint(field: 'limit' | 'files' | 'mb'): string {
+  protected hint(field: 'limit' | 'files' | 'mb' | 'links'): string {
     const settings = this.settings();
     const draft = this.draft();
     if (!settings || !draft || !settings.editable) return '';
     const inst = settings.defaults;
-    const value =
-      field === 'limit'
-        ? inst.interactionLimits[draft.period]
-        : field === 'files'
-          ? (inst.maxFiles ?? 0)
-          : (inst.maxFileMb ?? 0);
-    const max =
-      field === 'limit'
-        ? settings.ceilings.interactionLimits[draft.period]
-        : field === 'files'
-          ? settings.ceilings.maxFiles
-          : settings.ceilings.maxFileMb;
+    const ceilings = settings.ceilings;
+    const reference: Record<typeof field, readonly [number, number]> = {
+      limit: [inst.interactionLimits[draft.period], ceilings.interactionLimits[draft.period]],
+      files: [inst.maxFiles ?? 0, ceilings.maxFiles],
+      mb: [inst.maxFileMb ?? 0, ceilings.maxFileMb],
+      links: [inst.maxLinksAndNotes ?? 0, ceilings.maxLinksAndNotes],
+    };
+    const [value, max] = reference[field];
     return this.i18n.t('courseNotebookSettings.hintReference', { value, max });
   }
 

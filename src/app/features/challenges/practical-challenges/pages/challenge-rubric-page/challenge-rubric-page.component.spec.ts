@@ -7,7 +7,6 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
-import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   AssistantTokenCaps,
@@ -17,10 +16,6 @@ import {
   AssistantTokenCapsService,
   AssistantTokenCapsWriteError,
 } from '../../data-access/assistant-token-caps.service';
-import {
-  AssistantUsageBudgetService,
-  AssistantUsageBudgetWriteError,
-} from '../../data-access/assistant-usage-budget.service';
 import { AssistantTokenCapsSectionComponent } from '../../ui/assistant-token-caps-section/assistant-token-caps-section.component';
 
 import { ChallengeRubricPageComponent } from './challenge-rubric-page.component';
@@ -38,16 +33,11 @@ describe('ChallengeRubricPageComponent', () => {
   const caps = { set: vi.fn(), reload: vi.fn(), hasValue: () => false, value: () => undefined };
   const toast = { success: vi.fn(), error: vi.fn() };
   const capsService = { caps: () => caps, save: vi.fn() };
-  const budget = { set: vi.fn(), reload: vi.fn(), hasValue: () => false, value: () => undefined };
-  const budgetService = { budget: () => budget, save: vi.fn() };
-  const permissions = { can: (_capability: string): boolean => true };
 
   function create(query: Record<string, string> = {}): ChallengeRubricPageComponent {
     TestBed.configureTestingModule({
       providers: [
         { provide: AssistantTokenCapsService, useValue: capsService },
-        { provide: AssistantUsageBudgetService, useValue: budgetService },
-        { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
         { provide: I18nPort, useValue: { t: (key: string) => key } },
         {
@@ -64,8 +54,6 @@ describe('ChallengeRubricPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AssistantTokenCapsService, useValue: capsService },
-        { provide: AssistantUsageBudgetService, useValue: budgetService },
-        { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
         { provide: I18nPort, useValue: { t: (key: string) => key } },
         {
@@ -100,8 +88,6 @@ describe('ChallengeRubricPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AssistantTokenCapsService, useValue: service },
-        { provide: AssistantUsageBudgetService, useValue: budgetService },
-        { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
         { provide: I18nPort, useValue: { t: (key: string) => key } },
         { provide: Router, useValue: router },
@@ -229,43 +215,5 @@ describe('ChallengeRubricPageComponent', () => {
 
     expect(toast.error).toHaveBeenCalledWith(key);
     expect(page.capsSaving()).toBe(false);
-  });
-
-  it('saves the usage budget of the challenge and shows the stored one', () => {
-    const stored = { challengeId: 'c-1', maxTurns: 5, updatedAt: null };
-    budgetService.save.mockReturnValue(of(stored));
-    const page = createWithId();
-
-    page.saveBudget({ maxTurns: 5 });
-
-    expect(budgetService.save).toHaveBeenCalledWith('c-1', { maxTurns: 5 });
-    expect(budget.set).toHaveBeenCalledWith(stored);
-    expect(toast.success).toHaveBeenCalledWith('assistantUsageBudget.saved');
-    expect(page.budgetSaving()).toBe(false);
-  });
-
-  it.each([
-    [403, 'assistantUsageBudget.errors.forbidden'],
-    [404, 'assistantUsageBudget.errors.notFound'],
-    [500, 'assistantUsageBudget.errors.save'],
-  ])('explains a %i when saving the usage budget', (status, key) => {
-    budgetService.save.mockReturnValue(
-      throwError(() => new AssistantUsageBudgetWriteError(status, 'rejected')),
-    );
-    const page = createWithId();
-
-    page.saveBudget({ maxTurns: null });
-
-    expect(toast.error).toHaveBeenCalledWith(key);
-    expect(page.budgetSaving()).toBe(false);
-  });
-
-  it('holds back the navigation while a budget save is in flight', () => {
-    const { fixture, page } = createWithSection();
-
-    page.budgetSaving.set(true);
-    fixture.detectChanges();
-
-    expect(page.canLeave('/courses')).toBe(false);
   });
 });
