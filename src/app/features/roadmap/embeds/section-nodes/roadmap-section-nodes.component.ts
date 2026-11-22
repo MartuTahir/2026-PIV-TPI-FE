@@ -20,7 +20,7 @@ import {
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -601,6 +601,17 @@ export class RoadmapSectionNodesComponent {
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  /**
+   * The address of the page as a signal: the links drawn in the list (not computed on click)
+   * must follow a change of group, roadmap or fragment, which only moves the address.
+   */
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
   private readonly location = inject(Location);
   private dialogOutlet: DomPortalOutlet | null = null;
 
@@ -1205,6 +1216,7 @@ export class RoadmapSectionNodesComponent {
     const cohortId = this.store.courseCohortId();
     const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
     const anchorId = courseSectionId || (this.unit()?.id ?? '');
+    const returnUrl = this.returnUrlAt(anchorId, this.currentUrl());
     for (const resource of this.resources()) {
       const notice = teacherNoticeOf(resource.indexing, resource);
       if (!notice) continue;
@@ -1220,7 +1232,7 @@ export class RoadmapSectionNodesComponent {
               ],
               queryParams: {
                 contentId: resource.id,
-                returnUrl: this.returnUrlAt(anchorId),
+                returnUrl,
               },
             }
           : null;
@@ -1770,8 +1782,8 @@ export class RoadmapSectionNodesComponent {
    * pointing at the section. Without an id there is no element to point at (`#section-` matches
    * nothing), so the address goes without a fragment.
    */
-  private returnUrlAt(sectionId: string): string {
-    return sectionId ? withFragment(this.router.url, `section-${sectionId}`) : this.router.url;
+  private returnUrlAt(sectionId: string, url = this.router.url): string {
+    return sectionId ? withFragment(url, `section-${sectionId}`) : url;
   }
 
   /**

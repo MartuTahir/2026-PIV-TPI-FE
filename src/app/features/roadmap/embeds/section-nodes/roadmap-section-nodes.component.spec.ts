@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { NavigationEnd, Router, provideRouter, type Event as RouterEvent } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -2709,6 +2709,28 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(href.searchParams.get('contentId')).toBe('repo-1');
       expect(href.searchParams.get('returnUrl')).toBe(
         '/courses/cohort-1/general#section-section-9',
+      );
+    });
+
+    it('keeps the way back current when the address changes after the list is drawn', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      const fixture = mountWith([repository], { courseSectionId: 'section-9' });
+      const router = TestBed.inject(Router);
+      const moved = '/courses/cohort-1/general?group=g-2';
+      vi.spyOn(router, 'url', 'get').mockReturnValue(moved);
+      // Changing the group only moves the address: the resources and the unit stay the same.
+      (router.events as Subject<RouterEvent>).next(new NavigationEnd(2, moved, moved));
+      fixture.detectChanges();
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.searchParams.get('returnUrl')).toBe(
+        '/courses/cohort-1/general?group=g-2#section-section-9',
       );
     });
 
