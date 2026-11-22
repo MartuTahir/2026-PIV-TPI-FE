@@ -1,4 +1,9 @@
-import { TestCard, TestCardScoring, TestCardVisibility } from '../cards/test-card.model';
+import {
+  METHODS_CARD_TYPE_ID,
+  TestCard,
+  TestCardScoring,
+  TestCardVisibility,
+} from '../cards/test-card.model';
 import { MAX_WEIGHT } from '../totals/grading-totals';
 
 export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
@@ -102,6 +107,39 @@ export function parseCsvLine(line: string): string[] {
 
 type RawImportRow = Record<string, unknown>;
 
+/**
+ * Says where a JSON text breaks. Engines word their errors differently (and in English), so only
+ * the position is taken from them and the text is the dictionary's.
+ *
+ * @param err what `JSON.parse` threw
+ * @param text the text that was parsed, as it was read
+ * @returns the message with line and column, or without them when the engine gave no position
+ */
+function jsonError(err: unknown, text: string): ImportMessage {
+  const detail = err instanceof Error ? err.message : '';
+  const source = text.replace(/^\uFEFF/, '');
+  const skipped = source.length - source.trimStart().length;
+  const offset = /position (\d+)/.exec(detail);
+  if (offset) {
+    const lines = source.slice(0, skipped + Number(offset[1])).split(/\r?\n/);
+    return message('jsonInvalid', {
+      line: lines.length,
+      column: lines[lines.length - 1].length + 1,
+    });
+  }
+  const place = /line (\d+) column (\d+)/.exec(detail);
+  if (place) {
+    const skippedParts = source.slice(0, skipped).split(/\r?\n/);
+    const skippedLines = skippedParts.length - 1;
+    const skippedCol = Number(place[1]) === 1 ? skippedParts[skippedParts.length - 1].length : 0;
+    return message('jsonInvalid', {
+      line: Number(place[1]) + skippedLines,
+      column: Number(place[2]) + skippedCol,
+    });
+  }
+  return message('jsonInvalidNoPosition');
+}
+
 function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessage | null } {
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
@@ -118,7 +156,7 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessag
     } catch (err) {
       return {
         rows: [],
-        error: message('jsonInvalid', { detail: err instanceof Error ? err.message : String(err) }),
+        error: jsonError(err, text),
       };
     }
 
@@ -174,6 +212,23 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessag
     return { rows: [], error: message('noTests') };
   }
   return { rows, error: null };
+}
+
+/**
+ * Methods a test grades. A whole-class test lists none: it grades every method its class has.
+ *
+ * @param card existing test
+ * @param availableClasses map of class names to their declared method names
+ * @returns the methods the card claims
+ */
+function methodsOf(
+  card: TestCard,
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+): readonly string[] {
+  if (card.typeId === METHODS_CARD_TYPE_ID) {
+    return card.methods;
+  }
+  return Object.hasOwn(availableClasses, card.className) ? availableClasses[card.className] : [];
 }
 
 /**
@@ -300,7 +355,7 @@ export function parseImportText(
   // Overlap pass: A method can belong to only one test
   const claimed = new Map<string, string>();
   for (const card of existingCards) {
-    for (const method of card.methods) {
+    for (const method of methodsOf(card, availableClasses)) {
       claimed.set(`${card.className}|${method}`, card.name);
     }
   }
@@ -309,16 +364,20 @@ export function parseImportText(
     if (row.errors.length > 0) {
       continue;
     }
+    const ownKeys = new Set<string>();
     if (row.existingCardUid) {
       const existing = existingCards.find(c => c.uid === row.existingCardUid);
       if (existing) {
-        for (const method of existing.methods) {
-          claimed.delete(`${existing.className}|${method}`);
+        for (const method of methodsOf(existing, availableClasses)) {
+          ownKeys.add(`${existing.className}|${method}`);
         }
       }
     }
 
-    const clashingMethods = row.methods.filter(method => claimed.has(`${row.className}|${method}`));
+    const clashingMethods = row.methods.filter(
+      method =>
+        claimed.has(`${row.className}|${method}`) && !ownKeys.has(`${row.className}|${method}`),
+    );
     if (clashingMethods.length > 0) {
       const existingOwner = claimed.get(`${row.className}|${clashingMethods[0]}`);
       (row.errors as ImportMessage[]).push(
@@ -327,6 +386,9 @@ export function parseImportText(
           : message('overlaps', { owner: existingOwner, methods: clashingMethods.join(', ') }),
       );
     } else {
+      for (const key of ownKeys) {
+        claimed.delete(key);
+      }
       for (const method of row.methods) {
         claimed.set(`${row.className}|${method}`, row.name);
       }
@@ -356,41 +418,102 @@ export function parseImportText(
 }
 
 /**
+ * Classes that still have a method no test selects, with those methods. A whole-class test
+ * selects every method of its class.
+ *
+ * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list
+ * @returns the free methods by class, without the classes that have none
+ */
+export function freeMethodsByClass(
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[],
+): Record<string, readonly string[]> {
+  const free: Record<string, readonly string[]> = {};
+  for (const [className, methods] of Object.entries(availableClasses)) {
+    const used = new Set(
+      existingCards
+        .filter(card => card.className === className)
+        .flatMap(card => methodsOf(card, availableClasses)),
+    );
+    const left = methods.filter(method => !used.has(method));
+    if (left.length > 0) {
+      free[className] = left;
+    }
+  }
+  return free;
+}
+
+interface SampleRow {
+  readonly className: string;
+  readonly methods: readonly string[];
+}
+
+/**
+ * Picks the classes and methods the templates show: free ones when there are any, so the
+ * template imports as it is. Without free methods it still shows the format with the repository's
+ * classes (or placeholders when the repository has none).
+ */
+function sampleRows(
+  availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[],
+): readonly SampleRow[] {
+  const free = Object.entries(freeMethodsByClass(availableClasses, existingCards));
+  const pool =
+    free.length > 0
+      ? free
+      : Object.keys(availableClasses).length > 0
+        ? Object.entries(availableClasses)
+        : [['SumaTest', ['testUno', 'testDos', 'testTres']] as const];
+  const [first, second] = pool;
+  const rows: SampleRow[] = [{ className: first[0], methods: first[1].slice(0, 2) }];
+  if (second) {
+    rows.push({ className: second[0], methods: second[1].slice(0, 1) });
+  } else if (first[1].length > 2) {
+    rows.push({ className: first[0], methods: first[1].slice(2, 3) });
+  }
+  return rows;
+}
+
+/**
  * Generates sample JSON template text for test imports.
  *
  * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list, so the sample uses methods nobody selects
  * @returns JSON string
  */
 export function generateSampleJson(
   availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[] = [],
 ): string {
-  const entries = Object.entries(availableClasses);
-  const [first, second] = entries;
-  const firstClass = first?.[0] ?? 'SumaTest';
-  const firstMethods = first?.[1]?.slice(0, 2) ?? ['testUno', 'testDos'];
-  const secondClass = second?.[0] ?? firstClass;
-  const secondMethods = second?.[1]?.slice(0, 1) ?? ['testTres'];
-
+  const [first, second] = sampleRows(availableClasses, existingCards);
+  const refCollision = existingCards.some(
+    card => card.ref === 'suma-basica' || card.id === 'suma-basica',
+  );
   return JSON.stringify(
     {
       pruebas: [
         {
-          ref: 'suma-basica',
+          ...(refCollision ? {} : { ref: 'suma-basica' }),
           nombre: 'Suma básica',
-          clase: firstClass,
-          metodos: firstMethods,
+          clase: first.className,
+          metodos: first.methods,
           puntos: 25,
           puntaje: 'proporcional',
           visibilidad: 'detalle',
         },
-        {
-          nombre: 'Otra prueba',
-          clase: secondClass,
-          metodos: secondMethods,
-          puntos: 25,
-          puntaje: 'todo_o_nada',
-          visibilidad: 'estado',
-        },
+        ...(second
+          ? [
+              {
+                nombre: 'Otra prueba',
+                clase: second.className,
+                metodos: second.methods,
+                puntos: 25,
+                puntaje: 'todo_o_nada',
+                visibilidad: 'estado',
+              },
+            ]
+          : []),
       ],
     },
     null,
@@ -402,22 +525,24 @@ export function generateSampleJson(
  * Generates sample CSV template text for test imports.
  *
  * @param availableClasses map of repository classes to their methods
+ * @param existingCards tests already in the list, so the sample uses methods nobody selects
  * @returns CSV string
  */
 export function generateSampleCsv(
   availableClasses: Readonly<Record<string, readonly string[]>>,
+  existingCards: readonly TestCard[] = [],
 ): string {
-  const entries = Object.entries(availableClasses);
-  const [first, second] = entries;
-  const firstClass = first?.[0] ?? 'SumaTest';
-  const firstMethods = first?.[1]?.slice(0, 2) ?? ['testUno', 'testDos'];
-  const secondClass = second?.[0] ?? firstClass;
-  const secondMethods = second?.[1]?.slice(0, 1) ?? ['testTres'];
-
+  const [first, second] = sampleRows(availableClasses, existingCards);
+  const refCollision = existingCards.some(
+    card => card.ref === 'suma-basica' || card.id === 'suma-basica',
+  );
+  const sampleRef = refCollision ? '' : 'suma-basica';
   return [
     'ref,nombre,clase,metodos,puntos,puntaje,visibilidad',
-    `suma-basica,Suma básica,${firstClass},${firstMethods.join(';')},25,proporcional,detalle`,
-    `,Otra prueba,${secondClass},${secondMethods.join(';')},25,todo_o_nada,estado`,
+    `${sampleRef},Suma básica,${first.className},${first.methods.join(';')},25,proporcional,detalle`,
+    ...(second
+      ? [`,Otra prueba,${second.className},${second.methods.join(';')},25,todo_o_nada,estado`]
+      : []),
     '',
   ].join('\n');
 }

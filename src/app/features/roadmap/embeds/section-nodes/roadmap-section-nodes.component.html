@@ -119,6 +119,12 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            @if (resource && indexingNotices().get(resource.id); as indexing) {
+              <app-content-indexing-notice
+                [notice]="indexing.notice"
+                [repositoryLink]="indexing.link"
+              />
+            }
             <!-- When the row can be seen and when it is unlocked, in the words of the unit list. -->
             <span class="node-when">
               <span class="node-avail" [class.node-avail-limited]="isLimited(row)">

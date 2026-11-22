@@ -335,6 +335,16 @@ export interface MaterialChoices {
 export type SectionSyncState =
   { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
 
+/** How a caller asks for a sync of the units with Courses (`RoadmapStore.syncSections`). */
+export interface SectionSyncOptions {
+  /** No success toast, and a 404 (nothing to sync) is not an error. */
+  quiet?: boolean;
+  /** Sync even while a non-primary roadmap is open; that roadmap is re-read afterwards. */
+  includeSecondary?: boolean;
+  onOk?: () => void;
+  onError?: () => void;
+}
+
 /**
  * Unit a sync with Courses took out of the roadmap while it still had nodes (HU-37, T-37.3): its
  * section was retired in Courses (HU-17). A unit without nodes leaves without a notice.

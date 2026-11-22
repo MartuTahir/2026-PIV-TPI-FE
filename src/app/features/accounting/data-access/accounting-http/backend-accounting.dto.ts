@@ -113,9 +113,8 @@ export type BackendCoinMovementType =
   /** A professor of the cohort or an admin credited or debited coins by hand. */
   | 'MANUAL_GRANT_CREDIT'
   | 'MANUAL_GRANT_DEBIT'
-  /** The coins a student took into a game room of the casino (tpi-accounting#503). */
+  // Legacy: casino feature removed; historical movements only.
   | 'CASINO_BUY_IN_DEBIT'
-  /** The coins left when the student leaves the game room (tpi-accounting#503). */
   | 'CASINO_PAYOUT_CREDIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
@@ -193,6 +192,37 @@ export interface BackendItemMovement {
   challengeId: string | null;
   orderId: string;
   createdDatetime: string;
+}
+
+/**
+ * One row of `GET .../accounts/me/movements`: the entry its own history returns, in the field its
+ * `resource` names.
+ */
+export interface BackendOwnMovement {
+  resource: 'COINS' | 'LIVES' | 'ITEMS';
+  coins: BackendCoinsMovement | null;
+  lives: BackendLivesMovement | null;
+  item: BackendItemMovement | null;
+  /** Transaction of the movement; null on one that joins nothing. */
+  transactionRef: string | null;
+}
+
+/**
+ * Totals of one student (`StudentEconomySummaryResponse`): the sums are of the window asked for,
+ * the balances and lives of now. A reversal counts on the side of what it reverses, so a sum can
+ * be negative when the original is older than the window.
+ */
+export interface BackendStudentEconomySummary {
+  totalBalance: number;
+  reservedBalance: number;
+  availableBalance: number;
+  coinsEarned: number;
+  /** A positive amount, net of refunds. */
+  coinsSpent: number;
+  /** Lives lost, less the losses undone. */
+  livesLost: number;
+  currentLives: number;
+  active: boolean;
 }
 
 /** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */

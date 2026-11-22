@@ -65,7 +65,7 @@ export const CHAT_AUDIO_PLAYER = new InjectionToken<ChatAudioPlayer>('CHAT_AUDIO
  * - CA4: Never throws unhandled exceptions if browser blocks playback (autoplay restrictions).
  * - CA5: Plays 0 sounds during initial history loading.
  * - Sound preference: If the chat sound is disabled by user, plays 0 sounds. The global
- *   notification sound does not silence the chat: each has its own switch.
+ *   notification sound is a master switch: while it is off, the chat stays silent too.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatSoundService {

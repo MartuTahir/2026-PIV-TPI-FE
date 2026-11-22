@@ -180,28 +180,26 @@
             />
           } @else if (movements().length > 0) {
             <app-credit-movement-list [movements]="movements()" audience="teacher" />
-            @if (history.navigationTotal() > pageSize() || pageSizeOptions.length > 0) {
-              <div class="pagination">
-                <generic-pagination
-                  appAnnouncePagination
-                  [page]="page()"
-                  (pageChange)="goToPage($event)"
-                  [pageSize]="pageSize()"
-                  (pageSizeChange)="setPageSize($event)"
-                  [pageSizeOptions]="pageSizeOptions"
-                  [total]="history.navigationTotal()"
-                  [summaryText]="('common.pagination.page' | t) + ' ' + (page() + 1)"
-                  [noun]="'aiCredits.movements.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                />
-              </div>
-            }
+            <div class="pagination">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeOptions]="pageSizeOptions"
+                [total]="history.navigationTotal()"
+                [summaryText]="('common.pagination.page' | t) + ' ' + (page() + 1)"
+                [noun]="'aiCredits.movements.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </div>
           }
         </div>
       </section>

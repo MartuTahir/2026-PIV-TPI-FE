@@ -53,7 +53,6 @@ export class ContentCatalogService {
    * @param shuffleQuestions whether each attempt draws its own question order (HU100)
    * @param courseCohortId HU51: the course cohort of the authoring context, if any
    * @param drawRules question pool: the rules of a quiz where each student gets some of its questions
-   * @param showCorrection whether the student sees the correction when finished
    * @returns the created content
    */
   compose(
@@ -65,7 +64,6 @@ export class ContentCatalogService {
     shuffleQuestions = false,
     courseCohortId?: string,
     drawRules?: readonly DrawRule[],
-    showCorrection = true,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
@@ -74,7 +72,6 @@ export class ContentCatalogService {
       navigation,
       levelKind,
       shuffleQuestions,
-      showCorrection,
       // HU51: the course the challenge is published in; the backend validates it with Cursos.
       ...(courseCohortId ? { courseCohortId } : {}),
       // Question pool: absent keeps every question fixed, as before.

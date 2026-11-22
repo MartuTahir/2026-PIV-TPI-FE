@@ -88,6 +88,7 @@ describe('LlmFunctionCardComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             removeCoursePolicy,
+            calibratedCourses: () => of(0),
             coursePoliciesResource: () => ({
               value: () => testData.courseExceptions,
               hasValue: () => true,
@@ -568,13 +569,12 @@ describe('LlmFunctionCardComponent', () => {
     expect(closed).toBe(1);
   });
 
-  it('aFullProviderDisablesItsUnregisteredModels', () => {
-    render('TUTOR', { fullProviders: ['p1'] });
+  it('offers discovered models that are not registered yet', () => {
+    render('TUTOR');
 
     const instant = card.options().find(option => option.value === 'p1|llama-3.1-8b-instant');
     const registered = card.options().find(option => option.value === 'p1|llama-3.3-70b-versatile');
-    expect(instant?.disabled).toBe(true);
-    expect(instant?.label).toContain('(límite de 3 del proveedor)');
+    expect(instant?.disabled).toBe(false);
     expect(registered?.disabled).toBe(false);
   });
 
@@ -901,7 +901,7 @@ describe('LlmFunctionCardComponent', () => {
 
   it('platformAgentWithoutAModelSaysItIsOff', () => {
     const host = render('AGENT');
-    expect(text(host)).toContain('Sin modelo asignado: el agente del curso está apagado');
+    expect(text(host)).toContain('Sin modelo asignado: el asistente del cuaderno está apagado');
     expect(text(host)).not.toContain('Usa el modelo del Tutor');
   });
 
@@ -1041,12 +1041,11 @@ describe('LlmFunctionCardComponent', () => {
       expect(option('p1|openai/gpt-oss-120b')?.badge).toBeDefined();
     });
 
-    it('aRecommendedModelBlockedByTheLimitKeepsItsSuffixAndStaysDisabled', () => {
-      render('TUTOR', { choices: RECOMMENDED, fullProviders: ['p1'] });
+    it('aDiscoveredRecommendedModelStaysAvailable', () => {
+      render('TUTOR', { choices: RECOMMENDED });
 
       const blocked = option('p1|openai/gpt-oss-120b');
-      expect(blocked?.disabled).toBe(true);
-      expect(blocked?.label).toContain('(límite de 3 del proveedor)');
+      expect(blocked?.disabled).toBe(false);
       expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
     });
   });

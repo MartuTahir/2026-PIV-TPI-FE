@@ -161,10 +161,16 @@ describe('BugGuardComponent', () => {
 
     beforeEach(() => {
       queue = [];
+      // One mock per method of the context, created the first time it is read. The loop draws
+      // hundreds of frames with dozens of calls each: a new mock for every read made the test
+      // take seconds, and far more when the process had already registered many mocks.
       const context = new Proxy<Record<string, unknown>>(
         {},
         {
-          get: (target, key: string) => (key in target ? target[key] : vi.fn()),
+          get: (target, key: string) => {
+            if (!(key in target)) target[key] = vi.fn();
+            return target[key];
+          },
           set: (target, key: string, value) => {
             target[key] = value;
             return true;

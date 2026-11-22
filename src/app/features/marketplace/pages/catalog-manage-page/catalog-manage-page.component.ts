@@ -10,30 +10,28 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericInput,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
-  GenericFilterChipOption,
-  GenericFilterChips,
   GenericSkeleton,
   GenericViewToggle,
+  type GenericFilterChipOption,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -73,6 +71,7 @@ import {
 } from '../../ui/market-overview/market-overview.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -141,16 +140,6 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
  */
-type PublishKind = 'item' | 'chest' | 'auction' | 'goal';
-
-/** The things the store publishes, in the order of the panel's chips, with the route of each form. */
-const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[] }[] = [
-  { id: 'item', labelKey: 'marketplace.manage.startItem', path: ['publish'] },
-  { id: 'chest', labelKey: 'marketplace.manage.startChest', path: ['publish', 'chest'] },
-  { id: 'auction', labelKey: 'marketplace.manage.startAuction', path: ['publish', 'auction'] },
-  { id: 'goal', labelKey: 'marketplace.manage.startGoal', path: ['publish', 'goal'] },
-];
-
 @Component({
   selector: 'app-catalog-manage-page',
   standalone: true,
@@ -161,9 +150,6 @@ const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[
     GenericButtonStyle,
     GenericConfirmModal,
     GenericCallout,
-    GenericDrawer,
-    GenericFilterChips,
-    OverlayFocusDirective,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
@@ -173,10 +159,10 @@ const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[
     GenericSkeleton,
     GenericViewToggle,
     RouterLink,
-    RouterOutlet,
     TPipe,
     CatalogOfferComponent,
     CourseClosedNoticeComponent,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -377,7 +363,7 @@ const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[
               </div>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -418,34 +404,18 @@ const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: string[
 
     <!-- Publishing and editing an offer open over the catalog: the child routes render here. The
          outlet is always present so the route can activate; the panel shows only while one does. -->
-    <generic-drawer
-      confirmClose
-      [open]="editorOpen()"
-      [title]="editorTitle()"
-      [closeLabel]="'common.actions.close' | t"
-      width="min(48rem, 100vw)"
-      [style.--editor-fill]="editorFill()"
-      (closeRequested)="closeEditor()"
-    >
-      @if (editorKind(); as kind) {
-        <generic-filter-chips
-          class="kind-chips"
-          appearance="pill"
-          [label]="'marketplace.manage.publishKindAria' | t"
-          [multiple]="false"
-          [options]="kindOptions()"
-          [value]="[kind]"
-          (valueChange)="onKindChange($event)"
-        />
-      }
-      <router-outlet (activate)="onEditorActivate()" (deactivate)="onEditorDeactivate()" />
-    </generic-drawer>
+    <app-manage-editor-drawer
+      [courseId]="courseId()"
+      [closeLink]="publishCloseLink()"
+      (closed)="onEditorDeactivate()"
+    />
   `,
   styleUrl: './catalog-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly manageService = inject(CatalogManageService);
   private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly router = inject(Router);
@@ -453,52 +423,10 @@ export class CatalogManagePageComponent {
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
   private readonly goalsService = inject(CourseGoalsManageService);
-  private readonly route = inject(ActivatedRoute);
 
-  /** The publish or edit panel is open: a child route of the catalog is active. */
-  protected readonly editorOpen = signal(false);
-  /** Title of the panel: the active child route names it (`data.editorTitleKey`). */
-  protected readonly editorTitle = signal('');
-
-  /** What the open panel publishes (item, chest, auction, goal); unset while editing. */
-  protected readonly editorKind = signal<PublishKind | undefined>(undefined);
-
-  /**
-   * Height the form in the panel takes to leave no scroll behind it: the screen minus the panel's
-   * header and padding, and the type chips when there are some. The form pins its buttons to the
-   * bottom of that height.
-   */
-  protected readonly editorFill = computed(() =>
-    this.editorKind() ? 'calc(100dvh - 7.6rem)' : 'calc(100dvh - 4.8rem)',
-  );
-
-  protected readonly kindOptions = computed((): GenericFilterChipOption[] => {
-    this.i18n.lang();
-    return PUBLISH_KINDS.map(kind => ({
-      value: kind.id,
-      label: this.i18n.t(kind.labelKey),
-    }));
-  });
-
-  /** The chips move between the things that can be published; the form guards unsaved work. */
-  protected onKindChange(values: string[]): void {
-    const kind = PUBLISH_KINDS.find(candidate => candidate.id === values[0]);
-    if (!kind || kind.id === this.editorKind()) return;
-    void this.router.navigate(this.link(this.courseId(), ...kind.path));
-  }
-
-  protected onEditorActivate(): void {
-    const data = this.route.firstChild?.snapshot.data ?? {};
-    const kind: unknown = data['editorKind'];
-    this.editorKind.set(PUBLISH_KINDS.find(candidate => candidate.id === kind)?.id);
-    const key: unknown = data['editorTitleKey'];
-    this.editorTitle.set(typeof key === 'string' ? this.i18n.t(key) : '');
-    this.editorOpen.set(true);
-  }
+  protected readonly publishCloseLink = computed(() => this.link(this.courseId()));
 
   protected onEditorDeactivate(): void {
-    this.editorOpen.set(false);
-    this.editorKind.set(undefined);
     // The catalog stays mounted under the panel: what was published or edited shows up now.
     this.catalog.reload();
     this.statusTotals.forEach(total => total.reload());
@@ -506,14 +434,6 @@ export class CatalogManagePageComponent {
     this.publishedResource.reload();
     this.pausedResource.reload();
     this.weekSales.reload();
-  }
-
-  /**
-   * The panel asked to close (X, Escape, the backdrop): go back to the catalog. The form guards
-   * its own unsaved work, so a dirty form asks first and the panel stays until it answers.
-   */
-  protected closeEditor(): void {
-    void this.router.navigate(this.link(this.courseId()));
   }
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -786,7 +706,10 @@ export class CatalogManagePageComponent {
 
   readonly pageOffers = computed(() => {
     this.i18n.lang();
-    return this.offers().map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
+    const expiry = { format: this.regionalFormat, now: this.now() };
+    return this.offers().map(offer =>
+      toCatalogOfferView(this.i18n, offer, this.stateOf(offer), expiry),
+    );
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */
@@ -851,6 +774,12 @@ export class CatalogManagePageComponent {
     }
     if (offer.active) {
       this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
+      return;
+    }
+    // Only an offer with no linked quota needs the resume flow (pools lookup, maybe a new
+    // reserve); one that already has its pool is a plain toggle, as before.
+    if (offer.configuration.itemType === 'AI_CREDITS' && !offer.capacityPoolId) {
+      this.finishPublish(offerId);
       return;
     }
     this.applyToggle(offerId);

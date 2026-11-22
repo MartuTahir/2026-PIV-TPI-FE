@@ -23,7 +23,7 @@ describe('StaffEconomyService', () => {
 
   it('asks the manual adjustments by their two types', () => {
     TestBed.runInInjectionContext(() =>
-      service.movementsResource(() => ({ courseId: 'c1', window: {}, filter: 'manual' })),
+      service.movementsResource(() => ({ courseId: 'c1', window: {}, types: ['manual'] })),
     );
     TestBed.tick();
     const { request } = http.expectOne(r => r.url.endsWith('/economy/movements'));
@@ -64,7 +64,7 @@ describe('StaffEconomyService', () => {
       service.movementsResource(() => ({
         courseId: 'c/1',
         window: { from: '2026-10-01T03:00:00.000Z' },
-        filter: 'goal',
+        types: ['goal'],
         studentIds: ['a', 'b'],
       })),
     );
@@ -91,7 +91,7 @@ describe('StaffEconomyService', () => {
       service.movementsResource(() => ({
         courseId: 'c1',
         window: {},
-        filter: 'all',
+        types: [],
         page: 3,
         size: 10,
       })),
@@ -111,7 +111,7 @@ describe('StaffEconomyService', () => {
 
   it('says when a read of the whole period stopped at the most pages it reads', async () => {
     const resource = TestBed.runInInjectionContext(() =>
-      service.movementsResource(() => ({ courseId: 'c1', window: {}, filter: 'all' })),
+      service.movementsResource(() => ({ courseId: 'c1', window: {}, types: [] })),
     );
     TestBed.tick();
     const pages = MAX_MOVEMENT_PAGES + 1;
@@ -143,7 +143,7 @@ describe('StaffEconomyService', () => {
       requestedByRole: null,
     });
     const resource = TestBed.runInInjectionContext(() =>
-      service.movementsResource(() => ({ courseId: 'c1', window: {}, filter: 'all' })),
+      service.movementsResource(() => ({ courseId: 'c1', window: {}, types: [] })),
     );
     TestBed.tick();
     http
@@ -157,6 +157,42 @@ describe('StaffEconomyService', () => {
     const read = resource.value();
     expect([read?.totalElements, read?.paged, read?.cut]).toEqual([2, false, false]);
     resource.destroy();
+  });
+
+  it('sends several types with match=any, the direction and the amounts', () => {
+    TestBed.runInInjectionContext(() =>
+      service.movementsResource(() => ({
+        courseId: 'c1',
+        window: {},
+        types: ['lives', 'auction'],
+        direction: 'debit',
+        range: { min: 10, max: 50 },
+        page: 0,
+        size: 10,
+      })),
+    );
+    TestBed.tick();
+    const { request } = http.expectOne(r => r.url.endsWith('/economy/movements'));
+    expect(request.params.get('match')).toBe('any');
+    expect(request.params.getAll('resource')).toEqual(['LIVES']);
+    expect(request.params.getAll('movement_type')).toEqual([
+      'AUCTION_WIN_DEBIT',
+      'AUCTION_LOSING_BID_DEBIT',
+    ]);
+    expect(request.params.get('direction')).toBe('debit');
+    expect(request.params.get('min_amount')).toBe('10');
+    expect(request.params.get('max_amount')).toBe('50');
+  });
+
+  it('reads the totals of one student on the route of the cohort economy, quietly', () => {
+    TestBed.runInInjectionContext(() =>
+      service.studentSummaryResource(() => ({ courseId: 'c/1', studentId: 's 1' })),
+    );
+    TestBed.tick();
+    const { request } = http.expectOne(
+      '/api/accounting/courses/c%2F1/economy/students/s%201/summary',
+    );
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('stays idle without a query', () => {

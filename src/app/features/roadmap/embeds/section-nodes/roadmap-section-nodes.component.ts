@@ -20,7 +20,7 @@ import {
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -41,6 +41,10 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
+import {
+  teacherNoticeOf,
+  type TeacherIndexingNotice,
+} from '../../../courses/data-access/course-content-indexing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   CatalogManageService,
@@ -107,6 +111,10 @@ import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import {
+  ContentIndexingNoticeComponent,
+  type IndexingRepositoryLink,
+} from '../../ui/content-indexing-notice/content-indexing-notice.component';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   type EditChallengeRequest,
@@ -128,6 +136,7 @@ import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-w
 import {
   emptyAvailability,
   emptyRequirement,
+  resourceRowKey,
   type ResourceKind,
   type WizardPanelRow,
 } from '../../ui/resource-wizard/resource-wizard.state';
@@ -262,6 +271,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
+    ContentIndexingNoticeComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     ResourceWizardHostComponent,
@@ -592,6 +602,17 @@ export class RoadmapSectionNodesComponent {
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  /**
+   * The address of the page as a signal: the links drawn in the list (not computed on click)
+   * must follow a change of group, roadmap or fragment, which only moves the address.
+   */
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
   private readonly location = inject(Location);
   private dialogOutlet: DomPortalOutlet | null = null;
 
@@ -694,7 +715,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   rowKey(row: NodeRow): string {
-    return row.kind === 'node' ? row.node.id : `resource:${row.resource.id}`;
+    return row.kind === 'node' ? row.node.id : resourceRowKey(row.resource.id);
   }
 
   titleOf(row: NodeRow): string {
@@ -1183,6 +1204,44 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
+  /**
+   * What the teacher is told under each resource the AI tutor cannot use yet, by resource id. A
+   * repository also gets the way to edit its file selection: under its section, or course-wide in
+   * a roadmap-only unit, and back to this section afterwards.
+   */
+  readonly indexingNotices = computed(() => {
+    const byResource = new Map<
+      string,
+      { readonly notice: TeacherIndexingNotice; readonly link: IndexingRepositoryLink | null }
+    >();
+    const cohortId = this.store.courseCohortId();
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    const anchorId = courseSectionId || (this.unit()?.id ?? '');
+    const returnUrl = this.returnUrlAt(anchorId, this.currentUrl());
+    for (const resource of this.resources()) {
+      const notice = teacherNoticeOf(resource.indexing, resource);
+      if (!notice) continue;
+      const link: IndexingRepositoryLink | null =
+        resource.repository && cohortId
+          ? {
+              commands: [
+                '/courses',
+                cohortId,
+                'general',
+                ...(courseSectionId ? ['sections', courseSectionId] : []),
+                'repository',
+              ],
+              queryParams: {
+                contentId: resource.id,
+                returnUrl,
+              },
+            }
+          : null;
+      byResource.set(resource.id, { notice, link });
+    }
+    return byResource;
+  });
+
   /** Chips of every node of the list, built once per change so the inputs stay stable. */
   readonly prerequisiteChips = computed(() => {
     const index = this.dependencyIndex();
@@ -1587,6 +1646,7 @@ export class RoadmapSectionNodesComponent {
       requirement: node
         ? requirementOfIds(this.savedPrerequisitesOf(node.id), previous?.id)
         : emptyRequirement(),
+      indexingNotice: teacherNoticeOf(resource.indexing, resource),
     });
     this.resourceWizardOpen.set(true);
   }
@@ -1719,6 +1779,15 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
+   * The address a page that edits something of a section sends the teacher back to: this one,
+   * pointing at the section. Without an id there is no element to point at (`#section-` matches
+   * nothing), so the address goes without a fragment.
+   */
+  private returnUrlAt(sectionId: string, url = this.router.url): string {
+    return sectionId ? withFragment(url, `section-${sectionId}`) : url;
+  }
+
+  /**
    * Leaves for the creation page of a node (challenge or content): the same page shell for both,
    * with the unit and the way back in the query. It comes back here with the node created.
    */
@@ -1749,7 +1818,7 @@ export class RoadmapSectionNodesComponent {
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
           // Back to the section the teacher was in, not to the top of the course.
-          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+          returnUrl: this.returnUrlAt(courseSectionId || unitId),
         },
       },
     );
@@ -2071,7 +2140,7 @@ export class RoadmapSectionNodesComponent {
           repositoryId: resource?.repository ? resource.id : undefined,
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
-          returnUrl: withFragment(this.router.url, `section-${courseSectionId || sectionId}`),
+          returnUrl: this.returnUrlAt(courseSectionId || sectionId),
         },
       },
     );

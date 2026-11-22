@@ -61,6 +61,7 @@
         [rosterComplete]="!roster.error() && roster.value()?.complete === true"
         [distributable]="distributable()"
         (saved)="refreshAfterWrite()"
+        (failed)="refreshPool()"
       />
     }
 
@@ -203,7 +204,7 @@
           <div class="pagination">
             <generic-pagination
               appAnnouncePagination
-              [page]="page()"
+              [page]="rosterTable.result()?.page.number ?? page()"
               (pageChange)="goToPage($event)"
               [pageSizeOptions]="pageSizeOptions"
               [total]="rosterTable.total()"

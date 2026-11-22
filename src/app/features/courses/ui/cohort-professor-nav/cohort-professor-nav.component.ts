@@ -62,10 +62,10 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
   {
-    id: 'review-queue',
-    label: 'courses.nav.reviewQueue',
-    path: 'review-queue',
-    icon: 'search',
+    id: 'submissions',
+    label: 'courses.nav.submissions',
+    path: 'submissions',
+    icon: 'scroll',
   },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
@@ -100,6 +100,24 @@ const NOTEBOOK_TAB: NavTab = {
 function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
   const general = tabs.findIndex(tab => tab.id === GENERAL_TAB.id);
   return [...tabs.slice(0, general + 1), NOTEBOOK_TAB, ...tabs.slice(general + 1)];
+}
+
+/** The student's AI credits: only listed in a course with AI enabled (see studentCourseTabs). */
+const MY_AI_CREDITS_TAB: NavTab = {
+  id: 'my-ai-credits',
+  label: 'courses.nav.myAiCredits',
+  path: 'my-ai-credits',
+  icon: 'star',
+};
+
+/** Ordered navigation tabs visible to a student in a course, filtered by permissions. */
+export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly string[]): NavTab[] {
+  // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
+  // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+  const tabs = aiEnabled
+    ? [...withNotebookTab(STUDENT_COURSE_TABS), MY_AI_CREDITS_TAB]
+    : STUDENT_COURSE_TABS;
+  return tabs.filter(tab => !hiddenTabs.includes(tab.id));
 }
 
 /**
@@ -422,32 +440,19 @@ export class CohortProfessorNavComponent {
   readonly canViewDashboard = input<boolean>(false);
   /** Whether the user holds the code of the teacher panel; off hides its tab. */
   readonly canViewTeacherPanel = input<boolean>(false);
-  /** Whether the user can read attempt evidence: the capability the review queue route asks for. */
-  readonly canViewAttemptEvidence = input<boolean>(false);
-  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
-  private readonly myAiCreditsTab: NavTab = {
-    id: 'my-ai-credits',
-    label: 'courses.nav.myAiCredits',
-    path: 'my-ai-credits',
-    icon: 'star',
-  };
-
+  /** Whether the user can author challenges: the capability the submissions route asks for. */
+  readonly canAuthorChallenges = input<boolean>(false);
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
-      // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
-      const tabs = this.aiEnabled()
-        ? [...withNotebookTab(STUDENT_COURSE_TABS), this.myAiCreditsTab]
-        : STUDENT_COURSE_TABS;
-      return tabs.filter(tab => !hidden.includes(tab.id));
+      return studentCourseTabs(this.aiEnabled(), hidden);
     }
     return PROFESSOR_COURSE_TABS.filter(
       tab =>
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
         (tab.id !== 'teacher-panel' || this.canViewTeacherPanel()) &&
-        (tab.id !== 'review-queue' || this.canViewAttemptEvidence()) &&
+        (tab.id !== 'submissions' || this.canAuthorChallenges()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

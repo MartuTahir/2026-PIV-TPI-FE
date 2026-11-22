@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
@@ -284,6 +284,75 @@ describe('StudentKeysAdminFacade', () => {
     facade.mainToggled(false);
 
     expect(service.models.mock.calls.length).toBe(before + 1);
+  });
+
+  describe('a failed save puts the switch back, because it already flipped on the click', () => {
+    it('the main switch shows the request, then the saved value again', () => {
+      load({ enabled: false });
+      const save = new Subject<StudentKeysSettings>();
+      service.saveSettings.mockReturnValue(save);
+
+      facade.mainToggled(true);
+      expect(facade.view()?.main).toBe('on');
+
+      save.error(apiError(500, 'X', 'Down'));
+      expect(facade.view()?.main).toBe('off');
+      expect(facade.error()).toBe('Down');
+      expect(facade.busy()).toBe(false);
+    });
+
+    it('a provider switch', () => {
+      load();
+      const save = new Subject<StudentKeysProviderEntry>();
+      service.saveProvider.mockReturnValue(save);
+
+      facade.providerToggled({ provider: 'openai', enabled: true });
+      expect(facade.view()?.providers[0]).toMatchObject({ id: 'openai', enabled: true });
+
+      save.error(apiError(500, 'X', 'Down'));
+      expect(facade.view()?.providers[0]).toMatchObject({ id: 'openai', enabled: false });
+    });
+
+    it('a model switch and its acceptance', () => {
+      load();
+      const save = new Subject<unknown>();
+      service.saveModels.mockReturnValue(save);
+
+      facade.modelToggled({ deploymentId: 'dep-2', enabled: false });
+      expect(facade.view()?.models[0]).toMatchObject({ deploymentId: 'dep-2', enabled: false });
+      save.error(apiError(500, 'X', 'Down'));
+      expect(facade.view()?.models[0]).toMatchObject({ deploymentId: 'dep-2', enabled: true });
+
+      const accept = new Subject<unknown>();
+      service.saveModels.mockReturnValue(accept);
+      facade.acceptanceChanged({ deploymentId: 'dep-2', accepted: false });
+      expect(facade.view()?.models[0]).toMatchObject({ accepted: false, enabled: false });
+      accept.error(apiError(500, 'X', 'Down'));
+      expect(facade.view()?.models[0]).toMatchObject({ accepted: true, enabled: true });
+    });
+
+    it('the teachers switch', () => {
+      load();
+      const save = new Subject<StudentKeysSettings>();
+      service.saveSettings.mockReturnValue(save);
+
+      facade.teachersCanAddChanged(true);
+      expect(facade.view()?.teachersCanAdd).toBe(true);
+
+      save.error(apiError(500, 'X', 'Down'));
+      expect(facade.view()?.teachersCanAdd).toBe(false);
+    });
+
+    it('a saved change whose refresh fails keeps the value the server took', () => {
+      load();
+      service.saveModels.mockReturnValue(of([]));
+      service.models.mockReturnValue(throwError(() => apiError(500, 'X', 'Down')));
+
+      facade.modelToggled({ deploymentId: 'dep-2', enabled: false });
+
+      expect(facade.view()?.models[0]).toMatchObject({ deploymentId: 'dep-2', enabled: false });
+      expect(facade.error()).toBe('Down');
+    });
   });
 
   it('A8 unchecking the acceptance disables the model and drops it from the PUT', () => {

@@ -58,6 +58,16 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   readonly courseId = input.required<string>();
   /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
   readonly embedded = input(false);
+  /** Section to return to after save or close (`chests`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests');
+  }
 
   private readonly editor = viewChild(ChestEditorComponent);
   readonly leave = new FormLeave(() => this.editor()?.isDirty() ?? false);
@@ -86,17 +96,12 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   readonly session = new ChestEditorSession({
     courseId: (): string => this.courseId(),
     chest: (): null => null,
-    done: (): void =>
-      this.leave.leaveAfterSave(
-        this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests'),
-      ),
+    done: (): void => this.leave.leaveAfterSave(this.returnTarget()),
   });
 
   readonly forbidden = computed(() => isMarketForbidden(this.prizePicker.error()));
 
   goBack(): void {
-    void this.router.navigate(
-      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'chests'),
-    );
+    void this.router.navigate(this.returnTarget());
   }
 }

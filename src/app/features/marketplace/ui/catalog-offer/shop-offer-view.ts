@@ -1,12 +1,13 @@
 import { I18nPort } from '../../../../core/i18n';
 import type { RegionalFormatService } from '../../../../core/format';
+import { aiCreditsStock, type AiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import {
   MarketplaceOffer,
   isAiCreditsPoolEmpty,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
-import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, aiCreditsStock } from './catalog-offer-view';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
@@ -21,20 +22,16 @@ export interface ShopOffer {
   readonly lack: number;
 }
 
-function stockOf(
-  i18n: I18nPort,
-  offer: MarketplaceOffer,
-  soldOut: boolean,
-): { text: string; urgent: boolean } {
+function stockOf(i18n: I18nPort, offer: MarketplaceOffer, soldOut: boolean): AiCreditsStock {
   if (offer.itemType === 'AI_CREDITS') {
     // Stock is unlimited in Mercado: the packages LLM still holds are what the student can buy.
     return aiCreditsStock(i18n, offer.configuration?.packagesAvailable);
   }
   if (soldOut) {
-    return { text: i18n.t('marketplace.shop.soldOut'), urgent: true };
+    return { text: i18n.t('marketplace.shop.soldOut'), urgent: true, quotaUnknown: false };
   }
   if (!offer.limitedStock) {
-    return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
+    return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false, quotaUnknown: false };
   }
   const available = offer.availableStock ?? 0;
   return {
@@ -43,6 +40,7 @@ function stockOf(
         ? i18n.t('marketplace.shop.stockAvailable', { available })
         : i18n.t('marketplace.shop.stockAvailableOf', { available, total: offer.totalStock }),
     urgent: false,
+    quotaUnknown: false,
   };
 }
 
@@ -86,9 +84,10 @@ export function toShopOffer(
       state: 'ACTIVE',
       statusLabel: '',
       paused: false,
-      stock,
+      stock: { text: stock.text, urgent: stock.urgent },
       sold: '',
       publicationExpiry: expiry,
+      aiCreditsQuotaUnknown: stock.quotaUnknown,
     },
   };
 }

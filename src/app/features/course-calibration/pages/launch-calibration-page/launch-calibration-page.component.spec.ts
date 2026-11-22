@@ -1,13 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  ActivatedRoute,
-  convertToParamMap,
-  ParamMap,
-  provideRouter,
-  Router,
-} from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
@@ -32,7 +26,8 @@ import {
   CalibrationModelsService,
   CourseCalibrationModels,
 } from '../../data-access/calibration-models';
-import { Page, StabilityGroup } from '../../data-access/calibration.models';
+import { CalibrationRun, Page, StabilityState } from '../../data-access/calibration.models';
+
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -97,7 +92,48 @@ const twoModels: CourseCalibrationModels = {
   ],
 };
 
-const history = (ids: string[]): Page<StabilityGroup> => ({
+/** A start of the course as these fixtures build it: a group of its runs. */
+interface StartFixture {
+  id: string;
+  state: StabilityState;
+  created_at?: string;
+  mae_spread?: number;
+  runs: CalibrationRun[];
+}
+
+/** The course history answers with one run per start. */
+function runOf(start: StartFixture): CalibrationRun {
+  return {
+    ...start.runs[0],
+    state: start.state === 'RUNNING' ? 'RUNNING' : start.state === 'FAILED' ? 'FAILED' : 'PASSED',
+    created_at: start.created_at,
+  };
+}
+
+function asRuns(
+  source: FakeResource<Page<StartFixture>>,
+  query: () => { page: number; size: number } | undefined,
+): unknown {
+  return {
+    value: computed(() => {
+      const answer = source.value();
+      const coordinates = query();
+      if (!answer || !coordinates) return undefined;
+      const { page, size } = coordinates;
+      const start = page * size;
+      return {
+        items: answer.items.slice(start, start + size).map(runOf),
+        page,
+        size,
+        total_elements: answer.items.length,
+      };
+    }),
+    isLoading: source.isLoading,
+    error: source.error,
+    reload: source.reload,
+  };
+}
+const history = (ids: string[]): Page<StartFixture> => ({
   items: ids.map(id => ({
     id: `group-${id}`,
     state: 'FAILED',
@@ -122,14 +158,13 @@ describe('LaunchCalibrationPageComponent', () => {
   let page: LaunchCalibrationPageComponent;
   let start: Mock;
   let retire: Mock;
-  let historyResource: FakeResource<Page<StabilityGroup>>;
+  let historyResource: FakeResource<Page<StartFixture>>;
   let models: FakeResource<CourseCalibrationModels>;
   let termsResource: FakeResource<{ version: string; text: string }>;
   let termsWhen: Mock;
   let metrics: Mock;
   let publishCorrections: Mock;
   let setsResource: FakeResource<typeof sets>;
-  let preview: Mock;
   let toast: { success: Mock; error: Mock; warning: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -148,9 +183,6 @@ describe('LaunchCalibrationPageComponent', () => {
     metrics = vi.fn(() => of({ run_id: 'r1', metrics: [] }));
     publishCorrections = vi.fn(() => of({ id: 'g2', version: 2 }));
     setsResource = resource(setsValue ?? undefined);
-    preview = vi.fn(() =>
-      of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
-    );
     toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     termsResource = resource({ version: 'v3', text: 'Tus datos viajan al proveedor.' });
     termsWhen = vi.fn();
@@ -198,34 +230,32 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: {
             activeResource: (): unknown =>
               resource(undefined, new HttpErrorResponse({ status: 404 })),
-            pagedGroupsResource: (
-              query: () => { page: number; size: number; runId?: string } | undefined,
-            ) => ({
-              ...historyResource,
-              value: computed(() => {
-                const page = query();
-                const all = historyResource.value()?.items;
-                if (!page || !all) return undefined;
-                const matching = page.runId
-                  ? all.filter(group => group.runs.some(run => run.id === page.runId))
-                  : all;
-                const start = page.page * page.size;
-                return {
-                  items: matching.slice(start, start + page.size),
-                  total: matching.length,
-                  has_running: matching.some(group => group.state === 'RUNNING'),
-                };
-              }),
-            }),
+            historyResource: (query: () => { page: number; size: number } | undefined): unknown =>
+              asRuns(historyResource, query),
             metrics,
-            preview,
             start,
           },
         },
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            runResource: (): unknown => resource(undefined),
+            runResource: (ids: () => { runId: string } | undefined): unknown => {
+              const detail = computed(() =>
+                historyResource.value()?.items.find(start => start.runs[0].id === ids()?.runId),
+              );
+              return {
+                ...resource<CalibrationRun>(undefined),
+                value: computed(() => {
+                  const start = detail();
+                  return start ? runOf(start) : undefined;
+                }),
+                error: computed(() =>
+                  ids() && historyResource.value() && !detail()
+                    ? new HttpErrorResponse({ status: 404 })
+                    : undefined,
+                ),
+              };
+            },
           },
         },
       ],
@@ -328,7 +358,20 @@ describe('LaunchCalibrationPageComponent', () => {
     it('pages the history 10 at a time and refreshes it while a run is going', async () => {
       historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
       expect(page.rows()).toHaveLength(10);
+      const host = fixture.nativeElement as HTMLElement;
+      const pager = host.querySelector('.history generic-pagination');
+      expect(pager).not.toBeNull();
+      const loaded = historyResource.value();
+      historyResource.isLoading.set(true);
+      historyResource.value.set(undefined);
       page.page.set(1);
+      fixture.detectChanges();
+      expect(page.firstLoad()).toBe(false);
+      expect(page.rows()).toHaveLength(10);
+      expect(host.querySelector('.history generic-pagination')).toBe(pager);
+
+      historyResource.value.set(loaded);
+      historyResource.isLoading.set(false);
       fixture.detectChanges();
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
@@ -337,6 +380,8 @@ describe('LaunchCalibrationPageComponent', () => {
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
       });
+      // Entering already asked once for a fresh state; the count here is the polling's.
+      historyResource.reload.mockClear();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(historyResource.reload).toHaveBeenCalledTimes(1);
     });
@@ -444,9 +489,9 @@ describe('LaunchCalibrationPageComponent', () => {
     });
     expect(page.modelId()).toBe('d1');
     expect(page.models.options().map(option => option.label)).toEqual([
-      'anthropic · claude-a — asignado al curso',
-      'openai · gpt-b — en uso en tu organización',
-      'groq · llama — candidato',
+      'Evaluador 1 — asignado al curso',
+      'Evaluador 2 — en uso en tu organización',
+      'Evaluador 3 — candidato',
     ]);
     expect(page.models.defaultMissing()).toBe(false);
     expect(page.models.manageLink()).toEqual(['/courses', 'c1', 'ai-consumption', 'models']);
@@ -521,45 +566,26 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.detail()?.criteria).toEqual(['Claridad']);
   });
 
-  it('finds a deep-linked run on another page and shows all runs in its group', () => {
+  it('finds a deep-linked run on another page of the history', () => {
     create();
     const old = history(['old']).items[0];
-    old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
     historyResource.value.set({
       items: [...history(Array.from({ length: 10 }, (_, index) => `${index + 1}`)).items, old],
     });
-    page.openRun('old-2');
+    page.openRun('old');
     fixture.detectChanges();
     expect(page.detail()?.id).toBe('old');
-    expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
     expect(page.rows()).toHaveLength(10);
   });
 
-  it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
+  it('speaks of the difference in singular when it rounds to 1', () => {
     create();
-    const group = history(['a']).items[0];
-    group.runs[0].mae_final = 1;
-    group.runs.push({ ...group.runs[0], id: 'b', state: 'PASSED', mae_final: 1.04 });
-    historyResource.value.set({ items: [group] });
+    const single = history(['a']).items[0];
+    single.runs[0].mae_final = 1;
+    historyResource.value.set({ items: [single] });
     fixture.detectChanges();
     expect(page.rows()[0]['difference']).toContain('punto');
     expect(page.rows()[0]['difference']).not.toContain('puntos');
-    page.openRun('b');
-    expect(page.detail()?.id).toBe('b');
-  });
-
-  it('activates the passed run of a start, whichever run of it was opened', () => {
-    create();
-    const group = history(['first']).items[0];
-    group.state = 'STABLE_PASSED';
-    group.runs.push({ ...group.runs[0], id: 'passed', state: 'PASSED', mae_final: 2 });
-    historyResource.value.set({ items: [group] });
-    page.openRun('first');
-    fixture.detectChanges();
-
-    page.startActivation();
-
-    expect(preview).toHaveBeenCalledWith('c1', 'passed');
   });
 
   it('keeps polling a running group after a failed refresh', async () => {
@@ -589,13 +615,12 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.detailOpen()).toBe(false);
   });
 
-  it('shows no average until every run of the start has a difference', () => {
+  it('shows no difference while a start has none yet', () => {
     create();
-    const running: StabilityGroup = { ...history(['a']).items[0], state: 'RUNNING' };
+    const running: StartFixture = { ...history(['a']).items[0], state: 'RUNNING' };
     running.runs = [{ ...running.runs[0], state: 'RUNNING', mae_final: undefined }];
     const partial = history(['b']).items[0];
-    partial.runs.push({ ...partial.runs[0], id: 'b2', mae_final: undefined });
-    partial.id = 'group-b';
+    partial.runs[0] = { ...partial.runs[0], mae_final: undefined };
     historyResource.value.set({ items: [running, partial] });
     expect(page.rows().map(row => row['difference'])).toEqual(['—', '—']);
   });
@@ -643,15 +668,6 @@ describe('LaunchCalibrationPageComponent', () => {
     it('lists the scores of the last ended run, case by case and criterion', () => {
       expect(page.editRows()).toEqual([
         {
-          key: 'c1|autonomia',
-          caseId: 'c1',
-          caseLabel: 'Caso 1',
-          dimension: 'autonomia',
-          criterion: 'autonomia',
-          evaluator: 71,
-          original: 70,
-        },
-        {
           key: 'c1|claridad',
           caseId: 'c1',
           caseLabel: 'Caso 1',
@@ -659,6 +675,15 @@ describe('LaunchCalibrationPageComponent', () => {
           criterion: 'Claridad',
           evaluator: 62,
           original: 80,
+        },
+        {
+          key: 'c1|autonomia',
+          caseId: 'c1',
+          caseLabel: 'Caso 1',
+          dimension: 'autonomia',
+          criterion: 'Sin nombre',
+          evaluator: 71,
+          original: 70,
         },
       ]);
       expect(page.editPosition()).toEqual({ n: 1, total: 1 });
@@ -794,10 +819,9 @@ describe('LaunchCalibrationPageComponent', () => {
   });
 
   describe('run numbers', () => {
+    // Every start is one run now (the course has no groups of runs).
     const open = (): void => {
-      const group = history(['a']).items[0];
-      group.runs.push({ ...group.runs[0], id: 'b' });
-      historyResource.value.set({ items: [group] });
+      historyResource.value.set(history(['a']));
       page.openRun('a');
       fixture.detectChanges();
     };
@@ -807,7 +831,36 @@ describe('LaunchCalibrationPageComponent', () => {
       open();
       historyResource.value.set({ items: [...historyResource.value()!.items] });
       fixture.detectChanges();
-      expect(metrics).toHaveBeenCalledTimes(2);
+      expect(metrics).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the effect out of the detail when the run did not measure it', () => {
+      create();
+      open();
+      expect(page.detail()?.runs?.[0].effect).toBeNull();
+    });
+
+    it('hands the effect of the package to the detail of the run', () => {
+      create();
+      metrics.mockImplementation(() =>
+        of({
+          run_id: 'a',
+          metrics: [],
+          effect: {
+            with: { distance: 3, level_agreement: 0.75 },
+            without: { distance: 8.5 },
+            difference: -5.5,
+            verdict: 'ACERCA',
+          },
+        }),
+      );
+      open();
+
+      const effect = page.detail()?.runs?.[0].effect;
+      expect(effect?.verdict).toBe('ACERCA');
+      expect(effect?.warns).toBe(false);
+      expect(effect?.gain).toBe(5.5);
+      expect(effect?.withoutPackage.agreementPercent).toBeNull();
     });
 
     it('does not ask again on its own after a failure, only on retry', () => {
@@ -817,12 +870,12 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(page.metricsError()).toBe(true);
       historyResource.value.set({ items: [...historyResource.value()!.items] });
       fixture.detectChanges();
-      expect(metrics).toHaveBeenCalledTimes(2);
+      expect(metrics).toHaveBeenCalledTimes(1);
 
       metrics.mockImplementation(() => of({ run_id: 'a', metrics: [] }));
       page.retryMetrics();
       fixture.detectChanges();
-      expect(metrics).toHaveBeenCalledTimes(4);
+      expect(metrics).toHaveBeenCalledTimes(2);
       expect(page.metricsError()).toBe(false);
     });
   });
@@ -1076,6 +1129,32 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(calls).toEqual(['start']);
   });
 
+  it('links to the platform history from the start, and to the follow-up of the run it launched', () => {
+    const host = render();
+    const history = host.querySelector('a[href$="/history"]');
+    expect(history?.textContent).toContain('Ver el historial de plataforma');
+    expect(host.querySelector('a[href*="/runs/"]')).toBeNull();
+
+    page.casesId.set('g1');
+    page.launch();
+    fixture.detectChanges();
+
+    const follow = host.querySelector('a[href$="/runs/r9"]');
+    expect(follow?.textContent).toContain('Seguir la corrida');
+  });
+
+  it('shows no follow-up link when the launch failed', () => {
+    const host = render();
+    (runs['startRun'] as Mock).mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    page.casesId.set('g1');
+    page.launch();
+    fixture.detectChanges();
+    expect(page.launchedRunLink()).toBeNull();
+    expect(host.querySelector('a[href*="/runs/"]')).toBeNull();
+  });
+
   it('starts on the cases of the saved profile, not on a newer set, and does not rewrite it', () => {
     render();
 
@@ -1119,21 +1198,11 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
 
     expect(host.textContent).toContain('puede ver las calibraciones de tu organización');
     page.launch();
-    page.writeCases(3, 'manual');
     page.openRun('r1');
     page.relaunchSelected();
 
     expect(calls).toEqual([]);
     expect(page.relaunchOpen()).toBe(false);
-  });
-
-  it('opens the new cases of the template in its own screen', () => {
-    render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.writeCases(4, 'platform');
-    expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'new-cases'], {
-      queryParams: { rubric: page.rubricId(), count: 4, who: 'platform' },
-    });
   });
 
   it('asks before relaunching an old run: it changes the platform profile', () => {
@@ -1163,6 +1232,19 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
+  it('keeps refreshing the institutional history when a run may be on another page', () => {
+    const history = Array.from({ length: 11 }, (_, index) =>
+      platformRun(`r${index + 1}`, index === 0 ? 'RUNNING' : 'PASSED'),
+    );
+    render(history);
+
+    page.page.set(1);
+    fixture.detectChanges();
+
+    expect(page.rows().map(row => row['id'])).toEqual(['r11']);
+    expect(page.groups.shouldPoll()).toBe(true);
+  });
+
   it('pages the history by ten and opens a run with its error per criterion', () => {
     const history = Array.from({ length: 12 }, (_, index) =>
       platformRun(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
@@ -1180,7 +1262,6 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
       { key: 'AUTONOMY', points: 3.1, name: 'Autonomía' },
       { key: 'CLARITY', points: 1.2, name: 'Claridad' },
     ]);
-    expect(page.canActivate()).toBe(false);
     expect(page.activateNote()).toContain('evaluador de todos los cursos');
   });
 });

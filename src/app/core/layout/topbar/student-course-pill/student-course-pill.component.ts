@@ -15,6 +15,7 @@ import type { GenericCoursePillLabels } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../format';
 import { I18nPort, TPipe } from '../../../i18n';
+import { CompactPillCoinsDirective } from '../../compact-pill-coins.directive';
 import { AccountingService } from '../../../../features/accounting/data-access/accounting.service';
 import { CourseAccountingService } from '../../../../features/accounting/data-access/course-accounting.service';
 import { courseSwitcherNames } from '../../../../features/accounting/pages/accounting-page/course-switcher-names';
@@ -36,7 +37,7 @@ import { coursePlaceOf } from './student-course-place';
  */
 @Component({
   selector: 'app-student-course-pill',
-  imports: [GenericButtonStyle, GenericCoursePill, TPipe],
+  imports: [CompactPillCoinsDirective, GenericButtonStyle, GenericCoursePill, TPipe],
   templateUrl: './student-course-pill.component.html',
   styleUrl: './student-course-pill.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

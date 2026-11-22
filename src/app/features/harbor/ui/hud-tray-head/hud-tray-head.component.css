@@ -16,6 +16,8 @@
 }
 
 button.hud-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
   height: auto;
   min-height: 2rem;
   padding: 0.35rem 0.85rem;

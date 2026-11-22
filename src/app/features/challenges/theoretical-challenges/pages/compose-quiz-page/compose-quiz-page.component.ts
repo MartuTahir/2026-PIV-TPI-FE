@@ -77,7 +77,6 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
-  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
@@ -199,7 +198,6 @@ import {
   adjacentFittingCount,
   clampDrawCount,
   nearestFittingCount,
-  excludedPositions,
   poolPointsFit,
   poolRules,
   poolShareCents,
@@ -271,8 +269,6 @@ interface PendingSave {
   navigation: NavigationMode;
   levelKind: LevelKind;
   randomOrder: boolean;
-  /** Whether the student sees the correction when finished. */
-  showCorrection: boolean;
   /** Question pool: how many questions each student gets, or null when every question is fixed. */
   drawCount: number | null;
   writes: BankWrite[];
@@ -403,7 +399,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericStepper,
     GenericTitle,
     GenericTextarea,
-    GenericTooltip,
     GenericViewToggle,
     NgTemplateOutlet,
     RouterLink,
@@ -961,8 +956,38 @@ export class ComposeQuizPageComponent {
   );
   /** The categories chosen for the question being written into the bank; none is fine. */
   readonly bankCategoryIds = signal<number[]>([]);
+  /** The category the panel's question went into: a subcategory chosen shows its parent above. */
+  private readonly stagedPick = computed(() =>
+    this.courseCategories().find(category => category.id === this.bankCategoryIds()[0]),
+  );
   /** The category of the question written in the «Agregar preguntas» panel: one, or none. */
-  readonly stagedCategory = computed(() => String(this.bankCategoryIds()[0] ?? ''));
+  readonly stagedCategory = computed(() => {
+    const pick = this.stagedPick();
+    if (pick && hasParent(pick)) return String(pick.parentId);
+    return String(this.bankCategoryIds()[0] ?? '');
+  });
+  /** The subcategory chosen under that category, or none. */
+  readonly stagedSubcategory = computed(() => {
+    const pick = this.stagedPick();
+    return pick && hasParent(pick) ? String(pick.id) : '';
+  });
+  /** «Sin subcategoría» and the subcategories of the category chosen; none if it has none. */
+  readonly stagedSubcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.stagedCategory();
+    const children = this.courseCategories()
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: '', label: this.i18n.t('myQuiz.wizard.panel.noSubcategory') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+  /** A subcategory of the panel's select, or back to its category alone (an empty value). */
+  setStagedSubcategory(value: string): void {
+    this.setStagedCategory(value || this.stagedCategory());
+  }
   readonly stagedCategoryOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -1170,8 +1195,6 @@ export class ComposeQuizPageComponent {
   readonly navigation = signal<NavigationMode>('FREE');
   /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */
   readonly randomOrder = signal(false);
-  /** Whether the student sees the correction when finished; on keeps the composer's default. */
-  readonly showCorrection = signal(true);
   /**
    * Question pool: whether each student gets only some of the questions, drawn for them. While it is on
    * the points are not typed (every question is worth the same) and the order is random by itself.
@@ -1206,12 +1229,6 @@ export class ComposeQuizPageComponent {
   /** What each question is worth while the draw is on. */
   readonly drawShareLabel = computed(() =>
     formatCents(poolShareCents(this.fullScore(), this.drawAmount()), this.i18n.locale()),
-  );
-  /** Positions of the open questions, which the draw cannot hold; empty while it is off. */
-  readonly drawExcluded = computed(() =>
-    this.randomDraw()
-      ? excludedPositions(this.selected().map(selection => this.typeOf(selection)))
-      : [],
   );
   /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
@@ -1262,14 +1279,6 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     return this.i18n.t(
       this.randomOrder() ? 'myQuiz.mode.randomOrderOnHint' : 'myQuiz.mode.randomOrderOffHint',
-    );
-  });
-
-  /** Whether the correction shows at the end, under its switch and in the review. */
-  readonly showCorrectionLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.showCorrection() ? 'myQuiz.mode.showCorrectionOn' : 'myQuiz.mode.showCorrectionOff',
     );
   });
 
@@ -1479,7 +1488,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
-      excludedFromDraw: this.drawExcluded().includes(index + 1),
       pendingBankWrite: selection.kind === 'bank' && !!selection.request,
       categories:
         selection.kind === 'bank' ? (selection.item.categories ?? []).map(({ name }) => name) : [],
@@ -1584,20 +1592,10 @@ export class ComposeQuizPageComponent {
   });
 
   /**
-   * What is wrong with a quiz where each student gets some of the questions: an open one, which the
-   * professor grades and the draw cannot hold, or an amount whose equal split does not add up to the
-   * full score. Same messages as the backend (`content.draw_rule.*`, `points_total_mismatch`).
+   * What is wrong with a quiz where each student gets some of the questions: an amount whose equal
+   * split does not add up to the full score.
    */
   private drawProblem(): { text: string; position: number | null } | null {
-    const [firstOpen] = this.drawExcluded();
-    if (firstOpen !== undefined) {
-      return {
-        text: this.i18n.t('myQuiz.draw.openNotAllowed', {
-          positions: this.drawExcluded().join(', '),
-        }),
-        position: firstOpen,
-      };
-    }
     if (!poolPointsFit(this.drawAmount(), this.fullScore(), this.gradeScale())) {
       return {
         text: this.i18n.t('myQuiz.draw.splitDoesNotFit', { count: this.drawAmount() }),
@@ -1775,7 +1773,6 @@ export class ComposeQuizPageComponent {
         this.selected.set(seed.selections);
         this.navigation.set(seed.navigation);
         this.randomOrder.set(seed.randomOrder);
-        this.showCorrection.set(seed.showCorrection);
         this.randomDraw.set(seed.drawCount !== null);
         this.drawCount.set(seed.drawCount ?? DEFAULT_DRAW_COUNT);
         this.drawBlocked.set(this.drawBlockOf(seed));
@@ -2142,11 +2139,6 @@ export class ComposeQuizPageComponent {
     this.randomOrder.set(value);
   }
 
-  /** Turns the correction shown at the end on or off. */
-  onShowCorrectionChange(value: boolean): void {
-    this.showCorrection.set(value);
-  }
-
   /**
    * Turns on or off the draw of questions for each student. On, every question takes the same points;
    * off, they go back to the automatic split.
@@ -2185,13 +2177,6 @@ export class ComposeQuizPageComponent {
     if (next !== null) this.onDrawCountChange(next);
   }
 
-  /** Takes the open questions out of the quiz: the draw cannot hold them. */
-  removeOpenQuestions(): void {
-    this.updateSelections(list =>
-      list.filter(selection => this.typeOf(selection) !== 'OPEN_ANSWER'),
-    );
-    this.drawCount.set(this.drawAmount());
-  }
   // ── Editor drawer ───────────────────────────────────────────────────
 
   /** Opens the editor for a new question; the professor picks its type first. */
@@ -2592,7 +2577,6 @@ export class ComposeQuizPageComponent {
       !sameQuestions ||
       this.navigation() !== seed.navigation ||
       this.randomOrder() !== seed.randomOrder ||
-      this.showCorrection() !== seed.showCorrection ||
       this.randomDraw() !== (seed.drawCount !== null) ||
       (this.randomDraw() && this.drawAmount() !== seed.drawCount)
     );
@@ -2639,7 +2623,6 @@ export class ComposeQuizPageComponent {
     const navigation = this.navigation();
     const levelKind = this.levelKind();
     const randomOrder = this.randomOrder();
-    const showCorrection = this.showCorrection();
     // Question pool: read with the rest, so the request matches what the professor saw.
     const drawCount = this.randomDraw() ? this.drawAmount() : null;
 
@@ -2690,7 +2673,6 @@ export class ComposeQuizPageComponent {
       ) &&
       navigation === edit.navigation &&
       randomOrder === edit.randomOrder &&
-      showCorrection === edit.showCorrection &&
       // The backend refuses loose points on a quiz with a pool: it is composed again instead.
       drawCount === null &&
       edit.drawCount === null &&
@@ -2706,9 +2688,9 @@ export class ComposeQuizPageComponent {
             this.submitting.set(false);
             return;
           }
-          // A new weighting changes the grade of every delivery the quiz has: when the backend counts none
-          // but the quiz does show deliveries, the professor is still told before saving.
-          const affected = impact.affectedCount || (this.editAttempts()?.submitted ?? 0);
+          // The backend counts the deliveries of every earlier version of the quiz the new weighting reaches
+          // (QA H-01). Its count is the only one: the deliveries the quiz shows may be out of that reach.
+          const affected = impact.affectedCount;
           if (affected === 0) {
             this.persistPoints(edit.contentId, items, id, context);
             return;
@@ -2779,7 +2761,6 @@ export class ComposeQuizPageComponent {
             navigation,
             levelKind,
             randomOrder,
-            showCorrection,
             drawCount,
             writes,
             confirmedKeys: new Set(recalculating.map(preview => preview.key)),
@@ -3027,7 +3008,6 @@ export class ComposeQuizPageComponent {
       navigation,
       levelKind,
       randomOrder,
-      showCorrection,
       drawCount,
       writes,
       confirmedKeys,
@@ -3090,7 +3070,6 @@ export class ComposeQuizPageComponent {
                     navigation,
                     // With the draw on every student gets their own order: it is not a choice any more.
                     randomOrder: randomOrder || drawCount !== null,
-                    showCorrection,
                     drawCount,
                     courseCohortId:
                       this.editCohortId === undefined
@@ -3114,7 +3093,6 @@ export class ComposeQuizPageComponent {
                 // HU51: the course of the authoring context, only when the page was opened from one.
                 context.courseCohortId,
                 drawCount === null ? undefined : poolRules(drawCount),
-                showCorrection,
               );
             }),
           );
@@ -3379,7 +3357,6 @@ export class ComposeQuizPageComponent {
     options: {
       navigation: NavigationMode;
       randomOrder: boolean;
-      showCorrection: boolean;
       drawCount: number | null;
       courseCohortId?: string;
     },
@@ -3400,7 +3377,6 @@ export class ComposeQuizPageComponent {
       navigation: options.navigation,
       levelKind,
       shuffleQuestions: options.randomOrder,
-      showCorrection: options.showCorrection,
       ...(gradeScale === undefined ? {} : { gradeScale }),
       ...(quizMode === undefined ? {} : { quizMode }),
       ...(keptRules?.length ? { drawRules: keptRules } : {}),
@@ -3501,7 +3477,6 @@ export class ComposeQuizPageComponent {
     this.submitError.set(null);
     this.navigation.set('FREE');
     this.randomOrder.set(false);
-    this.showCorrection.set(true);
     this.randomDraw.set(false);
     this.drawCount.set(DEFAULT_DRAW_COUNT);
     this.drawBlocked.set(null);

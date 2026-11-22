@@ -74,8 +74,11 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   needs it (`[10, 20, 50]` / `[12, 24, 48]`). Backoffice lists keep about 6 cards / 8 rows until T-01
   (see section 13).
 - Page in the URL from 1 (`?page=2`, omitted on page 1). A change of search, filter, sort or size
-  resets to the first page. Hide the pager when everything fits. An empty page with `total > 0` jumps
-  to the last page. (URL and server behaviour are logic: see the scope rule in SKILL.md.)
+  resets to the first page. On the market tabs and Movimientos (staff economy), show the pager whenever
+  the list has items (`total > 0`), even when it all fits on one page; hide it only on the empty
+  state. Every other list still shows it only when `total > pageSizeOptions[0]` (see the
+  snippet below), pending a follow-up migration to the `total > 0` rule. An empty page with
+  `total > 0` jumps to the last page. (URL and server behaviour are logic: see the scope rule in SKILL.md.)
 - Always bind the `common.pagination.*` labels. Never the internal pager of `GenericTable` for real
   pagination, never a hand-made previous/next.
 

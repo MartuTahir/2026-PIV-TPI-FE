@@ -12,7 +12,7 @@
   position: relative;
   container-type: inline-size;
   width: 100%;
-  max-width: 9rem;
+  max-width: 14rem;
   aspect-ratio: 1;
   margin: 0 auto;
 }

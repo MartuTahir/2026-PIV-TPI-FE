@@ -110,10 +110,28 @@
           aria-live="polite"
           aria-atomic="true"
         >
-          {{ 'admin.kpiDashboard.courses.resultCount' | t: { count: filteredCourseKpis().length } }}
+          {{ 'admin.kpiDashboard.courses.resultCount' | t: { count: coursesTotal() } }}
         </p>
-        <div class="courses-results" tabindex="-1">
-          @if (filteredCourseKpis().length === 0) {
+        <div
+          class="courses-results"
+          tabindex="-1"
+          [attr.aria-busy]="coursePage.isLoading() ? 'true' : null"
+        >
+          @if (coursesLoading()) {
+            <div role="status">
+              <span class="tpi-sr-only">{{ 'admin.kpiDashboard.loading' | t }}</span>
+              <generic-skeleton variant="card" aria-hidden="true" />
+            </div>
+          } @else if (coursesError()) {
+            <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
+              <p>{{ 'admin.kpiDashboard.loadError.body' | t }} {{ coursesErrorReason() }}</p>
+              <div class="retry-action">
+                <generic-button variant="ghost" size="sm" (click)="reloadCoursePage()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          } @else if (coursesTotal() === 0) {
             <generic-empty-state
               [title]="'admin.kpiDashboard.courses.filteredEmpty.title' | t"
               [description]="'admin.kpiDashboard.courses.filteredEmpty.description' | t"
@@ -160,7 +178,7 @@
                   [pageSize]="coursesPageSize()"
                   [pageSizeOptions]="coursesPageSizeOptions()"
                   [maxPageSize]="maxPageSize"
-                  [total]="filteredCourseKpis().length"
+                  [total]="coursesTotal()"
                   [noun]="'admin.kpiDashboard.courses.noun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"

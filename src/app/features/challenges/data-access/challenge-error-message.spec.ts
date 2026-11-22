@@ -7,24 +7,18 @@ import {
   ErrorTypeSlug,
   ProblemDetails,
 } from '../../../core/models/problem-details.model';
-import {
-  challengeErrorMessage,
-  challengeErrorReason,
-  challengeErrorStatus,
-} from './challenge-error-message';
+import { challengeErrorMessage, challengeErrorStatus } from './challenge-error-message';
 
-/** Problem response as the auth interceptor hands it over, with optional extension members. */
-function apiError(status: number, extensions: Record<string, unknown> = {}): ApiError {
+/** Problem response as the auth interceptor hands it over. */
+function apiError(status: number): ApiError {
   const problem = {
-    type: 'https://tpi.utn.frc/errors/marketplace-publication-rejected',
-    title: 'Marketplace publication rejected',
+    type: 'https://tpi.utn.frc/errors/conflict',
+    title: 'Conflict',
     status,
     detail: 'The request conflicts with the current resource state.',
-    instance: '/api/engine-challenge/challenges/c1/sharing',
+    instance: '/api/engine-challenge/challenges/c1',
     requestId: 'request-1',
-    ...extensions,
   };
-  // Extension members ride along as they do on the wire; ProblemDetails only names the standard ones.
   return new ApiError(problem, null);
 }
 
@@ -53,27 +47,6 @@ describe('challengeErrorStatus', () => {
   it('answers 0 when there is no HTTP answer to read', () => {
     expect(challengeErrorStatus(new Error('timeout'))).toBe(0);
     expect(challengeErrorStatus(undefined)).toBe(0);
-  });
-});
-
-describe('challengeErrorReason', () => {
-  it('reads the reason member of an ApiError problem', () => {
-    expect(challengeErrorReason(apiError(409, { reason: 'incomplete' }))).toBe('incomplete');
-  });
-
-  it('reads the reason member of a raw problem body', () => {
-    const raw = new HttpErrorResponse({ status: 409, error: { reason: 'no_content' } });
-    expect(challengeErrorReason(raw)).toBe('no_content');
-  });
-
-  it('answers null when the problem names no reason', () => {
-    expect(challengeErrorReason(apiError(409))).toBeNull();
-    expect(challengeErrorReason(apiError(409, { reason: '' }))).toBeNull();
-    expect(challengeErrorReason(apiError(409, { reason: 42 }))).toBeNull();
-    expect(
-      challengeErrorReason(new HttpErrorResponse({ status: 409, error: 'Conflict' })),
-    ).toBeNull();
-    expect(challengeErrorReason(new Error('boom'))).toBeNull();
   });
 });
 

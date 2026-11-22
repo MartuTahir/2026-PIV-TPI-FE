@@ -114,8 +114,13 @@ describe('CourseAiActivityComponent', () => {
     expect(page.rows().map(row => row.id)).toEqual([ANA, NO_NAME]);
     http.expectNone(req => req.url === BASE + '/roster');
 
+    const pager = (fixture.nativeElement as HTMLElement).querySelector('generic-pagination');
+    expect(pager).not.toBeNull();
     page.page.set(1);
     tick();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBe(pager);
+    expect(page.rows().map(row => row.id)).toEqual([ANA, NO_NAME]);
+    expect(page.students.isLoading()).toBe(true);
     const next = request(BASE + '/roster');
     expect(next.request.params.get('page')).toBe('1');
     next.flush(roster(RECORDS.slice(2), 1, 21));
@@ -163,17 +168,28 @@ describe('CourseAiActivityComponent', () => {
   it('passes name search to the backend and shows the returned matches or empty state', async () => {
     await load();
     const page = fixture.componentInstance;
+    page.search.set('ana');
+    tick();
+    http.expectNone(req => req.url === BASE + '/roster');
     page.search.set('ana perez');
     tick();
-    const matching = request(BASE + '/roster');
+    http.expectNone(req => req.url === BASE + '/roster');
+    const matching = await vi.waitFor(() => {
+      tick();
+      return request(BASE + '/roster');
+    });
     expect(matching.request.params.get('q')).toBe('ana perez');
     matching.flush(roster(RECORDS.slice(0, 1)));
     await settle();
     expect(page.rows().map(row => row.name)).toEqual(['Ana Pérez']);
 
     page.search.set('zzz');
-    tick();
-    request(BASE + '/roster').flush(roster([]));
+    (
+      await vi.waitFor(() => {
+        tick();
+        return request(BASE + '/roster');
+      })
+    ).flush(roster([]));
     await settle();
     expect(page.rows()).toEqual([]);
     expect(text()).toContain('Ningún alumno de la lista coincide');

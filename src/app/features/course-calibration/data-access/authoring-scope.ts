@@ -1,10 +1,12 @@
 import { computed, inject, InjectionToken, Provider, signal, Signal } from '@angular/core';
+import { Params } from '@angular/router';
 import { map, Observable } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
 import { I18nPort } from '../../../core/i18n';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
+import { BundleValidation } from './calibration-bundle.models';
 import { casesForRubric } from './calibration-history-view';
 import {
   CalibrationModelChoice,
@@ -12,17 +14,20 @@ import {
   CalibrationModelsService,
   isDefaultMissing,
   isPlatformModel,
-  modelOptionLabel,
   modelOptionsOf,
   onlyCandidates,
   startingModelId,
 } from './calibration-models';
 import {
+  GoldenSetDetail,
   GoldenSetVersion,
   HistoryRun,
+  RubricVersion,
   isNotFound,
   RubricAnchors,
+  RunEffect,
   RunMetric,
+  RunTeam,
   ScoreCorrection,
   StabilityState,
   VersionState,
@@ -81,9 +86,19 @@ export interface AuthoringScope {
   readonly models: CalibrationModelChoice;
 }
 
+/** A start of the course is one run: running until it is final, then passed or failed. */
+function stateOfRun(run: HistoryRun): StabilityState {
+  if (run.state === 'QUEUED' || run.state === 'RUNNING') return 'RUNNING';
+  return run.state === 'PASSED' ? 'STABLE_PASSED' : 'FAILED';
+}
+
+function scopeGroupOf(run: HistoryRun): ScopeGroup {
+  return { id: run.id, state: stateOfRun(run), created_at: run.created_at, runs: [run] };
+}
+
 export const AUTHORING_SCOPE = new InjectionToken<AuthoringScope>('AUTHORING_SCOPE');
 
-/** One start of a calibration in the history: 3 runs for a course, 1 for the platform. */
+/** One start of calibration as displayed in the history. */
 export interface ScopeGroup {
   id: string;
   state: StabilityState;
@@ -97,6 +112,10 @@ export interface RunNumbers {
   byCriterion: { key: string; points: number }[];
   /** What a passed platform run did to the evaluator (`PROMOTED`, `FAILED`...); null otherwise. */
   promotion: string | null;
+  /** The evaluation team of the run, when it used one. */
+  team?: RunTeam | null;
+  /** What the teacher's package did to the evaluator, when the run measured it. */
+  effect?: RunEffect | null;
 }
 
 /** The history of the scope as starts, whatever the server calls them. */
@@ -104,7 +123,7 @@ export interface ScopeRuns {
   /** Undefined until the first answer. */
   readonly groups: Signal<ScopeGroup[] | undefined>;
   readonly total: Signal<number | undefined>;
-  readonly hasRunning: Signal<boolean>;
+  readonly shouldPoll: Signal<boolean>;
   readonly isLoading: Signal<boolean>;
   readonly error: Signal<unknown>;
   setPage(page: number, size: number): void;
@@ -112,6 +131,51 @@ export interface ScopeRuns {
   reload(): void;
   /** The numbers of one finished run, read once and quietly (the screen says a failure). */
   numbers(runId: string): Observable<RunNumbers>;
+}
+
+/** What the platform's bundle created: the institutional template and golden set, as drafts. */
+export interface PlatformBundleCreated {
+  rubric_template_id: string;
+  golden_set_id: string;
+  warnings: { path: string; message: string }[];
+}
+
+/** Where a page goes to open something of the platform: the route and its query params. */
+export interface ScopeLink {
+  commands: string[];
+  queryParams?: Params;
+}
+
+/**
+ * What the teacher's pages need beyond the hub and the launch when they serve the platform: the
+ * bundle of the agent (there is no draft of calibration: it creates the template and the golden
+ * set as drafts), the reading of that pair for the review, and the follow-up of a run.
+ */
+export interface PlatformFlow {
+  /** The zip the agent reads (`GET /admin/calibration-package`). */
+  downloadPackage(): Observable<Blob>;
+  /** Checks the bundle and saves nothing. */
+  validateBundle(bundle: unknown): Observable<BundleValidation>;
+  /** Creates the template and the golden set as drafts; the key makes a retry replay them. */
+  createBundle(bundle: unknown, idempotencyKey: string): Observable<PlatformBundleCreated>;
+  /** @returns the institutional template, once an id is given */
+  rubric(id: () => string | undefined): ScopeResource<RubricVersion>;
+  /** @returns the institutional golden set with its cases, once an id is given */
+  goldenSet(id: () => string | undefined): ScopeResource<GoldenSetDetail>;
+  /** @returns one run of the platform, read again to follow it */
+  run(runId: () => string | undefined): ScopeResource<HistoryRun>;
+  /** @returns the review of a template and a golden set */
+  reviewLink(rubricId: string, goldenSetId: string): ScopeLink;
+  /** @returns the launch, starting on the template */
+  calibrateLink(rubricId: string, goldenSetId: string): ScopeLink;
+  /** Publishes the template and the golden set that are still drafts (template first). */
+  publishDrafts(
+    rubric: { id: string; state: VersionState },
+    goldenSet: { id: string; state: VersionState },
+  ): Observable<void>;
+  /** @returns the follow-up of a run */
+  runLink(runId: string): string[];
+  readonly historyLink: Signal<string[]>;
 }
 
 /** What the scope may do, beyond the permissions of the person. */
@@ -181,9 +245,10 @@ export interface CalibrationScope extends AuthoringScope {
   readonly capabilities: ScopeCapabilities;
   readonly launchLink: Signal<string[]>;
   readonly createLink: Signal<string[]>;
-  readonly newCasesLink: Signal<string[]>;
-  /** Reads the calibration in use again, after a launch or an activation. */
+  /** Reads the calibration in use (and the runs) again: on entering, after a launch or approval. */
   reloadState(): void;
+  /** The platform only: the bundle, the review and the follow-up of the shared pages. */
+  readonly flow?: PlatformFlow;
 }
 
 /** The hub and the launch read this token; the creation screens keep `AUTHORING_SCOPE`. */
@@ -202,12 +267,12 @@ function courseScope(): AuthoringScope {
       COURSE_ASSIGNED: i18n.t('calibrationFlow.model.source.courseAssigned'),
       PLATFORM_ACTIVE: i18n.t('calibrationFlow.model.source.platformActive'),
       CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
+      PERSONAL_KEY: i18n.t('calibrationCopilot.proposal.personalKey'),
     } as const;
     return modelOptionsOf(
-      items.map(item => ({
+      items.map((item, index) => ({
         id: item.id,
-        label: modelOptionLabel(item, sourceLabels),
-        credential: item.credential_name,
+        label: `${i18n.t('calibrationCopilot.proposal.evaluatorOption', { n: index + 1 })}${item.source ? ` — ${sourceLabels[item.source]}` : ''}`,
       })),
     );
   };
@@ -265,15 +330,16 @@ function courseCalibration(): CalibrationScope {
   const corrections = inject(GoldenSetCorrectionService);
   const id = base.id;
   const cases = inject(CourseGoldenSetsService).goldenSetsResource(id);
-  const groupPage = signal<{ page: number; size: number } | undefined>(undefined);
-  const groups = runsApi.pagedGroupsResource(() => {
+  const historyPage = signal<{ page: number; size: number } | undefined>(undefined);
+  const history = runsApi.historyResource(() => {
     const courseId = id();
-    const page = groupPage();
+    const page = historyPage();
     return courseId && page ? { courseId, ...page } : undefined;
-  });
+  }, QUIET_WIRE);
   const active = runsApi.activeResource(id, QUIET_WIRE);
   const activeRunId = computed(() => active.value()?.calibration_run_id ?? null);
-  const activeRun = inject(ChallengeCalibrationService).runResource(() => {
+  const runDetails = inject(ChallengeCalibrationService);
+  const activeRun = runDetails.runResource(() => {
     const courseId = id();
     const runId = activeRunId();
     return courseId && runId ? { courseId, runId } : undefined;
@@ -288,33 +354,44 @@ function courseCalibration(): CalibrationScope {
     cases,
     casesFor: rubricId => casesForRubric(cases.value()?.items ?? [], rubricId),
     runs: {
-      groups: computed(() => groups.value()?.items),
-      total: computed(() => groups.value()?.total),
-      hasRunning: computed(() => groups.value()?.has_running ?? false),
-      setPage: (page, size) => groupPage.set({ page, size }),
+      groups: computed(() => history.value()?.items.map(scopeGroupOf)),
+      total: computed(() => history.value()?.total_elements),
+      shouldPoll: computed(() => {
+        const page = history.value();
+        if (!page) return false;
+        return (
+          page.total_elements > page.items.length ||
+          page.items.some(run => stateOfRun(run) === 'RUNNING')
+        );
+      }),
+      setPage: (page, size) => historyPage.set({ page, size }),
       groupFor: runId => {
-        const group = runsApi.pagedGroupsResource(() => {
+        const selected = runDetails.runResource(() => {
           const courseId = id();
           const run = runId();
-          return courseId && run ? { courseId, page: 0, size: 1, runId: run } : undefined;
-        });
+          return courseId && run ? { courseId, runId: run } : undefined;
+        }, QUIET_WIRE);
         return {
-          ...group,
+          ...selected,
           value: computed(() => {
-            const answer = group.value();
-            return answer ? (answer.items[0] ?? null) : undefined;
+            const run = selected.value();
+            return run ? scopeGroupOf(run) : undefined;
           }),
         };
       },
-      isLoading: groups.isLoading,
-      error: groups.error,
-      reload: () => void groups.reload(),
+      isLoading: history.isLoading,
+      error: history.error,
+      reload: () => void history.reload(),
       numbers: runId =>
-        runsApi
-          .metrics(courseId(), runId)
-          .pipe(
-            map(answer => ({ metrics: answer.metrics ?? [], byCriterion: [], promotion: null })),
-          ),
+        runsApi.metrics(courseId(), runId).pipe(
+          map(answer => ({
+            metrics: answer.metrics ?? [],
+            byCriterion: [],
+            promotion: null,
+            team: answer.team ?? null,
+            effect: answer.effect ?? null,
+          })),
+        ),
     },
     // The platform start keeps its five arguments: only a run paid by the teacher's key adds one.
     start: (rubricId, casesId, deploymentId, key, personalKey) =>
@@ -351,8 +428,12 @@ function courseCalibration(): CalibrationScope {
     },
     launchLink: computed(() => [...base.hubLink(), 'launch']),
     createLink: computed(() => [...base.hubLink(), 'create']),
-    newCasesLink: computed(() => [...base.hubLink(), 'cases']),
-    reloadState: () => void active.reload(),
+    // The scope outlives the screens (a route keeps its providers), so what it read before an
+    // approval is old: the state and the newest run are asked again together.
+    reloadState: () => {
+      void active.reload();
+      void history.reload();
+    },
   };
 }
 

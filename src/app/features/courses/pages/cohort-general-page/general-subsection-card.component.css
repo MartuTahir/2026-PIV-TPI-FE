@@ -20,14 +20,18 @@
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
 
-  /* Flat like the unit around it: no box, only a guide line on the left and a hairline between
-     siblings. The depth fades the guide so nested levels read as children. */
+  /* Flat, indented section unit with a bottom hairline (Figma 440:2228). A left guide bar only
+     appears when the teacher picks a custom accent color. */
   position: relative;
   display: grid;
-  gap: 0.65rem;
-  padding: 0.85rem 0 0.85rem 1rem;
+  gap: 0.5rem;
+  padding: var(--space-1) 0;
   min-width: 0;
   max-width: 100%;
+}
+
+.subsection-card.has-accent {
+  padding-inline-start: 1rem;
 }
 
 :host-context([data-theme='dark']) .subsection-card {
@@ -35,9 +39,8 @@
   --tint-node: 14%;
 }
 
-/* The guide takes the color of the subsection, or the primary one when it has none. It is shorter
-   than the card, so it never touches the one of the next subsection. */
-.subsection-card::before {
+/* Optional guide bar only when the subsection has a chosen accent color. */
+.subsection-card.has-accent::before {
   content: '';
   position: absolute;
   inset-block: 1.1rem;
@@ -46,12 +49,12 @@
   border-radius: 2px;
   background: color-mix(
     in srgb,
-    var(--section-accent, var(--tpi-primary)) calc(100% - (var(--depth, 2) - 2) * 15%),
+    var(--section-accent) calc(100% - (var(--depth, 2) - 2) * 15%),
     transparent
   );
 }
 
-.subsection-card.locked-node::before {
+.subsection-card.has-accent.locked-node::before {
   background: color-mix(in srgb, var(--tpi-border) 80%, transparent);
 }
 
@@ -115,10 +118,6 @@
   padding-left: 0.85rem;
 }
 
-.nested-subsections-list > app-general-subsection-card + app-general-subsection-card {
-  border-top: 1px solid var(--tpi-border);
-}
-
 .subsection-stats {
   display: flex;
   align-items: center;
@@ -167,6 +166,7 @@
 .subsection-body {
   display: grid;
   gap: var(--space-3);
+  padding-inline-start: var(--space-5);
 }
 
 .subsection-content {

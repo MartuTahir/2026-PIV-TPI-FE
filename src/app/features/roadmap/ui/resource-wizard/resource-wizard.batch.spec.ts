@@ -235,6 +235,72 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.missingOf(batch.active())).toEqual([]);
   });
 
+  describe('repeated titles', () => {
+    function linkOf(batch: ResourceBatchState, title: string): void {
+      batch.state.pickKind('link');
+      batch.state.patch({ title, linkUrl: 'https://example.com' });
+    }
+
+    it('refuses two resources of the batch with the same title, ignoring case and outer spaces', () => {
+      const batch = batchWith();
+      linkOf(batch, 'Guía SQL');
+      batch.add();
+      linkOf(batch, '  guía sql ');
+      const [first, second] = batch.items();
+
+      expect(batch.missingOf(first)).toEqual(['duplicate']);
+      expect(batch.missingOf(second)).toEqual(['duplicate']);
+      expect(second.state.issues()).toContainEqual({ field: 'title', reason: 'duplicate' });
+      expect(batch.goTo(2)).toBe(false);
+
+      second.state.patch({ title: 'Guía SQL avanzada' });
+      expect(batch.missingOf(first)).toEqual([]);
+      expect(batch.goTo(2)).toBe(true);
+    });
+
+    it('refuses a title already used in the unit', () => {
+      const batch = new ResourceBatchState(
+        () => null,
+        () => ['Apunte 1', 'Guía SQL'],
+      );
+      linkOf(batch, 'GUÍA SQL');
+
+      expect(batch.missingOf(batch.active())).toEqual(['duplicate']);
+      expect(batch.submission()).toBeNull();
+    });
+
+    it('accepts a title the unit does not have', () => {
+      const batch = new ResourceBatchState(
+        () => null,
+        () => ['Apunte 1'],
+      );
+      linkOf(batch, 'Apunte 2');
+
+      expect(batch.missingOf(batch.active())).toEqual([]);
+    });
+
+    it('frees the title when the repeated resource is removed', () => {
+      const batch = batchWith();
+      linkOf(batch, 'Guía');
+      batch.add();
+      linkOf(batch, 'Guía');
+      batch.remove(batch.active().id);
+
+      expect(batch.missingOf(batch.active())).toEqual([]);
+    });
+
+    it('reports an empty title as missing, never as repeated', () => {
+      const batch = batchWith();
+      batch.state.pickKind('link');
+      batch.state.patch({ linkUrl: 'https://example.com' });
+      batch.add();
+      batch.state.pickKind('link');
+      batch.state.patch({ linkUrl: 'https://example.com' });
+
+      expect(batch.missingOf(batch.active())).toEqual(['title']);
+    });
+  });
+
   it('names a title that is out of length as something invalid, not as missing', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
@@ -277,7 +343,38 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.state.contentErrorsShown()).toBe(true);
   });
 
-  it('gives every resource, in order, with the common settings once all are valid', () => {
+  it('does not leave the availability step while another resource has no date', () => {
+    const batch = batchWith();
+    const first = batch.active();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.add();
+    const second = batch.active();
+    second.state.pickKind('link');
+    second.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+    second.state.setAvailability({ kind: 'from', from: '' });
+    expect(batch.goTo(2)).toBe(true);
+
+    select(batch, first.id);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.active().id).toBe(second.id);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.availabilityErrorsShown()).toBe(true);
+  });
+
+  it('marks the step where a multi-step jump stops as reached', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '' });
+
+    expect(batch.state.reached()).toBe(1);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.reached()).toBe(2);
+  });
+
+  it('gives every resource, in order, with its own settings once all are valid', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
     batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });

@@ -95,7 +95,7 @@
     @if (rosterTable.total() > pageSize() || pageSize() !== pageSizeOptions[0]) {
       <div class="pagination">
         <generic-pagination
-          [page]="page()"
+          [page]="rosterTable.result()?.page.number ?? page()"
           (pageChange)="page.set($event)"
           [pageSizeOptions]="pageSizeOptions"
           allowCustomPageSize

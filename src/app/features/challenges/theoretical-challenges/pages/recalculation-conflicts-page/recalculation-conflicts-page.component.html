@@ -31,7 +31,7 @@
       [title]="'recalculationConflicts.loadErrorTitle' | t"
       [description]="'recalculationConflicts.loadErrorDescription' | t"
       [retryLabel]="'recalculationConflicts.retry' | t"
-      (retry)="service.reload()"
+      (retry)="reloadLists()"
     />
   } @else if (nothingPending()) {
     <generic-empty-state [title]="'recalculationConflicts.emptyTitle' | t" />

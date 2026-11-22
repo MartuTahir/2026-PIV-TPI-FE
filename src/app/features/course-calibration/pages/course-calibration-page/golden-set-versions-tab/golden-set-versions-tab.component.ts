@@ -5,11 +5,9 @@ import {
   DestroyRef,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import {
@@ -20,7 +18,6 @@ import {
   GenericInput,
   GenericConfirmModal,
   GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -30,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -56,8 +53,8 @@ interface PendingDelete {
 }
 
 /**
- * Golden Set tab: the course Golden Set versions (3 to 5 cases to publish), and how to start
- * one, empty or as a copy of the platform's base. Cases are edited in the version's editor.
+ * Golden Set tab: the course Golden Set versions (3 to 12 cases to publish), and how to start
+ * one: empty, or as the next version of a published one.
  */
 // ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
 @Component({
@@ -101,8 +98,6 @@ export class GoldenSetVersionsTabComponent {
   private readonly api = inject(CourseGoldenSetsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
@@ -113,22 +108,6 @@ export class GoldenSetVersionsTabComponent {
 
   /** The tab shows a failed read itself, with a retry. */
   readonly goldenSets = this.api.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
-  readonly baseVersions = this.api.baseVersionsResource(
-    () => (this.canWrite() ? this.courseId() : undefined),
-    QUIET_WIRE,
-  );
-
-  readonly baseOptions = computed<GenericSelectOption[]>(() =>
-    (this.baseVersions.value()?.items ?? []).map(base => ({
-      value: base.id,
-      label: this.i18n.t('courses.calibration.goldenSet.baseOption', {
-        name: base.name,
-        version: base.version,
-        count: base.case_count,
-      }),
-    })),
-  );
-  readonly baseId = linkedSignal(() => this.baseVersions.value()?.items[0]?.id ?? '');
   readonly name = signal('');
   readonly busy = signal(false);
   /** The published version whose next draft is being created: its row shows the busy text. */
@@ -136,7 +115,7 @@ export class GoldenSetVersionsTabComponent {
   readonly error = signal<string | null>(null);
   readonly pendingDelete = signal<PendingDelete | null>(null);
   readonly deleteOpen = signal(false);
-  /** Creating or copying keeps its Idempotency-Key while a retry may repeat it. */
+  /** Creating keeps its Idempotency-Key while a retry may repeat it. */
   private readonly createKeys = new IdempotencyKeys();
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -158,7 +137,11 @@ export class GoldenSetVersionsTabComponent {
       name: set.name,
       version: set.version,
       state: set.state,
-      stateText: this.i18n.t(`courses.calibration.states.${set.state}`),
+      stateText: translateOr(
+        this.i18n,
+        `courses.calibration.states.${set.state}`,
+        'common.unknownValue',
+      ),
       cases: this.casesText(set),
       unused: set.state === 'DRAFT',
     })),
@@ -177,11 +160,6 @@ export class GoldenSetVersionsTabComponent {
   /** @param row a table row @returns the tone of its state badge */
   tone(row: GenericTableRow): 'success' | 'neutral' | 'secondary' {
     return versionTone(row['state'] as VersionState);
-  }
-
-  /** @param id Golden Set version to open in the editor */
-  openVersion(id: string): void {
-    void this.router.navigate(['golden-sets', id], { relativeTo: this.route });
   }
 
   /** @param id published version the next draft starts from */
@@ -214,19 +192,6 @@ export class GoldenSetVersionsTabComponent {
     this.create(
       this.createKeys.send(`create|${courseId}|${name}`, key =>
         this.api.create(courseId, name, key),
-      ),
-    );
-  }
-
-  copyBase(): void {
-    if (!this.baseId()) {
-      return;
-    }
-    const courseId = this.courseId();
-    const baseId = this.baseId();
-    this.create(
-      this.createKeys.send(`copy|${courseId}|${baseId}`, key =>
-        this.api.copyFromBase(courseId, baseId, key),
       ),
     );
   }
@@ -291,9 +256,10 @@ export class GoldenSetVersionsTabComponent {
     this.busy.set(true);
     this.error.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: created => {
+      next: () => {
         this.busy.set(false);
-        this.openVersion(created.id);
+        this.name.set('');
+        this.goldenSets.reload();
       },
       error: (failure: unknown) => {
         this.busy.set(false);

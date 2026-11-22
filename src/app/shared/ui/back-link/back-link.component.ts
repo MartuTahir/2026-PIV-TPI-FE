@@ -22,6 +22,7 @@ import { GenericIcon } from '@2026-p4-fe/ui';
       class="back"
       [routerLink]="to()"
       [queryParams]="queryParams()"
+      [fragment]="fragment()"
       [attr.aria-label]="ariaLabel() || null"
     >
       <generic-icon class="arrow" name="arrow-left" [size]="16" />
@@ -102,4 +103,6 @@ export class BackLinkComponent {
   readonly ariaLabel = input<string>();
   /** Query to keep on the way back (a tab, filters). Leave out when `to` is a `UrlTree`. */
   readonly queryParams = input<Params | null>(null);
+  /** Fragment (e.g. `#section-1`) to keep on the way back. */
+  readonly fragment = input<string>();
 }

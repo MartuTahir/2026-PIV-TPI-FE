@@ -38,6 +38,7 @@ import {
   errorStatus,
   userErrorMessage,
 } from '../../../../core/http/user-error-message';
+import { reloadAfterWrite } from '../../../../core/http/reload-after-write';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -577,17 +578,28 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const balance = JSON.stringify(data.financial.balance);
     const seen = this.seenBalance;
     this.seenBalance = { query, balance };
-    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance)
+    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance) {
       this.pendingStudentRefresh.set(query);
+      // Another teacher or an admin may have moved credits: the header and the limit follow.
+      untracked(() => this.refreshPool());
+    }
   }
-  /** Invalidate even an in-flight read that may have started before the write succeeded. */
-  refreshAfterWrite(): void {
+  /** Total, Repartido, En Mercado and Disponible, and the limit of the allocation form. */
+  refreshPool(): void {
     this.pool.reload();
     this.allPools.reload();
+  }
+  /**
+   * Invalidate even an in-flight read that may have started before the write succeeded: a
+   * resource that is loading ignores `reload()`, so it reads again once that load ends.
+   */
+  refreshAfterWrite(): void {
+    reloadAfterWrite(this.pool, this.injector);
+    reloadAfterWrite(this.allPools, this.injector);
     this.budgetManager()?.refresh();
     this.seenBalance = undefined;
     this.pendingStudentRefresh.set(undefined);
-    this.summary.reload();
+    reloadAfterWrite(this.summary, this.injector);
     this.rosterTable.refresh();
   }
 

@@ -174,6 +174,16 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   readonly courseId = input.required<string>();
   /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
   readonly embedded = input(false);
+  /** Section to return to after save or close (`goals`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals');
+  }
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
@@ -273,9 +283,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(
-      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
-    );
+    void this.router.navigate(this.returnTarget());
   }
 
   onSubmit(event: { request: GoalCreateRequest | GoalUpdateRequest; asDraft: boolean }): void {
@@ -313,9 +321,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.leave.leaveAfterSave(
-          this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
-        );
+        this.leave.leaveAfterSave(this.returnTarget());
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

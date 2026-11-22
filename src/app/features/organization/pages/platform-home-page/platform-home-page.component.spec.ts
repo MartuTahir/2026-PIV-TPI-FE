@@ -264,22 +264,16 @@ describe('PlatformHomePageComponent', () => {
     expect(root.querySelector('app-organization-attention-list')).toBeNull();
   });
 
-  it('reactivates a suspended organization straight from the review list', () => {
-    suspendPermission.set(true);
+  it('keeps suspended organizations out of the review list', () => {
     resource.value.set({
       ...samplePage,
       items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
     });
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
-    const list = openReview(fixture);
-    const button = list?.querySelector('generic-button');
+    const root = fixture.nativeElement as HTMLElement;
 
-    button?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-
-    expect(reactivate).toHaveBeenCalledWith('org-1');
-    expect(resource.reload).toHaveBeenCalledOnce();
+    expect(root.querySelector('app-organization-attention-list')).toBeNull();
   });
 
   it('gates each setup action on the permission that can fix it', () => {
@@ -297,32 +291,13 @@ describe('PlatformHomePageComponent', () => {
     ]);
   });
 
-  it('offers only the read-only view to an account that cannot edit or suspend', () => {
-    resource.value.set({
-      ...samplePage,
-      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
-    });
+  it('offers only the read-only view to an account that cannot edit', () => {
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
     const inbox = openReview(fixture);
 
     expect(inbox?.querySelector('a')?.getAttribute('href')).toBe('/platform/organizations/org-1');
     expect(inbox?.querySelector('generic-button')).toBeNull();
-  });
-
-  it('disables reactivation while a status change runs', () => {
-    suspendPermission.set(true);
-    resource.value.set({
-      ...samplePage,
-      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
-    });
-    const fixture = TestBed.createComponent(PlatformHomePageComponent);
-    fixture.componentInstance.mutatingId.set('org-1');
-    fixture.detectChanges();
-    const button = openReview(fixture)?.querySelector('generic-button button');
-
-    expect(button?.hasAttribute('disabled')).toBe(true);
-    expect(button?.textContent).toContain('Reactivando organización');
   });
 
   it('shows no summary subtitle either when the directory was read partially', () => {

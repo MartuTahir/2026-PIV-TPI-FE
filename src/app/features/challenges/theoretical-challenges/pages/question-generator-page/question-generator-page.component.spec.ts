@@ -29,6 +29,7 @@ import { GenerationRequestFormComponent } from '../../ui/generation-request-form
 import { GenericViewToggle } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../../../core/utils/persisted-view-mode.util';
 
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
 import { REQUESTS_VIEW_KEY } from './question-generator-page.component';
@@ -543,6 +544,9 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   });
 
   describe('the view of the requests', () => {
+    // Without a view saved for the screen, the list falls back to the global default of the
+    // browser: it starts from none, whatever another spec of the process left in the storage.
+    beforeEach(() => localStorage.removeItem(DEFAULT_VIEW_MODE_STORAGE_KEY));
     afterEach(() => localStorage.removeItem(REQUESTS_VIEW_KEY));
 
     it('starts on the list, shows the grid when asked and remembers it', () => {

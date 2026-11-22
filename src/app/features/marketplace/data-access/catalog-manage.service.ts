@@ -164,7 +164,12 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     ),
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
-    packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
+    // An explicit null at the root means LLM could not be asked: keep it unknown rather than
+    // falling back to a stale count in the configuration.
+    packagesAvailable:
+      raw.packagesAvailable !== undefined
+        ? (raw.packagesAvailable ?? undefined)
+        : raw.configuration.packagesAvailable,
     capacityPoolId: raw.capacityPoolId,
     updatedAt: raw.updatedAt,
   };
