@@ -153,6 +153,18 @@ describe('AvatarRunLoaderComponent', () => {
     fixture.destroy();
   });
 
+  it('keeps its card unless the host asks for it bare', () => {
+    const { fixture } = mount({ webgl: false });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.classList.contains('is-bare')).toBe(false);
+
+    fixture.componentRef.setInput('bare', '');
+    fixture.detectChanges();
+    expect(el.classList.contains('is-bare')).toBe(true);
+    fixture.destroy();
+  });
+
   it('falls back to the kit spinner when the browser has no WebGL', () => {
     const { fixture, factory } = mount({ webgl: false });
     fixture.detectChanges();

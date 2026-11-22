@@ -91,3 +91,7 @@
 .field-row + .field-row {
   border-block-start: 1px solid var(--tpi-border);
 }
+
+.threshold-value {
+  inline-size: min(10rem, 100%);
+}

@@ -16,6 +16,7 @@ import {
   GenericAvatar,
   GenericButton,
   GenericCard,
+  GenericInput,
   GenericSegmented,
   GenericTable,
   GenericTableCell,
@@ -58,6 +59,7 @@ type Settings = RankingSettings;
     PageComponent,
     GenericButton,
     GenericCard,
+    GenericInput,
     GenericSegmented,
     GenericTable,
     GenericTableCell,
@@ -101,7 +103,7 @@ export class RankingSettingsPageComponent {
         .get<ApiResponse<Settings>>(params, { context: skipErrorToast() })
         .pipe(map(response => normalizeRankingSettings(response.data))),
   });
-  private readonly draft = linkedSignal(() =>
+  protected readonly draft = linkedSignal(() =>
     this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
@@ -201,8 +203,10 @@ export class RankingSettingsPageComponent {
   });
   protected readonly saving = signal(false);
   private readonly saveError = signal<unknown>(null);
+  private readonly unconfirmedSettings = Symbol();
   protected readonly saveErrorMessage = computed(() => {
     const error = this.saveError();
+    if (error === this.unconfirmedSettings) return this.i18n.t('ranking.settings.unconfirmed');
     return error == null
       ? null
       : userErrorMessage(error, this.i18n, this.i18n.t('ranking.settings.saveFailed'));
@@ -227,8 +231,8 @@ export class RankingSettingsPageComponent {
 
   protected previewFieldHidden(row: GenericTableRow, key: string): boolean {
     if (row['id'] === 'self' || row['hidden']) return false;
+    if (key === 'name') return this.displayedPreview()?.visibility !== 'FULL';
     const field: Record<string, RankingField> = {
-      name: 'NAME',
       level: 'LEVEL',
       metric: 'XP',
       badges: 'BADGES',
@@ -243,7 +247,10 @@ export class RankingSettingsPageComponent {
   );
   protected readonly exampleName = computed(() => {
     const profile = this.displayedPreview()?.me?.profile;
-    return [profile?.firstNames, profile?.lastNames].filter(Boolean).join(' ');
+    return (
+      [profile?.firstNames, profile?.lastNames].filter(Boolean).join(' ').trim() ||
+      this.i18n.t('ranking.page.you')
+    );
   });
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
@@ -278,11 +285,19 @@ export class RankingSettingsPageComponent {
       previewRows.push(view.me);
     }
     const items: GenericTableRow[] = previewRows.map((row, index) => ({
-      id: row.studentId === view.me?.studentId ? 'self' : (row.studentId ?? String(index + 1)),
+      id:
+        view.me?.studentId && row.studentId === view.me.studentId
+          ? 'self'
+          : (row.studentId ?? String(index + 1)),
       position: row.position,
       name:
-        [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ') ||
-        this.i18n.t('ranking.page.hidden.student'),
+        [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ').trim() ||
+        this.i18n.t(
+          row.studentId && row.studentId === view.me?.studentId
+            ? 'ranking.page.you'
+            : 'ranking.settings.student',
+        ),
+      photoUrl: row.profile?.avatarUrl ?? null,
       metric: row.xpTotal == null ? '' : this.metric(row, view.rankingOrder),
       level: row.stats.level ?? '',
       badges: row.stats.badges ?? '',
@@ -291,9 +306,9 @@ export class RankingSettingsPageComponent {
         row.zone == null
           ? ''
           : this.i18n.t(
-              row.zone === 'p90'
+              (row.stats.rankingState ? row.stats.rankingState === 'candidate' : row.zone === 'p90')
                 ? 'ranking.page.state.promo'
-                : row.zone === 'p10'
+                : (row.stats.rankingState ? row.stats.rankingState === 'risk' : row.zone === 'p10')
                   ? 'ranking.page.state.risk'
                   : 'ranking.page.state.regular',
             ),
@@ -301,8 +316,16 @@ export class RankingSettingsPageComponent {
     if (view.visibility === 'COMPACT' && items.length) {
       if (Number(items[0]['position']) > 1)
         items.unshift({ id: 'hidden-first', position: 1, hidden: true });
-      if (Number(items.at(-1)?.['position']) < view.totalEnrolled) {
-        items.push({ id: 'hidden-last', position: view.totalEnrolled, hidden: true });
+      if (
+        previewRows.length < view.totalEnrolled &&
+        Number(items.at(-1)?.['position']) < view.totalEnrolled
+      ) {
+        items.push({
+          id: 'hidden-last',
+          position: view.totalEnrolled,
+          hidden: true,
+          omitPosition: true,
+        });
       }
     }
     if (view.cutoffs) {
@@ -361,10 +384,35 @@ export class RankingSettingsPageComponent {
     this.draft.set({ ...draft, [key]: [...hidden] });
   }
 
+  protected readonly ruleOptions = [
+    { key: 'maxLostLives', max: 2147483647 },
+    { key: 'promotionPct', max: 100 },
+    { key: 'riskPct', max: 100 },
+  ] as const;
+  protected readonly invalidRules = linkedSignal(() => {
+    this.endpoint();
+    return new Set<string>();
+  });
+
+  protected changeRule(option: (typeof this.ruleOptions)[number], raw: string): void {
+    const draft = this.draft();
+    if (!draft?.rules) return;
+    const value = Number(raw);
+    const invalid = new Set(this.invalidRules());
+    if (!raw.trim() || !Number.isInteger(value) || value < 0 || value > option.max) {
+      invalid.add(option.key);
+      this.invalidRules.set(invalid);
+      return;
+    }
+    invalid.delete(option.key);
+    this.invalidRules.set(invalid);
+    this.draft.set({ ...draft, rules: { ...draft.rules, [option.key]: value } });
+  }
+
   protected save(): void {
     const draft = this.draft();
     const endpoint = this.endpoint();
-    if (!draft || !endpoint || this.saving()) return;
+    if (!draft || !endpoint || this.invalidRules().size || this.saving()) return;
     this.saving.set(true);
     this.saveError.set(null);
     this.http
@@ -380,7 +428,7 @@ export class RankingSettingsPageComponent {
           if (this.endpoint() !== endpoint) return;
           const saved = normalizeRankingSettings(response.data);
           if (!sameRankingSettings(saved, draft)) {
-            this.saveError.set(new Error('Roadmap did not persist the requested ranking settings'));
+            this.saveError.set(this.unconfirmedSettings);
             return;
           }
           this.stored.set(saved);
