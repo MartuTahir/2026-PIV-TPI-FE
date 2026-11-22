@@ -1751,6 +1751,11 @@ suites: []
     });
 
     it('offers the to-top button even when the host hides the save bar', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      cardsSignal.set([PANEL_CARD]);
       fixture.componentRef.setInput('showSaveBar', false);
       fixture.componentInstance.showToTop.set(true);
       fixture.detectChanges();
