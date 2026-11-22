@@ -954,4 +954,88 @@ describe('EconomyInventoryComponent', () => {
 
     expect(text()).toContain('Tenés más ítems equipados de los que entran');
   });
+
+  describe('duplicate effects in row', () => {
+    const stashMove = (): unknown =>
+      (fixture.componentInstance as unknown as { stashMove: () => unknown }).stashMove();
+
+    it('does not equip an item into a row that already has its effect, sets the notice and does not animate', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'PRACTICAL_ONLY' }),
+        'PRACTICAL',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'PRACTICAL_ONLY',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      doubleClick(poolTile('Escudo 2'));
+
+      expect(host.querySelector('.target')?.textContent).toContain(
+        'Esa fila ya tiene un ítem de ese efecto. Usá otra fila.',
+      );
+      expect(stashMove()).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('rejects placing into a chosen slot that already has that effect without triggering animation', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'ALL' }),
+        'ALL_CHALLENGES',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      click(freeSlots(2)[0]);
+      expect(text()).toContain('Ranura de Todos los desafíos elegida');
+
+      click(poolTile('Escudo 2'));
+      expect(popupText()).toContain('Esa fila ya tiene un ítem de ese efecto. Usá otra fila.');
+      const equipBtn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'),
+      ).find(b => b.textContent?.includes('Equipar'));
+      expect(equipBtn?.disabled).toBe(true);
+      expect(stashMove()).toBeNull();
+    });
+
+    it('equips into another row that does not have that effect', () => {
+      const shieldEquipped = equippedIn(
+        item('shield-1', { name: 'Escudo 1', effect: 'ABSORB_FAILURE', scope: 'ALL' }),
+        'ALL_CHALLENGES',
+      );
+      const shield2 = item('shield-2', {
+        name: 'Escudo 2',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
+      });
+      show({
+        ...course,
+        equippedItems: [shieldEquipped],
+        unlockedItems: [shield2],
+      });
+
+      doubleClick(poolTile('Escudo 2'));
+
+      expect(titles('.compartment:nth-child(1)')).toEqual(['Escudo 2']);
+      expect(stashMove()).toEqual({
+        direction: 'in',
+        art: shield2.art,
+      });
+      expect(selection).toHaveBeenCalledTimes(1);
+    });
+  });
 });

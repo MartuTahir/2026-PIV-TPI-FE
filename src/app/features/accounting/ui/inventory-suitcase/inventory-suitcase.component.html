@@ -66,6 +66,7 @@
                       instanceId: cell.id,
                       scope: cell.item.scope,
                       usableInExams: cell.item.usableInExams,
+                      effect: cell.item.effect,
                     }"
                     [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
                     [cdkDragDisabled]="saving() || cell.locked"
