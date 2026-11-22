@@ -9,6 +9,7 @@
       [coins]="stats?.coins ?? null"
       [appCompactPillCoins]="stats?.coins ?? null"
       [locale]="lang()"
+      [labels]="labels()"
       [expanded]="menuOpen()"
       controls="student-course-pill-menu"
       (menuToggle)="toggleMenu()"
@@ -89,6 +90,20 @@
               </a>
             </li>
           }
+          @if (hasGitOrganization()) {
+            <li>
+              <button
+                type="button"
+                genericButton
+                variant="ghost"
+                class="course-menu-link course-menu-btn"
+                (click)="openEnvironment()"
+              >
+                <generic-icon name="folder" [size]="16" />
+                {{ 'navbar.coursePill.practicalEnvironment' | t }}
+              </button>
+            </li>
+          }
           @if (agentAvailable() && agentHidden()) {
             <li>
               <button
@@ -107,4 +122,8 @@
       </div>
     }
   </div>
+
+  @if (environmentOpen()) {
+    <app-practical-environment-modal [(open)]="environmentOpen" />
+  }
 }

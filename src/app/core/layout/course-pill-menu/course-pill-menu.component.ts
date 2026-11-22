@@ -3,13 +3,16 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import type { GenericCoursePillLabels } from '@2026-p4-fe/ui';
 import {
   GenericButtonStyle,
   GenericCoursePill,
@@ -30,12 +33,17 @@ import {
 import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
 import { CourseAccountingService } from '../../../features/accounting/data-access/course-accounting.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../../features/courses/data-access/cohort-settings.models';
+import {
+  cohortDisplayName,
+  readCohortSettings,
+} from '../../../features/courses/data-access/cohort-settings.models';
+import { PracticalEnvironmentModalComponent } from '../../../features/challenges/practical-challenges/ui/practical-environment-modal/practical-environment-modal.component';
 import { AgentChatBubbleService } from '../../../features/courses/ui/course-agent-chat/agent-chat-bubble.service';
 
 /**
  * Student course pill in the global topbar: shows level, course name, lives and coins, and opens
- * a dropdown with XP progress, stats, and quick course links (Adventure Mode, badges).
+ * a dropdown with XP progress, stats, and quick course links (Adventure Mode, badges) and, in a
+ * course with a Git organization, the download of the practical environment (the IDE).
  */
 @Component({
   selector: 'app-course-pill-menu',
@@ -48,6 +56,7 @@ import { AgentChatBubbleService } from '../../../features/courses/ui/course-agen
     GenericIcon,
     GenericItemIcon,
     GenericXpBar,
+    PracticalEnvironmentModalComponent,
     TPipe,
   ],
   templateUrl: './course-pill-menu.component.html',
@@ -137,7 +146,47 @@ export class CoursePillMenuComponent {
     return stats?.currentXp !== undefined && stats.levelXp !== undefined;
   });
 
+  /**
+   * The course runs its practical challenges in the desktop IDE. A student cannot read the course
+   * Git config (403), so this is the same signal the course layout uses for them.
+   */
+  protected readonly hasGitOrganization = computed(() => {
+    const cohort = this.activeCohort();
+    if (!cohort) return false;
+    return (
+      readCohortSettings(cohort.settings).gitOrganization !== '' || this.facade.authoringAvailable()
+    );
+  });
+
+  /** The IDE download dialog; it lives outside the dropdown so closing the menu keeps it open. */
+  protected readonly environmentOpen = signal(false);
+
   protected readonly lang = this.i18n.lang;
+
+  /** The pill opens this course's status, not a course switcher: its accessible name says so. */
+  protected readonly labels = computed((): Partial<GenericCoursePillLabels> => {
+    this.i18n.lang();
+    return {
+      level: this.i18n.t('courseSwitcher.pill.level'),
+      lives: count => this.i18n.t('courseSwitcher.pill.lives', { count }),
+      coins: count => this.i18n.t('courseSwitcher.pill.coins', { count }),
+      switchCourse: this.i18n.t('navbar.coursePill.openStatus'),
+    };
+  });
+
+  /** The request count at construction: older requests belong to a page that is already gone. */
+  private seenFocusRequests = this.agentBubble.restoreFocus();
+
+  constructor() {
+    // The student hid the agent bubble from inside the chat: the way back lives in this menu, so
+    // the focus comes to the pill instead of falling to <body>.
+    effect(() => {
+      const requests = this.agentBubble.restoreFocus();
+      if (requests === this.seenFocusRequests) return;
+      this.seenFocusRequests = requests;
+      untracked(() => this.pillHost()?.nativeElement.querySelector('button')?.focus());
+    });
+  }
   protected readonly agentAvailable = this.agentBubble.available;
   protected readonly agentHidden = this.agentBubble.hidden;
 
@@ -163,6 +212,12 @@ export class CoursePillMenuComponent {
 
   protected scopePath(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);
+  }
+
+  /** Focus goes back to the pill first, so the dialog returns it there when it closes. */
+  protected openEnvironment(): void {
+    this.closeMenu(true);
+    this.environmentOpen.set(true);
   }
 
   protected showAgent(): void {

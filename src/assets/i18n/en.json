@@ -5888,6 +5888,8 @@
       "adventureMode": "Adventure Mode",
       "myBadges": "My badges",
       "showAgent": "Show assistant",
+      "practicalEnvironment": "Install the IDE",
+      "openStatus": "See your status in the course",
       "menuAria": "Course status for {{ name }}"
     },
     "languages": {
