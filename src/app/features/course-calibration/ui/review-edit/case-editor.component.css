@@ -84,35 +84,6 @@
   font-weight: 600;
 }
 
-.roles {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.role {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  min-block-size: 44px;
-  padding-inline: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-md, 8px);
-  cursor: pointer;
-}
-
-.role.selected {
-  border-color: var(--tpi-primary);
-  font-weight: 600;
-}
-
-.role:focus-within {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
 .turn-actions,
 .add {
   display: flex;

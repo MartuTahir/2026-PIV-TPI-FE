@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -76,6 +78,7 @@ interface ScoreRow {
     GenericDrawer,
     OverlayFocusDirective,
     GenericInput,
+    GenericRadioGroup,
     GenericTextarea,
     ReviewSaveBarComponent,
     TPipe,
@@ -112,7 +115,13 @@ export class ReviewCaseEditorComponent {
   readonly conflict = output<'stale' | 'calibrated'>();
 
   protected readonly limits = REVIEW_LIMITS;
-  protected readonly roleOptions: readonly ('STUDENT' | 'TUTOR')[] = ['STUDENT', 'TUTOR'];
+  protected readonly roleChoices = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return (['STUDENT', 'TUTOR'] as const).map(role => ({
+      value: role,
+      label: this.i18n.t(`calibrationFlow.review.role.${role}`),
+    }));
+  });
   protected readonly session = new EditSession<CaseDraft>({ turns: [], scores: {}, reasons: {} });
   protected readonly problem = signal<SaveProblem | null>(null);
   protected readonly drawerOpen = signal(false);

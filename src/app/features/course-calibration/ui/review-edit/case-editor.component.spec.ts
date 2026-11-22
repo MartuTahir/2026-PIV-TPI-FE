@@ -198,9 +198,12 @@ describe('ReviewCaseEditorComponent', () => {
       'Pensemos juntos',
     ]);
 
+    expect(drawer().querySelectorAll('.turn generic-radio-group')).toHaveLength(3);
     const roles = drawer().querySelectorAll<HTMLInputElement>('.turn input[type="radio"]');
     roles[3].click();
     fixture.detectChanges();
+    expect(roles[3].checked).toBe(true);
+    expect(roles[2].checked).toBe(false);
 
     labelled('Quitar el turno 2')!.click();
     fixture.detectChanges();

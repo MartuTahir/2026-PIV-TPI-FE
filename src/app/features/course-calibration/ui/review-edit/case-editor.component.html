@@ -172,24 +172,15 @@
             <span class="turn-number">
               {{ 'calibrationFlow.edit.conversation.turn' | t: { n: index + 1 } }}
             </span>
-            <fieldset class="roles">
-              <legend class="tpi-sr-only">
-                {{ 'calibrationFlow.edit.conversation.role' | t: { n: index + 1 } }}
-              </legend>
-              @for (role of roleOptions; track role) {
-                <label class="role" [class.selected]="turn.role === role">
-                  <input
-                    type="radio"
-                    [name]="'role-' + number() + '-' + turn.id"
-                    [value]="role"
-                    [checked]="turn.role === role"
-                    [disabled]="!canWrite()"
-                    (change)="setTurnRole(turn.id, role)"
-                  />
-                  {{ 'calibrationFlow.review.role.' + role | t }}
-                </label>
-              }
-            </fieldset>
+            <generic-radio-group
+              [name]="'role-' + number() + '-' + turn.id"
+              [label]="'calibrationFlow.edit.conversation.role' | t: { n: index + 1 }"
+              [options]="roleChoices()"
+              [value]="turn.role"
+              [disabled]="!canWrite()"
+              orientation="horizontal"
+              (valueChange)="setTurnRole(turn.id, $event === 'TUTOR' ? 'TUTOR' : 'STUDENT')"
+            />
             @if (canWrite()) {
               <div class="turn-actions">
                 <generic-button
