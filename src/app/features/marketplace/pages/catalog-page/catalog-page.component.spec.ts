@@ -37,6 +37,7 @@ import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { RobotSkinOwnershipService } from '../../data-access/robot-skin-ownership.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
@@ -265,6 +266,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
             }),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })
@@ -1433,19 +1435,19 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       // One catalog page and one total per type filter (all, shield, XP, coins, life, AI credits).
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
       expect(reloadSpy).toHaveBeenCalledTimes(1);
-      expect(reloadTotalSpy).toHaveBeenCalledTimes(6);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(7);
 
       mockIsLoading.set(true);
       page.detectChanges();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
       expect(reloadSpy).toHaveBeenCalledTimes(1);
-      expect(reloadTotalSpy).toHaveBeenCalledTimes(6);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(7);
 
       mockIsLoading.set(false);
       page.detectChanges();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
       expect(reloadSpy).toHaveBeenCalledTimes(2);
-      expect(reloadTotalSpy).toHaveBeenCalledTimes(12);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(14);
     });
 
     it('keeps the offers on screen, without skeletons, while a background read runs', () => {
@@ -1512,6 +1514,7 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
             provideMarketHeaderTesting(),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })
@@ -1661,6 +1664,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
             provideMarketHeaderTesting(undefined, reloadAccount),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })

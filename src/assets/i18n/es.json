@@ -8766,7 +8766,8 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "priceOne": "{{ amount }} moneda",
       "priceMany": "{{ amount }} monedas",
@@ -8900,7 +8901,9 @@
       "minus": "menos",
       "youHaveLeft": "Te quedan",
       "showMore": "Mostrar más",
-      "showLess": "Mostrar menos"
+      "showLess": "Mostrar menos",
+      "alreadyOwned": "Ya la tenés",
+      "robotSkinEquipNote": "Se equipa desde el robot del IDE"
     },
     "offerForm": {
       "changeType": "Cambiar tipo",
@@ -9177,7 +9180,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
         "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
         "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
-        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
+        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada.",
+        "ALREADY_OWNED": "Ya tenés esta skin. Podés equiparla desde el robot del IDE."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
@@ -9210,7 +9214,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Monedas",
         "LIFE": "Vidas",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "error": {
         "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
@@ -9269,7 +9274,8 @@
         "BOOST_XP": "Potenciadores de XP",
         "BOOST_COINS": "Potenciadores de monedas",
         "LIFE": "Vidas extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "status": {
         "ALL": "Todas",
@@ -9366,7 +9372,8 @@
         "confirm": "Pausar oferta",
         "message": "La oferta se saca de la tienda para los alumnos; quienes ya la compraron la conservan. Podés activarla de nuevo cuando quieras.",
         "title": "¿Pausar \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Skin fija: precio y estado los define la plataforma"
     },
     "misc": {
       "list": {
@@ -10489,7 +10496,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Monedas",
           "LIFE": "Vidas",
-          "AI_CREDITS": "Créditos de IA"
+          "AI_CREDITS": "Créditos de IA",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Recientes",
@@ -10529,7 +10537,8 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "auctions": {
         "title": "Subastas",

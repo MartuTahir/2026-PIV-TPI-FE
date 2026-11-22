@@ -8766,7 +8766,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "priceOne": "{{ amount }} coin",
       "priceMany": "{{ amount }} coins",
@@ -8900,7 +8901,9 @@
       "minus": "minus",
       "youHaveLeft": "Remaining",
       "showMore": "Show more",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "alreadyOwned": "You already own it",
+      "robotSkinEquipNote": "Equip it from the IDE robot"
     },
     "offerForm": {
       "changeType": "Change type",
@@ -9177,7 +9180,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
         "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
         "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
-        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged.",
+        "ALREADY_OWNED": "You already own this skin. Equip it from the IDE robot."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -9210,7 +9214,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Coins",
         "LIFE": "Lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
@@ -9269,7 +9274,8 @@
         "BOOST_XP": "XP boosters",
         "BOOST_COINS": "Coin boosters",
         "LIFE": "Extra lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "status": {
         "ALL": "All",
@@ -9366,7 +9372,8 @@
         "confirm": "Pause offer",
         "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
         "title": "Pause \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Fixed skin: price and status are set by the platform"
     },
     "misc": {
       "list": {
@@ -10489,7 +10496,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Coins",
           "LIFE": "Lives",
-          "AI_CREDITS": "AI credits"
+          "AI_CREDITS": "AI credits",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Newest",
@@ -10529,7 +10537,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "auctions": {
         "title": "Auctions",

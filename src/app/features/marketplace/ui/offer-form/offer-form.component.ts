@@ -2587,6 +2587,9 @@ export class OfferFormComponent {
       this.livesGranted.set(String(config.livesGranted));
     } else if (config.itemType === 'AI_CREDITS') {
       this.creditsQuantity.set(String(config.creditsQuantity));
+    } else if (config.itemType === 'ROBOT_SKIN') {
+      // A skin has no parameters: the form does not edit it.
+      return;
     } else {
       this.multiplier.set(withOneDecimal(String(config.multiplier)));
       this.boostMode.set(config.boostMode);
@@ -2615,6 +2618,8 @@ export class OfferFormComponent {
         return { itemType, livesGranted: Number(this.livesGranted()) };
       case 'AI_CREDITS':
         return { itemType, creditsQuantity: Number(this.creditsQuantity()) };
+      case 'ROBOT_SKIN':
+        return { itemType };
       case 'BOOST_XP':
       case 'BOOST_COINS': {
         const mode = this.boostMode() as BoostConfiguration['boostMode'];
