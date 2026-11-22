@@ -380,7 +380,7 @@ export interface PendingReplace {
   readonly apply: () => void;
 }
 
-/** The signals a batch shares among its resources: the steps and the common settings. */
+/** The signals a resource of a batch is built with: the common steps and its own settings. */
 export interface SharedWizardSignals {
   readonly availability: WritableSignal<AvailabilityDraft>;
   readonly requirement: WritableSignal<RequirementDraft>;
@@ -423,7 +423,7 @@ export class ResourceWizardState {
   });
 
   /**
-   * A resource of a batch gets the steps and the common availability and requirement of the batch
+   * A resource of a batch gets the steps of the batch and its own availability and requirement
    * (`shared`), so moving between steps is the batch's. Alone, it keeps its own.
    */
   constructor(shared?: SharedWizardSignals) {

@@ -308,7 +308,7 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.state.reached()).toBe(2);
   });
 
-  it('gives every resource, in order, with the common settings once all are valid', () => {
+  it('gives every resource, in order, with its own settings once all are valid', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
     batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
