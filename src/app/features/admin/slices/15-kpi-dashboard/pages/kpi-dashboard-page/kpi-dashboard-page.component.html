@@ -23,6 +23,33 @@
     [id]="'kpi-dashboard-panel-' + activeTab()"
     [attr.aria-labelledby]="'kpi-dashboard-tab-' + activeTab()"
   >
+    <!-- The picker stays out of the loading and error states: a course that fails or is on its
+         way never hides the way back to the platform or to another course. -->
+    @if (activeTab() === 'general') {
+      <div class="course-actions">
+        <div class="course-filter">
+          <app-course-picker
+            [label]="'admin.kpiDashboard.courseFilter' | t"
+            [allowAll]="true"
+            [value]="course()"
+            (valueChange)="pickCourse($event)"
+          />
+        </div>
+        <!-- Nothing to download while the figures load, fail or have no answer yet. -->
+        @if (kpi() && !noData()) {
+          <div class="export-action">
+            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+            <app-kpi-export-menu
+              [courseId]="generalExportCourseId()"
+              [disabled]="isDownloading()"
+              [downloading]="generalDownloading()"
+              (exportRequested)="downloadExport($event)"
+            />
+          </div>
+        }
+      </div>
+    }
+
     @if (isLoading() && !kpi()) {
       <div role="status" aria-busy="true">
         <span class="tpi-sr-only">{{ 'admin.kpiDashboard.loading' | t }}</span>
@@ -201,29 +228,6 @@
         />
       }
     } @else {
-      <div class="course-actions">
-        <div class="course-filter">
-          <app-course-picker
-            [label]="'admin.kpiDashboard.courseFilter' | t"
-            [allowAll]="true"
-            [value]="course()"
-            (valueChange)="course.set($event)"
-          />
-        </div>
-        <!-- Nothing to download while no answer reached the Backoffice for what is on screen. -->
-        @if (!noData()) {
-          <div class="export-action">
-            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
-            <app-kpi-export-menu
-              [courseId]="generalExportCourseId()"
-              [disabled]="isDownloading()"
-              [downloading]="generalDownloading()"
-              (exportRequested)="downloadExport($event)"
-            />
-          </div>
-        }
-      </div>
-
       @if (insufficientSample()) {
         <generic-callout tone="danger" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
           <p>{{ 'admin.kpiDashboard.insufficientSample.body' | t }}</p>

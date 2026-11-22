@@ -870,6 +870,45 @@ describe('KpiDashboardPageComponent', () => {
       expect((picker.componentInstance as { restrictTo: () => unknown }).restrictTo()).toBeNull();
     });
 
+    it('keeps the picker on screen while the course picked loads, so the focus stays in it', () => {
+      const picker = host().querySelector('app-course-picker');
+
+      component.pickCourse('C-404');
+      isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('[role="status"] generic-skeleton')).not.toBeNull();
+      expect(host().querySelector('app-course-picker')).toBe(picker);
+      expect(host().querySelector('app-kpi-export-menu')).toBeNull();
+    });
+
+    it('keeps the picker when the course picked fails, so the person can go back to the platform', () => {
+      component.pickCourse('C-404');
+      loadError.set(new Error('not found'));
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Error al cargar KPIs');
+      expect(host().querySelector('app-course-picker')).not.toBeNull();
+
+      loadError.set(undefined);
+      component.pickCourse('');
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('76.7 %');
+    });
+
+    it('asks the consolidated again when the person comes back from a course', () => {
+      component.pickCourse('C-101');
+      fixture.detectChanges();
+      expect(reloadMock).not.toHaveBeenCalled();
+
+      component.pickCourse('');
+      fixture.detectChanges();
+
+      expect(reloadMock).toHaveBeenCalledOnce();
+      expect(component.course()).toBe('');
+    });
+
     it('reads only the course picked and retries that read after a failure', () => {
       component.course.set('C-101');
       fixture.detectChanges();
@@ -1054,6 +1093,22 @@ describe('KpiDashboardPageComponent', () => {
 
         expect(host().textContent).not.toContain('Error al cargar KPIs');
         expect(courseCards().length).toBe(2);
+      });
+
+      it('keeps the toolbar while the page after a search that found nothing loads', () => {
+        // C-101 is in the catalog but has no KPIs: searching it comes back with no course.
+        courseKpis.set([OTHER_COURSE_KPI]);
+        openTab('Cursos');
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+        expect(component.coursesTotal()).toBe(0);
+
+        courseBackend.loading.set(true);
+        component.courseSearch.set('');
+        fixture.detectChanges();
+
+        expect(host().querySelector('.courses-toolbar generic-search-field')).not.toBeNull();
+        expect(host().textContent).not.toContain('Sin cursos con KPIs');
       });
 
       it('keeps the insufficient-sample notice on the card of that course only', () => {

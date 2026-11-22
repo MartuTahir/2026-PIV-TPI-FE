@@ -271,8 +271,9 @@ export class KpiDashboardPageComponent {
   /**
    * Courses the Backoffice is asked for, in the order to show them; null asks for every course.
    * The names and the dates of the courses live in Courses, so the search, the dates and the order
-   * by name are resolved here over the courses of the catalog. When the date range is reversed (`coursePeriodError() !== null`), only the search
-   * applies, so the user sees the warning without losing the results.
+   * by name are resolved here over the courses of the catalog. When the date range is reversed
+   * (`coursePeriodError() !== null`), only the search applies, so the user sees the warning without
+   * losing the results.
    */
   readonly requestedCourseIds = computed<readonly string[] | null>(
     () => {
@@ -471,11 +472,15 @@ export class KpiDashboardPageComponent {
   );
 
   /**
-   * Whether the platform has no course with KPIs at all: the first page of the "Cursos" tab, asked
-   * with no search and no dates, came back empty.
+   * Whether the platform has no course with KPIs at all: the page asked now, with no search and no
+   * dates, came back empty. It reads the page of the current query, never the last one kept while the
+   * next loads, so clearing a search that found nothing does not hide the toolbar being typed in.
    */
   readonly noCourseKpis = computed(
-    () => this.requestedCourseIds() === null && this.lastCoursePage()?.total === 0,
+    () =>
+      this.requestedCourseIds() === null &&
+      this.coursePage.hasValue() &&
+      this.coursePage.value()?.total === 0,
   );
 
   /** Why the KPIs could not be read and what to do, in the user's language (never the server text). */
@@ -524,6 +529,20 @@ export class KpiDashboardPageComponent {
           .filter((id): id is string => id !== null),
       ),
     );
+  }
+
+  /**
+   * Shows the course picked in the "General" tab, or the whole platform.
+   *
+   * @param id the course picked; empty for the whole platform.
+   */
+  pickCourse(id: string): void {
+    // The consolidated is read once: coming back to it from a course asks it again, so the figures of
+    // the platform are never older than the visit to the course.
+    if (id === '' && this.course() !== '') {
+      this.consolidated.reload();
+    }
+    this.course.set(id);
   }
 
   /**
