@@ -29893,6 +29893,8 @@
       "title": "Danças",
       "open": "Abrir as danças",
       "help": "Segure B, escolha com o mouse e solte para dançar",
+      "helpClick": "Escolha uma dança e clique · Esc cancela",
+      "pick": "Escolha uma dança",
       "wheel": "Roda de danças",
       "none": "Solte para cancelar",
       "page": "{{ page }} / {{ pages }}",

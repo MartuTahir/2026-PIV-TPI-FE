@@ -29912,6 +29912,8 @@
       "title": "Dances",
       "open": "Open the dances",
       "help": "Hold B, pick with the mouse and release to dance",
+      "helpClick": "Pick a dance and click · Esc cancels",
+      "pick": "Pick a dance",
       "wheel": "Dance wheel",
       "none": "Release to cancel",
       "page": "{{ page }} / {{ pages }}",
