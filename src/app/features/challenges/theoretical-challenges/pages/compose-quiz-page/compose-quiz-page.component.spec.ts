@@ -4312,7 +4312,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
-    it('tells a weighting change in the side panel, also when the backend counts none but the quiz has deliveries', async () => {
+    it('saves a weighting change without asking when the backend counts no delivery it reaches (QA H-01)', async () => {
       loadForEdit.mockReturnValue(loaded(0, 2));
       await startEditing();
       const catalog = TestBed.inject(ContentCatalogService);
@@ -4328,11 +4328,8 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
       fixture.detectChanges();
 
-      expect(updatePoints).not.toHaveBeenCalled();
-      expect(page.pointsImpactCount()).toBe(2);
-      const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
-      expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
-      expect(panel?.querySelector('textarea')).toBeNull();
+      expect(page.pointsImpactCount()).toBeNull();
+      expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
     it('drops the confirmation of a weighting change when the page moves to another challenge', async () => {

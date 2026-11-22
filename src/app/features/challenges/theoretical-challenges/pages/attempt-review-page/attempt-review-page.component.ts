@@ -303,7 +303,9 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                     | t: { correct: current.correctCount, total: current.questions.length }
                 }}
               </p>
-              <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              @if (!current.answersRevealed) {
+                <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              }
             } @else if (current.submittedAnswersVisible) {
               <p class="muted">{{ withheldNoticeKey(current) | t }}</p>
             } @else {

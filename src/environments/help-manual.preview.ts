@@ -34,4 +34,6 @@ export const environment = {
   // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,
+  // Virtual peer code review (VPCR). On in previews, as in environment.ts.
+  vpcrEnabled: true,
 };

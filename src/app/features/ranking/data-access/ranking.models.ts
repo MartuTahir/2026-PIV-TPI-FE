@@ -72,6 +72,7 @@ export interface RankingRow {
    */
   xpReachedAt?: string | null;
   /** 0..100 — input for the promotion candidate (RF-RNK-05). */
+  rankingState?: 'candidate' | 'risk' | 'none';
   mandatoryPassedPct: number;
   /** Mandatory challenges passed and in the cohort; null when the source does not bring them. */
   mandatoryPassed?: number | null;
@@ -116,8 +117,16 @@ export interface RankingGroupMembers extends RankingGroup {
 }
 
 /** Freshness of a view. Optional: a backend older than T-45.7 does not send it. */
+export interface RankingRules {
+  maxLostLives: number;
+  promotionPct: number;
+  riskPct: number;
+}
+
 interface RankingDataState {
   dataStatus?: RankingDataStatus;
+  /** Thresholds used to compute this view, including a cached result. */
+  rules?: RankingRules | null;
   /** ISO instant the view was built; on `STALE`, the original one. */
   generatedAt?: string;
   availableGroups?: RankingGroup[];
@@ -137,10 +146,10 @@ export interface StudentRankingView extends RankingDataState {
   top3: RankingAnonRow[];
   bottom3: RankingAnonRow[];
   /** Zone thresholds, null if the cohort has < 10 enrolled (RF-RNK-09). */
-  cutoffs: { p90: RankingCutoff | null; p10: RankingCutoff } | null;
+  cutoffs: { p90: RankingCutoff | null; p10: RankingCutoff | null } | null;
   /**
-   * Full cohort, scrollable: each entry anonymized except the own row, which
-   * comes identified and is highlighted inside the same list (RF-RNK-03).
+   * Ranking rows visible to the student. Compact rows hide peer identity;
+   * the full view includes the names and avatars provided by Roadmap.
    */
   list: (RankingRow | RankingAnonRow)[];
   totalEnrolled: number;

@@ -64,6 +64,13 @@ describe('promotion candidate / regularity risk', () => {
     expect(inRiskRegularity(row({ zone: 'p10', mandatoryPassedPct: 100 }))).toBe(false);
     expect(inRiskRegularity(row({ zone: 'none', mandatoryPassedPct: 40 }))).toBe(false);
   });
+
+  it('keeps P10 by place without mandatory challenges while the risk threshold is positive', () => {
+    const last = row({ zone: 'p10', mandatoryPassedPct: 100, mandatoryTotal: 0 });
+    expect(inRiskRegularity(last)).toBe(true);
+    expect(inRiskRegularity(last, { maxLostLives: 0, promotionPct: 100, riskPct: 0 })).toBe(false);
+    expect(inRiskRegularity({ ...last, rankingState: 'none' })).toBe(false);
+  });
 });
 
 describe('positionGap (XP to the position above)', () => {

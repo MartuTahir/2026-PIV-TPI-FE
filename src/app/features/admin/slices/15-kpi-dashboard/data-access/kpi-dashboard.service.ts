@@ -16,6 +16,60 @@ export const KPI_ENDPOINT = '/backoffice/reports/platform';
 export const PLATFORM_KPIS_EXPORT_ENDPOINT = '/backoffice/reports/platform/kpis/export';
 
 /**
+ * One page of the KPIs by course (ADMIN). POST because the screen may send thousands of course
+ * ids; it only reads.
+ */
+export const COURSE_KPIS_PAGE_ENDPOINT = '/backoffice/reports/platform/courses/query';
+
+/** Columns the Backoffice sorts the KPIs by course by; the name is sorted by the screen. */
+export type CourseKpiSortColumn =
+  | 'course_id'
+  | 'satisfied_pct'
+  | 'detractor_pct'
+  | 'responses'
+  | 'abstentions'
+  | 'nps'
+  | 'participation'
+  | 'status';
+
+/** What a page of the KPIs by course asks for. */
+export interface CourseKpiPageQuery {
+  /**
+   * Courses to list, in the order to show them when no sort is given; null lists every course.
+   * The names and dates of the courses live in Courses, so the screen resolves its search here.
+   */
+  courseIds: readonly string[] | null;
+  sort: { column: CourseKpiSortColumn; direction: 'asc' | 'desc' } | null;
+  /** Zero-based page. */
+  page: number;
+  size: number;
+}
+
+/** One page of the KPIs by course and the total of the matching courses. */
+export interface CourseKpiPage {
+  items: CsatKpi[];
+  total: number;
+}
+
+/** Body of the page request; the interceptor turns its keys into snake_case. */
+export function courseKpiPageBody(query: CourseKpiPageQuery): Record<string, unknown> {
+  return {
+    ...(query.courseIds === null ? {} : { courseIds: [...query.courseIds] }),
+    ...(query.sort === null ? {} : { sort: `${query.sort.column},${query.sort.direction}` }),
+    page: query.page,
+    size: query.size,
+  };
+}
+
+/** Reads the page envelope of the Backoffice, already in camelCase. */
+export function toCourseKpiPage(raw: unknown): CourseKpiPage {
+  const envelope = (raw ?? {}) as { content?: unknown; totalElements?: unknown };
+  const items = Array.isArray(envelope.content) ? (envelope.content as CsatKpi[]) : [];
+  const total = typeof envelope.totalElements === 'number' ? envelope.totalElements : items.length;
+  return { items, total };
+}
+
+/**
  * Builds the endpoint to download a course's KPIs in any format (HU22).
  *
  * @param courseId course identifier
@@ -113,6 +167,34 @@ export class KpiDashboardService {
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;
     return consolidated ? { ...consolidated, courseId: null } : null;
   });
+
+  /**
+   * One page of the KPIs by course, filtered and sorted by the Backoffice, so the page and its total
+   * cover every course. The screen words a failure itself, so no global toast repeats it. Must be
+   * called in an injection context, like any resource.
+   *
+   * @param query the query on screen; undefined asks nothing
+   * @returns the resource of the page
+   */
+  coursePageResource(
+    query: () => CourseKpiPageQuery | undefined,
+  ): HttpResourceRef<CourseKpiPage | undefined> {
+    return this.httpService.resource<CourseKpiPage>(
+      () => {
+        const current = query();
+        if (!current || !this.session.isAuthenticated()) {
+          return undefined;
+        }
+        return {
+          url: COURSE_KPIS_PAGE_ENDPOINT,
+          method: 'POST',
+          body: courseKpiPageBody(current),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        };
+      },
+      { parse: toCourseKpiPage },
+    );
+  }
 
   /**
    * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no

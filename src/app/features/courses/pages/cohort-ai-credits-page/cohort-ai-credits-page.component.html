@@ -61,6 +61,7 @@
         [rosterComplete]="!roster.error() && roster.value()?.complete === true"
         [distributable]="distributable()"
         (saved)="refreshAfterWrite()"
+        (failed)="refreshPool()"
       />
     }
 

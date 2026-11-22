@@ -175,12 +175,6 @@
   margin-top: var(--space-4);
 }
 
-/* Same room as the pager, as in the shop, so one page of goals keeps the height of several. */
-.pager-slot {
-  height: 2.375rem;
-  margin-top: var(--space-4);
-}
-
 /* Desktop market viewport, as in the showcase, the shop and the orders: the shell stops scrolling
    and the page takes what its header leaves; the fit directive zooms it into that room. Past the
    smallest zoom it scrolls inside instead of cutting anything off. */
@@ -214,8 +208,7 @@
     min-height: 0;
   }
 
-  .pagination-wrapper,
-  .pager-slot {
+  .pagination-wrapper {
     margin-top: auto;
     padding-top: var(--space-2);
   }

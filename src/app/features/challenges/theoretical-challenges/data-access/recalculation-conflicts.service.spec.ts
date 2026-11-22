@@ -45,6 +45,10 @@ describe('RecalculationConflictsService (O-6, HU53)', () => {
 
   it('asks for the total-grade conflicts and the score conflicts, each on its own path', async () => {
     const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() => service.totalGradesFor(() => ''));
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => ''),
+    );
     TestBed.tick();
 
     controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([]);
@@ -53,8 +57,32 @@ describe('RecalculationConflictsService (O-6, HU53)', () => {
       .flush([]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(service.totalGrades.value()).toEqual([]);
-    expect(service.pointsConflicts.value()).toEqual([]);
+    expect(totalGrades.value()).toEqual([]);
+    expect(pointsConflicts.value()).toEqual([]);
+  });
+
+  it('asks for the conflicts of the course it is given (QA H-02)', async () => {
+    const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() =>
+      service.totalGradesFor(() => 'cohort 1'),
+    );
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => 'cohort 1'),
+    );
+    TestBed.tick();
+
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts?cohortId=cohort%201')
+      .flush([]);
+    controller
+      .expectOne(
+        '/api/theoretical-challenge/corrections/recalculation-conflicts?cohortId=cohort%201',
+      )
+      .flush([]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(totalGrades.value()).toEqual([]);
+    expect(pointsConflicts.value()).toEqual([]);
   });
 
   it('keeps the manual grade with the KEEP_MANUAL choice on the attempt endpoint', () => {

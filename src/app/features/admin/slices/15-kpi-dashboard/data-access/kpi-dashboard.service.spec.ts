@@ -19,8 +19,12 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 
 import { CsatKpi } from './csat-kpi.models';
 import {
+  COURSE_KPIS_PAGE_ENDPOINT,
+  CourseKpiPageQuery,
   KpiDashboardService,
   KPI_ENDPOINT,
+  courseKpiPageBody,
+  toCourseKpiPage,
   KPI_EXPORT_EXTENSIONS,
   PLATFORM_KPIS_EXPORT_ENDPOINT,
   courseKpisExportEndpoint,
@@ -179,6 +183,72 @@ describe('KpiDashboardService', () => {
     expect(service.kpi()).toBeNull();
     expect(() => service.courseKpis()).not.toThrow();
     expect(service.courseKpis()).toEqual([]);
+  });
+
+  describe('page of the KPIs by course', () => {
+    const query: CourseKpiPageQuery = {
+      courseIds: ['C-2', 'C-1'],
+      sort: { column: 'satisfied_pct', direction: 'desc' },
+      page: 2,
+      size: 10,
+    };
+
+    function pageRequest(asked: CourseKpiPageQuery | undefined): {
+      url: string;
+      method: string;
+      body: unknown;
+      context: HttpContext;
+    } {
+      TestBed.runInInjectionContext(() => service.coursePageResource(() => asked));
+      return httpService.capturedRequestFn?.() as unknown as {
+        url: string;
+        method: string;
+        body: unknown;
+        context: HttpContext;
+      };
+    }
+
+    it('posts the ids, the column and the page to the Backoffice, without the global toast', () => {
+      const request = pageRequest(query);
+
+      expect(request.url).toBe(COURSE_KPIS_PAGE_ENDPOINT);
+      expect(COURSE_KPIS_PAGE_ENDPOINT).toBe('/backoffice/reports/platform/courses/query');
+      expect(request.method).toBe('POST');
+      expect(request.body).toEqual({
+        courseIds: ['C-2', 'C-1'],
+        sort: 'satisfied_pct,desc',
+        page: 2,
+        size: 10,
+      });
+      expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('leaves out the ids and the sort when the screen asks for every course in its order', () => {
+      expect(courseKpiPageBody({ courseIds: null, sort: null, page: 0, size: 20 })).toEqual({
+        page: 0,
+        size: 20,
+      });
+    });
+
+    it('asks nothing without a query or while nobody is signed in', () => {
+      expect(pageRequest(undefined)).toBeUndefined();
+
+      authenticated.set(false);
+
+      expect(pageRequest(query)).toBeUndefined();
+    });
+
+    it('reads the items and the total of the page envelope', () => {
+      expect(toCourseKpiPage({ content: [COURSE_KPI], totalElements: 31 })).toEqual({
+        items: [COURSE_KPI],
+        total: 31,
+      });
+    });
+
+    it('reads a malformed envelope as an empty page, counting what it has', () => {
+      expect(toCourseKpiPage(null)).toEqual({ items: [], total: 0 });
+      expect(toCourseKpiPage({ content: [COURSE_KPI] })).toEqual({ items: [COURSE_KPI], total: 1 });
+    });
   });
 
   describe('KPI export (HU22)', () => {

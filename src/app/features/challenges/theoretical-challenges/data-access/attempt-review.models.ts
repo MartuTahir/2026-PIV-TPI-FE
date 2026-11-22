@@ -110,6 +110,8 @@ export interface AttemptReview {
   correctCount: number;
   /** The correction travels: outcomes, points and the key of each question can be shown. */
   correctionVisible: boolean;
+  /** The review shows the right answers: the note that it does not stays hidden. */
+  answersRevealed: boolean;
   /**
    * The questions with the submitted answers can be shown. With the correction withheld they show
    * neutral: what the student picked, never whether it was right. False shows only the summary.

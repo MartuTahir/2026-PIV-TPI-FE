@@ -363,7 +363,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -774,6 +774,12 @@ export class CatalogManagePageComponent {
     }
     if (offer.active) {
       this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
+      return;
+    }
+    // Only an offer with no linked quota needs the resume flow (pools lookup, maybe a new
+    // reserve); one that already has its pool is a plain toggle, as before.
+    if (offer.configuration.itemType === 'AI_CREDITS' && !offer.capacityPoolId) {
+      this.finishPublish(offerId);
       return;
     }
     this.applyToggle(offerId);

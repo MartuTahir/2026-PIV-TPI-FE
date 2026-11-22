@@ -140,7 +140,11 @@ export class PodiumStage {
           ? {
               position: data.position ?? null,
               label: data.label,
-              value: `${data.value ?? '—'} ${data.metric === 'score' ? this.texts.score : this.texts.xp}`,
+              labelBlurred: data.labelBlurred,
+              value:
+                data.value === null
+                  ? ''
+                  : `${data.value} ${data.metric === 'score' ? this.texts.score : this.texts.xp}`,
               isMe: data.isMe,
             }
           : null,

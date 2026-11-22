@@ -8986,6 +8986,7 @@
       "nameLimitReached": "Llegaste al máximo de {{ max }} caracteres. No podés escribir más.",
       "descriptionLabel": "Descripción",
       "descriptionPlaceholder": "Contá qué hace este ítem cuando un alumno lo compra",
+      "descriptionCount": " ({used} de {max} caracteres)",
       "pricingTitle": "Precio y disponibilidad",
       "pricingSub": "Dejá vacío lo que no quieras limitar.",
       "priceLabel": "Precio en monedas",
@@ -9074,6 +9075,7 @@
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
         "priceSpecialCharacters": "No están permitidos caracteres especiales",
         "priceOverLimit": "999.999 Max",
+        "valueOverLimit": "{{ max }} Max",
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",
@@ -11668,7 +11670,8 @@
       "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
       "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
       "openSupport": "Abrir soporte",
-      "openError": "No se pudo abrir la conversación de soporte."
+      "openError": "No se pudo abrir la conversación de soporte.",
+      "searchHint": "Escribí al menos 2 caracteres para buscar."
     },
     "panel": {
       "partial": {
@@ -20170,7 +20173,16 @@
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
       "fieldsTitle": "Datos de los compañeros",
-      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. El nombre y el avatar de los compañeros no se muestran nunca: cada alumno solo se identifica a sí mismo. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "conditions": "Condiciones de promoción y riesgo",
+      "recalculate": "Al guardar, se recalculan los puestos y estados de este curso.",
+      "promotionGroup": "Promoción (P90)",
+      "riskGroup": "Riesgo de regularidad (P10)",
+      "maxLostLives": "Máximo de vidas perdidas",
+      "promotionPct": "Porcentaje mínimo de desafíos obligatorios aprobados",
+      "riskPct": "En riesgo si el porcentaje de obligatorios aprobados es menor que",
+      "unconfirmed": "Roadmap devolvió una configuración distinta. Volvé a cargar la página para ver qué valores quedaron guardados.",
+      "invalidThreshold": "Ingresá un número entero dentro del rango permitido.",
+      "fieldsDescription": "En la vista compacta, el nombre y el avatar de los compañeros quedan difuminados. En la vista completa, se muestran. Elegí qué otros datos se ven en cada vista.",
       "fieldVisible": "Visible",
       "fieldHidden": "Difuminado",
       "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
@@ -20191,7 +20203,7 @@
       "scenePreview": "Participantes en el 3D",
       "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos. Los datos se muestran según esta configuración.",
       "podiumHidden": "Podio 3D oculto.",
-      "publishedPreview": "Se muestra la clasificación completa con los datos visibles que elijas abajo.",
+      "publishedPreview": "Se muestra la clasificación completa con los nombres, los avatares y los datos que habilites.",
       "podiumVisible": "Podio 3D disponible.",
       "order": "Criterio de orden"
     },
@@ -20261,7 +20273,7 @@
       "nextEmotes": "Más emotes",
       "useDance": "Usar este baile",
       "useDanceHint": "Lo verán todos en el podio",
-      "needsCharacter": "Armá tu personaje en el puerto para equipar un baile.",
+      "needsCharacter": "Primero guardá tu personaje en el Puerto. Después volvé al podio para equipar este baile.",
       "sceneView": "Ver en 3D",
       "back": "Volver"
     },
@@ -20306,7 +20318,7 @@
         "data": "Datos de este puesto ocultos"
       },
       "subtitle": {
-        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "student": "Tu posición en el curso y los puestos cercanos, con la identidad de tus compañeros difuminada.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
       },
       "export": {
@@ -20391,7 +20403,7 @@
         "p90Score": "P90 · corte por nota",
         "p10": "Corte P10 · zona de riesgo",
         "p90Position": "P90 · candidatos a promoción hasta el puesto {{ position }} de {{ total }}",
-        "p10Position": "P10 · inicio del 10 % inferior · puesto {{ position }} de {{ total }}"
+        "p10Position": "P10 · primer alumno en riesgo · puesto {{ position }} de {{ total }}"
       },
       "requirements": {
         "open": "Ver detalle y condiciones de promoción"
@@ -20538,9 +20550,9 @@
       },
       "checklist": {
         "title": "Condiciones para habilitar P90",
-        "lostLives": "No perder vidas",
+        "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafíos obligatorios superados",
+        "mandatory": "Desafíos obligatorios superados (mínimo {{ min }} %)",
         "mandatoryEmpty": "Todavía no hay desafíos obligatorios en el curso.",
         "mandatoryEmptyBadge": "Sin desafíos",
         "mandatoryValue": "{{ pct }} % de desafíos obligatorios superados",
@@ -20560,9 +20572,9 @@
       "promo": {
         "title": "Requisitos de promoción",
         "step1": "El ranking ubica primero a quienes cumplen los requisitos de promoción; dentro de cada grupo aplica el criterio configurado y sus desempates. Solo los primeros puestos habilitados entran en P90.",
-        "step2": "Haber completado y aprobado todos los desafíos obligatorios del curso.",
-        "step3": "No haber perdido ninguna vida durante el curso.",
-        "staff": "El ranking ubica primero a quienes aprobaron todos los desafíos obligatorios y nunca perdieron una vida. Dentro de cada grupo aplica el criterio configurado y sus desempates; solo los primeros alumnos habilitados entran en P90."
+        "step2": "Alcanzar el porcentaje mínimo de desafíos obligatorios aprobados que configuró el equipo docente.",
+        "step3": "Mantener las vidas perdidas dentro del máximo configurado para el curso.",
+        "staff": "El ranking ubica primero a quienes cumplen los límites de vidas perdidas y desafíos obligatorios configurados para el curso. Dentro de cada grupo aplica el criterio de orden y sus desempates. Solo los primeros alumnos habilitados entran en P90."
       }
     },
     "cinematic": {
@@ -21150,7 +21162,10 @@
       },
       "balanceAfter": "Saldo total {{ balance }}",
       "unchanged": "Sin cambios",
-      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes, así que la lista puede estar incompleta. Elegí un período más corto para ver el resto.",
+      "xpTruncated": "Roadmap nos da solo tus {{ count }} movimientos de XP más recientes, así que el XP del período puede estar incompleto. Elegí un período más corto.",
+      "xpPlacementFailed": "Puede faltar XP en esta página: no pudimos ubicarlo",
+      "totalsFailed": "No pudimos cargar los totales del período",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
       "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
@@ -21173,6 +21188,8 @@
         "coinOther": "monedas",
         "lifeOne": "vida",
         "lifeOther": "vidas",
+        "lifeLostOne": "vida perdida",
+        "lifeLostOther": "vidas perdidas",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21224,9 +21241,7 @@
         "otherXp": "Otro movimiento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
-      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21341,7 +21356,6 @@
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
         "count": "Movimientos: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
@@ -28647,11 +28661,13 @@
       "title": "¿Salir sin guardar los cambios?",
       "message": {
         "statement": "La consigna tiene cambios sin guardar.",
-        "saving": "Hay un guardado en curso que todavía no terminó."
+        "saving": "Hay un guardado en curso que todavía no terminó.",
+        "review": "El contenido de la revisión VPCR tiene cambios sin guardar."
       },
       "warning": {
         "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
-        "saving": "Si salís ahora, puede que el guardado no se complete."
+        "saving": "Si salís ahora, puede que el guardado no se complete.",
+        "review": "El contenido de la revisión no se guarda solo: si salís ahora, se pierden sus cambios. Se conserva un borrador local en este navegador."
       },
       "stay": "Seguir editando",
       "confirm": "Salir sin guardar"
@@ -31245,7 +31261,8 @@
       "locked": "🔒 BLOQUEADA",
       "completed": "★ ★ ★ SUPERADA",
       "inProgress": "⚔️ EN TRAVESÍA"
-    }
+    },
+    "zonesAria": "Zonas"
   },
   "unlockCelebration": {
     "nodeTitle": "Nodo desbloqueado",
@@ -34875,6 +34892,7 @@
       "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
       "outOfRange": "Elegí una fecha dentro del rango permitido."
     },
+    "close": "Cerrar",
     "unknownValue": "Sin especificar"
   },
   "groupProgress": {
@@ -36543,7 +36561,8 @@
         "byClass": "Una por cada {{ what }} del repo…",
         "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
         "import": "Importar desde archivo…",
-        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)",
+        "importNoTree": "Importar desde archivo… (el repo no tiene tests para leer)"
       },
       "emptySearch": {
         "title": "Ninguna prueba coincide.",
@@ -36584,7 +36603,7 @@
         "okButtonEmpty": "Crear",
         "cancel": "Cancelar"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Importar pruebas desde un archivo",
         "help": "Cargá varias pruebas de una vez desde un archivo.",
         "downloadJson": "Descargar plantilla JSON",
@@ -36594,7 +36613,7 @@
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, peso, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
-        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryReady": "{{ count }} {{ testLabel }} (nuevas: {{ added }}, actualizaciones: {{ updated }})",
         "summaryOmitted": " · {{ count }} con errores, se omiten",
         "badgeNew": "Nueva",
         "badgeUpdate": "Actualiza",
@@ -36609,12 +36628,15 @@
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar",
         "chooseFile": "Elegir archivo",
-        "canUndo": "Podés deshacerlo después."
+        "noFreeMethods": "Todos los métodos del repo ya están en alguna prueba. La plantilla solo muestra el formato: no se puede importar tal cual."
       },
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
         "notText": "El archivo no es de texto. Usá un .json o un .csv.",
-        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "jsonInvalid": "El JSON no es válido en la línea {{ line }}, columna {{ column }}.",
+        "jsonInvalidNoPosition": "El JSON no es válido.",
+        "badExtension": "Solo se aceptan archivos .json o .csv.",
+        "multipleFiles": "Soltaste varios archivos: soltá uno solo.",
         "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
         "noTests": "El archivo no tiene pruebas.",
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
@@ -36637,7 +36659,7 @@
         "deletedMultiple": "{{ count }} pruebas eliminadas.",
         "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
         "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
-        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
         "adjust": "Pesos ajustados a 100.",
@@ -47564,5 +47586,233 @@
       "foot": "Lo que no cambies sigue los valores de la institución.",
       "links": "Links y notas"
     }
+  },
+  "vpcr": {
+    "files": "Archivos",
+    "submittedAt": "Enviado",
+    "autoGrade": {
+      "title": "Calificación automática",
+      "quality": "Puntaje",
+      "sourceAutomatic": "Calculada automáticamente",
+      "gradedAt": "Calificada"
+    },
+    "submittedReview": "Revisión enviada",
+    "loadingContent": "Cargando contenido de revisión...",
+    "loadingReview": "Cargando la revisión...",
+    "errorLoadingTitle": "Error al cargar el contenido",
+    "errorLoadingMessage": "No se pudo cargar el contenido de revisión de código entre pares.",
+    "untitled": "Sin título",
+    "pullRequest": "Solicitud de cambios",
+    "prTitle": "Título",
+    "prDescription": "Descripción",
+    "prAuthor": "Autor",
+    "prNumber": "Número del PR",
+    "prStateLabel": "Estado del PR",
+    "headBranch": "Branch de origen",
+    "baseBranch": "Branch destino",
+    "conventions": "Convenciones",
+    "codeChanges": "Cambios en el código",
+    "submitReview": "Enviar revisión",
+    "yourComments": "Tus comentarios",
+    "noCommentsYet": "Aún no hay comentarios",
+    "addComment": "Agregar comentario",
+    "file": "Archivo",
+    "side": "Lado",
+    "targetType": "Tipo de objetivo",
+    "targetTypeFile": "Archivo",
+    "targetTypePrMessage": "Mensaje del PR",
+    "sideOld": "Original",
+    "sideNew": "Modificado",
+    "branchRole": "Rol del branch",
+    "branchRoleSource": "Origen",
+    "branchRoleTarget": "Destino",
+    "prPart": "Parte del PR",
+    "prPartTitle": "Título",
+    "prPartDescription": "Descripción",
+    "prPartBranch": "Branch",
+    "prPartGeneral": "General",
+    "commentBody": "Cuerpo del comentario",
+    "commentPlaceholder": "Escribe tu comentario aquí...",
+    "suggestedFix": "Solución sugerida",
+    "suggestedFixPlaceholder": "Escribe la solución sugerida aquí...",
+    "decision": "Decisión",
+    "decisionApprove": "Aprobar",
+    "decisionRequestChanges": "Solicitar cambios",
+    "decisionCommentOnly": "Solo comentar",
+    "submissionSummary": "Resumen de la revisión",
+    "summarizeYourReview": "Resumí tu revisión de código...",
+    "submissionSuccess": "Revisión enviada correctamente",
+    "submissionError": "No pudimos enviar la revisión",
+    "submissionAlreadySubmitted": "La revisión ya fue enviada",
+    "severity": "Gravedad",
+    "severityBlocker": "Bloqueante",
+    "severityMajor": "Mayor",
+    "severityMinor": "Menor",
+    "severitySuggestion": "Sugerencia",
+    "fileStatusAdded": "Agregado",
+    "fileStatusRemoved": "Eliminado",
+    "fileStatusModified": "Modificado",
+    "fileStatusUnchanged": "Sin cambios",
+    "fileStatusUnknown": "Desconocido",
+    "noFilesToDisplay": "No hay archivos para mostrar",
+    "noNewlineAtEnd": "Sin salto de línea final",
+    "previewRequired": "Generá una vista previa antes de continuar.",
+    "statusReady": "Publicado",
+    "statusDraft": "Borrador",
+    "statusEmpty": "Sin contenido",
+    "version": "Versión",
+    "markReady": "Marcar como listo",
+    "expectedFindings": "Hallazgos esperados",
+    "unavailableTitle": "Contenido de revisión no disponible",
+    "unavailableBody": "No hay una versión publicada de esta revisión para tu intento.",
+    "backToCourse": "Volver al curso",
+    "startLine": "Línea inicial",
+    "endLine": "Línea final",
+    "selectedRange": "Rango seleccionado",
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
+    "prState": {
+      "OPEN": "Abierto",
+      "DRAFT": "Borrador",
+      "MERGED": "Fusionado",
+      "CLOSED": "Cerrado"
+    },
+    "errors": {
+      "load": "No pudimos cargar el contenido de la revisión. Probá de nuevo.",
+      "preview": "No pudimos generar la vista previa. Revisá los archivos e intentá de nuevo.",
+      "anchor": "No pudimos validar el ancla. Elegí un rango del diff actual.",
+      "save": "No pudimos guardar el borrador. Probá de nuevo.",
+      "ready": "No pudimos publicar el contenido. Revisá los problemas e intentá de nuevo.",
+      "forbidden": "No tenés permisos para realizar esta acción.",
+      "notFound": "No encontramos la revisión solicitada.",
+      "conflict": "Otra persona guardó cambios mientras editabas. Revisá la versión vigente.",
+      "validation": "Revisá los campos marcados y volvé a intentar.",
+      "submit": "No pudimos enviar la revisión. Probá de nuevo en unos segundos.",
+      "invalidComment": "Revisá el comentario antes de agregarlo.",
+      "submissionReadTitle": "No pudimos leer tu entrega",
+      "submissionUnavailable": "No pudimos verificar si ya enviaste esta revisión. Tu borrador local se sigue guardando y podés reintentar.",
+      "conflictIncoming": "La versión {{ version }} llegó mientras editabas. Tus cambios quedan en el borrador local hasta que la tomes.",
+      "conflictIncomingUnknown": "Llegó una versión más nueva mientras editabas. Tus cambios quedan en el borrador local hasta que la tomes.",
+      "conflictTakeIncoming": "Tomar la versión entrante",
+      "conflictResolved": "La versión entrante ya está en pantalla.",
+      "submissionConflict": "Existe una versión más reciente de tu envío. Por favor, revisa los cambios."
+    },
+    "teacher": {
+      "noSubmissionTitle": "Todavía no hay una revisión",
+      "noSubmissionBody": "El alumno no envió una revisión para este intento."
+    },
+    "localDraft": {
+      "restoreTitle": "Hay un borrador local",
+      "restoreMessage": "Encontramos un borrador guardado en este navegador para esta versión. ¿Querés restaurarlo o descartarlo?",
+      "authoringRestoreMessage": "Encontramos cambios de autoría guardados en este navegador. No reemplazan el borrador guardado en el servidor.",
+      "restore": "Restaurar borrador",
+      "discard": "Descartar borrador",
+      "unavailableTitle": "No se pudo acceder al borrador local",
+      "storageError": "No pudimos leer o guardar el borrador en este navegador. Podés continuar y guardar o enviar los cambios manualmente.",
+      "invalid": "El borrador local no es válido y se descartó. Podés continuar con el contenido del servidor.",
+      "incompatible": "El borrador no es compatible con los límites de esta revisión. Descartalo o revisá su contenido.",
+      "versionUnavailable": "No pudimos identificar la versión del contenido; este borrador no se puede guardar en el navegador.",
+      "saving": "Guardando el borrador en este navegador...",
+      "saved": "Borrador guardado en este navegador."
+    },
+    "validation": {
+      "filesRequired": "Agregá al menos un archivo.",
+      "filesLimit": "Podés agregar hasta 10 archivos.",
+      "invalidFileExtension": "Sin soporte para el formato indicado en el archivo.",
+      "duplicatePath": "No puede haber dos archivos con la misma ruta.",
+      "fileContentRequired": "El archivo necesita contenido original o modificado.",
+      "fileBytes": "Un archivo supera el tamaño máximo de 128 KiB.",
+      "fileLines": "Un archivo supera el máximo de 1.000 líneas.",
+      "fileChangeRequired": "Al menos un archivo tiene que tener cambios.",
+      "fileNoChange": "Este archivo no tiene cambios.",
+      "previewRequired": "Generá una vista previa actual antes de publicar.",
+      "findingRequired": "Agregá al menos un hallazgo con un ancla válida.",
+      "commentBodyRequired": "Escribí el cuerpo del comentario.",
+      "commentBodyLimit": "El comentario supera el máximo de caracteres.",
+      "suggestedFixLimit": "La solución sugerida supera el máximo de caracteres.",
+      "fileRequired": "Elegí un archivo.",
+      "startLineRequired": "Indicá una línea inicial válida.",
+      "endLineRequired": "La línea final tiene que ser mayor o igual que la inicial.",
+      "sideRequired": "Elegí el lado del diff.",
+      "prPartRequired": "Elegí la parte del PR.",
+      "branchRoleRequired": "Elegí el rol del branch.",
+      "commentsLimit": "Llegaste al máximo de comentarios.",
+      "commentsRequired": "Agregá al menos un comentario antes de enviar.",
+      "summaryLimit": "El resumen supera el máximo de caracteres.",
+      "anchorRequired": "Elegí un rango y un hallazgo para el ancla.",
+      "anchorFileRequired": "El ancla y el hallazgo tienen que pertenecer al mismo archivo.",
+      "prNumberInvalid": "El número de pull request tiene que ser un número entero positivo.",
+      "titleRequired": "Poné un título para el desafío.",
+      "statementRequired": "Escribí la consigna del desafío.",
+      "findingIncomplete": "Cada hallazgo necesita título, archivo y al menos un ancla.",
+      "submission": "La revisión todavía no se puede enviar"
+    },
+    "authoring": {
+      "title": "Crear Revisión de Código entre Pares",
+      "basicInfo": "Información básica",
+      "titleLabel": "Título",
+      "statementLabel": "Enunciado",
+      "languageLabel": "Lenguaje de programación",
+      "unsupportedLanguageTitle": "Lenguaje de programación no compatible",
+      "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Elegí uno disponible para poder editarla.",
+      "draftSaved": "Borrador guardado correctamente",
+      "published": "Contenido publicado correctamente",
+      "noFiles": "No hay archivos",
+      "addFile": "Agregar archivo",
+      "preview": "Vista previa del diff",
+      "filePath": "Ruta del archivo",
+      "originalContent": "Contenido original",
+      "modifiedContent": "Contenido modificado",
+      "noPreview": "No hay vista previa disponible",
+      "loadExample": "Cargar ejemplo inicial",
+      "noContentTitle": "Todavía no hay contenido",
+      "noContentBody": "Guardá un borrador o cargá el ejemplo inicial para empezar.",
+      "messageTitle": "Estado de la autoría",
+      "problemsTitle": "Revisá estos puntos",
+      "conventionsLabel": "Convenciones de revisión",
+      "conventionsHint": "Una convención por línea.",
+      "filesHint": "Cada archivo usa una ruta relativa con una extensión compatible con el lenguaje seleccionado. Podés usar null para indicar alta o baja.",
+      "noFilesHint": "Agregá al menos un archivo para poder previsualizar.",
+      "addFinding": "Agregar hallazgo",
+      "findingsHint": "Los hallazgos son privados: el alumno no los ve. Para publicar, al menos uno necesita un ancla vigente.",
+      "findingTitle": "Título del hallazgo",
+      "findingExplanation": "Explicación",
+      "noAnchors": "Todavía no tiene anclas.",
+      "noFindings": "No hay hallazgos esperados",
+      "noFindingsHint": "Agregá al menos uno para poder publicar la revisión.",
+      "previewStale": "La vista previa quedó desactualizada",
+      "previewStaleHint": "Volvé a generar la vista previa después de editar el contenido.",
+      "warnings": "Advertencias",
+      "anchorTitle": "Anclar un hallazgo en el diff",
+      "anchorHint": "Elegí un hallazgo y un rango del diff.",
+      "attachAnchor": "Agregar ancla",
+      "previewHint": "Generá la vista previa para revisar el diff y anclar hallazgos.",
+      "anchorAdded": "Ancla agregada al hallazgo.",
+      "fixProblems": "Corregí los puntos indicados y volvé a intentar.",
+      "exampleTitle": "Revisión de código: descuentos",
+      "exampleStatement": "Revisá el cambio del servicio de descuentos. Identificá los problemas de negocio, dejá comentarios anclados en el diff y elegí una decisión.",
+      "exampleConventions": "Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.",
+      "examplePrTitle": "Aplicar descuentos a los totales",
+      "examplePrDescription": "Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.",
+      "exampleFinding1Title": "Se excluye incorrectamente el subtotal mínimo exacto",
+      "exampleFinding1Explanation": "El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.",
+      "exampleFinding2Title": "Las pruebas no cubren el límite inclusivo del mínimo",
+      "exampleFinding2Explanation": "Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto.",
+      "readyAfterSave": "Se guardó el borrador, pero hay cambios nuevos sin guardar. Revisalos y volvé a marcarlo listo.",
+      "warningNoFinalNewlineOriginal": "El archivo original no tiene salto de línea final: el diff muestra la última línea como modificada.",
+      "warningNoFinalNewlineModified": "El archivo modificado no tiene salto de línea final: el diff muestra la última línea como modificada.",
+      "warningNoChanges": "Este archivo no tiene cambios: el diff no muestra nada para revisar.",
+      "warningUnknown": "La vista previa informó una condición que esta pantalla todavía no puede explicar.",
+      "removeFile": "Quitar el archivo {{ path }}",
+      "removeFinding": "Quitar el hallazgo {{ title }}",
+      "pullRequest": "Solicitud de extracción"
+    },
+    "diffLineAdded": "Agregada",
+    "diffLineRemoved": "Eliminada",
+    "submissionStatusSubmitted": "Enviada"
   }
 }

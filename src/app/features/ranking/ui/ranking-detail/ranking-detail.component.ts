@@ -31,7 +31,13 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
+import {
+  RankingOrder,
+  RankingRow,
+  RankingAnonRow,
+  RankingRules,
+} from '../../data-access/ranking.models';
+import { defaultRules } from '../../data-access/ranking-settings.transport';
 import {
   activeCutoffs,
   type CheckState,
@@ -68,8 +74,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
 /**
  * Detail of a ranking row (RF-RNK-07), built with the UI kit (stats, badges and the badge
  * showcase). Visibility is already resolved in the data:
- *  - identified row (`name` present) → the adapter sent it because it is the student's own
- *    row or because the role is PROFESOR → identity and course closing are shown.
+ *  - identified row (`name` present) → identity can be drawn. Course closing is shown to
+ *    the student concerned and to staff.
  *  - anonymous row → only stats (level, XP, badges, next position); lives only come for
  *    identified rows, read by the page from the student's progress.
  * This component does not decide anything about privacy again: it renders what it received.
@@ -97,6 +103,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
 })
 export class RankingDetailComponent {
   readonly row = input.required<DetailRow>();
+  readonly rules = input<RankingRules | null>();
+  protected readonly effectiveRules = computed(() => this.rules() ?? defaultRules);
   readonly hiddenFields = input<
     readonly ('NAME' | 'LEVEL' | 'XP' | 'BADGES' | 'PERCENTILE' | 'STATE')[]
   >([]);
@@ -165,6 +173,7 @@ export class RankingDetailComponent {
 
   /** Name the avatar falls back to (its initials): the student's, or the pseudonym. */
   protected readonly displayName = computed(() => {
+    if (this.hidden('NAME')) return this.i18n.t('ranking.page.hidden.student');
     const f = this.identified();
     return f ? `${f.name} ${f.lastName}` : this.anon().pseudonym;
   });
@@ -202,7 +211,7 @@ export class RankingDetailComponent {
   });
 
   /** Staff session: the backend lets the course professor read the badges of every student. */
-  private readonly isStaff = computed(() => {
+  protected readonly isStaff = computed(() => {
     const role = this.auth.currentUser()?.role;
     return !!role && role.toLowerCase() !== 'student';
   });
@@ -374,7 +383,7 @@ export class RankingDetailComponent {
   /** Promotion conditions of an identified row (own or staff), one by one. */
   protected readonly checklist = computed(() => {
     const f = this.identified();
-    return f ? promotionChecklist(f, this.total()) : null;
+    return f ? promotionChecklist(f, this.total(), this.effectiveRules()) : null;
   });
 
   /** Explain why the general position does or does not grant a P90 place. */
@@ -382,7 +391,9 @@ export class RankingDetailComponent {
     const f = this.identified();
     if (!f || !this.zonesActive()) return 'ranking.detail.promotionReason.inactive';
     if (f.lostLives === null) return 'ranking.detail.promotionReason.unknown';
-    if (!meetsPromotionRequirements(f)) return 'ranking.detail.promotionReason.requirements';
+    if (!meetsPromotionRequirements(f, this.effectiveRules())) {
+      return 'ranking.detail.promotionReason.requirements';
+    }
     return f.zone === 'p90'
       ? 'ranking.detail.promotionReason.inside'
       : 'ranking.detail.promotionReason.outside';
@@ -404,11 +415,11 @@ export class RankingDetailComponent {
 
   protected readonly candidate = computed(() => {
     const f = this.identified();
-    return f ? isCandidatePromotion(f) : false;
+    return f ? isCandidatePromotion(f, this.effectiveRules()) : false;
   });
   protected readonly isAtRisk = computed(() => {
     const f = this.identified();
-    return f ? inRiskRegularity(f) : false;
+    return f ? inRiskRegularity(f, this.effectiveRules()) : false;
   });
 
   /** Level of the row, or a dash when the source did not bring it. */
