@@ -1484,4 +1484,28 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
     expect(host().querySelectorAll('.tpi-choice.correct, .tpi-choice.incorrect').length).toBe(0);
     expect(host().querySelector('.status')).toBeNull();
   });
+
+  it('does not duplicate calculated variables when drawn, and keeps them when unanswered', () => {
+    const withUnansweredCalc: StudentContent = {
+      ...view,
+      questions: [
+        ...view.questions,
+        {
+          itemVersionId: 11,
+          statement: 'Calculada sin responder',
+          type: 'CALCULATED',
+          points: 10,
+          payload: { values: { k: 3 } },
+        },
+      ],
+    };
+    render(unrevealed, withUnansweredCalc);
+
+    // Drawn CALCULATED_MULTIPLE_CHOICE shows variables only inside app-theory-question-answer.
+    expect(questionAt(8).querySelector('ul.variables')).toBeNull();
+    expect(questionAt(8).querySelector('.calculated-values')?.textContent).toContain('b = 7');
+    // Unanswered CALCULATED is not drawn, so the card still renders its variables.
+    expect(questionAt(10).querySelector('app-theory-question-answer')).toBeNull();
+    expect(questionAt(10).querySelector('ul.variables')?.textContent).toContain('k = 3');
+  });
 });

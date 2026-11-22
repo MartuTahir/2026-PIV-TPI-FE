@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericRadioGroup, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
@@ -355,6 +355,45 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
       const number = render('NUMERIC', {}, { value: 0 }, true);
       change('generic-input', '5');
       expect(number.response()).toEqual({ value: 0 });
+      change('generic-input', 'abc');
+      expect(number.response()).toEqual({ value: 0 });
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Escribí solo un número',
+      );
+
+      const short = render('SHORT_ANSWER', {}, { answer: 'JVM' }, true);
+      change('generic-input', 'CLR');
+      expect(short.response()).toEqual({ answer: 'JVM' });
+    });
+
+    it('lets a student read a long CLOZE choice in read-only mode without allowing edits', () => {
+      const longOption = 'long option '.repeat(10);
+      const saved = { blanks: [{ index: 0, response: { selectedIndex: 0 } }] };
+      const component = render(
+        'CLOZE',
+        {
+          text: 'Java ___ works',
+          blanks: [{ type: 'MULTIPLE_CHOICE', payload: { options: [longOption, 'second'] } }],
+        },
+        saved,
+        true,
+      );
+      const picker = fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+      expect(picker.disabled()).toBe(false);
+      expect(picker.triggerLabel()).toContain(longOption);
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[popoverTrigger]',
+      );
+      expect(trigger?.getAttribute('title')).toContain(longOption);
+
+      picker.open.set(true);
+      fixture.detectChanges();
+      const radio = fixture.debugElement.query(By.directive(GenericRadioGroup))
+        .componentInstance as GenericRadioGroup;
+      expect(radio.disabled()).toBe(true);
+      change('generic-radio-group', '1');
+      expect(component.response()).toEqual(saved);
     });
 
     it('does not change a pairing or a gap of a missing word', () => {

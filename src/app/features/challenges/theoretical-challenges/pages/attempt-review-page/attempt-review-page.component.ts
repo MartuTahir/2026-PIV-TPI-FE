@@ -389,7 +389,10 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         }
                       </header>
 
-                      @if (question.variables.length > 0) {
+                      @if (
+                        question.variables.length > 0 &&
+                        !showsAnswerView(question, current.correctionVisible)
+                      ) {
                         <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
                         <ul class="variables">
                           @for (variable of question.variables; track variable.name) {

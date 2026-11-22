@@ -215,7 +215,7 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
               [placeholder]="'theoryQuestion.answerShort' | t"
               [disabled]="disabled()"
               [value]="textValue('answer')"
-              (valueChange)="response.set({ answer: $event })"
+              (valueChange)="setShortAnswer($event)"
             />
           }
           @case ('OPEN_ANSWER') {
@@ -353,17 +353,22 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                           [triggerLabel]="
                             ('theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }) +
                             ': ' +
-                            clozeChoiceLabel(segment.blankIndex)
+                            clozeChoiceText(segment.blankIndex, segment.blank)
                           "
                           [width]="clozeOptionsPopoverWidth"
-                          [disabled]="disabled()"
                         >
-                          <span popoverTrigger>{{ clozeChoiceLabel(segment.blankIndex) }}</span>
+                          <span
+                            popoverTrigger
+                            [title]="clozeChoiceText(segment.blankIndex, segment.blank)"
+                          >
+                            {{ clozeChoiceLabel(segment.blankIndex) }}
+                          </span>
                           <div class="cloze-options">
                             <generic-radio-group
                               [name]="'cloze-' + itemVersionId() + '-' + segment.blankIndex"
                               [label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                               [options]="indexedOptions(blankOptions(segment.blank))"
+                              [disabled]="disabled()"
                               [value]="clozeField(segment.blankIndex, 'selectedIndex')"
                               (valueChange)="
                                 chooseClozeOption(segment.blankIndex, $event ?? ''); picker.close()
@@ -775,6 +780,14 @@ export class TheoryQuestionAnswerComponent {
   }
 
   /**
+   * Sets a `SHORT_ANSWER` text.
+   * @param text what the student typed
+   */
+  protected setShortAnswer(text: string): void {
+    this.setResponse({ answer: text });
+  }
+
+  /**
    * Sets an `OPEN_ANSWER` text. Only blanks count as not answered: the text is
    * kept as typed, because a professor reads it.
    * @param text what the student typed
@@ -883,6 +896,9 @@ export class TheoryQuestionAnswerComponent {
    * @param raw the typed text
    */
   protected setNumber(raw: string): void {
+    if (this.disabled()) {
+      return;
+    }
     const parsed = Number(raw.replace(',', '.'));
     const invalid = raw.trim() !== '' && !Number.isFinite(parsed);
     this.numberInvalid.set(invalid);
@@ -954,6 +970,23 @@ export class TheoryQuestionAnswerComponent {
   protected clozeChoiceLabel(index: number): string {
     const value = this.clozeField(index, 'selectedIndex');
     return value === '' ? this.i18n.t('theoryQuestion.choose') : optionLetter(Number(value));
+  }
+
+  /**
+   * Full text of the chosen option of a `MULTIPLE_CHOICE` blank (letter and label), so a read-only
+   * review keeps the chosen text accessible on hover, for screen readers and inside the panel.
+   * @param index the blank, from 0
+   * @param blank the blank definition
+   * @returns the chosen option text, or the prompt when not answered
+   */
+  protected clozeChoiceText(index: number, blank: ClozeSegment['blank']): string {
+    const value = this.clozeField(index, 'selectedIndex');
+    if (value === '') {
+      return this.i18n.t('theoryQuestion.choose');
+    }
+    const chosen = Number(value);
+    const option = this.blankOptions(blank)[chosen];
+    return option === undefined ? optionLetter(chosen) : `${optionLetter(chosen)} · ${option}`;
   }
 
   protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {
