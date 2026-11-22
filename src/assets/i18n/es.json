@@ -20733,6 +20733,7 @@
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
         "sortLabel": "Ordenar por",
+        "sortOption": "Ordenar por: {{ label }}",
         "bar": "Filtros del inventario",
         "option": "{{ label }} ({{ count }})"
       },
@@ -20754,6 +20755,12 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "slotMenu": {
+        "title": "Elegí un ítem para {{ scope }}",
+        "subtitle": "Solo se muestran los que entran en esta ranura.",
+        "empty": "No tenés ítems que entren en esta ranura."
+      },
+      "slotHint": "Tocá una ranura libre para elegir qué ítem va ahí.",
       "equippedTitle": "Ítems equipados",
       "exams": {
         "badge": "Exámenes",
@@ -20766,7 +20773,8 @@
       "usableInExams": "También sirve en exámenes",
       "units": "unidades",
       "inUse": "en uso en un desafío",
-      "uses": "{{ charges }} usos disponibles"
+      "uses": "{{ charges }} usos disponibles",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila del curso"
@@ -20998,7 +21006,8 @@
         "useOne": "uso",
         "useOther": "usos"
       },
-      "seeMore": "Ver todos los movimientos de ítems"
+      "seeAll": "Ver todos los movimientos",
+      "subtitle": "Lo último que compraste, ganaste o usaste en este curso."
     },
     "staffEconomy": {
       "title": "Monedas y movimientos",

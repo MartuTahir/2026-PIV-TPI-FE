@@ -67,6 +67,11 @@ h6 {
 :root,
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
+
+  /* Floating menus of the design are white on light; the kit has no token for an elevated surface.
+     TODO(ui-kit#593): the kit now has --tpi-menu-surface for the panels it draws (merged, pending
+     release); this one goes when the front takes that version. */
+  --menu-surface: #fff;
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
@@ -79,6 +84,7 @@ h6 {
 
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
+  --menu-surface: var(--bg-app);
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
 
   /* On dark they lean towards the surface instead, so they glow less. */
@@ -92,6 +98,8 @@ h6 {
    still follow the active theme/appearance. Components had been hardcoding a
    light-mode fallback color for each of these instead (wrong in dark mode). */
 :root {
+  /* The kit item tile is a fixed 52px square; the backpack draws it this much larger, as a whole. */
+  --tile-zoom: 1.25;
   --tpi-surface-alt: var(--bg-surface-alt);
   --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
   --tpi-radius-sm: 4px;
@@ -839,4 +847,54 @@ body.student-tour-open [role='tooltip'] {
   z-index: 999999999;
   width: 9rem;
   pointer-events: none;
+}
+
+/* TODO(ui-kit#593): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any
+   component, so it is set here. Sober only: arcade keeps the kit's own look. The design has a
+   deeper shadow, quiet 12px group titles, and 18px boxes with a 2px muted border that sit on rows
+   of 4px of air. It leaves the colour of the panel alone, which Figma draws as plain white and the
+   theme gives as the surface colour. */
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) {
+  box-shadow: 0 8px 24px color-mix(in srgb, black 16%, transparent);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) > .panel {
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) legend {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .options {
+  gap: 0;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check {
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check-text {
+  line-height: 1.2;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check-box {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0;
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check
+  input:not(:checked)
+  + .tpi-check-box {
+  border: 2px solid var(--tpi-text-secondary);
 }

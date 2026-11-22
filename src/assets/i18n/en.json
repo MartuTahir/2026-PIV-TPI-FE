@@ -20733,6 +20733,7 @@
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
         "noun": "items",
         "sortLabel": "Sort by",
+        "sortOption": "Sort by: {{ label }}",
         "bar": "Inventory filters",
         "option": "{{ label }} ({{ count }})"
       },
@@ -20754,6 +20755,12 @@
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
       "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "slotMenu": {
+        "title": "Choose an item for {{ scope }}",
+        "subtitle": "Only the items that fit this slot are shown.",
+        "empty": "You have no items that fit this slot."
+      },
+      "slotHint": "Tap a free slot to choose which item goes there.",
       "equippedTitle": "Equipped items",
       "exams": {
         "badge": "Exams",
@@ -20766,7 +20773,8 @@
       "usableInExams": "Also works in exams",
       "units": "units",
       "inUse": "in use in a challenge",
-      "uses": "{{ charges }} uses left"
+      "uses": "{{ charges }} uses left",
+      "usesShort": "{{ left }} of {{ max }} uses"
     },
     "backpack": {
       "label": "Course backpack"
@@ -20998,7 +21006,8 @@
         "useOne": "use",
         "useOther": "uses"
       },
-      "seeMore": "See all item movements"
+      "seeAll": "See all movements",
+      "subtitle": "The latest items you bought, won or used in this course."
     },
     "staffEconomy": {
       "title": "Coins and movements",

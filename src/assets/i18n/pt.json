@@ -20729,6 +20729,7 @@
         "noun": "itens",
         "option": "{{ label }} ({{ count }})",
         "sortLabel": "Classificar por",
+        "sortOption": "Classificar por: {{ label }}",
         "bar": "Filtros do inventário"
       },
       "detailTitle": "Item selecionado",
@@ -20759,6 +20760,12 @@
         "usable": "O E indica que também serve em exames.",
         "notUsable": "Não é usado em exames: em um exame fica na mochila."
       },
+      "slotMenu": {
+        "title": "Escolha um item para {{ scope }}",
+        "subtitle": "Só aparecem os que cabem nesta vaga.",
+        "empty": "Você não tem itens que caibam nesta vaga."
+      },
+      "slotHint": "Toque em uma vaga livre para escolher qual item vai ali.",
       "equippedTitle": "Itens equipados"
     },
     "slot": {
@@ -20766,7 +20773,8 @@
       "usableInExams": "Também serve em exames",
       "units": "unidades",
       "inUse": "em uso em um desafio",
-      "uses": "{{ charges }} usos disponíveis"
+      "uses": "{{ charges }} usos disponíveis",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila do curso"
@@ -20998,7 +21006,8 @@
         "useOne": "uso",
         "useOther": "usos"
       },
-      "seeMore": "Ver todas as movimentações de itens"
+      "seeAll": "Ver todos os movimentos",
+      "subtitle": "O mais recente que você comprou, ganhou ou usou neste curso."
     },
     "staffEconomy": {
       "title": "Moedas e movimentos",
