@@ -466,6 +466,7 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     expect(drawer).not.toBeNull();
     const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
     expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'chests']);
+    expect(drawerComponent.showKindChips()).toBe(false);
 
     page().onDrawerClosed();
     expect(resource.reload).toHaveBeenCalled();

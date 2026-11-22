@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ManageEditorDrawerComponent } from './manage-editor-drawer.component';
 
@@ -52,6 +53,24 @@ describe('ManageEditorDrawerComponent', () => {
   it('starts closed when no child route is activated', async () => {
     await setup({});
     expect(component.editorOpen()).toBe(false);
+  });
+
+  it('traps focus in the panel and gives it back to the trigger', async () => {
+    await setup({});
+    expect(
+      fixture.debugElement
+        .query(By.css('generic-drawer'))
+        .injector.get(OverlayFocusDirective, null),
+    ).not.toBeNull();
+  });
+
+  it('hides the kind chips when the host turns them off', async () => {
+    await setup({ editorKind: 'goal', editorTitleKey: 'marketplace.goals.manage.createTitle' });
+    fixture.componentRef.setInput('showKindChips', false);
+    (component as unknown as { onEditorActivate(): void }).onEditorActivate();
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.kind-chips'))).toBeNull();
   });
 
   it('opens and reads editorTitle and editorKind when child route activates', async () => {

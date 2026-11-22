@@ -10,6 +10,7 @@ import {
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { GenericDrawer, GenericFilterChips, type GenericFilterChipOption } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -30,7 +31,7 @@ export const PUBLISH_KINDS: readonly { id: PublishKind; labelKey: string; path: 
 @Component({
   selector: 'app-manage-editor-drawer',
   standalone: true,
-  imports: [GenericDrawer, GenericFilterChips, RouterOutlet, TPipe],
+  imports: [GenericDrawer, GenericFilterChips, OverlayFocusDirective, RouterOutlet, TPipe],
   template: `
     <generic-drawer
       confirmClose
@@ -66,6 +67,10 @@ export class ManageEditorDrawerComponent {
 
   readonly courseId = input.required<string>();
   readonly closeLink = input<readonly unknown[] | undefined>(undefined);
+  /**
+   * Shows the chips that switch between the things the store publishes. Their routes live under
+   * the catalog, so only the catalog shows them; a section's drawer creates its own kind only.
+   */
   readonly showKindChips = input(true);
 
   readonly closed = output<void>();

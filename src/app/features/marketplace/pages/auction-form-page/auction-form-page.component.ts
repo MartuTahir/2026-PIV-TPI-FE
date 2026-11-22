@@ -53,7 +53,8 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
- * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
+ * Creates an auction (`manage/:courseId/auctions/new`, in the drawer over the auctions list, or
+ * `manage/:courseId/publish/auction`, in the catalog's) or edits a draft or a scheduled one
  * (`manage/:courseId/auctions/:auctionId/edit`). The last step decides how it starts: saved as a
  * draft, scheduled (draft + schedule) or opened now (direct launch, or open for an edited draft).
  */

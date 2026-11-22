@@ -344,6 +344,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     <app-manage-editor-drawer
       [courseId]="courseId()"
       [closeLink]="goalsCloseLink()"
+      [showKindChips]="false"
       (closed)="onDrawerClosed()"
     />
   `,

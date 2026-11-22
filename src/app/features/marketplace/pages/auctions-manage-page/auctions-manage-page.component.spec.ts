@@ -949,11 +949,18 @@ describe('AuctionsManagePageComponent', () => {
     expect(drawer).not.toBeNull();
     const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
     expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'auctions']);
+    expect(drawerComponent.showKindChips()).toBe(false);
 
     fixture.componentInstance.onDrawerClosed();
     fixture.detectChanges();
+    TestBed.tick();
 
-    flushReloads();
+    let reloaded = 0;
+    serve(ALL, () => {
+      reloaded++;
+      return false;
+    });
     await settle();
+    expect(reloaded).toBeGreaterThan(0);
   });
 });

@@ -401,6 +401,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
     <app-manage-editor-drawer
       [courseId]="courseId()"
       [closeLink]="auctionsCloseLink()"
+      [showKindChips]="false"
       (closed)="onDrawerClosed()"
     />
   `,

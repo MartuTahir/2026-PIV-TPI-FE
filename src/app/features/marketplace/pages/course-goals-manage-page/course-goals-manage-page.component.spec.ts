@@ -1495,6 +1495,7 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(drawer).not.toBeNull();
     const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
     expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'goals']);
+    expect(drawerComponent.showKindChips()).toBe(false);
 
     fixture.componentInstance.onDrawerClosed();
     fixture.detectChanges();
