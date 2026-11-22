@@ -1,35 +1,50 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { map, of } from 'rxjs';
 
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { CohortGradesService } from './cohort-grades.service';
-import { gradebookRows } from './cohort-grades.view';
-import { CourseGradesSummaryView, GradesSummaryGradebook } from './cohort-grades-summary.models';
-import { summarizeGradebook } from './cohort-grades-summary.view';
+import { GradebookColumn } from './cohort-grades.models';
+import { gradebookRows, gradebookScope } from './cohort-grades.view';
+import {
+  CourseGradesSummaryView,
+  EngineGradesSummaryDto,
+  GradesSummaryGradebook,
+} from './cohort-grades-summary.models';
+import { emptySummary, summaryFromEngine } from './cohort-grades-summary.view';
 
 /** What the grades section of the summary needs: the summary and the grades per student. */
 export interface CohortGradesSummaryData {
-  /** In the shape E1 will answer, so the source can change without touching the components. */
   summary: CourseGradesSummaryView;
-  /** Per student, which E1 does not answer: it always comes from the gradebook. */
+  /** Per student, which the summary does not answer: it always comes from the gradebook. */
   gradebook: GradesSummaryGradebook;
 }
 
+/** The summary of the cohort with the challenges of its roadmap, for the submissions page. */
+export interface CohortSubmissionsData {
+  summary: CourseGradesSummaryView;
+  columns: GradebookColumn[];
+}
+
+const summaryEndpoint = (cohortId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/grades/summary`;
+
 /**
- * Reads the grades summary of a cohort. Today it adds up the gradebook (roster + Motor's matrix)
- * in the browser. When Motor answers `grades/summary` (E1) only this class changes, and the
- * components and the page keep reading the same model. But E1 takes the roster as `student_ids`,
- * at most 200 per request (more is a 400, and Motor will not raise it nor take a `cohort_id`), so
- * it can serve cohorts of up to 200 students: above that this local sum stays as the only source.
- * Do not replace it, choose between the two here. Permissions are checked by the endpoints behind
- * the gradebook (`engine-challenge.grade-roster.read` and the roadmap and roster reads).
+ * Reads the grades summary of a cohort from Motor's aggregate (`grades/summary`): Motor adds up the
+ * whole cohort, so the browser asks for the challenges of the roadmap and the number of enrolled
+ * students (the denominator of who has not started) and draws what comes back. Permissions are
+ * checked by the endpoints behind it (`engine-challenge.grade-roster.read` and the roadmap and
+ * roster reads).
  *
- * The query is an `rxResource` that reads nothing while the cohort id is `undefined`. It must be
+ * The queries are `rxResource`s that read nothing while the cohort id is `undefined`. They must be
  * created in an injection context.
  */
 @Injectable({ providedIn: 'root' })
 export class CohortGradesSummaryService {
   private readonly grades = inject(CohortGradesService);
+  private readonly http = inject(HttpGenericService);
 
   /**
    * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
@@ -41,9 +56,12 @@ export class CohortGradesSummaryService {
       params: () => cohortId(),
       stream: ({ params: id }) =>
         id
-          ? this.grades.loadGradebook({ cohortId: id }).pipe(
-              map(snapshot => ({
-                summary: summarizeGradebook(id, snapshot),
+          ? forkJoin({
+              read: this.engineSummary(id),
+              snapshot: this.grades.loadGradebook({ cohortId: id }),
+            }).pipe(
+              map(({ read, snapshot }) => ({
+                summary: read.summary,
                 gradebook: {
                   columns: snapshot.columns,
                   rows: gradebookRows(snapshot.students, snapshot.columns, snapshot.matrix),
@@ -52,5 +70,52 @@ export class CohortGradesSummaryService {
             )
           : of(undefined),
     });
+  }
+
+  /**
+   * The summary and the roadmap columns of the cohort, without the grades of each student: what the
+   * Entregas page needs to list its challenges.
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  submissionsResource(
+    cohortId: () => string | undefined,
+  ): ResourceRef<CohortSubmissionsData | undefined> {
+    return rxResource({
+      params: () => cohortId(),
+      stream: ({ params: id }) => (id ? this.engineSummary(id) : of(undefined)),
+    });
+  }
+
+  /**
+   * Roadmap columns and enrolled students first, then Motor's aggregate for exactly those
+   * challenges. A cohort without challenges has nothing to grade and Motor is not asked.
+   */
+  private engineSummary(cohortId: string): Observable<CohortSubmissionsData> {
+    return forkJoin({
+      columns: this.grades.pagedRoadmapColumns(cohortId),
+      enrolled: this.grades
+        .rosterPage({ cohortId, page: 0, size: 1 })
+        .pipe(map(roster => roster.totalElements)),
+    }).pipe(
+      switchMap(({ columns, enrolled }) => {
+        if (!columns.length) {
+          return of({ summary: emptySummary(cohortId, enrolled), columns });
+        }
+        const scope = gradebookScope(columns);
+        return this.http
+          .get<EngineGradesSummaryDto>(summaryEndpoint(cohortId), {
+            params: {
+              challenge_ids: scope.challengeIds.join(','),
+              ...(scope.mandatoryChallengeIds.length
+                ? { mandatory_challenge_ids: scope.mandatoryChallengeIds.join(',') }
+                : {}),
+              enrolled_count: enrolled,
+            },
+            context: skipErrorToast(),
+          })
+          .pipe(map(dto => ({ summary: summaryFromEngine(cohortId, dto), columns })));
+      }),
+    );
   }
 }

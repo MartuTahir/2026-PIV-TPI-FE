@@ -3,15 +3,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { GradebookContext, GradebookSnapshot } from '../../data-access/cohort-grades.models';
+import {
+  GradebookColumn,
+  GradebookContext,
+  GradebookSnapshot,
+} from '../../data-access/cohort-grades.models';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
@@ -35,6 +40,47 @@ const wirePractical = (courseId: string): Record<string, unknown> => ({
   time_to_submit_minutes: { average: 142, median: 130 },
   tutor: { students_using: 31, interactions_total: 540, average_per_attempt: 4.5 },
   challenges: [{ challenge_id: 'c1', title: null, submitted: 30, late: 3, average_score: 72.1 }],
+});
+
+const summaryUrl = (cohortId: string): string =>
+  `/api/engine-challenge/courses/${cohortId}/grades/summary`;
+
+/** Motor's grades summary of the cohort, as it travels (snake_case). */
+const wireSummary = (courseId: string): Record<string, unknown> => ({
+  course_id: courseId,
+  generated_at: '2026-10-31T10:00:00Z',
+  status: 'AVAILABLE',
+  rule: 'AVERAGE_MANDATORY',
+  approval_threshold: 60,
+  students: {
+    total: 2,
+    approved: 1,
+    failed: 0,
+    in_progress: 0,
+    not_started: 1,
+    pending_correction_attempts: 0,
+  },
+  final_score: {
+    average: 80,
+    median: 80,
+    distribution: { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 1 },
+  },
+  challenges: [
+    {
+      challenge_id: 'c1',
+      title: 'Quiz 1',
+      mandatory: true,
+      approval_rate_pct: 100,
+      average_attempts: 1,
+      avg_resolution_seconds: null,
+      late_submissions: 0,
+      pending_correction: 0,
+      annulled_attempts: 0,
+      passed: 1,
+      failed: 0,
+      submitted: 1,
+    },
+  ],
 });
 
 const snapshot: GradebookSnapshot = {
@@ -83,6 +129,8 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
   let fixture: ComponentFixture<CohortDashboardPageComponent>;
   let http: HttpTestingController;
   let capabilities: WritableSignal<ReadonlySet<string>>;
+  let summaryFails = false;
+  let watched: { scope: () => unknown; onChange: () => void } | undefined;
   let loadGradebook: ReturnType<
     typeof vi.fn<(context: GradebookContext) => Observable<GradebookSnapshot>>
   >;
@@ -93,7 +141,21 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
   const summaryLine = (block: HTMLElement | null): string =>
     (block?.querySelector('.tpi-disc-sum')?.textContent ?? '').trim();
 
+  /** Answers every open read of the grades summary, the way the engine does or with a failure. */
+  function answerSummaries(): void {
+    for (const request of http.match(req => req.url === summaryUrl('cohort-a'))) {
+      if (request.cancelled) continue;
+      if (summaryFails) {
+        request.flush({}, { status: 500, statusText: 'Server Error' });
+      } else {
+        request.flush(wireSummary('cohort-a'));
+      }
+    }
+  }
+
   async function settle(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve));
+    answerSummaries();
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
     fixture.detectChanges();
@@ -106,6 +168,8 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
 
   beforeEach(async () => {
     capabilities = signal(new Set([GRADES, PRACTICAL]));
+    summaryFails = false;
+    watched = undefined;
     loadGradebook = vi.fn((_context: GradebookContext) => of(snapshot));
 
     await TestBed.configureTestingModule({
@@ -134,7 +198,27 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
           provide: PermissionsService,
           useValue: { can: (capability: string): boolean => capabilities().has(capability) },
         },
-        { provide: CohortGradesService, useValue: { loadGradebook } },
+        {
+          provide: CohortGradesService,
+          useValue: {
+            loadGradebook,
+            pagedRoadmapColumns: (): Observable<GradebookColumn[]> => of(snapshot.columns),
+            rosterPage: (): Observable<{ totalElements: number }> => of({ totalElements: 2 }),
+          },
+        },
+        {
+          provide: ResourceInvalidationService,
+          useValue: {
+            watch: (
+              _resource: string,
+              scope: () => unknown,
+              onChange: () => void,
+            ): (() => void) => {
+              watched = { scope, onChange };
+              return () => undefined;
+            },
+          },
+        },
       ],
     }).compileComponents();
 
@@ -159,7 +243,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     http.expectNone(practicalUrl('cohort-a'));
   });
 
-  it('withTheGradesCapability_readsTheGradebookOfTheCohortAndDrawsTheSummary', async () => {
+  it('withTheGradesCapability_readsTheEngineSummaryAndTheHeatmapGradebook', async () => {
     capabilities.set(new Set([GRADES]));
 
     fixture.detectChanges();
@@ -228,7 +312,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
   });
 
   it('gradesBlock_readFails_offersARetryThatReadsAgain', async () => {
-    loadGradebook.mockReturnValue(throwError(() => new Error('boom')));
+    summaryFails = true;
     capabilities.set(new Set([GRADES]));
 
     fixture.detectChanges();
@@ -236,7 +320,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     const retry = grades()?.querySelector<HTMLButtonElement>('app-error-state button');
     expect(retry).not.toBeNull();
 
-    loadGradebook.mockReturnValue(of(snapshot));
+    summaryFails = false;
     retry?.click();
     await settle();
 
@@ -249,7 +333,7 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     practicalRead().flush(wirePractical('cohort-a'));
     await settle();
 
-    loadGradebook.mockReturnValue(throwError(() => new Error('boom')));
+    summaryFails = true;
     (fixture.componentInstance as unknown as { grades: { reload(): void } }).grades.reload();
     (fixture.componentInstance as unknown as { practical: { reload(): void } }).practical.reload();
     await settle();
@@ -259,6 +343,33 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
     expect(summaryLine(practical())).toBe('Entregados: 96 de 120 · Tardías: 9');
     expect(el().querySelector('app-error-state')).toBeNull();
+  });
+
+  it('gradesReloadOnInvalidationAndPracticalStillPolls', async () => {
+    fixture.destroy();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture = TestBed.createComponent(CohortDashboardPageComponent);
+      fixture.detectChanges();
+      practicalRead().flush(wirePractical('cohort-a'));
+      await settle();
+      expect(watched?.scope()).toEqual({ courseId: 'cohort-a' });
+      http.match(() => true);
+
+      // The engine says the attempts changed: only the grades are read again.
+      watched?.onChange();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(http.match(req => req.url === summaryUrl('cohort-a')).length).toBe(1);
+      http.expectNone(practicalUrl('cohort-a'));
+
+      // The practical summary has no event: it keeps its timer, and the grades do not.
+      vi.advanceTimersByTime(60_000);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(http.match(req => req.url === practicalUrl('cohort-a')).length).toBe(1);
+      expect(http.match(req => req.url === summaryUrl('cohort-a')).length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('gradesBlock_losesTheCapability_isHiddenAtOnce', async () => {

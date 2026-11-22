@@ -39722,8 +39722,6 @@
           "median": "Median",
           "noScore": "No scores",
           "distributionCaption": "Distribution of the final score of the students that already have one",
-          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
-          "sourceLocal": "Computed in the browser from the grades of Engine.",
           "updatedAt": "Data as of {{ date }}.",
           "noData": {
             "title": "No grades yet",

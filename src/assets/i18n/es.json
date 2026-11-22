@@ -39722,8 +39722,6 @@
           "median": "Mediana",
           "noScore": "Sin notas",
           "distributionCaption": "Distribución de la nota final de los alumnos que ya tienen nota",
-          "largeCohort": "Este curso tiene más de {{ limit }} alumnos: las cuentas se hacen en el navegador y pueden tardar en cargar.",
-          "sourceLocal": "Calculado en el navegador con las notas de Engine.",
           "updatedAt": "Datos al {{ date }}.",
           "noData": {
             "title": "Todavía no hay notas",

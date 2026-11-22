@@ -91,19 +91,9 @@
           />
         }
 
-        @if (largeCohort()) {
-          <generic-callout class="warning" tone="warning">
-            {{ 'dashboards.course.summary.grades.largeCohort' | t: { limit: limit } }}
-          </generic-callout>
-        }
-        @if (summary()?.source === 'local' || generatedAt()) {
+        @if (generatedAt(); as updated) {
           <p class="note">
-            @if (summary()?.source === 'local') {
-              {{ 'dashboards.course.summary.grades.sourceLocal' | t }}
-            }
-            @if (generatedAt(); as updated) {
-              {{ 'dashboards.course.summary.grades.updatedAt' | t: { date: updated } }}
-            }
+            {{ 'dashboards.course.summary.grades.updatedAt' | t: { date: updated } }}
           </p>
         }
       } @else {

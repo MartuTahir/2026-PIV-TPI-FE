@@ -49,8 +49,9 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { challengeSubmissions } from '../../data-access/cohort-grades.view';
+import type { ChallengeSubmissions } from '../../data-access/cohort-grades.models';
+import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
+import { challengeSubmissionsOf } from '../../data-access/cohort-grades-summary.view';
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   MIN_STUDENT_SEARCH_LENGTH,
@@ -79,8 +80,8 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
  * a correction, the most pending first, and the way into the submission tracking of each one. The
- * counts come from the same gradebook the grades tab reads, so they always agree with it. The
- * pending view lists the attempts that wait for a correction one server page at a time, and both
+ * counts come from Motor's grades summary, the same aggregate the course dashboard reads, so they
+ * always agree with it. The pending view lists the attempts that wait for a correction one server page at a time, and both
  * views read again when the engine says the course's attempts changed.
  */
 @Component({
@@ -121,7 +122,7 @@ const sameQuery = (a: PendingQueueQuery | undefined, b: PendingQueueQuery | unde
               [title]="'courses.submissions.error.title' | t"
               [description]="'courses.submissions.error.description' | t"
               [retryLabel]="'common.actions.retry' | t"
-              (retry)="gradebook.reload()"
+              (retry)="summary.reload()"
             />
           }
           @case ('empty') {
@@ -325,10 +326,7 @@ export class CohortSubmissionsPageComponent {
   private readonly router = inject(Router);
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
-  readonly gradebook = inject(CohortGradesService).gradebook(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? { cohortId } : undefined;
-  });
+  readonly summary = inject(CohortGradesSummaryService).submissionsResource(this.cohortId);
 
   readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -366,19 +364,21 @@ export class CohortSubmissionsPageComponent {
    * read keeps the counts already on screen instead of replacing them with the error.
    */
   private readonly challenges = linkedSignal<
-    ReturnType<typeof challengeSubmissions> | undefined,
-    ReturnType<typeof challengeSubmissions> | undefined
+    ChallengeSubmissions[] | undefined,
+    ChallengeSubmissions[] | undefined
   >({
-    source: () =>
-      this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
+    source: () => {
+      const data = this.summary.hasValue() ? this.summary.value() : undefined;
+      return data ? challengeSubmissionsOf(data.summary, data.columns) : undefined;
+    },
     computation: (next, previous) =>
-      next ?? (this.gradebook.status() === 'error' ? previous?.value : undefined),
+      next ?? (this.summary.status() === 'error' ? previous?.value : undefined),
   });
 
   readonly state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
     const challenges = this.challenges();
     if (!challenges) {
-      return this.gradebook.status() === 'error' ? 'error' : 'loading';
+      return this.summary.status() === 'error' ? 'error' : 'loading';
     }
     return challenges.length ? 'ready' : 'empty';
   });
@@ -483,14 +483,9 @@ export class CohortSubmissionsPageComponent {
       params ? this.pendingService.searchStudents(params.cohortId, params.term) : of(undefined),
   });
 
-  /** Names of the students of the course, already read with the gradebook or by the search. */
+  /** Names the search already read; the rest of the students are named by the service. */
   private readonly knownNames = computed<ReadonlyMap<string, string>>(() => {
     const names = new Map<string, string>();
-    if (this.gradebook.hasValue()) {
-      for (const student of this.gradebook.value()?.students ?? []) {
-        names.set(student.userId, student.fullName);
-      }
-    }
     if (this.studentLookup.hasValue()) {
       for (const [id, name] of this.studentLookup.value()?.students ?? []) names.set(id, name);
     }
@@ -754,7 +749,7 @@ export class CohortSubmissionsPageComponent {
       this.backgroundRead.set(true);
       this.pendingList.reload();
     } else {
-      this.gradebook.reload();
+      this.summary.reload();
     }
   }
 

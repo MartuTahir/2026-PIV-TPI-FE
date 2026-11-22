@@ -8,8 +8,15 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
-import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { GradebookColumn } from '../../data-access/cohort-grades.models';
+import {
+  CourseGradesSummaryView,
+  GradesSummaryChallenge,
+} from '../../data-access/cohort-grades-summary.models';
+import {
+  CohortGradesSummaryService,
+  CohortSubmissionsData,
+} from '../../data-access/cohort-grades-summary.service';
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   PendingCorrection,
@@ -32,61 +39,75 @@ const pendingAttempt = (over: Partial<PendingCorrection> = {}): PendingCorrectio
   ...over,
 });
 
-const snapshot = (): GradebookSnapshot => ({
-  columns: [
-    {
-      challengeId: 'c1',
-      title: 'Loops TP',
-      sectionId: 's1',
-      sectionName: 'Unit 1',
-      mandatory: true,
-      approvalThreshold: null,
-      contentType: 'PRACTICAL',
-    },
-    {
-      challengeId: 'c2',
-      title: 'Theory quiz',
-      sectionId: 's1',
-      sectionName: 'Unit 1',
-      mandatory: true,
-      approvalThreshold: null,
-      contentType: 'THEORETICAL',
-    },
-  ],
-  students: [
-    { userId: 'a', fullName: 'Ana', studentNumber: null, groupIds: [] },
-    { userId: 'b', fullName: 'Beto', studentNumber: null, groupIds: [] },
-  ],
-  matrix: {
-    courseId: 'cohort-1',
-    calculatedAt: null,
-    rule: 'AVERAGE_MANDATORY',
-    approvalThreshold: 60,
-    challenges: [],
-    rows: [
-      {
-        studentId: 'a',
-        status: 'IN_PROGRESS',
-        finalScore: null,
-        cells: [
-          {
-            challengeId: 'c2',
-            countedScore: null,
-            countedAttemptId: null,
-            verdict: null,
-            status: 'IN_PROGRESS',
-            attemptsUsed: 1,
-            pendingCorrection: true,
-          },
-        ],
-      },
-    ],
+const challengeFigures = (
+  challengeId: string,
+  title: string,
+  over: Partial<GradesSummaryChallenge> = {},
+): GradesSummaryChallenge => ({
+  challengeId,
+  title,
+  mandatory: true,
+  approvalRatePct: null,
+  averageAttempts: null,
+  avgResolutionSeconds: null,
+  lateSubmissions: null,
+  pendingCorrection: 0,
+  submitted: 0,
+  passed: 0,
+  failed: 0,
+  annulledAttempts: null,
+  ...over,
+});
+
+const column = (
+  challengeId: string,
+  title: string,
+  contentType: 'PRACTICAL' | 'THEORETICAL',
+): GradebookColumn => ({
+  challengeId,
+  title,
+  sectionId: 's1',
+  sectionName: 'Unit 1',
+  mandatory: true,
+  approvalThreshold: null,
+  contentType,
+});
+
+const summaryOf = (challenges: GradesSummaryChallenge[]): CourseGradesSummaryView => ({
+  courseId: 'cohort-1',
+  generatedAt: null,
+  status: 'AVAILABLE',
+  source: 'engine',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  students: {
+    total: 2,
+    approved: 0,
+    failed: 0,
+    inProgress: 1,
+    notStarted: 1,
+    pendingCorrectionAttempts: 1,
   },
+  finalScore: {
+    average: null,
+    median: null,
+    distribution: { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 0 },
+  },
+  challenges,
+});
+
+/** The summary of the course as the page reads it: the theory quiz has one attempt to correct. */
+const snapshot = (): CohortSubmissionsData => ({
+  columns: [column('c1', 'Loops TP', 'PRACTICAL'), column('c2', 'Theory quiz', 'THEORETICAL')],
+  summary: summaryOf([
+    challengeFigures('c1', 'Loops TP'),
+    challengeFigures('c2', 'Theory quiz', { submitted: 1, pendingCorrection: 1 }),
+  ]),
 });
 
 describe('CohortSubmissionsPageComponent', () => {
   let fixture: ComponentFixture<CohortSubmissionsPageComponent>;
-  const value = signal<GradebookSnapshot | undefined>(undefined);
+  const value = signal<CohortSubmissionsData | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
   const pendingResult = signal<PendingQueuePage>({ items: [], total: 0 });
@@ -124,9 +145,9 @@ describe('CohortSubmissionsPageComponent', () => {
         { provide: PendingCorrectionsService, useValue: { page, count, searchStudents } },
         { provide: ResourceInvalidationService, useValue: { watch } },
         {
-          provide: CohortGradesService,
+          provide: CohortGradesSummaryService,
           useValue: {
-            gradebook: (): object => ({
+            submissionsResource: (): object => ({
               hasValue: (): boolean => value() !== undefined,
               value,
               status,
@@ -152,6 +173,20 @@ describe('CohortSubmissionsPageComponent', () => {
     ]);
     expect(text()).toContain('Entregas');
     expect(text()).toContain('Loops TP');
+  });
+
+  it('challengesViewComesFromTheSummary', () => {
+    const data = snapshot();
+    data.summary.challenges[0] = challengeFigures('c1', 'Loops TP', { submitted: 9, passed: 5 });
+    value.set(data);
+    status.set('resolved');
+    fixture.detectChanges();
+
+    // Counts and the type come from the engine summary and the roadmap columns, no gradebook.
+    expect(fixture.componentInstance.tableRows()).toEqual([
+      { id: 'c2', challenge: 'Theory quiz', type: 'Teórico', submitted: 1, passed: 0, pending: 1 },
+      { id: 'c1', challenge: 'Loops TP', type: 'Práctico', submitted: 9, passed: 5, pending: 0 },
+    ]);
   });
 
   it('goes back to the grades of the course', () => {
@@ -237,7 +272,10 @@ describe('CohortSubmissionsPageComponent', () => {
       challengeId: 'c' + i,
       title: 'Challenge ' + i,
     }));
-    value.set({ ...base, columns, matrix: null });
+    value.set({
+      columns,
+      summary: summaryOf(columns.map(item => challengeFigures(item.challengeId, item.title))),
+    });
     status.set('resolved');
     fixture.detectChanges();
 
@@ -245,7 +283,7 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   it('says so when the course has no challenges', () => {
-    value.set({ ...snapshot(), columns: [] });
+    value.set({ columns: [], summary: summaryOf([]) });
     status.set('resolved');
     fixture.detectChanges();
 
@@ -292,7 +330,7 @@ describe('CohortSubmissionsPageComponent', () => {
 
     it('disables the button when nothing is waiting for a correction', async () => {
       count.mockReturnValue(of(0));
-      value.set({ ...snapshot(), matrix: null });
+      value.set(snapshot());
       status.set('resolved');
       await settle();
 
@@ -324,7 +362,7 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(button()?.textContent).toContain('Ver todos los desafíos');
     });
 
-    it('names the students the course already knows and passes the course challenges', async () => {
+    it('passes the course challenges and no roster names', async () => {
       await open();
 
       const scope = page.mock.lastCall![1] as {
@@ -335,7 +373,8 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(scope.cohortId).toBe('cohort-1');
       // Every column, not only the pending ones: a new delivery joins the list on the next read.
       expect(scope.challenges.map(challenge => challenge.challengeId)).toEqual(['c2', 'c1']);
-      expect([...scope.students.values()]).toEqual(['Ana', 'Beto']);
+      // The page no longer reads the roster: the students are named when the page is read.
+      expect([...scope.students.values()]).toEqual([]);
     });
 
     it('searchByChallengeTitleSendsChallengeIds', async () => {
@@ -463,7 +502,7 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(fixture.componentInstance.pendingRows().length).toBe(1);
     });
 
-    it('reloads the challenge counts on invalidation while the challenges are shown', () => {
+    it('reloadsTheSummaryOnInvalidation', () => {
       value.set(snapshot());
       status.set('resolved');
       fixture.detectChanges();
