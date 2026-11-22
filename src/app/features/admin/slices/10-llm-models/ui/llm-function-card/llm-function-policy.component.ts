@@ -173,8 +173,9 @@ export class LlmFunctionPolicyComponent {
   /** The policy after a save or a cancelled change, so the panel keeps it. */
   readonly policyChanged = output<FunctionPolicy>();
   /**
-   * Cancelling the scheduled change failed, most likely because it already applied: the panel
-   * reads the policy again so the notice and the saved mode stop showing the old one.
+   * The policy on screen is old: a save was refused with a 409 (another version was saved), or
+   * cancelling the scheduled change failed, most likely because it already applied. The panel
+   * reads the policy again; after a 409 the form keeps what the person typed.
    */
   readonly policyStale = output<void>();
   /**
@@ -237,17 +238,23 @@ export class LlmFunctionPolicyComponent {
   /**
    * The form of a save refused with a 409: someone else changed the policy. The panel reads it
    * again, which resets every field to the new policy; this puts back what the person typed, so
-   * they only have to look at the failure and save again.
+   * they only have to look at the failure and save again. It belongs to the function and the
+   * courses it was typed for: a draft of another one is dropped, never shown.
    */
-  private keptDraft: PolicyDraft | null = null;
+  private keptDraft: { readonly target: string; readonly draft: PolicyDraft } | null = null;
+  /** What the form edits: the function, and the course or courses of an exception. */
+  private readonly target = computed(() =>
+    JSON.stringify([this.fn(), this.courseId(), this.courseIds()]),
+  );
 
   constructor() {
     effect(() => {
       this.current();
-      const draft = this.keptDraft;
-      if (!draft) return;
+      const target = this.target();
+      const kept = this.keptDraft;
+      if (!kept) return;
       this.keptDraft = null;
-      untracked(() => this.restore(draft));
+      if (kept.target === target) untracked(() => this.restore(kept.draft));
     });
   }
 
@@ -669,11 +676,12 @@ export class LlmFunctionPolicyComponent {
           this.saving.set(false);
           if (errorStatus(error) === 409) {
             // Taken before the error text, which may already ask the panel for the new policy.
-            this.keptDraft = this.draft();
+            this.keptDraft = { target: this.target(), draft: this.draft() };
             // The next attempt goes against the new version: it is another request, not a replay.
             this.lastSubmission = null;
           }
           this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
+          if (errorStatus(error) === 409) this.policyStale.emit();
           this.saveDone.emit(false);
         },
       });

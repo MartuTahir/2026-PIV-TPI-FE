@@ -185,6 +185,38 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.saveCoursePolicy.mock.calls[1][3]).not.toBe(firstKey);
   });
 
+  it('aConflictDraftIsNeverShownOnAnotherFunctionOrCourse', () => {
+    models.savePolicy.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    render('TUTOR', policy({ function: 'TUTOR', mode: 'ORGANIZATION', version: 1 }));
+    let stale = 0;
+    cmp.policyStale.subscribe(() => stale++);
+    cmp.onMode('OFF');
+    cmp.reason.set('Para el tutor');
+    cmp.save();
+    // The organization editor asks the page for the newer policy.
+    expect(stale).toBe(1);
+
+    // The person moved to another function before that read arrived.
+    fixture.componentRef.setInput('fn', 'GENERATOR');
+    fixture.componentRef.setInput(
+      'policy',
+      policy({ function: 'GENERATOR', mode: 'ORGANIZATION', version: 4 }),
+    );
+    fixture.detectChanges();
+
+    expect(cmp.mode()).toBe('ORGANIZATION');
+    expect(cmp.reason()).toBe('');
+
+    // Nor does it come back later, on the next policy of the first function.
+    fixture.componentRef.setInput('fn', 'TUTOR');
+    fixture.componentRef.setInput(
+      'policy',
+      policy({ function: 'TUTOR', mode: 'ORGANIZATION', version: 2 }),
+    );
+    fixture.detectChanges();
+    expect(cmp.reason()).toBe('');
+  });
+
   it('aNewPolicyWithNoConflictBeforeStillResetsTheForm', () => {
     render('TUTOR', policy({ function: 'TUTOR', mode: 'ORGANIZATION', version: 1 }));
     cmp.reason.set('Nada guardado');
