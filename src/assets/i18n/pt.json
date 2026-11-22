@@ -24862,7 +24862,9 @@
           "disable": "Voltar ao QR que muda",
           "confirmTitle": "Deixar o QR fixo?",
           "confirmBody": "O código vai parar de mudar até você encerrar a presença. Ajuda quando os celulares demoram para escanear, mas qualquer pessoa com uma foto do código poderia se registrar sem estar na sala.",
-          "confirm": "Deixar fixo"
+          "confirm": "Deixar fixo",
+          "soonTitle": "Disponível em breve",
+          "soonBody": "O QR fixo ainda não está conectado: por enquanto o código continua mudando para que não possa ser compartilhado com uma foto."
         }
       },
       "scan": {

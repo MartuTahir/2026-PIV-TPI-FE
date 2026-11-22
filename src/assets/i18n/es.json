@@ -24858,7 +24858,9 @@
           "disable": "Volver al QR que cambia",
           "confirmTitle": "¿Dejar el QR fijo?",
           "confirmBody": "El código va a dejar de cambiar hasta que cierres la asistencia. Sirve si los celulares tardan en escanear, pero cualquiera que tenga una foto del código podría registrarse sin estar en el aula.",
-          "confirm": "Dejar fijo"
+          "confirm": "Dejar fijo",
+          "soonTitle": "Disponible pronto",
+          "soonBody": "El QR fijo todavía no está conectado: por ahora el código sigue cambiando para que no se pueda compartir con una foto."
         }
       },
       "scan": {

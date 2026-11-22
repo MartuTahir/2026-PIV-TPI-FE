@@ -1,5 +1,5 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { InjectionToken, Injectable, inject } from '@angular/core';
 
 import { Observable, map, of } from 'rxjs';
 
@@ -39,6 +39,16 @@ import {
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
+
+/**
+ * Whether the backend can keep the QR of a class fixed. TODO(attendance-static-qr): turn it on once
+ * `setStaticQr` is connected to the tpi-course endpoint; until then «Dejar QR fijo» only says that
+ * it is coming, so the screen never claims a fixed code that keeps rotating.
+ */
+export const STATIC_QR_AVAILABLE = new InjectionToken<boolean>('STATIC_QR_AVAILABLE', {
+  providedIn: 'root',
+  factory: (): boolean => false,
+});
 
 /** Data-access boundary of the attendance module. */
 @Injectable({ providedIn: 'root' })

@@ -60,7 +60,10 @@ import {
   DEFAULT_QR_CLASS_LABEL,
   attendanceStudentName,
 } from '../../../data-access/attendance/attendance.models';
-import { AttendanceService } from '../../../data-access/attendance/attendance.service';
+import {
+  AttendanceService,
+  STATIC_QR_AVAILABLE,
+} from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
@@ -584,6 +587,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly service = inject(AttendanceService);
   private readonly toast = inject(ToastService);
+  private readonly staticQrAvailable = inject(STATIC_QR_AVAILABLE);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
@@ -1071,8 +1075,18 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     if (this.document.fullscreenElement) this.document.exitFullscreen().catch(() => undefined);
   }
 
-  /** Leaving the code fixed asks first; making it rotate again only makes it safer. */
+  /**
+   * Leaving the code fixed asks first; making it rotate again only makes it safer. Until the
+   * backend can keep a code fixed, the button only says so and changes nothing on screen.
+   */
   protected requestStaticToggle(): void {
+    if (!this.staticQrAvailable) {
+      this.toast.info(
+        this.i18n.t('courses.attendance.qr.static.soonTitle'),
+        this.i18n.t('courses.attendance.qr.static.soonBody'),
+      );
+      return;
+    }
     if (this.staticQr()) this.setStaticQr(false);
     else this.staticConfirmOpen.set(true);
   }

@@ -17,7 +17,10 @@ import {
   AttendanceStatus,
   ATTENDANCE_LIVE_POLL_SECONDS,
 } from '../../../data-access/attendance/attendance.models';
-import { AttendanceService } from '../../../data-access/attendance/attendance.service';
+import {
+  AttendanceService,
+  STATIC_QR_AVAILABLE,
+} from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceQrPageComponent } from './attendance-qr-page.component';
 
@@ -115,12 +118,13 @@ describe('AttendanceQrPageComponent', () => {
     ).find(element => element.textContent?.includes(label))!;
   }
 
-  function create(status: 'OPEN' | 'CLOSED' = 'OPEN'): void {
+  function create(status: 'OPEN' | 'CLOSED' = 'OPEN', staticQrAvailable = true): void {
     TestBed.configureTestingModule({
       imports: [AttendanceQrPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: STATIC_QR_AVAILABLE, useValue: staticQrAvailable },
         {
           provide: AttendanceSettingsStore,
           useValue: {
@@ -695,6 +699,18 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(buttonWith('Proyectar QR')).toBeUndefined();
+  });
+
+  it('only says the fixed QR is coming while the backend cannot keep it', async () => {
+    create('OPEN', false);
+    await advance(0);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    clickButton('Proyectar QR');
+    clickButton('Dejar QR fijo');
+
+    expect(text()).not.toContain('¿Dejar el QR fijo?');
+    expect(buttonWith('Dejar QR fijo')).toBeDefined();
+    expect(info.mock.calls[0]?.[0]).toBe('Disponible pronto');
   });
 
   it('asks before leaving the code fixed and can make it rotate again at once', async () => {

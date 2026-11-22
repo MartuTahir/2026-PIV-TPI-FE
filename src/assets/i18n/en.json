@@ -24858,7 +24858,9 @@
           "disable": "Back to the changing QR",
           "confirmTitle": "Keep the QR fixed?",
           "confirmBody": "The code will stop changing until you close the attendance. It helps when phones are slow to scan, but anyone with a photo of the code could register without being in the classroom.",
-          "confirm": "Keep fixed"
+          "confirm": "Keep fixed",
+          "soonTitle": "Coming soon",
+          "soonBody": "The fixed QR is not connected yet: for now the code keeps changing so it cannot be shared with a photo."
         }
       },
       "scan": {
