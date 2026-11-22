@@ -515,6 +515,7 @@
                         <generic-segmented
                           [label]="'challengeCreate.rules.itemsLabel' | t"
                           [options]="itemsOptions()"
+                          [disabled]="examOn()"
                           [value]="form.settings().itemsAllowed ? 'on' : 'off'"
                           (valueChange)="setItemsAllowed($event)"
                         />
@@ -585,12 +586,15 @@
                         <generic-segmented
                           [label]="'challengeCreate.rules.itemsLabel' | t"
                           [options]="itemsOptions()"
+                          [disabled]="examOn()"
                           [value]="
                             nodeEffects().length === 0 && !nodeEffectsInherited() ? 'off' : 'on'
                           "
                           (valueChange)="setNodeItemsAllowed($event)"
                         />
                         <app-allowed-items-picker
+                          [class.is-off]="examOn()"
+                          [attr.inert]="examOn() ? '' : null"
                           [fill]="true"
                           [showEffect]="false"
                           [templates]="itemTemplates()"
@@ -603,6 +607,7 @@
                           <generic-segmented
                             [label]="'challengeCreate.rules.itemsLabel' | t"
                             [options]="itemsOptions()"
+                            [disabled]="examOn()"
                             [value]="form.settings().itemsAllowed ? 'on' : 'off'"
                             (valueChange)="setItemsAllowed($event)"
                           />
@@ -630,6 +635,7 @@
                           (approvalThresholdChange)="form.approvalThreshold.set($event)"
                           [retries]="effectiveNodeRetries()"
                           (retriesChange)="setNodeRetries($event)"
+                          [retriesShown]="livesShown() !== 'NONE'"
                           [retryChoices]="retryChoices()"
                           [timeLimitMax]="timeLimitMax"
                           [editableFields]="nodeEditableFields"
@@ -654,6 +660,7 @@
                           [(settings)]="form.settings"
                           [(approvalThreshold)]="form.approvalThreshold"
                           [(retries)]="form.retries"
+                          [retriesShown]="livesShown() !== 'NONE'"
                           [retryChoices]="retryChoices()"
                           [timeLimitMax]="timeLimitMax"
                           [itemsField]="false"
@@ -722,8 +729,9 @@
                         <generic-checkbox
                           [label]="'challengeNodeCreate.courseStep.mandatory' | t"
                           [description]="'challengeNodeCreate.courseStep.mandatoryHint' | t"
-                          [disabled]="saving()"
-                          [(checked)]="isMandatory"
+                          [disabled]="saving() || examOn()"
+                          [checked]="mandatoryEffective()"
+                          (checkedChange)="isMandatory.set($event)"
                         />
                         <generic-checkbox
                           [label]="'challengeNodeCreate.course.visible' | t"
@@ -856,8 +864,9 @@
                       <generic-checkbox
                         [label]="'entityEditor.challengeMandatory' | t"
                         [description]="'entityEditor.challengeMandatoryHint' | t"
-                        [disabled]="saving()"
-                        [(checked)]="isMandatory"
+                        [disabled]="saving() || examOn()"
+                        [checked]="mandatoryEffective()"
+                        (checkedChange)="isMandatory.set($event)"
                       />
                       <generic-checkbox
                         [label]="'challengeNodeCreate.course.visible' | t"

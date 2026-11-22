@@ -5853,6 +5853,40 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.form.retries()).toBe('0');
   });
 
+  it('keeps an exam mandatory and its items off, whatever was chosen before', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+
+    expect(page.mandatoryEffective()).toBe(true);
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+
+    // Back to a plain challenge the earlier choice is still there.
+    page.setExamMode(false);
+    expect(page.mandatoryEffective()).toBe(false);
+  });
+
+  it("empties the node's own items and attempts for an exam, and gives them back when it is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setNodeRetries('3');
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    page.setExamMode(true);
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    page.setNodeItemEffects(['XP_MULTIPLIER']);
+    page.setItemEffects(['XP_MULTIPLIER']);
+    expect(page.nodeEffects()).toEqual([]);
+
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+    expect(page.nodeEffects().length).toBeGreaterThan(0);
+  });
+
   it('drops the free attempts when «No consume vida» is chosen', () => {
     page.form.retries.set('2');
     page.setLivesMode('NONE');

@@ -3245,6 +3245,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * are the two settings the backend ties to that flag.
    */
   setExam(isExam: boolean): void {
+    // An exam is mandatory by definition.
+    if (isExam) this.isMandatory.set(true);
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
     this.nodeType.set(target);
@@ -3375,6 +3377,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * @param effects effects ticked in the picker
    */
   setItemEffects(effects: ItemEffect[]): void {
+    // An exam allows no items.
+    if (this.isExam()) return;
     const inherited = this.inheritedItemEffects();
     const same =
       effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
@@ -4615,7 +4619,7 @@ export class EntityEditorDialogComponent implements OnInit {
       url: this.url(),
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.isMandatory() || this.isExam(),
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),

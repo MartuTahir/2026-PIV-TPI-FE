@@ -3656,6 +3656,35 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.nodeType()).toBe('practical-challenge');
     expect(component.challengeId()).toBe(challengeId);
   });
+
+  it('makes an exam mandatory and keeps items out of it', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialIsMandatory', false);
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    expect(component.isMandatory()).toBe(false);
+
+    component.setExam(true);
+    expect(component.isMandatory()).toBe(true);
+
+    component.setItemEffects([]);
+    component.itemEffects.set([]);
+    component.setItemEffects(['XP_MULTIPLIER']);
+    expect(component.itemEffects()).toEqual([]);
+  });
 });
 
 describe('EntityEditorDialogComponent — icon of the node', () => {

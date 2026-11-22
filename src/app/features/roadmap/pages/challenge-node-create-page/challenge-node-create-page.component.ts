@@ -1487,6 +1487,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : '',
   );
   readonly isMandatory = signal(true);
+  /** An exam is always mandatory: whatever the box held, the node goes (and shows) as mandatory. */
+  readonly mandatoryEffective = computed(() => this.isMandatory() || this.examOn());
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
   /**
@@ -2440,7 +2442,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         key: 'mandatory',
         label: t('challengeNodeCreate.review.mandatory'),
         value: t(
-          this.isMandatory() ? 'challengeNodeCreate.review.yes' : 'challengeNodeCreate.review.no',
+          this.mandatoryEffective()
+            ? 'challengeNodeCreate.review.yes'
+            : 'challengeNodeCreate.review.no',
         ),
       },
       ...(this.source() !== 'new' || this.nodeId()
@@ -2600,7 +2604,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const course: GenericDataItem[] = [
       { label: s('opens'), value: from ? this.regional.dateTime(from) : s('opensOnPublish') },
       { label: s('closes'), value: until ? this.regional.dateTime(until) : s('noClose') },
-      { label: r('mandatory'), value: yesNo(this.isMandatory()) },
+      { label: r('mandatory'), value: yesNo(this.mandatoryEffective()) },
       { label: t('challengeNodeCreate.course.visible'), value: yesNo(this.publishVisible()) },
       {
         label: s('prerequisites'),
@@ -2720,7 +2724,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private nodeEditState(): string {
     return JSON.stringify({
       icon: this.iconKey(),
-      mandatory: this.isMandatory(),
+      mandatory: this.mandatoryEffective(),
       visible: this.publishVisible(),
       lives: this.livesMode(),
       window: this.hasWindow(),
@@ -3188,7 +3192,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       hasWindow: this.hasWindow(),
       availableFrom: this.availableFrom(),
       availableUntil: this.availableUntil(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.mandatoryEffective(),
       publishVisible: this.publishVisible(),
       livesMode: this.livesMode(),
       prerequisiteIds: this.prerequisiteIds(),
@@ -3265,6 +3269,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   setItemsAllowed(value: string): void {
     const allowed = value === 'on';
+    // An exam allows no items: nothing turns them back on while it is an exam.
+    if (allowed && this.examOn()) return;
     this.form.settings.update(settings => {
       if (allowed) {
         const effects = this.lastItemEffects.length
@@ -3278,6 +3284,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setItemEffects(effects: ItemEffect[]): void {
+    if (this.examOn()) return;
     const aliases = CHALLENGE_ITEM_EFFECTS.filter(effect => effects.includes(effect.wireCode)).map(
       effect => effect.alias,
     );
@@ -3285,6 +3292,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeItemEffects(effects: ItemEffect[]): void {
+    // An exam allows no items on the node either.
+    if (this.examOn()) return;
     const allowed = new Set(this.itemEffects());
     this.nodeEffects.set(effects.filter(effect => allowed.has(effect)));
     this.nodeEffectsTouched.set(true);
@@ -3585,17 +3594,44 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Turning the exam on keeps the prerequisites already chosen, units and nodes alike. */
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
+    const wasOn = this.examOn();
     this.examMode.set(on);
     // An exam takes no life and allows no items; with no life there are no free attempts either.
-    if (on) {
+    if (on && !wasOn) {
       this.setItemsAllowed('off');
       this.clearRetries();
+      this.examNodeEffects = {
+        effects: this.nodeEffects(),
+        inherited: this.nodeEffectsInherited(),
+        reset: this.nodeEffectsReset(),
+        touched: this.nodeEffectsTouched(),
+      };
+      this.nodeEffects.set([]);
+      this.nodeEffectsTouched.set(true);
+      this.nodeEffectsReset.set(false);
+      this.nodeEffectsInherited.set(false);
+    } else if (!on && wasOn && this.examNodeEffects) {
+      const back = this.examNodeEffects;
+      this.examNodeEffects = null;
+      this.nodeEffects.set(back.effects);
+      this.nodeEffectsInherited.set(back.inherited);
+      this.nodeEffectsReset.set(back.reset);
+      this.nodeEffectsTouched.set(back.touched);
     }
   }
+
+  /** What the node's own items were before an exam emptied them, for when the exam is turned off. */
+  private examNodeEffects: {
+    effects: ItemEffect[];
+    inherited: boolean;
+    reset: boolean;
+    touched: boolean;
+  } | null = null;
 
   /** «No consume vida» has no attempts without losing one: the value goes back to none. */
   private clearRetries(): void {
     this.form.retries.set('0');
+    this.nodeRetries.set('');
     this.form.settings.update(s => ({
       ...s,
       cooldownMinutes: 0,
@@ -3851,7 +3887,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       challengeId:
         this.source() === 'replacement' ? this.progress().challenge?.id : this.existingId(),
       iconKey: this.iconKey(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.mandatoryEffective(),
       livesPolicy: this.livesPolicy(),
       available: this.publishVisible(),
       difficulty: this.nodeDifficulty() || null,
@@ -4372,7 +4408,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       name: this.nodeName(),
       type: exam ? 'boss' : type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
       ...(exam ? { timeLimitMinutes: this.form.settings().timeLimitMinutes } : {}),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.mandatoryEffective(),
       description:
         this.source() === 'new'
           ? descriptionToPlain(this.form.description())

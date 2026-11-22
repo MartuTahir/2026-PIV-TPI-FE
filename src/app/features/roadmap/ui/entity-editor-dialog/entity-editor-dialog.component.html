@@ -839,7 +839,8 @@
                 <generic-checkbox
                   [label]="'entityEditor.challengeMandatory' | t"
                   [description]="'entityEditor.challengeMandatoryHint' | t"
-                  [checked]="isMandatory()"
+                  [checked]="isMandatory() || isExam()"
+                  [disabled]="isExam()"
                   (checkedChange)="isMandatory.set($event)"
                 />
               } @else if (nodeType() === 'theory') {
