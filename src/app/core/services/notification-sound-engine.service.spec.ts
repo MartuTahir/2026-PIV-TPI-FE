@@ -156,13 +156,13 @@ describe('NotificationSoundEngineService', () => {
     expect(playSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps the chat chime independent from the global sound preference', () => {
+  it('silences the chat chime when the global sound preference is disabled', () => {
     service.setUserSoundEnabled(false);
     const priv = service as unknown as PrivateSoundEngine;
     const playSpy = vi.spyOn(priv, 'playFileAudio').mockReturnValue(true);
 
-    expect(service.playSound('Mensajes', 'msg-user-1')).toBe(true);
-    expect(playSpy).toHaveBeenCalledWith('Mensajes', 'Arcade');
+    expect(service.playSound('Mensajes', 'msg-user-1')).toBe(false);
+    expect(playSpy).not.toHaveBeenCalled();
   });
 
   it('uses sober folder when appearance is sober', () => {
@@ -259,9 +259,8 @@ describe('NotificationSoundEngineService', () => {
       expect(gains).toHaveLength(1);
     });
 
-    it('previews the volume with a sample even when notification sounds are off', () => {
+    it('previews the volume with a sample, and stays silent while the sounds are muted', () => {
       const engine = freshEngine();
-      engine.setUserSoundEnabled(false);
       const playSpy = vi
         .spyOn(engine as unknown as PrivateSoundEngine, 'playFileAudio')
         .mockReturnValue(true);
@@ -269,6 +268,10 @@ describe('NotificationSoundEngineService', () => {
       expect(engine.previewVolume()).toBe(true);
       expect(playSpy).toHaveBeenCalledWith('Sistema', 'Arcade');
 
+      engine.setUserSoundEnabled(false);
+      expect(engine.previewVolume()).toBe(false);
+
+      engine.setUserSoundEnabled(true);
       engine.setVolume(0);
       expect(engine.previewVolume()).toBe(false);
     });
@@ -282,6 +285,78 @@ describe('NotificationSoundEngineService', () => {
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+
+    it('does not swallow the sound that arrives right after the preview', () => {
+      const engine = freshEngine();
+      const priv = engine as unknown as PrivateSoundEngine;
+      const playSpy = vi.spyOn(priv, 'playFileAudio').mockReturnValue(true);
+
+      expect(engine.previewVolume()).toBe(true);
+      expect(engine.playSound('Desafios', 'event-1')).toBe(true);
+      expect(playSpy).toHaveBeenCalledWith('Desafios', 'Arcade');
+    });
+  });
+
+  describe('local sounds', () => {
+    class FakeAudio {
+      volume = 1;
+      readonly play = vi.fn(() => Promise.resolve());
+
+      constructor(readonly src: string) {}
+    }
+
+    let created: FakeAudio[];
+
+    beforeEach(() => {
+      created = [];
+      vi.stubGlobal(
+        'Audio',
+        class extends FakeAudio {
+          constructor(src: string) {
+            super(src);
+            created.push(this);
+          }
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('plays a local sound at the volume of the app', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(100);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(true);
+      expect(created).toHaveLength(1);
+      expect(created[0].volume).toBe(1);
+      expect(created[0].play).toHaveBeenCalled();
+    });
+
+    it('lowers a local sound with the volume of the app', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(50);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(true);
+      expect(created[0].volume).toBe(0.25);
+    });
+
+    it('plays no local sound at volume 0', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(0);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(false);
+      expect(created).toHaveLength(0);
+    });
+
+    it('plays no local sound while the sounds are muted', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setUserSoundEnabled(false);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(false);
+      expect(created).toHaveLength(0);
     });
   });
 

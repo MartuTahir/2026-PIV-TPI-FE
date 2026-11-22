@@ -18,11 +18,6 @@ export type NotificationSoundKind =
   | 'Sistema'
   | 'Tienda';
 
-/** Chat sounds follow the chat preference, not the global notification sound. */
-export function isChatSound(kind: NotificationSoundKind): boolean {
-  return kind === 'Mensajes';
-}
-
 /** Folder name inside `assets/sounds` for each appearance mode. */
 export type NotificationSoundMode = 'Sobrio' | 'Arcade';
 
@@ -286,16 +281,17 @@ export class NotificationSoundEngineService {
   }
 
   /**
-   * Plays one sample at the current volume, so the person hears the level just picked. It sounds
-   * even with notification sounds off, since the volume also applies to the chat.
+   * Plays one sample at the current volume, so the person hears the level just picked. It stays
+   * silent while the sounds are muted, so a muted app never makes noise.
    *
-   * @returns true if playback was attempted, false at volume 0.
+   * The sample leaves the cooldown alone: a sound that arrives right after it still plays.
+   *
+   * @returns true if playback was attempted, false at volume 0 or while muted.
    */
   previewVolume(): boolean {
-    if (this.volumeState() === 0) {
+    if (!this.userSoundEnabledState() || this.volumeState() === 0) {
       return false;
     }
-    this.lastPlayedTimestamp = Date.now();
     if (!this.customSoundsEnabledState()) {
       playFallbackSynthChime(volumeToGain(this.volumeState()));
       return true;
@@ -304,11 +300,35 @@ export class NotificationSoundEngineService {
   }
 
   /**
+   * Plays a local sound file at the master volume, for the sounds that are not notifications
+   * (the chat soundboard). Nothing plays while the sounds are muted or at volume 0.
+   *
+   * @returns true if playback was attempted.
+   */
+  playLocalSound(path: string): boolean {
+    if (!this.userSoundEnabledState()) {
+      return false;
+    }
+    const gain = volumeToGain(this.volumeState());
+    if (gain <= 0) {
+      return false;
+    }
+    try {
+      const audio = new Audio(path);
+      audio.volume = gain;
+      void audio.play().catch(() => undefined);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Plays a notification/chat sound for the given kind.
    * @returns true if playback was attempted, false if suppressed.
    */
   playSound(kind: NotificationSoundKind, eventId?: string | null): boolean {
-    if (!this.userSoundEnabledState() && !isChatSound(kind)) {
+    if (!this.userSoundEnabledState()) {
       return false;
     }
     if (this.volumeState() === 0) {
