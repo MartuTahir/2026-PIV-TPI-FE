@@ -2899,6 +2899,101 @@ describe('LlmFunctionPageComponent', () => {
       expect(page.removeIds()).toBeNull();
     });
 
+    it('resends the first removal body and key on a retry with "now", and a new key when inputs change', async () => {
+      models.policiesResource.mockReturnValueOnce(
+        resource([{ function: 'TUTOR', mode: 'TEACHER_KEY_ONLY', version: 1 }]),
+      );
+      const exception = (
+        courseId: string,
+        version: number,
+      ): {
+        courseId: string;
+        courseName: string;
+        function: string;
+        mode: string;
+        version: number;
+        fallbackToOrganization: boolean;
+        aiHoldHours: number;
+        updatedAt: null;
+        pendingRemoval: boolean;
+      } => ({
+        courseId,
+        courseName: courseId,
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        version,
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        updatedAt: null,
+        pendingRemoval: false,
+      });
+      models.coursePoliciesResource.mockReturnValueOnce(
+        resource([exception('c1', 2), exception('c3', 5)]),
+      );
+      const { page } = await settings();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
+        page.openRemoval(['c1', 'c3']);
+        page.reason.set('Bulk restore');
+        page.setRemovalChoice('now');
+        const fail = (): Observable<never> =>
+          throwError(() => new HttpErrorResponse({ status: 500 }));
+        models.removeCoursePolicies
+          .mockReturnValueOnce(fail())
+          .mockReturnValueOnce(fail())
+          .mockReturnValueOnce(fail());
+        const call = (index: number): [string, { effectiveAt?: string }, string] =>
+          (
+            models.removeCoursePolicies.mock.calls as unknown as [
+              string,
+              { effectiveAt?: string },
+              string,
+            ][]
+          )[index];
+
+        page.confirmRemoval();
+        vi.setSystemTime(new Date('2027-01-01T10:05:00Z'));
+        page.confirmRemoval();
+        expect(call(0)[1].effectiveAt).toBe('2027-01-01T10:00:00.000Z');
+        expect(call(1)[1]).toEqual(call(0)[1]);
+        expect(call(1)[2]).toBe(call(0)[2]);
+
+        page.reason.set('Other reason');
+        page.confirmRemoval();
+        expect(call(2)[2]).not.toBe(call(0)[2]);
+        expect(call(2)[1].effectiveAt).toBe('2027-01-01T10:05:00.000Z');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('moves back to the last existing page when the courses shrink', async () => {
+      const original = catalog.entries();
+      const courses = Array.from({ length: 11 }, (_, index) => ({
+        id: `k${index}`,
+        name: `Course ${index}`,
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-12-01',
+      }));
+      catalog.entries.set(courses);
+      try {
+        const { harness, page } = await settings();
+        page.setPage(1);
+        harness.detectChanges();
+        expect(page.courseRows()).toHaveLength(1);
+
+        catalog.entries.set(courses.slice(0, 10));
+        harness.detectChanges();
+        await harness.fixture.whenStable();
+        expect(page.courseRows()).toHaveLength(10);
+        expect(page.page()).toBe(0);
+      } finally {
+        catalog.entries.set(original);
+      }
+    });
+
     it('closes the removal modal, reloads exceptions, and shows errors.noTargets when no target course remains', async () => {
       const exceptions = resource([
         {

@@ -49,6 +49,7 @@ import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-cha
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { organizationPathPrefix } from '../../../../../../core/organization/organization-route.util';
+import { lastPageIndex } from '../../../../../../core/pagination';
 import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
@@ -66,6 +67,7 @@ import {
   CHAIN_FUNCTIONS,
   SCHEDULED_MODES,
   isCourseWithoutException,
+  type BulkCourseFunctionPolicyRemoval,
   type CourseFunctionPolicy,
   type FunctionMode,
   type FunctionPolicy,
@@ -397,8 +399,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly confirmingLeave = signal(false);
   private awaitingModelSave = false;
   private leaveDecision: ((leave: boolean) => void) | null = null;
-  private lastRemovalSubmission: { readonly fingerprint: string; readonly key: string } | null =
-    null;
+  private lastRemovalSubmission: {
+    readonly fingerprint: string;
+    readonly key: string;
+    readonly body: BulkCourseFunctionPolicyRemoval;
+  } | null = null;
   /**
    * "Salir sin guardar" holds for the whole navigation: a link without the organization prefix is
    * redirected to `/o/<org>/…`, which is a second navigation, and asking again would trap the
@@ -426,9 +431,13 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       .map(course => this.courseRow(course, overrides.get(course.id)))
       .sort((a, b) => Number(b.customized) - Number(a.customized));
   });
+  /** Current page clamped to the pages that exist for the filtered rows. */
+  private readonly clampedPage = computed(() =>
+    Math.min(Math.max(0, this.page()), lastPageIndex(this.tableRows().length, this.pageSize())),
+  );
   /** The rows of the current page. */
   readonly courseRows = computed<CoursePolicyRow[]>(() => {
-    const start = this.page() * this.pageSize();
+    const start = this.clampedPage() * this.pageSize();
     return this.tableRows().slice(start, start + this.pageSize());
   });
   readonly exceptionCount = computed(() => this.exceptionItems().length);
@@ -699,6 +708,23 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       this.pendingScroll.set(false);
       this.scrollTo(section);
     });
+    effect(() => {
+      this.clampPage();
+    });
+  }
+
+  private clampPage(): void {
+    if (
+      this.catalog.state() !== 'ready' ||
+      this.exceptions.isLoading() ||
+      this.exceptions.error()
+    ) {
+      return;
+    }
+    const clamped = this.clampedPage();
+    if (this.page() !== clamped) {
+      this.page.set(clamped);
+    }
   }
 
   /** The summary link: goes to the exceptions section without leaving the tab. */
@@ -905,6 +931,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.selected.set([]);
     this.notice.set(this.i18n.t('admin.llm.functionPage.saved'));
     this.exceptions.reload();
+    this.clampPage();
   }
   /** Opens the removal dialog: the selected courses go back to the general configuration. */
   openRemoval(ids: string[]): void {
@@ -920,6 +947,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   }
   closeRemoval(): void {
     this.removeIds.set(null);
+    this.lastRemovalSubmission = null;
     this.error.set('');
   }
   confirmRemoval(): void {
@@ -963,25 +991,28 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         .map(item => [item.courseId, item.version]),
     );
     const acknowledge = this.acknowledgeDependents() ? { acknowledgeDependents: true } : {};
-    const operation: Observable<unknown> =
-      selected.length === 1
-        ? this.models.removeCoursePolicy(this.functionKey(), selected[0], {
-            reason,
-            effectiveAt,
-            ...acknowledge,
-            version: versions[selected[0]] ?? 0,
-          })
-        : this.models.removeCoursePolicies(
-            this.functionKey(),
-            {
-              courseIds: selected,
-              reason,
-              effectiveAt,
-              versions,
-              ...acknowledge,
-            },
-            this.removalIdempotencyKey(selected, reason, effectiveAt, versions, acknowledge),
-          );
+    let operation: Observable<unknown>;
+    if (selected.length === 1) {
+      operation = this.models.removeCoursePolicy(this.functionKey(), selected[0], {
+        reason,
+        effectiveAt,
+        ...acknowledge,
+        version: versions[selected[0]] ?? 0,
+      });
+    } else {
+      const submission = this.removalSubmission({
+        courseIds: selected,
+        reason,
+        effectiveAt,
+        versions,
+        ...acknowledge,
+      });
+      operation = this.models.removeCoursePolicies(
+        this.functionKey(),
+        submission.body,
+        submission.key,
+      );
+    }
     this.saving.set(true);
     operation
       .pipe(
@@ -992,6 +1023,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
           this.selected.update(ids => ids.filter(id => !removed.has(id)));
           this.notice.set(this.i18n.t('admin.llm.functionPage.removed'));
           this.exceptions.reload();
+          this.clampPage();
         }),
         catchError(error => {
           this.error.set(this.requestErrorText(error));
@@ -1002,27 +1034,27 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       )
       .subscribe();
   }
-  private removalIdempotencyKey(
-    courseIds: readonly string[],
-    reason: string,
-    effectiveAt: string | undefined,
-    versions: Readonly<Record<string, number>>,
-    acknowledge: { readonly acknowledgeDependents?: boolean },
-  ): string {
+  private removalSubmission(next: BulkCourseFunctionPolicyRemoval): {
+    readonly key: string;
+    readonly body: BulkCourseFunctionPolicyRemoval;
+  } {
+    // "Now" stamps the instant of each attempt: it is not part of what the admin decided, so a
+    // retry keeps the first body and its key and the server replays the first answer.
     const fingerprint = JSON.stringify({
       fn: this.functionKey(),
-      courseIds,
-      reason,
-      effectiveAt: this.removalNeedsDate() && this.removalChoice() === 'now' ? 'now' : effectiveAt,
-      versions,
-      ...acknowledge,
+      courseIds: next.courseIds,
+      reason: next.reason,
+      effectiveAt:
+        this.removalNeedsDate() && this.removalChoice() === 'now' ? 'now' : next.effectiveAt,
+      versions: next.versions,
+      ...(next.acknowledgeDependents ? { acknowledgeDependents: true } : {}),
     });
     if (this.lastRemovalSubmission?.fingerprint === fingerprint) {
-      return this.lastRemovalSubmission.key;
+      return this.lastRemovalSubmission;
     }
-    const key = crypto.randomUUID();
-    this.lastRemovalSubmission = { fingerprint, key };
-    return key;
+    const submission = { fingerprint, key: crypto.randomUUID(), body: next };
+    this.lastRemovalSubmission = submission;
+    return submission;
   }
   private withinLimit(ids: string[]): boolean {
     if (ids.length <= MAX_BULK_COURSES) return true;
