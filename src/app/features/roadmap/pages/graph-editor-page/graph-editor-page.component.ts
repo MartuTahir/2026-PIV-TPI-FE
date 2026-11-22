@@ -59,6 +59,7 @@ import { isHtmlPage } from '../../../courses/data-access/html-page';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import type { SectionResponse } from '../../../courses/data-access/section.models';
 import { contentIconName } from '../../../courses/ui/section-resource-list/section-resource-list.component';
+import { RepositorySelectionDrawerComponent } from '../../../courses/pages/repository-selection-page/repository-selection-drawer.component';
 import {
   SectionFormModalComponent,
   type SectionFormValue,
@@ -302,6 +303,7 @@ interface PendingConnection {
     GraphOverviewPanelComponent,
     PendingRelationInspectorComponent,
     RelationInspectorComponent,
+    RepositorySelectionDrawerComponent,
     ResourceWizardHostComponent,
     RouterLink,
     TPipe,
@@ -532,6 +534,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.sectionFormOpen.set(false);
     this.resourceWizardUnitId.set(null);
     this.resourceWizardEdit.set(null);
+    this.repositoryDrawerUnitId.set(null);
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -1951,6 +1954,24 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.openResourceWizard(unit.id);
       return;
     }
+    if (choice.kind === 'repository') {
+      this.creationContext.set(null);
+      if (!this.isOwnRoadmap() && unit.courseSectionId) {
+        void this.router.navigate(
+          ['/courses', cohortId, 'general', 'sections', unit.courseSectionId, 'repository'],
+          {
+            queryParams: {
+              returnUrl: this.router.url,
+              nodeUnitId: unit.id,
+              ...(this.store.roadmapId() ? { roadmapId: this.store.roadmapId() } : {}),
+            },
+          },
+        );
+      } else {
+        this.repositoryDrawerUnitId.set(unit.id);
+      }
+      return;
+    }
     const courseSectionId =
       choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
     const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
@@ -1974,6 +1995,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         },
       },
     );
+  }
+
+  /** Unit open in `RepositorySelectionDrawerComponent` for OWN-roadmap units; null when closed. */
+  readonly repositoryDrawerUnitId = signal<string | null>(null);
+
+  /** Closes the repository drawer for OWN-roadmap units and refreshes graph + materials. */
+  onRepositoryDrawerFinished(): void {
+    this.repositoryDrawerUnitId.set(null);
+    this.store.reload();
+    this.cohortContents.reload();
+    this.store.loadMaterials();
+    const trigger = this.creationTrigger;
+    this.creationTrigger = null;
+    afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
   }
 
   /** Unit open in `ResourceWizardHostComponent` (create or edit mode); null when closed. */
@@ -2062,6 +2097,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   closeResourceWizard(): void {
     this.resourceWizardUnitId.set(null);
     this.resourceWizardEdit.set(null);
+    this.repositoryDrawerUnitId.set(null);
     const trigger = this.creationTrigger;
     this.creationTrigger = null;
     afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
@@ -2079,6 +2115,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.sectionFormOpen.set(false);
     this.resourceWizardUnitId.set(null);
     this.resourceWizardEdit.set(null);
+    this.repositoryDrawerUnitId.set(null);
     this.contextualPanelOpen.set(false);
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });

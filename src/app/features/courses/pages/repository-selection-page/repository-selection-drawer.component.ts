@@ -31,6 +31,7 @@ import { RepositorySelectionPageComponent } from './repository-selection-page.co
         [embedded]="true"
         [sectionId]="sectionId()"
         [cohortId]="cohortId()"
+        [nodeUnitId]="nodeUnitId()"
         (finished)="finished.emit()"
       />
     </generic-drawer>
@@ -41,6 +42,8 @@ export class RepositorySelectionDrawerComponent {
   readonly sectionId = input<string>();
   /** Course of the repository when there is no section. */
   readonly cohortId = input<string>();
+  /** Optional roadmap unit id to attach the published repository's reading node to. */
+  readonly nodeUnitId = input<string>();
   /** The panel published, saved or was discarded: the host closes the drawer. */
   readonly finished = output<void>();
 

@@ -911,6 +911,14 @@
   />
 }
 
+@if (repositoryDrawerUnitId(); as repoUnitId) {
+  <app-repository-selection-drawer
+    [cohortId]="courseCohortId()"
+    [nodeUnitId]="repoUnitId"
+    (finished)="onRepositoryDrawerFinished()"
+  />
+}
+
 @if (resourceWizardUnitId(); as wizardUnitId) {
   <app-resource-wizard-host
     [unitId]="wizardUnitId"

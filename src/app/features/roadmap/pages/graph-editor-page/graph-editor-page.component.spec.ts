@@ -956,6 +956,49 @@ describe('GraphEditorPageComponent creation entry points', () => {
     },
   );
 
+  it('navigates to RepositorySelectionPage for a Courses section and opens the drawer for an OWN-roadmap unit', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.openCreation({ sectionId: 'u1' });
+    page.onCreateChosen({ kind: 'repository', sectionId: 'u1' });
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'repository'],
+      {
+        queryParams: {
+          returnUrl: router.url,
+          nodeUnitId: 'u1',
+          roadmapId: 'primary',
+        },
+      },
+    );
+
+    TestBed.resetTestingModule();
+    const own = mount({ roadmap: 'secondary' });
+    const ownNavigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    own.page.openCreation({ sectionId: 'u1' });
+    own.page.onCreateChosen({ kind: 'repository', sectionId: 'u1' });
+    own.view.detectChanges();
+
+    expect(ownNavigate).not.toHaveBeenCalled();
+    expect(own.page.repositoryDrawerUnitId()).toBe('u1');
+    expect(
+      (own.view.nativeElement as HTMLElement).querySelector('app-repository-selection-drawer'),
+    ).not.toBeNull();
+
+    own.page.onRepositoryDrawerFinished();
+    expect(own.page.repositoryDrawerUnitId()).toBeNull();
+    expect(TestBed.inject(RoadmapStore).reload).toHaveBeenCalled();
+  });
+
   it('opens ResourceWizard in edit mode for file/link/video/text nodes and keeps navigateNodeEdit for repos and challenges', () => {
     const contents = signal<CourseContent[]>([
       {
