@@ -109,6 +109,18 @@ describe('pendingSurveyGuard', () => {
     expect(mockSurveysService.refreshPendingSurveys).not.toHaveBeenCalled();
   });
 
+  it('does not treat a query parameter containing /survey as a survey route', () => {
+    mockTokenStore.roles.mockReturnValue(['STUDENT']);
+    mockSurveysService.refreshPendingSurveys.mockReturnValue(of([]));
+
+    const result = TestBed.runInInjectionContext(() =>
+      pendingSurveyGuard(dummyRoute, createState('/dashboard?next=/survey')),
+    ) as Observable<boolean | UrlTree>;
+
+    expect(mockSurveysService.refreshPendingSurveys).toHaveBeenCalledOnce();
+    result.subscribe(value => expect(value).toBe(true));
+  });
+
   it('redirects student to the survey once its grace period is over', () =>
     new Promise<void>(done => {
       mockTokenStore.roles.mockReturnValue(['STUDENT']);

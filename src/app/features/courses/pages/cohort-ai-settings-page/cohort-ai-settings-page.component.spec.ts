@@ -102,8 +102,11 @@ describe('CohortAiSettingsPageComponent', () => {
         {
           provide: TokenStoreService,
           useValue: {
-            roles: signal([role]),
-            hasAnyRole: (allowed: string[]): boolean => allowed.includes(role),
+            // Token roles are upper-case even when the legacy user keeps a lower-case role.
+            roles: signal([role.toUpperCase()]),
+            organizationId: signal<string | null>(null),
+            hasAnyRole: (allowed: string[]): boolean =>
+              allowed.some(item => item.toUpperCase() === role.toUpperCase()),
           },
         },
       ],
@@ -224,7 +227,7 @@ describe('CohortAiSettingsPageComponent', () => {
   });
 
   it('anAdminSeesTheEditableFunctionsOfTheCourseAndNoPersonalKey', () => {
-    const host = render('ADMIN');
+    const host = render('admin');
     cohort.set({ id: 'c1' });
     TestBed.tick();
 

@@ -559,14 +559,7 @@ export class CoursesService {
 
           // Every page of /me: a teacher with more than one page of cohorts keeps the name too.
           const nameObs$ = needsCourseBaseName
-            ? fetchAllPages(page =>
-                this.httpService
-                  .get<CourseCohortPageResponse>(
-                    `/course/course-cohorts/me?page=${page}&size=100`,
-                    inlineErrorOptions(),
-                  )
-                  .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
-              ).pipe(
+            ? this.getAllMyCohorts({ quiet: true }).pipe(
                 map(cohorts => cohorts.find(c => c.id === id)?.courseBaseName ?? ''),
                 catchError(() => of('')),
               )
@@ -607,38 +600,33 @@ export class CoursesService {
         catchError((originalError: unknown) => {
           // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
           // is not yet merged: look up within professor's cohorts (/me).
-          return this.httpService
-            .get<CourseCohortPageResponse>(
-              `/course/course-cohorts/me?size=100`,
-              inlineErrorOptions(),
-            )
-            .pipe(
-              map(page => {
-                const match = page.content.find(c => c.id === id);
-                if (!match) {
-                  throw originalError;
-                }
-                return {
-                  id: match.id,
-                  courseBaseId: '',
-                  courseBaseName: match.courseBaseName,
-                  status: match.status,
-                  startDate: match.startDate,
-                  endDate: match.endDate,
-                  professorRole: match.professorRole,
-                  invitationCode: match.invitationCode,
-                  settings: match.settings,
-                  aiEnabled: match.aiEnabled,
-                  authoringEnabled: match.authoringEnabled,
-                  calibrationStatus: match.calibrationStatus,
-                  shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
-                  longDescription: match.longDescription ?? match.courseBaseLongDescription,
-                  courseBaseShortDescription: match.courseBaseShortDescription,
-                  courseBaseLongDescription: match.courseBaseLongDescription,
-                } satisfies CourseCohortDetail;
-              }),
-              catchError(() => throwError(() => originalError)),
-            );
+          return this.getAllMyCohorts({ quiet: true }).pipe(
+            map(cohorts => {
+              const match = cohorts.find(c => c.id === id);
+              if (!match) {
+                throw originalError;
+              }
+              return {
+                id: match.id,
+                courseBaseId: '',
+                courseBaseName: match.courseBaseName,
+                status: match.status,
+                startDate: match.startDate,
+                endDate: match.endDate,
+                professorRole: match.professorRole,
+                invitationCode: match.invitationCode,
+                settings: match.settings,
+                aiEnabled: match.aiEnabled,
+                authoringEnabled: match.authoringEnabled,
+                calibrationStatus: match.calibrationStatus,
+                shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
+                longDescription: match.longDescription ?? match.courseBaseLongDescription,
+                courseBaseShortDescription: match.courseBaseShortDescription,
+                courseBaseLongDescription: match.courseBaseLongDescription,
+              } satisfies CourseCohortDetail;
+            }),
+            catchError(() => throwError(() => originalError)),
+          );
         }),
       );
   }

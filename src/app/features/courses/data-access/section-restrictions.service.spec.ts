@@ -17,7 +17,9 @@ class HttpGenericServiceStub {
   readonly put = vi.fn((_endpoint: string, _body: string, _options: unknown): Observable<unknown> =>
     of({}),
   );
-  readonly get = vi.fn((_endpoint: string): Observable<unknown> => of({}));
+  readonly get = vi.fn((_endpoint: string): Observable<unknown> =>
+    of({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 1 }),
+  );
 }
 
 /** A request of the service: its URL and the context that skips the global toast. */
@@ -59,7 +61,7 @@ describe('SectionRestrictionsService', () => {
       '/course/course-cohorts/cohort-1/sections?page=1&size=50',
     ]);
     expect(calls[0][1].context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(sections.value()?.content.map(section => section.id)).toEqual(['first', 'second']);
+    expect(sections.value()?.map(section => section.id)).toEqual(['first', 'second']);
   });
 
   it('builds the restriction query from the section id signal', () => {

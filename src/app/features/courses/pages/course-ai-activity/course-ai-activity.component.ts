@@ -6,7 +6,6 @@ import {
   inject,
   input,
   signal,
-  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -14,7 +13,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericPagination,
   GenericSelect,
   GenericSkeleton,
   GenericTable,
@@ -25,20 +23,17 @@ import {
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   canRetryCourseCredits,
   searchableCreditName,
-  maintainCourseCreditPage,
   compareCreditDecimal,
   courseCreditCost,
   courseCreditDomain,
   courseCreditDomainsByCost,
   knownCourseCreditCost,
-  loadAllCourseCreditStudents,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import type {
@@ -75,7 +70,6 @@ type SortKey = 'name' | 'costRank';
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericPagination,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
@@ -94,7 +88,6 @@ export class CourseAiActivityComponent {
   private readonly session = inject(TokenStoreService);
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CourseAiCreditsService);
-  private readonly table = viewChild<GenericTable>('spendTable');
 
   /** Applied date range of the section (inclusive UTC days). */
   readonly range = input.required<{ from: string; to: string }>();
@@ -103,10 +96,7 @@ export class CourseAiActivityComponent {
   /** Course students, listed even when they have no AI records in the period. */
   readonly rosterStudents = input<{ id: string; name: string }[]>([]);
 
-  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly search = signal('');
-  readonly page = signal(0);
   readonly sort = signal<{ key: SortKey; direction: 'asc' | 'desc' }>({
     key: 'costRank',
     direction: 'desc',
@@ -140,12 +130,9 @@ export class CourseAiActivityComponent {
     return query ? { ...query, granularity: 'day' } : undefined;
   });
   readonly studentsCurrent = computed(() => this.cursor.isStudentsQuery(this.studentsQuery()));
-  /** Every page is read before the table is shown, so search, order and pages cover everyone. */
-  readonly allLoaded = computed(
-    () =>
-      this.studentsCurrent() &&
-      this.cursor.studentsAsOf() !== null &&
-      this.cursor.studentsNextCursor() === null,
+  /** The first cursor page is shown while later pages remain available on demand. */
+  readonly hasStudentsPage = computed(
+    () => this.studentsCurrent() && this.cursor.studentsAsOf() !== null,
   );
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
@@ -198,16 +185,13 @@ export class CourseAiActivityComponent {
       return compareCreditDecimal(a.amount, b.amount) * factor;
     });
   });
-  /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
+  /** All currently loaded cursor pages are shown; the rank follows the selected local order. */
   readonly rows = computed<SpendRow[]>(() => {
-    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
-    return this.filtered()
-      .slice(start, start + this.pageSize())
-      .map((row, index, page) => ({
-        ...row,
-        costRank: desc ? page.length - index : index,
-      }));
+    return this.filtered().map((row, index, page) => ({
+      ...row,
+      costRank: desc ? page.length - index : index,
+    }));
   });
   readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
@@ -221,18 +205,11 @@ export class CourseAiActivityComponent {
   ]);
 
   constructor() {
-    maintainCourseCreditPage(
-      this.search,
-      this.page,
-      computed(() => this.filtered().length),
-      this.pageSize,
-    );
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.query()) this.summary.set(undefined);
     });
     effect(() => this.cursor.setStudentsQuery(this.studentsQuery()));
-    loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
   }
 
   setGranularity(value: string): void {
@@ -247,9 +224,6 @@ export class CourseAiActivityComponent {
     const direction =
       current.key === event.key ? (current.direction === 'asc' ? 'desc' : 'asc') : first;
     this.sort.set({ key: event.key, direction });
-    this.page.set(0);
-    this.table()?.sortKey.set(event.key);
-    this.table()?.sortDir.set(direction);
   }
 
   /** A student's detail lives in the Credits section. */

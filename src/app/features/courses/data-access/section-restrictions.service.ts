@@ -10,6 +10,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
 
 import {
   CourseSectionPageResponse,
+  CourseSectionItem,
   SectionRestrictionConfiguration,
 } from './course-section.models';
 
@@ -18,42 +19,34 @@ import {
  * failure itself (the restriction editor next to its fields, the section cards by leaving the
  * restrictions out), so none of these requests shows the global toast.
  */
-/** Largest page the sections endpoint accepts. */
-const SECTIONS_PAGE_LIMIT = 50;
+/** Maximum page size accepted by the cohort sections endpoint. */
+const SECTION_PAGE_SIZE = 50;
 
 @Injectable({ providedIn: 'root' })
 export class SectionRestrictionsService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Lists every section of the cohort, all pages read: the backend answers at most 50 per page
-   * and a prerequisite may be any of them. The result keeps the page shape, with every section.
+   * Lists every section of the cohort, all pages read: the backend answers at most
+   * {@link SECTION_PAGE_SIZE} per page and a prerequisite may be any of them.
    */
-  listSections(
-    cohortId: () => string | undefined,
-  ): ResourceRef<CourseSectionPageResponse | undefined> {
+  listSections(cohortId: () => string | undefined): ResourceRef<CourseSectionItem[] | undefined> {
     return rxResource({
       params: () => cohortId(),
-      stream: ({ params: id }) => (id ? this.allSections(id) : of(undefined)),
+      stream: ({ params: id }) => (id ? this.fetchAllSectionPages(id) : of(undefined)),
     });
   }
 
-  private allSections(cohortId: string): Observable<CourseSectionPageResponse> {
+  private fetchAllSectionPages(cohortId: string): Observable<CourseSectionItem[]> {
     return fetchAllPages(page =>
       this.http
         .get<CourseSectionPageResponse>(
-          `/course/course-cohorts/${cohortId}/sections?page=${page}&size=${SECTIONS_PAGE_LIMIT}`,
+          `/course/course-cohorts/${encodeURIComponent(cohortId)}/sections?page=${page}&size=${SECTION_PAGE_SIZE}`,
           { context: skipErrorToast() },
         )
-        .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
-    ).pipe(
-      map(sections => ({
-        content: sections,
-        page: 0,
-        size: sections.length,
-        totalElements: sections.length,
-        totalPages: 1,
-      })),
+        .pipe(
+          map(response => ({ items: response.content ?? [], totalPages: response.totalPages })),
+        ),
     );
   }
 

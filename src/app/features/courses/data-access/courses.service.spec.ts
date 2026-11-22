@@ -702,7 +702,7 @@ describe('CoursesService', () => {
       totalElements: 1,
       totalPages: 1,
     };
-    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+    httpService.getResponses.set('/course/course-cohorts/me?page=0&size=100', of(mockPage));
 
     let result: CourseCohortDetail | undefined;
     service.getCohortById('cohort-fallback').subscribe(c => (result = c));
@@ -741,7 +741,7 @@ describe('CoursesService', () => {
       totalElements: 1,
       totalPages: 1,
     };
-    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+    httpService.getResponses.set('/course/course-cohorts/me?page=0&size=100', of(mockPage));
 
     let result: CourseCohortDetail | undefined;
     service.getCohortById('cohort-fallback').subscribe(c => (result = c));

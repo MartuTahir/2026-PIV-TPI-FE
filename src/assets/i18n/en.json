@@ -40136,6 +40136,9 @@
         "overspent": "Spent more than allocated"
       },
       "noUsage": "No AI use in the period",
+      "more": "Load more students",
+      "searchIncomplete": "Search checks the loaded pages. Load more students to expand the results.",
+      "moreBeforeEmpty": "There are more student pages to load.",
       "accounting": "Accounting balance",
       "managedNote": "The course is in managed mode: the accounting balance may include frozen or restricted credits, so it is not what each student can use now. That is on each student detail.",
       "emptyTitle": "There are no students yet"

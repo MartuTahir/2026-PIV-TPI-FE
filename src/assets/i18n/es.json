@@ -40136,6 +40136,9 @@
         "overspent": "Gastó más de lo asignado"
       },
       "noUsage": "Sin uso de IA en el período",
+      "more": "Cargar más alumnos",
+      "searchIncomplete": "La búsqueda revisa las páginas cargadas. Cargá más alumnos para ampliar los resultados.",
+      "moreBeforeEmpty": "Todavía hay páginas de alumnos por cargar.",
       "accounting": "Saldo contable",
       "managedNote": "El curso está en modo gestionado: el saldo contable puede incluir Créditos congelados o restringidos, así que no es lo que cada alumno puede usar ahora. Eso se ve en el detalle de cada alumno.",
       "emptyTitle": "Todavía no hay alumnos"

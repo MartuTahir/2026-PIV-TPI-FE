@@ -102,25 +102,28 @@ describe('CourseAiActivityComponent', () => {
       ANA,
     ]);
     expect(text()).not.toContain('courseAiCredits.');
-    expect(text()).not.toContain('Ver más');
+    expect(text()).not.toContain('Cargar más alumnos');
   });
 
-  it('reads every credit page on its own before showing the table', async () => {
+  it('shows the first credit page and loads later cursor pages on demand', async () => {
     tick();
     request(BASE).flush(summary);
     request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
     await pending();
-    expect(fixture.componentInstance.allLoaded()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('a.student-link')).toBeNull();
+    expect(fixture.componentInstance.hasStudentsPage()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('a.student-link')).not.toBeNull();
+    http.expectNone(req => req.url === BASE + '/students');
+    fixture.componentInstance.cursor.moreStudents();
+    tick();
     const next = request(BASE + '/students');
     expect(next.request.params.get('cursor')).toBe('opaque');
     next.flush(students);
     await settle();
-    expect(fixture.componentInstance.allLoaded()).toBe(true);
+    expect(fixture.componentInstance.hasStudentsPage()).toBe(true);
     expect(fixture.componentInstance.filtered()).toHaveLength(3);
   });
 
-  it('sorts by spend or name and pages twenty students at a time', async () => {
+  it('sorts and searches all students loaded from the cursor pages', async () => {
     const many = Array.from({ length: 24 }, (_, index) => ({
       ...students.items[0],
       student_id: `student-${String(index).padStart(2, '0')}`,
@@ -139,41 +142,14 @@ describe('CourseAiActivityComponent', () => {
     await load({ ...students, items: many });
     const page = fixture.componentInstance;
     expect(page.filtered()[0].id).toBe('student-23');
-    expect(page.rows()).toHaveLength(20);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
-    ).not.toBeNull();
+    expect(page.rows()).toHaveLength(24);
     page.onSort({ key: 'costRank', direction: 'asc' });
     expect(page.filtered()[0].id).toBe('student-00');
     page.onSort({ key: 'name', direction: 'asc' });
     expect(page.sort()).toEqual({ key: 'name', direction: 'asc' });
-    page.page.set(1);
     page.search.set('bruno');
     tick();
-    expect(page.page()).toBe(0);
     expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
-
-    page.page.set(1);
-    page.pageSize.set(10);
-    tick();
-    expect(page.pageSize()).toBe(10);
-    expect(page.page()).toBe(0);
-  });
-
-  it('clamps the page when the available roster shrinks after a refresh', async () => {
-    await load();
-    fixture.componentRef.setInput(
-      'rosterStudents',
-      Array.from({ length: 25 }, (_, i) => ({ id: 'new-' + i, name: 'Student ' + i })),
-    );
-    tick();
-    fixture.componentInstance.page.set(2);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(2);
-    fixture.componentRef.setInput('rosterStudents', []);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(0);
-    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
   it('changes the chart granularity without reloading the student list', async () => {
     await load();

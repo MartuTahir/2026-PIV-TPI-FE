@@ -6,8 +6,6 @@ import {
   effect,
   ElementRef,
   inject,
-  Injector,
-  afterNextRender,
   linkedSignal,
   signal,
   untracked,
@@ -23,7 +21,6 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericCallout,
-  GenericPagination,
   GenericSearchField,
   GenericSkeleton,
   GenericTable,
@@ -32,7 +29,6 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import {
   errorCodeMessage,
   errorStatus,
@@ -51,12 +47,8 @@ import {
   type CourseAiLeaveConfirmable,
   CourseAiUnsavedChangesRegistry,
 } from '../../data-access/course-ai-unsaved-changes.guard';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
-import type {
-  CourseCreditQuery,
-  ProfessorCreditSummary,
-} from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { marketCredits } from '../../../../shared/ai-credits/data-access/credit-distribution';
@@ -78,16 +70,10 @@ import {
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
-  isTransientCourseCreditsFailure,
   searchableCreditName,
-  maintainCourseCreditPage,
   compareCreditDecimal,
   createCourseCreditContext,
-  loadAllCourseCreditStudents,
-  sameCreditQuery,
-  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
-import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -155,12 +141,10 @@ interface CreditStudent {
   imports: [
     RouterLink,
     TPipe,
-    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericPagination,
     GenericSearchField,
     GenericSkeleton,
     GenericTable,
@@ -191,7 +175,6 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly leaveRegistry = inject(CourseAiUnsavedChangesRegistry);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   readonly search = signal('');
   private readonly table = viewChild<GenericTable>('creditsTable');
   protected readonly administration = viewChild(CourseCreditAdministrationComponent);
@@ -386,20 +369,14 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
    */
   readonly summary = this.service.summaryResource(this.context.query);
   readonly studentsCurrent = computed(() => this.cursor.isStudentsQuery(this.context.query()));
-  /** Every page is read before the table is shown, so search, order and pages cover everyone. */
-  readonly allLoaded = computed(
-    () =>
-      this.studentsCurrent() &&
-      this.cursor.studentsAsOf() !== null &&
-      this.cursor.studentsNextCursor() === null,
+  /** The first cursor page is shown while later pages remain available on demand. */
+  readonly hasStudentsPage = computed(
+    () => this.studentsCurrent() && this.cursor.studentsAsOf() !== null,
   );
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
-  readonly page = signal(0);
   readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
     key: 'name',
     direction: 'asc',
@@ -452,25 +429,22 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
       return compareCreditDecimal(a.values[field], b.values[field]) * factor;
     });
   });
-  /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
+  /** All currently loaded cursor pages are shown in the selected local order. */
   readonly rows = computed<GenericTableRow[]>(() => {
-    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
-    return this.filtered()
-      .slice(start, start + this.pageSize())
-      .map((row, index, page) => {
-        const rank = desc ? page.length - index : index;
-        return {
-          id: row.id,
-          name: row.name,
-          allocated: row.allocated,
-          consumed: row.consumed,
-          available: row.available,
-          allocatedRank: rank,
-          consumedRank: rank,
-          availableRank: rank,
-        };
-      });
+    return this.filtered().map((row, index, page) => {
+      const rank = desc ? page.length - index : index;
+      return {
+        id: row.id,
+        name: row.name,
+        allocated: row.allocated,
+        consumed: row.consumed,
+        available: row.available,
+        allocatedRank: rank,
+        consumedRank: rank,
+        availableRank: rank,
+      };
+    });
   });
   readonly studentColumns = computed<GenericTableColumn[]>(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
@@ -516,17 +490,8 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const first = key === 'name' ? 'asc' : 'desc';
     const direction = current.key === key ? (current.direction === 'asc' ? 'desc' : 'asc') : first;
     this.sort.set({ key, direction });
-    this.page.set(0);
     this.table()?.sortKey.set(key);
     this.table()?.sortDir.set(direction);
-  }
-  /** Another page of the table: the focus goes to the top of the list, the range is announced. */
-  goToPage(page: number): void {
-    this.page.set(page);
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('#credit-students-list')?.focus(),
-      { injector: this.injector },
-    );
   }
   /** "Limpiar filtros" of the filtered empty state. */
   clearSearch(): void {
@@ -559,23 +524,8 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
       this.leaveRegistry.unregister(this);
       this.leaveDecision?.(false);
     });
-    maintainCourseCreditPage(
-      this.search,
-      this.page,
-      computed(() => this.filtered().length),
-      this.pageSize,
-    );
     effect(() => {
-      const query = this.context.query();
-      if (!query) return;
-      if (this.summary.status() === 'resolved' && this.summary.hasValue()) {
-        const data = this.summary.value();
-        if (data?.courseCohortId === query.cohortId) this.refreshStudentsOnChange(query, data);
-      }
-    });
-    pollEvery(() => this.refreshSummary(), {
-      intervalMs: COURSE_CREDITS_POLL_MS,
-      isBusy: () => this.summary.isLoading(),
+      if (!this.context.query()) this.summary.set(undefined);
     });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
@@ -618,53 +568,16 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
           .catch((error: unknown) => this.logger.error('Could not choose the student', error));
       });
     });
-    loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
-    effect(() => {
-      const pending = this.pendingStudentRefresh();
-      if (!pending) return;
-      if (!sameCreditQuery(pending, this.context.query())) {
-        this.pendingStudentRefresh.set(undefined);
-        return;
-      }
-      if (
-        !this.studentsCurrent() ||
-        this.cursor.studentsAsOf() === null ||
-        this.cursor.studentsPage.isLoading() ||
-        this.cursor.studentsRefresh.isLoading() ||
-        this.cursor.studentsPage.error() ||
-        this.cursor.studentsRefresh.error()
-      )
-        return;
-      untracked(() => {
-        this.cursor.refreshStudentsInBackground();
-        this.pendingStudentRefresh.set(undefined);
-      });
-    });
   }
-  /**
-   * Poll the summary for balance changes. A successful table read is refreshed only when the
-   * balance changes (see refreshStudentsOnChange). Transient table failures retry on the next poll.
-   */
+  /** Reload the course summary and student rows after an explicit retry. */
   refreshSummary(): void {
-    this.retryTransientStudents();
     if (
       this.context.query() &&
       !this.summary.isLoading() &&
       canRetryCourseCredits(this.summary.error())
-    )
+    ) {
       this.summary.reload();
-  }
-  /** A failed table read can recover on the next poll even when the summary balance did not change. */
-  private retryTransientStudents(): void {
-    if (
-      !this.studentsCurrent() ||
-      this.cursor.studentsPage.isLoading() ||
-      this.cursor.studentsRefresh.isLoading()
-    )
-      return;
-    const failure = this.cursor.studentsRefresh.error() ?? this.cursor.studentsPage.error();
-    if (isTransientCourseCreditsFailure(failure)) {
-      this.cursor.retryStudents();
+      this.cursor.refreshStudents();
     }
   }
   /** Retry only the roster, preserving the financial reads and the current draft. */
@@ -676,28 +589,11 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     )
       this.roster.reload();
   }
-  /** Balance last seen in this context, to tell a change from a repeated summary. */
-  private seenBalance: { query: CourseCreditQuery; balance: string } | undefined;
-  /** A balance change stays pending until the student cursor can accept its refresh. */
-  private readonly pendingStudentRefresh = signal<CourseCreditQuery | undefined>(undefined);
-  /**
-   * There is no push from llm-service: an allocation, a top-up or an AI use shows as a change of
-   * the course balance, and only then are the student pages read again, in the background.
-   */
-  private refreshStudentsOnChange(query: CourseCreditQuery, data: ProfessorCreditSummary): void {
-    const balance = JSON.stringify(data.financial.balance);
-    const seen = this.seenBalance;
-    this.seenBalance = { query, balance };
-    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance)
-      this.pendingStudentRefresh.set(query);
-  }
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {
     this.pool.reload();
     this.allPools.reload();
     this.budgetManager()?.refresh();
-    this.seenBalance = undefined;
-    this.pendingStudentRefresh.set(undefined);
     this.summary.reload();
     this.cursor.refreshStudents();
   }

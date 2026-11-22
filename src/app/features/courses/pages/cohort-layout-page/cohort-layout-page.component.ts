@@ -41,6 +41,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
+import { canUseCohortCapability, isCohortManager } from '../../data-access/cohort-access-policy';
 import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -532,11 +533,7 @@ export class CohortLayoutPageComponent {
   });
 
   readonly isGestor = computed(() => {
-    const membershipRole = this.facade.membership()?.role;
-    if (membershipRole === 'GESTOR') {
-      return true;
-    }
-    return this.cohort()?.professorRole === 'GESTOR';
+    return isCohortManager(this.facade.membership(), this.cohort()?.professorRole);
   });
 
   /**
@@ -545,14 +542,18 @@ export class CohortLayoutPageComponent {
    * the snapshot arrives the manager of the course keeps both, as before.
    */
   readonly canAssignProfessors = computed(() =>
-    this.capabilities.state() === 'ready'
-      ? this.capabilities.has('course.professor-invitation.write')
-      : this.isGestor(),
+    canUseCohortCapability(
+      this.capabilities.state(),
+      () => this.capabilities.has('course.professor-invitation.write'),
+      this.isGestor() ? 'GESTOR' : null,
+    ),
   );
   readonly canReadProfessors = computed(() =>
-    this.capabilities.state() === 'ready'
-      ? this.capabilities.has('course.cohort-professors.read')
-      : this.isGestor(),
+    canUseCohortCapability(
+      this.capabilities.state(),
+      () => this.capabilities.has('course.cohort-professors.read'),
+      this.isGestor() ? 'GESTOR' : null,
+    ),
   );
 
   readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {

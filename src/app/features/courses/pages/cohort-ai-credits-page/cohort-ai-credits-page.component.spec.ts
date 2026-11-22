@@ -280,7 +280,7 @@ describe('CohortAiCreditsPageComponent', () => {
     });
     latestSnapshot!.flush(students);
     await settle();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.hasStudentsPage()).toBe(true);
     page.refreshSummary();
     tick();
     request(BASE).flush(summaryWithConsumed('8000.000'));
@@ -332,7 +332,7 @@ describe('CohortAiCreditsPageComponent', () => {
     request(BASE + '/students').flush(students);
     await settle();
     http.expectNone(() => true);
-    expect(page.allLoaded()).toBe(true);
+    expect(page.hasStudentsPage()).toBe(true);
   });
   it('tells the professor why credits cannot be distributed in a course without budget', async () => {
     canWrite.set(true);
@@ -343,15 +343,17 @@ describe('CohortAiCreditsPageComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-administration form'),
     ).toBeNull();
   });
-  it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
+  it('shows course students as cursor pages are loaded, telling apart states without zeros', async () => {
     tick();
     request(BASE).flush(summary);
     request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
     await pending();
-    // A student may be on a page not loaded yet: the table waits for the last page, read alone.
-    expect(fixture.componentInstance.allLoaded()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
-    expect(text()).not.toContain('Ver más');
+    // The first server page is visible before the cursor is advanced.
+    expect(fixture.componentInstance.hasStudentsPage()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
+    http.expectNone(req => req.url === BASE + '/students');
+    fixture.componentInstance.cursor.moreStudents();
+    tick();
     const next = request(BASE + '/students');
     expect(next.request.params.get('cursor')).toBe('opaque');
     next.flush(students);
@@ -562,7 +564,7 @@ describe('CohortAiCreditsPageComponent', () => {
     ).componentInstance as CourseCreditAdministrationComponent;
     expect(administration.recipients()).toEqual([student.student_id]);
   });
-  it('pages the credit table twenty students at a time and goes back to the first page on search', async () => {
+  it('shows all loaded cursor rows and searches the loaded students', async () => {
     tick();
     request(BASE).flush(summary);
     const many = Array.from({ length: 24 }, (_, index) => ({
@@ -574,23 +576,10 @@ describe('CohortAiCreditsPageComponent', () => {
     const page = fixture.componentInstance;
     // Ana and Bruno are roster students without records here.
     expect(page.filtered()).toHaveLength(26);
-    expect(page.rows()).toHaveLength(20);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
-    ).not.toBeNull();
-    page.page.set(1);
-    tick();
-    expect(page.rows()).toHaveLength(6);
+    expect(page.rows()).toHaveLength(26);
     page.search.set('bruno');
     tick();
-    expect(page.page()).toBe(0);
     expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
-
-    page.page.set(1);
-    page.pageSize.set(10);
-    tick();
-    expect(page.pageSize()).toBe(10);
-    expect(page.page()).toBe(0);
   });
   it('cancels old requests on cohort change and pauses on logout or explicitly disabled AI', async () => {
     tick();
@@ -633,12 +622,8 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(fixture.componentInstance.rosterIncomplete()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
-    fixture.componentInstance.page.set(2);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(2);
     roster.value.set(value);
     tick();
-    expect(fixture.componentInstance.page()).toBe(0);
     expect(fixture.componentInstance.rosterIncomplete()).toBe(false);
   });
   it('searches students by name ignoring accents and says when nobody matches', async () => {
@@ -653,7 +638,7 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(text()).toContain('Ningún alumno de la lista coincide');
     http.expectNone(() => true);
   });
-  it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
+  it('refreshes the summary explicitly without polling the roster or student pages', async () => {
     await load();
     const page = fixture.componentInstance;
     expect(text()).not.toContain('Actualizar datos');
@@ -663,15 +648,15 @@ describe('CohortAiCreditsPageComponent', () => {
     await settle();
     http.expectNone(req => req.url === BASE + '/students');
     expect(roster.reload).not.toHaveBeenCalled();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.hasStudentsPage()).toBe(true);
   });
-  it('retries an unavailable student table on the next poll even with an unchanged summary', async () => {
+  it('retries an unavailable student table when the professor requests a refresh', async () => {
     tick();
     request(BASE).flush(summary);
     request(BASE + '/students').flush({}, { status: 503, statusText: 'Unavailable' });
     await settle();
     const page = fixture.componentInstance;
-    expect(page.allLoaded()).toBe(false);
+    expect(page.hasStudentsPage()).toBe(false);
 
     page.refreshSummary();
     tick();
@@ -679,7 +664,7 @@ describe('CohortAiCreditsPageComponent', () => {
     request(BASE + '/students').flush(students);
     await settle();
 
-    expect(page.allLoaded()).toBe(true);
+    expect(page.hasStudentsPage()).toBe(true);
     expect(text()).toContain('Ana Pérez');
   });
 
@@ -719,7 +704,7 @@ describe('CohortAiCreditsPageComponent', () => {
     request(BASE + '/students').flush(students);
     await settle();
     expect(roster.reload).not.toHaveBeenCalled();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.hasStudentsPage()).toBe(true);
   });
   it('ends loading with an error when the backend repeats a student cursor', async () => {
     tick();

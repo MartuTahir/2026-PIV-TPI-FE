@@ -15,7 +15,7 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
-  CourseSectionPageResponse,
+  CourseSectionItem,
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
@@ -109,56 +109,50 @@ class SectionRestrictionsServiceStub {
   readonly restrictions = vi.fn(() => this.resource);
   readonly sectionListResource = {
     hasValue: () => true,
-    value: signal<CourseSectionPageResponse | undefined>({
-      content: [
-        {
-          id: SECTION.id,
-          courseCohortId: SECTION.courseCohortId,
-          title: SECTION.title,
-          orderIndex: SECTION.orderIndex,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 2,
-        },
-        {
-          id: '7aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Unidad previa',
-          parentSectionId: SECTION.id,
-          orderIndex: 1,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-        {
-          id: '9aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Subsección siguiente',
-          parentSectionId: SECTION.id,
-          orderIndex: 2,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-        {
-          id: '8aa28d82-c436-48e1-8181-c530ec214f89',
-          courseCohortId: SECTION.courseCohortId,
-          title: 'Otra unidad raíz',
-          orderIndex: 2,
-          isVisible: true,
-          isActive: true,
-          activeActivityCount: 1,
-        },
-      ],
-      page: 0,
-      size: 50,
-      totalElements: 2,
-      totalPages: 1,
-    }),
+    value: signal<CourseSectionItem[] | undefined>([
+      {
+        id: SECTION.id,
+        courseCohortId: SECTION.courseCohortId,
+        title: SECTION.title,
+        orderIndex: SECTION.orderIndex,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 2,
+      },
+      {
+        id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Unidad previa',
+        parentSectionId: SECTION.id,
+        orderIndex: 1,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+      {
+        id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Subsección siguiente',
+        parentSectionId: SECTION.id,
+        orderIndex: 2,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+      {
+        id: '8aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: SECTION.courseCohortId,
+        title: 'Otra unidad raíz',
+        orderIndex: 2,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 1,
+      },
+    ]),
     isLoading: signal(false),
     error: signal<unknown>(undefined),
     reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>;
+  } as unknown as HttpResourceRef<CourseSectionItem[] | undefined>;
   readonly listSections = vi.fn(() => this.sectionListResource);
   readonly replaceRestrictions = vi.fn(
     (_id: string, configuration: SectionRestrictionConfiguration) => of(configuration),

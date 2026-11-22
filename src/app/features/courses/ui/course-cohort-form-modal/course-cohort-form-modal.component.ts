@@ -92,6 +92,12 @@ import type {
   CourseImportSubjectRef,
   CourseImportViolation,
 } from '../../data-access/course-import/course-import.api.models';
+import {
+  cohortYear,
+  importUnavailableReason,
+  violationParams,
+  type ImportUnavailableReason,
+} from '../../data-access/course-import/course-import-display';
 import { COURSE_JSON_IMPORT_ENABLED } from '../../data-access/course-import/course-import.flag';
 import {
   buildCourseImportRequest,
@@ -157,12 +163,6 @@ const CONTENT_STEP_ID = 'content';
 const OFFERED_CLASS_DAYS = CLASS_DAYS.filter(day => day !== 'SUNDAY');
 
 /**
- * Why the server's dry run did not answer: the endpoint is not there (404, 501), the teacher may not
- * use it (403), the server failed (5xx), the network is down (status 0), or any other failure.
- */
-type ImportUnavailableReason = 'notFound' | 'forbidden' | 'server' | 'network' | 'other';
-
-/**
  * The server's dry run of an imported document. `unavailable` when the endpoint did not answer
  * (it may not exist yet): the teacher can still create the course.
  */
@@ -174,51 +174,6 @@ type ImportCheck =
   | { readonly status: 'unavailable'; readonly reason: ImportUnavailableReason };
 
 /** Maps the HTTP status of a failed dry run to the reason the teacher is shown. */
-function importUnavailableReason(status: number): ImportUnavailableReason {
-  if (status === 404 || status === 501) return 'notFound';
-  if (status === 403) return 'forbidden';
-  if (status === 0) return 'network';
-  if (status >= 500) return 'server';
-  return 'other';
-}
-
-/** The scalar values of a violation's params, the only ones a translated text can show. */
-function scalarParams(params: CourseImportViolation['params']): Record<string, string | number> {
-  return Object.fromEntries(
-    Object.entries(params ?? {}).filter(
-      ([, value]) => typeof value === 'string' || typeof value === 'number',
-    ),
-  );
-}
-
-/**
- * The params a violation's text shows. A related field (the `field` of DATE_ORDER) is a snake_case
- * key of the same object as the violation path: it goes through the same path mapping as the path,
- * so the text names the field in the teacher's keys.
- */
-function violationParams(
-  violation: CourseImportViolation,
-  languages: Readonly<Record<string, CourseImportKeyLanguage>>,
-): Record<string, string | number> {
-  const params = scalarParams(violation.params);
-  // The backend numbers the duplicate option from 0 (`duplicate_of`); the text numbers it from 1.
-  const duplicateOf = params['duplicate_of'];
-  if (violation.code === 'COURSE_IMPORT_DUPLICATE_OPTION' && typeof duplicateOf === 'number') {
-    return { ...params, duplicateOf: duplicateOf + 1 };
-  }
-  const field = params['field'];
-  if (typeof field !== 'string') return params;
-  const cut = violation.path.lastIndexOf('.');
-  const related = cut === -1 ? field : `${violation.path.slice(0, cut)}.${field}`;
-  return { ...params, field: courseImportServerPath(related, languages) };
-}
-
-/** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
-function cohortYear(startDate: string): number {
-  const year = Number(startDate.slice(0, 4));
-  return Number.isInteger(year) && year > 0 ? year : new Date().getFullYear();
-}
-
 @Component({
   selector: 'app-course-cohort-form-modal',
   standalone: true,

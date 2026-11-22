@@ -450,8 +450,10 @@ export class SectionSettingsPageComponent {
     const currentSectionId = this.sectionId();
     const currentSection = this.section();
     const parentId = currentSection?.parentSectionId ?? currentSectionId;
-    const page = this.sectionListResource.hasValue() ? this.sectionListResource.value() : undefined;
-    return (page?.content ?? []).filter(
+    const sections = this.sectionListResource.hasValue()
+      ? this.sectionListResource.value()
+      : undefined;
+    return (sections ?? []).filter(
       candidate =>
         candidate.isActive &&
         candidate.id !== currentSectionId &&

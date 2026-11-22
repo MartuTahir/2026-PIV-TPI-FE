@@ -1,12 +1,4 @@
-import {
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-  type Signal,
-  type WritableSignal,
-} from '@angular/core';
+import { computed, effect, inject, signal, type Signal, type WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
@@ -23,7 +15,6 @@ import {
 import { domainLabel } from '../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
 import { formatUsd } from '../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 import { CohortContextFacade } from './cohort-context.facade';
-import type { CourseAiCreditCursorStore } from './course-ai-credit-cursor.store';
 import type {
   CourseCreditGroup,
   CourseCreditQuery,
@@ -32,35 +23,6 @@ import type {
   ProfessorCreditStudent,
 } from './course-ai-credit.models';
 import { foldText } from '../../../core/utils/fold-text';
-
-/**
- * Milliseconds between the silent reads of the credit pages (`pollEvery`: no button, no message),
- * like the coin balance of the market: a top-up or a use of the tutor shows up by itself.
- */
-export const COURSE_CREDITS_POLL_MS = 15_000;
-
-type CourseAiCreditCursor = InstanceType<typeof CourseAiCreditCursorStore>;
-
-/**
- * Keeps reading credit pages until the backend reports no next cursor, so the per-student tables
- * can search, sort and paginate every student. Call it in an injection context.
- */
-export function loadAllCourseCreditStudents(
-  cursor: CourseAiCreditCursor,
-  current: () => boolean,
-): void {
-  effect(() => {
-    if (
-      current() &&
-      cursor.studentsAsOf() !== null &&
-      cursor.studentsNextCursor() !== null &&
-      !cursor.studentsPage.isLoading() &&
-      !cursor.studentsRefresh.isLoading() &&
-      !cursor.studentsPage.error()
-    )
-      untracked(() => cursor.moreStudents());
-  });
-}
 
 /**
  * Orders two decimal strings as the backend sent them, digit by digit, without turning money into
