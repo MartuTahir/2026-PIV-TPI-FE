@@ -60,6 +60,7 @@ import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
 } from '../../../../data-access/admin-course-catalog.service';
+import { reloadWhenDue } from '../../data-access/reload-when-due';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
   COURSE_FUNCTIONS,
@@ -334,7 +335,14 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const start = this.page() * this.pageSize();
     return this.tableRows().slice(start, start + this.pageSize());
   });
-  readonly exceptionCount = computed(() => this.exceptionItems().length);
+  /**
+   * The courses of the catalog with their own rule. An exception of a course the catalog does not
+   * list (closed, or of another scope) is not a row of the table, so it counts nowhere.
+   */
+  readonly exceptionCount = computed(() => {
+    const listed = new Set(this.catalog.entries().map(course => course.id));
+    return this.exceptionItems().filter(item => listed.has(item.courseId)).length;
+  });
   /** The courses that follow the general configuration. */
   readonly otherCourses = computed(() =>
     Math.max(0, this.catalog.entries().length - this.exceptionCount()),
@@ -472,6 +480,17 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly currentPolicyForEditor = computed(() => this.policyOfFunction());
 
   constructor() {
+    // "Cambio programado" and the counters change by themselves once the date passes.
+    reloadWhenDue(
+      () => [
+        this.policyOfFunction()?.pendingEffectiveAt,
+        ...this.exceptionItems().map(item => item.pendingEffectiveAt),
+      ],
+      () => {
+        this.policy.reload();
+        if (this.hasCourseSection()) this.exceptions.reload();
+      },
+    );
     this.catalog.explainFailuresWhileOnDisplay(this.destroyRef);
     this.breadcrumbs.bindPageCrumbs(() => [{ label: this.functionName() }]);
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
@@ -511,6 +530,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       // Switching function changes only the params: the catalog is asked for here too.
       if (this.hasCourseSection()) this.catalog.ensureLoaded();
     });
+    // The catalog is read once per session: courses created or closed since then count too.
+    if (this.hasCourseSection()) this.catalog.reload();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       // `models` and `policy` were two tabs before, and `courses` is now a section of the first
       // one: their old links land on Configuración (the courses one scrolls to its section).

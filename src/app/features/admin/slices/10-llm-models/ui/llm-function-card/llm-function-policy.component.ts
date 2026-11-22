@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -11,6 +12,7 @@ import {
   output,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -77,6 +79,18 @@ export type PolicyChangeConfirmer = (
 const MAX_HOLD_HOURS = 8760;
 const MAX_REASON_LENGTH = 500;
 type EffectiveChoice = 'default' | 'now' | 'scheduled';
+
+/** What the person has typed in the form, kept across a read that brings a newer policy. */
+interface PolicyDraft {
+  readonly mode: FunctionMode;
+  readonly effectiveChoice: EffectiveChoice;
+  readonly scheduledAt: string;
+  readonly fallback: string;
+  readonly capAmount: string;
+  readonly capPeriod: string;
+  readonly holdHours: string;
+  readonly reason: string;
+}
 
 const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
   ORGANIZATION: 'users',
@@ -159,6 +173,11 @@ export class LlmFunctionPolicyComponent {
   /** The policy after a save or a cancelled change, so the panel keeps it. */
   readonly policyChanged = output<FunctionPolicy>();
   /**
+   * Cancelling the scheduled change failed, most likely because it already applied: the panel
+   * reads the policy again so the notice and the saved mode stop showing the old one.
+   */
+  readonly policyStale = output<void>();
+  /**
    * The end of a `save()` asked by the drawer: `true` when the policy is stored, `false` when it
    * was not (invalid, refused in the impact dialog or failed). The drawer saves the model next.
    */
@@ -215,6 +234,22 @@ export class LlmFunctionPolicyComponent {
   readonly failure = signal<string | null>(null);
   /** What the last successful action did, for the live region. */
   readonly notice = signal<string | null>(null);
+  /**
+   * The form of a save refused with a 409: someone else changed the policy. The panel reads it
+   * again, which resets every field to the new policy; this puts back what the person typed, so
+   * they only have to look at the failure and save again.
+   */
+  private keptDraft: PolicyDraft | null = null;
+
+  constructor() {
+    effect(() => {
+      this.current();
+      const draft = this.keptDraft;
+      if (!draft) return;
+      this.keptDraft = null;
+      untracked(() => this.restore(draft));
+    });
+  }
 
   readonly history = this.models.policyHistoryResource(
     () => this.fn(),
@@ -554,6 +589,7 @@ export class LlmFunctionPolicyComponent {
     this.saving.set(true);
     this.failure.set(null);
     this.notice.set(null);
+    this.keptDraft = null;
     const fn = this.fn();
     this.confirmChange()(
       fn,
@@ -631,6 +667,12 @@ export class LlmFunctionPolicyComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
+          if (errorStatus(error) === 409) {
+            // Taken before the error text, which may already ask the panel for the new policy.
+            this.keptDraft = this.draft();
+            // The next attempt goes against the new version: it is another request, not a replay.
+            this.lastSubmission = null;
+          }
           this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
           this.saveDone.emit(false);
         },
@@ -665,6 +707,7 @@ export class LlmFunctionPolicyComponent {
         error: (error: unknown) => {
           this.cancelling.set(false);
           this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
+          this.policyStale.emit();
         },
       });
   }
@@ -686,6 +729,30 @@ export class LlmFunctionPolicyComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  private draft(): PolicyDraft {
+    return {
+      mode: this.mode(),
+      effectiveChoice: this.effectiveChoice(),
+      scheduledAt: this.scheduledAt(),
+      fallback: this.fallback(),
+      capAmount: this.capAmount(),
+      capPeriod: this.capPeriod(),
+      holdHours: this.holdHours(),
+      reason: this.reason(),
+    };
+  }
+
+  private restore(draft: PolicyDraft): void {
+    this.mode.set(draft.mode);
+    this.effectiveChoice.set(draft.effectiveChoice);
+    this.scheduledAt.set(draft.scheduledAt);
+    this.fallback.set(draft.fallback);
+    this.capAmount.set(draft.capAmount);
+    this.capPeriod.set(draft.capPeriod);
+    this.holdHours.set(draft.holdHours);
+    this.reason.set(draft.reason);
   }
 
   private refreshHistory(): void {

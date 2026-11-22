@@ -61,6 +61,7 @@
             [deferConfirm]="true"
             [confirmChange]="confirmFromReview"
             (policyChanged)="policy.reload()"
+            (policyStale)="policy.reload()"
             (saveDone)="onPolicySaveDone($event)"
           />
           @if (credentialLimits(); as limits) {

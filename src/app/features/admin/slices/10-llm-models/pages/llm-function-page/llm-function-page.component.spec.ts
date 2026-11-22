@@ -71,6 +71,7 @@ const editorOf = (page: LlmFunctionPageComponent): LlmFunctionPolicyComponent =>
 describe('LlmFunctionPageComponent', () => {
   const catalog = {
     ensureLoaded: vi.fn(),
+    reload: vi.fn(),
     explainFailuresWhileOnDisplay: vi.fn(),
     state: signal('ready'),
     entries: signal([
@@ -304,6 +305,32 @@ describe('LlmFunctionPageComponent', () => {
     expect(section.querySelector('generic-pagination')).toBeNull();
     expect(section.querySelector('generic-input')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('.bulk-bar')).toBeNull();
+  });
+
+  it('readsTheCourseCatalogAgainOnEntering_soCoursesCreatedOrClosedSinceCount', async () => {
+    await settings();
+
+    expect(catalog.ensureLoaded).toHaveBeenCalled();
+    expect(catalog.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('anExceptionOfACourseTheCatalogDoesNotListCountsNowhere', async () => {
+    const own = (courseId: string) => ({
+      courseId,
+      courseName: courseId,
+      function: 'TUTOR',
+      mode: 'TEACHER_KEY_ONLY',
+      version: 2,
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      updatedAt: null,
+      pendingRemoval: false,
+    });
+    models.coursePoliciesResource.mockReturnValueOnce(resource([own('c1'), own('closed')]));
+    const { page } = await settings();
+
+    expect(page.exceptionCount()).toBe(1);
+    expect(page.otherCourses()).toBe(2);
   });
 
   it('offersToCustomizeEveryCourseWhenNoneHasItsOwnRule', async () => {
@@ -586,6 +613,47 @@ describe('LlmFunctionPageComponent', () => {
     const stub = (page as unknown as { modelPanel(): FunctionsPanelStub }).modelPanel();
     return { harness, page, stub, root: harness.routeNativeElement! };
   };
+
+  it('readsThePolicyAndTheExceptionsAgainWhenAScheduledChangePassedWhileTheTabWasHidden', async () => {
+    const start = Date.now();
+    const soon = new Date(start + 60_000).toISOString();
+    const policies = resource([
+      {
+        function: 'TUTOR',
+        mode: 'OFF',
+        version: 1,
+        pendingMode: 'ORGANIZATION',
+        pendingEffectiveAt: soon,
+      },
+    ]);
+    const exceptions = resource([]);
+    models.policiesResource.mockReturnValueOnce(policies);
+    models.coursePoliciesResource.mockReturnValueOnce(exceptions);
+    await settings();
+    expect(policies.reload).not.toHaveBeenCalled();
+
+    // The tab was hidden for two minutes: the clock moved past the date, the timer did not fire.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start + 120_000);
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    clock.mockRestore();
+
+    expect(policies.reload).toHaveBeenCalledTimes(1);
+    expect(exceptions.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('readsThePolicyAgainWhenCancellingTheScheduledChangeFails', async () => {
+    const policies = resource([{ function: 'TUTOR', mode: 'OFF', version: 1 }]);
+    models.policiesResource.mockReturnValueOnce(policies);
+    const { page } = await settings();
+
+    editorOf(page).policyStale.emit();
+
+    expect(policies.reload).toHaveBeenCalledTimes(1);
+  });
 
   it('hasNoSummaryColumnThatRepeatsTheEditors', async () => {
     const { root } = await settings();

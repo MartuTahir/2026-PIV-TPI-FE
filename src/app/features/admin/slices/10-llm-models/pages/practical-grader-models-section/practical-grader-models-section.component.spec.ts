@@ -22,11 +22,13 @@ describe('PracticalGraderModelsSectionComponent', () => {
   let saved: FakeHttpResource<PracticalGraderModelsAnswer>;
   let api: { resource: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let cards: FakeHttpResource<readonly unknown[]>;
 
   function render(list: PracticalGraderModelsAnswer = []): HTMLElement {
     saved = fakeHttpResource<PracticalGraderModelsAnswer>(list);
     api = { resource: vi.fn(() => saved), save: vi.fn(() => of([])) };
     toast = { success: vi.fn(), error: vi.fn() };
+    cards = fakeHttpResource<readonly unknown[]>([GROQ_CARD]);
     TestBed.configureTestingModule({
       imports: [PracticalGraderModelsSectionComponent],
       providers: [
@@ -35,7 +37,7 @@ describe('PracticalGraderModelsSectionComponent', () => {
         { provide: PracticalGraderModelsService, useValue: api },
         {
           provide: LlmProvidersService,
-          useValue: { cardsResource: vi.fn(() => fakeHttpResource([GROQ_CARD])) },
+          useValue: { cardsResource: vi.fn(() => cards) },
         },
         { provide: PermissionsService, useValue: { can: () => true } },
         { provide: ToastService, useValue: toast },
@@ -62,6 +64,15 @@ describe('PracticalGraderModelsSectionComponent', () => {
     ]);
     expect(saved.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('reads the catalog again when the functions panel registers a model', () => {
+    render();
+
+    section.reloadCards();
+
+    expect(cards.reload).toHaveBeenCalledTimes(1);
+    expect(saved.reload).not.toHaveBeenCalled();
   });
 
   it('explains that an empty list admits any model', () => {

@@ -65,6 +65,7 @@ import {
 } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import { practicalGraderListOf } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.models';
 import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
+import { reloadWhenDue } from '../../../admin/slices/10-llm-models/data-access/reload-when-due';
 import {
   CourseAiFunction,
   CourseAiFunctionStatus,
@@ -416,6 +417,14 @@ export class CourseAiPanelComponent {
   });
 
   constructor() {
+    // "Cambia el dd/mm" changes by itself once the date passes.
+    reloadWhenDue(
+      () =>
+        this.aiFunctionsFailed()
+          ? []
+          : this.aiFunctions.value().map(item => item.pendingChange?.effectiveAt),
+      () => this.aiFunctions.reload(),
+    );
     let seenSwitches: string | undefined;
     effect(() => {
       const switches = this.courseAiSwitches();

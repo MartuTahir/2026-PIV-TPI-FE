@@ -27,6 +27,7 @@ import {
   of,
   Subscription,
   switchMap,
+  tap,
   throwError,
   toArray,
 } from 'rxjs';
@@ -228,6 +229,8 @@ export class LlmFunctionsPanelComponent {
 
   /** The card of the function screen, whose model editor the page saves with its own bar. */
   private readonly inlineCard = viewChild(LlmFunctionCardComponent);
+  /** Reads its own catalog: a model registered here must show up in its list too. */
+  private readonly practicalGraderModels = viewChild(PracticalGraderModelsSectionComponent);
   /** The saved principal model, as the card names it. */
   readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
   readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
@@ -1127,9 +1130,7 @@ export class LlmFunctionsPanelComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.localSavedDrafts.update(current =>
-            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
-          );
+          this.forgetLocalDraft('AGENT');
           this.setBusy('AGENT', false);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.agentRemoved'));
           this.agent.reload();
@@ -1151,6 +1152,8 @@ export class LlmFunctionsPanelComponent {
         next: () => {
           this.setBusy('EVALUATOR', false);
           this.slotHolders.set([]);
+          // A candidate saved in this visit is gone: the card reads the candidate again.
+          this.forgetLocalDraft('EVALUATOR');
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
           this.evaluatorPlaces.reload();
@@ -1190,10 +1193,18 @@ export class LlmFunctionsPanelComponent {
           : 'admin.llm.functions.errors.evaluatorChanged',
       ),
     );
+    this.forgetLocalDraft('EVALUATOR');
     this.activeEvaluator.reload();
     this.evaluatorCandidate.reload();
     this.cards.reload();
     return true;
+  }
+
+  /** @param fn function whose card shows again what the server says is saved */
+  private forgetLocalDraft(fn: LlmFunction): void {
+    this.localSavedDrafts.update(current =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => key !== fn)),
+    );
   }
 
   /** @param mode cards or list */
@@ -1379,7 +1390,10 @@ export class LlmFunctionsPanelComponent {
         }
         return this.providers
           .registerModel(this.keys(), choice.credentialId, choice.modelId, choice.kind ?? undefined)
-          .pipe(map(model => model.id));
+          .pipe(
+            tap(() => this.practicalGraderModels()?.reloadCards()),
+            map(model => model.id),
+          );
       }),
       toArray(),
     );
@@ -1488,6 +1502,8 @@ export class LlmFunctionsPanelComponent {
         return;
       default:
         this.evaluatorCandidate.reload();
+        // A candidate on a model with no place yet takes one: "N de 3" counts it.
+        this.evaluatorPlaces.reload();
     }
   }
 

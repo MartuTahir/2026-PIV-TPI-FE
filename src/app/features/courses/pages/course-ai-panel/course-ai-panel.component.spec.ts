@@ -1188,6 +1188,31 @@ describe('CourseAiPanelComponent', () => {
       expect(text).toContain('API key del docente');
     });
 
+    it('readsTheStatusesAgainOnceTheScheduledChangeComesIntoForce', () => {
+      const start = Date.now();
+      render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          pendingChange: {
+            mode: 'TEACHER_KEY_ONLY',
+            effectiveAt: new Date(start + 60_000).toISOString(),
+          },
+        },
+      ]);
+      expect(aiFunctions.reload).not.toHaveBeenCalled();
+
+      // The tab was hidden while the date passed: showing it again reads the cards.
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start + 120_000);
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      clock.mockRestore();
+
+      expect(aiFunctions.reload).toHaveBeenCalledTimes(1);
+    });
+
     it('showsTheFallbackBalanceWithItsCapAndPeriod', () => {
       const root = render([MY_KEY], [], undefined, [
         {

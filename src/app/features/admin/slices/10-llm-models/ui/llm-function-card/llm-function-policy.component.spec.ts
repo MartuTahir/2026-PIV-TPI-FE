@@ -150,6 +150,52 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.savePolicy).not.toHaveBeenCalled();
   });
 
+  it('aConflictKeepsWhatThePersonTyped_whenThePanelBringsTheNewerException', () => {
+    const exception = (version: number): FunctionPolicy =>
+      policy({ function: 'TUTOR', mode: 'ORGANIZATION', version, isDefault: false });
+    models.saveCoursePolicy.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    render('TUTOR', exception(1));
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('errorText', () => 'Cambió la política en: Algebra.');
+    fixture.detectChanges();
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.reason.set('Usan su propia key');
+    cmp.save();
+    expect(cmp.failure()).toBe('Cambió la política en: Algebra.');
+
+    // The panel read the exceptions again: another teacher had saved version 2.
+    fixture.componentRef.setInput('policy', exception(2));
+    fixture.detectChanges();
+
+    expect(cmp.mode()).toBe('TEACHER_KEY_ONLY');
+    expect(cmp.reason()).toBe('Usan su propia key');
+    expect(cmp.failure()).toBe('Cambió la política en: Algebra.');
+
+    // Saving again goes against the new version, with a new idempotency key.
+    const firstKey = models.saveCoursePolicy.mock.calls[0][3];
+    models.saveCoursePolicy.mockReturnValue(
+      of({ ...exception(3), courseId: 'course-1', pendingRemoval: false } as CourseFunctionPolicy),
+    );
+    cmp.save();
+    expect(models.saveCoursePolicy.mock.calls[1][2]).toEqual(
+      expect.objectContaining({ mode: 'TEACHER_KEY_ONLY', version: 2 }),
+    );
+    expect(models.saveCoursePolicy.mock.calls[1][3]).not.toBe(firstKey);
+  });
+
+  it('aNewPolicyWithNoConflictBeforeStillResetsTheForm', () => {
+    render('TUTOR', policy({ function: 'TUTOR', mode: 'ORGANIZATION', version: 1 }));
+    cmp.reason.set('Nada guardado');
+
+    fixture.componentRef.setInput('policy', policy({ function: 'TUTOR', mode: 'OFF', version: 2 }));
+    fixture.detectChanges();
+
+    expect(cmp.mode()).toBe('OFF');
+    expect(cmp.reason()).toBe('');
+  });
+
   it('savesTheSameRuleForSeveralCoursesInOneRequestWithTheirVersions', () => {
     models.saveCoursePolicies.mockReturnValue(of({ items: [] }));
     const done: boolean[] = [];
@@ -476,6 +522,25 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.cancelPendingPolicy).toHaveBeenCalledWith('TUTOR');
     expect(text(host)).not.toContain('Pasa a «Desactivada»');
     expect(text(host)).toContain('Se canceló el cambio programado');
+  });
+
+  it('aFailedCancelOfTheScheduledChangeAsksThePanelToReadThePolicyAgain', () => {
+    const pending = policy({
+      pendingMode: 'OFF',
+      pendingEffectiveAt: '2026-12-05T12:00:00Z',
+    });
+    // It already applied: there is nothing scheduled to cancel any more.
+    models.cancelPendingPolicy.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    render('TUTOR', pending);
+    let stale = 0;
+    cmp.policyStale.subscribe(() => stale++);
+
+    cmp.cancelPending();
+
+    expect(stale).toBe(1);
+    expect(cmp.cancelling()).toBe(false);
   });
 
   it('asksForTheEffectiveDateOnlyForTheScheduledModes', () => {
