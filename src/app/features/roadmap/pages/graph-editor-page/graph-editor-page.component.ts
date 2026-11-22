@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { formatDate, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -51,8 +51,13 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { contentPreviewKindOf } from '../../../courses/data-access/content-preview';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { isHtmlPage } from '../../../courses/data-access/html-page';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import type { SectionResponse } from '../../../courses/data-access/section.models';
+import { contentIconName } from '../../../courses/ui/section-resource-list/section-resource-list.component';
 import {
   SectionFormModalComponent,
   type SectionFormValue,
@@ -129,7 +134,16 @@ import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
+import {
+  BIOME_LABEL,
+  NODE_TYPE_LABEL,
+  NODE_TYPE_LIST_ICON,
+  SELECTABLE_BIOMES,
+} from '../../ui/labels';
+import { prerequisitesOf } from '../../domain/unlock-rules';
+import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
+import type { ResourceEditTarget } from '../../ui/resource-wizard/resource-wizard.edit';
+import type { WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -280,6 +294,7 @@ interface PendingConnection {
     GraphOverviewPanelComponent,
     PendingRelationInspectorComponent,
     RelationInspectorComponent,
+    ResourceWizardHostComponent,
     RouterLink,
     TPipe,
   ],
@@ -308,6 +323,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly coursesSections = inject(SectionsService);
+  private readonly contentService = inject(CourseContentService);
   readonly challengePoolStore = inject(ChallengePoolStore);
   /** Effective PAR-01/PAR-13/PAR-20 of the cohort, handed to the node editors. */
   readonly courseParameters = inject(CourseParametersStore);
@@ -368,6 +384,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
   private readonly groupsResource = inject(CohortGroupsService).listGroups(
     () => this.courseCohortId() || undefined,
+  );
+  private readonly cohortContents = this.contentService.listContents(
+    () => this.courseCohortId() || undefined,
+    () => undefined,
+    () => true,
+    { quiet: true },
+  );
+  private readonly readyCohortContents = computed<readonly CourseContent[]>(() =>
+    this.cohortContents.error()
+      ? []
+      : (this.cohortContents.value() ?? []).filter(content => content.status === 'READY'),
+  );
+  private readonly cohortContentsById = computed<ReadonlyMap<string, CourseContent>>(
+    () => new Map(this.readyCohortContents().map(content => [content.id, content])),
   );
   private readonly routeContext = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -492,6 +522,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
     this.sectionFormOpen.set(false);
+    this.resourceWizardUnitId.set(null);
+    this.resourceWizardEdit.set(null);
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -1824,14 +1856,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const cohortId = this.courseCohortId();
     const unit = this.store.sectionById(choice.sectionId);
     if (!cohortId || !unit) return;
+    if (choice.kind === 'resource') {
+      this.creationContext.set(null);
+      this.openResourceWizard(unit.id);
+      return;
+    }
     const courseSectionId =
       choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
-    const kind =
-      choice.kind === 'resource'
-        ? 'content'
-        : choice.kind === 'subsection'
-          ? 'subsection'
-          : 'challenge';
+    const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
     void this.router.navigate(
       [
         '/courses',
@@ -1854,9 +1886,109 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  /** Unit open in `ResourceWizardHostComponent` (create or edit mode); null when closed. */
+  readonly resourceWizardUnitId = signal<string | null>(null);
+  /** Resource being edited in `ResourceWizardHostComponent`; null when adding new resources. */
+  readonly resourceWizardEdit = signal<ResourceEditTarget | null>(null);
+
+  /** Courses section the wizard publishes into; empty for OWN-roadmap units. */
+  readonly resourceWizardCourseSectionId = computed(() => {
+    const unitId = this.resourceWizardUnitId();
+    if (!unitId || this.isOwnRoadmap()) return '';
+    return this.store.sectionById(unitId)?.courseSectionId ?? '';
+  });
+
+  /** Current rows of the wizard's unit, for the «Así queda» preview panel. */
+  readonly resourceWizardPanelRows = computed<WizardPanelRow[]>(() => {
+    this.i18n.lang();
+    const unitId = this.resourceWizardUnitId();
+    const unit = unitId ? this.store.sectionById(unitId) : undefined;
+    if (!unit) return [];
+    const contentsById = this.cohortContentsById();
+    return unit.activities.filter(isEditableActivity).map(node => {
+      const content = node.contentId ? contentsById.get(node.contentId) : undefined;
+      const icon = content
+        ? isHtmlPage(content) ||
+          content.type === 'HTML_INTERACTIVE' ||
+          contentPreviewKindOf(content) === 'markdown'
+          ? 'book'
+          : content.type === 'FILE'
+            ? 'pdf'
+            : contentIconName(content)
+        : node.livesPolicy === 'RECOVERY'
+          ? 'heart'
+          : NODE_TYPE_LIST_ICON[node.type];
+      const prereqIds = node.rule ? null : prerequisitesOf(this.store.connections(), node.id);
+      const requirement =
+        prereqIds === null
+          ? null
+          : prereqIds.length === 0
+            ? this.i18n.t('roadmapNodes.requirement.none')
+            : prereqIds.length === 1
+              ? this.i18n.t('roadmapNodes.requirement.after', {
+                  name: this.nameOf(prereqIds[0]),
+                })
+              : this.i18n.t('roadmapNodes.requirement.afterMany', { count: prereqIds.length });
+      return {
+        id: node.id,
+        title: node.name,
+        icon,
+        availability: this.wizardAvailabilityText(node.availableFrom, node.availableUntil),
+        requirement,
+      };
+    });
+  });
+
+  private wizardAvailabilityText(from?: string, until?: string): string {
+    const fmt = (value: string): string => formatDate(value, 'dd/MM/yyyy', this.i18n.locale());
+    if (from && until) {
+      return this.i18n.t('roadmapNodes.availability.range', { from: fmt(from), to: fmt(until) });
+    }
+    if (from) return this.i18n.t('roadmapNodes.availability.from', { date: fmt(from) });
+    if (until) return this.i18n.t('roadmapNodes.availability.until', { date: fmt(until) });
+    return this.i18n.t('roadmapNodes.availability.always');
+  }
+
+  /** Opens the shared resource wizard over the graph for `unitId` (create or edit mode). */
+  openResourceWizard(unitId: string, edit: ResourceEditTarget | null = null): void {
+    this.resourceWizardEdit.set(edit);
+    this.resourceWizardUnitId.set(unitId);
+  }
+
+  /** All resources added or edited: close the wizard and refresh graph + materials. */
+  onResourceWizardFinished(): void {
+    this.closeResourceWizard();
+    this.onResourceWizardProgressed();
+  }
+
+  /** Partial batch progress: reload roadmap and contents while keeping the wizard open. */
+  onResourceWizardProgressed(): void {
+    this.store.reload();
+    this.cohortContents.reload();
+    this.store.loadMaterials();
+  }
+
+  /** Closes the resource wizard and returns focus to the control that opened it. */
+  closeResourceWizard(): void {
+    this.resourceWizardUnitId.set(null);
+    this.resourceWizardEdit.set(null);
+    const trigger = this.creationTrigger;
+    this.creationTrigger = null;
+    afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
+  }
+
+  /** Delete requested from edit mode in the resource wizard: delegates to the node removal flow. */
+  onResourceWizardDelete(): void {
+    const nodeId = this.resourceWizardEdit()?.node?.id;
+    this.closeResourceWizard();
+    if (nodeId) this.nodeAction({ id: nodeId, action: 'delete' });
+  }
+
   closeCreation(): void {
     this.creationContext.set(null);
     this.sectionFormOpen.set(false);
+    this.resourceWizardUnitId.set(null);
+    this.resourceWizardEdit.set(null);
     this.contextualPanelOpen.set(false);
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });

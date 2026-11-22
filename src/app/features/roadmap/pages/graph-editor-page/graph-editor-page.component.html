@@ -911,6 +911,19 @@
   />
 }
 
+@if (resourceWizardUnitId(); as wizardUnitId) {
+  <app-resource-wizard-host
+    [unitId]="wizardUnitId"
+    [courseSectionId]="resourceWizardCourseSectionId()"
+    [unitRows]="resourceWizardPanelRows()"
+    [edit]="resourceWizardEdit()"
+    (finished)="onResourceWizardFinished()"
+    (progressed)="onResourceWizardProgressed()"
+    (closed)="closeResourceWizard()"
+    (deleteRequested)="onResourceWizardDelete()"
+  />
+}
+
 @if (showNodeDeleteDialog()) {
   <generic-modal
     [open]="true"

@@ -954,6 +954,35 @@ describe('GraphEditorPageComponent creation entry points', () => {
     },
   );
 
+  it('opens the shared ResourceWizard host instead of navigating to content/new when creating a resource', () => {
+    const { page, view, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.openCreation({ sectionId: 'u1' });
+    page.onCreateChosen({ kind: 'resource', sectionId: 'u1' });
+    view.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.resourceWizardUnitId()).toBe('u1');
+    expect(page.resourceWizardCourseSectionId()).toBe('sec-1');
+    expect(page.resourceWizardEdit()).toBeNull();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-resource-wizard-host'),
+    ).not.toBeNull();
+
+    page.onResourceWizardFinished();
+    view.detectChanges();
+
+    expect(page.resourceWizardUnitId()).toBeNull();
+    expect(TestBed.inject(RoadmapStore).reload).toHaveBeenCalled();
+  });
+
   it('navigates to challenge creation without a preselected type', () => {
     const { page, sectionsSignal } = mount({});
     sectionsSignal.update(sections =>
