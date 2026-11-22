@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericSelect } from '@2026-p4-fe/ui';
+
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpManualAudience, HELP_MANUAL_AUDIENCES } from '../../data-access/help-manuals.models';
@@ -96,6 +98,13 @@ describe('HelpManualUploadModalComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** Disabled state of the audience selector. */
+  function selectDisabled(): boolean {
+    const select = fixture.debugElement.query(By.css('generic-select'))
+      .componentInstance as GenericSelect;
+    return select.disabled();
+  }
+
   function internals(): Internals {
     return fixture.componentInstance as unknown as Internals;
   }
@@ -161,6 +170,29 @@ describe('HelpManualUploadModalComponent', () => {
     instance.selectedAudience.set('ADMIN');
     instance.upload();
     expect(requests).toEqual([{ file, audience: 'ADMIN' }]);
+  });
+
+  it('al actualizar muestra la audiencia del manual y no deja cambiarla', () => {
+    const instance = internals();
+    fixture.componentRef.setInput('audience', 'PROFESSOR');
+    fixture.componentRef.setInput('audienceLocked', true);
+    instance.open.set(true);
+    fixture.detectChanges();
+    expect(instance.selectedAudience()).toBe('PROFESSOR');
+    expect(selectDisabled()).toBe(true);
+    const requests: { file: File; audience: HelpManualAudience }[] = [];
+    instance.uploadRequested.subscribe(request => requests.push(request));
+    const file = pdfFile('manual.pdf', 1_000);
+    instance.pickFile(file);
+    instance.selectedAudience.set('ADMIN');
+    instance.upload();
+    expect(requests).toEqual([{ file, audience: 'PROFESSOR' }]);
+  });
+
+  it('al subir un manual nuevo deja elegir la audiencia', () => {
+    internals().open.set(true);
+    fixture.detectChanges();
+    expect(selectDisabled()).toBe(false);
   });
 
   it('no emite nada si no hay archivo elegido', () => {

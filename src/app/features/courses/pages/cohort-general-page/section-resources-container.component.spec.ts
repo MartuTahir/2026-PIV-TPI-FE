@@ -29,6 +29,7 @@ import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-not
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 const FILE_CONTENT: CourseContent = {
@@ -321,6 +322,29 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
+  it('carries the indexing state only while the material is pending or failed', () => {
+    service.contentsValue.set([
+      { ...FILE_CONTENT, id: 'pending', indexingStatus: 'PENDING' },
+      {
+        ...FILE_CONTENT,
+        id: 'failed',
+        indexingStatus: 'FAILED',
+        indexingFailureReason: 'INVALID_FILE',
+      },
+      { ...FILE_CONTENT, id: 'indexed', indexingStatus: 'INDEXED' },
+      { ...FILE_CONTENT, id: 'none' },
+    ]);
+
+    const indexingById = new Map(
+      fixture.componentInstance.resources().map(resource => [resource.id, resource.indexing]),
+    );
+    expect(indexingById.get('pending')).toEqual({ status: 'pending', reason: null });
+    expect(indexingById.get('failed')).toEqual({ status: 'failed', reason: 'INVALID_FILE' });
+    expect(indexingById.get('indexed')).toBeUndefined();
+    expect(indexingById.get('none')).toBeUndefined();
+    expect(indexingById.has('indexed')).toBe(true);
+  });
+
   it('opens a file in the viewer page, with the way back to its section', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
@@ -563,6 +587,17 @@ describe('SectionResourcesContainerComponent', () => {
 
     expect(host.querySelector('app-section-resource-list')).not.toBeNull();
     expect(host.querySelector('app-roadmap-section-nodes')).toBeNull();
+  });
+
+  it('turns the AI tutor notice on in every resource list of the read-only view', () => {
+    const lists = fixture.debugElement.queryAll(By.directive(SectionResourceListComponent));
+
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) {
+      expect((list.componentInstance as SectionResourceListComponent).showIndexingNotice()).toBe(
+        true,
+      );
+    }
   });
 
   it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {

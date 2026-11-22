@@ -143,7 +143,7 @@ describe('CohortAiNotebookPageComponent', () => {
     await render();
     page.pickKey('TEACHER');
     fixture.detectChanges();
-    expect(text()).toContain('Ir a Modelos');
+    expect(text()).toContain('Ir a Funciones');
 
     TestBed.resetTestingModule();
     await render(ownKeyFixture());

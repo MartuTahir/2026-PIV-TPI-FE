@@ -27110,7 +27110,8 @@
       "tokenLabel": "Token de GitHub",
       "tokenConfirm": "Actualizar",
       "retry": "Reintentar",
-      "refreshErrorBody": "No pudimos actualizar el repositorio. Volvé a intentar en unos minutos."
+      "refreshErrorBody": "No pudimos actualizar el repositorio. Volvé a intentar en unos minutos.",
+      "reindexing": "Se está reintentando indexar el repositorio."
     },
     "repositorySelection": {
       "routeTitle": "Repositorio de GitHub",
@@ -28070,6 +28071,11 @@
         "empty": "No hay texto leído de esta fuente todavía.",
         "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
         "close": "Cerrar"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "Este material todavía no está disponible para el tutor IA."
       }
     }
   },
@@ -31412,7 +31418,28 @@
     "editHtml": "Editar código",
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
-    "editDetails": "Editar datos"
+    "editDetails": "Editar datos",
+    "indexing": {
+      "title": "El tutor IA no podrá usar este material.",
+      "editSelection": "Editar selección",
+      "action": {
+        "changeLink": "Cambiá el enlace.",
+        "changeRepositorySelection": "Probá cambiar la selección de archivos o actualizá el repositorio.",
+        "contactSupport": "Avisá a soporte.",
+        "generic": "Probá cambiarlo o avisá a soporte."
+      },
+      "reason": {
+        "invalidFile": "No se pudo leer el archivo: puede estar dañado o protegido con contraseña. Reemplazalo por otra versión.",
+        "hashMismatch": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
+        "unsupportedMediaType": "El tutor IA no admite este formato. Reemplazalo por otro.",
+        "sizeLimitExceeded": "Supera los {{ maxMb }} MB. Reducilo o dividilo.",
+        "qualityCheckFailed": "No se pudo leer texto del archivo. Reemplazalo por una versión legible.",
+        "objectNotFound": "El archivo no llegó a guardarse. Subilo de nuevo.",
+        "objectAccessDenied": "Hubo un problema del sistema.",
+        "embeddingUnavailable": "Hubo un problema del sistema.",
+        "unknown": "No se pudo preparar este material."
+      }
+    }
   },
   "islandCard": {
     "review": "Repasar isla",
@@ -41938,7 +41965,7 @@
         },
         "file": {
           "label": "Archivo PDF o ZIP",
-          "dropzone": "Arrastrá un PDF o un ZIP de Google Docs acá, o hacé clic para elegirlo",
+          "dropzone": "Arrastrá aquí o hacé clic para elegirlo",
           "format": "Formato: PDF, o ZIP de Google Docs («Página web (.zip)»)",
           "limit": "Límite: 25 MB.",
           "ready": "Listo para subir",
@@ -46876,8 +46903,8 @@
       "own": "Mi key",
       "institutionDesc": "Paga la institución: rige lo que fija el administrador.",
       "ownDesc": "Pagás vos los modelos: configurás el cuaderno como quieras. Los valores de la institución quedan como referencia.",
-      "activateInModels": "Para que el cuaderno responda con tu key, activala para el Asistente del cuaderno en Modelos.",
-      "goToModels": "Ir a Modelos",
+      "activateInModels": "Para que el cuaderno responda con tu key, activala para el Asistente del cuaderno en Funciones.",
+      "goToModels": "Ir a Funciones",
       "confirmTitle": "¿Volver a la key de la institución?",
       "confirmMessage": "El Asistente del cuaderno deja de usar tu key. Vuelve a regir todo lo que fija el administrador.",
       "confirm": "Usar la de la institución",

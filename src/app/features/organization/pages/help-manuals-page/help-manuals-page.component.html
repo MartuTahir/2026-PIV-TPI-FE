@@ -276,6 +276,7 @@
   <app-help-manual-upload-modal
     [(open)]="uploadOpen"
     [audience]="uploadAudience()"
+    [audienceLocked]="!!uploadManual()"
     [manual]="uploadManual()"
     [uploading]="uploading()"
     [uploadError]="uploadError()"
