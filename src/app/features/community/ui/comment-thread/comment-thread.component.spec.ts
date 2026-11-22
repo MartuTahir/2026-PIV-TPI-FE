@@ -139,6 +139,36 @@ describe('CommentThreadComponent', () => {
     });
   });
 
+  describe('revealed comment', () => {
+    it('marks only the comment whose id the parent says is revealed', () => {
+      fixture.componentRef.setInput('revealedId', 'comment-c-2');
+      fixture.detectChanges();
+
+      expect(root().querySelector('#comment-c-2')?.classList).toContain('is-revealed');
+      expect(root().querySelector('#comment-c-1')?.classList).not.toContain('is-revealed');
+    });
+
+    it('keeps the mark on the comment when its node is created again', () => {
+      fixture.componentRef.setInput('revealedId', 'comment-c-2');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('comments', []);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('comments', [baseComment, otherComment]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('#comment-c-2')?.classList).toContain('is-revealed');
+    });
+
+    it('drops the mark when the parent clears the revealed id', () => {
+      fixture.componentRef.setInput('revealedId', 'comment-c-2');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('revealedId', '');
+      fixture.detectChanges();
+
+      expect(root().querySelector('#comment-c-2')?.classList).not.toContain('is-revealed');
+    });
+  });
+
   describe('list', () => {
     it('shows a TEXT comment as typed, so a * or # keeps its look', () => {
       fixture.componentRef.setInput('comments', [

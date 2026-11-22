@@ -5,6 +5,7 @@
 /* Vertically centered in the visible area; a taller home simply grows and scrolls. */
 .home {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: var(--space-4);
   min-height: calc(100dvh - 8rem);

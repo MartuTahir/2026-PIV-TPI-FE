@@ -15,10 +15,27 @@ import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
+
+/** One movement of the items, so the panel has something to open the full list for. */
+const LEDGER_ENTRY: ItemLedgerEntry = {
+  id: 'm-1',
+  kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+  purchase: true,
+  itemName: 'Escudo',
+  art: { kind: 'shield', tier: 2 },
+  amount: 1,
+  unit: 'unit',
+  orderId: 'o-1',
+  usesLeft: 2,
+  maxUses: 2,
+  occurredAt: new Date('2026-10-27T10:15:00Z'),
+};
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
@@ -38,12 +55,14 @@ describe('EconomyInventoryComponent', () => {
   const text = (): string => `${(host.textContent ?? '').replace(/\s+/g, ' ')} ${popupText()}`;
   /** Names of the tiles, without the exam line every item that goes into exams adds. */
   const titles = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(tile =>
+    Array.from(host.querySelectorAll(`${selector} app-accounting-item-slot button`)).map(tile =>
       (tile.getAttribute('title') ?? '').replace(' · También sirve en exámenes', ''),
     );
   const rows = (): Element[] => Array.from(host.querySelectorAll('.compartment'));
   const poolTile = (name: string): HTMLButtonElement | null =>
-    host.querySelector<HTMLButtonElement>(`.catalog generic-item-tile button[title^="${name}"]`);
+    host.querySelector<HTMLButtonElement>(
+      `.catalog app-accounting-item-slot button[title^="${name}"]`,
+    );
   const press = (label: string): void => {
     Array.from(document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'))
       .find(button => button.textContent?.includes(label))
@@ -62,7 +81,7 @@ describe('EconomyInventoryComponent', () => {
     fixture.detectChanges();
   };
   const poolNames = (): string[] =>
-    Array.from(host.querySelectorAll('.pool generic-item-tile button')).map(
+    Array.from(host.querySelectorAll('.pool app-accounting-item-slot button')).map(
       tile => (tile.getAttribute('title') ?? '').split(':')[0].split(' · ')[0],
     );
   const filterButton = (): HTMLButtonElement | null =>
@@ -129,7 +148,7 @@ describe('EconomyInventoryComponent', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'accounting/movements', children: [] }]),
         provideSpanishI18n(),
         { provide: MascotVisibilityService, useValue: { appMascot } },
       ],
@@ -168,10 +187,12 @@ describe('EconomyInventoryComponent', () => {
         .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
         ?.getAttribute('aria-label') ?? null;
 
-    // The equip help sits beside the meter of the slots, in the second row under the title.
-    expect(help('.suitcase .pack-meta .title-row:nth-child(2)')).toBe('Ayuda: Cómo equipar');
+    // The equip help sits beside the meter of the slots, next to the name of the backpack.
+    expect(help('.suitcase .pack-meta .title-row')).toBe('Ayuda: Cómo equipar');
     expect(
-      host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
+      host
+        .querySelector('.catalog-heading app-help-hint button[aria-haspopup]')
+        ?.getAttribute('aria-label'),
     ).toBe('Ayuda: Ítems disponibles');
   });
 
@@ -206,6 +227,357 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.catalog generic-card')).toBeNull();
   });
 
+  describe('the menu of items of a chosen slot', () => {
+    const menu = (): HTMLElement | null =>
+      document.querySelector<HTMLElement>('app-slot-item-menu');
+    const choices = (): string[] =>
+      Array.from(document.querySelectorAll('app-slot-item-menu .choice .name')).map(
+        name => name.textContent?.trim() ?? '',
+      );
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    beforeEach(() =>
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [
+          item('General', { quantity: 2 }),
+          item('Signals', { scope: 'THEORETICAL_ONLY', remainingUses: 2, maxCharges: 2 }),
+          item('Terminal', { scope: 'PRACTICAL_ONLY' }),
+        ],
+      }),
+    );
+
+    it('opens under a free slot with only the items that fit its row, titled after the row', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(menu()?.querySelector('.title')?.textContent?.trim()).toBe(
+        'Elegí un ítem para Teóricos',
+      );
+      expect(menu()?.querySelector('.subtitle')?.textContent?.trim()).toBe(
+        'Solo se muestran los que entran en esta ranura.',
+      );
+      expect(choices()).toEqual(['General', 'Signals']);
+      expect(menu()?.querySelector('.choice:nth-child(2) .uses')?.textContent?.trim()).toBe(
+        '2 de 2 usos',
+      );
+    });
+
+    it('draws the chosen slot as chosen', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
+    });
+
+    it('puts the item pressed in the chosen slot, lets the slot go and closes the menu', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      document.querySelector<HTMLButtonElement>('app-slot-item-menu .choice:nth-child(2)')?.click();
+      await settle();
+
+      expect(
+        titles('.compartment:nth-child(2)').map(title => title.split(/[:·]/)[0].trim()),
+      ).toEqual(['Signals']);
+      expect(selection).toHaveBeenCalledTimes(1);
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
+    it('puts the focus on the item given to the slot after one is chosen from the menu', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      const choice = document.querySelector<HTMLButtonElement>(
+        'app-slot-item-menu .choice:nth-child(2)',
+      );
+      choice?.focus();
+      choice?.click();
+      await settle();
+
+      const equipped = host.querySelector('.compartment:nth-child(2) .tpi-slot.tpi-filled');
+      expect(equipped).not.toBeNull();
+      expect(equipped?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('lets the slot go and puts the focus back on it with Tab', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      const slot = host.querySelector('.compartment:nth-child(2) .drop.chosen button');
+
+      const choice = document.querySelector<HTMLElement>('app-slot-item-menu .choice');
+      choice?.focus();
+      choice?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(document.activeElement).toBe(slot);
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('lets the slot go and closes the menu with Escape', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('lets the slot go and closes the menu with a click elsewhere on the page', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      expect(menu()).not.toBeNull();
+
+      document.body.click();
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('lets the slot go when the click lands elsewhere on this screen, like the search or the filters', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      host.querySelector<HTMLElement>('.panel-heading')?.click();
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
+    it('keeps the slot and the menu when the click lands on the list of items', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      host.querySelector<HTMLElement>('.pool')?.click();
+      await settle();
+
+      expect(menu()).not.toBeNull();
+      expect(host.querySelector('.drop.chosen')).not.toBeNull();
+    });
+
+    it('does not bring the menu back when the popup of a picked item closes', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+
+      const tile = host.querySelector<HTMLButtonElement>('.pool app-accounting-item-slot button');
+      click(tile);
+      await settle();
+      expect(popup()).not.toBeNull();
+      expect(menu()).toBeNull();
+
+      click(tile);
+      await settle();
+
+      expect(popup()).toBeNull();
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.drop.chosen')).toBeNull();
+    });
+
+    it('moves the focus to the menu when another free slot is chosen while it is open', async () => {
+      click(freeSlots(1)[0]);
+      await settle();
+      const other = freeSlots(0)[0];
+      other.focus();
+      click(other);
+      await settle();
+
+      expect(menu()?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('says nothing fits when no available item goes in the row', async () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [item('Terminal', { scope: 'PRACTICAL_ONLY' })],
+      });
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(choices()).toEqual([]);
+      expect(menu()?.querySelector('.empty')?.textContent?.trim()).toBe(
+        'No tenés ítems que entren en esta ranura.',
+      );
+    });
+
+    describe('with nothing that fits the row', () => {
+      beforeEach(async () => {
+        show({
+          ...course,
+          equippedItems: [],
+          unlockedItems: [item('Terminal', { scope: 'PRACTICAL_ONLY' })],
+        });
+        click(freeSlots(1)[0]);
+        await settle();
+      });
+
+      it('lets the slot go with Escape pressed on the slot, where the focus stays', async () => {
+        const slot = host.querySelector<HTMLElement>('.drop.chosen button');
+        slot?.focus();
+        slot?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+        expect(document.activeElement).toBe(slot);
+      });
+
+      it('leaves Tab and Escape alone when the focus is on the list', async () => {
+        const tile = host.querySelector<HTMLElement>('.pool button, .pool [tabindex]');
+        tile?.focus();
+        tile?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        tile?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(host.querySelector('.drop.chosen')).not.toBeNull();
+        expect(document.activeElement).toBe(tile);
+      });
+
+      it('lets the slot go with Escape when no element holds the focus, as in Safari after a click', async () => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+      });
+
+      it('lets the slot go with Tab pressed on the slot', async () => {
+        const slot = host.querySelector<HTMLElement>('.drop.chosen button');
+        slot?.focus();
+        slot?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        await settle();
+
+        expect(menu()).toBeNull();
+        expect(host.querySelector('.drop.chosen')).toBeNull();
+        // The menu closes with the focus on its slot, so the key goes on from there.
+        expect(document.activeElement).toBe(slot);
+      });
+    });
+
+    it('does not open in the map menu, which keeps its own text for the chosen slot', async () => {
+      fixture.componentRef.setInput('menuLayout', true);
+      await settle();
+      click(freeSlots(1)[0]);
+      await settle();
+
+      expect(menu()).toBeNull();
+      expect(host.querySelector('.target')?.textContent).toContain('Ranura de Teóricos elegida');
+    });
+  });
+
+  describe('a backpack with no items', () => {
+    beforeEach(() => show({ ...course, equippedItems: [], unlockedItems: [] }));
+
+    it('draws a plain message with an inbox icon, with no dashed box, in the middle of the list', () => {
+      const empty = host.querySelector('.pool .empty generic-empty-state');
+
+      expect(empty?.classList).toContain('is-plain');
+      expect(empty?.querySelector('generic-icon[name="inbox"]')).not.toBeNull();
+      expect(empty?.textContent).toContain('No tenés ítems disponibles en este curso.');
+      // The search, the filters and the order stay, as in the design.
+      expect(host.querySelector('app-inventory-filters generic-search-field')).not.toBeNull();
+    });
+
+    it('says there is nothing to equip yet, instead of how to equip', () => {
+      expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+        'Todavía no tenés ítems para equipar: conseguilos en la tienda del curso.',
+      );
+      expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('0 ranuras ocupadas');
+    });
+
+    it('keeps the boxed message in the map menu', () => {
+      fixture.componentRef.setInput('menuLayout', true);
+      fixture.detectChanges();
+
+      const empty = host.querySelector('.pool .empty generic-empty-state');
+      expect(empty?.classList).not.toContain('is-plain');
+      expect(empty?.querySelector('generic-icon[name="bag"]')).not.toBeNull();
+    });
+  });
+
+  it('still tells how to equip when the backpack has items', () => {
+    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+      'Tocá una ranura libre para elegir qué ítem va ahí.',
+    );
+  });
+
+  it('opens the item movements in the kit panel, with the subtitle of the design and a primary footer to the full list', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = document.querySelector('.ledger-drawer [role="dialog"]');
+    expect(panel?.querySelector('.tpi-drawer-head h2')?.textContent?.trim()).toBe(
+      'Movimientos de ítems',
+    );
+    expect(panel?.querySelector('.tpi-drawer-head p')?.textContent?.trim()).toBe(
+      'Lo último que compraste, ganaste o usaste en este curso.',
+    );
+    const more = panel?.querySelector<HTMLAnchorElement>('.tpi-drawer-foot a');
+    expect(more?.textContent?.trim()).toBe('Ver todos los movimientos');
+    expect(more?.getAttribute('href')).toContain('/accounting/movements?course=');
+    expect(more?.getAttribute('href')).toContain('resource=items');
+    // The list has no card of its own: the panel gives the title.
+    expect(panel?.querySelector('app-item-ledger generic-card')).toBeNull();
+  });
+
+  it('keeps the way back to the challenge in the footer of the panel', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
+    fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const href = document
+      .querySelector<HTMLAnchorElement>('.ledger-drawer .tpi-drawer-foot a')
+      ?.getAttribute('href');
+    expect(href).toContain('resource=items');
+    expect(href).toContain('returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1');
+  });
+
+  it('has no footer to the full list when there is no movement to see', async () => {
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.querySelector('.ledger-drawer .tpi-drawer-foot a')).toBeNull();
+  });
+
+  it('mounts the overlay focus directive on the movements panel', () => {
+    const drawer = fixture.debugElement.query(By.css('generic-drawer.ledger-drawer'));
+    expect(drawer.injector.get(OverlayFocusDirective, null)).not.toBeNull();
+  });
+
+  it('closes the panel when the footer leads to the full list', async () => {
+    fixture.componentRef.setInput('ledgerEntries', [LEDGER_ENTRY]);
+    fixture.componentInstance.ledgerOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    document.querySelector<HTMLAnchorElement>('.ledger-drawer .tpi-drawer-foot a')?.click();
+    fixture.detectChanges();
+    // The link navigates: wait for it, or the router answers after the test has torn down.
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.ledgerOpen()).toBe(false);
+  });
+
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
     expect(host.querySelector('.suitcase generic-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
@@ -235,7 +607,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('has three rows of three slots: Prácticos, Teóricos and Todos los desafíos', () => {
-    expect(rows().map(row => row.querySelector('generic-badge')?.textContent?.trim())).toEqual([
+    expect(rows().map(row => row.querySelector('.comp-name')?.textContent?.trim())).toEqual([
       'Prácticos',
       'Teóricos',
       'Todos los desafíos',
@@ -323,7 +695,10 @@ describe('EconomyInventoryComponent', () => {
 
     expect(host.querySelector('.compartment:nth-child(2) .drop.chosen')).not.toBeNull();
     expect(freeSlots(1)[1].getAttribute('aria-label')).toBe('Ranura elegida de Teóricos');
-    expect(text()).toContain('Ranura de Teóricos elegida');
+    // On the full screen the chosen slot opens a menu, and the text under the slots stays the usual one.
+    expect(host.querySelector('.target')?.textContent?.trim()).toBe(
+      'Tocá una ranura libre para elegir qué ítem va ahí.',
+    );
 
     doubleClick(poolTile('General'));
 
@@ -415,7 +790,7 @@ describe('EconomyInventoryComponent', () => {
 
   it('takes an equipped item back to the list with a double click, but not while saving', () => {
     const reloj = (): HTMLElement | null =>
-      host.querySelector<HTMLElement>('.compartment:nth-child(2) generic-item-tile button');
+      host.querySelector<HTMLElement>('.compartment:nth-child(2) app-accounting-item-slot button');
 
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
@@ -457,7 +832,7 @@ describe('EconomyInventoryComponent', () => {
       true,
     );
 
-    click(filled[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
+    click(filled[0].querySelector<HTMLButtonElement>('app-accounting-item-slot button'));
 
     expect(popupText()).not.toContain('De repuesto');
   });
@@ -466,7 +841,9 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(2) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(2) app-accounting-item-slot button',
+      ),
     );
     expect(text()).toContain('En la mochila');
 
@@ -476,7 +853,9 @@ describe('EconomyInventoryComponent', () => {
     expect(poolTile('Reloj de prórroga')).not.toBeNull();
 
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(1) app-accounting-item-slot button',
+      ),
     );
     press('Quitar');
 
@@ -827,14 +1206,15 @@ describe('EconomyInventoryComponent', () => {
     expect(text()).toContain('Ningún ítem coincide con tus filtros');
   });
 
-  it('lists the orders as name, fewest uses left, most units and challenge type, under a label', () => {
+  it('lists the orders as name, fewest uses left, most units and challenge type, each saying "Ordenar por" inside the selector', () => {
     expect(
       sortSelect()
         .options()
         .map(option => option.value),
     ).toEqual(['name', 'usesLeft', 'units', 'scope']);
-    expect(sortSelect().label()).toBe('Ordenar por');
-    expect(sortSelect().labelHidden()).toBe(false);
+    expect(sortSelect().label()).toBe('');
+    expect(sortSelect().ariaLabel()).toBe('Ordenar por');
+    expect(sortSelect().options()[0].label).toBe('Ordenar por: Nombre');
   });
 
   it('orders the list as the student picks, without counting the order as a filter', () => {
@@ -865,7 +1245,9 @@ describe('EconomyInventoryComponent', () => {
 
   it('sends the new row of a general item moved to Teóricos and draws it where Accounting says', () => {
     click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+      host.querySelector<HTMLButtonElement>(
+        '.compartment:nth-child(1) app-accounting-item-slot button',
+      ),
     );
     press('Quitar');
     click(poolTile('Pergamino de pistas'));
@@ -1001,7 +1383,7 @@ describe('EconomyInventoryComponent', () => {
       });
 
       click(freeSlots(2)[0]);
-      expect(text()).toContain('Ranura de Todos los desafíos elegida');
+      expect(host.querySelector('.drop.chosen')).not.toBeNull();
 
       click(poolTile('Escudo 2'));
       expect(popupText()).toContain('Esa fila ya tiene un ítem de ese efecto. Usá otra fila.');

@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../../assets/i18n/en.json';
 import es from '../../../../../assets/i18n/es.json';
 import pt from '../../../../../assets/i18n/pt.json';
-import {
-  AI_FEEDBACK_CODES,
-  AI_PROFILE_PATTERNS,
-} from '../../practical-challenges/evidence/data-access/evidence-ai-usage-profile';
+import { AI_FEEDBACK_CODES } from '../../practical-challenges/evidence/data-access/evidence-ai-usage-profile';
 import { AI_USAGE_FEEDBACK_CODES } from './ai-usage-feedback.models';
 
 type Dictionary = Record<string, unknown>;
@@ -58,12 +55,4 @@ describe('AI usage feedback dictionaries', () => {
       }
     },
   );
-
-  it.each(languages)('%s names every pattern', (_, dictionary) => {
-    for (const code of AI_PROFILE_PATTERNS) {
-      expect(typeof read(dictionary, `evidencePanel.aiProfile.patterns.codes.${code}`), code).toBe(
-        'string',
-      );
-    }
-  });
 });

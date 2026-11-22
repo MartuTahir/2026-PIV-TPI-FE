@@ -275,6 +275,44 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     expect(leaf.routeConfig?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
+  it.each([
+    [
+      '/courses/c-1/market/auctions/new',
+      {
+        embedded: true,
+        editorKind: 'auction',
+        editorTitleKey: 'marketplace.professor.auctions.form.createTitle',
+        returnTo: 'auctions',
+      },
+    ],
+    [
+      '/courses/c-1/market/goals/publish',
+      {
+        embedded: true,
+        editorKind: 'goal',
+        editorTitleKey: 'marketplace.goals.manage.createTitle',
+        returnTo: 'goals',
+      },
+    ],
+    [
+      '/courses/c-1/market/chests/new',
+      {
+        embedded: true,
+        editorKind: 'chest',
+        editorTitleKey: 'marketplace.chests.manage.createTitle',
+        returnTo: 'chests',
+      },
+    ],
+  ])('configures embedded create route at %s with drawer data', async (url, expectedData) => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    let leaf = router.routerState.snapshot.root;
+    while (leaf.firstChild) leaf = leaf.firstChild;
+    expect(leaf.data).toEqual(expect.objectContaining(expectedData));
+  });
+
   it('keeps cohortProfessorGuard on the real course market route', () => {
     expect(courseMarketRoute().canActivate).toContain(cohortProfessorGuard);
   });

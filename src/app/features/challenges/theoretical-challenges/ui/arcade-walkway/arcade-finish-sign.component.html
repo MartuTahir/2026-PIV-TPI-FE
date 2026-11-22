@@ -33,13 +33,20 @@
   }
   @if (awaitingReview() && !emptySubmission()) {
     <p class="finish-grade finish-review">
-      {{
-        (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
-          | t: { count: pendingCount() }
-      }}
+      <!-- A result whose correction is withheld lists no questions, so it says so without a count. -->
+      @if (pendingCount() > 0) {
+        {{
+          (pendingCount() === 1
+            ? 'arcadeWalkway.finishReviewOne'
+            : 'arcadeWalkway.finishReviewMany'
+          ) | t: { count: pendingCount() }
+        }}
+      } @else {
+        {{ 'arcadeWalkway.finishReviewPending' | t }}
+      }
     </p>
   }
-  @if (correctionVisible() && grade(); as gradeLabel) {
+  @if ((correctionVisible() || answersVisible()) && grade(); as gradeLabel) {
     <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
   }
   @if (calculating()) {
@@ -143,7 +150,7 @@
         (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
-    @if (correctionVisible()) {
+    @if (correctionVisible() || answersVisible()) {
       <button
         arcadeSignButton
         type="button"
@@ -176,7 +183,7 @@
       }}
     </button>
     <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
-    @if (correctionVisible()) {
+    @if (correctionVisible() || answersVisible()) {
       <button
         arcadeSignButton
         genericButton

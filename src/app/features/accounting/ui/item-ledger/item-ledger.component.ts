@@ -1,47 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericEmptyState,
-  GenericIcon,
-  GenericItemIcon,
-  GenericSectionCard,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericItemIcon, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import {
-  coinsBalanceOf,
-  movementParts,
-  type WalletMovement,
-} from '../../data-access/accounting-movements';
-import type { ItemArt } from '../../data-access/item-art';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
 
-/** Movements the card lists: the latest ones; "Ver más" opens the full list. */
+/** Movements the panel lists: the latest ones; its footer opens the full list. */
 export const ITEM_LEDGER_ROWS = 5;
 
 /**
- * Ledger of item movements under the equipment: purchases, charges spent or given back and
- * revocations, newest first. Same card and rows as the latest movements of the wallet.
+ * Ledger of item movements, listed in the side panel of the backpack: purchases, charges spent or
+ * given back and revocations, newest first. The panel draws its title and footer; this is the body.
  */
 @Component({
   selector: 'app-item-ledger',
-  imports: [
-    GenericButton,
-    GenericButtonStyle,
-    GenericEmptyState,
-    GenericIcon,
-    GenericItemIcon,
-    GenericSectionCard,
-    GenericSkeleton,
-    ResourceAmountComponent,
-    RouterLink,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericEmptyState, GenericItemIcon, GenericSkeleton, TPipe],
   templateUrl: './item-ledger.component.html',
   styleUrl: './item-ledger.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,65 +24,34 @@ export class ItemLedgerComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
 
-  readonly movements = input.required<readonly WalletMovement[]>();
-  /** Course whose full list of item movements "Ver más" opens. */
-  readonly courseId = input.required<string>();
+  readonly entries = input.required<readonly ItemLedgerEntry[]>();
   readonly loading = input(false);
   readonly error = input(false);
-  /** Internal path of the challenge the student came from, kept by "Ver más". */
-  readonly returnTo = input<string | null>(null);
 
   /** Asks to read the ledger again after a failure. */
   readonly retry = output<void>();
 
-  /** The latest {@link ITEM_LEDGER_ROWS} movements; "Ver más" opens the full list. */
-  protected readonly latest = computed(() => this.movements().slice(0, ITEM_LEDGER_ROWS));
+  /** The latest {@link ITEM_LEDGER_ROWS} movements. */
+  protected readonly latest = computed(() => this.entries().slice(0, ITEM_LEDGER_ROWS));
 
-  protected readonly moreParams = computed(() => {
-    const returnTo = this.returnTo();
-    return {
-      course: this.courseId(),
-      resource: 'items',
-      ...(returnTo ? { returnTo } : {}),
-    };
-  });
-
-  protected meta(movement: WalletMovement): string {
+  protected meta(entry: ItemLedgerEntry): string {
     this.i18n.lang();
-    return this.regionalFormat.dateTime(movement.occurredAt);
+    return `${this.i18n.t(entry.kindKey)} · ${this.regionalFormat.dateTime(entry.occurredAt)}`;
   }
 
-  /** Every resource moved by the transaction, exactly as in the full movements list. */
-  protected parts(movement: WalletMovement): readonly WalletMovement[] {
-    return movementParts(movement);
+  /** The change with its sign, as the design draws it: `+1`, `−1`. */
+  protected signed(amount: number): string {
+    return `${amount > 0 ? '+' : '−'}${this.regionalFormat.number(Math.abs(amount))}`;
   }
 
-  /** Sprite of a movement: its item, or the one of its resource. */
-  protected art(movement: WalletMovement): ItemArt {
-    if (movement.item) return movement.item.art;
-    return { kind: movement.resource === 'lives' ? 'heart' : 'coin', tier: 1 };
-  }
-
-  protected unitLabel(movement: WalletMovement): string {
+  /** What a screen reader hears after the sign: the unit that moved, e.g. "unidad" or "usos". */
+  protected spoken(entry: ItemLedgerEntry): string {
     this.i18n.lang();
-    if (movement.item) {
-      const count = Math.abs(movement.amount) === 1 ? 'One' : 'Other';
-      return this.i18n.t(`accounting.itemLedger.units.${movement.item.unit}${count}`);
-    }
-    if (movement.resource === 'xp') {
-      return this.i18n.t('accounting.movements.units.xp');
-    }
-    const count = Math.abs(movement.amount) === 1 ? 'One' : 'Other';
-    const resource = movement.resource === 'lives' ? 'life' : 'coin';
-    return this.i18n.t(`accounting.movements.units.${resource}${count}`);
-  }
-
-  protected balanceLabel(movement: WalletMovement): string | null {
-    const balance = coinsBalanceOf(movement);
-    if (balance === null) return null;
-    this.i18n.lang();
-    return this.i18n.t('accounting.movements.balanceAfter', {
-      balance: this.regionalFormat.number(balance),
-    });
+    const amount = Math.abs(entry.amount ?? 0);
+    const count = amount === 1 ? 'One' : 'Other';
+    const sign = (entry.amount ?? 0) > 0 ? '+' : '−';
+    return `${sign}${this.regionalFormat.number(amount)} ${this.i18n.t(
+      `accounting.itemLedger.units.${entry.unit}${count}`,
+    )}`;
   }
 }

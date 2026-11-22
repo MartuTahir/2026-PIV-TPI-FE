@@ -127,8 +127,9 @@ interface ItemStatus {
 
 /**
  * Wizard that adds a batch of resources (up to eight) to a unit: a fixed-height screen with a list
- * on the left, the editor of the resource on the right and a three-step stepper. The steps, the
- * availability and the requirement are common to the batch. The parent gives it the unit (its rows
+ * on the left, the editor of the resource on the right and a three-step stepper. The steps are
+ * common to the batch; the availability and the requirement belong to each resource, and going
+ * forward checks all of them. The parent gives it the unit (its rows
  * and the resources a requirement can pick), the upload port of the files, and listens to
  * `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
  */
@@ -212,6 +213,7 @@ export class ResourceWizardComponent {
   protected readonly bulkSelection = signal<readonly number[]>([]);
   protected readonly bulkTargetMode = signal<'all' | 'selected'>('selected');
   private readonly resultRows = viewChild<ElementRef<HTMLElement>>('resultRows');
+  private readonly requirementPicker = viewChild<ElementRef<HTMLElement>>('requirementPicker');
   /** Key of the seed already applied, so a seed is not applied twice. */
   private seededFor: string | null = null;
   /** What the edit started from: leaving with nothing changed does not ask. */
@@ -232,6 +234,12 @@ export class ResourceWizardComponent {
       const rows = this.resultRows();
       if (rows)
         queueMicrotask(() => (rows.nativeElement.scrollTop = rows.nativeElement.scrollHeight));
+    });
+    effect(() => {
+      const picker = this.requirementPicker();
+      if (picker) {
+        queueMicrotask(() => picker.nativeElement.scrollIntoView?.({ block: 'nearest' }));
+      }
     });
   }
 

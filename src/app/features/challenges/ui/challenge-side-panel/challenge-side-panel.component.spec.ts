@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
+  CHALLENGE_FIELD_CHANGES,
   Challenge,
   ChallengeVersion,
   UpdateChallengeRequest,
@@ -80,6 +81,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).toContain('Descripción detallada del desafío.');
     expect(element.textContent).toContain('Sin material');
     expect(element.textContent).not.toContain('70 / 100');
+  });
+
+  it('names every field the engine reports as changed, never with its raw key', () => {
+    const summary = component.versionSummary({
+      ...mockVersions[0],
+      changedFields: [...CHALLENGE_FIELD_CHANGES],
+    });
+
+    expect(summary).not.toContain('challengeHistory.fields.');
+    expect(summary).toContain('cuándo ve las respuestas correctas');
   });
 
   it('exposes a focus target for the catalog reveal', () => {

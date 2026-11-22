@@ -58,6 +58,7 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
@@ -93,6 +94,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
     GenericSkeleton,
     GenericViewToggle,
     CourseClosedNoticeComponent,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -106,6 +108,12 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestsManagePageComponent {
+  protected readonly chestsCloseLink = computed(() => this.link(this.courseId(), 'chests'));
+
+  onDrawerClosed(): void {
+    this.chestsResource.reload();
+  }
+
   readonly celebration = createMarketCelebration<number>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);

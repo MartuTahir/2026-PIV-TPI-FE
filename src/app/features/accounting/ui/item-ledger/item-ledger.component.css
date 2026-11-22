@@ -2,102 +2,71 @@
   display: block;
 }
 
-/* Same list as the latest movements of the wallet (accounting-page .recent-list): one row under
-   the other, as tall as its content, so no row runs into the next. */
 .list {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Same row as the latest movements of the wallet (accounting-page .recent-row). */
+/* A row of the panel: the sprite of the item in a 40px circle, what happened and the change. */
 .row {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  display: flex;
   align-items: center;
-  padding: var(--space-2) 0;
-}
-
-.row + .row {
-  border-top: var(--border-width) solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: var(--border-width) solid var(--tpi-border);
 }
 
 .ico {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  background: color-mix(in srgb, var(--cf) 16%, transparent);
-  border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
-  border-radius: var(--radius-control);
-
-  --cf: var(--accent-primary-fill);
-}
-
-.ico.coins {
-  --cf: var(--accent-gold-fill);
-}
-
-.ico.lives {
-  --cf: var(--accent-danger-fill);
-}
-
-/* The XP is Roadmap's, and its row reads with the same accent as the XP card. */
-.ico.xp {
-  --cf: var(--accent-primary-fill);
-
-  color: var(--accent-primary);
-}
-
-.ico.items {
-  --cf: var(--accent-primary-fill);
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--tpi-surface);
+  border-radius: var(--radius-pill);
 }
 
 .main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .name,
 .meta {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: normal;
+  overflow-wrap: anywhere;
 }
 
 .name {
-  color: var(--text-primary);
+  color: var(--tpi-text);
   font-size: var(--fs-ui);
   font-weight: 600;
 }
 
 .meta {
-  color: var(--text-muted);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
+  font-weight: 500;
 }
 
-.amounts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
+/* The change of the movement: green when the student gets something, plain when it is spent. */
 .amount {
+  flex: none;
+  color: var(--tpi-text);
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.balance {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  white-space: nowrap;
-}
-
-.see-more {
-  display: flex;
-  width: fit-content;
-  margin: var(--space-2) 0 0 auto;
+.amount.gain {
+  color: var(--tpi-success);
 }
 
 .state {
@@ -106,6 +75,6 @@
 
 .empty {
   margin: var(--space-3) 0 0;
-  color: var(--text-muted);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }

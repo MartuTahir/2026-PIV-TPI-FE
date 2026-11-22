@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
@@ -98,6 +99,13 @@ describe('CohortAiSettingsPageComponent', () => {
           useValue: { myCredentialsResource: (): FakeHttpResource<unknown> => myKeys },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: signal([role]),
+            hasAnyRole: (allowed: string[]): boolean => allowed.includes(role),
+          },
+        },
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {
@@ -182,7 +190,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(myKeys.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the Modelos LLM section when the removal of a key in use asks for it', () => {
+  it('opens the Funciones section when the removal of a key in use asks for it', () => {
     render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });
     TestBed.tick();

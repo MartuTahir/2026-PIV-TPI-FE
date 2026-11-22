@@ -20,6 +20,7 @@ describe('notebook course draft', () => {
       limit: '200',
       files: '10',
       mb: '20',
+      links: '10',
       notebookEnabled: true,
       studentKeyEnabled: true,
     });
@@ -35,6 +36,7 @@ describe('notebook course draft', () => {
       interactionLimit: null,
       maxFiles: null,
       maxFileMb: null,
+      maxLinksAndNotes: null,
       notebookEnabled: null,
       studentKeyEnabled: null,
     });
@@ -84,6 +86,15 @@ describe('notebook course draft', () => {
     expect(ceilingOf(settings, 'limit')).toBeNull();
     expect(ceilingOf(settings, 'files')).toBeNull();
     expect(ceilingOf(settings, 'mb')).toBe(25);
+    expect(ceilingOf(settings, 'links')).toBeNull();
+  });
+
+  it('sends a links and notes top of its own, with no cap but over 0', () => {
+    const settings = ownKeyFixture();
+    const draft = { ...draftOf(settings), links: '40' };
+    expect(changeOf(settings, draft)).toMatchObject({ maxLinksAndNotes: 40, maxFiles: null });
+    expect(invalidFields(settings, draft)).toEqual([]);
+    expect(invalidFields(settings, { ...draft, links: '0' })).toEqual(['links']);
   });
 
   it('refuses a bad time, a missing day and a zero', () => {

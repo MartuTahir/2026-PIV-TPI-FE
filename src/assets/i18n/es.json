@@ -672,6 +672,7 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Ese destino está inactivo y no se puede asignar. Activalo o elegí otro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "No hay un destino de ejecución activo para corregir este desafío. Avisá a un administrador para que active uno.",
       "COMMUNITY_READ_ONLY": "Esta comunidad está archivada y solo se puede leer. No podés publicar, comentar ni votar; si necesitás participar, consultalo con un docente.",
+      "COMMUNITY_FORUM_ARCHIVED": "Este foro está archivado y solo se puede leer: no se puede publicar, responder, comentar, votar, editar ni borrar.",
       "COMMUNITY_SELF_VOTE": "No podés votar tu propio contenido. Votá publicaciones o comentarios de otras personas.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "El archivo pesa más de lo permitido. Elegí uno más liviano o comprimilo y volvé a subirlo.",
       "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "Ese tipo de archivo no se puede adjuntar. Elegí un archivo en un formato admitido y volvé a subirlo.",
@@ -726,6 +727,10 @@
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
+      "COURSE_INVITATION_CODE_INVALID": "Ese código de invitación no corresponde a ningún curso. Revisalo e intentá de nuevo.",
+      "COURSE_ENROLLMENT_CLOSED": "La inscripción a este curso está cerrada.",
+      "COURSE_COHORT_FULL": "El curso ya alcanzó su cupo máximo de alumnos.",
+      "COURSE_STUDENT_NUMBER_TAKEN": "Ese legajo ya pertenece a otro alumno. Revisá el número ingresado.",
       "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso.",
       "COURSE_GROUP_NAME_TAKEN": "Ya existe un grupo con ese nombre en este curso. Elegí otro nombre.",
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.",
@@ -2725,7 +2730,9 @@
         "description": "Compará este intento con las entregas de otros alumnos del mismo desafío y curso."
       },
       "origin": {
-        "tab": "Origen y proceso"
+        "tab": "Origen y proceso",
+        "title": "Origen y proceso",
+        "description": "El intento completo en números: de dónde salió el código, cómo usó la IA y cuánto gastó. Cada paso está en Explorar proceso."
       }
     },
     "help": {
@@ -3940,8 +3947,6 @@
       "chronological": "Orden cronológico",
       "turn": {
         "subject": "Turno del agente",
-        "expand": "Mostrar los {{ count }} eventos del turno",
-        "collapse": "Ocultar los eventos del turno",
         "stepsOne": "{{ count }} paso",
         "stepsMany": "{{ count }} pasos",
         "toolsOne": "{{ count }} herramienta",
@@ -3967,7 +3972,9 @@
         "addMark": "Agregar marca",
         "close": "Cerrar el panel de evidencia",
         "unavailable": "Este registro no guarda contenido para mostrar. Su tipo, su hora y su origen alcanzan para ubicarlo en la secuencia.",
-        "openHint": "El contenido de este evento se carga solo cuando lo pedís."
+        "openHint": "El contenido de este evento se carga solo cuando lo pedís.",
+        "back": "Volver",
+        "backTo": "Volver a {{ subject }}"
       },
       "signalsNote": "Las señales orientan la revisión; no prueban una conducta indebida.",
       "timeZone": "Horario local · {{ zone }}",
@@ -3977,16 +3984,15 @@
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
       },
       "subfilters": {
-        "label": "Filtrar dentro de la categoría",
+        "within": "Dentro de {{ category }}",
+        "aiGrouped": "Sin filtro, cada turno es una sola fila con toda la conversación.",
+        "aiUngrouped": "Cada evento por separado, sin agrupar por turno.",
         "fileChanges": "Cambios",
         "fileSnapshots": "Copias de archivos",
         "aiRequests": "Pedidos",
         "aiResponses": "Respuestas",
-        "aiTools": "Herramientas",
-        "agentEdits": "Ediciones del agente",
         "aiTurns": "Fin de turno",
         "aiBlocked": "Rechazos y bloqueos",
-        "aiSettings": "Ajustes de IA",
         "terminalCommands": "Comandos",
         "terminalOutput": "Salida",
         "terminalRuns": "Ejecuciones",
@@ -4377,9 +4383,7 @@
             "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
             "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas.",
             "gitFetch": "El registro solo indica que el alumno hizo un fetch; no guarda más detalle."
-          },
-          "viewTurn": "Ver conversación del turno",
-          "hideTurn": "Ocultar la conversación"
+          }
         }
       },
       "values": {
@@ -4457,6 +4461,10 @@
       },
       "flagged": {
         "title": "Por qué se marcó este evento"
+      },
+      "turnRequest": {
+        "title": "Datos del pedido",
+        "summary": "Lo que registró el evento del pedido: modo, contexto e identificadores."
       }
     },
     "attempts": {
@@ -4596,12 +4604,6 @@
             "help": "Texto que agregó una edición del agente de IA y que el estudiante aceptó. Nadie lo tipeó ni lo pegó."
           }
         },
-        "columns": {
-          "origin": "Cómo apareció",
-          "meaning": "Qué significa",
-          "chars": "Caracteres",
-          "percent": "Porcentaje"
-        },
         "caption": "Cómo apareció el código del intento, por origen estimado",
         "level": {
           "warning": {
@@ -4618,14 +4620,12 @@
         "title": "Cómo se fue armando el código",
         "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
         "noActivity": "Sin actividad registrada",
-        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
+        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados como burbujas.",
+        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
         "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
-        "absence": "Fuera de la app",
         "summary": "Fuera de la app en total: {{ away }} en {{ absences }} salidas. Pegados o bloques insertados: {{ insertions }}.",
-        "absencesTitle": "Salidas de la app",
         "insertionsTitle": "Pegados y bloques insertados",
         "duration": "{{ minutes }} min {{ seconds }} s",
         "absenceLine": "{{ time }}: {{ duration }} fuera de la app",
@@ -4640,12 +4640,10 @@
         },
         "columns": {
           "when": "Cuándo",
-          "duration": "Fuera de la app",
           "kind": "Tipo",
           "file": "Archivo",
           "lines": "Líneas"
         },
-        "stillAway": "{{ duration }}, hasta el último evento leído",
         "kindPaste": "Pegado",
         "kindInsertion": "Bloque insertado"
       },
@@ -4675,16 +4673,7 @@
         "tokens": "Tokens",
         "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}",
         "budgetTurns": "Turnos usados / permitidos",
-        "budgetSteps": "Pasos usados",
         "budgetOf": "/ {{ max }}"
-      },
-      "indicators": {
-        "asksSolution": "Pedidos de la solución",
-        "reAsks": "Repreguntas",
-        "followedByEdit": "Consultas seguidas de una edición",
-        "followedByRun": "Consultas seguidas de una ejecución",
-        "withoutActivity": "Consultas sin actividad después",
-        "finalSimilarity": "Parecido del código final con lo que dijo la IA"
       },
       "bar": {
         "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
@@ -4692,8 +4681,6 @@
       "origin": {
         "title": "Origen de las líneas del código final",
         "lines": "{{ lines }} líneas ({{ percent }} %)",
-        "linesCount": "{{ lines }} líneas",
-        "note": "Es una estimación por momento de aparición: dice cómo apareció cada línea, no quién la escribió.",
         "keys": {
           "human": "Escritas a mano",
           "agentApplied": "Aplicadas por el agente",
@@ -4704,7 +4691,6 @@
       },
       "turns": {
         "title": "Turnos del agente",
-        "item": "Turno de {{ time }} · {{ steps }} pasos",
         "reasons": {
           "end": "terminó",
           "cap": "llegó al tope",
@@ -4770,36 +4756,12 @@
       "footer": {
         "steps": "{{ count }} pasos",
         "duration": "{{ value }} s",
-        "tokens": "{{ count }} tokens"
+        "tokens": "{{ count }} tokens (entrada {{ prompt }}, salida {{ completion }})"
       }
     },
     "aiProfile": {
-      "title": "Perfil de uso de la IA",
       "note": "Describe cómo se usó el asistente. Es una lectura de apoyo para la revisión: no califica ni cambia la nota.",
       "loadError": "No se pudo cargar el perfil de uso de la IA.",
-      "patterns": {
-        "title": "Patrones de uso",
-        "turnsOf": "Turnos que justifican «{{ pattern }}»",
-        "noTurns": "Este patrón no tiene turnos asociados.",
-        "turnFallback": "Turno {{ id }}",
-        "codes": {
-          "FULL_DELEGATION": "Delegación total",
-          "ITERATIVE_BUILDING": "Construcción iterativa",
-          "PLAN_FIRST": "Plan primero",
-          "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
-          "TRIAL_AND_ERROR": "Prueba y error",
-          "LIMIT_PUSHING": "Exploración de límites"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Le pidió a la IA que resolviera la consigna y se quedó con lo que le devolvió.",
-          "ITERATIVE_BUILDING": "Fue armando la solución en vueltas: pedía, probaba por su cuenta y volvía a pedir.",
-          "PLAN_FIRST": "Planteó un plan por pasos antes de pedir ayuda y lo usó para guiar los pedidos.",
-          "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
-          "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
-          "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
-        },
-        "turnQuestion": "“{{ question }}”"
-      },
       "feedback": {
         "strengths": "Fortalezas",
         "improvements": "A mejorar",
@@ -4823,47 +4785,6 @@
           "NO_AI_USED": "No usó el asistente en este intento."
         }
       },
-      "groups": {
-        "beforeAsking": {
-          "title": "Antes de preguntar",
-          "priorActivity": "Turnos con actividad propia previa"
-        },
-        "quality": {
-          "title": "Calidad del pedido",
-          "avgChars": "Largo medio (caracteres)",
-          "withError": "Con error o traza",
-          "withCodeReference": "Con referencia al código",
-          "withContext": "Con contexto adjunto",
-          "planLike": "Pedidos con forma de plan"
-        },
-        "iteration": {
-          "title": "Iteración",
-          "cycles": "Ciclos respuesta, trabajo propio, nuevo pedido",
-          "reAsks": "Repreguntas",
-          "withoutFollowup": "Respuestas sin seguimiento"
-        },
-        "ownership": {
-          "title": "Apropiación",
-          "similarity": "Parecido del código final con lo que dijo la IA",
-          "editedAfter": "Cambios editados después de aplicarse"
-        },
-        "verification": {
-          "title": "Verificación",
-          "followedByRun": "Cambios de la IA seguidos de una ejecución propia",
-          "testsImproved": "Veces que mejoraron los tests tras editar"
-        },
-        "limits": {
-          "title": "Límites",
-          "policyDenials": "Pedidos rechazados por la política",
-          "solutionRequests": "Pedidos de la solución",
-          "guardActions": "Respuestas recortadas por el filtro"
-        }
-      },
-      "verdict": {
-        "kicker": "Patrón principal",
-        "showTurns": "Ver turnos",
-        "strengthLabel": "Intensidad de «{{ pattern }}»: {{ percent }} %"
-      },
       "metrics": {
         "title": "Indicadores clave",
         "states": {
@@ -4874,21 +4795,21 @@
         },
         "ownCode": {
           "label": "Código propio",
-          "hint": "de las líneas con origen conocido"
+          "hint": "del origen conocido"
         },
         "verified": {
           "label": "Cambios de la IA verificados",
-          "hint": "seguidos de una ejecución propia"
+          "hint": "con ejecución propia"
         },
         "solution": {
           "label": "Pedidos de la solución",
           "value": "{{ count }} de {{ total }}",
-          "hint": "pedidos buscaban la solución completa"
+          "hint": "pedían la solución"
         },
         "tried": {
           "label": "Probó antes de preguntar",
           "value": "{{ minutes }} min",
-          "hint": "{{ edits }} ediciones y {{ runs }} ejecuciones propias"
+          "hint": "{{ edits }} cambios · {{ runs }} ejecuciones"
         }
       },
       "breakdown": {
@@ -4908,10 +4829,6 @@
           "rejected": "Rechazados",
           "reverted": "Revertidos"
         }
-      },
-      "detail": {
-        "title": "Ver detalle",
-        "empty": "Sin datos"
       }
     }
   },
@@ -5332,7 +5249,8 @@
       "LLM_ALLOWED": "variante LLM",
       "LLM_COMPLEXITY": "complejidad LLM",
       "VISIBLE_BEFORE_OPEN": "visible antes de abrir",
-      "RESULTS_VISIBILITY": "visibilidad de resultados"
+      "RESULTS_VISIBILITY": "visibilidad de resultados",
+      "CORRECTION_RELEASE": "cuándo ve las respuestas correctas"
     }
   },
   "challengeHelp": {
@@ -5374,7 +5292,8 @@
     "allowedItemEffects": "Qué hace: limita qué efectos de ítems valen: Escudo (absorbe un fallo), Potenciador de XP (×1,5) y Potenciador de monedas (×2). Cuándo: permití solo los que no distorsionen la evaluación. Ojo: sin marcar ninguno se permiten TODOS.",
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
     "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nTipo de tutor: el que usa el desafío y heredan sus nodos. Mientras ningún alumno haya empezado un intento en un nodo, podés cambiarle el tipo a ese nodo, apagarle la IA o volver a heredar el del desafío.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
-    "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado."
+    "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado.",
+    "correctionRelease": "Decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: solo ve la nota.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -5938,7 +5857,6 @@
       "wallet": "Billetera",
       "resources": "Billetera",
       "backpack": "Mochila",
-      "gameRooms": "Sala de Juegos",
       "progress": "Mi progreso",
       "community": "Comunidad",
       "grades": "Calificaciones",
@@ -5996,6 +5914,19 @@
       "PROFESSOR": "Profesor",
       "GESTOR": "Gestor",
       "ADMIN": "Administrador"
+    },
+    "backTo": "Volver a {{ target }}",
+    "coursePill": {
+      "statusSubtitle": "Tu estado en este curso",
+      "lives": "Vidas",
+      "coins": "Monedas",
+      "aiCredits": "Créditos de IA",
+      "adventureMode": "Modo Aventura",
+      "myBadges": "Mis insignias",
+      "showAgent": "Mostrar asistente",
+      "practicalEnvironment": "Instalar el IDE",
+      "openStatus": "Ver tu estado en el curso",
+      "menuAria": "Estado del curso {{ name }}"
     },
     "languages": {
       "es": "Español",
@@ -7518,13 +7449,14 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Leer",
+          "label": "Lectura",
           "description": "Consultar tus cursos, cuestionarios y rúbricas."
         },
         "agent.draft": {
-          "label": "Preparar borradores",
-          "description": "Crear y editar borradores. Nada se publica sin que lo revises."
-        }
+          "label": "Escritura",
+          "description": "Crear borradores ocultos y preguntas en tu banco. Nada se publica sin que lo revises."
+        },
+        "hint": "«Escritura» solo crea borradores ocultos y preguntas de banco: nunca publica ni borra nada."
       },
       "dialog": {
         "title": "Crear token para agente",
@@ -7575,6 +7507,197 @@
         "ineligible": "Tu cuenta no puede crear tokens de agente.",
         "limit": "Llegaste al máximo de tokens activos. Revocá alguno para crear otro.",
         "unknown": "No se pudo crear el token. Revisá los datos e intentá de nuevo."
+      },
+      "tabs": {
+        "label": "Secciones de acceso para agentes",
+        "tokens": "Tokens",
+        "connect": "Conectar agente",
+        "tools": "Herramientas"
+      },
+      "install": {
+        "intro": {
+          "title": "Cómo funciona",
+          "short": {
+            "reads": "Lee tus cursos, preguntas y rúbricas",
+            "drafts": "Crea borradores ocultos y preguntas",
+            "never": "Nunca publica ni ve datos de un alumno"
+          },
+          "server": "Dirección del servidor"
+        },
+        "security": {
+          "title": "Tu token es como tu contraseña",
+          "short": "Se ve una sola vez: no lo pegues en chats ni repositorios."
+        },
+        "pick": {
+          "title": "Tu equipo",
+          "os": "Sistema operativo",
+          "client": "Herramienta"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "No probado",
+        "untested": "No probado por el equipo",
+        "untestedNote": "Todavía no probamos esta herramienta con AulaQuest. Los pasos siguen su documentación oficial: si algo no coincide, avisanos.",
+        "showing": "Mostrando los pasos para {{ client }} en {{ os }}.",
+        "steps": {
+          "title": "Pasos para {{ client }} en {{ os }}",
+          "requirements": {
+            "title": "Revisá los requisitos",
+            "http": "Tené {{ client }} instalado y actualizado. No hace falta instalar nada más: {{ client }} se conecta directo al servidor de AulaQuest.",
+            "powershell": "Los comandos son para PowerShell, no para el Símbolo del sistema."
+          },
+          "token": {
+            "title": "Creá un token",
+            "text": "Marcá Lectura y, si querés que el agente prepare borradores, también Escritura: las herramientas de borrador necesitan los dos permisos. Copiá el token apenas aparece."
+          },
+          "save": {
+            "title": "Cargá el token sin dejarlo en el historial",
+            "prompt": "Pegá tu token",
+            "unix": "Pegá el token y apretá Enter: no se ve en pantalla y no queda en el historial. Vale para esta terminal; si abrís otra, repetilo.",
+            "fish": "Si usás fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Pegá el token y apretá Enter: no se ve en pantalla y el historial guarda solo el nombre de la variable. Vale para esta ventana de PowerShell.",
+            "persistTitle": "Para no repetirlo en cada terminal",
+            "persistUnix": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo en un archivo que solo vos podés leer y cargalo desde {{ file }}:",
+            "persistWindows": "{{ client }} lee el token del entorno cada vez que arranca. Guardalo como variable de tu usuario de Windows (queda en texto plano, como cualquier variable de entorno) y volvé a abrir {{ client }}:"
+          },
+          "register": {
+            "title": "Registrá el servidor",
+            "claudeCode": "Claude Code guarda el token en {{ file }}, en texto plano: no compartas ese archivo.",
+            "codex": "Codex guarda solo el nombre de la variable, nunca el token. Por eso TPI_MCP_TOKEN tiene que existir en la terminal donde abrís codex: si falta, se conecta sin token y el servidor lo rechaza.",
+            "gemini": "Gemini CLI guarda el token en {{ file }}, en texto plano. Google lo reemplazó por Antigravity CLI: si ya te pasaste, el comando puede ser distinto.",
+            "opencodeEdit": "Después abrí {{ file }} y agregá \"oauth\": false (sin eso, opencode intenta iniciar sesión por su cuenta). La entrada queda así:"
+          },
+          "verify": {
+            "title": "Comprobá que conectó",
+            "claudeCode": "Tiene que decir Connected. Dentro de Claude Code, /mcp muestra aulaquest con sus herramientas.",
+            "codex": "aulaquest tiene que aparecer en la lista. Dentro de Codex, /mcp muestra sus herramientas.",
+            "gemini": "aulaquest tiene que aparecer como conectado.",
+            "opencode": "aulaquest tiene que aparecer como conectado."
+          }
+        },
+        "try": {
+          "title": "Probalo",
+          "lead": "Pedile algo en lenguaje natural; el agente elige solo qué herramienta usar. Por ejemplo:",
+          "cohorts": "Listá mis cohortes y decime cuáles están en borrador.",
+          "sections": "¿Qué unidades y secciones tiene mi cohorte de Programación IV?",
+          "question": "Creá en el banco de preguntas de esa cohorte una pregunta de opción múltiple sobre herencia en Java, con 4 opciones.",
+          "unit": "Armá una unidad oculta con tres enlaces de lectura sobre testing en mi cohorte en borrador.",
+          "copy": "Copiar ejemplo",
+          "copied": "Ejemplo copiado",
+          "copyFailed": "No se pudo copiar",
+          "note": "Lo que el agente crea queda oculto, en borrador o en tu banco de preguntas. Revisalo y publicalo vos desde AulaQuest."
+        },
+        "manage": {
+          "title": "Cambiar o revocar el token",
+          "revoke": "Para revocarlo, tocá Revocar en su fila de la pestaña Tokens. El agente pierde el acceso en su próxima acción.",
+          "rotate": "Para cambiarlo (por ejemplo, cuando vence), creá un token nuevo, cargalo como en el paso 3 y después:",
+          "rotateClaudeCode": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateGemini": "Borrá el registro anterior y repetí el paso 4:",
+          "rotateEnv": "Nada más: {{ client }} lee el token nuevo del entorno. Si lo guardaste en un archivo o en una variable de usuario, reemplazalo ahí."
+        },
+        "trouble": {
+          "title": "Si algo falla",
+          "rejected": {
+            "label": "Token inválido (401)",
+            "text": "Revisá que copiaste el token completo y que no venció ni lo revocaste. Si la herramienta lo lee del entorno, fijate que TPI_MCP_TOKEN exista donde la abriste."
+          },
+          "login": {
+            "label": "Te pide iniciar sesión",
+            "text": "La herramienta no está enviando el token. Revisá la variable de entorno; en opencode, que la entrada tenga \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "No tiene permiso para crear",
+            "text": "Tu token tiene solo Lectura. Creá otro con Lectura y Escritura."
+          },
+          "rateLimited": {
+            "label": "Demasiadas solicitudes (429)",
+            "text": "Esperá los segundos que indica el mensaje y probá de nuevo."
+          },
+          "unavailable": {
+            "label": "Una página de error en lugar de una respuesta",
+            "text": "El servidor no está disponible o la red lo bloquea. Probá más tarde; si sigue, avisá a quien administra AulaQuest en tu institución."
+          }
+        },
+        "tools": {
+          "title": "Herramientas del agente",
+          "lead": "Las {{ total }} acciones que el agente puede usar. Las elige solo según lo que le pidas: no hace falta nombrarlas.",
+          "search": "Buscar herramienta",
+          "clearSearch": "Limpiar búsqueda",
+          "scope": "Permiso",
+          "all": "Todas",
+          "results": "{{ count }} de {{ total }} herramientas",
+          "emptyTitle": "Ninguna herramienta coincide.",
+          "emptyText": "Probá con otra palabra o mostralas todas.",
+          "clear": "Limpiar filtros",
+          "groups": {
+            "course": "Cursos y estructura",
+            "courseDrafts": "Borradores de curso",
+            "cohortSummaries": "Resúmenes de cohorte",
+            "courseImport": "Curso completo en un paso",
+            "questionBank": "Banco de preguntas",
+            "challenges": "Desafíos",
+            "rubrics": "Rúbricas y catálogos",
+            "market": "Mercado"
+          },
+          "items": {
+            "listCourseBases": "Lista las materias (bases de curso) de una institución o las de tus cohortes.",
+            "listMyCohorts": "Lista las cohortes que dictás, con su estado.",
+            "getCohort": "Muestra una de tus cohortes.",
+            "listSections": "Lista las unidades y secciones de una cohorte.",
+            "listContents": "Lista los materiales de una cohorte o de una sección.",
+            "getCourseStructure": "Muestra de una vez el árbol de una cohorte que dictás: unidades, secciones y materiales.",
+            "createCohortDraft": "Crea una cohorte en borrador para una materia existente.",
+            "cloneCohortDraft": "Copia una cohorte que dictás en una cohorte nueva en borrador, con todo oculto y vos como único profesor.",
+            "createHiddenSection": "Crea una unidad o sección oculta en una cohorte en borrador.",
+            "createLinkContent": "Agrega un enlace o un video externo (https) a una sección oculta.",
+            "getCohortSummary": "Muestra los totales de una cohorte que dictás: inscripciones, invitaciones, grupos y asistencia.",
+            "getPendingCorrectionsSummary": "Cuenta las respuestas sin corregir y las apelaciones abiertas de una cohorte, sin mostrar las respuestas.",
+            "getGradeSummary": "Muestra las notas agregadas de una cohorte (promedio, mediana, distribución), nunca la de un alumno.",
+            "validateCourseImport": "Revisa un curso completo antes de crearlo, sin crear nada.",
+            "importCourse": "Crea un curso completo en borrador: cohorte, unidades, secciones, materiales y cuestionarios ocultos.",
+            "getCourseImport": "Muestra cómo va la creación de un curso completo.",
+            "listCourseImports": "Lista las creaciones de cursos completos de una cohorte.",
+            "searchItems": "Busca en tu banco de preguntas, sin mostrar las respuestas correctas.",
+            "listBankCategories": "Lista las categorías del banco de preguntas de una cohorte que dictás.",
+            "getItem": "Muestra una pregunta del banco, con su clave de corrección.",
+            "createItem": "Crea una pregunta en el banco de una cohorte que dictás.",
+            "createItems": "Crea de 1 a 20 preguntas de una vez en ese banco.",
+            "listChallenges": "Lista tus desafíos, de todas tus cohortes o de una.",
+            "getChallenge": "Muestra un desafío y su estado.",
+            "getTheoreticalContent": "Muestra el cuestionario de un desafío teórico, con sus claves de corrección.",
+            "createTheoreticalChallenge": "Crea un desafío teórico en borrador, sin preguntas y sin publicar.",
+            "composeTheoreticalQuiz": "Arma el cuestionario de un desafío teórico en borrador con preguntas del banco o nuevas, sin publicarlo.",
+            "getRubric": "Muestra la rúbrica de evaluación de un desafío práctico.",
+            "listEvaluationProfiles": "Lista los perfiles de evaluación publicados o los tuyos.",
+            "getCriteriaCatalog": "Muestra el catálogo de criterios de rúbrica.",
+            "getCriteriaPresets": "Muestra criterios sugeridos para un lenguaje de programación.",
+            "getTechnologyCatalog": "Muestra el catálogo de tecnologías de los desafíos prácticos.",
+            "validateRubric": "Revisa una rúbrica en JSON o YAML sin guardarla.",
+            "listMarketTemplates": "Lista las plantillas de objetos del mercado y cuáles puede usar el agente.",
+            "listMarketItems": "Lista las ofertas, cofres, metas o borradores de subasta del mercado de una cohorte que dictás.",
+            "createMarketOfferDraft": "Crea una oferta pausada de escudo, vida extra o potenciador de XP en el mercado de una cohorte.",
+            "createChestDraft": "Crea un cofre en borrador con premios de ofertas de la cohorte y probabilidades visibles.",
+            "createGoalDraft": "Crea una meta colectiva sin publicar; si no se alcanza, devuelve las monedas.",
+            "createAuctionDraft": "Crea una subasta en borrador y sin fecha; quienes pierden nunca pagan."
+          }
+        },
+        "cannot": {
+          "title": "Lo que el agente no puede hacer",
+          "lead": "Aunque se lo pidas, AulaQuest lo rechaza:",
+          "publish": "Publicar, activar ni archivar cursos, secciones o desafíos.",
+          "edit": "Editar ni borrar nada que ya exista, salvo armar el cuestionario de un desafío teórico en borrador.",
+          "visible": "Mostrar algo a tus alumnos: todo lo que crea queda oculto, en borrador o pausado.",
+          "market": "Activar ofertas ni publicar cofres, metas o subastas del mercado, cobrarle a quien pierde una subasta ni ofrecer créditos de IA o potenciadores de monedas.",
+          "grade": "Calificar o corregir, ni ver datos de un alumno (inscripciones, entregas, intentos o notas): de una cohorte solo ve resúmenes agregados.",
+          "files": "Subir archivos, crear repositorios ni crear desafíos prácticos.",
+          "settings": "Guardar rúbricas, asignar profesores ni activar el asistente de IA de un curso.",
+          "accounts": "Ver códigos de invitación, otros usuarios ni otros tokens.",
+          "keysTitle": "Ve lo mismo que vos",
+          "keys": "Puede leer las claves de corrección de tus preguntas y desafíos, como vos. Tenelo en cuenta antes de compartir lo que responde."
+        }
       }
     },
     "assistantKey": {
@@ -8122,13 +8245,6 @@
           "draw": "Sortear",
           "allHint": "Cada alumno recibe todas las preguntas.",
           "drawHint": "Cada alumno recibe una selección distinta, en orden aleatorio."
-        },
-        "correction": {
-          "label": "Corrección",
-          "end": "Al terminar",
-          "never": "No mostrar",
-          "endHint": "Si no, el alumno solo ve su nota.",
-          "neverHint": "El alumno solo ve su nota."
         }
       }
     },
@@ -8533,10 +8649,6 @@
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
       "randomOrderOff": "Predeterminado",
-      "showCorrection": "Mostrar corrección al terminar",
-      "showCorrectionReview": "Corrección al terminar",
-      "showCorrectionOn": "Sí, al terminar",
-      "showCorrectionOff": "No, solo la nota",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -10393,8 +10505,7 @@
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
         "results": "Resultados",
-        "chests": "Cofres",
-        "gameRooms": "Sala de juegos"
+        "chests": "Cofres"
       },
       "store": {
         "typeLabel": "Tipo",
@@ -11169,12 +11280,14 @@
           "coins": {
             "title": "Monedas",
             "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
-            "add": "Agregar monedas"
+            "add": "Agregar monedas",
+            "addedListTitle": "Premios de monedas cargados"
           },
           "xp": {
             "title": "XP",
             "description": "Suma experiencia al progreso del alumno, sin oferta del catálogo. No desbloquea nodos ni cuenta para la racha.",
-            "add": "Agregar XP"
+            "add": "Agregar XP",
+            "addedListTitle": "Premios de XP cargados"
           },
           "pausedReason": "Oferta pausada: activala para agregarla como premio."
         },
@@ -12366,7 +12479,11 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
-        "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
+        "correctionHidden": "Este desafío solo muestra la nota.",
+        "correctionWithheld": "Estas son tus respuestas. La corrección solo se muestra en los intentos aprobados.",
+        "correctionWithheldUntilClose": "Estas son tus respuestas. La corrección se muestra cuando cierre el desafío.",
+        "correctionNotShown": "Estas son tus respuestas. La corrección todavía no está disponible.",
+        "correctionUnavailable": "Por ahora no podemos mostrar tus respuestas. Volvé a abrir la revisión más tarde.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
         "feedback": "Justificación de tu nota",
         "outcome": {
@@ -14569,7 +14686,7 @@
     },
     "usersList": {
       "title": "Usuarios",
-      "newUser": "+ Nuevo usuario",
+      "newUser": "Crear usuario",
       "empty": "Todavía no hay usuarios.",
       "noun": "usuarios",
       "countOne": "{{ count }} usuario",
@@ -14596,7 +14713,7 @@
         "ACTIVE": "Activo",
         "PENDING_EMAIL": "Pendiente de email",
         "PENDING_COURSE": "Pendiente de curso",
-        "DEACTIVATED": "Desactivado"
+        "DEACTIVATED": "Inactivo"
       },
       "menu": {
         "profile": "Ver perfil",
@@ -16187,15 +16304,16 @@
         "ai": "IA",
         "aiUsage": "Consumo de IA",
         "monitoring": "Monitoreo",
-        "reports": "Reportes y auditoría"
+        "reports": "Reportes y auditoría",
+        "aiTitle": "Inteligencia Artificial"
       },
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros",
         "legalTerms": "Términos y Condiciones",
-        "providers": "Proveedores LLM",
-        "models": "Modelos LLM",
+        "providers": "Proveedores",
+        "models": "Funciones",
         "calibration": "Calibración",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
@@ -17574,8 +17692,8 @@
       },
       "providers": {
         "reorderHint": "El orden es solo visual y se guarda en este navegador; no define la prioridad de uso.",
-        "title": "Proveedores LLM",
-        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
+        "title": "Proveedores",
+        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Funciones.",
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
@@ -17606,7 +17724,7 @@
         "help": {
           "global": {
             "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa tu organización, como OpenAI, Anthropic o Groq.",
-            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
+            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Funciones, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
             "step3": "Lo que configurás acá vale para toda tu organización, y ninguna otra la ve ni la usa. Cada curso puede cargar sus propias claves desde su configuración.",
             "staff": "Empresa que ofrece los modelos de IA (OpenAI, Anthropic, Groq). Se conecta con su clave y vale para toda tu organización; cada curso puede tener las suyas."
           },
@@ -17734,8 +17852,8 @@
           "title": "Quitar {{ name }}",
           "body": "Ninguna función lo usa. Se borra la clave del vault y el proveedor deja de aparecer en las listas de modelos.",
           "inUseTitle": "Todavía lo usa: {{ usages }}",
-          "inUseBody": "Elegí otro modelo para esas funciones en Modelos LLM y después volvé a quitarlo.",
-          "goToModels": "Ir a Modelos LLM",
+          "inUseBody": "Elegí otro modelo para esas funciones en Funciones y después volvé a quitarlo.",
+          "goToModels": "Ir a Funciones",
           "removing": "Quitando…"
         },
         "errors": {
@@ -17760,7 +17878,7 @@
         },
         "toast": {
           "added": "{{ name }} agregado",
-          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Modelos LLM.",
+          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Funciones.",
           "edited": "Cambios guardados",
           "editedBody": "{{ name }} actualizado.",
           "rotated": "Clave de {{ name }} rotada",
@@ -17897,8 +18015,8 @@
           "readOnly": "Tu cuenta puede ver estos modelos pero no cambiarlos: falta el permiso de edición del catálogo de modelos (llm.catalog.write). Pedile a un administrador que lo habilite.",
           "empty": {
             "title": "Todavía no hay modelos para ofrecer a los alumnos",
-            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores LLM y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
-            "action": "Ir a Proveedores LLM"
+            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
+            "action": "Ir a Proveedores"
           },
           "retentionHelp": "La retención dice si el proveedor puede guardar lo que recibe y quién puede verlo. Si no está documentado que no se guarda ni se muestra al dueño de la key, el modelo solo atiende al tutor socrático hasta que lo aceptes para Asistido y Agente.",
           "saveInvalid": "Algún valor no es válido (retención, modo de prueba o un modelo que ya no está disponible). Actualizá la pantalla y probá de nuevo.",
@@ -18083,7 +18201,7 @@
           "evaluatorGone": "Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.",
           "evaluatorChanged": "El evaluador cambió mientras elegías. Actualizamos la pantalla: revisá cuál está en uso y volvé a intentar."
         },
-        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen para elegir. Revisá la key en Proveedores LLM, probala o cargala de nuevo.",
+        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen para elegir. Revisá la key en Proveedores, probala o cargala de nuevo.",
         "noAi": {
           "title": "Tu organización no tiene IA configurada",
           "body": "Cada organización usa solo sus propias claves. Hasta que cargues la de un proveedor, el tutor, la evaluación y las demás funciones de tu organización no usan IA.",
@@ -18453,8 +18571,8 @@
         "unknownCourse": "Curso sin nombre",
         "scope": "Estos valores rigen en todos los cursos. Cursos con valores propios: {{ count }}.",
         "customizedTitle": "Cursos con valores propios",
-        "lastDay": "Último día",
-        "monthDay": "Día {{ day }}",
+        "lastDay": "El último día de cada mes",
+        "monthDay": "El {{ day }} de cada mes",
         "weekDays": {
           "1": "Lunes",
           "2": "Martes",
@@ -18477,7 +18595,7 @@
         "resetText": {
           "daily": "Todos los días a las {{ time }}",
           "weekly": "Los {{ day }} a las {{ time }}",
-          "monthly": "El día {{ day }} de cada mes a las {{ time }}",
+          "monthly": "El {{ day }} de cada mes a las {{ time }}",
           "monthlyLast": "El último día de cada mes a las {{ time }}"
         },
         "general": {
@@ -18499,26 +18617,30 @@
           "time": "Hora del reinicio",
           "limit": "Preguntas por alumno",
           "at": "a las",
-          "hs": "hs"
+          "hs": "hs",
+          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59)."
         },
         "files": {
           "title": "Archivos",
-          "count": "Archivos por alumno",
+          "count": "Cantidad de archivos por alumno",
           "size": "Tamaño máximo de cada archivo",
-          "unit": "archivos"
+          "unit": "archivos",
+          "links": "Cantidad de links y notas por alumno",
+          "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
         },
         "teacher": {
           "title": "Límites para los docentes",
-          "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB",
+          "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB · {{ links }} links y notas",
           "help": "Cada docente puede cambiar los valores de arriba en su curso, pero no subirlos más allá de esto.",
           "questions": {
             "daily": "Preguntas por día",
             "weekly": "Preguntas por semana",
             "monthly": "Preguntas por mes"
           },
-          "files": "Archivos por alumno, como máximo",
+          "files": "Cantidad máxima de archivos por alumno",
           "size": "Tamaño de cada archivo, como máximo",
-          "technical": "Hasta {{ mb }} MB: el servidor no acepta archivos más grandes."
+          "technical": "Hasta {{ mb }} MB: el servidor no acepta archivos más grandes.",
+          "links": "Cantidad máxima de links y notas por alumno"
         },
         "preview": {
           "title": "Así lo ve el alumno",
@@ -18529,7 +18651,8 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
-          "renews": "Se renuevan"
+          "renews": "Se renuevan",
+          "links": "Links y notas"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -19699,7 +19822,7 @@
       "noRubrics": "Todavía no hay plantillas publicadas",
       "noCases": "Todavía no hay casos de prueba publicados",
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
-      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
+      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Funciones.",
       "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
       "launchReadOnly": "Tu rol puede ver las calibraciones de tu organización, pero no lanzarlas.",
       "relaunchTitle": "¿Volver a lanzar esta calibración?",
@@ -20757,7 +20880,9 @@
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
-      "levelMax": "Nivel {{ level }} · nivel máximo"
+      "levelMax": "Nivel {{ level }} · nivel máximo",
+      "aiCredits": "Créditos de IA",
+      "aiCreditsDetail": "Ver mis créditos"
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponibles",
@@ -20813,6 +20938,7 @@
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
         "sortLabel": "Ordenar por",
+        "sortOption": "Ordenar por: {{ label }}",
         "bar": "Filtros del inventario",
         "option": "{{ label }} ({{ count }})"
       },
@@ -20834,6 +20960,12 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "slotMenu": {
+        "title": "Elegí un ítem para {{ scope }}",
+        "subtitle": "Solo se muestran los que entran en esta ranura.",
+        "empty": "No tenés ítems que entren en esta ranura."
+      },
+      "slotHint": "Tocá una ranura libre para elegir qué ítem va ahí.",
       "equippedTitle": "Ítems equipados",
       "exams": {
         "badge": "Exámenes",
@@ -20846,7 +20978,8 @@
       "usableInExams": "También sirve en exámenes",
       "units": "unidades",
       "inUse": "en uso en un desafío",
-      "uses": "{{ charges }} usos disponibles"
+      "uses": "{{ charges }} usos disponibles",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila del curso"
@@ -20965,6 +21098,7 @@
         }
       },
       "kinds": {
+        "aiCredits": "Compra de créditos de IA",
         "chest": "Cofre de la tienda",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
@@ -21077,7 +21211,8 @@
         "useOne": "uso",
         "useOther": "usos"
       },
-      "seeMore": "Ver todos los movimientos de ítems"
+      "seeAll": "Ver todos los movimientos",
+      "subtitle": "Lo último que compraste, ganaste o usaste en este curso."
     },
     "staffEconomy": {
       "title": "Monedas y movimientos",
@@ -22795,6 +22930,7 @@
       "retryMembership": "Reintentar consulta",
       "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
+      "backToHome": "Volver al Inicio",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
       "readOnlyTitle": "Acceso de solo lectura",
@@ -22869,6 +23005,8 @@
     "nav": {
       "reviewQueue": "Entregas a revisar",
       "aria": "Navegación del curso",
+      "scrollStart": "Ver pestañas anteriores",
+      "scrollEnd": "Ver más pestañas",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
       "summary": "Resumen",
@@ -23205,11 +23343,6 @@
           "one": "1 enlace configurado",
           "many": "{{ count }} enlaces y canales configurados"
         },
-        "gameRoom": {
-          "title": "Sala de Juegos",
-          "summaryOn": "Habilitada",
-          "summaryOff": "Deshabilitada"
-        },
         "integrations": {
           "title": "Integraciones",
           "none": "Sin servicios conectados",
@@ -23232,13 +23365,6 @@
           "modified": "Modificado",
           "invalid": "Con errores"
         }
-      },
-      "gameRoom": {
-        "switch": "Sala de Juegos",
-        "warningTitle": "Sala de Juegos solo para mayores",
-        "warningMessage": "La sala de juegos es solo para personas mayores de 18 años.",
-        "confirm": "Habilitar",
-        "cancel": "Cancelar"
       },
       "leave": {
         "title": "Cambios sin guardar",
@@ -23420,7 +23546,7 @@
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} secciones · {{ activities }} actividades",
       "expandAll": "Expandir todo",
-      "collapseAll": "Cerrar todo",
+      "collapseAll": "Contraer todo",
       "moreActions": "Más acciones",
       "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
@@ -24442,7 +24568,6 @@
       "loading": "Cargando asistencia…",
       "nav": {
         "aria": "Secciones de asistencia",
-        "take": "Tomar asistencia",
         "history": "Historial y alertas",
         "ranking": "Ranking",
         "settings": "Configuración"
@@ -24496,18 +24621,13 @@
         "conflict": "La cursada está archivada o el cambio choca con otro ya hecho."
       },
       "start": {
-        "methodTitle": "Métodos de asistencia",
         "errorTitle": "No pudimos abrir la lista",
         "manual": {
           "title": "Carga manual",
-          "body": "Marcá a cada alumno con el teclado o con casillas.",
-          "action": "Abrir lista",
           "opening": "Abriendo lista…"
         },
         "qr": {
           "title": "Código QR",
-          "body": "Los alumnos escanean un código que cambia y confirman desde su celular.",
-          "action": "Iniciar clase con QR",
           "opening": "Abriendo clase…"
         },
         "existing": {
@@ -24520,8 +24640,6 @@
         },
         "qrExit": {
           "title": "QR de salida",
-          "body": "Cada alumno muestra su pase desde la app. Vos o tus ayudantes lo escanean al salir y recién ahí queda presente.",
-          "action": "Iniciar clase con QR de salida",
           "opening": "Abriendo clase…"
         }
       },
@@ -24552,8 +24670,8 @@
         "noName": "Alumno sin nombre",
         "endOfList": "Llegaste al final de la lista.",
         "noClassTitle": "No hay una clase abierta",
-        "noClassBody": "Abrí una lista desde «Tomar asistencia» para empezar a marcar.",
-        "backToStart": "Ir a Tomar asistencia",
+        "noClassBody": "Abrí una lista desde «Clase de hoy», arriba del historial, para empezar a marcar.",
+        "backToStart": "Ir a Asistencias",
         "loadError": "No pudimos cargar la clase.",
         "modeLabel": "Forma de carga",
         "modeKeys": "Teclado",
@@ -24614,7 +24732,7 @@
         "matrix": {
           "title": "Asistencia por clase",
           "emptyTitle": "Todavía no hay clases para mostrar.",
-          "emptyBody": "Abrí una lista desde «Tomar asistencia» para empezar el historial.",
+          "emptyBody": "Abrí una lista desde «Clase de hoy», acá arriba, para empezar el historial.",
           "saved": "Cambio guardado.",
           "cellAria": "Estado de {{ student }} en la clase del {{ date }}: {{ status }}",
           "hint": "Hacé clic en una celda para elegir Presente o Ausente y sus etiquetas; cada cambio se guarda al momento. Con la celda elegida también podés usar las letras de los estados y las flechas para moverte. Hacé clic en el ícono de la observación para verla.",
@@ -24749,8 +24867,6 @@
       "qr": {
         "codeAlt": "Código QR para registrar la asistencia",
         "countdown": "Tiempo hasta que el código cambie",
-        "presentCaption": "presentes",
-        "ofTotal": "de {{ total }} alumnos",
         "loadErrorTitle": "No pudimos cargar la clase",
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
         "liveSyncErrorTitle": "No se pudo actualizar la asistencia en vivo.",
@@ -24764,7 +24880,6 @@
           "confirm": "Cerrar clase y salir"
         },
         "tabPanel": "Panel del docente",
-        "tabProjector": "Vista del proyector",
         "live": "En vivo",
         "closed": "Cerrada",
         "projectorClosedTitle": "La clase está cerrada.",
@@ -24839,7 +24954,31 @@
           "body": "Los alumnos ya no podrán registrar su asistencia.",
           "confirm": "Cerrar clase"
         },
-        "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
+        "reopenedToast": "Clase reabierta. El código vuelve a funcionar.",
+        "titleToday": "Clase de hoy · {{ day }}",
+        "titleOtherDay": "Clase del {{ day }}",
+        "presentOfTotal": "{{ present }} de {{ total }}",
+        "changesIn": "El código cambia en {{ seconds }} s para que no se pueda compartir con una foto.",
+        "howTo": {
+          "title": "Cómo registrarse",
+          "body": "Escaneen el código con la cámara del celular e inicien sesión para confirmar."
+        },
+        "fullscreen": {
+          "open": "Proyectar QR",
+          "exit": "Salir de pantalla completa",
+          "close": "Cerrar asistencia"
+        },
+        "static": {
+          "title": "QR fijo",
+          "body": "El código no cambia hasta que cierres la asistencia. Si alguien lo comparte con una foto, lo vas a ver en las alertas del panel.",
+          "enable": "Dejar QR fijo",
+          "disable": "Volver al QR que cambia",
+          "confirmTitle": "¿Dejar el QR fijo?",
+          "confirmBody": "El código va a dejar de cambiar hasta que cierres la asistencia. Sirve si los celulares tardan en escanear, pero cualquiera que tenga una foto del código podría registrarse sin estar en el aula.",
+          "confirm": "Dejar fijo",
+          "soonTitle": "Disponible pronto",
+          "soonBody": "El QR fijo todavía no está conectado: por ahora el código sigue cambiando para que no se pueda compartir con una foto."
+        }
       },
       "scan": {
         "invalidCode": "El enlace del QR está incompleto o no es válido. Volvé a escanear el QR del proyector.",
@@ -24958,7 +25097,17 @@
           "NOT_IN_ROSTER": "El alumno ya no está habilitado en este curso."
         },
         "otherClass": "Ese pase es de otra clase."
-      }
+      },
+      "today": {
+        "title": "Clase de hoy · {{ day }}",
+        "none": "Todavía no tomaste asistencia. Elegí cómo.",
+        "done": "Ya tomaste asistencia hoy. Si necesitás otra toma, elegí cómo.",
+        "running": "Hay una clase en curso: {{ method }}.",
+        "resume": "Volver a la clase",
+        "loadError": "No pudimos ver si ya hay clases hoy. Podés reintentar o elegir cómo tomar asistencia igual."
+      },
+      "settingsTitle": "Configuración de asistencia",
+      "settingsDescription": "Estados, toma por QR y alertas por faltas de este curso."
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -25380,7 +25529,7 @@
         "reopened": "Tu key volvió a funcionar",
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
-        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen en la lista. Revisá la key en Proveedores LLM, probala o cargala de nuevo.",
+        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen en la lista. Revisá la key en Proveedores, probala o cargala de nuevo.",
         "activated": "Tu key quedó activada",
         "stopped": "Volvió a la IA de la organización",
         "modelsLoading": "Cargando los modelos de tus keys…",
@@ -26797,7 +26946,7 @@
     },
     "preview": {
       "routeTitle": "Vista previa del archivo",
-      "back": "Volver al curso",
+      "back": "Volver al Curso",
       "loading": "Cargando la vista previa...",
       "retry": "Reintentar",
       "openInNewTab": "Abrir en pestaña nueva",
@@ -26909,8 +27058,8 @@
       "kind": "HTML interactivo"
     },
     "aiSections": {
-      "providers": "Proveedores LLM",
-      "models": "Modelos LLM",
+      "providers": "Proveedores",
+      "models": "Funciones",
       "calibration": "Calibración",
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
@@ -28958,6 +29107,7 @@
     "finishReviewTitle": "¡Cuestionario entregado!",
     "finishReviewOne": "Falta corregir 1 respuesta abierta.",
     "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas.",
+    "finishReviewPending": "Falta que el profesor corrija tus respuestas abiertas.",
     "seeDetail": "Mostrar corrección",
     "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
@@ -29228,7 +29378,7 @@
       "matched": "Encontrados:",
       "missing": "Faltan:",
       "private": "Solo la ves vos: el alumno no ve esta sugerencia.",
-      "requested": "La sugerencia de la IA todavía se está preparando.",
+      "requested": "La sugerencia todavía se está preparando.",
       "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
       "aiFailedTerms": "La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.",
       "noMaterial": "Sin material para sugerir: corregila a mano.",
@@ -29338,20 +29488,26 @@
     "keyTerms": {
       "open": "Ajustar términos clave",
       "loading": "Cargando los términos clave…",
+      "recalculating": "Calculando la sugerencia…",
       "ownHint": "Son los términos que guardaste para esta pregunta. Valen para todas sus entregas y quedan en el banco.",
       "suggestedHint": "Son los términos que usó la corrección. Quitá los que no importan, agregá los que faltan y sus sinónimos: valen para todas las entregas de esta pregunta.",
       "empty": "No hay términos. Agregá los que tiene que nombrar la respuesta.",
       "listLabel": "Términos clave",
-      "synonymsLabel": "Sinónimos de {{ term }}",
-      "remove": "Quitar",
       "removeTermLabel": "Quitar el término {{ term }}",
       "removeSynonymLabel": "Quitar el sinónimo {{ synonym }} de {{ term }}",
       "synonymLabel": "Sinónimo de {{ term }}",
       "synonymPlaceholder": "Otra palabra que cuenta igual",
-      "addSynonym": "Agregar sinónimo",
+      "plusHint": "Con + le sumás un sinónimo a un término.",
+      "foundLabel": "Encontrados",
+      "missingLabel": "Faltan",
+      "uncheckedLabel": "Sin revisar",
+      "addSynonymLabel": "Agregar un sinónimo a {{ term }}",
       "termLabel": "Nuevo término",
       "termPlaceholder": "Ej.: interceptor",
-      "addTerm": "Agregar término",
+      "addTerm": "Nuevo término",
+      "addTermLabel": "Agregar el término",
+      "confirmAdd": "Agregar",
+      "stopAdding": "Dejar de agregar",
       "limit": "Llegaste al máximo de 50 términos.",
       "errorTitle": "No se pudieron guardar los términos",
       "apply": "Aplicar a todas las entregas",
@@ -34690,16 +34846,19 @@
         "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
         "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
         "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "budget": "Hay un cambio sin guardar en el presupuesto de turnos del asistente.",
         "saving": "Hay un guardado en curso que todavía no terminó."
       },
       "warning": {
         "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
         "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "budget": "El presupuesto no se guarda solo: si salís ahora, se pierde el cambio.",
         "saving": "Si salís ahora, puede que el guardado no se complete."
       },
       "stay": "Seguir editando",
-      "confirm": "Salir sin guardar"
+      "confirm": "Salir sin guardar",
+      "alsoBudget": "También se pierde el cambio del presupuesto de turnos del asistente."
     },
     "discarded": "Cambios descartados",
     "discardConfirm": {
@@ -34707,11 +34866,13 @@
       "message": {
         "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
         "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}.",
-        "both": "Los archivos y la rúbrica vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}."
+        "both": "Los archivos y la rúbrica vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
+        "budget": "El presupuesto de turnos del asistente vuelve al valor guardado. Cambios pendientes: {{ count }}."
       },
       "irreversible": "Esta acción no se puede deshacer.",
       "confirm": "Descartar cambios",
-      "cancel": "Seguir editando"
+      "cancel": "Seguir editando",
+      "alsoBudget": "También se descarta el cambio del presupuesto de turnos del asistente."
     },
     "saved": "Cambios guardados",
     "afterCommit": {
@@ -34851,7 +35012,8 @@
     "bugFixFrontend": {
       "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
       "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
-    }
+    },
+    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites»."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -36389,7 +36551,6 @@
     "languageFileTests": "Los tests se editan como archivos en las carpetas públicas y privadas del lenguaje.",
     "title": "Ejecución y límites",
     "executionTitle": "Ejecución",
-    "executionActionsMore": "Más acciones de ejecución",
     "tab": "Ejecución y límites",
     "missingFileTitle": "Configuración no disponible",
     "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador. Agregalo desde la pestaña Contenido para poder configurar la ejecución.",
@@ -36404,18 +36565,11 @@
     "emptyDescription": "El Sandbox no ofrece perfiles de ejecución por ahora. Probá de nuevo más tarde.",
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
-    "configure": "Configurar",
-    "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
     "done": "Listo",
     "notConfigured": "Sin configurar",
     "summary": {
-      "seconds": "{{ value }} s",
-      "megabytes": "{{ value }} MB",
-      "secondsLong": "{{ value }} segundos",
-      "megabytesLong": "{{ value }} MB de memoria",
-      "runsOn": "Se ejecuta en {{ target }}.",
-      "configureHint": "Con «Configurar» cambiás el perfil y los límites.",
-      "notSet": "—"
+      "runsOn": "Corre en {{ target }}",
+      "limitsNote": "Los límites aplican a cada corrida de las pruebas del alumno."
     },
     "help": {
       "profile": {
@@ -36672,16 +36826,6 @@
       "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
       "stateBannerAria": "Estado del YAML"
     },
-    "limitsEdit": {
-      "title": "Perfil y límites",
-      "cancel": "Cancelar",
-      "save": "Aplicar",
-      "dirty": "Tenés cambios sin aplicar. Se guardan con el Guardar de la página.",
-      "discardTitle": "¿Descartar los cambios?",
-      "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
-      "discard": "Descartar",
-      "keepEditing": "Seguir editando"
-    },
     "target": {
       "label": "Destino de ejecución",
       "kind": {
@@ -36838,7 +36982,6 @@
       "review": "Revisar",
       "toTop": "Volver arriba",
       "cannotSaveBlocked": "No se puede guardar todavía: {{ reason }}.",
-      "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
       "blockedEmpty": "Agregá al menos una prueba"
     },
     "limitOtherTimeout": "Otro tiempo límite",
@@ -37915,6 +38058,7 @@
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "joinConversation": "Sumate a la conversación",
+      "revealMissing": "Este contenido ya no está disponible.",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
       "submitAnswer": "Publicar respuesta",
       "submitting": "Publicando...",
@@ -38892,20 +39036,15 @@
     "contextNote": "El tope se aplica a cualquier key que pague el turno: la de la plataforma o la del alumno, si el curso admite keys de alumnos."
   },
   "assistantUsageBudget": {
-    "title": "Presupuesto de turnos del asistente",
-    "intro": "Cuántas preguntas (turnos) puede hacer el alumno al asistente de IA en cada intento de este desafío. Elegí «Sin límite» o un valor propio.",
-    "scopeNote": "Se cuenta por intento completo: el modo Consulta (Ask) y el modo Agente suman al mismo presupuesto. Un turno es una pregunta del alumno. No rige para el tutor socrático: solo cuentan los modos Consulta (Ask) y Agente. Los pasos (idas y vueltas del asistente con el modelo) se registran como métrica y no se limitan, porque cuántos pasos necesita un turno depende del modelo. Solo vale para los intentos que se abran después de guardar: los que ya están abiertos conservan el suyo.",
     "readOnly": "Podés ver este presupuesto, pero no tenés permiso para cambiarlo.",
     "costNote": "«Sin límite» no significa costo ilimitado: siguen vigentes los topes de la plataforma por turno (tokens y tiempo). Si además no hay un tope de tokens por intento, el gasto solo lo acota la cuota del proveedor de IA.",
     "mode": {
       "unlimited": "Sin límite",
-      "custom": "Personalizado"
+      "custom": "Con límite"
     },
-    "unlimitedHint": "Sin límite de turnos en cada intento.",
-    "customLabel": "Valor personalizado",
+    "customLabel": "Cantidad por intento",
     "turns": {
-      "label": "Turnos por intento",
-      "hint": "Número entero entre 1 y 200.",
+      "label": "Límite",
       "unit": "turnos"
     },
     "save": "Guardar presupuesto",
@@ -38916,7 +39055,6 @@
       "required": "Ingresá un valor o elegí «Sin límite».",
       "notInteger": "Ingresá un número entero.",
       "tooSmall": "El mínimo es 1.",
-      "tooLarge": "El máximo es 200 turnos.",
       "load": "No pudimos leer el presupuesto del asistente",
       "loadBody": "Reintentá en unos segundos.",
       "save": "No pudimos guardar el presupuesto del asistente.",
@@ -38925,8 +39063,22 @@
       "loadForbidden": "No tenés permiso para ver el presupuesto de este desafío",
       "loadForbiddenBody": "Leer el presupuesto requiere el permiso de la rúbrica del desafío. Pedile a un administrador que te lo asigne.",
       "loadNotFound": "No encontramos el presupuesto de este desafío",
-      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo."
-    }
+      "loadNotFoundBody": "El desafío no existe o ya no está disponible. Volvé a la lista de desafíos y abrilo de nuevo.",
+      "tooLarge": "El número es demasiado grande. Ingresá uno más chico."
+    },
+    "cardTitle": "Asistente de IA",
+    "cardSubtitle": "Preguntas que el alumno puede hacer por intento",
+    "presets": "Valores sugeridos",
+    "bar": {
+      "label": "Cambio sin guardar del asistente de IA",
+      "text": "Asistente de IA: {{ change }}",
+      "change": "{{ from }} → {{ to }}",
+      "unlimited": "sin límite",
+      "turns": "{{ count }} turnos",
+      "turnsOne": "1 turno",
+      "invalid": "valor inválido"
+    },
+    "scope": "Aplica a los intentos que se abran después de guardar: los abiertos conservan el suyo. Consulta y Agente suman al mismo presupuesto; el tutor socrático y los pasos no cuentan."
   },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
@@ -40114,7 +40266,7 @@
     },
     "period": {
       "title": "Período de actividad",
-      "description": "Sin fechas: todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "description": "Las fechas incluyen ambos días y se aplican en UTC.",
       "granularity": "Agrupar evolución por",
       "day": "Día",
       "week": "Semana",
@@ -40158,6 +40310,7 @@
       "available": "Disponibles",
       "noRecords": "Sin cuenta de créditos",
       "noRecordsValue": "—",
+      "inactive": "Inactivo",
       "noStudents": "Cuando haya alumnos activos en el curso, vas a ver acá sus créditos.",
       "status": {
         "overspent": "Gastó más de lo asignado"
@@ -40189,6 +40342,7 @@
       "movementsTab": "Movimientos"
     },
     "activity": {
+      "emptyPeriod": "No hay movimientos en este período",
       "show": "Ver",
       "movements": "Movimientos de créditos",
       "reservations": "Reservas de créditos",
@@ -40257,7 +40411,10 @@
       "moreSelected": "y {{ count }} más",
       "remove": "Quitar a {{ name }}",
       "incrementHint": "Se suma la misma cantidad a lo que ya tiene cada alumno elegido. Elegir a todos incluye a todo el curso, sin importar la búsqueda o la página.",
-      "confirmIncrement": "{{ count }} alumno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
+      "searchAllSelected": "Ya elegiste a todos los alumnos activos. Quitá la selección para buscar.",
+      "confirmAll": "Todos los alumnos activos ({{ count }})",
+      "confirmMore": "{{ names }} y {{ count }} más",
+      "confirmIncrement": "{{ recipients }}. {{ count }} × {{ credits }} créditos = {{ total }} créditos. Se registrará el motivo «{{ reason }}».",
       "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
       "retryOperation": "Revisar y reintentar la misma recarga",
       "unit": "créditos",
@@ -40271,7 +40428,7 @@
     },
     "refresh": "Actualizar datos",
     "pool": {
-      "title": "Créditos del curso",
+      "title": "Distribución de créditos",
       "total": "Total",
       "distributable": "Disponible",
       "unconfigured": "Pedile a un administrador que le asigne créditos al curso para poder repartirlos.",
@@ -40295,7 +40452,7 @@
   },
   "myAiCredits": {
     "title": "Mis créditos de IA",
-    "description": "Los créditos que tenés para usar el Tutor y el Agente de código en este curso.",
+    "description": "Los créditos del curso se usan en el Tutor, el Agente de código y Mi cuaderno. El asistente flotante del curso no usa créditos.",
     "balanceTitle": "Tus créditos",
     "available": "Tenés",
     "allocated": "Recibiste",
@@ -40716,7 +40873,13 @@
       "timeLimitZero": "El tiempo no puede ser 0: elegí al menos 1 minuto.",
       "thresholdAtLeast": "Aprueba con {{ value }} o más.",
       "thresholdOver": "Aprueba con más de {{ value }}.",
-      "timeLimitActionHint": "Cargá el tiempo límite para elegir qué hacer al vencerlo."
+      "timeLimitActionHint": "Cargá el tiempo límite para elegir qué hacer al vencerlo.",
+      "correctionReleaseLabel": "Cuándo ve las respuestas correctas",
+      "correctionRelease": {
+        "ON_PASS": "Solo en los intentos que aprueba",
+        "AFTER_NODE_CLOSE": "En todos, cuando cierra el nodo",
+        "NEVER": "Nunca, solo ve la nota"
+      }
     },
     "ui": {
       "difficultyCarousel": {
@@ -41270,12 +41433,6 @@
           "hint": "Les falta el logo o el nombre que se muestra en el login.",
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspendidas",
-          "hint": "Sus integrantes no pueden ingresar hasta que las reactives.",
-          "action": "Reactivar",
-          "actionFor": "Reactivar {{ name }}"
         }
       }
     },
@@ -42427,11 +42584,6 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
-    "visibility": {
-      "title": "Relaciones para el alumno",
-      "hide": "Ocultar",
-      "requiresNote": "Ocultar «requiere» solo cambia el dibujo, no el desbloqueo."
-    },
     "batch": {
       "start": "Conectar varias fuentes",
       "close": "Cerrar conectar requisitos",
@@ -44060,14 +44212,14 @@
       "loading": "Buscando los modelos disponibles…",
       "loadFailed": "No se pudieron leer los modelos disponibles.",
       "noneTitle": "No hay un modelo para calibrar",
-      "none": "Asigná un modelo evaluador en Modelos LLM del curso.",
+      "none": "Asigná un modelo evaluador en Funciones del curso.",
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       },
-      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Modelos LLM.",
-      "goToModels": "Ir a Modelos LLM",
+      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Funciones.",
+      "goToModels": "Ir a Funciones",
       "defaultMissingTitle": "El modelo del curso no está disponible para calibrar todavía.",
       "defaultMissing": "No elegimos otro por vos: elegí uno de la lista.",
       "source": {
@@ -44599,9 +44751,7 @@
         "label": "Cuestionario",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Navegación libre",
-        "navigationForward": "Navegación secuencial",
-        "correctionShown": "Muestra la corrección al terminar",
-        "correctionHidden": "Solo muestra la nota"
+        "navigationForward": "Navegación secuencial"
       },
       "alreadyLinkedTitle": "Este desafío ya está en el roadmap",
       "alreadyLinked": "Este desafío ya está vinculado al nodo «{{ name }}» de este roadmap."
@@ -45041,10 +45191,12 @@
   "helpCenter": {
     "title": "Centro de ayuda",
     "question": "¿En qué te podemos ayudar?",
+    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
+    "guidesTitle": "Guías",
+    "guidesNoun": "guías",
     "searchLabel": "Buscar en el centro de ayuda",
-    "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
+    "searchPlaceholder": "Buscá una guía, por ejemplo: hacer una pregunta",
     "clearSearch": "Borrar búsqueda",
-    "personalized": "Estas guías corresponden a las funciones habilitadas para tu cuenta.",
     "filters": {
       "label": "Filtros del centro de ayuda",
       "button": "Categorías",
@@ -45054,6 +45206,8 @@
     "results": "Resultados de la búsqueda",
     "clearFilters": "Mostrar todas las guías",
     "back": "Volver al centro de ayuda",
+    "readGuide": "Leer guía",
+    "readGuideNamed": "Leer guía: {{ title }}",
     "goal": "Qué vas a lograr:",
     "tip": "Para tener en cuenta",
     "noResultsTitle": "No encontramos una guía con esos filtros",
@@ -45807,9 +45961,9 @@
         }
       },
       "llm-providers": {
-        "title": "Proveedores LLM",
+        "title": "Proveedores",
         "goal": "conectar las empresas que ofrecen los modelos de IA que usa tu organización, como OpenAI, Anthropic o Groq.",
-        "location": "Backoffice › IA › Proveedores LLM",
+        "location": "Backoffice › IA › Proveedores",
         "tip": "Las claves se guardan en un depósito seguro y se cargan una sola vez: después solo se ve una parte. Si el depósito no responde, podés ver los proveedores, pero no agregar ni cambiar claves.",
         "areas": {
           "0": {
@@ -45832,14 +45986,14 @@
           },
           "2": {
             "title": "Asigná los modelos",
-            "body": "Qué modelo usa cada función se elige en Modelos LLM."
+            "body": "Qué modelo usa cada función se elige en Funciones."
           }
         }
       },
       "llm-models": {
-        "title": "Modelos LLM",
+        "title": "Funciones",
         "goal": "elegir qué modelo usa cada función de IA de la plataforma.",
-        "location": "Backoffice › IA › Modelos LLM",
+        "location": "Backoffice › IA › Funciones",
         "tip": "Los cambios se usan desde la próxima respuesta, sin reiniciar nada. Un proveedor puede tener hasta 3 modelos registrados.",
         "areas": {
           "0": {
@@ -46334,1072 +46488,6 @@
       "failed": "No se pudo enviar tu mensaje. Probá de nuevo."
     }
   },
-  "casino": {
-    "title": "Sala de Juegos",
-    "picker": {
-      "subtitle": "Elegí un curso para ver sus salas de juego. Solo aparecen los cursos con la Sala de Juegos habilitada en su configuración.",
-      "loading": "Cargando tus cursos",
-      "region": "Tus cursos",
-      "emptyTitle": "No tenés cursos activos",
-      "emptyDescription": "Cuando tengas un curso activo vas a ver acá sus salas de juego.",
-      "noneEnabledTitle": "Ningún curso tiene la Sala de Juegos habilitada",
-      "noneEnabledDescription": "El equipo docente puede habilitarla en la configuración del curso.",
-      "toCourses": "Ir a mis cursos",
-      "enter": "Ver salas",
-      "enterAria": "Ver las salas de {{ name }}",
-      "roomsNone": "Sin salas",
-      "roomsNonePublished": "Sin salas publicadas",
-      "roomCountOne": "{{ n }} sala",
-      "roomCountOther": "{{ n }} salas",
-      "openCountOne": "{{ n }} abierta ahora",
-      "openCountOther": "{{ n }} abiertas ahora",
-      "openCountNone": "Ninguna abierta ahora"
-    },
-    "rooms": {
-      "subtitleStaff": "Las salas que creaste en este curso, su banca y el resumen del casino.",
-      "subtitleStudent": "Las salas publicadas de este curso y lo que necesitás para entrar.",
-      "back": "Todos los cursos",
-      "listTitle": "Salas",
-      "region": "Salas del curso",
-      "loading": "Cargando las salas",
-      "emptyStaffTitle": "Este curso todavía no tiene salas",
-      "emptyStaffDescription": "Cuando crees una sala de ruleta, blackjack o truco la vas a ver acá.",
-      "emptyStudentTitle": "No hay salas publicadas",
-      "emptyStudentDescription": "Cuando tu docente publique una sala la vas a ver acá.",
-      "detail": "Ver detalle",
-      "detailAria": "Ver el detalle de {{ name }}",
-      "openNow": "Abierta ahora",
-      "closedNow": "Cerrada ahora",
-      "noun": "salas",
-      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)",
-      "backPrefix": "Volver a",
-      "open": "Abierta",
-      "closedOpensAt": "Cerrada · abre a las {{ time }}",
-      "opensAt": "Abre a las {{ time }}",
-      "rules": "Reglas",
-      "rulesAria": "Ver reglas de {{ name }}",
-      "playAria": "Jugar en {{ name }}",
-      "editAria": "Editar {{ name }}"
-    },
-    "detail": {
-      "back": "Salas del curso",
-      "loading": "Cargando la sala",
-      "summaryTitle": "Resumen",
-      "commission": "Comisión de la banca",
-      "commissionHint": "de lo que pierde el equipo derrotado",
-      "match": "Partida",
-      "matchWithFlor": "A {{ n }} puntos, con flor",
-      "matchWithoutFlor": "A {{ n }} puntos, sin flor",
-      "range": "{{ min }} a {{ max }}",
-      "maxCashOut": "Retiro máximo",
-      "maxPayoutSpin": "Pago máximo por giro",
-      "maxPayoutRound": "Pago máximo por ronda",
-      "ofBudget": "{{ percent }} % del presupuesto de la banca",
-      "overBudget": "Supera la banca",
-      "betTypes": "Tipos de apuesta",
-      "betTypesCount": "{{ n }} de {{ total }}",
-      "argentineTime": "Hora argentina",
-      "sessionsPerDay": "Sesiones por día",
-      "sessionsValue": "Hasta {{ n }} por alumno",
-      "idleTruco": "Fuera de una partida",
-      "bank": "Banca",
-      "trucoBank": "No juega: solo cobra la comisión",
-      "perTurn": "Por turno",
-      "plays": "Jugadas",
-      "toBet": "Para apostar",
-      "flor": "Flor",
-      "withFlor": "Con flor",
-      "withoutFlor": "Sin flor",
-      "betGroup": {
-        "straight": "Pleno",
-        "simple": "Simples",
-        "dozens": "Docena y columna"
-      },
-      "notOffered": "No se ofrece",
-      "payout": "{{ n }} a 1",
-      "noCap": "Hasta la apuesta por giro",
-      "columnType": "Tipo de apuesta",
-      "columnPayout": "Pago",
-      "columnCap": "Tope por giro",
-      "betsCaption": "Tipos de apuesta de la ruleta agrupados, con lo que paga cada uno y su tope por giro",
-      "rulesTitle": {
-        "roulette": "Tipos de apuesta y pagos",
-        "blackjack": "Reglas de la mesa",
-        "truco": "Reglas de la partida"
-      },
-      "openSessions": "Las sesiones que ya están abiertas siguen con la configuración con la que entraron: lo que cambies vale para las próximas.",
-      "pausedNotice": "La sala está pausada: no acepta sesiones nuevas ni apuestas. Quien ya estaba jugando solo puede retirarse con sus fichas.",
-      "beforePublish": "Antes de publicar",
-      "bankShort": "La banca no cubre el pago máximo por {{ per }}: hacen falta {{ need }} monedas y el presupuesto es de {{ budget }}. Subí el presupuesto de la banca o bajá la apuesta máxima.",
-      "coinRange": "{{ min }} a {{ max }} monedas",
-      "sessionsStaffOne": "1 por alumno",
-      "sessionsStaffOther": "Hasta {{ n }} por alumno",
-      "sessionsStudentOne": "1 sesión",
-      "sessionsStudentOther": "Hasta {{ n }} sesiones",
-      "playOpensAt": "Jugar · abre a las {{ time }}",
-      "playClosed": "Jugar · cerrada ahora",
-      "seatsOne": "{{ n }} asiento",
-      "seatsOther": "{{ n }} asientos",
-      "decksOne": "{{ n }} mazo",
-      "decksOther": "{{ n }} mazos",
-      "trucoSummary": "{{ mode }} · {{ points }}"
-    },
-    "status": {
-      "draft": "Borrador",
-      "published": "Publicada",
-      "paused": "Pausada"
-    },
-    "game": {
-      "roulette": "Ruleta",
-      "blackjack": "Blackjack",
-      "truco": "Truco"
-    },
-    "error": {
-      "forbiddenTitle": "No tenés acceso a las salas de este curso",
-      "forbiddenDescription": "Las salas de juego solo las ven el equipo docente y los alumnos inscriptos del curso.",
-      "notFoundTitle": "No encontramos esta sala",
-      "notFoundDescription": "Puede que la hayan pausado o dado de baja. Volvé a la lista de salas.",
-      "genericTitle": "No pudimos cargar la Sala de Juegos",
-      "genericDescription": "Revisá tu conexión e intentá de nuevo.",
-      "retry": "Reintentar",
-      "unavailableTitle": "El casino no está disponible en este curso",
-      "unavailableDescription": "Puede que el curso todavía no tenga el casino habilitado. Probá de nuevo más tarde.",
-      "disabledTitle": "Sala de Juegos no habilitada",
-      "disabledDescription": "Este curso no tiene habilitada la Sala de Juegos."
-    },
-    "bank": {
-      "title": "Banca del curso",
-      "loading": "Cargando la banca",
-      "budget": "Presupuesto",
-      "balance": "Saldo",
-      "reserved": "Reservado para apuestas en juego",
-      "available": "Disponible para nuevas apuestas",
-      "refill": "Recarga automática",
-      "refillWeek": "Cada lunes, hasta el presupuesto",
-      "refillCohort": "Sin recarga automática",
-      "maxNetWinDay": "Ganancia máxima por alumno por día",
-      "maxNetWinWeek": "Ganancia máxima por alumno por semana",
-      "missingTitle": "Este curso todavía no tiene banca",
-      "missingDescription": "Sin una banca configurada no se puede publicar ninguna sala ni aceptar apuestas.",
-      "loadFailed": "No pudimos cargar la banca. Intentá de nuevo.",
-      "configure": "Configurar banca",
-      "topUp": "Recargar",
-      "configTitle": "Configurar la banca",
-      "configSubtitle": "Presupuesto, recarga automática y topes de ganancia por alumno.",
-      "topUpTitle": "Recargar la banca",
-      "topUpSubtitle": "Suma monedas al saldo, aunque supere el presupuesto.",
-      "budgetHint": "Al crear la banca, el saldo arranca en este valor.",
-      "capHint": "Vacío: sin tope.",
-      "topUpAmount": "Monedas a sumar",
-      "save": "Guardar banca",
-      "topUpConfirm": "Recargar banca",
-      "saving": "Guardando…",
-      "cancel": "Cancelar",
-      "close": "Cerrar",
-      "saved": "Banca configurada",
-      "toppedUp": "Banca recargada",
-      "errors": {
-        "required": "Completá este campo.",
-        "integer": "Ingresá un número entero, sin decimales.",
-        "min": "Tiene que ser 1 o más."
-      }
-    },
-    "summary": {
-      "title": "Resumen del casino",
-      "hint": "Totales desde que el curso abrió su casino.",
-      "loading": "Cargando el resumen",
-      "buyIns": "Monedas que entraron",
-      "payouts": "Monedas que se retiraron",
-      "netIssuance": "Emisión neta (retiros menos entradas)",
-      "sessions": "Sesiones de juego",
-      "rounds": "Rondas jugadas",
-      "loadFailed": "No pudimos cargar el resumen. Intentá de nuevo."
-    },
-    "groups": {
-      "general": "Datos generales",
-      "buyIn": "Entrada y retiro",
-      "bets": "Apuestas",
-      "betTypes": "Tipos de apuesta y pagos",
-      "table": "Mesa",
-      "payouts": "Pagos",
-      "rules": "Reglas",
-      "times": "Tiempos",
-      "match": "Partida",
-      "stake": "Apuesta",
-      "waits": "Esperas"
-    },
-    "config": {
-      "game": "Juego",
-      "schedule": "Horario",
-      "sessionsPerDay": "Sesiones por día por alumno",
-      "idleTimeout": "Cierre por inactividad",
-      "buyIn": "Entrada",
-      "minBuyIn": "Entrada mínima",
-      "maxBuyIn": "Entrada máxima",
-      "maxCashOut": "Retiro máximo por sesión",
-      "bet": "Apuesta por ronda",
-      "betPerSpin": "Apuesta por giro",
-      "minBet": "Apuesta mínima",
-      "maxBet": "Apuesta máxima",
-      "maxBetPerSpin": "Apuesta máxima por giro",
-      "seats": "Asientos por mesa",
-      "decks": "Mazos",
-      "blackjackPayout": "Pago del blackjack",
-      "allowDouble": "Se puede doblar",
-      "allowSplit": "Se puede dividir",
-      "allowInsurance": "Se puede asegurar",
-      "dealerHitsSoft17": "La banca pide con 17 blando",
-      "bettingWindow": "Tiempo para apostar",
-      "turnTimeout": "Tiempo por turno",
-      "mode": "Modalidad",
-      "points": "Puntos de la partida",
-      "withFlor": "Se juega con flor",
-      "stake": "Apuesta por jugador",
-      "commission": "Comisión de la mesa",
-      "waitSeconds": "Espera para completar la mesa",
-      "disconnectTolerance": "Tolerancia de desconexión"
-    },
-    "betType": {
-      "straight": "Pleno",
-      "red": "Rojo",
-      "black": "Negro",
-      "even": "Par",
-      "odd": "Impar",
-      "low": "Menor (1 a 18)",
-      "high": "Mayor (19 a 36)",
-      "dozen": "Docena",
-      "column": "Columna"
-    },
-    "payout": {
-      "threeToTwo": "3 a 2",
-      "sixToFive": "6 a 5"
-    },
-    "mode": {
-      "oneVsOne": "1 contra 1",
-      "twoVsTwo": "2 contra 2",
-      "threeVsThree": "3 contra 3"
-    },
-    "value": {
-      "coinOne": "{{ n }} moneda",
-      "coinOther": "{{ n }} monedas",
-      "coinRange": "De {{ min }} a {{ max }} monedas",
-      "chipOne": "{{ n }} ficha",
-      "chipOther": "{{ n }} fichas",
-      "chipRange": "De {{ min }} a {{ max }} fichas",
-      "secondOne": "{{ n }} segundo",
-      "secondOther": "{{ n }} segundos",
-      "minuteOne": "{{ n }} minuto",
-      "minuteOther": "{{ n }} minutos",
-      "yes": "Sí",
-      "no": "No",
-      "noLimit": "Sin límite",
-      "schedule": "De {{ from }} a {{ to }}",
-      "allDay": "Todo el día",
-      "points": "A {{ n }} puntos",
-      "percent": "{{ n }} %",
-      "payout": "Paga {{ n }} a 1",
-      "payoutWithCap": "Paga {{ n }} a 1, hasta {{ max }} por giro"
-    },
-    "errors": {
-      "versionConflict": "Otra persona cambió la sala mientras la editabas. Lo que escribiste sigue acá: recargá la sala para tomar su última versión y guardá de nuevo.",
-      "bankInsufficient": "La banca del curso no cubre el pago máximo de esta sala. Recargá la banca o bajá la apuesta máxima.",
-      "bankNotConfigured": "El curso todavía no tiene banca. Configurala en la lista de salas antes de publicar.",
-      "stateConflict": "La sala no admite esa acción en su estado actual. Recargá la página para ver cómo está.",
-      "roomNotFound": "La sala ya no existe. Volvé a la lista de salas.",
-      "gameNotAvailable": "Ese juego todavía no está disponible.",
-      "disabledForCourse": "Este curso no tiene habilitada la Sala de Juegos.",
-      "invalidField": "Revisá «{{ field }}»: el valor no es válido.",
-      "invalid": "Hay valores que no son válidos. Revisá el formulario.",
-      "forbidden": "No tenés permiso para hacer esto en este curso.",
-      "generic": "No pudimos completar la acción. Intentá de nuevo."
-    },
-    "actions": {
-      "create": "Crear sala",
-      "edit": "Editar",
-      "publish": "Publicar",
-      "pause": "Pausar",
-      "delete": "Eliminar",
-      "working": "Un momento…",
-      "deleteTitle": "¿Eliminar la sala «{{ name }}»?",
-      "deleteMessage": "La sala deja de estar disponible y no se puede recuperar.",
-      "deleteConfirm": "Eliminar sala",
-      "cancel": "Cancelar",
-      "published": "Sala publicada",
-      "paused": "Sala pausada",
-      "deleted": "Sala eliminada",
-      "created": "Sala creada como borrador",
-      "saved": "Cambios guardados",
-      "editRoom": "Editar sala",
-      "publishRoom": "Publicar sala",
-      "pauseRoom": "Pausar sala",
-      "deleteRoom": "Eliminar sala",
-      "publishTitle": "¿Publicar la sala?",
-      "publishMessage": "Los alumnos la van a ver en la lista de salas y van a poder jugar dentro de su horario.",
-      "publishConfirm": "Publicar",
-      "pauseTitle": "¿Pausar la sala?",
-      "pauseMessage": "No va a aceptar sesiones nuevas ni apuestas. Quien ya está jugando solo puede retirarse. La podés volver a publicar cuando quieras.",
-      "pauseConfirm": "Pausar"
-    },
-    "form": {
-      "createTitle": "Nueva sala",
-      "editTitle": "Editar sala",
-      "createSubtitle": "Elegí el juego, partí de una plantilla y ajustá lo que quieras. La sala queda en borrador hasta que la publiques.",
-      "editSubtitle": "Los cambios no afectan a las sesiones que ya están abiertas.",
-      "loading": "Cargando el formulario",
-      "steps": {
-        "game": "Juego",
-        "room": "Sala",
-        "coins": "Monedas",
-        "rules": "Reglas",
-        "review": "Revisar"
-      },
-      "backTo": "Volver a {{ step }}",
-      "nextTo": "Siguiente: {{ step }}",
-      "stepInvalid": "Revisá los campos marcados antes de seguir.",
-      "gameTitle": "¿Qué sala querés abrir?",
-      "game": "Juego",
-      "template": "Plantilla",
-      "fixedTitle": "No se puede cambiar",
-      "fixed": "El juego y la plantilla quedan fijos una vez creada la sala. Cambiá los valores en los pasos que siguen.",
-      "gameCard": {
-        "roulette": "Cada alumno apuesta fichas a números, colores o grupos, contra la banca del curso.",
-        "blackjack": "Cada alumno juega su mano contra la banca: gana quien se acerca más a 21 sin pasarse.",
-        "truco": "Partidas entre alumnos. La banca no juega: puede quedarse con una comisión."
-      },
-      "gameTag": {
-        "banked": "Contra la banca",
-        "players": "Entre alumnos"
-      },
-      "difficulty": {
-        "easy": "Fácil",
-        "medium": "Media",
-        "hard": "Difícil"
-      },
-      "difficultyWhy": {
-        "easy": "Apuestas bajas y reglas a favor del alumno.",
-        "medium": "Apuestas medias.",
-        "hard": "Apuestas altas y reglas a favor de la banca."
-      },
-      "tierFacts": "Entrada de {{ min }} a {{ max }} monedas, apuesta hasta {{ bet }} fichas.",
-      "tierFactsTruco": "{{ mode }}, {{ stake }} monedas por jugador, comisión {{ commission }} %.",
-      "infoLabel": "Más información",
-      "roomTitle": "Datos de la sala",
-      "name": "Nombre de la sala",
-      "nameCount": "{{ n }} de {{ max }} caracteres",
-      "sessionsPerDay": "Sesiones por día",
-      "scheduleBlock": "Cuándo se juega",
-      "allDay": "Abierta todo el día",
-      "allDayOn": "Los alumnos pueden entrar a cualquier hora.",
-      "allDayOff": "Solo se abren sesiones dentro del horario.",
-      "opensAt": "Abre a las",
-      "closesAt": "Cierra a las",
-      "hour": "Hora",
-      "minute": "Minutos",
-      "coinsTitle": "Cuánto entra y cuánto sale",
-      "coinsTrucoTitle": "Cuánto se juega",
-      "buyInBlock": "Entrada y retiro",
-      "betsBlock": "Apuestas",
-      "bank": {
-        "covered": "Una ronda puede pagar hasta {{ need }} monedas; el presupuesto de la banca ({{ budget }}) lo cubre.",
-        "short": "Una ronda puede pagar hasta {{ need }} monedas y el presupuesto de la banca es de {{ budget }}: así no vas a poder publicarla.",
-        "notConfigured": "El curso todavía no tiene banca: configurala antes de publicar la sala.",
-        "unknown": "No pudimos leer la banca del curso: si no alcanza, lo vas a ver al publicar."
-      },
-      "rulesTitle": {
-        "roulette": "Reglas de la ruleta",
-        "blackjack": "Reglas del blackjack",
-        "truco": "Reglas del truco"
-      },
-      "timesBlock": "Tiempos",
-      "tableBlock": "Mesa",
-      "playsBlock": "Jugadas permitidas",
-      "matchBlock": "Partida",
-      "betTypesBlock": "Tipos de apuesta y pagos",
-      "betTable": {
-        "label": "Tipos de apuesta",
-        "type": "Tipo",
-        "payout": "Paga",
-        "cap": "Tope por giro",
-        "payoutOf": "Pago de {{ type }}",
-        "capOf": "Tope de {{ type }}",
-        "payoutUnit": "a 1"
-      },
-      "reviewTitle": "Revisá la sala",
-      "review": {
-        "template": "Plantilla",
-        "name": "Nombre",
-        "buyIn": "Entrada",
-        "bet": "Apuesta",
-        "offered": "Apuestas que se ofrecen",
-        "offeredValue": "{{ n }} de {{ total }}",
-        "table": "Mesa",
-        "tableValue": "{{ seats }} asientos · {{ decks }} mazos",
-        "plays": "Doblar / dividir / asegurar",
-        "soft17": "Pide con 17 blando",
-        "waitSeconds": "Espera de la mesa",
-        "none": "No"
-      },
-      "preview": {
-        "title": "Así la ven tus alumnos",
-        "sub": "Se actualiza mientras completás el formulario.",
-        "unnamed": "Sala sin nombre",
-        "draft": "Mientras sea borrador, solo la ve el equipo docente.",
-        "edit": "Los cambios se ven en la próxima sesión que se abra."
-      },
-      "reading": {
-        "banked": "Un alumno entra con {{ buyIn }} y apuesta {{ bet }} por {{ per }}.",
-        "perSpin": "giro",
-        "perRound": "ronda",
-        "buyInRange": "{{ min }} a {{ max }} monedas",
-        "betRange": "{{ min }} a {{ max }} fichas",
-        "cashOut": "Si junta {{ chips }} ya no puede apostar y se retira con todas.",
-        "truco": "Cada jugador pone {{ stake }}. Si su equipo gana, recupera lo suyo y suma {{ each }}; si pierde, se queda sin nada.",
-        "trucoBank": "La banca se queda con {{ coins }} por partida.",
-        "trucoNoBank": "Sin comisión: la banca no gana ni pierde."
-      },
-      "unit": {
-        "coins": "monedas",
-        "chips": "fichas",
-        "seconds": "segundos",
-        "percent": "%"
-      },
-      "flor": {
-        "label": "Flor",
-        "yes": "Con flor",
-        "no": "Sin flor"
-      },
-      "tips": {
-        "template": "Completa todos los valores de la sala. Fácil: apuestas bajas y reglas a favor del alumno. Difícil: apuestas altas y reglas a favor de la banca. Después ajustás lo que quieras.",
-        "name": "Es lo que ven los alumnos en la lista de salas. Hasta 150 caracteres.",
-        "schedule": "Fuera de este horario no se puede abrir una sesión, apostar ni sentarse a una mesa. Se cuenta en hora argentina.",
-        "sessionsPerDay": "Cuántas veces por día puede abrir una sesión cada alumno en esta sala. El día se cuenta en hora argentina.",
-        "buyIn": "En monedas de la billetera del alumno. Al abrir una sesión elige cuántas pasa a fichas; al retirarse, todas las fichas que le queden vuelven a su billetera.",
-        "minBuyIn": "Lo mínimo que el alumno tiene que pasar a fichas para abrir una sesión.",
-        "maxBuyIn": "Lo máximo que puede pasar a fichas al abrir una sesión.",
-        "maxCashOut": "Cuando las fichas de la sesión llegan a este monto, el alumno ya no puede apostar y tiene que retirarse. Se lleva todas sus fichas. No puede ser menor que la entrada máxima.",
-        "bets": "En fichas: una ficha vale una moneda.",
-        "minBet": "La apuesta más chica que se acepta.",
-        "maxBet": "La apuesta más grande que se acepta por ronda. Cada apuesta reserva en la banca lo que podría pagar.",
-        "maxBetPerSpin": "La suma de todas las apuestas de un mismo giro. Cada giro reserva en la banca lo que podría pagar.",
-        "betType": "Apagá los tipos de apuesta que no quieras ofrecer.",
-        "payout": "Cuánto paga por cada ficha apostada, además de devolverla: «35 a 1» devuelve la ficha y suma 35.",
-        "cap": "Tope de lo que se puede apostar a ese tipo en un mismo giro. Vacío: solo lo limita la apuesta máxima por giro.",
-        "times": "Cuánto se espera a cada jugador antes de seguir sin él.",
-        "turnBlackjack": "Si el alumno no juega su turno a tiempo, se planta solo.",
-        "turnTruco": "Si el jugador no juega a tiempo, el sistema juega por él: no quiere el canto pendiente o tira su carta más baja.",
-        "idleTimeoutSeconds": "Si el alumno no hace nada durante este tiempo, la sesión se cierra y sus fichas vuelven a su billetera.",
-        "idleTruco": "Si el alumno no hace nada durante este tiempo, la sesión se cierra y sus fichas vuelven a su billetera. Durante una partida en juego no se aplica: ahí cuenta la tolerancia de desconexión.",
-        "bettingWindowSeconds": "Arranca con la primera apuesta de la ronda. Al vencer, se reparte a quienes apostaron; si apostaron todos los sentados, se reparte antes.",
-        "seats": "Cuántos alumnos juegan a la vez en una mesa.",
-        "decks": "Con más mazos es más difícil llevar la cuenta de las cartas que salieron.",
-        "blackjackPayout": "Lo que cobra el alumno cuando saca blackjack con sus dos primeras cartas. 3 a 2 lo favorece; 6 a 5 favorece a la banca.",
-        "allowDouble": "Con las dos primeras cartas, duplicar la apuesta a cambio de recibir una sola carta más.",
-        "allowSplit": "Separar dos cartas del mismo valor en dos manos, una vez por ronda.",
-        "allowInsurance": "Cuando la banca muestra un as, apostar aparte la mitad de la apuesta a que tiene blackjack.",
-        "dealerHitsSoft17": "Con 17 contando un as como 11, la banca pide otra carta en vez de plantarse. Favorece a la banca.",
-        "mode": "Cuántos jugadores tiene cada equipo. La partida arranca cuando la mesa se completa.",
-        "points": "A cuántos puntos se juega la partida.",
-        "withFlor": "Tres cartas del mismo palo valen 3 puntos. Se juega sin contraflor.",
-        "stake": "Lo que pone cada jugador al sentarse; es también su entrada. Si su equipo pierde, la pierde; si gana, se lleva su parte de lo que perdió el otro equipo.",
-        "commissionPercent": "La parte de lo que pierde el equipo derrotado que se queda la banca.",
-        "waitSeconds": "Si la mesa no se completa en este tiempo, se cierra y cada jugador recupera su entrada.",
-        "disconnectToleranceSeconds": "Si un jugador deja pasar sus turnos durante este tiempo, su equipo pierde la partida."
-      },
-      "hint": {
-        "stake": "Es también la entrada de cada jugador.",
-        "range": "De {{ min }} a {{ max }}.",
-        "rangeUnit": "De {{ min }} a {{ max }} {{ unit }}."
-      },
-      "save": "Guardar cambios",
-      "create": "Crear sala",
-      "saving": "Guardando…",
-      "cancel": "Cancelar",
-      "reload": "Recargar la sala",
-      "errors": {
-        "required": "Completá este campo.",
-        "blank": "Completá este campo.",
-        "maxLength": "Usá hasta 150 caracteres.",
-        "integer": "Ingresá un número entero, sin decimales.",
-        "range": "Tiene que estar entre {{ min }} y {{ max }}.",
-        "belowMin": "No puede ser menor que el mínimo.",
-        "belowBuyIn": "No puede ser menor que la entrada máxima.",
-        "aboveBuyIn": "No puede ser mayor que la entrada máxima.",
-        "sameTime": "La apertura y el cierre no pueden ser a la misma hora.",
-        "noTypes": "Habilitá al menos un tipo de apuesta.",
-        "typeCap": "Tiene que estar entre la apuesta mínima y la máxima por giro.",
-        "server": "El servidor no aceptó este valor: revisalo."
-      },
-      "readingStudent": {
-        "banked": "Entrás con {{ buyIn }} y apostás {{ bet }} por {{ per }}.",
-        "cashOut": "Si juntás {{ chips }} ya no podés apostar y te retirás con todas.",
-        "truco": "Ponés {{ stake }}. Si tu equipo gana, recuperás lo tuyo y sumás {{ each }}; si perdés, te quedás sin nada."
-      }
-    },
-    "help": {
-      "roomEditor": {
-        "title": "Nueva sala",
-        "step1": "Elegí el juego, partí de una plantilla y ajustá lo que quieras."
-      },
-      "roomGame": {
-        "title": "Qué sala abrir",
-        "step1": "El juego queda fijo una vez creada la sala. La plantilla solo completa los valores: los cambiás en los pasos que siguen."
-      },
-      "roomData": {
-        "title": "La sala",
-        "step1": "Cómo aparece en la lista de salas, cuándo se puede jugar y cuántas veces por día entra cada alumno."
-      },
-      "roomCoins": {
-        "title": "Monedas",
-        "step1": "Cuánto entra el alumno y cuánto puede apostar. Cada apuesta reserva en la banca del curso lo que podría pagar: para publicar la sala, la banca tiene que cubrir el pago de la apuesta máxima."
-      },
-      "roomCoinsTruco": {
-        "title": "Monedas del truco",
-        "step1": "En el truco la banca no juega: lo que pierde un equipo se lo lleva el otro, menos la comisión."
-      },
-      "roomRules": {
-        "title": "Reglas",
-        "step1": "Cuánto se espera a los jugadores y las reglas propias del juego."
-      },
-      "roomReview": {
-        "title": "Revisar",
-        "step1": "La sala se guarda como borrador: los alumnos no la ven hasta que la publiques desde su detalle."
-      }
-    },
-    "play": {
-      "actions": {
-        "play": "Jugar"
-      },
-      "backToRoom": "Volver a la sala",
-      "backToRooms": "Volver a las salas",
-      "roomDetailLabel": "Detalle de la sala",
-      "roomsListLabel": "Salas del curso",
-      "loadingSession": "Cargando tu sesión",
-      "lobby": {
-        "title": "Comprá tus fichas para empezar",
-        "chipsExplain": "1 ficha vale 1 moneda. Cuando te retires, las fichas que te queden vuelven a tu billetera.",
-        "sessionsWarning": "No pudimos comprobar si tenías una sesión abierta. Podés abrir una nueva o recargar la página.",
-        "closedTitle": "La sala está cerrada ahora",
-        "closedSchedule": "Horario de apertura: {{ schedule }} (hora argentina). Volvé en ese horario para entrar.",
-        "closedGeneric": "Esta sala no acepta entradas en este momento. Volvé más tarde.",
-        "fixedStakeLabel": "Entrada fija de la partida",
-        "fixedStakeHint": "En el truco cada jugador entra con la apuesta fija de la mesa.",
-        "buyInLabel": "Elegí con cuántas monedas entrar",
-        "buyInExactLabel": "Cantidad exacta",
-        "buyInRangeHint": "Permitido: {{ range }} monedas.",
-        "buyButton": "Comprar fichas",
-        "buying": "Comprando fichas…",
-        "walletBalance": "Tenés {{ coins }} en este curso.",
-        "insufficientBalance": "No te alcanza: necesitás al menos {{ min }} para entrar a esta sala.",
-        "clamped": {
-          "min": "Ajustamos a {{ amount }}, el mínimo de la sala.",
-          "max": "Ajustamos a {{ amount }}, el máximo de la sala.",
-          "balance": "Ajustamos a {{ amount }}, lo que tenés en tu billetera."
-        }
-      },
-      "waiting": {
-        "title": "Preparando tus fichas…",
-        "description": "Estamos confirmando tu entrada con tu billetera. Esto tarda unos segundos.",
-        "spinnerLabel": "Confirmando compra de fichas",
-        "announced": "Confirmando tu entrada para preparar tus fichas.",
-        "timeoutError": "Todavía no recibimos confirmación de tu billetera. Probá comprobar de nuevo.",
-        "retry": "Comprobar de nuevo"
-      },
-      "rejected": {
-        "title": "No se pudo completar la entrada",
-        "description": "Tu billetera rechazó la compra de fichas, probablemente por saldo insuficiente. Probá con un monto menor o revisá tus monedas.",
-        "announced": "La compra de fichas fue rechazada.",
-        "tryAgain": "Probar con otro monto"
-      },
-      "active": {
-        "readyAnnounced": "Sesión lista con {{ chips }}."
-      },
-      "hud": {
-        "region": "Barra de juego",
-        "chipsLabel": "Tus fichas",
-        "chipsUnit": "fichas",
-        "rules": "Reglas",
-        "rulesTitle": "Reglas de la sala",
-        "closeRules": "Cerrar reglas",
-        "cashOut": "Retirarme",
-        "cashingOut": "Retirando…",
-        "cashOutTitle": "¿Querés retirarte de la sala?",
-        "cashOutMessage": "Tus {{ chips }} se van a acreditar como {{ coins }} en tu billetera.",
-        "cashOutEmptyMessage": "No te quedan fichas para acreditar. La sesión se va a cerrar.",
-        "cashOutConfirm": "Sí, retirarme",
-        "cancel": "Seguir jugando"
-      },
-      "summary": {
-        "title": "Resumen de tu sesión",
-        "buyIn": "Entraste con",
-        "cashedOut": "Te llevás",
-        "net": "Balance final",
-        "reasonLabel": "Motivo de cierre",
-        "statusPending": "Acreditando monedas…",
-        "statusCredited": "Monedas acreditadas",
-        "statusNoPayout": "Sesión cerrada",
-        "statusFailed": "Acreditación pendiente de revisión",
-        "pendingHint": "Tus monedas están en camino a tu billetera. Podés esperar acá o volver a las salas.",
-        "failedHint": "No pudimos acreditar tus monedas todavía. El equipo docente puede revisarlo y se reintenta automáticamente.",
-        "pendingAnnounced": "Retiro solicitado. Acreditando tus monedas.",
-        "closedAnnounced": "Sesión cerrada.",
-        "playAgain": "Jugar otra vez"
-      },
-      "closeReason": {
-        "cashOut": "Retiro voluntario",
-        "busted": "Sin fichas",
-        "idle": "Cerrada por inactividad",
-        "roomPaused": "Sala pausada por el docente",
-        "unenrolled": "Baja del curso",
-        "courseArchived": "Curso archivado"
-      },
-      "comingSoon": {
-        "rouletteTitle": "Mesa de Ruleta en preparación",
-        "blackjackTitle": "Mesa de Blackjack en preparación",
-        "trucoTitle": "Mesa de Truco en preparación",
-        "description": "Tu sesión está activa y tus fichas están listas. La mesa de juego se habilita muy pronto."
-      },
-      "savedPlays": {
-        "soonTitle": "Disponible pronto",
-        "soonDescription": "Muy pronto vas a poder guardar tus jugadas para repetirlas en un toque.",
-        "title": "Mis jugadas",
-        "nameLabel": "Guardar jugada actual",
-        "namePlaceholder": "Ej.: Docenas seguras",
-        "saveAction": "Guardar",
-        "saving": "Guardando…",
-        "loading": "Cargando tus jugadas guardadas",
-        "emptyTitle": "Todavía no guardaste jugadas",
-        "emptyDescription": "Armá tu jugada y guardala con un nombre para repetirla en un toque en cualquier sala de este juego.",
-        "apply": "Aplicar",
-        "renameLabel": "Nuevo nombre de la jugada",
-        "renameAria": "Renombrar {{ name }}",
-        "deleteAria": "Eliminar {{ name }}",
-        "saveRename": "Guardar nombre",
-        "cancel": "Cancelar",
-        "deleteTitle": "¿Eliminar «{{ name }}»?",
-        "deleteMessage": "Esta jugada guardada se va a borrar de todos tus dispositivos.",
-        "deleteConfirm": "Eliminar",
-        "rouletteSummary": "{{ count }} apuestas · {{ chips }}",
-        "errors": {
-          "nameRequired": "Escribí un nombre para guardar la jugada.",
-          "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-          "limitReached": "Llegaste al máximo de {{ max }} jugadas guardadas para este juego. Eliminá alguna para guardar otra.",
-          "busy": "Todavía estamos guardando el cambio anterior. Esperá un momento y volvé a intentar."
-        }
-      },
-      "errors": {
-        "roomClosed": "La sala está cerrada o pausada en este momento.",
-        "sessionNotFound": "No encontramos esa sesión. Volvé a la sala para empezar de nuevo.",
-        "sessionNotActive": "Tu sesión ya no está activa para jugar.",
-        "limitReached": "Alcanzaste el tope permitido para esta sala o juego.",
-        "betOutOfLimits": "El monto está fuera de los límites de esta sala.",
-        "tableNotFound": "No encontramos esa mesa. Probá sentarte de nuevo.",
-        "notYourTurn": "Todavía no es tu turno en la mesa.",
-        "tableStateConflict": "No podés hacer eso mientras hay una mano o partida en juego.",
-        "savedPlayNameTaken": "Ya tenés una jugada guardada con ese nombre. Elegí otro.",
-        "savedPlayNotFound": "Esa jugada ya no existe. Actualizamos tu lista.",
-        "savedPlayVersionConflict": "La jugada cambió desde otro dispositivo. Actualizamos tu lista para que pruebes de nuevo."
-      }
-    },
-    "3d": {
-      "blackjackPayoutThreeToTwo": "BLACKJACK PAGA 3 A 2",
-      "blackjackPayoutSixToFive": "BLACKJACK PAGA 6 A 5",
-      "blackjackDealerRuleStand17": "La banca pide hasta 16 y se planta con 17",
-      "blackjackDealerRuleHitSoft17": "La banca pide hasta 16 y pide con 17 blando",
-      "blackjackInsurance": "SEGURO PAGA 2 A 1",
-      "roulettePlaceBets": "Hagan sus apuestas",
-      "rouletteNoMoreBets": "No va más",
-      "fallbackNotice": "Vista 2D activa porque WebGL no está disponible en este navegador."
-    },
-    "roulette": {
-      "colors": {
-        "green": "Verde",
-        "red": "Rojo",
-        "black": "Negro"
-      },
-      "wheel": {
-        "spinning": "Girando la ruleta…"
-      },
-      "croupier": {
-        "resultReady": "Número premiado",
-        "sessionEnded": "Sesión finalizada"
-      },
-      "window": {
-        "timerLabel": "Tiempo restante para apostar",
-        "restartedNoBets": "Pasaron 30 segundos sin apuestas. Abrimos una nueva ventana: hagan sus apuestas."
-      },
-      "history": {
-        "label": "Últimos números salidos",
-        "title": "Últimos 10:",
-        "empty": "Todavía no giraste en esta sesión.",
-        "itemAria": "{{ number }} {{ color }}"
-      },
-      "board": {
-        "region": "Paño de apuestas de ruleta",
-        "gridLabel": "Casilleros de la ruleta europea",
-        "totalBet": "Total apostado",
-        "availableChips": "Fichas disponibles",
-        "limitsLine": "Apuesta: {{ min }} a {{ max }} fichas",
-        "twoToOne": "2:1",
-        "dozen1": "1ª 12 (1–12)",
-        "dozen2": "2ª 12 (13–24)",
-        "dozen3": "3ª 12 (25–36)",
-        "lowShort": "1–18",
-        "highShort": "19–36",
-        "evenShort": "PAR",
-        "oddShort": "IMPAR",
-        "redShort": "ROJO",
-        "blackShort": "NEGRO",
-        "straightName": "Pleno {{ n }}",
-        "dozenName": "Docena {{ n }}",
-        "columnName": "Columna {{ n }}",
-        "cellAriaWithBet": "{{ name }}, {{ chips }}",
-        "cellAriaEmpty": "{{ name }}, sin fichas",
-        "cellAriaDisabled": "{{ name }}, no habilitado en esta sala",
-        "payoutTooltip": "Paga {{ payout }} a 1",
-        "payoutWithCapTooltip": "Paga {{ payout }} a 1 · Tope {{ cap }}",
-        "disabledTooltip": "Este tipo de apuesta no está habilitado en la sala.",
-        "removeHint": "Clic izquierdo agrega una ficha; clic derecho o modo «Quitar» saca una ficha."
-      },
-      "layout": {
-        "hideBoard": "Ocultar paño",
-        "showBoard": "Mostrar paño"
-      },
-      "controls": {
-        "chipRack": "Selector de valor de ficha",
-        "chipAria": "Ficha de {{ chips }}",
-        "modeLabel": "Modo de interacción del paño",
-        "modePlace": "Apostar",
-        "modeRemove": "Quitar"
-      },
-      "actions": {
-        "spin": "Girar",
-        "spinning": "Girando…",
-        "clear": "Limpiar",
-        "repeat": "Repetir última",
-        "double": "Doblar"
-      },
-      "validation": {
-        "empty": "Colocá al menos una ficha en el paño para girar.",
-        "typeDisabled": "Ese tipo de apuesta no está habilitado en esta sala.",
-        "invalidSelection": "La casilla elegida no es válida para ese tipo de apuesta.",
-        "belowMinBet": "Cada apuesta debe ser de al menos {{ min }}.",
-        "aboveTypeCap": "Superaste el tope máximo permitido para ese tipo de apuesta.",
-        "aboveSpinCap": "El total supera el máximo de {{ max }} por giro.",
-        "insufficientChips": "No te alcanzan tus {{ chips }} para sumar esa apuesta.",
-        "maxBetsReached": "Podés colocar hasta {{ max }} apuestas distintas por giro."
-      },
-      "notices": {
-        "lockedDuringSpin": "Esperá a que termine el giro actual antes de cambiar tus apuestas.",
-        "savedPlayCannotApply": "No se pudo aplicar «{{ name }}»: {{ reason }}"
-      },
-      "announcements": {
-        "noMoreBets": "¡No va más! Girando la ruleta.",
-        "boardCleared": "Paño limpiado.",
-        "lastRepeated": "Se repitió tu última jugada.",
-        "boardDoubled": "Se doblaron todas tus apuestas.",
-        "savedPlayApplied": "Jugada «{{ name }}» aplicada y lista para girar.",
-        "resultWon": "Salió {{ number }} {{ color }}. Ganaste {{ chips }}.",
-        "resultLost": "Salió {{ number }} {{ color }}. Perdiste {{ chips }}.",
-        "resultPush": "Salió {{ number }} {{ color }}. Recuperaste tu apuesta."
-      },
-      "errors": {
-        "bankInsufficient": "La banca de la sala no alcanza para cubrir el pago máximo de esta jugada. Probá bajar el monto apostado."
-      }
-    },
-    "truco": {
-      "checkingSeat": "Comprobando si ya estás sentado en una mesa…",
-      "streamReconnecting": "Reconectando con la mesa en vivo…",
-      "tableRegion": "Mesa de Truco",
-      "tableEmpty": "Todavía no se jugaron cartas en esta mano.",
-      "controlsRegion": "Cartas y acciones del turno",
-      "yourCards": "Tus cartas",
-      "turnTimeoutNote": "Si se vence el tiempo de tu turno, la mesa juega por vos.",
-      "cardLabel": "{{ number }} de {{ suit }}",
-      "playCardAria": "Jugar {{ card }} (tecla {{ key }})",
-      "teamNumber": "Equipo {{ team }}",
-      "manoBadge": "Mano",
-      "turnBadge": "Turno",
-      "yourTurnBadge": "Tu turno",
-      "trickRow": "Baza {{ trick }}",
-      "trickShort": "Baza {{ trick }}",
-      "tricksSummaryLabel": "Cartas jugadas por baza",
-      "parda": "Parda",
-      "envidoWonByYou": "Envido: ganaste con {{ points }}",
-      "envidoWonByPlayer": "Envido: ganó Jugador {{ seat }} con {{ points }}",
-      "badges": {
-        "points": "A {{ points }} pts",
-        "withFlor": "Con flor",
-        "withoutFlor": "Sin flor",
-        "stake": "Apuesta: {{ stake }}"
-      },
-      "suits": {
-        "espadas": "Espadas",
-        "bastos": "Bastos",
-        "oros": "Oros",
-        "copas": "Copas"
-      },
-      "seats": {
-        "you": "Vos",
-        "player": "Jugador {{ seat }}",
-        "empty": "Asiento libre",
-        "rosterTitle": "Jugadores en la mesa",
-        "rosterLabel": "Asientos y equipos de la mesa",
-        "cardsLeft": "{{ count }} cartas"
-      },
-      "join": {
-        "title": "Sentate a una mesa de Truco",
-        "teamLabel": "Preferencia de equipo (opcional)",
-        "teamAny": "Cualquiera",
-        "teamOne": "Equipo 1 (impares)",
-        "teamTwo": "Equipo 2 (pares)",
-        "teamHint": "El Equipo 1 ocupa los asientos impares y el Equipo 2 los pares.",
-        "quickTitle": "Partida rápida",
-        "quickDescription": "Te sentamos en la primera mesa disponible o abrimos una nueva para tu grupo.",
-        "findTable": "Buscar mesa",
-        "joining": "Buscando mesa…",
-        "codeTitle": "Unirme con código",
-        "codeDescription": "Si un compañero ya abrió una mesa, ingresá su código de invitación.",
-        "codeLabel": "Código de invitación",
-        "codePlaceholder": "Ej.: AB12CD34",
-        "codeHint": "{{ length }} letras mayúsculas o números (A–Z, 0–9).",
-        "codeInvalidChars": "Usá solo letras (A–Z) y números (0–9).",
-        "codeTooShort": "El código tiene que tener {{ length }} caracteres.",
-        "joinByCode": "Unirme con código"
-      },
-      "waiting": {
-        "title": "Sala de espera",
-        "subtitle": "Compartí el código o el QR con tus compañeros. La partida arranca apenas se completen todos los asientos.",
-        "tableNote": "Esperando a que se completen los asientos…",
-        "deadlineLabel": "Tiempo de espera",
-        "deadlineExpired": "Se venció el tiempo de espera",
-        "codeLabel": "Código de invitación",
-        "copyCode": "Copiar código",
-        "copyLink": "Copiar enlace de invitación",
-        "copied": "Copiado",
-        "qrLabel": "Enlace para unirse a la mesa de Truco {{ code }}",
-        "seatsLabel": "Asientos en espera",
-        "seatsCount": "Asientos ({{ current }} / {{ total }})",
-        "seatReady": "Listo",
-        "seatOpen": "Libre",
-        "leave": "Salir de la mesa",
-        "leaving": "Saliendo…",
-        "leftAnnounced": "Saliste de la mesa de espera.",
-        "seatsAnnounced": "{{ current }} de {{ total }} jugadores en la mesa."
-      },
-      "status": {
-        "handNumber": "Mano {{ hand }}",
-        "handValue": "La mano vale {{ value }}",
-        "manoIs": "Mano: {{ player }}",
-        "yourTurn": "¡Es tu turno!",
-        "otherTurn": "Turno de Jugador {{ seat }}",
-        "turnTimerLabel": "Tiempo del turno",
-        "turnTimerExpired": "Se venció el turno"
-      },
-      "groups": {
-        "response": "Responder canto",
-        "envido": "Envido y Flor",
-        "truco": "Truco",
-        "mazo": "Retirarse de la mano"
-      },
-      "actions": {
-        "playCard": "Jugar carta",
-        "envido": "Envido",
-        "realEnvido": "Real envido",
-        "faltaEnvido": "Falta envido",
-        "flor": "Flor",
-        "truco": "Truco",
-        "retruco": "Retruco",
-        "valeCuatro": "Vale cuatro",
-        "quiero": "Quiero",
-        "noQuiero": "No quiero",
-        "mazo": "Irse al mazo"
-      },
-      "calls": {
-        "envido": "¡Envido!",
-        "realEnvido": "¡Real envido!",
-        "faltaEnvido": "¡Falta envido!",
-        "flor": "¡Flor!",
-        "truco": "¡Truco!",
-        "retruco": "¡Quiero retruco!",
-        "valeCuatro": "¡Quiero vale cuatro!",
-        "quiero": "¡Quiero!",
-        "noQuiero": "No quiero",
-        "mazo": "Me voy al mazo"
-      },
-      "scoreboard": {
-        "title": "Anotador",
-        "region": "Anotador de puntos del truco",
-        "us": "Nosotros",
-        "them": "Ellos",
-        "target": "A {{ points }}",
-        "malas": "Malas",
-        "buenas": "Buenas",
-        "srSummary": "{{ usLabel }} {{ us }}, {{ themLabel }} {{ them }} (a {{ target }} puntos)"
-      },
-      "mazoConfirm": {
-        "title": "¿Te vas al mazo en esta mano?",
-        "message": "Tu equipo pierde esta mano por {{ value }} punto(s) y se reparte la siguiente.",
-        "confirm": "Sí, irme al mazo",
-        "cancel": "Seguir en la mano"
-      },
-      "abandon": {
-        "button": "Abandonar partida",
-        "leaving": "Abandonando…",
-        "title": "¿Querés abandonar la partida?",
-        "message": "Si abandonás ahora, tu equipo pierde la partida inmediatamente y cedés tu apuesta.",
-        "confirm": "Sí, abandonar partida",
-        "cancel": "Seguir jugando"
-      },
-      "end": {
-        "wonBadge": "Victoria",
-        "lostBadge": "Derrota",
-        "wonTitle": "¡Ganaron!",
-        "lostTitle": "Perdieron",
-        "wonSubtitle": "¡Excelente partida! El pozo se repartió entre tu equipo y se acreditará en tu billetera.",
-        "lostSubtitle": "Esta vez se la llevaron ellos. Podés revisar el cierre de tu sesión o jugar otra partida.",
-        "finalScore": "Resultado final",
-        "potLabel": "Pozo ganado (neto)",
-        "perWinnerLabel": "Ganancia neta por jugador",
-        "commissionLabel": "Comisión de la sala",
-        "viewSummary": "Ver resumen de la sesión",
-        "loadingSummary": "Actualizando sesión…",
-        "wonAnnounced": "¡Ganaron la partida de Truco!",
-        "lostAnnounced": "Perdieron la partida de Truco."
-      },
-      "announcements": {
-        "call": "{{ player }} cantó {{ call }}",
-        "newHand": "Nueva mano {{ hand }} repartida."
-      }
-    },
-    "blackjack": {
-      "joining": "Sentándote en la mesa de Blackjack…",
-      "retrySit": "Reintentar",
-      "tableHeader": "Mesa · {{ occupied }}/{{ total }} asientos",
-      "streamDisconnected": "Se perdió la conexión en vivo con la mesa. Reconectá para ver los últimos movimientos.",
-      "reconnect": "Reconectar",
-      "tableRegion": "Mesa de Blackjack",
-      "seatsRegion": "Asientos de la mesa",
-      "controlsRegion": "Controles de Blackjack",
-      "total": "Total {{ total }}",
-      "cardLabel": "{{ rank }} de {{ suit }}",
-      "handNumber": "Mano {{ number }}",
-      "insuranceBadge": "Seguro: {{ chips }}",
-      "suits": {
-        "spades": "picas",
-        "hearts": "corazones",
-        "diamonds": "diamantes",
-        "clubs": "tréboles"
-      },
-      "dealer": {
-        "title": "Banca",
-        "waiting": "Esperando apuestas",
-        "cardsAria": "Cartas de la banca",
-        "holeCard": "Carta tapada"
-      },
-      "seat": {
-        "you": "Vos",
-        "player": "Jugador {{ number }}",
-        "empty": "Asiento {{ number }} libre",
-        "numberShort": "Asiento {{ number }}",
-        "mySeatLabel": "Tu asiento: {{ number }}",
-        "leaving": "Saliendo al cerrar ronda",
-        "sittingOut": "Sin apuesta en esta ronda",
-        "noBetYet": "Sin apuesta todavía"
-      },
-      "hand": {
-        "doubled": "Doblada"
-      },
-      "phase": {
-        "waiting": "Esperando apuestas",
-        "betting": "Apuestas abiertas",
-        "playing": "En juego"
-      },
-      "timer": {
-        "bettingLabel": "Tiempo para apostar",
-        "turnLabel": "Tiempo del turno",
-        "expired": "Tiempo agotado"
-      },
-      "turn": {
-        "activeBadge": "Turno actual",
-        "yours": "Es tu turno",
-        "other": "Juega Jugador {{ number }}",
-        "dealerPlaying": "Juega la banca",
-        "waitNote": "Esperá a que termine el turno actual.",
-        "yourTurnAnnounced": "Es tu turno en la mesa de Blackjack."
-      },
-      "bet": {
-        "windowOpen": "Elegí tus fichas antes de que cierre la ventana",
-        "waitingHint": "Apostá para abrir la próxima ronda",
-        "bettorsAria": "Jugadores que ya apostaron",
-        "alreadyBet": "Ya apostaron:",
-        "placedBadge": "Apostó {{ chips }}",
-        "confirmed": "Tu apuesta de {{ chips }} ya está en la mesa. Esperando al resto…",
-        "chipsAria": "Selector de fichas",
-        "addChipAria": "Sumar ficha de {{ amount }}",
-        "min": "Mín",
-        "max": "Máx",
-        "clear": "Limpiar",
-        "amountLabel": "Tu apuesta",
-        "rangeHint": "Entre {{ min }} y {{ max }} fichas.",
-        "repeat": "Repetir apuesta ({{ chips }})",
-        "submit": "Apostar",
-        "betting": "Apostando…",
-        "notEnoughChips": "No tenés fichas suficientes para la apuesta mínima. Podés retirarte desde la barra superior.",
-        "validation": {
-          "invalidAmount": "Ingresá una apuesta válida mayor a cero.",
-          "belowMinBet": "La apuesta mínima de esta sala es de {{ min }} fichas.",
-          "aboveMaxBet": "La apuesta máxima de esta sala es de {{ max }} fichas.",
-          "insufficientChips": "No te alcanzan las fichas para esa apuesta."
-        }
-      },
-      "actions": {
-        "barAria": "Acciones disponibles en tu turno",
-        "buttonAria": "{{ action }} (atajo {{ key }})",
-        "shortcutHint": "Atajos de teclado: H Pedir · S Plantarse · D Doblar · P Dividir · I Seguro",
-        "hit": "Pedir",
-        "stand": "Plantarse",
-        "double": "Doblar",
-        "split": "Dividir",
-        "insurance": "Seguro"
-      },
-      "outcome": {
-        "win": "Ganaste",
-        "lose": "Perdiste",
-        "push": "Empate",
-        "blackjack": "Blackjack",
-        "bust": "Se pasó"
-      },
-      "settlement": {
-        "region": "Resultado de la ronda",
-        "title": "Ronda finalizada",
-        "dealerSummary": "La banca cerró en {{ total }}",
-        "announced": "Ronda terminada. La banca cerró en {{ dealerTotal }}. Tu resultado: {{ outcomes }}. Balance: {{ net }}.",
-        "tableAnnounced": "Ronda terminada. La banca cerró en {{ dealerTotal }}."
-      },
-      "savedPlays": {
-        "cannotApplyNow": "Solo podés aplicar una apuesta guardada cuando la mesa acepta apuestas."
-      },
-      "leave": {
-        "button": "Dejar la mesa",
-        "leavingButton": "Dejando la mesa…",
-        "confirmTitle": "¿Dejar la mesa con una mano en juego?",
-        "confirmMessage": "Tu mano actual se va a plantar automáticamente y tu asiento se libera cuando termine la ronda.",
-        "confirmAction": "Sí, dejar la mesa",
-        "cancel": "Seguir jugando",
-        "leftTitle": "Dejaste la mesa",
-        "leftDescription": "Tus fichas siguen en tu sesión. Podés volver a sentarte o retirarte desde la barra superior.",
-        "rejoin": "Volver a sentarse",
-        "leftAnnounced": "Dejaste la mesa de Blackjack.",
-        "leavingAnnounced": "Tu mano se plantó y dejarás la mesa al cerrar la ronda."
-      },
-      "errors": {
-        "bankInsufficient": "La banca del curso no tiene reservas suficientes para cubrir esa apuesta. Probá con un monto menor.",
-        "betOutOfLimits": "Ese monto está fuera de los límites permitidos en esta mesa.",
-        "limitReached": "Alcanzaste el límite de esta sala o la mesa llegó al máximo de conexiones en vivo.",
-        "tableStateConflict": "La mesa cambió de estado y no admite esa acción ahora."
-      }
-    }
-  },
   "studentTour": {
     "progress": "{{ current }} de {{ total }}",
     "next": "Siguiente",
@@ -47539,7 +46627,7 @@
           "admin": "Sin él no hay modalidad Asistido: las keys de alumnos se apagaron y no se pueden volver a activar ni modificar hasta que prendas el Agente de código. Los proveedores y modelos configurados se conservan.",
           "teacher": "Sin él no hay modalidad Asistido, así que no hay keys de alumnos. Lo prende el administrador de la organización."
         },
-        "link": "Ir a Modelos LLM"
+        "link": "Ir a Funciones"
       },
       "orgOff": {
         "title": "La organización tiene apagadas las keys de alumnos",
@@ -47621,7 +46709,7 @@
         "label": "Buscar modelo",
         "placeholder": "Buscar en {{ provider }}"
       },
-      "addFromProviders": "Agregar modelos en Proveedores LLM",
+      "addFromProviders": "Agregar modelos en Proveedores",
       "add": "Agregar modelo",
       "count": "{{ count }} modelos",
       "columns": {
@@ -47840,14 +46928,16 @@
       "6": "Sábado",
       "7": "Domingo"
     },
-    "monthDay": "Día {{ day }}",
-    "lastDay": "Último día",
+    "monthDay": "El {{ day }} de cada mes",
+    "lastDay": "El último día de cada mes",
     "files": {
       "title": "Archivos",
-      "count": "Archivos por alumno",
+      "count": "Cantidad de archivos por alumno",
       "unit": "archivos",
       "size": "Tamaño máximo de cada archivo",
-      "uploadLimit": "límite de subida: {{ max }} MB"
+      "uploadLimit": "límite de subida: {{ max }} MB",
+      "links": "Cantidad de links y notas por alumno",
+      "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
     },
     "actions": {
       "reset": "Volver a los valores de la institución",
@@ -47870,7 +46960,9 @@
       "limit": "Un número mayor que 0.",
       "files": "Un número mayor que 0.",
       "mb": "Un número mayor que 0.",
-      "range": "Entre 1 y {{ max }}."
+      "range": "Entre 1 y {{ max }}.",
+      "links": "Un número mayor que 0.",
+      "time": "Completá la hora (0 a 23) y los minutos (0 a 59)."
     },
     "preview": {
       "title": "Así lo ve el alumno",
@@ -47884,7 +46976,8 @@
       "renews": "Se renuevan",
       "daily": "todos los días a las {{ time }}",
       "onDay": "{{ day }} a las {{ time }}",
-      "foot": "Lo que no cambies sigue los valores de la institución."
+      "foot": "Lo que no cambies sigue los valores de la institución.",
+      "links": "Links y notas"
     }
   }
 }
