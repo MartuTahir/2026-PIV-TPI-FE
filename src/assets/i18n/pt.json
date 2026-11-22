@@ -29889,6 +29889,9 @@
     "coinsBoostApplied": "O boost foi aplicado às moedas que você ganhou."
   },
   "hexWorld": {
+    "lockedNode": {
+      "challengeTitle": "Desafio bloqueado"
+    },
     "emotes": {
       "title": "Danças",
       "open": "Abrir as danças",

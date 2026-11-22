@@ -29908,6 +29908,9 @@
     "completed": "Completed"
   },
   "hexWorld": {
+    "lockedNode": {
+      "challengeTitle": "Locked challenge"
+    },
     "emotes": {
       "title": "Dances",
       "open": "Open the dances",
