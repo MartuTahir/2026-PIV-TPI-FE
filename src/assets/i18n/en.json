@@ -20141,7 +20141,16 @@
       "options": "Preview options",
       "visibility": "What students see",
       "fieldsTitle": "Classmates' data",
-      "fieldsDescription": "Choose which information appears in other students' rows. Peers' names and avatars are never shown: each student only sees their own identity. Each view has its own settings, and the preview shows the result.",
+      "conditions": "Promotion and risk criteria",
+      "recalculate": "Saving recalculates positions and statuses for this course.",
+      "promotionGroup": "Promotion (P90)",
+      "riskGroup": "At risk (P10)",
+      "maxLostLives": "Maximum lives lost",
+      "promotionPct": "Minimum percentage of required challenges passed",
+      "riskPct": "At risk when the percentage passed is below",
+      "unconfirmed": "Roadmap returned different settings. Reload the page to see which values were saved.",
+      "invalidThreshold": "Enter a whole number within the allowed range.",
+      "fieldsDescription": "The compact view obscures classmates’ names and avatars. The full view displays them. Choose which other data appears in each view.",
       "fieldVisible": "Visible",
       "fieldHidden": "Blurred",
       "ownDataVisible": "Students can always see their own data.",
@@ -20162,7 +20171,7 @@
       "scenePreview": "Participants in the 3D view",
       "reservedPreview": "Students see their position and up to two nearby classmates. Data follows these settings.",
       "podiumHidden": "3D podium hidden.",
-      "publishedPreview": "The full ranking shows the classmates' data you choose below.",
+      "publishedPreview": "The full ranking shows classmates’ names, avatars, and the other data you enable.",
       "podiumVisible": "3D podium available.",
       "order": "Ranking criterion"
     },
@@ -20232,7 +20241,7 @@
       "nextEmotes": "More emotes",
       "useDance": "Use this dance",
       "useDanceHint": "Everyone will see it on the podium",
-      "needsCharacter": "Build your character at the harbor to equip a dance.",
+      "needsCharacter": "Save your character at the harbor first. Then return to the podium to equip this dance.",
       "sceneView": "View in 3D",
       "back": "Back"
     },
@@ -20277,7 +20286,7 @@
         "data": "Data for this position is hidden"
       },
       "subtitle": {
-        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "student": "Your place in the course and nearby positions, with classmates’ identities obscured.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
       },
       "export": {
@@ -20362,7 +20371,7 @@
         "p90Score": "P90 · grade cutoff",
         "p10": "P10 cutoff · risk zone",
         "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
-        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+        "p10Position": "P10 · first student at risk · position {{ position }} of {{ total }}"
       },
       "requirements": {
         "open": "View details and promotion requirements"
@@ -20509,9 +20518,9 @@
       },
       "checklist": {
         "title": "Conditions for a P90 place",
-        "lostLives": "Lose no lives",
+        "lostLives": "Lives lost (maximum {{ max }})",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Mandatory challenges passed",
+        "mandatory": "Mandatory challenges passed (minimum {{ min }}%)",
         "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
         "mandatoryEmptyBadge": "No challenges",
         "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
@@ -20531,9 +20540,9 @@
       "promo": {
         "title": "Promotion requirements",
         "step1": "The ranking places students who meet the promotion requirements first, then applies the configured criterion and its tiebreakers within each group. Only the top eligible places enter P90.",
-        "step2": "Complete and pass every mandatory challenge in the course.",
-        "step3": "Never lose a life during the course.",
-        "staff": "The ranking places students who passed every mandatory challenge and never lost a life first. Within each group it applies the configured criterion and its tiebreakers; only the top eligible students enter P90."
+        "step2": "Meet the course minimum for the percentage of mandatory challenges passed.",
+        "step3": "Keep the number of lives lost within the course limit.",
+        "staff": "The ranking places students who meet the course thresholds for lives lost and mandatory challenges first. Within each group it applies the ranking criterion and its tiebreakers. Only the top eligible students enter P90."
       }
     },
     "cinematic": {
@@ -21121,7 +21130,10 @@
       },
       "balanceAfter": "Total balance {{ balance }}",
       "unchanged": "No change",
-      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "truncated": "We only show the {{ count }} most recent movements, so the list may be incomplete. Choose a shorter period to see the rest.",
+      "xpTruncated": "Roadmap only gives us your {{ count }} most recent XP movements, so the XP of the period may be incomplete. Choose a shorter period.",
+      "xpPlacementFailed": "Some XP may be missing from this page: we could not place it",
+      "totalsFailed": "We could not load the totals of the period",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
       "loadErrorDescription": "Try again in a few seconds.",
@@ -21144,6 +21156,8 @@
         "coinOther": "coins",
         "lifeOne": "life",
         "lifeOther": "lives",
+        "lifeLostOne": "life lost",
+        "lifeLostOther": "lives lost",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21195,9 +21209,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "We could not load your item movements",
-      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21312,7 +21324,6 @@
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },

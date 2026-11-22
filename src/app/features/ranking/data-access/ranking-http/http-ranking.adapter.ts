@@ -298,6 +298,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     options?: RoadmapRankingOptions,
   ): Observable<RankingView> {
     const query = options?.query;
+    const courseCohortId = options?.courseCohortId;
     const url = `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking`;
     return this.rankingPage(url, groupId, query).pipe(
       switchMap(view => {
@@ -311,7 +312,11 @@ export class HttpRankingAdapter extends RankingDataPort {
         }
         return this.remainingStaffPages(url, groupId, query, view);
       }),
-      map(view => toRankingView(view, this.self())),
+      switchMap(view =>
+        isStaffRanking(view) && courseCohortId
+          ? this.mapStaffRanking(view, courseCohortId)
+          : of(toRankingView(view, this.self())),
+      ),
       catchError((error: unknown) =>
         throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
       ),
