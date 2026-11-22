@@ -18366,8 +18366,8 @@
         "unknownCourse": "Unnamed course",
         "scope": "These values apply to every course. Courses with their own values: {{ count }}.",
         "customizedTitle": "Courses with their own values",
-        "lastDay": "Last day",
-        "monthDay": "Day {{ day }}",
+        "lastDay": "The last day of every month",
+        "monthDay": "Day {{ day }} of every month",
         "weekDays": {
           "1": "Monday",
           "2": "Tuesday",
@@ -18412,26 +18412,30 @@
           "time": "Reset time",
           "limit": "Questions per student",
           "at": "at",
-          "hs": "h"
+          "hs": "h",
+          "timeError": "Fill in the hour (0 to 23) and the minutes (0 to 59)."
         },
         "files": {
           "title": "Files",
-          "count": "Files per student",
+          "count": "Number of files per student",
           "size": "Maximum size of each file",
-          "unit": "files"
+          "unit": "files",
+          "links": "Number of links and notes per student",
+          "linksHint": "Links, YouTube videos and notes. Files count apart."
         },
         "teacher": {
           "title": "Limits for teachers",
-          "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB",
+          "summary": "Up to {{ questions }} {{ unit }} · {{ files }} files · {{ mb }} MB · {{ links }} links and notes",
           "help": "Each teacher may change the values above in their course, but not raise them beyond these.",
           "questions": {
             "daily": "Questions per day",
             "weekly": "Questions per week",
             "monthly": "Questions per month"
           },
-          "files": "Files per student, at most",
+          "files": "Maximum number of files per student",
           "size": "Size of each file, at most",
-          "technical": "Up to {{ mb }} MB: the server does not accept larger files."
+          "technical": "Up to {{ mb }} MB: the server does not accept larger files.",
+          "links": "Maximum number of links and notes per student"
         },
         "preview": {
           "title": "What the student sees",
@@ -18442,7 +18446,8 @@
           },
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
-          "renews": "Renews"
+          "renews": "Renews",
+          "links": "Links and notes"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -47770,14 +47775,16 @@
       "6": "Saturday",
       "7": "Sunday"
     },
-    "monthDay": "Day {{ day }}",
-    "lastDay": "Last day",
+    "monthDay": "Day {{ day }} of every month",
+    "lastDay": "The last day of every month",
     "files": {
       "title": "Files",
-      "count": "Files per student",
+      "count": "Number of files per student",
       "unit": "files",
       "size": "Maximum size of each file",
-      "uploadLimit": "upload limit: {{ max }} MB"
+      "uploadLimit": "upload limit: {{ max }} MB",
+      "links": "Number of links and notes per student",
+      "linksHint": "Links, YouTube videos and notes. Files count apart."
     },
     "actions": {
       "reset": "Go back to the institution values",
@@ -47800,7 +47807,9 @@
       "limit": "A number above 0.",
       "files": "A number above 0.",
       "mb": "A number above 0.",
-      "range": "Between 1 and {{ max }}."
+      "range": "Between 1 and {{ max }}.",
+      "links": "A number greater than 0.",
+      "time": "Fill in the hour (0 to 23) and the minutes (0 to 59)."
     },
     "preview": {
       "title": "What the student sees",
@@ -47814,7 +47823,8 @@
       "renews": "Renew",
       "daily": "every day at {{ time }}",
       "onDay": "{{ day }} at {{ time }}",
-      "foot": "What you do not change follows the institution values."
+      "foot": "What you do not change follows the institution values.",
+      "links": "Links and notes"
     }
   }
 }

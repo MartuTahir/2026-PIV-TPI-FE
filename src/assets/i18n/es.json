@@ -18366,8 +18366,8 @@
         "unknownCourse": "Curso sin nombre",
         "scope": "Estos valores rigen en todos los cursos. Cursos con valores propios: {{ count }}.",
         "customizedTitle": "Cursos con valores propios",
-        "lastDay": "Último día",
-        "monthDay": "Día {{ day }}",
+        "lastDay": "El último día de cada mes",
+        "monthDay": "El {{ day }} de cada mes",
         "weekDays": {
           "1": "Lunes",
           "2": "Martes",
@@ -18390,7 +18390,7 @@
         "resetText": {
           "daily": "Todos los días a las {{ time }}",
           "weekly": "Los {{ day }} a las {{ time }}",
-          "monthly": "El día {{ day }} de cada mes a las {{ time }}",
+          "monthly": "El {{ day }} de cada mes a las {{ time }}",
           "monthlyLast": "El último día de cada mes a las {{ time }}"
         },
         "general": {
@@ -18412,26 +18412,30 @@
           "time": "Hora del reinicio",
           "limit": "Preguntas por alumno",
           "at": "a las",
-          "hs": "hs"
+          "hs": "hs",
+          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59)."
         },
         "files": {
           "title": "Archivos",
-          "count": "Archivos por alumno",
+          "count": "Cantidad de archivos por alumno",
           "size": "Tamaño máximo de cada archivo",
-          "unit": "archivos"
+          "unit": "archivos",
+          "links": "Cantidad de links y notas por alumno",
+          "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
         },
         "teacher": {
           "title": "Límites para los docentes",
-          "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB",
+          "summary": "Hasta {{ questions }} {{ unit }} · {{ files }} archivos · {{ mb }} MB · {{ links }} links y notas",
           "help": "Cada docente puede cambiar los valores de arriba en su curso, pero no subirlos más allá de esto.",
           "questions": {
             "daily": "Preguntas por día",
             "weekly": "Preguntas por semana",
             "monthly": "Preguntas por mes"
           },
-          "files": "Archivos por alumno, como máximo",
+          "files": "Cantidad máxima de archivos por alumno",
           "size": "Tamaño de cada archivo, como máximo",
-          "technical": "Hasta {{ mb }} MB: el servidor no acepta archivos más grandes."
+          "technical": "Hasta {{ mb }} MB: el servidor no acepta archivos más grandes.",
+          "links": "Cantidad máxima de links y notas por alumno"
         },
         "preview": {
           "title": "Así lo ve el alumno",
@@ -18442,7 +18446,8 @@
           },
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
-          "renews": "Se renuevan"
+          "renews": "Se renuevan",
+          "links": "Links y notas"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -47770,14 +47775,16 @@
       "6": "Sábado",
       "7": "Domingo"
     },
-    "monthDay": "Día {{ day }}",
-    "lastDay": "Último día",
+    "monthDay": "El {{ day }} de cada mes",
+    "lastDay": "El último día de cada mes",
     "files": {
       "title": "Archivos",
-      "count": "Archivos por alumno",
+      "count": "Cantidad de archivos por alumno",
       "unit": "archivos",
       "size": "Tamaño máximo de cada archivo",
-      "uploadLimit": "límite de subida: {{ max }} MB"
+      "uploadLimit": "límite de subida: {{ max }} MB",
+      "links": "Cantidad de links y notas por alumno",
+      "linksHint": "Links, videos de YouTube y notas. Los archivos cuentan aparte."
     },
     "actions": {
       "reset": "Volver a los valores de la institución",
@@ -47800,7 +47807,9 @@
       "limit": "Un número mayor que 0.",
       "files": "Un número mayor que 0.",
       "mb": "Un número mayor que 0.",
-      "range": "Entre 1 y {{ max }}."
+      "range": "Entre 1 y {{ max }}.",
+      "links": "Un número mayor que 0.",
+      "time": "Completá la hora (0 a 23) y los minutos (0 a 59)."
     },
     "preview": {
       "title": "Así lo ve el alumno",
@@ -47814,7 +47823,8 @@
       "renews": "Se renuevan",
       "daily": "todos los días a las {{ time }}",
       "onDay": "{{ day }} a las {{ time }}",
-      "foot": "Lo que no cambies sigue los valores de la institución."
+      "foot": "Lo que no cambies sigue los valores de la institución.",
+      "links": "Links y notas"
     }
   }
 }
