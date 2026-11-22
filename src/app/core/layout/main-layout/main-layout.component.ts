@@ -560,7 +560,7 @@ export class MainLayoutComponent {
     const marketTab = '(?:store|catalog|showcase|chests|auctions|goals|inventory|movements|course)';
     return (
       new RegExp(
-        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|review-queue|ai-consumption(?:/[^/]+)?)/?$`,
+        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|submissions|ai-consumption(?:/[^/]+)?)/?$`,
       ).test(cleanPath) ||
       new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
       /^\/accounting(?:\/[^/]+)?\/?$/.test(cleanPath) ||

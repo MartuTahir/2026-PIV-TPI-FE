@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
@@ -410,6 +411,13 @@ export class IntegrityReviewPageComponent {
   private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
   private readonly cohortContext = inject(CohortContextFacade);
+  /**
+   * The course tab to go back to: Entregas asks for `authorChallenges`, which the GESTOR and ADMIN
+   * readers of this page lack, so they go back to the gradebook instead of a route that denies them.
+   */
+  private readonly courseTab = inject(PermissionsService).can('authorChallenges')
+    ? { segment: 'submissions', labelKey: 'courses.routes.gradesSubmissions.title' }
+    : { segment: 'grades', labelKey: 'courses.routes.grades.title' };
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
     this.query.pipe(map(params => params.get('cohortId') ?? '')),
@@ -444,14 +452,12 @@ export class IntegrityReviewPageComponent {
       ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
           queryParams: { cohortId },
         })
-      : this.router.createUrlTree(['/courses', cohortId, 'submissions']);
+      : this.router.createUrlTree(['/courses', cohortId, this.courseTab.segment]);
   });
   protected readonly backLabel = computed(() => {
     if (!this.cohortId()) return undefined;
     return this.i18n.t(
-      this.originChallengeId()
-        ? 'submissionTracking.title'
-        : 'courses.routes.gradesSubmissions.title',
+      this.originChallengeId() ? 'submissionTracking.title' : this.courseTab.labelKey,
     );
   });
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
@@ -479,8 +485,8 @@ export class IntegrityReviewPageComponent {
             path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
           }
         : {
-            label: this.i18n.t('courses.routes.gradesSubmissions.title'),
-            path: `/courses/${cohortId}/submissions`,
+            label: this.i18n.t(this.courseTab.labelKey),
+            path: `/courses/${cohortId}/${this.courseTab.segment}`,
           };
     });
     // The service outlives the page: every visit says which course and challenge it is about.
