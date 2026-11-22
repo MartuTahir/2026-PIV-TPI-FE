@@ -3824,7 +3824,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         [{ rule: 1, drawCount: 2 }],
-        true,
       );
     });
 
