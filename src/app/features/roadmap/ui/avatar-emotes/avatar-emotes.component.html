@@ -6,7 +6,7 @@
   [attr.aria-label]="'hexWorld.emotes.open' | t"
   [attr.title]="('hexWorld.emotes.title' | t) + ' (B)'"
   [attr.aria-expanded]="open()"
-  (pointerdown)="pressToggle()"
+  (pointerdown)="pressToggle($event)"
   (click)="clickToggle($event)"
 >
   <span class="emotes-glyph" aria-hidden="true">💃</span>
@@ -42,7 +42,9 @@
         <span class="hub-icon" aria-hidden="true">{{ chosen.icon }}</span>
         <span class="hub-name">{{ chosen.label }}</span>
       } @else {
-        <span class="hub-hint">{{ 'hexWorld.emotes.none' | t }}</span>
+        <span class="hub-hint">
+          {{ (sticky() ? 'hexWorld.emotes.pick' : 'hexWorld.emotes.none') | t }}
+        </span>
       }
       @if (pages > 1) {
         <span class="hub-page">
@@ -51,7 +53,9 @@
       }
     </div>
   </div>
-  <p class="emotes-help ui-font">{{ 'hexWorld.emotes.help' | t }}</p>
+  <p class="emotes-help ui-font">
+    {{ (sticky() ? 'hexWorld.emotes.helpClick' : 'hexWorld.emotes.help') | t }}
+  </p>
   <p class="visually-hidden" aria-live="polite">
     @if (current(); as chosen) {
       {{ 'hexWorld.emotes.chosen' | t: { name: chosen.label } }}

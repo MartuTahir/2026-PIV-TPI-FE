@@ -214,6 +214,76 @@ describe('AvatarEmotesComponent', () => {
     expect(played).toHaveLength(1);
   });
 
+  describe('a plain click on the button', () => {
+    const toggle = (root: HTMLElement): HTMLElement =>
+      root.querySelector<HTMLElement>('button.emotes-toggle')!;
+    const clickToggle = (harness: Harness): void => {
+      const button = toggle(harness.root);
+      button.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 20, clientY: 20, bubbles: true }),
+      );
+      harness.fixture.detectChanges();
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 22, clientY: 21, bubbles: true }),
+      );
+      button.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 22, clientY: 21, bubbles: true }),
+      );
+      button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      harness.fixture.detectChanges();
+    };
+
+    it('leaves the wheel open, with nothing picked and the click help', () => {
+      const harness = setup();
+      clickToggle(harness);
+
+      expect(harness.root.querySelector('.wheel')).not.toBeNull();
+      expect(chosen(harness.root)).toBeUndefined();
+      expect(harness.holds).toEqual([true]);
+      expect(harness.root.querySelector('.emotes-help')?.textContent).toContain('hacé clic');
+      expect(harness.root.querySelector('.hub-hint')?.textContent).toContain('Elegí un baile');
+    });
+
+    it('plays the slice clicked next, and the island never sees that click', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+      const island = vi.fn();
+      document.body.addEventListener('pointerdown', island);
+      document.body.addEventListener('pointerup', island);
+
+      document.body.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 200, clientY: 20, bubbles: true }),
+      );
+      document.body.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 200, clientY: 20, bubbles: true }),
+      );
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      document.body.removeEventListener('pointerdown', island);
+      document.body.removeEventListener('pointerup', island);
+
+      expect(island).not.toHaveBeenCalled();
+      expect(harness.played).toHaveLength(1);
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
+
+    it('closes without playing on a second click on the button', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+
+      toggle(harness.root).dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 22, clientY: 21, bubbles: true }),
+      );
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+      expect(harness.played).toEqual([]);
+    });
+  });
+
   it('reports a clip that could not load and plays nothing', async () => {
     const { fixture, root, played, down, up } = setup(() => Promise.reject(new Error('offline')));
     down('b');

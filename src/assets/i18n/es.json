@@ -29897,6 +29897,8 @@
       "title": "Bailes",
       "open": "Abrir los bailes",
       "help": "Mantené B, elegí con el mouse y soltá para bailar",
+      "helpClick": "Elegí un baile y hacé clic · Esc cancela",
+      "pick": "Elegí un baile",
       "wheel": "Rueda de bailes",
       "none": "Soltá para cancelar",
       "page": "{{ page }} / {{ pages }}",
