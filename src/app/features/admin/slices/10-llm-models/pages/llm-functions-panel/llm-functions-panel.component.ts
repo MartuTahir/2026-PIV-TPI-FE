@@ -27,7 +27,6 @@ import {
   of,
   Subscription,
   switchMap,
-  tap,
   throwError,
   toArray,
 } from 'rxjs';
@@ -101,7 +100,6 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -190,7 +188,6 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     EvaluationTeamSectionComponent,
-    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -234,7 +231,6 @@ export class LlmFunctionsPanelComponent {
   /** The card of the function screen, whose model editor the page saves with its own bar. */
   private readonly inlineCard = viewChild(LlmFunctionCardComponent);
   /** Reads its own catalog: a model registered here must show up in its list too. */
-  private readonly practicalGraderModels = viewChild(PracticalGraderModelsSectionComponent);
   /** The saved principal model, as the card names it. */
   readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
   readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
@@ -315,8 +311,6 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
-  /** The models admitted for practical grading are chosen on the general global page only. */
-  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   /** The team of the organization is only edited from the platform overview. */
   readonly showsEvaluationTeam = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -1396,10 +1390,7 @@ export class LlmFunctionsPanelComponent {
         }
         return this.providers
           .registerModel(this.keys(), choice.credentialId, choice.modelId, choice.kind ?? undefined)
-          .pipe(
-            tap(() => this.practicalGraderModels()?.reloadCards()),
-            map(model => model.id),
-          );
+          .pipe(map(model => model.id));
       }),
       toArray(),
     );
