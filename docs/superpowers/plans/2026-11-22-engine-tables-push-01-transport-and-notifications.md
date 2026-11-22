@@ -38,6 +38,7 @@
 ### Task 0: Prove the notification stream survives the gateway timeout (tpi-api-gateway, throwaway)
 
 **Files:**
+
 - Create (do NOT commit): `src/test/java/ar/edu/utn/frc/tup/p4/apigateway/integration/NotificationStreamTimeoutProbeIT.java`
 - Read for patterns: `src/test/java/ar/edu/utn/frc/tup/p4/apigateway/integration/AssessmentSseIT.java`, `ResilienceIT.java`, `support/AbstractGatewayTest.java`; route building in `src/main/java/ar/edu/utn/frc/tup/p4/apigateway/config/AllowlistRouteLocator.java:193-207` (generic route = CircuitBreaker + TimeLimiter).
 
@@ -54,12 +55,14 @@
 ### Task 1: Shared stream dispatch + `RESOURCE_CHANGED` type
 
 **Files:**
+
 - Modify: `J/notifications/stream/NotificationStreamEventType.java` (add `RESOURCE_CHANGED` after `ALL_NOTIFICATIONS_READ`, with Javadoc "Data behind a staff table changed; clients reload it.")
 - Create: `J/notifications/stream/NotificationStreamDispatcher.java`
 - Modify: `J/notifications/stream/NotificationStreamListener.java:45-53` (delegate to the dispatcher)
 - Test: `T/notifications/stream/NotificationStreamDispatcherTest.java` (new), `T/notifications/stream/NotificationStreamListenerTest.java` (existing, must stay green)
 
 **Interfaces:**
+
 - Produces: `@Component public class NotificationStreamDispatcher` with constructor `(NotificationStreamRegistry, NotificationWebSocketPublisher, RedisNotificationFanout)` and `public void dispatch(UUID organizationId, UUID userId, NotificationStreamEvent event)`.
 
 - [ ] **Step 1: Failing test** `NotificationStreamDispatcherTest.dispatchSendsLocallyToWebSocketAndToOtherNodes`: with mocks, `dispatch(org, user, event)` → `verify(registry).sendEvent(org, user, event)`, `verify(webSocket).send(user, event)`, `verify(fanout).publish(org, user, event)`, in that order (`InOrder`).
@@ -73,11 +76,13 @@
 ### Task 2: `CourseAttemptsInvalidationListener`
 
 **Files:**
+
 - Create: `J/notifications/invalidation/CourseAttemptsInvalidationListener.java`
 - Modify: `notificaciones/src/main/resources/application.yml` (add `invalidation-group` under `app.kafka.consumer.system`, next to `challenges-group` at ~line 69)
 - Test: `T/notifications/invalidation/CourseAttemptsInvalidationListenerTest.java` (pattern: `T/bienestar/listener/WellbeingChallengesListenerTest.java` — plain Mockito, JSON string in, `mock(Acknowledgment.class)`)
 
 **Interfaces:**
+
 - Consumes: `NotificationStreamDispatcher.dispatch(UUID, UUID, NotificationStreamEvent)` (Task 1); `CourseProjectionRepository.findById(UUID)` → `CourseProjection.getOrganizationId()`; `CourseMembershipProjectionRepository.findByCourseIdAndActiveTrue(UUID)` → `getUserId()`, `getRole()`.
 - Produces: `@Component @Profile("kafka") public class CourseAttemptsInvalidationListener`, constructor `(CourseProjectionRepository, CourseMembershipProjectionRepository, NotificationStreamDispatcher, ObjectMapper, Clock)`; `@KafkaListener(topics = "${app.kafka.topics.challenges-results}", groupId = "${app.kafka.consumer.system.invalidation-group:tpi-notifications-invalidation-challenges}") public void onChallengeEvent(String payload, Acknowledgment acknowledgment)`. If no `Clock` bean exists in the app, use `Instant.now()` and drop the `Clock` parameter.
 
@@ -102,13 +107,14 @@ Event built: `new NotificationStreamEvent(NotificationStreamEventType.RESOURCE_C
 ### Task 3: Known non-notifying type + Kafka contract
 
 **Files:**
+
 - Modify: `J/notifications/service/NotificationService.java:58` → `Set.of("CHALLENGE_CORRECTED", "ATTEMPT_STATUS_CHANGED")`
 - Modify: `docs/contratos-kafka.md` — new entry between the end of `CHALLENGE_COMPLETED` (~line 194) and the `---` (~line 196), same structure as `CHALLENGE_COMPLETED` (heading, one sentence, payload JSON block, "Campos obligatorios" bullet)
 - Test: `T/notifications/service/NotificationServiceTest.java` (mirror the `CHALLENGE_CORRECTED` case at ~lines 200-228)
 
 - [ ] **Step 1: Failing test** `attemptStatusChangedIsKnownNonNotifying` — same shape as the `CHALLENGE_CORRECTED` test with `"ATTEMPT_STATUS_CHANGED"`: acked, discarded as known non-notifying, no WARN "Ignoring unsupported notification event type".
 - [ ] **Step 2: Run** `./mvnw -pl notificaciones test -Dtest=NotificationServiceTest` → new test FAILS.
-- [ ] **Step 3: Implement** the set change. Write the contract entry (Spanish): heading `#### \`ATTEMPT_STATUS_CHANGED\``; sentence: emitted by Desafíos on every attempt status change that has no other event (inicio, entrega, entrega por tiempo, paso a `EVALUATING`/`PENDING_MANUAL`, vuelta a `SUBMITTED`); it is a refresh signal with no business effect, consumers that do not need it must ignore it; key = `id_user`. Payload JSON fields: `id_attempt`, `id_user`, `id_course`, `challenge_id`, `content_type`, `status`, `occurred_at`. "Campos obligatorios": all seven, with types (`UUID` for the four ids, `String` for `content_type`/`status`, ISO-8601 `String` for `occurred_at`).
+- [ ] **Step 3: Implement** the set change. Write the contract entry (Spanish): heading `#### \`ATTEMPT_STATUS_CHANGED\``; sentence: emitted by Desafíos on every attempt status change that has no other event (inicio, entrega, entrega por tiempo, paso a `EVALUATING`/`PENDING_MANUAL`, vuelta a `SUBMITTED`); it is a refresh signal with no business effect, consumers that do not need it must ignore it; key = `id_user`. Payload JSON fields: `id_attempt`, `id_user`, `id_course`, `challenge_id`, `content_type`, `status`, `occurred_at`. "Campos obligatorios": all seven, with types (`UUID`for the four ids,`String`for`content_type`/`status`, ISO-8601 `String`for`occurred_at`).
 - [ ] **Step 4: Run** `./mvnw -pl notificaciones test -Dtest='NotificationServiceTest,SystemEventsListenerTest'` → PASS.
 - [ ] **Step 5: Commit** `feat(events): document ATTEMPT_STATUS_CHANGED and mark it non-notifying`
 

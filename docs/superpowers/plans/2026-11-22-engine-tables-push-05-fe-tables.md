@@ -44,6 +44,7 @@
 **Files:** `F/courses/data-access/pending-corrections.service.ts` (+spec), `F/courses/data-access/pending-correction-queue.ts` (+spec), `F/courses/pages/cohort-submissions-page/cohort-submissions-page.component.ts` (inline template; +spec).
 
 **Interfaces:**
+
 - `PendingCorrectionsService.page(query: PendingQueueQuery): Observable<PendingQueuePage>` with `PendingQueueQuery = { cohortId; page; size; sort: 'submitted_at_asc' | 'submitted_at_desc'; challengeIds: readonly string[]; studentIds: readonly string[]; matchAny: boolean }` and `PendingQueuePage = { items: PendingCorrection[]; total: number }` (total from `X-Total-Count`). Names: the page's student ids through the existing names source used by the scope (`PendingScope.students`) — if a name is missing, `MiniProfileService.names(ids)`.
 - `PendingCorrectionsService.count(cohortId): Observable<number>` = `page({…, page: 0, size: 1})` total → feeds the pending button (replaces `pendingTotal` from the gradebook).
 - Search resolution in the page: text matching challenge titles of the course (already loaded columns) → `challengeIds`; text with ≥ 3 chars → participants `search` (size 100) → `studentIds`; both present → `matchAny: true`; participants `totalElements > 100` → show `courses.submissions.queue.refine` and send nothing.
@@ -59,6 +60,7 @@
 **Files:** `F/courses/data-access/cohort-grades-summary.service.ts` (+spec), `cohort-grades-summary.models.ts`, `cohort-grades-summary.view.ts` (+spec), `F/courses/ui/cohort-grades-summary/*` (+spec), `F/courses/pages/cohort-submissions-page/*` (challenges view), `F/courses/pages/cohort-dashboard-page/cohort-dashboard-page.component.ts` (:252, :280).
 
 **Interfaces:**
+
 - `CohortGradesSummaryService.summaryResource(cohortId)` now reads `grades/summary` with `challenge_ids`/`mandatory_challenge_ids` from the roadmap columns (`pagedRoadmapColumns`) and `enrolled_count` from one participants call (`size=1`, `totalElements`), mapping to `CourseGradesSummaryView` with `source: 'engine'`. FE approval rate per challenge = `passed / (passed + failed) * 100` (null when both 0).
 - The large-cohort warning (`largeCohort`, `GRADES_SUMMARY_LOCAL_STUDENT_LIMIT`) is removed (source is never `local` anymore); the related spec `ready_warnsOnlyWhenTheCohortIsAboveTheLocalLimit` is replaced by `ready_namesTheEngineAsTheSource`.
 - Challenges view of the submissions page: rows from the summary's `challenges[]` (`submitted`, `passed`, `pending_correction`) + type from the roadmap columns; same columns and order (pending first) as today; `students` = `enrolled_count`.
@@ -72,6 +74,7 @@
 **Files:** `F/courses/ui/cohort-grades-heatmap/*` (+spec), `F/courses/data-access/cohort-grades-summary.service.ts`, `F/courses/pages/cohort-grades-page/cohort-grades-page.component.ts` (:537-549).
 
 **Interfaces:**
+
 - Heatmap inputs: `rows` = first page only, new `total = input.required<number>()`; `cut = total() > rows().length`. Data: `CohortGradesService.loadGradebookPage({ cohortId, page: 0, size: HEATMAP_PAGE_SIZE })` (`GradebookPage.pagination.totalElements` → `total`).
 - Grades tab: replace `keepFresh = pollEvery(…)` with `watch('course-attempts', () => ({ courseId }), () => { backgroundRead.set(true); clearGradebookCache(); gradebookPage.reload(); if (selectedStudentId()) breakdown.reload(); })`.
 - Delete `loadGradebook`/`gradebook`/`wholeCohortMatrix`/`students()` from `CohortGradesService` if `rg -n "\.gradebook\(|loadGradebook" src/app` shows no caller left.
@@ -84,6 +87,7 @@
 **Files:** `F/challenges/data-access/submission-tracking.service.ts` (+spec), `submission-tracking.models.ts` (+spec), `F/challenges/pages/submission-tracking-page/*` (+spec, README).
 
 **Interfaces:**
+
 - Row = one student: `TrackingRow = { id: studentId; studentId; name; studentNumber; enrolled; attempt: TrackingAttempt | null; attemptCount: number }`.
 - Two sources, chosen by the view state:
   - **Roster view** (default, sort by name, includes not started): participants page (`role=STUDENT&status=VALIDATED&search&sort=NAME&page&size`) → `latest-attempts?student_ids=<page ids>` (size = ids) → rows; students without an entry → `attempt: null`.
@@ -103,6 +107,7 @@
 **Files:** `F/challenges/theoretical-challenges/pages/submission-tracking-page/*` (+spec).
 
 **Interfaces:**
+
 - Inherits Task 4. `hideNotStarted` switches to the attempts view (no client filter). `tableRows` override removed.
 - Selection: `batchPicked` keyed by student id across pages; `selectTableRows` maps row id = student id; `pickGroup(groupId)` uses the full roster (`cohortGroups.listAllStudents`), not `rows()`; `openBatch()` targets `batchPicked()` resolved against the roster.
 - `progressByStudent`, `accountNames` work per row (one per student).

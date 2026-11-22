@@ -25,15 +25,15 @@
 
 ## Emission sites (exhaustive for this plan)
 
-| # | Site | Change | Challenge type source |
-|---|---|---|---|
-| S1 | `P4/attempts/service/AttemptOpeningTransactions.java` `start(...)` ~:655-666 | → `STARTED` | `type` parameter |
-| S2 | `P4/attempts/service/AttemptFactTransitions.java` `applyFinalization(...)` ~:131-175 | `STARTED` → `SUBMITTED` | `type` parameter |
-| S3 | `P4/attempts/service/AttemptTimeoutTransitions.java` `autoSubmit(...)` ~:97-118 | → `SUBMITTED` (late) | existing `theoretical` boolean → `THEORETICAL` else `PRACTICAL`; only when `closures != null` (same guard as today) |
-| S4 | `P4/attempts/service/AttemptCompletionService.java` `process(...)` :294-301 | → `PENDING_MANUAL` (result written) | `challenge.getType()` |
-| S5 | `AttemptCompletionService.deferWhileAiPending(...)` :357-362 | stays `SUBMITTED`, result written, AI pending | `challenge.getType()` |
-| S6 | `AttemptCompletionService.recordPartialResultForClosedAttempt(...)` :214-220 | stays `FAILED`, partial result written | `challenges.findById(attempt.getChallengeId()).map(ChallengeEntity::getType).orElse(null)` |
-| S7 | `P4/attempts/service/ManualGradingService.java` `grade(...)` ~:175 (branch that leaves the attempt `SUBMITTED`) | result written, back to `SUBMITTED` | `challenge.getType()` |
+| #   | Site                                                                                                            | Change                                        | Challenge type source                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| S1  | `P4/attempts/service/AttemptOpeningTransactions.java` `start(...)` ~:655-666                                    | → `STARTED`                                   | `type` parameter                                                                                                    |
+| S2  | `P4/attempts/service/AttemptFactTransitions.java` `applyFinalization(...)` ~:131-175                            | `STARTED` → `SUBMITTED`                       | `type` parameter                                                                                                    |
+| S3  | `P4/attempts/service/AttemptTimeoutTransitions.java` `autoSubmit(...)` ~:97-118                                 | → `SUBMITTED` (late)                          | existing `theoretical` boolean → `THEORETICAL` else `PRACTICAL`; only when `closures != null` (same guard as today) |
+| S4  | `P4/attempts/service/AttemptCompletionService.java` `process(...)` :294-301                                     | → `PENDING_MANUAL` (result written)           | `challenge.getType()`                                                                                               |
+| S5  | `AttemptCompletionService.deferWhileAiPending(...)` :357-362                                                    | stays `SUBMITTED`, result written, AI pending | `challenge.getType()`                                                                                               |
+| S6  | `AttemptCompletionService.recordPartialResultForClosedAttempt(...)` :214-220                                    | stays `FAILED`, partial result written        | `challenges.findById(attempt.getChallengeId()).map(ChallengeEntity::getType).orElse(null)`                          |
+| S7  | `P4/attempts/service/ManualGradingService.java` `grade(...)` ~:175 (branch that leaves the attempt `SUBMITTED`) | result written, back to `SUBMITTED`           | `challenge.getType()`                                                                                               |
 
 Not emitted (already covered by existing events): transitions to `COMPLETED` (`CHALLENGE_COMPLETED`), `FAILED` by abort/annul/late rejection (`CHALLENGE_ABORTED`), reversal (`CHALLENGE_REVERSED`), rectification (`CHALLENGE_RESULT_RECTIFIED`). `EVALUATING` is never set anywhere in the engine: nothing to hook.
 
@@ -50,6 +50,7 @@ Not emitted (already covered by existing events): transitions to `COMPLETED` (`C
 ### Task 1: Payload, event type, assembler and outbox writer
 
 **Files:**
+
 - Create: `P4/shared/events/AttemptStatusChangedPayload.java` (style of `AttemptExpiredPayload`: record, `@JsonInclude(ALWAYS)`, `@JsonPropertyOrder`, `@JsonProperty` snake_case, `@SuppressWarnings("PMD.CommentSize")`, Javadoc `@param` per component)
 - Modify: `P4/shared/events/ChallengeEventTypes.java` (constant `ATTEMPT_STATUS_CHANGED` with Javadoc "Refresh signal: an attempt changed status or result without a business event. No business effect.")
 - Modify: `P4/attempts/events/AttemptClosureEventAssembler.java` (new `statusChanged`)
@@ -57,6 +58,7 @@ Not emitted (already covered by existing events): transitions to `COMPLETED` (`C
 - Test: `T/outbox/AttemptClosureOutboxTest.java` (pattern: `scheduleAttemptExpirationPersistsPendingTimeoutWithStudentIdentity` ~:297-335)
 
 **Interfaces:**
+
 - Produces:
   - `record AttemptStatusChangedPayload(UUID attemptId, UUID studentId, UUID courseId, UUID challengeId, String contentType, String status, Instant occurredAt)` with JSON names from Global Constraints.
   - `public Event<AttemptStatusChangedPayload> statusChanged(AttemptEntity attempt, ChallengeType challengeType)` in `AttemptClosureEventAssembler`.
@@ -76,10 +78,12 @@ Not emitted (already covered by existing events): transitions to `COMPLETED` (`C
 ### Task 2: Emit at S1-S7
 
 **Files:**
+
 - Modify: the 4 services in the Emission sites table.
 - Test: `T/attempts/AttemptFactTransitionsTest.java`, `T/attempts/service/AttemptTimeoutTransitionsTest.java`, and the existing tests of `AttemptOpeningTransactions`, `AttemptCompletionService`, `ManualGradingService` (find them with `rg -l "class (AttemptOpeningTransactions|AttemptCompletionService|ManualGradingService)Test" src/test`). If a service has no unit test class, create one in the same package style as `AttemptFactTransitionsTest`.
 
 **Interfaces:**
+
 - Consumes: `AttemptClosureOutbox.recordStatusChange(AttemptEntity, ChallengeType)` (Task 1).
 - `AttemptOpeningTransactions` does not hold an `AttemptClosureOutbox` today (its `closures` field is `AttemptExceptionalClosure`). Add a new field `statusEvents` of type `AttemptClosureOutbox`, injected the same way the class receives its other collaborators (see how `exceptionalClosure` is assigned ~:171). Do not rename existing fields.
 
@@ -101,6 +105,7 @@ Not emitted (already covered by existing events): transitions to `COMPLETED` (`C
 ### Task 3: Contract docs
 
 **Files:**
+
 - Modify: `docs/contracts/eventos-bus.md` (new section next to `ATTEMPT_EXPIRED` ~:282, same structure)
 - Modify: `docs/eventos-outbox-catalogo.md` (catalogue row in section 3 ~:57, payload spec in section 4 next to `ATTEMPT_EXPIRED` ~:136)
 - Create only if `ATTEMPT_EXPIRED` already has its own JSON schema in `docs/contracts/`: an analogous `attempt-status-changed-schema.json`.

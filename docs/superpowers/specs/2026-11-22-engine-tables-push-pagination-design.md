@@ -10,14 +10,14 @@ This change covers only the engine-backed tables, plus the minimum shared push p
 
 ## Tables in scope
 
-| # | FE | Engine endpoint | Today |
-|---|---|---|---|
-| T1 | `challenges/pages/submission-tracking-page` (practical) | `GET /courses/{c}/challenges/{ch}/attempts` (`ProgressController:206`) | drains all pages + whole roster, poll 10 s |
-| T2 | `challenges/theoretical-challenges/pages/submission-tracking-page` | same (extends T1) | poll 10 s |
-| T3 | `courses/pages/cohort-submissions-page` (pending grading) | `GET /courses/{c}/attempts` (`ProgressController:265`) | `fetchAllCourseAttempts`, client search/sort, poll 30 s |
-| T4 | `courses/pages/cohort-submissions-page` (per challenge toggle) | `POST /courses/{c}/grades/matrix` (`CourseGradeScopeController:143`) | whole-cohort matrix, client aggregates, poll 30 s |
-| T5 | `courses/ui/cohort-grades-summary` | same matrix | whole-cohort matrix, `summarizeGradebook` in browser, poll 60 s |
-| T6 | `courses/ui/cohort-grades-heatmap` | same matrix | whole matrix then `.slice(0, 10)`, poll 60 s |
+| #   | FE                                                                 | Engine endpoint                                                        | Today                                                           |
+| --- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| T1  | `challenges/pages/submission-tracking-page` (practical)            | `GET /courses/{c}/challenges/{ch}/attempts` (`ProgressController:206`) | drains all pages + whole roster, poll 10 s                      |
+| T2  | `challenges/theoretical-challenges/pages/submission-tracking-page` | same (extends T1)                                                      | poll 10 s                                                       |
+| T3  | `courses/pages/cohort-submissions-page` (pending grading)          | `GET /courses/{c}/attempts` (`ProgressController:265`)                 | `fetchAllCourseAttempts`, client search/sort, poll 30 s         |
+| T4  | `courses/pages/cohort-submissions-page` (per challenge toggle)     | `POST /courses/{c}/grades/matrix` (`CourseGradeScopeController:143`)   | whole-cohort matrix, client aggregates, poll 30 s               |
+| T5  | `courses/ui/cohort-grades-summary`                                 | same matrix                                                            | whole-cohort matrix, `summarizeGradebook` in browser, poll 60 s |
+| T6  | `courses/ui/cohort-grades-heatmap`                                 | same matrix                                                            | whole matrix then `.slice(0, 10)`, poll 60 s                    |
 
 ## Goals
 
@@ -79,6 +79,7 @@ This change covers only the engine-backed tables, plus the minimum shared push p
 - Builder's call: emit from one choke point if one exists, otherwise per transition. Every path must be covered by a test.
 
 **Accepted side effects (verified, no code change):**
+
 - All current consumers of `challenges.events` ignore unknown types without DLT (accounting, community, roadmap, theoretical, engine itself, notifications).
 - Backoffice records one `ingested_events` row + one WARN per event, as it does for every event type.
 - Outbox is a single FIFO (~25 events/s per instance). Worst case (e.g. 300 students starting an exam at once) delays later events such as `CHALLENGE_COMPLETED` by ~12 s.
@@ -149,6 +150,7 @@ Before building on it, confirm in `tpi-system-compose` that `/api/notifications/
 1. **notifications** first: it must tolerate and route the new event before anyone publishes it.
 2. **engine** next: starts publishing; consumers already ignore or route it.
 3. **FE** last: it needs both the event and, for steps 5-6, the new engine params.
+
 - Each step is backward compatible on its own: new engine params are optional, the FE keeps working against old engine until step 6 ships, and unknown SSE events are inert in the current FE.
 - No `tpi-system-compose` change (no new topic).
 

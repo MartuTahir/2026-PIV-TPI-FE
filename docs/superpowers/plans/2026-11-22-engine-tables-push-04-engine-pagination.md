@@ -25,6 +25,7 @@
 ## The FE rules this plan must reproduce (source of truth)
 
 **Latest attempt per student** (FE `challenges/data-access/submission-tracking.models.ts:259-310`, `newer(row, previous)`):
+
 1. both `attemptNumber` non-null and different → higher number wins;
 2. else if exactly one is "preparing" (`status == PROVISIONING && startedAt == null`) → the preparing one wins;
 3. else the larger `startedAt ?? submittedAt ?? completedAt` wins (null = oldest); final tie-break: larger attempt id.
@@ -48,6 +49,7 @@
 **Files:** `P4/progress/controller/ProgressController.java:242-284`, `P4/progress/service/CourseAttemptQueries.java:119-157`, `P4/progress/model/CourseAttemptOrder.java`, `P4/shared/persistence/repository/AttemptRepository.java` (~:210-229), tests `T/progress/CourseProgressWebTest.java` (pattern `:167-181`), `T/progress/service/CourseAttemptQueriesTest.java`, `T/progress/controller/ProgressControllerTest.java` (direct calls `:214`, `:232`, `:290` need the new args), `T/shared/persistence/repository/AttemptRepositoryTest.java` (pattern `:562-630`).
 
 **Interfaces:**
+
 - Controller adds `@RequestParam(value="challenge_ids", required=false) @Size(max=100) List<UUID> challengeIds`, `@RequestParam(value="student_ids", required=false) @Size(max=100) List<UUID> studentIds`, `@RequestParam(value="match", required=false) String match` (`all` default | `any`; unknown → 400).
 - `CourseAttemptOrder` gains `SUBMITTED_AT_DESC("submitted_at_desc")`; message/list updated.
 - Service: `getCourseAttempts(requesterId, roles, org, courseId, statuses, CourseAttemptOrder order, CourseAttemptFilter filter, Pageable page)` with `record CourseAttemptFilter(Set<UUID> challengeIds, Set<UUID> studentIds, boolean matchAny)` in `P4/progress/model/`.
@@ -62,6 +64,7 @@
 **Files:** create `P4/progress/model/LatestAttemptSelector.java`, `P4/shared/api/attempts/StudentLatestAttemptResponse.java`, `P4/progress/model/StudentLatestAttemptOrder.java`; modify `ProgressController`, `CourseAttemptQueries`, `AttemptRepository`; tests `T/progress/model/LatestAttemptSelectorTest.java`, `CourseAttemptQueriesTest`, `CourseProgressWebTest`, `AttemptRepositoryTest`.
 
 **Interfaces:**
+
 - Route: `GET ${private-path}/courses/{courseId}/challenges/{challengeId}/students/latest-attempts`, `operationId = "listStudentLatestAttempts"`, permission `engine-challenge.course-attempt.read`.
 - Params: `student_ids` (`@Size(max=100)`, optional), `status` (`List<AttemptStatus>`, filters by the **latest** attempt's status), `sort` (`started_at_desc` default | `status` | `score_desc` | `score_asc`), `page` (`@Min(0)`, default 0), `size` (`@Min(1) @Max(100)`, default 20).
 - Response: `List<StudentLatestAttemptResponse>` + `X-Total-Count` (number of students after filters). `record StudentLatestAttemptResponse(@JsonProperty("student_id") UUID studentId, @JsonProperty("attempt_count") int attemptCount, @JsonProperty("latest_attempt") CourseAttemptResponse latestAttempt)`.
@@ -76,6 +79,7 @@
 **Files:** `ProgressController`, `CourseAttemptQueries`, create `P4/shared/api/attempts/ChallengeTrackingSummaryResponse.java`; tests as Task 2.
 
 **Interfaces:**
+
 - Route: `GET ${private-path}/courses/{courseId}/challenges/{challengeId}/attempts/summary`, `operationId = "getChallengeTrackingSummary"`, permission `engine-challenge.course-attempt.read`.
 - `record ChallengeTrackingSummaryResponse(@JsonProperty("students_with_attempts") int studentsWithAttempts, int solving, int pending, int finished)` (JSON names snake_case).
 - Reuses `findChallengeAttemptsForStudents(..., hasStudents=false, …)` + `LatestAttemptSelector`; buckets per the FE table above.
@@ -87,6 +91,7 @@
 **Files:** `P4/progress/controller/CourseGradeController.java:147-166`, `P4/progress/service/CourseGradeQueries.java:169-226`, `P4/progress/model/CourseGradeSummary.java` (`calculateStudents` :127-154, `calculateChallenge` :228-271), `P4/shared/api/progress/CourseGradeSummaryChallengeResponse.java`, `CourseGradeSummaryStudentsResponse.java` (unchanged shape); tests `T/progress/CourseGradeWebTest.java` (`:111-160`), `T/progress/service/CourseGradeQueriesTest.java`, `CourseGradeScenariosTest`.
 
 **Interfaces:**
+
 - New optional param `enrolled_count` (`@Min(0)`). When present and `student_ids` is absent: `students.total = max(enrolled_count, studentsWithAttempts)` and `students.not_started += total − studentsWithAttempts`. Absent → today's numbers.
 - `CourseGradeSummaryChallengeResponse` gains `passed`, `failed`, `submitted` (int, students per challenge, using the FE cell rules above; `submitted = passed + failed + pending_correction`). Existing fields keep their meaning (`approval_rate_pct` unchanged; the FE derives its own rate from `passed`/`failed`).
 - Explicit `student_ids` lists larger than one roster block are processed in blocks of 200 (`rosterBlocks`) instead of one `IN`; the `@Size(max = 200)` on `student_ids` of the summary route is raised to `@Size(max = 2000)`.

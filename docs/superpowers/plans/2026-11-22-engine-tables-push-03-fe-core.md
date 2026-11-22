@@ -34,10 +34,12 @@
 ### Task 1: `NotificationStreamService` (core/realtime)
 
 **Files:**
+
 - Create: `src/app/core/realtime/notification-stream.service.ts`
 - Create: `src/app/core/realtime/notification-stream.service.spec.ts` (fake `EventSource` modeled on `notifications.service.spec.ts:38-72`, extended with `onopen` driving)
 
 **Interfaces (Produces):**
+
 ```ts
 export type NotificationEventSourceFactory = (url: string, withCredentials: boolean) => EventSource;
 export const NOTIFICATION_EVENT_SOURCE_FACTORY: InjectionToken<NotificationEventSourceFactory>;
@@ -45,13 +47,14 @@ export const NOTIFICATION_STREAM_URL = '/api/notifications/stream';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationStreamService {
-  readonly opens: Signal<number>;                 // increments on every onopen (first + reconnections)
-  connect(): EventSource;                         // ref-counted; creates the source on the first consumer
-  disconnect(): void;                             // ref-counted; closes and drops the source at 0
+  readonly opens: Signal<number>; // increments on every onopen (first + reconnections)
+  connect(): EventSource; // ref-counted; creates the source on the first consumer
+  disconnect(): void; // ref-counted; closes and drops the source at 0
   on(type: string, listener: (data: string) => void): () => void; // named SSE event; 'message' = unnamed events
-  onOpen(listener: (openCount: number) => void): () => void;     // called on every onopen with the new count
+  onOpen(listener: (openCount: number) => void): () => void; // called on every onopen with the new count
 }
 ```
+
 - Unnamed events go through `source.onmessage` (the existing fakes only drive `onmessage` for unnamed events). Named events go through one `addEventListener(type, …)` per type per source, attached when the source is created and when a new type is registered while open. Listener data is `String(event.data)` (same as today's `readEventData`).
 
 - [ ] **Step 1: Failing specs:**
@@ -72,10 +75,12 @@ export class NotificationStreamService {
 ### Task 2: `NotificationsService` delegates to the shared stream
 
 **Files:**
+
 - Modify: `src/app/features/notifications/data-access/services/notifications.service.ts` (:18, :33-48, :105, :114-136, :294-328): remove own `EventSource` creation, token definition (re-export it from core), ref count and `streamOpensState`.
 - Modify only if needed to compile/pass: `src/app/core/layout/main-layout/main-layout.component.spec.ts:387-389` (it pokes the private `streamOpensState`; drive `onopen` on the fake source instead).
 
 **Interfaces:**
+
 - Consumes: `NotificationStreamService` (Task 1).
 - Keeps, unchanged for callers: `connectStream(): EventSource`, `disconnectStream(): void`, `readonly streamOpens: Signal<number>` (now `= inject(NotificationStreamService).opens`), the three `NOTIFICATION_*` handlers and unnamed-message handling through `consumeStreamData`.
 - Listener registration: on the first `connectStream()`, register once (private flag) one `on(type, consumeStreamData)` per `STREAM_EVENT_TYPES` and one `on('message', consumeStreamData)`.
@@ -91,24 +96,33 @@ export class NotificationStreamService {
 ### Task 3: `ResourceInvalidationService`
 
 **Files:**
+
 - Create: `src/app/core/realtime/resource-invalidation.service.ts`
 - Create: `src/app/core/realtime/resource-invalidation.service.spec.ts` (pattern: `src/app/core/utils/poll-every.spec.ts` — `TestBed.runInInjectionContext`, `TestBed.resetTestingModule()` for destroy, `vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })`)
 
 **Interfaces (Produces):**
+
 ```ts
 export const RESOURCE_CHANGED_EVENT = 'RESOURCE_CHANGED';
 export const INVALIDATION_DEBOUNCE_MS = 500;
 export type InvalidationResource = 'course-attempts';
 export type InvalidationScope = Readonly<Record<string, string>>; // camelCase keys, e.g. { courseId, challengeId }
 
-export interface WatchOptions { readonly injector?: Injector; }
+export interface WatchOptions {
+  readonly injector?: Injector;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ResourceInvalidationService {
-  watch(resource: InvalidationResource, scope: InvalidationScope | (() => InvalidationScope | null),
-        onChange: () => void, options?: WatchOptions): () => void;
+  watch(
+    resource: InvalidationResource,
+    scope: InvalidationScope | (() => InvalidationScope | null),
+    onChange: () => void,
+    options?: WatchOptions,
+  ): () => void;
 }
 ```
+
 - `scope` may be a function so pages can pass signal-derived ids; it is read at match time; `null` means "not ready, ignore events".
 - Matching: event `resource` equals the watcher's and every key of the watcher scope equals the event scope value (`{ courseId }` matches any `challengeId` of that course).
 - Payload: `transformKeys(JSON.parse(data), snakeToCamel)` from `core/utils/case-converter.util`; anything unparsable or without `resource` is ignored silently.
