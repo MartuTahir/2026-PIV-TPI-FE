@@ -34619,16 +34619,19 @@
         "files": "There are unsaved changes in the files: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
         "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
         "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
         "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
       "stay": "Keep editing",
-      "confirm": "Leave without saving"
+      "confirm": "Leave without saving",
+      "alsoBudget": "The change to the assistant's turn budget is lost too."
     },
     "discarded": "Changes discarded",
     "discardConfirm": {
@@ -34636,11 +34639,13 @@
       "message": {
         "files": "The files go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
         "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}.",
-        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}."
+        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
+        "budget": "The assistant's turn budget goes back to the saved value. Pending changes: {{ count }}."
       },
       "irreversible": "This cannot be undone.",
       "confirm": "Discard changes",
-      "cancel": "Keep editing"
+      "cancel": "Keep editing",
+      "alsoBudget": "The change to the assistant's turn budget is discarded too."
     },
     "saved": "Changes saved",
     "afterCommit": {
@@ -34780,7 +34785,8 @@
     "bugFixFrontend": {
       "javaOnly": "Only the tests of the Java project run: plant the bug in Java. The frontend comes with the challenge but is not graded.",
       "eitherProject": "The tests of the Java project and of the frontend run: the bug can be in either of them. One private test failing in one of them is enough."
-    }
+    },
+    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -36318,7 +36324,6 @@
     "languageFileTests": "Edit test files in the public and private test directories for this language.",
     "title": "Execution and limits",
     "executionTitle": "Execution",
-    "executionActionsMore": "More execution actions",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
     "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
@@ -36333,18 +36338,11 @@
     "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
-    "configure": "Configure",
-    "drawerSubtitle": "Choose the execution profile and its limits.",
     "done": "Done",
     "notConfigured": "Not configured",
     "summary": {
-      "seconds": "{{ value }} s",
-      "megabytes": "{{ value }} MB",
-      "secondsLong": "{{ value }} seconds",
-      "megabytesLong": "{{ value }} MB of memory",
-      "runsOn": "Runs on {{ target }}.",
-      "configureHint": "Use “Configure” to change the profile and limits.",
-      "notSet": "—"
+      "runsOn": "Runs on {{ target }}",
+      "limitsNote": "The limits apply to every run of the student's tests."
     },
     "help": {
       "profile": {
@@ -36601,16 +36599,6 @@
       "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
       "stateBannerAria": "YAML status"
     },
-    "limitsEdit": {
-      "title": "Profile and limits",
-      "cancel": "Cancel",
-      "save": "Apply",
-      "dirty": "You have changes not applied yet. They are saved with the page Save.",
-      "discardTitle": "Discard the changes?",
-      "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
-      "discard": "Discard",
-      "keepEditing": "Keep editing"
-    },
     "target": {
       "label": "Execution target",
       "kind": {
@@ -36767,7 +36755,6 @@
       "review": "Review",
       "toTop": "Back to top",
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
-      "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
       "blockedEmpty": "Add at least one test"
     },
     "limitOtherTimeout": "Other time limit",
@@ -38822,20 +38809,15 @@
     "contextNote": "The cap applies to whichever key pays for the turn: the platform key or the student key, if the course allows student keys."
   },
   "assistantUsageBudget": {
-    "title": "Assistant turn budget",
-    "intro": "How many questions (turns) the student can ask the AI assistant in each attempt of this challenge. Choose \"Unlimited\" or a custom value.",
-    "scopeNote": "It is counted per whole attempt: Ask mode and Agent mode add to the same budget. A turn is a question from the student. It does not apply to the Socratic tutor: only Ask and Agent modes count. Steps (round trips of the assistant with the model) are recorded as a metric and are not limited, because how many steps a turn needs depends on the model. It only applies to attempts opened after you save: attempts already open keep theirs.",
     "readOnly": "You can see this budget, but you do not have permission to change it.",
     "costNote": "\"Unlimited\" does not mean unlimited cost: the platform per-turn limits (tokens and time) still apply. If there is also no token cap per attempt, spending is only bounded by the AI provider quota.",
     "mode": {
       "unlimited": "Unlimited",
-      "custom": "Custom"
+      "custom": "With a limit"
     },
-    "unlimitedHint": "No turn limit in each attempt.",
-    "customLabel": "Custom value",
+    "customLabel": "Amount per attempt",
     "turns": {
-      "label": "Turns per attempt",
-      "hint": "Whole number between 1 and 200.",
+      "label": "Limit",
       "unit": "turns"
     },
     "save": "Save budget",
@@ -38846,7 +38828,6 @@
       "required": "Enter a value or choose \"Unlimited\".",
       "notInteger": "Enter a whole number.",
       "tooSmall": "The minimum is 1.",
-      "tooLarge": "The maximum is 200 turns.",
       "load": "We could not read the assistant budget",
       "loadBody": "Try again in a few seconds.",
       "save": "We could not save the assistant budget.",
@@ -38855,8 +38836,22 @@
       "loadForbidden": "You do not have permission to see the budget of this challenge",
       "loadForbiddenBody": "Reading the budget requires the challenge rubric permission. Ask an administrator to grant it.",
       "loadNotFound": "We could not find the budget of this challenge",
-      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again."
-    }
+      "loadNotFoundBody": "The challenge does not exist or is no longer available. Go back to the challenge list and open it again.",
+      "tooLarge": "The number is too large. Enter a smaller one."
+    },
+    "cardTitle": "AI assistant",
+    "cardSubtitle": "Questions the student can ask per attempt",
+    "presets": "Suggested values",
+    "bar": {
+      "label": "Unsaved change of the AI assistant",
+      "text": "AI assistant: {{ change }}",
+      "change": "{{ from }} → {{ to }}",
+      "unlimited": "no limit",
+      "turns": "{{ count }} turns",
+      "turnsOne": "1 turn",
+      "invalid": "invalid value"
+    },
+    "scope": "Applies to the attempts opened after saving: open ones keep theirs. Ask and Agent count against the same budget; the Socratic tutor and the steps do not count."
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",

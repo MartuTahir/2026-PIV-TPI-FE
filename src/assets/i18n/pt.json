@@ -34768,16 +34768,19 @@
         "files": "Existem alterações não salvas nos arquivos: {{ files }}.",
         "rubric": "Existem alterações não salvas na rubrica: {{ rubric }}.",
         "both": "Existem alterações não salvas nos arquivos ({{ files }}) e na rubrica ({{ rubric }}).",
+        "budget": "Há uma alteração não salva no orçamento de turnos do assistente.",
         "saving": "Há um salvamento em andamento que ainda não foi concluído."
       },
       "warning": {
         "files": "Os arquivos mantêm um rascunho local neste navegador, mas não são salvos no desafio.",
         "rubric": "A rubrica não é salva sozinha: se você sair agora, suas alterações são perdidas.",
         "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Os arquivos mantêm um rascunho local neste navegador, mas não estão salvos no desafio.",
+        "budget": "O orçamento não é salvo sozinho: se você sair agora, a alteração é perdida.",
         "saving": "Se sair agora, o salvamento pode não ser concluído."
       },
       "stay": "Continuar editando",
-      "confirm": "Sair sem salvar"
+      "confirm": "Sair sem salvar",
+      "alsoBudget": "A alteração do orçamento de turnos do assistente também é perdida."
     },
     "discarded": "Alterações descartadas",
     "discardConfirm": {
@@ -34785,11 +34788,13 @@
       "message": {
         "files": "Os arquivos retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}.",
         "rubric": "A rubrica volta à última versão salva. Alterações pendentes: {{ count }}.",
-        "both": "Os arquivos e a rubrica retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}."
+        "both": "Os arquivos e a rubrica retornam à última versão salva e o rascunho local deste navegador é excluído. Alterações pendentes: {{ count }}.",
+        "budget": "O orçamento de turnos do assistente volta ao valor salvo. Alterações pendentes: {{ count }}."
       },
       "irreversible": "Esta ação não pode ser desfeita.",
       "confirm": "Descartar alterações",
-      "cancel": "Continuar editando"
+      "cancel": "Continuar editando",
+      "alsoBudget": "A alteração do orçamento de turnos do assistente também é descartada."
     },
     "saved": "Alterações salvas",
     "afterCommit": {
@@ -34917,7 +34922,8 @@
     "bugFixFrontend": {
       "javaOnly": "Só os testes do projeto Java são executados: coloque o bug no Java. O frontend acompanha o desafio, mas não é corrigido.",
       "eitherProject": "Os testes do projeto Java e os do frontend são executados: o bug pode estar em qualquer um dos dois. Basta um teste privado falhar em um deles."
-    }
+    },
+    "budgetInvalid": "O orçamento de turnos do assistente tem um valor inválido: corrija-o na aba de execução."
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -36455,7 +36461,6 @@
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
     "title": "Execução e limites",
     "executionTitle": "Execução",
-    "executionActionsMore": "Mais ações de execução",
     "tab": "Execução e limites",
     "missingFileTitle": "Configuração não disponível",
     "missingFileDescription": "O arquivo tests/grading.yml não foi encontrado no rascunho. Adicione-o na aba Conteúdo para poder configurar a execução.",
@@ -36470,18 +36475,11 @@
     "emptyDescription": "O Sandbox não oferece perfis de execução no momento. Tente novamente mais tarde.",
     "profile": "Perfil de execução",
     "profilePlaceholder": "Selecionar um perfil",
-    "configure": "Configurar",
-    "drawerSubtitle": "Escolha o perfil de execução e seus limites.",
     "done": "Pronto",
     "notConfigured": "Não configurado",
     "summary": {
-      "seconds": "{{ value }}s",
-      "megabytes": "{{ value }}MB",
-      "secondsLong": "{{ value }} segundos",
-      "megabytesLong": "{{ value }} MB de memória",
-      "runsOn": "Executa em {{ target }}.",
-      "configureHint": "Com «Configurar» você altera o perfil e os limites.",
-      "notSet": "—"
+      "runsOn": "Roda em {{ target }}",
+      "limitsNote": "Os limites valem para cada execução dos testes do aluno."
     },
     "help": {
       "profile": {
@@ -36738,16 +36736,6 @@
       "targetChange": "Destino de execução: {{ from }} → {{ to }} (não vai no YAML: é atribuído no Sandbox ao salvar).",
       "stateBannerAria": "Status do YAML"
     },
-    "limitsEdit": {
-      "title": "Perfil e limites",
-      "cancel": "Cancelar",
-      "save": "Aplicar",
-      "dirty": "Você tem alterações não aplicadas. Elas são salvas com o Salvar da página.",
-      "discardTitle": "Descartar as alterações?",
-      "discardMessage": "Voltam o perfil e os limites que você tinha antes de abrir esta seção.",
-      "discard": "Descartar",
-      "keepEditing": "Continuar editando"
-    },
     "target": {
       "label": "Destino de execução",
       "kind": {
@@ -36904,7 +36892,6 @@
       "review": "Revisar",
       "toTop": "Voltar ao topo",
       "cannotSaveBlocked": "Ainda não é possível salvar: {{ reason }}.",
-      "blockedLimits": "Termine de editar Perfil e limites: aplique ou cancele as alterações",
       "blockedEmpty": "Adicione pelo menos um teste"
     },
     "limitOtherTimeout": "Outro limite de tempo",
@@ -38959,20 +38946,15 @@
     "contextNote": "O limite vale para qualquer chave que pague o turno: a da plataforma ou a do aluno, se o curso admitir chaves de alunos."
   },
   "assistantUsageBudget": {
-    "title": "Orçamento de turnos do assistente",
-    "intro": "Quantas perguntas (turnos) o aluno pode fazer ao assistente de IA em cada tentativa deste desafio. Escolha \"Sem limite\" ou um valor próprio.",
-    "scopeNote": "É contado por tentativa completa: o modo Consulta (Ask) e o modo Agente somam no mesmo orçamento. Um turno é uma pergunta do aluno. Não vale para o tutor socrático: só contam os modos Consulta (Ask) e Agente. Os passos (idas e voltas do assistente com o modelo) são registrados como métrica e não são limitados, porque quantos passos um turno precisa depende do modelo. Só vale para as tentativas abertas depois de salvar: as que já estão abertas mantêm o seu.",
     "readOnly": "Você pode ver este orçamento, mas não tem permissão para alterá-lo.",
     "costNote": "\"Sem limite\" não significa custo ilimitado: os limites da plataforma por turno (tokens e tempo) continuam valendo. Se também não houver limite de tokens por tentativa, o gasto só é limitado pela cota do provedor de IA.",
     "mode": {
       "unlimited": "Sem limite",
-      "custom": "Personalizado"
+      "custom": "Com limite"
     },
-    "unlimitedHint": "Sem limite de turnos em cada tentativa.",
-    "customLabel": "Valor personalizado",
+    "customLabel": "Quantidade por tentativa",
     "turns": {
-      "label": "Turnos por tentativa",
-      "hint": "Número inteiro entre 1 e 200.",
+      "label": "Limite",
       "unit": "turnos"
     },
     "save": "Salvar orçamento",
@@ -38983,7 +38965,6 @@
       "required": "Informe um valor ou escolha \"Sem limite\".",
       "notInteger": "Informe um número inteiro.",
       "tooSmall": "O mínimo é 1.",
-      "tooLarge": "O máximo é 200 turnos.",
       "load": "Não conseguimos ler o orçamento do assistente",
       "loadBody": "Tente novamente em alguns segundos.",
       "save": "Não conseguimos salvar o orçamento do assistente.",
@@ -38992,8 +38973,22 @@
       "loadForbidden": "Você não tem permissão para ver o orçamento deste desafio",
       "loadForbiddenBody": "Ler o orçamento exige a permissão da rubrica do desafio. Peça a um administrador que a conceda.",
       "loadNotFound": "Não encontramos o orçamento deste desafio",
-      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo."
-    }
+      "loadNotFoundBody": "O desafio não existe ou não está mais disponível. Volte à lista de desafios e abra-o de novo.",
+      "tooLarge": "O número é grande demais. Digite um menor."
+    },
+    "cardTitle": "Assistente de IA",
+    "cardSubtitle": "Perguntas que o aluno pode fazer por tentativa",
+    "presets": "Valores sugeridos",
+    "bar": {
+      "label": "Alteração não salva do assistente de IA",
+      "text": "Assistente de IA: {{ change }}",
+      "change": "{{ from }} → {{ to }}",
+      "unlimited": "sem limite",
+      "turns": "{{ count }} turnos",
+      "turnsOne": "1 turno",
+      "invalid": "valor inválido"
+    },
+    "scope": "Vale para as tentativas abertas depois de salvar: as abertas mantêm o seu. Consulta e Agente somam ao mesmo orçamento; o tutor socrático e os passos não contam."
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",

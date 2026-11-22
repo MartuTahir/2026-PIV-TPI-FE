@@ -8,7 +8,6 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
-  ASSISTANT_USAGE_BUDGET_MAX,
   AssistantUsageBudget,
   budgetFieldOf,
   budgetIssueOf,
@@ -114,16 +113,19 @@ describe('assistant usage budget validation', () => {
   it('accepts unlimited without a value and whole numbers inside the range', () => {
     expect(budgetIssueOf({ mode: 'unlimited', value: '' })).toBeNull();
     expect(budgetIssueOf({ mode: 'custom', value: '1' })).toBeNull();
-    expect(budgetIssueOf({ mode: 'custom', value: String(ASSISTANT_USAGE_BUDGET_MAX) })).toBeNull();
+    expect(budgetIssueOf({ mode: 'custom', value: '5000' })).toBeNull();
   });
 
-  it('rejects an empty custom value, zero, decimals, text and values over the ceiling', () => {
-    const custom = (value: string) => ({ mode: 'custom' as const, value });
+  it('rejects an empty custom value, zero, decimals and text, with no ceiling', () => {
+    const custom = (value: string): { mode: 'custom'; value: string } => ({
+      mode: 'custom',
+      value,
+    });
     expect(budgetIssueOf(custom(' '))).toBe('required');
     expect(budgetIssueOf(custom('0'))).toBe('too-small');
     expect(budgetIssueOf(custom('2.5'))).toBe('not-integer');
     expect(budgetIssueOf(custom('-1'))).toBe('not-integer');
-    expect(budgetIssueOf(custom('201'))).toBe('too-large');
+    expect(budgetIssueOf(custom('201'))).toBeNull();
   });
 
   it('turns the stored turns into a field and back into a request without steps', () => {
