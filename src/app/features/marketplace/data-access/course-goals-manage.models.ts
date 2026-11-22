@@ -1,3 +1,5 @@
+import type { ItemKind } from '@2026-p4-fe/ui';
+
 import {
   ApplicableChallenges,
   BoostMode,
@@ -77,6 +79,8 @@ export type GoalRewardItemRequest =
 export interface GoalExternalBenefit {
   title: string;
   description?: string;
+  /** Sprite the professor picked for the benefit; null or absent means none (a trophy shows). */
+  icon?: ItemKind | null;
 }
 
 /**

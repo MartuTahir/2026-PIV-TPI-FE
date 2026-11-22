@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Injector,
@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
@@ -144,21 +144,53 @@ export class ChallengeAudienceService {
         return;
       }
       // error-toast-exempt: the batch only adds the lock; a failed read blocks nothing, and the refusal at the attempt still says it.
-      const subscription = this.getEligibilityBatch(list).subscribe({
-        next: items =>
-          restricted.set(
-            // A refusal without a reason means the challenge is missing or not the student's: not a lock.
-            new Set(
-              items
-                .filter(item => !item.eligible && item.reason === 'NOT_IN_AUDIENCE')
-                .map(item => item.challengeId),
-            ),
+      const subscription = this.getEligibilityBatch(list)
+        .pipe(
+          // A service without the batch route (404/405) must not show every challenge as open:
+          // ask each one by itself, as the intro does. Any other failure (401, 5xx, no network)
+          // would fail the same way N times, so it keeps the batch's error.
+          catchError((error: unknown) =>
+            lacksBatchRoute(error) ? this.eligibilityOneByOne(list) : throwError(() => error),
           ),
-        error: () => restricted.set(new Set()),
-      });
+        )
+        .subscribe({
+          next: items =>
+            restricted.set(
+              // A refusal without a reason means the challenge is missing or not the student's: not a lock.
+              new Set(
+                items
+                  .filter(item => !item.eligible && item.reason === 'NOT_IN_AUDIENCE')
+                  .map(item => item.challengeId),
+              ),
+            ),
+          error: () => restricted.set(new Set()),
+        });
       onCleanup(() => subscription.unsubscribe());
     });
     return restricted.asReadonly();
+  }
+
+  /**
+   * The same answers as the batch, one request per challenge. A challenge whose own read fails
+   * is left open: the Motor gate still refuses the attempt.
+   * @param challengeIds the challenges of one screen
+   * @returns one answer per challenge
+   */
+  private eligibilityOneByOne(
+    challengeIds: readonly string[],
+  ): Observable<ChallengeEligibilityItem[]> {
+    return forkJoin(
+      challengeIds.map(challengeId =>
+        this.httpService
+          .get<ChallengeEligibility>(eligibilityPath(challengeId), { context: skipErrorToast() })
+          .pipe(
+            map((eligibility): ChallengeEligibilityItem => ({ challengeId, ...eligibility })),
+            catchError(() =>
+              of<ChallengeEligibilityItem>({ challengeId, eligible: true, reason: null }),
+            ),
+          ),
+      ),
+    );
   }
 }
 
@@ -179,6 +211,16 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
  */
 function eligibilityPath(challengeId: string): string {
   return `${CONTENTS_PATH}/by-challenge/${encodeURIComponent(challengeId)}/eligibility`;
+}
+
+/**
+ * N-04: whether a failed batch read means the service has no batch route yet (a 404 or a 405 from
+ * an older backend), the only case where asking each challenge by itself can answer.
+ * @param error what the batch read failed with
+ * @returns true for a 404 or a 405
+ */
+function lacksBatchRoute(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 405);
 }
 
 /**

@@ -176,6 +176,17 @@ describe('purchaseErrorMessage', () => {
     );
   });
 
+  it('explains a skin the student already owns, by code and by slug', () => {
+    const i18n = spanishI18n();
+    const expected = i18n.t(PURCHASE_ERROR_KEYS.ALREADY_OWNED);
+    const byCode = apiError('other', 409, '', { code: 'MARKET_ROBOT_SKIN_ALREADY_OWNED' });
+    const bySlug = apiError('robot-skin-already-owned', 409);
+
+    expect(purchaseErrorMessage(i18n, byCode)).toBe(expected);
+    expect(purchaseErrorMessage(i18n, bySlug)).toBe(expected);
+    expect(expected).toContain('Ya ten');
+  });
+
   it('explains insufficient funds by code MARKET_INSUFFICIENT_FUNDS', () => {
     const error = apiError('generic-error', 422, 'No coins', {
       code: 'MARKET_INSUFFICIENT_FUNDS',
