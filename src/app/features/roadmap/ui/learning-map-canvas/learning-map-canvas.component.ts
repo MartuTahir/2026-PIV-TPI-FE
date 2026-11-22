@@ -1929,6 +1929,11 @@ export class LearningMapCanvasComponent {
     }
   }
 
+  /** Moves keyboard focus back to the interactive map viewport (e.g. after clearing selection). */
+  focusViewport(): void {
+    this.viewport().nativeElement.focus();
+  }
+
   /** Opens hidden ancestors, then focuses and centres an endpoint after its layout is rendered. */
   focusElement(endpoint: LearningMapEndpoint): void {
     const units = this.units();
@@ -2856,11 +2861,13 @@ export class LearningMapCanvasComponent {
     }
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
+      event.stopPropagation();
       this.cancelRelationDrag();
       return;
     }
     if (event.key === 'Escape' && this.keyboardSource()) {
       event.preventDefault();
+      event.stopPropagation();
       const source = this.keyboardSource();
       this.keyboardSource.set(null);
       this.keyboardTarget.set(null);
@@ -2870,6 +2877,7 @@ export class LearningMapCanvasComponent {
     }
     if (event.key === 'Escape' && this.connectFrom()) {
       event.preventDefault();
+      event.stopPropagation();
       this.connectFrom.set(null);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;

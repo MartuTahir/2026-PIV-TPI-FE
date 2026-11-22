@@ -474,6 +474,66 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.treeCollapsed()).toBe(true);
   });
 
+  it('clears a selected node, section or relation on Escape and returns focus to the canvas', async () => {
+    const { page, view } = mount();
+    const host = view.nativeElement as HTMLElement;
+    const viewport = host.querySelector<HTMLElement>('.viewport');
+    expect(viewport).not.toBeNull();
+    expect(page.selectedId()).toBe('E');
+
+    viewport?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    view.detectChanges();
+    await view.whenStable();
+
+    expect(page.selectedId()).toBeNull();
+    expect(host.querySelector('app-graph-overview-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(viewport);
+
+    page.onSelectUnit('u1');
+    view.detectChanges();
+    expect(page.selectedUnitId()).toBe('u1');
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    view.detectChanges();
+    await view.whenStable();
+    expect(page.selectedUnitId()).toBeNull();
+    expect(document.activeElement).toBe(viewport);
+
+    const relation = page.relations()[0];
+    page.selectRelation(relation);
+    view.detectChanges();
+    expect(page.selectedRelationKey()).toBe(relation.key);
+    viewport?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    view.detectChanges();
+    await view.whenStable();
+    expect(page.selectedRelationKey()).toBeNull();
+    expect(document.activeElement).toBe(viewport);
+  });
+
+  it('does not clear selection on Escape when typing in an input or when a modal is open', () => {
+    const { page, view } = mount();
+    const host = view.nativeElement as HTMLElement;
+    const input = host.querySelector<HTMLInputElement>('input');
+    expect(page.selectedId()).toBe('E');
+
+    input?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(page.selectedId()).toBe('E');
+
+    page.biomeDialogOpen.set(true);
+    view.detectChanges();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(page.selectedId()).toBe('E');
+  });
+
   it('keeps the inspector collapsed on selection without changing its preference', () => {
     const { page } = mount({});
     page.sidePanelCollapsed.set(true);

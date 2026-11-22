@@ -301,7 +301,7 @@ interface PendingConnection {
   styleUrl: './graph-editor-page.component.css',
   host: {
     '(window:resize)': 'measureWorkspace()',
-    '(keydown.escape)': 'cancelBatch()',
+    '(document:keydown)': 'onDocumentKeydown($event)',
     '(window:keydown)': 'onPanelKeydown($event)',
   },
 })
@@ -802,6 +802,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.focusAfterRender(this.treeCollapsed() ? '.tree-toggle' : '.tree-close');
   }
 
+  /** Escape event already claimed by an open overlay on `document:keydown`, skipped on `window`. */
+  private escapeBlockedByOverlay: KeyboardEvent | null = null;
+
+  /**
+   * Snapshots whether an overlay was open when Escape reached `document`, before overlay listeners
+   * close themselves on the same event, so one Escape closes only the overlay and never also
+   * clears the graph selection.
+   */
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (this.hasOpenOverlay(target)) this.escapeBlockedByOverlay = event;
+  }
+
   onPanelKeydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented)
       return;
@@ -810,6 +824,28 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
     )
       return;
+    if (event.key === 'Escape') {
+      if (this.escapeBlockedByOverlay === event) {
+        this.escapeBlockedByOverlay = null;
+        return;
+      }
+      if (this.hasOpenOverlay(target)) return;
+      if (this.batchActive()) {
+        event.preventDefault();
+        this.cancelBatch();
+        return;
+      }
+      if (this.pending()) {
+        event.preventDefault();
+        this.cancelPending();
+        return;
+      }
+      if (this.selectedRelationKey() || this.selectedId() || this.selectedUnitId()) {
+        event.preventDefault();
+        this.clearSelectionToCanvas();
+      }
+      return;
+    }
     if (event.key === '[') {
       event.preventDefault();
       this.toggleTreePanel();
@@ -818,6 +854,42 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       event.preventDefault();
       this.toggleInspector();
     }
+  }
+
+  /** Whether a modal, drawer, menu or popover is currently open and owns Escape. */
+  private hasOpenOverlay(target: Element | null): boolean {
+    if (
+      this.creationContext() ||
+      this.biomeDialogOpen() ||
+      this.moveDialogOpen() ||
+      this.confirmRemoveRelation() ||
+      this.confirmLeave() ||
+      this.deletingSectionId() ||
+      this.ownSectionEditing() ||
+      this.managedDeleting() ||
+      this.repositoryDrawerUnitId() ||
+      this.resourceWizardUnitId() ||
+      this.showNodeDeleteDialog() ||
+      this.mobilePanel() !== null
+    ) {
+      return true;
+    }
+    if (target?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]')) {
+      return true;
+    }
+    return !!document.querySelector(
+      '[role="dialog"]:not([hidden]), [role="alertdialog"]:not([hidden]), [role="menu"]:not([hidden]), dialog[open]',
+    );
+  }
+
+  /** Clears the current node/section/relation selection, closes the contextual panel, and focuses the canvas. */
+  private clearSelectionToCanvas(): void {
+    this.selectedRelationKey.set(null);
+    this.confirmRemoveRelation.set(false);
+    this.selectedId.set(null);
+    this.selectedUnitId.set(null);
+    this.contextualPanelOpen.set(false);
+    afterNextRender(() => this.graphCanvas()?.focusViewport(), { injector: this.injector });
   }
 
   /**
