@@ -1607,7 +1607,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly prerequisiteOptions = computed(() =>
     this.nodeId()
-      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), this.nodeId()!)
+      ? prerequisiteOptionsOf(
+          this.store.sections(),
+          this.store.connections(),
+          this.nodeId()!,
+          // The edited lives policy decides, not the saved one: switching back from recovery offers
+          // everything again.
+          this.prerequisitesAllowed(),
+        )
       : prerequisiteOptionsForNewNode(
           this.store.sections(),
           this.store.connections(),
@@ -3403,11 +3410,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   markRuleOperand(id: string): void {
+    // A recovery node's rule is only emptied: nothing is marked to be grouped.
+    if (!this.prerequisitesAllowed()) return;
     this.ruleMarked.update(marked =>
       marked.includes(id) ? marked.filter(item => item !== id) : [...marked, id],
     );
   }
   groupRuleOperands(op: PrerequisiteMode): void {
+    if (!this.prerequisitesAllowed()) return;
     const refs = this.ruleDraft().operands.flatMap<RequirementRef>(operand =>
       !this.ruleMarked().includes(ruleOperandRowId(operand))
         ? []
@@ -3606,6 +3616,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setPrerequisiteMode(value: string): void {
+    // In remove-only mode the rule is not reshaped, only emptied.
+    if (!this.prerequisitesAllowed()) return;
     this.prerequisiteMode.set(value === 'OR' ? 'OR' : 'AND');
     if (this.nodeId())
       this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));

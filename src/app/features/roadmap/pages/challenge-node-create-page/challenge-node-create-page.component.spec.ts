@@ -1642,6 +1642,27 @@ describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node'
     expect(page.prerequisitesShown()).toBe(false);
     expect(offeredNodes()).toEqual([]);
   });
+
+  it('offers everything again once the recovery node is switched back to a standard one', async () => {
+    await edit(recovery);
+
+    page.setLivesMode('STANDARD');
+
+    expect(page.prerequisitesAllowed()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a', 'node-b']);
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'node-b']);
+  });
+
+  it('only empties the rule in remove-only mode: no grouping, no AND / OR switch', async () => {
+    await edit(recovery);
+
+    page.markRuleOperand('node-a');
+    page.setPrerequisiteMode('OR');
+
+    expect(page.ruleMarked()).toEqual([]);
+    expect(page.ruleDraft().op).toBe('AND');
+  });
 });
 
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {

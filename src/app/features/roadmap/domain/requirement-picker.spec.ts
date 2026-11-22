@@ -171,12 +171,64 @@ describe('requirementCanvasOf', () => {
     expect(requirementItemsOf(forUnit!).map(item => item.id)).toEqual(['a', 'c']);
   });
 
-  it('has no canvas for a life-recovery node: it requires nothing', () => {
-    const withRecovery = [
-      unit('u1', [node('a'), node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' })]),
-    ];
+  it('lists for a life-recovery node only what it still requires, all of it refused', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+    });
+    const canvas = requirementCanvasOf(
+      [unit('u1', [node('a'), node('b'), recovery]), unit('u2', [node('c')])],
+      'node',
+      'r',
+    );
 
-    expect(requirementCanvasOf(withRecovery, 'node', 'r')).toBeNull();
+    // Not «not found»: the owner is there and can take out what it still has.
+    expect(canvas).not.toBeNull();
+    expect(requirementItemsOf(canvas!).map(item => [item.id, item.eligible])).toEqual([
+      ['a', false],
+      ['r', false],
+    ]);
+    expect(requirementItemsOf(canvas!)[0].reasons).toContain('recoveryOwner');
+    expect(canvas!.units.every(item => !item.eligible)).toBe(true);
+    expect(canvas!.units[0].nodeNames).toEqual(['Nodo a', 'Nodo r']);
+  });
+
+  it('keeps a saved prerequisite that is a recovery node, so it can be taken out', () => {
+    const owner = node('c', {
+      rule: { op: 'AND', operands: [{ elementId: 'r', elementType: 'NODE' }] },
+    });
+    const canvas = requirementCanvasOf(
+      [
+        unit('u1', [
+          node('a'),
+          node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+        ]),
+        unit('u2', [owner]),
+      ],
+      'node',
+      'c',
+    );
+
+    const saved = requirementItemsOf(canvas!).find(item => item.id === 'r');
+    expect(saved?.eligible).toBe(false);
+    expect(saved?.reasons).toContain('recovery');
+  });
+
+  it('draws in a unit only the nodes it offers', () => {
+    const canvas = requirementCanvasOf(
+      [
+        unit('u1', [
+          node('a'),
+          node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+        ]),
+        unit('u2', [node('c')]),
+      ],
+      'section',
+      'u2',
+    );
+
+    expect(canvas!.units[0].nodeNames).toEqual(['Nodo a']);
   });
 });
 

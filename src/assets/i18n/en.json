@@ -31334,6 +31334,7 @@
     "relationUpdated": "Relationship updated",
     "relationUpdateFailed": "The relationship could not be updated",
     "rulesSaved": "Rules saved",
+    "recoveryRuleNotRestored": "The node could not be saved and its prerequisites had already been taken out: add them again if you need them.",
     "rulesFailed": "The rules could not be saved. Check conditions and groups, remove duplicates or cycles and save again.",
     "availabilitySaved": "Availability saved",
     "availabilityFailed": "Availability could not be saved. Refresh the roadmap to check its state and change it again if needed.",

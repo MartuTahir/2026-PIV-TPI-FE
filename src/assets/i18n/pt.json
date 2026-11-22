@@ -31315,6 +31315,7 @@
     "relationUpdated": "Relacionamento atualizado",
     "relationUpdateFailed": "Não foi possível atualizar a relação",
     "rulesSaved": "Regras salvas",
+    "recoveryRuleNotRestored": "Não foi possível salvar o nó e os pré-requisitos dele já tinham sido removidos: adicione-os de novo se precisar.",
     "rulesFailed": "As regras não puderam ser salvas. Revise as condições e grupos, remova repetições ou ciclos e salve novamente.",
     "availabilitySaved": "Disponibilidade salva",
     "availabilityFailed": "A disponibilidade não pôde ser salva. Atualize o roteiro para verificar seu status e altere-o novamente, se necessário.",

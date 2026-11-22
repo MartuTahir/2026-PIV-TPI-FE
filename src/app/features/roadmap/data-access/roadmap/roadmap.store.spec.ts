@@ -22,8 +22,8 @@ import {
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
-  NodeRules,
   Roadmap,
+  NodeRules,
   RuleGroup,
   Section,
 } from './roadmap.models';
@@ -179,8 +179,13 @@ describe('RoadmapStore', () => {
       expect(done).toHaveBeenCalledOnce();
     });
 
-    it('clears the prerequisites a node still had before saving it as a recovery node', () => {
-      const order: string[] = [];
+    describe('a node saved as recovery after taking out its prerequisites', () => {
+      /** What the port answers for a rule save; these tests only look at the order of the calls. */
+      const NO_NODE_RULES = {} as NodeRules;
+      const savedRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'prerequisite', elementType: 'NODE' }],
+      };
       const current: Activity = {
         id: 'node',
         name: 'Original',
@@ -188,7 +193,7 @@ describe('RoadmapStore', () => {
         positionY: 0,
         type: 'practical-challenge',
         isMandatory: true,
-        rule: { op: 'AND', operands: [{ elementId: 'prerequisite', elementType: 'NODE' }] },
+        rule: savedRule,
       };
       const dto: NewActivity = {
         name: 'Original',
@@ -196,22 +201,60 @@ describe('RoadmapStore', () => {
         isMandatory: true,
         livesPolicy: 'RECOVERY',
       };
-      const rules = vi.spyOn(store, 'saveRules').mockImplementation((_id, _rules, ok) => {
-        order.push('rules');
-        ok?.();
-      });
-      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => {
-        order.push('node');
-        ok?.();
-      });
-      const done = vi.fn();
 
-      store.saveNodeEdit('unit', current, dto, { ruleIds: [] }, done, vi.fn());
+      beforeEach(() => store.open(COURSE_SEED_ID));
 
-      // The roadmap refuses a recovery node that still requires something: rules go first.
-      expect(order).toEqual(['rules', 'node']);
-      expect(rules.mock.calls[0][1]).toEqual({ mode: 'AND', prerequisiteIds: [] });
-      expect(done).toHaveBeenCalledOnce();
+      it('clears the rule first: the roadmap refuses a recovery node that still requires something', () => {
+        const order: string[] = [];
+        const clear = vi.spyOn(port, 'updateRules').mockImplementation(() => {
+          order.push('rules');
+          return of(NO_NODE_RULES);
+        });
+        vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => {
+          order.push('node');
+          ok?.();
+        });
+        const done = vi.fn();
+
+        store.saveNodeEdit('unit', current, dto, { ruleIds: [] }, done, vi.fn());
+
+        expect(order).toEqual(['rules', 'node']);
+        expect(clear).toHaveBeenCalledWith(COURSE_SEED_ID, 'node', 'AND', []);
+        expect(done).toHaveBeenCalledOnce();
+      });
+
+      it('puts the saved rule back when the node then fails to save', () => {
+        vi.spyOn(port, 'updateRules').mockReturnValue(of(NO_NODE_RULES));
+        const restore = vi.spyOn(port, 'updateRuleTree').mockReturnValue(of(NO_NODE_RULES));
+        const failure = new Error('node refused');
+        vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, _ok, fail) =>
+          fail?.(failure),
+        );
+        const onError = vi.fn();
+
+        store.saveNodeEdit('unit', current, dto, { ruleIds: [] }, vi.fn(), onError);
+
+        expect(restore).toHaveBeenCalledWith(COURSE_SEED_ID, 'node', savedRule);
+        expect(onError).toHaveBeenCalledWith(failure);
+      });
+
+      it('says the prerequisites were already taken out when they cannot be put back', () => {
+        vi.spyOn(port, 'updateRules').mockReturnValue(of(NO_NODE_RULES));
+        vi.spyOn(port, 'updateRuleTree').mockReturnValue(throwError(() => new Error('down')));
+        vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, _ok, fail) =>
+          fail?.(new Error('node refused')),
+        );
+        const feedback = TestBed.inject(SaveFeedbackService);
+        const error = vi.spyOn(feedback, 'error');
+        const onError = vi.fn();
+
+        store.saveNodeEdit('unit', current, dto, { ruleIds: [] }, vi.fn(), onError);
+
+        expect(error).toHaveBeenCalledWith(
+          TestBed.inject(I18nPort).t('roadmapStore.recoveryRuleNotRestored'),
+        );
+        expect(onError).toHaveBeenCalledOnce();
+      });
     });
   });
 

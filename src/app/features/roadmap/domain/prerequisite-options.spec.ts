@@ -181,6 +181,56 @@ describe('prerequisiteOptionsOf', () => {
     ).toEqual([]);
   });
 
+  it('lets the caller say whether the owner may require, whatever its saved policy', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+    });
+    const sections = [section('u1', [node('a'), node('b'), recovery]), section('u2', [node('d')])];
+    const nodeIds = (options: ReturnType<typeof prerequisiteOptionsOf>): [string, boolean][] =>
+      options.elements
+        .filter(element => element.kind === 'node')
+        .map(element => [element.id, element.blocked]);
+
+    // Switched back to a standard node: everything is offered again, nothing blocked.
+    expect(nodeIds(prerequisiteOptionsOf(sections, [], 'r', true))).toEqual([
+      ['a', false],
+      ['b', false],
+      ['d', false],
+    ]);
+    // A standard node being turned into a recovery one: only what it has saved (here, nothing).
+    expect(
+      nodeIds(prerequisiteOptionsOf([section('u1', [node('a'), node('s')])], [], 's', false)),
+    ).toEqual([]);
+  });
+
+  it('lists the saved-only offer in course order: a section, its nodes, then its subsections', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: {
+        op: 'AND',
+        operands: [
+          { elementId: 'a', elementType: 'NODE' },
+          { elementId: 'c', elementType: 'NODE' },
+        ],
+      },
+    });
+    const sections = [
+      section('u1', [node('a'), recovery], {
+        subsections: [section('z1', [node('c')], { parentSectionId: 'u1' })],
+      }),
+    ];
+
+    expect(prerequisiteOptionsOf(sections, [], 'r').elements.map(element => element.id)).toEqual([
+      'u1',
+      'a',
+      'z1',
+      'c',
+    ]);
+  });
+
   it('offers units and subsections as elements of their own, with the path of a subsection', () => {
     const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
     const sections = options.elements.filter(element => element.kind === 'section');

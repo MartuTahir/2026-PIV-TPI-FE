@@ -1535,8 +1535,9 @@ export class RoadmapStore {
         });
       else this.updateAvailability(id, true, saveRules, onError);
     };
-    const saveNode = (): void =>
-      this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+    const failed = options.onInlineError ?? onError;
+    const saveNode = (onNodeError: (err: unknown) => void = failed): void =>
+      this.editActivity(sectionId, id, dto, saveAvailability, onNodeError, {
         inlineError: options.inlineError,
       });
     // A recovery node requires nothing, so its rules are never saved after it. When the teacher
@@ -1547,14 +1548,30 @@ export class RoadmapStore {
       dto.livesPolicy === 'RECOVERY' &&
       changes.ruleIds?.length === 0 &&
       (saved.operands.length > 0 || saved.minXp !== undefined);
-    if (!clearsSavedRule) return saveNode();
-    this.saveRules(
-      id,
-      { mode: changes.ruleMode ?? 'AND', prerequisiteIds: [] },
-      saveNode,
-      options.onInlineError ?? onError,
-      { inlineError: options.inlineError },
-    );
+    const courseCohortId = this.courseCohortId();
+    if (!clearsSavedRule || !courseCohortId) return saveNode();
+    // The two requests are not one: if the node then fails to save, its rule is put back, so a
+    // failed save leaves the node as it was. Neither step says «rules saved» on its own.
+    const restoreSavedRule = (err: unknown): void => {
+      this.port.updateRuleTree(courseCohortId, id, saved).subscribe({
+        next: () => {
+          this.reload();
+          failed(err);
+        },
+        error: () => {
+          this.reload();
+          this.feedback.error(this.i18n.t('roadmapStore.recoveryRuleNotRestored'));
+          failed(err);
+        },
+      });
+    };
+    this.port.updateRules(courseCohortId, id, changes.ruleMode ?? 'AND', []).subscribe({
+      next: () => saveNode(restoreSavedRule),
+      error: err => {
+        this.reportFailure(err, 'roadmapStore.rulesFailed', { inlineError: options.inlineError });
+        failed(err);
+      },
+    });
   }
 
   /**

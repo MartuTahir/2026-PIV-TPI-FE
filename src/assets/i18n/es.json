@@ -31334,6 +31334,7 @@
     "relationUpdated": "Relación actualizada",
     "relationUpdateFailed": "No se pudo actualizar la relación",
     "rulesSaved": "Reglas guardadas",
+    "recoveryRuleNotRestored": "No se pudo guardar el nodo y sus prerrequisitos ya se habían quitado: volvé a cargarlos si los necesitás.",
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",

@@ -55,11 +55,17 @@ export const NO_PREREQUISITE_OPTIONS: PrerequisiteOptions = { sections: [], elem
  * cycle comes `blocked`, except a prerequisite saved before, which is always offered so it can be
  * taken out of the rule. A section that holds the node is blocked too: requiring it would ask the
  * node to be completed before itself.
+ *
+ * `ownerMayRequire` is whether the owner may take prerequisites, for an editor whose lives policy
+ * is not saved yet: a recovery node switched back to a standard one is offered everything again,
+ * and a standard one being turned into a recovery one only what it has saved. Left out, it comes
+ * from the saved policy of the owner.
  */
 export function prerequisiteOptionsOf(
   sections: readonly Section[],
   connections: readonly Connection[],
   ownerNodeId: string,
+  ownerMayRequire?: boolean,
 ): PrerequisiteOptions {
   const saved = savedElementsOf(sections, connections, ownerNodeId);
   const elements: PrerequisiteOption[] = [];
@@ -68,11 +74,15 @@ export function prerequisiteOptionsOf(
     .flatMap(section => section.activities)
     .find(node => node.id === ownerNodeId);
   const hasOwner = owner !== undefined;
-  if (owner && !canHavePrerequisites(owner)) return savedOnlyOptions(sections, saved);
+  const mayRequire = ownerMayRequire ?? (!owner || canHavePrerequisites(owner));
+  if (!mayRequire) return savedOnlyOptions(sections, saved);
   const savedKey = (kind: PrerequisiteOptionKind, id: string): string => `${kind}:${id}`;
   const blockedFor = (kind: PrerequisiteOptionKind, id: string): boolean => {
+    // The saved policy of the owner does not count here: whether it may require is decided above.
     const wouldReject = hasOwner
-      ? !policy({ kind: 'node', id: ownerNodeId }, { kind, id }).allowed
+      ? policy({ kind: 'node', id: ownerNodeId }, { kind, id }).reasons.some(
+          reason => reason !== 'recoveryOwner',
+        )
       : false;
     return wouldReject && !saved.has(savedKey(kind, id));
   };
@@ -230,6 +240,14 @@ function savedOnlyOptions(
   const elements: PrerequisiteOption[] = [];
   const build = (list: readonly Section[], parentPath: string): PrerequisiteSection[] =>
     list.flatMap(section => {
+      const own = saved.has(`section:${section.id}`);
+      const element: PrerequisiteOption = {
+        id: section.id,
+        kind: 'section',
+        name: section.name,
+        path: parentPath,
+        blocked: !own,
+      };
       const nodes = section.activities
         .filter(activity => saved.has(`node:${activity.id}`))
         .map((activity): PrerequisiteOption => ({
@@ -239,17 +257,14 @@ function savedOnlyOptions(
           path: '',
           blocked: false,
         }));
-      const children = build(section.subsections ?? [], joinPath(parentPath, section.name));
-      const own = saved.has(`section:${section.id}`);
-      if (!own && nodes.length === 0 && children.length === 0) return [];
-      const element: PrerequisiteOption = {
-        id: section.id,
-        kind: 'section',
-        name: section.name,
-        path: parentPath,
-        blocked: !own,
-      };
+      // Course order, as the full offer: the section, its nodes and then its subsections.
+      const start = elements.length;
       elements.push(element, ...nodes);
+      const children = build(section.subsections ?? [], joinPath(parentPath, section.name));
+      if (!own && nodes.length === 0 && children.length === 0) {
+        elements.splice(start);
+        return [];
+      }
       return [{ element, nodes, sections: children }];
     });
   return { sections: build(sections, ''), elements };
