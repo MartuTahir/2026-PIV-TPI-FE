@@ -68,7 +68,6 @@ import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 export interface AddedPrizeView {
   readonly id: number;
   readonly name: string;
-  readonly amount: number;
   readonly rarity: ChestRarity;
 }
 
@@ -222,7 +221,6 @@ export class ChestStepPrizesComponent {
       .map(prize => ({
         id: prize.id,
         name: chestPrizeLabel({ rewardKind: 'COINS', coinAmount: prize.coinAmount }, '', this.i18n),
-        amount: prize.coinAmount ?? 0,
         rarity: prize.rarity,
       })),
   );
@@ -234,7 +232,6 @@ export class ChestStepPrizesComponent {
       .map(prize => ({
         id: prize.id,
         name: chestPrizeLabel({ rewardKind: 'XP', xpAmount: prize.xpAmount }, '', this.i18n),
-        amount: prize.xpAmount ?? 0,
         rarity: prize.rarity,
       })),
   );

@@ -172,6 +172,9 @@ describe('ChestStepPrizesComponent XP prizes', () => {
     });
     render(true, initialForm);
 
+    const list = card()!.querySelector('ul.added-prizes')!;
+    expect(list.getAttribute('aria-label')).toBe('Premios de XP cargados');
+
     const prizeRow = card()!.querySelector('.added-prize-row')!;
     expect(prizeRow).not.toBeNull();
     expect(prizeRow.textContent).toContain('500');
@@ -183,7 +186,7 @@ describe('ChestStepPrizesComponent XP prizes', () => {
 
     const removeBtn = prizeRow.querySelector<HTMLButtonElement>('.prize-remove button')!;
     expect(removeBtn).not.toBeNull();
-    expect(removeBtn.getAttribute('aria-label')).toContain('500 XP');
+    expect(removeBtn.getAttribute('aria-label')).toBe('Quitar 500 XP de los premios');
 
     removeBtn.click();
     fixture.detectChanges();

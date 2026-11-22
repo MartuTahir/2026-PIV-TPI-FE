@@ -11072,12 +11072,14 @@
           "coins": {
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
-            "add": "Add coins"
+            "add": "Add coins",
+            "addedListTitle": "Loaded coin prizes"
           },
           "xp": {
             "title": "XP",
             "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
-            "add": "Add XP"
+            "add": "Add XP",
+            "addedListTitle": "Loaded XP prizes"
           },
           "pausedReason": "Paused offer: activate it to add it as a prize."
         },

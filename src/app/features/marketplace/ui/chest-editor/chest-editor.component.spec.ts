@@ -464,9 +464,7 @@ describe('ChestEditorComponent', () => {
       expect(component.warningTexts().length).toBeGreaterThan(1);
       const callouts = host().querySelectorAll('generic-callout[tone="warning"].single-warning');
       expect(callouts.length).toBe(1);
-      expect(callouts[0].getAttribute('ng-reflect-title') ?? callouts[0].textContent).toContain(
-        'Advertencias de configuración',
-      );
+      expect(callouts[0].textContent).toContain('Advertencias de configuración');
       const listItems = callouts[0].querySelectorAll('ul.warnings-list li');
       expect(listItems.length).toBe(component.warningTexts().length);
     });

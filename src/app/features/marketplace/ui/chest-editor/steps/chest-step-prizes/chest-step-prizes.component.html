@@ -60,12 +60,12 @@
         @if (coinPrizes().length > 0) {
           <ul
             class="added-prizes coins-added-prizes"
-            [attr.aria-label]="'marketplace.chests.editor.preview.prizesTitle' | t"
+            [attr.aria-label]="'marketplace.chests.editor.prizes.coins.addedListTitle' | t"
           >
             @for (prize of coinPrizes(); track prize.id) {
               <li class="added-prize-row">
                 <generic-item-icon kind="coin" [size]="20" aria-hidden="true" />
-                <span class="prize-name tpi-num">{{ prize.name }}</span>
+                <span class="prize-name">{{ prize.name }}</span>
                 <generic-badge
                   size="sm"
                   appearance="soft"
@@ -81,7 +81,7 @@
                   iconOnly
                   destructive
                   [ariaLabel]="
-                    'marketplace.chests.editor.preview.removeAria' | t: { name: prize.name }
+                    'marketplace.chests.editor.prizes.removeAria' | t: { name: prize.name }
                   "
                   (click)="removePrize(prize.id, 'COINS')"
                 >
@@ -134,12 +134,12 @@
         @if (xpPrizes().length > 0) {
           <ul
             class="added-prizes xp-added-prizes"
-            [attr.aria-label]="'marketplace.chests.editor.preview.prizesTitle' | t"
+            [attr.aria-label]="'marketplace.chests.editor.prizes.xp.addedListTitle' | t"
           >
             @for (prize of xpPrizes(); track prize.id) {
               <li class="added-prize-row">
                 <generic-item-icon kind="xp" [size]="20" aria-hidden="true" />
-                <span class="prize-name tpi-num">{{ prize.name }}</span>
+                <span class="prize-name">{{ prize.name }}</span>
                 <generic-badge
                   size="sm"
                   appearance="soft"
@@ -155,7 +155,7 @@
                   iconOnly
                   destructive
                   [ariaLabel]="
-                    'marketplace.chests.editor.preview.removeAria' | t: { name: prize.name }
+                    'marketplace.chests.editor.prizes.removeAria' | t: { name: prize.name }
                   "
                   (click)="removePrize(prize.id, 'XP')"
                 >

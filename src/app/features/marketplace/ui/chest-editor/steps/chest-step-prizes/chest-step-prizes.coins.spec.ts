@@ -129,6 +129,9 @@ describe('ChestStepPrizesComponent coins prizes', () => {
     });
     render(true, initialForm);
 
+    const list = card()!.querySelector('ul.added-prizes')!;
+    expect(list.getAttribute('aria-label')).toBe('Premios de monedas cargados');
+
     const prizeRow = card()!.querySelector('.added-prize-row')!;
     expect(prizeRow).not.toBeNull();
     expect(prizeRow.textContent).toContain('250');
@@ -140,7 +143,7 @@ describe('ChestStepPrizesComponent coins prizes', () => {
 
     const removeBtn = prizeRow.querySelector<HTMLButtonElement>('.prize-remove button')!;
     expect(removeBtn).not.toBeNull();
-    expect(removeBtn.getAttribute('aria-label')).toContain('250 monedas');
+    expect(removeBtn.getAttribute('aria-label')).toBe('Quitar 250 monedas de los premios');
 
     removeBtn.click();
     fixture.detectChanges();
