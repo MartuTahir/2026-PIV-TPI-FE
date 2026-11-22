@@ -23,12 +23,9 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
-  GenericNavTabLink,
-  GenericNavTabs,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -40,6 +37,7 @@ import type { OwnMovementsQuery } from '../../data-access/accounting-http/accoun
 import {
   CUSTOM_PERIOD,
   customWindow,
+  filterMovements,
   hasChallengeMovements,
   isMovementResourceFilter,
   isUnchanged,
@@ -229,8 +227,6 @@ type AccountingView = 'wallet' | 'movements' | 'inventory';
     GenericSectionCard,
     AccountingLoadErrorComponent,
     GenericPageLoading,
-    GenericNavTabLink,
-    GenericNavTabs,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -264,26 +260,6 @@ export class AccountingPageComponent {
 
   protected readonly movementsPath = computed(() => economyPath(null, 'movements'));
 
-  /**
-   * The two sections the links next to the title lead to (the full list belongs to the wallet).
-   * The course travels in `?course=`, so the student keeps looking at the same one.
-   */
-  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
-    const course = this.selected()?.courseId;
-    const queryParams = { ...(course ? { course } : {}), ...this.returnQuery() };
-    return (['wallet', 'inventory'] as const).map(section => {
-      const link = economyPath(null, section);
-      return {
-        id: section,
-        label: this.label(
-          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
-        ),
-        href: link,
-        link,
-        queryParams,
-      };
-    });
-  });
   protected readonly walletPath = computed(() => economyPath(null, 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -303,8 +279,6 @@ export class AccountingPageComponent {
   protected readonly isMovements = computed(() => this.view() === 'movements');
   /** The wallet itself, the only view with the summary strip. */
   private readonly isWallet = computed(() => this.view() === 'wallet');
-  /** Section the switch marks: the full list of movements counts as the wallet. */
-  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -845,15 +819,6 @@ export class AccountingPageComponent {
     return courseId ? ['/courses', courseId, 'my-ai-credits'] : null;
   });
 
-  /** Each item names where it came from: a purchase, an auction, a goal or a chest. */
-  protected readonly itemLedger = computed(() => {
-    const { coins, items } = splitLedgers(valueOr(this.itemMovements, undefined)?.content ?? []);
-    return withItemOrigins(
-      toItemLedgerEntries(items),
-      orderOrigins(coins, this.chestOrders()),
-    ).sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
-  });
-
   /**
    * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
    * once per course and narrowed here. A failure leaves the XP out of the list instead of breaking
@@ -935,6 +900,17 @@ export class AccountingPageComponent {
       this.aiCreditOrders(),
     );
   }
+
+  /**
+   * Latest item transactions shown under the backpack, as the full list filtered by items shows
+   * them: each comes whole from Accounting, with its XP. The drawer has no period, so the XP is
+   * looked up in all that Roadmap served.
+   */
+  protected readonly inventoryItemMovements = computed(() => {
+    const read = valueOr(this.itemMovements, undefined)?.content ?? [];
+    const history = valueOr(this.xpResource, undefined)?.data ?? [];
+    return filterMovements(this.walletRows(read, xpForPage(read, history, null)), 'items', '');
+  });
 
   /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
   protected readonly recentMovements = computed(() => {

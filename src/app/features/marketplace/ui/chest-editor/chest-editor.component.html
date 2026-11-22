@@ -46,9 +46,18 @@
       </generic-disclosure>
     </div>
 
-    @for (warning of warningTexts(); track warning) {
-      <generic-callout tone="warning" [live]="false" class="single-warning">
-        <p class="callout-text">{{ warning }}</p>
+    @if (warningTexts().length > 0) {
+      <generic-callout
+        tone="warning"
+        [live]="false"
+        class="single-warning"
+        [title]="'marketplace.chests.manage.form.warningsTitle' | t"
+      >
+        <ul class="warnings-list">
+          @for (text of warningTexts(); track $index) {
+            <li>{{ text }}</li>
+          }
+        </ul>
       </generic-callout>
     }
 
@@ -243,6 +252,7 @@
     (offerToggled)="toggleOffer($event)"
     (coinsPrizeAdded)="addCoinsPrize($event)"
     (xpPrizeAdded)="addXpPrize($event)"
+    (prizeRemoved)="removePrize($event)"
   />
 </ng-template>
 

@@ -9,19 +9,26 @@
          moves when switching. The h1 stays for screen readers, which read the name of the list. -->
     <div class="title-row">
       <div class="title-slot">
-        <generic-title [level]="1" [class.unseen]="isMovements()">
-          @if (isMovements()) {
-            <span aria-hidden="true">{{ 'accounting.page.wallet' | t }}</span>
-            <span class="tpi-sr-only">
-              {{
-                (scope() === 'auctions' ? 'accounting.page.auctions' : 'accounting.page.movements')
-                  | t
-              }}
-            </span>
-          } @else {
-            {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+        <div class="title-heading-row">
+          <generic-title [level]="1" [class.unseen]="isMovements()">
+            @if (isMovements()) {
+              <span aria-hidden="true">{{ 'accounting.page.wallet' | t }}</span>
+              <span class="tpi-sr-only">
+                {{
+                  (scope() === 'auctions'
+                    ? 'accounting.page.auctions'
+                    : 'accounting.page.movements'
+                  ) | t
+                }}
+              </span>
+            } @else {
+              {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+            }
+          </generic-title>
+          @if (course(); as loaded) {
+            <span class="course-name" [class.unseen]="isMovements()">{{ loaded.courseName }}</span>
           }
-        </generic-title>
+        </div>
         <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
              the same width everywhere and the course picker wraps at the same point. -->
         <app-back-link
@@ -43,36 +50,10 @@
                 {{ 'accounting.itemLedger.title' | t }}
               </generic-button>
             }
-          } @else {
-            <generic-nav-tabs
-              [items]="sectionItems()"
-              [activeId]="economySection()"
-              [navLabel]="'accounting.nav.label' | t"
-            >
-              <!-- Real links, so each section opens in a new tab and reads as navigation; the
-                 current one is the filled button. -->
-              <ng-template genericNavTabLink let-item let-active="active">
-                <a
-                  genericButton
-                  size="sm"
-                  [variant]="active ? 'primary' : 'ghost'"
-                  [routerLink]="item.link"
-                  [queryParams]="item.queryParams"
-                  [attr.aria-current]="active ? 'page' : null"
-                >
-                  {{ item.label }}
-                </a>
-              </ng-template>
-            </generic-nav-tabs>
           }
         </div>
       }
     </div>
-    @if (isInventory() && course(); as loaded) {
-      <p class="subtitle">
-        {{ 'accounting.inventory.backpackOf' | t: { course: loaded.courseName } }}
-      </p>
-    }
   </header>
 
   @if (cohorts.isLoading() || choosingCourse()) {
@@ -89,7 +70,7 @@
           [saving]="savingEquipment()"
           [saveError]="equipmentError()"
           [preferredRow]="preferredRow()"
-          [ledgerEntries]="itemLedger()"
+          [ledgerEntries]="inventoryItemMovements()"
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
           [(ledgerOpen)]="ledgerOpen"
@@ -137,7 +118,6 @@
           [reservedCoins]="loaded.reservedCoins"
           [movementsLink]="movementsPath()"
           [movementsParams]="coinsMovementsParams()"
-          [auctionsLink]="['/courses', loaded.courseId, 'market', 'auctions']"
         />
         <app-economy-stats
           [course]="loaded"

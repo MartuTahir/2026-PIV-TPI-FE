@@ -1,0 +1,125 @@
+<generic-card padding="md">
+  <section class="team" aria-labelledby="evaluation-team-title" [attr.aria-busy]="loading()">
+    <generic-title id="evaluation-team-title" [level]="2">
+      {{ 'admin.llm.team.title' | t }}
+    </generic-title>
+    <p class="hint-text">{{ 'admin.llm.team.lede' | t }}</p>
+    @if (loading()) {
+      <generic-skeleton variant="card" [lines]="4" />
+    } @else if (failed()) {
+      <generic-callout tone="danger" [title]="'admin.llm.team.loadError' | t">
+        <p>{{ 'admin.llm.team.loadErrorBody' | t }}</p>
+        <generic-button action variant="secondary" size="sm" (click)="retry()">
+          {{ 'admin.llm.team.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      @if (!canWrite()) {
+        <generic-callout tone="info" density="compact">
+          <p>{{ 'admin.llm.team.readOnly' | t }}</p>
+        </generic-callout>
+      }
+      <ul class="team-list" [attr.aria-label]="'admin.llm.team.title' | t">
+        @for (row of rows(); track row.fn) {
+          <li class="team-row" [attr.data-row]="row.fn">
+            <h3 class="row-name">{{ 'admin.llm.team.members.' + row.fn + '.name' | t }}</h3>
+            <p class="hint-text">{{ 'admin.llm.team.members.' + row.fn + '.role' | t }}</p>
+            @if (row.assignable) {
+              <div class="row-pickers">
+                <generic-select
+                  [label]="'admin.llm.team.credential' | t"
+                  [placeholder]="'admin.llm.team.pickCredential' | t"
+                  [options]="row.credentialOptions"
+                  [value]="row.credentialId"
+                  [disabled]="busy() !== null || !canWrite()"
+                  (valueChange)="pickCredential(row.fn, $event)"
+                />
+                <generic-select
+                  [label]="'admin.llm.team.model' | t"
+                  [placeholder]="'admin.llm.team.pickModel' | t"
+                  [options]="row.modelOptions"
+                  [value]="row.deploymentId"
+                  [disabled]="busy() !== null || !canWrite() || !row.credentialId"
+                  (valueChange)="pickModel(row.fn, $event)"
+                />
+              </div>
+              @if (row.credentialWithoutModels) {
+                <p class="hint-text" role="status">
+                  {{ 'admin.llm.team.noModelsInCredential' | t }}
+                </p>
+              }
+            } @else {
+              <div class="row-status">
+                @if (row.modelName) {
+                  <span>{{ row.modelName }}</span>
+                  @if (row.credentialName) {
+                    <generic-badge tone="neutral" size="sm">{{ row.credentialName }}</generic-badge>
+                  }
+                } @else {
+                  <span class="hint-text">{{ 'admin.llm.team.noModelAssigned' | t }}</span>
+                }
+              </div>
+            }
+            @if (row.limitsLoaded !== null) {
+              <div class="row-status">
+                @if (row.limitsLoaded) {
+                  <generic-badge tone="success" size="sm">
+                    {{ 'admin.llm.team.limits.loaded' | t }}
+                  </generic-badge>
+                } @else {
+                  <generic-badge tone="gold" size="sm">
+                    {{ 'admin.llm.team.limits.missing' | t }}
+                  </generic-badge>
+                  <a genericButton variant="link" size="sm" routerLink="/admin/llm/providers">
+                    {{ 'admin.llm.team.limits.load' | t }}
+                  </a>
+                  <span class="hint-text">{{ 'admin.llm.team.limits.missingHint' | t }}</span>
+                }
+              </div>
+            }
+            @if (row.sameFamily) {
+              <generic-callout
+                tone="warning"
+                density="compact"
+                [title]="'admin.llm.team.sameFamily.title' | t"
+              >
+                <p>{{ 'admin.llm.team.sameFamily.body' | t }}</p>
+              </generic-callout>
+            }
+            @if (row.assignable) {
+              @if (row.impact === 'recalibrate') {
+                <p class="hint-text">{{ 'admin.llm.team.confirm.recalibrate' | t }}</p>
+              }
+              <div class="row-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!row.dirty || !row.deploymentId || busy() !== null || !canWrite()"
+                  (click)="requestSave(row.fn)"
+                >
+                  {{ 'admin.llm.team.save' | t }}
+                </generic-button>
+              </div>
+            } @else {
+              <p class="hint-text">{{ 'admin.llm.team.principal.changeNote' | t }}</p>
+              <div class="row-actions">
+                <generic-button variant="secondary" size="sm" (click)="goToEvaluatorCard()">
+                  {{ 'admin.llm.team.principal.change' | t }}
+                </generic-button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</generic-card>
+
+<generic-confirm-modal
+  [(open)]="confirmOpen"
+  [title]="'admin.llm.team.confirm.title' | t: { name: pendingName() }"
+  [message]="'admin.llm.team.confirm.recalibrate' | t"
+  [confirmLabel]="'admin.llm.team.confirm.action' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  (confirmed)="confirmChange()"
+/>

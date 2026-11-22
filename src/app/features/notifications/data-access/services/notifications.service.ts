@@ -59,6 +59,7 @@ const OTHER_CATEGORY = 'OTHER';
 
 const STREAM_EVENT_TYPES: readonly NotificationStreamEventType[] = [
   'NOTIFICATION_RECEIVED',
+  'NOTIFICATION_UPDATED',
   'NOTIFICATION_READ',
   'ALL_NOTIFICATIONS_READ',
 ];
@@ -346,6 +347,10 @@ export class NotificationsService {
     }
     const incoming = event.notification;
     if (this.isBlockedChatNotification(incoming)) {
+      return;
+    }
+    if (event.type === 'NOTIFICATION_UPDATED') {
+      for (const feed of this.feeds) feed.applyUpdated(incoming);
       return;
     }
     if (event.type === 'NOTIFICATION_RECEIVED') {

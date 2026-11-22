@@ -88,7 +88,7 @@
           [label]="'challengeNodeCreate.rulesStep.itemsLabel' | t"
           [options]="itemsOptions()"
           [value]="settings().itemsAllowed ? 'on' : 'off'"
-          [disabled]="disabled()"
+          [disabled]="disabled() || itemsLocked()"
           (valueChange)="setItemsAllowed($event)"
         />
       </div>
@@ -114,16 +114,18 @@
         <div class="field">
           <ng-content select="[rulesLives]" />
         </div>
-        <div class="field">
-          <generic-select
-            [label]="'challengeNodeCreate.rulesStep.retriesLabel' | t"
-            [options]="retryOptions()"
-            [value]="retries()"
-            [error]="retriesError()"
-            [disabled]="disabled()"
-            (valueChange)="setRetries($event)"
-          />
-        </div>
+        @if (retriesShown()) {
+          <div class="field">
+            <generic-select
+              [label]="'challengeNodeCreate.rulesStep.retriesLabel' | t"
+              [options]="retryOptions()"
+              [value]="retries()"
+              [error]="retriesError()"
+              [disabled]="disabled()"
+              (valueChange)="setRetries($event)"
+            />
+          </div>
+        }
         <div class="field">
           <generic-select
             [label]="'challengeCreate.rules.timeLimitLabel' | t"

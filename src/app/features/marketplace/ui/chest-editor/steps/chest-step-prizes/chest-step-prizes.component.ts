@@ -14,11 +14,13 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
   GenericItemIcon,
   GenericOfferCard,
@@ -45,19 +47,29 @@ import { CHEST_XP_PRIZES_ENABLED } from '../../../../data-access/chest-xp-prizes
 import {
   ChestEditorFormValue,
   MAX_CHEST_PRIZES,
+  isChestEditorCoinsPrize,
+  isChestEditorXpPrize,
   parseChestCoinAmount,
   parseChestXpAmount,
   validateChestPrizesStep,
 } from '../../../../data-access/chest-editor-form';
+import { chestPrizeLabel } from '../../../../data-access/chest-prize-display';
 import { ChestOfferOption } from '../../../../data-access/chest-prize-offers';
-import { suggestRarity } from '../../../../data-access/chest.models';
+import { ChestRarity, suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { OfferPicker } from '../../../../data-access/offer-picker';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
-import { chestRarityLabelKey } from '../../../chest-rarity';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../../chest-rarity';
 import { ItemArtComponent } from '../../../item-art/item-art.component';
 import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
+
+/** One already-added coin or XP prize of the chest shown under its card. */
+export interface AddedPrizeView {
+  readonly id: number;
+  readonly name: string;
+  readonly rarity: ChestRarity;
+}
 
 /** One course offer of the prize grid: the offer as a prize and its catalog card. */
 export interface ChestPickerOffer {
@@ -98,11 +110,13 @@ let nextKeysHintId = 0;
   imports: [
     NgTemplateOutlet,
     CodeFieldDirective,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericIcon,
     GenericInput,
     GenericItemIcon,
     GenericOfferCard,
@@ -161,6 +175,8 @@ export class ChestStepPrizesComponent {
   readonly coinsPrizeAdded = output<number>();
   /** The professor adds an XP prize, of this amount. */
   readonly xpPrizeAdded = output<number>();
+  /** The professor removes a prize by its editor id. */
+  readonly prizeRemoved = output<number>();
 
   /** What the professor typed in the coins amount, kept until it is added. */
   readonly coinAmount = signal('');
@@ -197,6 +213,35 @@ export class ChestStepPrizesComponent {
   protected readonly xpAmountHint = computed(() =>
     this.suggestedHint(this.parsedXpAmount(), 'marketplace.chests.manage.form.xpAmountHint'),
   );
+
+  /** Already added coins prizes of the chest, shown with a remove button under the card. */
+  protected readonly coinPrizes = computed<readonly AddedPrizeView[]>(() =>
+    this.form()
+      .prizes.filter(isChestEditorCoinsPrize)
+      .map(prize => ({
+        id: prize.id,
+        name: chestPrizeLabel({ rewardKind: 'COINS', coinAmount: prize.coinAmount }, '', this.i18n),
+        rarity: prize.rarity,
+      })),
+  );
+
+  /** Already added XP prizes of the chest, shown with a remove button under the card. */
+  protected readonly xpPrizes = computed<readonly AddedPrizeView[]>(() =>
+    this.form()
+      .prizes.filter(isChestEditorXpPrize)
+      .map(prize => ({
+        id: prize.id,
+        name: chestPrizeLabel({ rewardKind: 'XP', xpAmount: prize.xpAmount }, '', this.i18n),
+        rarity: prize.rarity,
+      })),
+  );
+
+  protected readonly rarityTone = chestRarityTone;
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
+
+  protected rarityLabel(rarity: ChestRarity): string {
+    return this.i18n.t(chestRarityLabelKey(rarity));
+  }
 
   /** What the search field shows: the typed text, sent to the server once the typing stops. */
   readonly search = computed(() => this.picker()?.term() ?? '');
@@ -338,6 +383,26 @@ export class ChestStepPrizesComponent {
     this.xpPrizeAdded.emit(amount);
     this.xpAmount.set('');
     this.xpTried.set(false);
+  }
+
+  /** Removes an already added coin or XP prize by its editor id. */
+  protected removePrize(prizeId: number, kind: 'COINS' | 'XP'): void {
+    if (this.isFrozen()) return;
+    this.prizeRemoved.emit(prizeId);
+    afterNextRender(
+      () => {
+        const selector = kind === 'COINS' ? '.coins-card' : '.xp-card';
+        const cardEl = this.host.nativeElement.querySelector<HTMLElement>(selector);
+        if (!cardEl) return;
+        const remainingButtons = cardEl.querySelectorAll<HTMLElement>('.prize-remove button');
+        const target =
+          remainingButtons[remainingButtons.length - 1] ??
+          cardEl.querySelector<HTMLElement>('generic-input input') ??
+          cardEl.querySelector<HTMLElement>('input');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** The suggested rarity of a valid amount at a valid price, else the field's own hint. */

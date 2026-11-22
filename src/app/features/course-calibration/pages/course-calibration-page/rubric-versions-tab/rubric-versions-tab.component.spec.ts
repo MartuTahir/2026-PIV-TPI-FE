@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,8 +24,6 @@ const version = (id: string, state: RubricVersion['state']): RubricVersion => ({
 describe('RubricVersionsTabComponent', () => {
   let fixture: ComponentFixture<RubricVersionsTabComponent>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
-  let navigate: ReturnType<typeof vi.spyOn>;
-  const route = {} as ActivatedRoute;
 
   function render(canWrite = true): HTMLElement {
     api = {
@@ -39,13 +37,14 @@ describe('RubricVersionsTabComponent', () => {
     TestBed.configureTestingModule({
       imports: [RubricVersionsTabComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n({
+          'courses.calibration.states.PUBLISHED': 'courses.calibration.states.PUBLISHED',
+          'courses.calibration.states.DRAFT': 'courses.calibration.states.DRAFT',
+        }),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: route },
         { provide: CourseRubricsService, useValue: api },
       ],
     });
-    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(RubricVersionsTabComponent);
     fixture.componentRef.setInput('courseId', 'c1');
     fixture.componentRef.setInput('canWrite', canWrite);
@@ -65,21 +64,13 @@ describe('RubricVersionsTabComponent', () => {
     ]);
   });
 
-  it('opensAVersionInItsEditorRelativeToThePage', () => {
-    render();
-
-    fixture.componentInstance.openVersion('r2');
-
-    expect(navigate).toHaveBeenCalledWith(['rubrics', 'r2'], { relativeTo: route });
-  });
-
-  it('aPublishedVersionStartsTheNextDraftAndOpensIt', () => {
+  it('aPublishedVersionStartsTheNextDraftAndListsIt', () => {
     render();
 
     fixture.componentInstance.nextVersion('r1');
 
     expect(api['nextVersion']).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
-    expect(navigate).toHaveBeenCalledWith(['rubrics', 'next'], { relativeTo: route });
+    expect(api['rubricsResource']).toHaveBeenCalled();
   });
 
   it('createsFromATemplateWithAName_andAsksForBoth', () => {
@@ -97,7 +88,6 @@ describe('RubricVersionsTabComponent', () => {
       'Mi rúbrica',
       expect.any(String),
     );
-    expect(navigate).toHaveBeenCalledWith(['rubrics', 'new'], { relativeTo: route });
   });
 
   it('aFailedCreateSaysSoAndLeavesTheFormUsable', () => {

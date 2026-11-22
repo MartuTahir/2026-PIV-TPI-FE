@@ -20,23 +20,39 @@
 } @else if (entries().length === 0) {
   <p class="empty">{{ 'accounting.itemLedger.empty' | t }}</p>
 } @else {
-  <!-- The latest ten only; the footer of the panel opens the full list. -->
+  <!-- The latest five only; the footer of the panel opens the full list. -->
   <ul class="list" [attr.aria-label]="'accounting.itemLedger.title' | t">
-    @for (entry of latest(); track entry.id) {
+    @for (movement of latest(); track movement.id) {
       <li class="row">
-        <span class="ico" aria-hidden="true">
-          <generic-item-icon [kind]="entry.art.kind" [tier]="entry.art.tier" [size]="24" />
+        <span class="ico" [class]="movement.resource" aria-hidden="true">
+          @if (movement.resource === 'xp') {
+            <generic-icon name="star" [size]="22" />
+          } @else {
+            <generic-item-icon
+              [kind]="art(movement).kind"
+              [tier]="art(movement).tier"
+              [size]="22"
+            />
+          }
         </span>
         <div class="main">
-          <p class="name">{{ entry.itemName }}</p>
-          <p class="meta">{{ meta(entry) }}</p>
+          <p class="name">{{ movement.title }}</p>
+          <p class="meta">{{ meta(movement) }}</p>
         </div>
-        @if (entry.amount !== null) {
-          <span class="amount" [class.gain]="entry.amount > 0">
-            <span aria-hidden="true">{{ signed(entry.amount) }}</span>
-            <span class="tpi-sr-only">{{ spoken(entry) }}</span>
-          </span>
-        }
+        <span class="amount">
+          @for (part of parts(movement); track part.id) {
+            <app-resource-amount
+              class="part"
+              [amount]="part.amount"
+              [resource]="part.resource"
+              [art]="part.item?.art"
+              [unit]="unit(part)"
+            />
+          }
+          @if (unchanged(movement)) {
+            <span class="unchanged">{{ 'accounting.movements.unchanged' | t }}</span>
+          }
+        </span>
       </li>
     }
   </ul>

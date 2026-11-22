@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hint-text {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.team-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.team-row:last-child {
+  border-bottom: 0;
+}
+
+.row-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.row-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.row-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-start;
+}

@@ -775,7 +775,35 @@ describe('CatalogManagePageComponent', () => {
     });
   });
 
+  describe('cards view', () => {
+    it('draws every offer with the student shop card in manage mode', async () => {
+      await renderOffers();
+
+      expect(element().querySelectorAll('app-shop-card').length).toBe(3);
+      expect(element().querySelector('generic-offer-card')).toBeNull();
+      expect(element().querySelector('app-shop-card .cta')?.textContent).toContain('Editar');
+    });
+
+    it('draws card skeletons, not rows, while loading', async () => {
+      await renderAs('PROFESSOR');
+
+      expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
+      expect(element().querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+      await settle();
+    });
+  });
+
   describe('list view', () => {
+    it('keeps the kit offer card for the compact rows', async () => {
+      await renderOffers();
+      fixture.componentInstance.view.set('list');
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().querySelectorAll('generic-offer-card').length).toBe(3);
+      expect(element().querySelector('app-shop-card')).toBeNull();
+    });
+
     it('switches the same offers to compact rows and back', async () => {
       await renderOffers();
       expect(element().querySelector('.tpi-offer-list')).toBeNull();

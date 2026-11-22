@@ -79,7 +79,7 @@ generic-modal.character-modal app-hud-category-rail {
 }
 
 .character-modal .hud-rail.inline .hud-rail-tab {
-  flex: 1 1 0;
+  flex: 1 0 0;
   min-height: 2.75rem;
   padding: 0 var(--space-2);
   font-size: var(--fs-small);
@@ -231,11 +231,8 @@ generic-modal.character-modal app-hud-option-carousel {
   padding: var(--space-1);
 }
 
-/* Grid of options: spacious solid cards with full readable labels */
+/* The shared grid makes every choice as tall as the longest complete label needs. */
 generic-modal.character-modal .compact .hud-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--hud-card-min-width), 1fr));
-  grid-auto-rows: var(--hud-card-height);
   gap: var(--hud-card-gap);
   padding: var(--space-1);
   align-content: start;
@@ -285,10 +282,7 @@ generic-modal.character-modal .compact .hud-item-label {
   word-break: normal;
   hyphens: none;
   text-align: center;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
 }
 
 /* Compact, slim footer bar without empty vertical padding */

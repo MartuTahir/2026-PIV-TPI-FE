@@ -223,6 +223,7 @@ const CHIPS = {
   item: { label: 'item', tone: 'secondary' },
   coins: { label: 'coins', tone: 'gold' },
   manual: { label: 'manual', tone: 'primary' },
+  // Legacy: casino feature removed; historical movements only.
   casino: { label: 'casino', tone: 'secondary' },
 } as const satisfies Record<string, MovementChip>;
 
@@ -245,6 +246,7 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
 };
 
 /**
+ * Legacy: casino feature removed; historical movements only.
  * A game room session joined into one row (its buy-in and its payout share the order): named as
  * the session, since the row shows both the coins that went in and the ones that came back.
  */
