@@ -34611,16 +34611,16 @@
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",
       "message": {
-        "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
+        "files": "Hay cambios sin guardar en el desafío: {{ files }}.",
         "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
-        "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "both": "Hay cambios sin guardar en el desafío ({{ files }}) y en la rúbrica ({{ rubric }}).",
         "budget": "Hay un cambio sin guardar en el presupuesto de turnos del asistente.",
         "saving": "Hay un guardado en curso que todavía no terminó."
       },
       "warning": {
-        "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "files": "Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
-        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "budget": "El presupuesto no se guarda solo: si salís ahora, se pierde el cambio.",
         "saving": "Si salís ahora, puede que el guardado no se complete."
       },
@@ -36413,9 +36413,8 @@
     "totals": {
       "weights": "Peso total: {{ p }} %",
       "weightsHint": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.",
-      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %.",
-      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %.",
-      "adjustWeights": "Ajustar a 100 manteniendo proporciones",
+      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
+      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
@@ -36714,7 +36713,6 @@
         "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
-        "adjust": "Pesos ajustados a 100.",
         "button": "Deshacer",
         "pendingCount": " ({{ count }} en espera)"
       },

@@ -34611,16 +34611,16 @@
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
-        "files": "There are unsaved changes in the files: {{ files }}.",
+        "files": "There are unsaved changes in the challenge: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
-        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "both": "There are unsaved changes in the challenge ({{ files }}) and in the rubric ({{ rubric }}).",
         "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
-        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "files": "Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
-        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
@@ -36413,9 +36413,8 @@
     "totals": {
       "weights": "Total weight: {{ p }} %",
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
-      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
-      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
-      "adjustWeights": "Adjust to 100 keeping proportions",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing. Fix them or use “Split evenly”.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much. Fix them or use “Split evenly”.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -36714,7 +36713,6 @@
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
         "split": "Weights distributed equally.",
-        "adjust": "Weights adjusted to 100.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },
