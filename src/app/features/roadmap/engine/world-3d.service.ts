@@ -9,6 +9,7 @@ import type { WorldInteractionTarget } from '../domain/world-interaction';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
+import { worldModelUrls } from './world-asset-preload';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 import { disposeModelSkeletons } from './model-resources';
 import { NodeBarriers, type BarrierTarget } from './node-barriers';
@@ -2666,6 +2667,10 @@ export class World3dService {
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
 
+    // Ask for every model of the island at once: the build below still awaits them in order,
+    // but each one is then already downloading instead of starting when the previous one ends.
+    this.assets.preload(worldModelUrls(layout, this.engineModelUrls(layout)));
+
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
     const box = new THREE.Box3().setFromObject(probe);
@@ -4138,6 +4143,19 @@ export class World3dService {
   }
 
   /** Space: theoretical challenges are characters, not towers. */
+  /**
+   * Models the build picks itself rather than reading them from the layout: the ground tiles
+   * (the probe tile is always grass), the planets of space and the tumbleweeds of the desert.
+   */
+  private engineModelUrls(layout: WorldLayout): string[] {
+    // The zombie field lays grass where water would be, and a flat city lays no tiles at all.
+    const water = this.biome !== 'zombie' && (!layout.city || !!layout.terrain);
+    const urls = water ? [TILE_GRASS, TILE_WATER] : [TILE_GRASS];
+    if (this.biome === 'space') urls.push(...SPACE_PLANETS.map(p => p.model));
+    if (this.biome === 'desert') urls.push(TUMBLEWEED);
+    return urls;
+  }
+
   private isNpcChallenge(m: ModulePlaced): boolean {
     return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
   }

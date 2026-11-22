@@ -38,6 +38,40 @@ describe('AssetCacheService', () => {
       expect(disposed).toHaveBeenCalledOnce();
     },
   );
+
+  it('preloads models side by side and lets later loads join the same request', async () => {
+    const pending = new Map<string, (gltf: GLTF) => void>();
+    const loadAsync = vi
+      .spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockImplementation(url => new Promise(resolve => pending.set(url, resolve)));
+    const assets = new AssetCacheService();
+
+    assets.preload(['a.glb', '/b.glb']);
+    expect([...pending.keys()]).toEqual(['/a.glb', '/b.glb']);
+
+    const second = assets.load('/b.glb');
+    pending.get('/b.glb')!(createGltf('b'));
+    expect((await second).name).toBe('b');
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+    assets.dispose();
+  });
+
+  it('keeps a failed preload silent and asks for the model again on load', async () => {
+    const loadAsync = vi
+      .spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(createGltf('retry'));
+    const assets = new AssetCacheService();
+
+    assets.preload(['/broken.glb']);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect((await assets.load('/broken.glb')).name).toBe('retry');
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+    assets.dispose();
+  });
+
   it('requires an explicit world-scoped provider instead of a root cache', () => {
     const definition = AssetCacheService as unknown as { ɵprov: { providedIn: unknown } };
     expect(definition.ɵprov.providedIn).toBeNull();
