@@ -315,7 +315,9 @@ let nextLegendGroup = 0;
                   <app-help-hint [topic]="helpTopics.offerGeneral" />
                 </legend>
                 <!-- Always rendered so the notice is announced when it fills in. -->
-                <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
+                <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                  {{ nameLimitNotice() }}
+                </p>
                 <div class="tpi-form-grid">
                   <div class="name-field-row tpi-full">
                     <generic-input
@@ -372,7 +374,7 @@ let nextLegendGroup = 0;
                       (input)="onCoinPriceInput($event)"
                       [error]="coinPriceError()"
                     />
-                    <p class="sr-only" role="status" aria-live="polite">
+                    <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
                       {{ coinPriceRejection() }}
                     </p>
                     <p class="note" role="status" aria-live="polite">
@@ -382,18 +384,24 @@ let nextLegendGroup = 0;
                   @if (aiCreditsCreate()) {
                     <!-- No stock of its own: LLM reserves these packages, and Mercado sells them. -->
                     <generic-input
+                      #packagesInput
                       [label]="'marketplace.offerForm.packagesLabel' | t"
                       type="text"
                       inputmode="numeric"
                       class="tpi-num"
-                      [appCodeField]="digitChar"
                       [maxlength]="packagesMaxDigits"
                       [required]="true"
                       [hint]="'marketplace.offerForm.packagesHint' | t: { max: maxPackagesText }"
                       [value]="packages()"
-                      (valueChange)="onIntFieldChange('packages', packages, $event)"
-                      [error]="visibleError('packages', packagesRawError())"
+                      (keydown)="onPackagesKeydown($event)"
+                      (paste)="onPackagesPaste($event)"
+                      (beforeinput)="onPackagesBeforeInput($event)"
+                      (input)="onPackagesInput($event)"
+                      [error]="packagesError()"
                     />
+                    <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                      {{ packagesRejection() }}
+                    </p>
                   } @else if (!(isEdit() && itemType() === 'AI_CREDITS')) {
                     <generic-input
                       [label]="'marketplace.offerForm.unitsLabel' | t"
@@ -563,20 +571,24 @@ let nextLegendGroup = 0;
                       }
                       @case ('AI_CREDITS') {
                         <generic-input
+                          #creditsQuantityInput
                           [label]="'marketplace.offerForm.aiCreditsTerm' | t"
                           type="text"
                           inputmode="numeric"
                           class="tpi-num"
-                          [appCodeField]="digitChar"
                           [maxlength]="fieldLength.aiCredits"
                           [hint]="aiCreditsHint()"
                           [required]="true"
                           [value]="creditsQuantity()"
-                          (valueChange)="
-                            onIntFieldChange('creditsQuantity', creditsQuantity, $event)
-                          "
-                          [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
+                          (keydown)="onCreditsQuantityKeydown($event)"
+                          (paste)="onCreditsQuantityPaste($event)"
+                          (beforeinput)="onCreditsQuantityBeforeInput($event)"
+                          (input)="onCreditsQuantityInput($event)"
+                          [error]="creditsQuantityError()"
                         />
+                        <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                          {{ creditsQuantityRejection() }}
+                        </p>
                         @if (aiCreditsSimulated()) {
                           <generic-callout
                             tone="info"
@@ -823,6 +835,7 @@ let nextLegendGroup = 0;
         [rows]="4"
         [maxLength]="500"
         [showCount]="true"
+        [countLabel]="'marketplace.offerForm.descriptionCount' | t"
         [value]="customDescription()"
         (valueChange)="onFieldChange('customDescription', customDescription, $event)"
         [error]="visibleError('customDescription', customDescriptionRawError())"
@@ -1244,6 +1257,24 @@ export class OfferFormComponent {
   readonly totalStock = signal('');
   /** AI credits only: packages LLM reserves for the offer. Never sent to Mercado as stock. */
   readonly packages = signal('');
+  private readonly packagesInput = viewChild<GenericInput>('packagesInput');
+  readonly packagesRejectionCause = linkedSignal({
+    source: this.packages,
+    computation: (): 'priceSpecialCharacters' | 'priceOverLimit' | null => null,
+  });
+  readonly packagesRejection = computed(() => {
+    this.i18n.lang();
+    const cause = this.packagesRejectionCause();
+    return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
+  });
+  readonly packagesError = computed(() => {
+    this.i18n.lang();
+    const fieldError =
+      this.visibleError('packages', this.packagesRawError()) ||
+      (this.packages() ? this.packagesRawError() : '');
+    const rejection = this.packagesRejection();
+    return [fieldError, rejection].filter(Boolean).join(' ');
+  });
   /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
   readonly stockNotice = signal('');
   /** Keyboard duration fields retain the exact accepted text. */
@@ -1412,6 +1443,24 @@ export class OfferFormComponent {
   readonly consumptionRule = signal('');
   readonly livesGranted = signal('');
   readonly creditsQuantity = signal('');
+  private readonly creditsQuantityInput = viewChild<GenericInput>('creditsQuantityInput');
+  readonly creditsQuantityRejectionCause = linkedSignal({
+    source: this.creditsQuantity,
+    computation: (): 'priceSpecialCharacters' | 'priceOverLimit' | null => null,
+  });
+  readonly creditsQuantityRejection = computed(() => {
+    this.i18n.lang();
+    const cause = this.creditsQuantityRejectionCause();
+    return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
+  });
+  readonly creditsQuantityError = computed(() => {
+    this.i18n.lang();
+    const fieldError =
+      this.visibleError('creditsQuantity', this.creditsQuantityRawError()) ||
+      (this.creditsQuantity() ? this.creditsQuantityRawError() : '');
+    const rejection = this.creditsQuantityRejection();
+    return [fieldError, rejection].filter(Boolean).join(' ');
+  });
 
   readonly touchedFields = signal<ReadonlySet<string>>(new Set());
   readonly submitAttempted = signal(false);
@@ -1558,7 +1607,17 @@ export class OfferFormComponent {
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
-        packagesAvailable: aiPackages ? (this.packagesCount() ?? undefined) : undefined,
+        packagesAvailable: aiPackages
+          ? (this.packagesCount() ?? undefined)
+          : this.itemType() === 'AI_CREDITS'
+            ? (offer?.packagesAvailable ??
+              (offer as { packages_available?: number | null } | undefined)?.packages_available ??
+              (offer?.configuration as { packagesAvailable?: number | null } | undefined)
+                ?.packagesAvailable ??
+              (offer?.configuration as { packages_available?: number | null } | undefined)
+                ?.packages_available ??
+              undefined)
+            : undefined,
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
@@ -1823,6 +1882,8 @@ export class OfferFormComponent {
     if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
     const raw = this.creditsQuantity().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
+    if (/[^0-9]/.test(raw))
+      return this.i18n.t('marketplace.offerForm.error.priceSpecialCharacters');
     return aiCreditsPackageOf(raw) !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
@@ -1843,6 +1904,8 @@ export class OfferFormComponent {
     if (!this.aiCreditsCreate()) return '';
     const raw = this.packages().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.packagesRequired');
+    if (/[^0-9]/.test(raw))
+      return this.i18n.t('marketplace.offerForm.error.priceSpecialCharacters');
     return this.packagesCount() !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.packagesInvalid', {
@@ -2139,6 +2202,42 @@ export class OfferFormComponent {
     event.target.value = this.coinPrice();
   }
 
+  onPackagesInput(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const value = event.target.value;
+    const deleting = event instanceof InputEvent && event.inputType.startsWith('delete');
+    this.touch('packages');
+    if (
+      this.canInsertPackages(value) ||
+      (deleting && /^[0-9]*$/.test(value) && value.length < this.packages().length)
+    ) {
+      this.packages.set(value);
+      this.packagesRejectionCause.set(null);
+    } else {
+      this.setPackagesRejection(value);
+    }
+    this.packagesInput()?.value.set(this.packages());
+    event.target.value = this.packages();
+  }
+
+  onCreditsQuantityInput(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const value = event.target.value;
+    const deleting = event instanceof InputEvent && event.inputType.startsWith('delete');
+    this.touch('creditsQuantity');
+    if (
+      this.canInsertCreditsQuantity(value) ||
+      (deleting && /^[0-9]*$/.test(value) && value.length < this.creditsQuantity().length)
+    ) {
+      this.creditsQuantity.set(value);
+      this.creditsQuantityRejectionCause.set(null);
+    } else {
+      this.setCreditsQuantityRejection(value);
+    }
+    this.creditsQuantityInput()?.value.set(this.creditsQuantity());
+    event.target.value = this.creditsQuantity();
+  }
+
   durationField(unit: 'days' | 'hours' | 'minutes'): WritableSignal<string> {
     return unit === 'days'
       ? this.publicationDays
@@ -2310,6 +2409,90 @@ export class OfferFormComponent {
     if (!this.canInsertCoinPrice(next)) {
       event.preventDefault();
       this.setCoinPriceRejection(next);
+    }
+  }
+
+  onPackagesKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+    this.rejectPackagesInsertion(event, event.key);
+  }
+
+  onPackagesPaste(event: ClipboardEvent): void {
+    this.rejectPackagesInsertion(event, event.clipboardData?.getData('text') ?? '');
+  }
+
+  onPackagesBeforeInput(event: Event): void {
+    if (
+      !(event instanceof InputEvent) ||
+      !event.inputType.startsWith('insert') ||
+      event.data === null
+    )
+      return;
+    this.rejectPackagesInsertion(event, event.data);
+  }
+
+  private setPackagesRejection(value: string): void {
+    this.packagesRejectionCause.set(
+      /[^0-9]/.test(value) ? 'priceSpecialCharacters' : 'priceOverLimit',
+    );
+  }
+
+  private canInsertPackages(value: string): boolean {
+    return new RegExp(`^[0-9]{0,${this.packagesMaxDigits}}$`).test(value);
+  }
+
+  private rejectPackagesInsertion(event: Event, inserted: string): void {
+    const target = event.target;
+    const value = target instanceof HTMLInputElement ? target.value : this.packages();
+    const start =
+      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
+    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
+    const next = value.slice(0, start) + inserted + value.slice(end);
+    if (!this.canInsertPackages(next)) {
+      event.preventDefault();
+      this.setPackagesRejection(next);
+    }
+  }
+
+  onCreditsQuantityKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+    this.rejectCreditsQuantityInsertion(event, event.key);
+  }
+
+  onCreditsQuantityPaste(event: ClipboardEvent): void {
+    this.rejectCreditsQuantityInsertion(event, event.clipboardData?.getData('text') ?? '');
+  }
+
+  onCreditsQuantityBeforeInput(event: Event): void {
+    if (
+      !(event instanceof InputEvent) ||
+      !event.inputType.startsWith('insert') ||
+      event.data === null
+    )
+      return;
+    this.rejectCreditsQuantityInsertion(event, event.data);
+  }
+
+  private setCreditsQuantityRejection(value: string): void {
+    this.creditsQuantityRejectionCause.set(
+      /[^0-9]/.test(value) ? 'priceSpecialCharacters' : 'priceOverLimit',
+    );
+  }
+
+  private canInsertCreditsQuantity(value: string): boolean {
+    return new RegExp(`^[0-9]{0,${this.fieldLength.aiCredits}}$`).test(value);
+  }
+
+  private rejectCreditsQuantityInsertion(event: Event, inserted: string): void {
+    const target = event.target;
+    const value = target instanceof HTMLInputElement ? target.value : this.creditsQuantity();
+    const start =
+      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
+    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
+    const next = value.slice(0, start) + inserted + value.slice(end);
+    if (!this.canInsertCreditsQuantity(next)) {
+      event.preventDefault();
+      this.setCreditsQuantityRejection(next);
     }
   }
 
@@ -2524,8 +2707,15 @@ export class OfferFormComponent {
     const step = this.activeStepId();
     // A refused keystroke left the field with a value the professor did not type: moving on
     // would carry that silent replacement into the offer, so say what was rejected first.
-    if ((step === 'pricing' || this.single()) && this.coinPriceRejectionCause()) {
+    if (
+      (step === 'pricing' || this.single()) &&
+      (this.coinPriceRejectionCause() || this.packagesRejectionCause())
+    ) {
       this.reveal(this.single() ? 'pricing' : step);
+      return;
+    }
+    if ((step === 'mechanics' || this.single()) && this.creditsQuantityRejectionCause()) {
+      this.reveal(this.single() ? 'mechanics' : step);
       return;
     }
     if (this.invalidFields(step).length) {

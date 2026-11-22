@@ -122,6 +122,27 @@ describe('OfferFormComponent with AI credits', () => {
       }
     });
 
+    it('rejects special characters like -10 and shows special characters error instead of transforming value', () => {
+      component.goToStep('pricing');
+      fixture.detectChanges();
+      const input = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input'),
+      )
+        .find(el => el.textContent?.includes('Cantidad de paquetes'))
+        ?.querySelector('input');
+      expect(input).toBeDefined();
+
+      const event = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true });
+      input!.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(true);
+      expect(component.packagesRejectionCause()).toBe('priceSpecialCharacters');
+      expect(component.packagesError()).toContain('No están permitidos caracteres especiales');
+
+      component.onNext(new Event('submit'));
+      expect(component.activeStepId()).toBe('pricing');
+    });
+
     it('takes the place of the stock on the price step and hides the active switch', () => {
       component.goToStep('pricing');
       fixture.detectChanges();
@@ -293,6 +314,82 @@ describe('OfferFormComponent with AI credits', () => {
 
       expect('totalStock' in request).toBe(false);
       expect('unlimitedStock' in request).toBe(false);
+    });
+
+    it('shows remaining packages in preview when editing an offer, instead of "Cupo de paquetes sin informar"', () => {
+      const editing = edit();
+      const preview = editing.componentInstance.previewView();
+      expect(preview?.stock.text).toBe('Quedan 12 paquetes');
+    });
+
+    it('reads packagesAvailable also when provided inside configuration as snake_case', () => {
+      const editing = TestBed.createComponent(OfferFormComponent);
+      editing.componentRef.setInput('cohortEndDate', '2099-11-30');
+      editing.componentRef.setInput('mode', 'edit');
+      const offerWithSnakeCase: CourseCatalogManageOffer = {
+        ...PUBLISHED,
+        packagesAvailable: undefined,
+      };
+      (offerWithSnakeCase.configuration as { packages_available?: number }).packages_available = 4;
+      editing.componentRef.setInput('initialValue', offerWithSnakeCase);
+      editing.detectChanges();
+      expect(editing.componentInstance.previewView()?.stock.text).toBe('Quedan 4 paquetes');
+    });
+  });
+
+  describe('credits per package rejection', () => {
+    it('rejects special characters like -10 and shows special characters error instead of transforming value', () => {
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+      const input = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input'),
+      )
+        .find(el => el.textContent?.includes('Créditos de IA por paquete'))
+        ?.querySelector('input');
+      expect(input).toBeDefined();
+
+      const event = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true });
+      input!.dispatchEvent(event);
+      fixture.detectChanges();
+      expect(event.defaultPrevented).toBe(true);
+      expect(component.creditsQuantityRejectionCause()).toBe('priceSpecialCharacters');
+      expect(component.creditsQuantityError()).toContain(
+        'No están permitidos caracteres especiales',
+      );
+
+      component.onNext(new Event('submit'));
+      expect(component.activeStepId()).toBe('mechanics');
+    });
+  });
+
+  describe('name limit notice', () => {
+    it('renders the polite status element with tpi-sr-only so it does not duplicate visually above the field', () => {
+      component.goToStep('general');
+      component.customName.set('A'.repeat(50));
+      fixture.detectChanges();
+
+      const el = (fixture.nativeElement as HTMLElement).querySelector(
+        'fieldset.has-aside > p[role="status"]',
+      );
+      expect(el).toBeDefined();
+      expect(el?.classList.contains('tpi-sr-only')).toBe(true);
+      expect(el?.classList.contains('sr-only')).toBe(true);
+      expect(el?.textContent).toContain('Llegaste al máximo de 50 caracteres');
+    });
+  });
+
+  describe('description counter', () => {
+    it('configures countLabel to separate used/max from descriptive text', () => {
+      component.goToStep('general');
+      fixture.detectChanges();
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea');
+      expect(textarea).toBeDefined();
+      const countEl = textarea?.querySelector('.count');
+      expect(countEl).toBeDefined();
+      const visualCounter = countEl?.querySelector('span[aria-hidden="true"]');
+      expect(visualCounter?.textContent?.trim()).toBe('0/500');
+      expect(countEl?.textContent).not.toContain('0/5000');
+      expect(countEl?.textContent).toContain('0/500 (0 de 500 caracteres)');
     });
   });
 

@@ -776,6 +776,10 @@ export class CatalogManagePageComponent {
       this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
       return;
     }
+    if (offer.itemType === 'AI_CREDITS' || offer.configuration.itemType === 'AI_CREDITS') {
+      this.finishPublish(offerId);
+      return;
+    }
     this.applyToggle(offerId);
   }
 

@@ -1099,7 +1099,7 @@ describe('CatalogManagePageComponent', () => {
 
     afterEach(() => localStorage.clear());
 
-    it('tells the packages left as the stock, "Agotado" at zero, and "Disponible" when unknown', async () => {
+    it('tells the packages left as the stock, "Agotado" at zero, and "Cupo de paquetes sin informar" when unknown', async () => {
       await renderOffers([
         aiOffer({
           id: 201,
@@ -1120,7 +1120,7 @@ describe('CatalogManagePageComponent', () => {
 
       expect(cardOf('Con cupo').textContent).toContain('Quedan 3 paquetes');
       expect(cardOf('Sin paquetes').textContent).toContain('Agotado');
-      expect(cardOf('Sin dato').textContent).toContain('Disponible');
+      expect(cardOf('Sin dato').textContent).toContain('Cupo de paquetes sin informar');
       expect(cardOf('Sin dato').textContent).not.toContain('Quedan');
     });
 
@@ -1260,6 +1260,25 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers([pausedWithoutQuota]);
 
       expect(buttonNamed('Terminar de publicar')).toBeUndefined();
+    });
+
+    it('routes Activar on an AI credits offer through the resume flow instead of a direct patch', async () => {
+      await renderOffers([aiOffer({ id: 202, name: 'Sin campo', capacityPoolId: undefined })]);
+
+      fixture.componentInstance.toggleOffer(202);
+      fixture.detectChanges();
+
+      http.expectOne(isPoolsList).flush({
+        items: [{ capacityPoolId: 'p-1', offerId: '202' }],
+        total: 1,
+        limit: 200,
+        offset: 0,
+      });
+
+      const activation = http.expectOne(`${CATALOG_URL}/202`);
+      expect(activation.request.method).toBe('PATCH');
+      expect(activation.request.body).toEqual({ active: true });
+      activation.flush({});
     });
   });
 

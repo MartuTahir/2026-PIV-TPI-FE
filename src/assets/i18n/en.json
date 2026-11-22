@@ -8959,6 +8959,7 @@
       "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
+      "descriptionCount": " ({used} of {max} characters)",
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",

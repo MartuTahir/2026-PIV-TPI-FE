@@ -8959,6 +8959,7 @@
       "nameLimitReached": "Você atingiu o máximo de {{ max }} caracteres. Você não pode escrever mais.",
       "descriptionLabel": "Descrição",
       "descriptionPlaceholder": "Conte o que este item faz quando um aluno o compra",
+      "descriptionCount": " ({used} de {max} caracteres)",
       "pricingTitle": "Preço e disponibilidade",
       "pricingSub": "Deixe vazio o que você não quer limitar.",
       "priceLabel": "Preço em moedas",

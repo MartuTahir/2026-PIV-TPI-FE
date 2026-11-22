@@ -164,7 +164,12 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     ),
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
-    packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
+    packagesAvailable:
+      raw.packagesAvailable ??
+      (raw as { packages_available?: number | null }).packages_available ??
+      raw.configuration.packagesAvailable ??
+      (raw.configuration as { packages_available?: number | null }).packages_available ??
+      undefined,
     capacityPoolId: raw.capacityPoolId,
     updatedAt: raw.updatedAt,
   };
