@@ -11,7 +11,13 @@
       [label]="'challengeNodeCreate.loading' | t"
     />
   } @else {
-    @if (!canWrite()) {
+    @if (teachingAssignmentMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.noAssignment' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
+    } @else if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
@@ -258,6 +264,20 @@
                             <p class="cn-existing-note">
                               {{ 'challengeNodeCreate.review.existingRules' | t }}
                             </p>
+                            @if (copyOnSave()) {
+                              <generic-callout
+                                tone="info"
+                                density="compact"
+                                [live]="false"
+                                data-testid="copy-to-cohort-notice"
+                              >
+                                <p>{{ 'challengeNodeCreate.copy.noticeTitle' | t }}</p>
+                                <p>{{ 'challengeNodeCreate.copy.notice' | t }}</p>
+                              </generic-callout>
+                            }
+                            <p class="cn-existing-note">
+                              {{ 'challengeNodeCreate.existing.linkOnly' | t }}
+                            </p>
                           </div>
                         } @else {
                           <div class="cn-existing is-empty">
@@ -313,7 +333,7 @@
                   />
                   @if (editChallengeFailed()) {
                     <generic-callout tone="danger">
-                      {{ 'challengeNodeCreate.errors.contentFailed' | t }}
+                      {{ 'challengeNodeCreate.errors.challengeUnreadable' | t }}
                     </generic-callout>
                   }
                 } @else {
@@ -1663,6 +1683,19 @@
             }
 
             @case ('review') {
+              @if (copyPending()) {
+                <generic-callout
+                  tone="info"
+                  data-testid="copy-pending"
+                  [title]="'challengeNodeCreate.copy.pendingTitle' | t"
+                >
+                  <p>{{ 'challengeNodeCreate.copy.pending' | t }}</p>
+                </generic-callout>
+              } @else if (copyApplied()) {
+                <generic-callout tone="success" density="compact" [live]="false">
+                  <p>{{ 'challengeNodeCreate.copy.completed' | t }}</p>
+                </generic-callout>
+              }
               <!-- The new challenge wizard (Figma 2.9a–d): whether saving publishes it, the node as
                    the map shows it, and one block per step with the way back to it. -->
               @if (rulesInWizard()) {

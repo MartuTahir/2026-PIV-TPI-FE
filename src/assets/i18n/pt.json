@@ -94,7 +94,8 @@
       "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
       "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
       "partialDone": "Foram adicionados {{ created }} de {{ total }}.",
-      "itemFailed": "“{{ name }}”:"
+      "itemFailed": "“{{ name }}”:",
+      "duplicateName": "Já existe um recurso com esse nome na unidade. Escolha outro nome."
     },
     "file": {
       "heading": "Arquivo",
@@ -44335,10 +44336,18 @@
       "loadError": "Não conseguimos carregar seus desafios. Tente de novo.",
       "required": "Escolha o desafio que você vai adicionar.",
       "pickHint": "Busque pelo nome: ele entra na seção com o ícone que você escolheu.",
+      "linkOnly": "Seu conteúdo e suas regras não são editados aqui: ele só é copiado para este curso e o nó é configurado.",
       "filterLabel": "Filtrar por tipo",
       "filters": {
         "all": "Todos"
       }
+    },
+    "copy": {
+      "noticeTitle": "Será copiado para este curso",
+      "notice": "O desafio é copiado para este curso ao adicioná-lo: o original e seus outros cursos não mudam.",
+      "pendingTitle": "Copiando o desafio",
+      "pending": "Estamos copiando o desafio para este curso. O nó é criado assim que terminar.",
+      "completed": "O desafio já foi copiado para este curso."
     },
     "icon": {
       "title": "Ícone no mapa",
@@ -44541,7 +44550,13 @@
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
-      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
+      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo.",
+      "noAssignment": "Você não está atribuído a esta coorte. Peça a um administrador que o atribua como docente para adicionar desafios.",
+      "challengeUnreadable": "Não conseguimos ler este desafio: ele pode não existir mais ou você pode não ter acesso. Escolha outro.",
+      "copyFailed": "Não conseguimos copiar o desafio para este curso. Tente novamente.",
+      "copyForbidden": "Você não pode copiar este desafio para a coorte: não está atribuído a ela ou não é o autor do original.",
+      "copyUnavailable": "O serviço de desafios não está disponível agora. Tente novamente em alguns minutos.",
+      "copyStillPending": "A cópia ainda está em andamento. Aguarde um momento e tente novamente."
     },
     "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {

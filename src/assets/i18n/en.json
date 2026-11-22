@@ -94,7 +94,8 @@
       "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
       "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
       "partialDone": "Added {{ created }} of {{ total }}.",
-      "itemFailed": "“{{ name }}”:"
+      "itemFailed": "“{{ name }}”:",
+      "duplicateName": "Another resource of the unit already uses that name. Choose another one."
     },
     "file": {
       "heading": "File",
@@ -44266,10 +44267,18 @@
       "loadError": "We could not load your challenges. Try again.",
       "required": "Choose the challenge you want to add.",
       "pickHint": "Search it by name: it joins the section with the icon you chose.",
+      "linkOnly": "Its content and rules are not edited here: it is copied to this course and the node is configured.",
       "filterLabel": "Filter by type",
       "filters": {
         "all": "All"
       }
+    },
+    "copy": {
+      "noticeTitle": "It will be copied to this course",
+      "notice": "The challenge is copied to this course when you add it: the original and its other courses stay as they are.",
+      "pendingTitle": "Copying the challenge",
+      "pending": "The challenge is being copied to this course. The node is created as soon as it finishes.",
+      "completed": "The challenge was already copied to this course."
     },
     "icon": {
       "title": "Icon on the map",
@@ -44472,7 +44481,13 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
-      "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again.",
+      "noAssignment": "You are not assigned to this cohort. Ask an administrator to assign you as a teacher before adding challenges.",
+      "challengeUnreadable": "We could not read this challenge: it may no longer exist or you may not have access. Choose another one.",
+      "copyFailed": "We could not copy the challenge to this course. Try again.",
+      "copyForbidden": "You cannot copy this challenge to the cohort: you are not assigned to it or you are not the author of the original.",
+      "copyUnavailable": "The challenge service is unavailable right now. Try again in a few minutes.",
+      "copyStillPending": "The copy is still running. Wait a moment and try again."
     },
     "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",
     "toast": {
