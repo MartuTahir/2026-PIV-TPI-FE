@@ -135,4 +135,48 @@ describe('MarketBenefitComponent', () => {
     );
     expect(host.querySelector('generic-item-icon[kind="trophy"]')).toBeTruthy();
   });
+
+  it('hides item art when showArt is false in card layout', () => {
+    ref.setInput('benefit', {
+      type: 'ITEM',
+      name: 'Escudo Guardián',
+      description: 'Protege contra fallos en teóricos',
+      itemType: 'SHIELD',
+      itemKind: 'shield',
+      itemIcon: { shape: 1, variant: 'default' },
+      summary: 'Cargas: 2 · Solo teóricos',
+      lines: [],
+    } satisfies MarketBenefit);
+    ref.setInput('layout', 'card');
+    ref.setInput('showArt', false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.benefit.is-card')).toBeTruthy();
+    expect(host.querySelector('.art')).toBeNull();
+    expect(host.querySelector('app-item-art')).toBeNull();
+    expect(host.querySelector('.name')?.textContent).toBe('Escudo Guardián');
+    expect(host.querySelector('.description')?.textContent).toBe(
+      'Protege contra fallos en teóricos',
+    );
+  });
+
+  it('hides trophy art when showArt is false for external benefit', () => {
+    ref.setInput('benefit', {
+      type: 'EXTERNAL',
+      title: 'Punto adicional',
+      description: 'Suma 1 punto',
+      badgeLabel: 'Beneficio externo',
+    } satisfies MarketBenefit);
+    ref.setInput('layout', 'card');
+    ref.setInput('showArt', false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.benefit.is-card')).toBeTruthy();
+    expect(host.querySelector('.art')).toBeNull();
+    expect(host.querySelector('generic-item-icon[kind="trophy"]')).toBeNull();
+    expect(host.querySelector('.name')?.textContent).toBe('Punto adicional');
+    expect(host.querySelector('.description')?.textContent).toBe('Suma 1 punto');
+  });
 });
