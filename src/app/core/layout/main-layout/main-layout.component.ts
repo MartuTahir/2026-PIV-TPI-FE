@@ -555,7 +555,6 @@ export class MainLayoutComponent {
     const homeClean = stripOrganizationRoutePrefix(this.homePath());
     if (cleanPath === homeClean) return false;
     if (/^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(cleanPath)) return false;
-    if (/^\/game-rooms\/.+/.test(cleanPath)) return false;
     if (trailLength <= 1) return true;
     const marketTab = '(?:store|catalog|showcase|chests|auctions|goals|inventory|movements|course)';
     return (
@@ -604,18 +603,6 @@ export class MainLayoutComponent {
     if (currentClean === '/help' && params.has('article')) {
       const helpUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/help');
       return this.toBackOrigin(this.i18n.t('helpCenter.back'), helpUrl);
-    }
-    const gameRoomDetailMatch = /^\/game-rooms\/([^/]+)\/rooms(?:\/|$)/.exec(currentClean);
-    if (gameRoomDetailMatch) {
-      const roomsUrl = scopeOrganizationPath(
-        this.organizationRoutePrefix(),
-        `/game-rooms/${gameRoomDetailMatch[1]}`,
-      );
-      return this.toBackOrigin(this.i18n.t('casino.detail.back'), roomsUrl);
-    }
-    if (/^\/game-rooms\/[^/]+\/?$/.test(currentClean)) {
-      const gameRoomsUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/game-rooms');
-      return this.toBackOrigin(this.i18n.t('casino.rooms.backToLobby'), gameRoomsUrl);
     }
     if (this.goesBackToHome(currentClean, trail.length)) {
       const home = this.homePath();

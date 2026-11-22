@@ -438,5 +438,41 @@ describe('ChestEditorComponent', () => {
 
       expect(component.prizesOpen()).toBe(true);
     });
+
+    it('renders warnings as a list inside a single callout when present', () => {
+      const offer = (id: number, coinPrice: number): ChestCatalogOffer => ({
+        id,
+        courseId: 'c-prog4',
+        templateId: 'shield-basic',
+        itemType: 'SHIELD',
+        name: `Escudo ${id}`,
+        coinPrice,
+        unitsSold: 0,
+        limitedStock: false,
+        active: true,
+        configuration: { charges: 1, applicableChallenges: 'ALL' },
+      });
+      fixture.componentRef.setInput(
+        'prizePicker',
+        fakeOfferPicker([offer(1, 50), offer(2, 120), offer(3, 300)]),
+      );
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.toggleOffer(2);
+      component.toggleOffer(3);
+      fixture.detectChanges();
+
+      expect(component.warningTexts().length).toBeGreaterThan(1);
+      const callouts = host().querySelectorAll('generic-callout[tone="warning"].single-warning');
+      expect(callouts.length).toBe(1);
+      expect(callouts[0].textContent).toContain('Advertencias de configuración');
+      const listItems = callouts[0].querySelectorAll('ul.warnings-list li');
+      expect(listItems.length).toBe(component.warningTexts().length);
+    });
+
+    it('renders no warning callout when there are no warnings', () => {
+      fixture.detectChanges();
+      const callout = host().querySelector('generic-callout[tone="warning"].single-warning');
+      expect(callout).toBeNull();
+    });
   });
 });
