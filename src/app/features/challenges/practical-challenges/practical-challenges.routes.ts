@@ -86,7 +86,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'retest/:challengeId',
     title: () => inject(I18nPort).t('challengeRetest.routeTitle'),
-    canMatch: [permissionGuard('authorChallenges')],
+    canMatch: [permissionGuard('retestAttempts')],
     loadComponent: () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
