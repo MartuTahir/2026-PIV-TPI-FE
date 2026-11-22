@@ -140,8 +140,48 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-4) var(--space-7);
+}
+
+/*
+ * The modes row and the colour block share the first column, as wide as the modes row (never wider
+ * than the card), so the colour picker ends right under the dyslexia switch. The notes and the rule
+ * between the two blocks span the whole card.
+ */
+.appearance-body {
+  display: grid;
+  grid-template-columns: fit-content(100%) minmax(0, 1fr);
+  gap: var(--space-4) 0;
   padding-top: var(--space-4);
   border-top: 1px solid var(--tpi-border);
+}
+
+.appearance-body > .modes {
+  grid-column: 1;
+}
+
+.appearance-body > generic-callout {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+/* The rule above the colour block, after the notes, across the whole card. */
+.appearance-body::before {
+  content: '';
+  grid-column: 1 / -1;
+  order: 2;
+  border-top: 1px solid var(--tpi-border);
+}
+
+/*
+ * The colour block spans the card and shares its columns: the palettes and the picker stay in the
+ * first one (the picker ends under the dyslexia switch), and reset and save end at the card's
+ * right edge.
+ */
+.appearance-body > .accent {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  order: 3;
 }
 
 .mode {
@@ -155,11 +195,6 @@
   font-size: var(--fs-micro);
   font-weight: 500;
   color: var(--tpi-text-secondary);
-}
-
-.appearance .accent {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--tpi-border);
 }
 
 /* Notification switches side by side across the card; they stack when there is no room. */

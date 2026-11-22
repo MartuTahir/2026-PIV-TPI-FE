@@ -686,9 +686,14 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       break;
     }
     case 'NUMERIC': {
-      const criterion = item.criterion as { expected_value?: number; tolerance?: number } | null;
-      if (criterion?.expected_value !== undefined && criterion.expected_value !== null) {
-        seed.numExpectedValue = String(criterion.expected_value);
+      // The HTTP client camel-cases the response keys, as the true/false key and the cloze gaps read them.
+      const criterion = item.criterion as {
+        expectedValue?: number | null;
+        tolerance?: number;
+      } | null;
+      const expected = criterion?.expectedValue;
+      if (expected !== undefined && expected !== null) {
+        seed.numExpectedValue = String(expected);
       }
       if (criterion?.tolerance !== undefined && criterion.tolerance !== null) {
         seed.numTolerance = String(criterion.tolerance);

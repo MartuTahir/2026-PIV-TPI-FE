@@ -186,7 +186,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('splits evenly so the weights add up to exactly 100: 33,34 / 33,33 / 33,33', async () => {
+  it('splits evenly so every test weighs the same: 33.33333 x 3', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -197,12 +197,12 @@ describe('TestCardsSectionComponent', () => {
 
     fixture.detectChanges();
 
-    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
+    expect(store.cards().map(card => card.points)).toEqual([33.33333, 33.33333, 33.33333]);
     const weights = Array.from(
       host.querySelectorAll<HTMLInputElement>('.field-weight-input input'),
       input => input.value,
     );
-    expect(weights).toEqual(['33.34', '33.33', '33.33']);
+    expect(weights).toEqual(['33.33333', '33.33333', '33.33333']);
     expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
     expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
   });
@@ -396,8 +396,11 @@ describe('TestCardsSectionComponent', () => {
     it('shows the overlap on the right card and filters redundant POINTS_SUM under totals-server-errors', async () => {
       await validateWith422();
 
-      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent?.trim()).toBe(
-        '',
+      // A POINTS_SUM the local weights did not catch stays visible (defense in depth, see
+      // `displayedServerErrors`): what this region must not carry is the overlap, which the card
+      // shows on the test that repeats another one.
+      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).not.toContain(
+        'Se solapa',
       );
       expect(cards()[0].textContent).not.toContain('Se solapa');
       expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');

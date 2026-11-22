@@ -210,13 +210,42 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
   /** False while "Solo algunos" has nobody picked: saving would open the challenge to everyone. */
   readonly audiencePickValid = signal(true);
-  /** Read only while the drawer is open, so the audience is the one stored now. */
-  readonly audience = this.audienceService.audienceResource(() =>
-    this.audienceOpen() ? this.challengeId() : undefined,
+  /**
+   * The audience, read once with the page and read again each time the drawer opens, so the drawer
+   * shows the one stored now. QA H-07 filters the table with it: a student out of a restricted
+   * audience has nothing to start, and counting them as "not started" mixes "did not do it" with
+   * "was not theirs".
+   */
+  readonly audience = this.audienceService.audienceResource(() => this.challengeId());
+  /**
+   * The audience read, or undefined while unknown or after a failed read. The resource's `value()`
+   * throws while it is in error, and the drawer's content is evaluated even when it is closed: a
+   * failed read must leave the page as it is (everyone counted), not break its render.
+   */
+  readonly currentAudience = computed(() =>
+    this.audience.hasValue() ? this.audience.value() : undefined,
   );
+  /** The students admitted, or null while unknown or when the challenge is for everyone. */
+  private readonly admitted = computed<ReadonlySet<string> | null>(() => {
+    const audience = this.currentAudience();
+    if (audience?.mode !== 'RESTRICTED' || !audience.admittedStudentIds) return null;
+    return new Set(audience.admittedStudentIds);
+  });
+
+  /**
+   * Leaves out the students the audience does not admit, unless they have an attempt: what they did
+   * still counts. While the audience is unknown, everyone stays.
+   * @param row the row of one student
+   * @returns true to show and count it
+   */
+  protected override isTracked(row: TrackingRow): boolean {
+    const admitted = this.admitted();
+    return !admitted || admitted.has(row.studentId) || row.attempt !== null;
+  }
+
   readonly audienceModifiedLabel = computed(() => {
     this.audienceI18n.lang();
-    const current = this.audience.value();
+    const current = this.currentAudience();
     if (!current) return '';
     if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
     const date = this.audienceFormat.dateTime(current.updatedAt);
@@ -466,6 +495,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.audiencePickValid.set(true);
     this.audienceSaveFailed.set(false);
     this.audienceOpen.set(true);
+    this.audience.reload();
   }
 
   closeAudience(): void {
@@ -480,8 +510,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /** Writes the audience read when the drawer opened, or the picks made since. */
   saveAudience(): void {
     const id = this.challengeId();
-    const current = this.audience.value();
-    if (!id || !current || !this.audiencePickValid()) return;
+    const current = this.currentAudience();
+    if (!id || !current || this.audience.isLoading() || !this.audiencePickValid()) return;
     const selection = this.audiencePick() ?? audienceToSelection(current);
     this.audienceSaving.set(true);
     this.audienceSaveFailed.set(false);
@@ -492,6 +522,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         next: () => {
           this.audienceSaving.set(false);
           this.audienceOpen.set(false);
+          this.audience.reload();
         },
         error: () => {
           this.audienceSaving.set(false);

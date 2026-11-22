@@ -24,4 +24,6 @@ export const environment = {
   variantsEnabled: true,
   courseJsonImportEnabled: true,
   surveyCommentsEnabled: true,
+  // Virtual peer code review (VPCR). On in previews, as in environment.ts.
+  vpcrEnabled: true,
 };

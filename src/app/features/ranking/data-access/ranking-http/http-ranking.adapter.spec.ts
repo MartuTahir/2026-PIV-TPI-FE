@@ -313,6 +313,54 @@ describe('HttpRankingAdapter', () => {
     expect(view.identityIncomplete).toBe(false);
   });
 
+  it('combines all pages of a roadmap ranking with the roster of its course', async () => {
+    const pending = firstValueFrom(
+      adapter.getRoadmapRanking('roadmap-123', ' group-7 ', {
+        courseCohortId: COURSE,
+        query: { page: 0, size: 1, sort: 'xp,desc', q: ' Ana ', zone: 'p10', allPages: true },
+      }),
+    );
+    const url = new URLSearchParams({
+      group_id: 'group-7',
+      page: '0',
+      size: '1',
+      sort: 'xp,desc',
+      q: 'Ana',
+      zone: 'p10',
+    });
+    const respondWithPage = (page: number, student: string): void => {
+      url.set('page', String(page));
+      http
+        .expectOne(`${environment.apiUrl}/roadmap/roadmaps/roadmap-123/ranking?${url.toString()}`)
+        .flush(
+          envelope({
+            role: 'STAFF',
+            rows: [wireRow(page + 1, { student_id: student })],
+            cutoffs: null,
+            total_enrolled: 2,
+            page,
+            size: 1,
+            total_elements: 2,
+            total_pages: 2,
+          }),
+        );
+    };
+    respondWithPage(0, 'u1');
+    http.expectNone(STUDENTS_URL);
+    respondWithPage(1, 'u2');
+    http.expectOne(STUDENTS_URL).flush({
+      content: [{ user_id: 'u2', first_name: 'Ana', groups: [{ id: 'group-7', name: '7' }] }],
+    });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    http.expectOne(req => req.url.endsWith('/users/profile/u1')).flush(null);
+    http.expectOne(req => req.url.endsWith('/users/profile/u2')).flush(null);
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      rows: [{ studentId: 'u1' }, { studentId: 'u2', name: 'Ana' }],
+      groupMembers: [{ id: 'group-7', name: '7', memberIds: ['u2'] }],
+    });
+  });
+
   it.each([
     ['the participants', 503, 200],
     ['the enrolments', 200, 503],

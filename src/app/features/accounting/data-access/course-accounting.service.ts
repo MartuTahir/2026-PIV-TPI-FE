@@ -125,7 +125,7 @@ export class CourseAccountingService {
       return id && studentId ? { courseId: id, studentId } : undefined;
     });
     const account = this.api.myAccountResource(() => ref()?.courseId);
-    const items = this.api.myItemsResource(() => ref()?.courseId);
+    const items = this.api.ownedItemsResource(() => ref()?.courseId);
     // The level endpoint takes the student from the gateway identity, so only a STUDENT reads it.
     const xp = this.roadmap.ownLevelResource(() =>
       this.isStudent() ? ref()?.courseId : undefined,

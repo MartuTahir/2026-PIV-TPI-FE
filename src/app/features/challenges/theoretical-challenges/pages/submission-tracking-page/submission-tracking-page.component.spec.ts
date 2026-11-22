@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { By } from '@angular/platform-browser';
 
 import { HttpErrorResponse } from '@angular/common/http';
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import { GenericTooltip } from '@2026-p4-fe/ui';
 import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,12 +218,18 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   /** The audience stored for the challenge: read when the drawer opens, written on save. */
   const storedAudience = signal<ChallengeAudience | undefined>(undefined);
+  /** A failed read of the audience. Like Angular's resource, `value()` then throws. */
+  const audienceError = signal<Error | undefined>(undefined);
   const audienceSave = vi.fn();
   const audienceServiceMock = {
     audienceResource: vi.fn(() => ({
-      value: storedAudience,
-      hasValue: (): boolean => storedAudience() !== undefined,
-      error: (): undefined => undefined,
+      value: (): ChallengeAudience | undefined => {
+        const error = audienceError();
+        if (error) throw error;
+        return storedAudience();
+      },
+      hasValue: (): boolean => !audienceError() && storedAudience() !== undefined,
+      error: audienceError,
       isLoading: (): boolean => false,
       reload: vi.fn(),
     })),
@@ -254,6 +261,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     countReload.mockReset();
     namesOf.mockClear();
     response.set(data);
+    storedAudience.set(undefined);
+    audienceError.set(undefined);
     loading.set(false);
     error.set(undefined);
     reload.mockReset();
@@ -393,6 +402,111 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('no pide nombres de cuentas si el padrón ya los tiene', () => {
     render();
     expect(namesOf).not.toHaveBeenCalled();
+  });
+
+  it('no cuenta como sin empezar a quien la audiencia deja afuera, pero sí a quien ya tiene un intento (QA H-07)', () => {
+    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+    const admitted = { ...data.enrollments[0], id: 'e3', studentId: 's3', studentNumber: '003' };
+    response.set({ ...data, enrollments: [...data.enrollments, outside, admitted] });
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: ['s3'],
+    });
+    const fixture = render();
+    const page = fixture.componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toEqual(expect.arrayContaining(['s1', 's3']));
+    expect(page.rows().map(row => row.studentId)).not.toContain('s2');
+    storedAudience.set(undefined);
+  });
+
+  it('cuenta a todos mientras no se sabe quién está en la audiencia', () => {
+    const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+    response.set({ ...data, enrollments: [...data.enrollments, outside] });
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: null,
+    });
+    const page = render().componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toContain('s2');
+    storedAudience.set(undefined);
+  });
+
+  describe('contrato combinado con el back, audiencia restringida (QA H-07)', () => {
+    const LOOSE = 'c4a0c0de-0000-4000-8000-000000000012';
+    const IN_GROUP = 'c4a0c0de-0000-4000-8000-000000000011';
+    const OUTSIDE = 'c4a0c0de-0000-4000-8000-000000000013';
+    const GROUP = 'c4a0c0de-0000-4000-8000-00000000000a';
+    const TEACHER = 'c4a0c0de-0000-4000-8000-000000000021';
+
+    /**
+     * The exact body the back answers for a restricted audience (ChallengeAudienceIntegrationTest,
+     * `theBodyTheFrontReadsCarriesTheAdmittedIds`, minus `updated_at`), with the key conversion the
+     * HTTP client applies on the way in.
+     * @param json the body as the back writes it
+     * @returns the audience as the page reads it
+     */
+    const fromBack = (json: string): ChallengeAudience =>
+      transformKeys(JSON.parse(json), snakeToCamel) as ChallengeAudience;
+
+    const withRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":"Grupo A"}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}","${IN_GROUP}"]}`;
+    const withoutRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":null}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}"]}`;
+
+    /** s1 has an attempt; the three others have none, and only two of them are admitted. */
+    const seed = (): void => {
+      const student = (id: string, number: string): (typeof data.enrollments)[number] => ({
+        ...data.enrollments[0],
+        id: `e-${number}`,
+        studentId: id,
+        studentNumber: number,
+      });
+      response.set({
+        ...data,
+        enrollments: [
+          ...data.enrollments,
+          student(LOOSE, '012'),
+          student(IN_GROUP, '011'),
+          student(OUTSIDE, '013'),
+        ],
+      });
+    };
+
+    it('con roster: los admitidos sin intentos aparecen como sin empezar y el que no entra no aparece', () => {
+      seed();
+      storedAudience.set(fromBack(withRoster));
+      const fixture = render();
+      const page = fixture.componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE, IN_GROUP]));
+      expect(ids).not.toContain(OUTSIDE);
+      expect(page.summary()).toMatchObject({ total: 3, solving: 1, notStarted: 2 });
+      const stats = (fixture.nativeElement as HTMLElement).querySelectorAll('.stats generic-stat');
+      expect(stats[0].textContent).toContain('3');
+      expect(stats[4].textContent).toContain('Sin empezar');
+      expect(stats[4].textContent).toContain('2');
+    });
+
+    it('sin roster: entran solo los alumnos sueltos, y el de un grupo sin intentos queda afuera', () => {
+      seed();
+      storedAudience.set(fromBack(withoutRoster));
+      const page = render().componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE]));
+      expect(ids).not.toContain(IN_GROUP);
+      expect(ids).not.toContain(OUTSIDE);
+      expect(page.summary()).toMatchObject({ total: 2, notStarted: 1 });
+    });
   });
 
   it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
@@ -827,6 +941,29 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       );
       cohortGroupsValue.set([GROUP_A]);
       cohortRosterValue.set({ content: [STUDENT_JUAN] });
+    });
+
+    it('si no se pudo leer la audiencia, la página se ve igual con todos y el panel avisa el error', () => {
+      const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+      response.set({ ...data, enrollments: [...data.enrollments, outside] });
+      audienceError.set(new Error('audience read failed'));
+      const fixture = render();
+      const page = fixture.componentInstance;
+
+      expect(page.rows().map(row => row.studentId)).toEqual(expect.arrayContaining(['s1', 's2']));
+      expect(page.audienceModifiedLabel()).toBe('');
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-actions generic-button'),
+      ).find(candidate => candidate.textContent?.includes('Audiencia'));
+      (button as HTMLElement).click();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('No pudimos cargar grupos y alumnos');
+      expect(host.querySelector('app-challenge-audience-picker')).toBeNull();
+      page.saveAudience();
+      expect(audienceSave).not.toHaveBeenCalled();
     });
 
     /** Renders the page and opens the drawer through its Audiencia button. */

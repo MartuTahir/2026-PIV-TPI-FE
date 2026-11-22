@@ -9,6 +9,7 @@ import {
   RecalculationConflict,
   TotalGradeConflict,
 } from '../../data-access/recalculation-conflicts.models';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { RecalculationConflictsService } from '../../data-access/recalculation-conflicts.service';
 import { RecalculationConflictsPageComponent } from './recalculation-conflicts-page.component';
 
@@ -50,6 +51,13 @@ const resource = <T>(value: T | undefined, error: unknown = undefined): Resource
   reload: vi.fn(),
 });
 
+/**
+ * The course a resource was asked for: the page hands the service a function that reads it.
+ * @param factory the stub of the service method that builds the resource
+ * @returns the course that function answers now
+ */
+const courseOf = (factory: Mock): string => (factory.mock.calls[0][0] as () => string)();
+
 /** The handles the page exposes to its tests: the decision methods, which the DOM reaches through the modal. */
 interface PageHandle {
   choose(conflict: TotalGradeConflict, choice: 'KEEP_MANUAL' | 'USE_CALCULATED'): void;
@@ -60,11 +68,11 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
   let fixture: ComponentFixture<RecalculationConflictsPageComponent>;
   let totals: ResourceStub<TotalGradeConflict[]>;
   let points: ResourceStub<RecalculationConflict[]>;
+  let activeCourse: WritableSignal<{ id: string } | null>;
   let service: {
-    totalGrades: ResourceStub<TotalGradeConflict[]>;
-    pointsConflicts: ResourceStub<RecalculationConflict[]>;
+    totalGradesFor: Mock;
+    pointsConflictsFor: Mock;
     resolveTotalGrade: Mock;
-    reload: Mock;
   };
 
   const render = (): void => {
@@ -77,13 +85,13 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
   beforeEach(() => {
     totals = resource<TotalGradeConflict[]>([]);
     points = resource<RecalculationConflict[]>([]);
+    activeCourse = signal<{ id: string } | null>(null);
     service = {
-      totalGrades: totals,
-      pointsConflicts: points,
+      totalGradesFor: vi.fn(() => totals),
+      pointsConflictsFor: vi.fn(() => points),
       resolveTotalGrade: vi.fn(() =>
         of({ grade: 80, gradeRevision: 2, auditId: 'audit-1', changed: true }),
       ),
-      reload: vi.fn(),
     };
     TestBed.configureTestingModule({
       imports: [RecalculationConflictsPageComponent],
@@ -91,13 +99,28 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: RecalculationConflictsService, useValue: service },
+        { provide: CohortContextFacade, useValue: { cohort: activeCourse } },
       ],
     });
   });
 
+  it('reads the conflicts of the active course, which the backend only lists with its course (QA H-02)', () => {
+    activeCourse.set({ id: 'cohort-1' });
+    render();
+
+    expect(courseOf(service.totalGradesFor)).toBe('cohort-1');
+    expect(courseOf(service.pointsConflictsFor)).toBe('cohort-1');
+  });
+
+  it('reads the conflicts without a course when the professor has none open', () => {
+    render();
+
+    expect(courseOf(service.totalGradesFor)).toBe('');
+    expect(courseOf(service.pointsConflictsFor)).toBe('');
+  });
+
   it('shows the manual grade and the calculated one in the scale of the quiz, without the student', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     expect(text()).toContain('Tu nota: 8,00');
@@ -108,7 +131,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
   it('offers both decisions on each attempt, with a label that names the attempt', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button')];
@@ -131,8 +153,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
   it('shows the error state, with its retry, when both lists fail', () => {
     totals = resource<TotalGradeConflict[]>(undefined, new Error('boom'));
     points = resource<RecalculationConflict[]>(undefined, new Error('boom'));
-    service.totalGrades = totals;
-    service.pointsConflicts = points;
     render();
 
     expect(text()).toContain('No pudimos cargar los conflictos');
@@ -141,7 +161,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
   it('shows the score conflicts with their numbers in the scale of the quiz', () => {
     points = resource<RecalculationConflict[]>([pointsConflict()]);
-    service.pointsConflicts = points;
     render();
 
     expect(text()).toContain('Explique la herencia');
@@ -152,7 +171,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
   it('keeps the manual grade only after the professor confirms, and calls the keep decision', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     handle().choose(totalConflict(), 'KEEP_MANUAL');
@@ -165,12 +183,12 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
     handle().confirmChoice();
 
     expect(service.resolveTotalGrade).toHaveBeenCalledWith(ATTEMPT_ID, 'KEEP_MANUAL');
-    expect(service.reload).toHaveBeenCalled();
+    expect(totals.reload).toHaveBeenCalled();
+    expect(points.reload).toHaveBeenCalled();
   });
 
   it('moves the grade to the calculated one only after the professor confirms, and calls the use-calculated decision', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     handle().choose(totalConflict(), 'USE_CALCULATED');
@@ -181,7 +199,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
   it('does not send anything when the professor cancels the confirmation', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     handle().choose(totalConflict(), 'USE_CALCULATED');
@@ -196,7 +213,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
   it('confirms the kept grade with a notice, and reloads the list', () => {
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     handle().choose(totalConflict(), 'KEEP_MANUAL');
@@ -204,13 +220,13 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Conservaste tu nota.');
-    expect(service.reload).toHaveBeenCalled();
+    expect(totals.reload).toHaveBeenCalled();
+    expect(points.reload).toHaveBeenCalled();
   });
 
   it('shows the failure next to the list when the decision is rejected, and reloads it', () => {
     service.resolveTotalGrade.mockReturnValue(throwError(() => new Error('409')));
     totals = resource<TotalGradeConflict[]>([totalConflict()]);
-    service.totalGrades = totals;
     render();
 
     handle().choose(totalConflict(), 'USE_CALCULATED');
@@ -218,6 +234,7 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos guardar tu decisión');
-    expect(service.reload).toHaveBeenCalled();
+    expect(totals.reload).toHaveBeenCalled();
+    expect(points.reload).toHaveBeenCalled();
   });
 });

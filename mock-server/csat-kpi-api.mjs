@@ -145,6 +145,63 @@ const consolidatedEntry = () => {
   );
 };
 
+/** Statuses in the order the Backoffice sorts them. */
+const STATUS_ORDER = [
+  'AVAILABLE',
+  'INSUFFICIENT_SAMPLE',
+  'AVAILABLE_AFTER_COURSE_CLOSE',
+  'NO_DATA',
+];
+
+/** Value of an entry in each column the Backoffice sorts by; null for a hidden one. */
+const SORT_VALUES = {
+  course_id: entry => entry.course_id,
+  satisfied_pct: entry => entry.satisfied_pct,
+  detractor_pct: entry => entry.detractor_pct,
+  responses: entry => entry.responses,
+  abstentions: entry => entry.abstentions,
+  nps: entry => entry.nps?.score ?? null,
+  participation: entry => entry.participation?.rate_pct ?? null,
+  status: entry => STATUS_ORDER.indexOf(entry.status),
+};
+
+/**
+ * One page of the KPIs by course, as POST /reports/platform/courses/query answers it: the courses
+ * of `course_ids` in that order (every course by id without it), sorted by `sort` with the hidden
+ * values last, then paged in the envelope of the Backoffice.
+ */
+const coursePageOf = body => {
+  const ids = Array.isArray(body?.course_ids) ? body.course_ids : null;
+  const position = new Map((ids ?? []).map((id, index) => [id, index]));
+  const [column, direction] = String(body?.sort ?? '').split(',');
+  const valueOf = SORT_VALUES[column];
+  const sign = direction === 'desc' ? -1 : 1;
+  const byOrder = (left, right) =>
+    ids === null
+      ? left.course_id.localeCompare(right.course_id)
+      : position.get(left.course_id) - position.get(right.course_id);
+  const sorted = COURSES.map(courseEntry)
+    .filter(entry => ids === null || position.has(entry.course_id))
+    .sort((left, right) => {
+      const a = valueOf?.(left) ?? null;
+      const b = valueOf?.(right) ?? null;
+      if (valueOf && a !== b) {
+        if (a === null || b === null) return a === null ? 1 : -1;
+        return sign * (typeof a === 'number' ? a - b : String(a).localeCompare(String(b)));
+      }
+      return byOrder(left, right);
+    });
+  const page = Math.max(0, Number(body?.page) || 0);
+  const size = Math.min(100, Math.max(1, Number(body?.size) || 20));
+  return {
+    content: sorted.slice(page * size, page * size + size),
+    page,
+    size,
+    total_elements: sorted.length,
+    total_pages: Math.ceil(sorted.length / size),
+  };
+};
+
 /** The open question of the demo surveys. */
 const COMMENTS_QUESTION = '¿Qué cambiarías o mejorarías de la cursada?';
 
@@ -199,6 +256,12 @@ export function registerCsatKpiMock(app, { requireSession }) {
   app.get('/api/backoffice/reports/platform', (req, res) => {
     if (!requireSession(req, res)) return;
     res.json([consolidatedEntry(), ...COURSES.map(courseEntry)]);
+  });
+
+  // The server of the mock parses JSON bodies (server.mjs); without a parser the body is empty.
+  app.post('/api/backoffice/reports/platform/courses/query', (req, res) => {
+    if (!requireSession(req, res)) return;
+    res.json(coursePageOf(req.body));
   });
 
   // T02 answers a plain array, with no total: the screen asks for the next page while one comes full.

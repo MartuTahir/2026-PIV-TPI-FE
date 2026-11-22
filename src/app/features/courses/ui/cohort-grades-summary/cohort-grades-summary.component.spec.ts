@@ -230,6 +230,27 @@ describe('CohortGradesSummaryComponent', () => {
     expect(rows[1]).toContain('Sin datos');
   });
 
+  it('challenges_showTenPerPageSoTheSectionKeepsItsHeight', () => {
+    const challenges = Array.from({ length: 23 }, (_, index) => ({
+      challengeId: `c${index + 1}`,
+      title: `Challenge ${index + 1}`,
+      mandatory: false,
+      approvalRatePct: 50,
+      averageAttempts: 1,
+      avgResolutionSeconds: null,
+      lateSubmissions: null,
+      pendingCorrection: 0,
+      annulledAttempts: null,
+    }));
+    show({ state: 'ready', summary: summary({ challenges }) });
+
+    const table = root().querySelector('.challenges');
+    const rows = Array.from(table?.querySelectorAll('tbody tr') ?? []);
+    expect(rows.length).toBe(10);
+    expect(rows[0].textContent).toContain('Challenge 1');
+    expect(table?.querySelector('generic-pagination, nav')).not.toBeNull();
+  });
+
   it('challenges_withoutAnyChallenge_drawsNoDifficultyTable', () => {
     show({ state: 'ready', summary: summary({ challenges: [] }) });
 

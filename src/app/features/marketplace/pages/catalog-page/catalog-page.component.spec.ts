@@ -302,7 +302,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.toolbar-card')).toBeNull();
       expect(element().querySelector('generic-view-toggle')).toBeNull();
       expect(element().querySelector('.filters')).toBeNull();
-      expect(element().querySelector('.pager-slot')).toBeNull();
       expect(element().querySelector('generic-pagination')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
@@ -759,12 +758,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')?.textContent).toContain('recompensas');
     });
 
-    it('needs no pager for twelve rewards or fewer, but keeps its room', () => {
+    it('keeps the pager for twelve rewards or fewer', () => {
       mockValue.set(manyOffers(12));
       fixture.detectChanges();
 
-      expect(element().querySelector('generic-pagination')).toBeNull();
-      expect(element().querySelector('.pager-slot')).not.toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('goes back to the first page when the view changes', () => {

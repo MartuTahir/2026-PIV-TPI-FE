@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { readGradingSuites } from '../auto-grading/data-access/cards/grading-yaml-to-cards';
+
 import { fitSampleToComposition } from './bug-fix-graded-frontend-sample';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { buildBugFixingSample } from './sample-bug-fixing.fixture';
@@ -103,6 +105,16 @@ describe('fitSampleToComposition', () => {
       expect(grading).not.toContain('helpers.ts');
     });
 
+    it('shows the student only the score of the frontend suite, like the suites of the sample', () => {
+      const grading = gradingOf(fitSampleToComposition(DRAFT, sample));
+      const frontendSuite = grading.slice(grading.indexOf('- id: frontend'));
+
+      expect(frontendSuite).toMatch(/^ {4}visibility: score$/m);
+      expect(frontendSuite.indexOf('visibility: score')).toBeLessThan(
+        frontendSuite.indexOf('select:'),
+      );
+    });
+
     // Issue 2026-P4-BE/tpi-practical-challenge#656: without the map the Sandbox reads the Vitest file
     // of the frontend suite with the Java syntax of java21-junit and refuses the draft.
     it('maps every suite to the component whose folder holds its tests', () => {
@@ -147,6 +159,55 @@ describe('fitSampleToComposition', () => {
         /\nsuite_to_component:\n {2}boundary: api\n {2}rules: api\n {2}frontend: web\n$/,
       );
     });
+
+    it('leaves a grading file the test cards can edit, hiding the frontend test names', () => {
+      const read = readGradingSuites(gradingOf(fitSampleToComposition(seeded, sample)));
+
+      expect(read.unsupported).toBe(false);
+      expect(read.cards.map(card => [card.id, card.points])).toEqual([
+        ['boundary', 20],
+        ['rules', 30],
+        ['frontend', 50],
+      ]);
+      // The test names of the frontend suite ("a cart exactly at the threshold…") would hint at the bug.
+      expect(read.cards.find(card => card.id === 'frontend')?.visibility).toBe('score');
+    });
+
+    // The template seeds a second private Vitest file (web-starter) next to bug-fix: one suite that selected both
+    // could not be edited as cards, and the whole execution tab became read-only.
+    it('gives each private Vitest file its own suite, sharing the frontend points', () => {
+      const starter = test.replace('bug-fix', 'web-starter');
+      const fitted = fitSampleToComposition(
+        [...seeded, { path: `tests/components/web/tests/hidden/${starter}`, content: 'ok' }],
+        sample,
+      );
+      const grading = gradingOf(fitted);
+      const read = readGradingSuites(grading);
+
+      expect(read.unsupported).toBe(false);
+      expect(read.cards.map(card => [card.id, card.points, card.className])).toEqual([
+        ['boundary', 20, 'ar.edu.utn.hidden.ShippingBoundaryTest'],
+        ['rules', 30, 'ar.edu.utn.hidden.ShippingRulesTest'],
+        ['frontend-bug-fix', 25, `tests/hidden/${test}`],
+        ['frontend-web-starter', 25, `tests/hidden/${starter}`],
+      ]);
+      expect(grading).toMatch(
+        /\nsuite_to_component:\n {2}boundary: api\n {2}rules: api\n {2}frontend-bug-fix: web\n {2}frontend-web-starter: web\n$/,
+      );
+    });
+  });
+
+  it('gives the first frontend suite the remainder when the files do not share the points evenly', () => {
+    const files = ['a.test.ts', 'b.test.ts', 'c.test.ts'].map(name => ({
+      path: `tests/components/web/tests/hidden/${name}`,
+      content: 'ok',
+    }));
+    const read = readGradingSuites(gradingOf(fitSampleToComposition([...DRAFT, ...files], sample)));
+
+    expect(
+      read.cards.filter(card => card.id.startsWith('frontend')).map(card => card.points),
+    ).toEqual([14, 12, 12, 12]);
+    expect(read.cards.reduce((sum, card) => sum + (card.points ?? 0), 0)).toBe(100);
   });
 
   describe('when the evaluation leaves out a frontend that has a stack', () => {

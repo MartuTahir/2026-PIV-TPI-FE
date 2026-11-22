@@ -44,6 +44,7 @@ import {
   GenericTextarea,
   GenericTimeField,
   GenericTooltip,
+  type ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -59,6 +60,7 @@ import {
 } from '../../data-access/catalog-manage.models';
 import { mapOffer } from '../../data-access/catalog-manage.service';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { EXTERNAL_ICON_KINDS, externalBenefitIconOf } from '../../data-access/goal-benefit-art';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
 import { OfferPicker } from '../../data-access/offer-picker';
 import {
@@ -466,6 +468,25 @@ function parseAmount(raw: string): number | undefined {
                 [disabled]="submitting() || hasContributions()"
                 [(value)]="externalBenefitDescription"
               />
+
+              <!-- Optional: students see the sprite on the goal; without a pick a trophy shows. -->
+              @if (!hasContributions()) {
+                <div class="image-card">
+                  <app-item-icon-picker
+                    kind="trophy"
+                    noteKey="marketplace.goals.manage.form.externalIcon.note"
+                    changeAriaKey="marketplace.goals.manage.form.externalIcon.changeAria"
+                    [showColors]="false"
+                    [shapeKinds]="externalIconKinds"
+                    [shapeNameKeys]="externalIconNameKeys"
+                    [shape]="externalIconShape()"
+                    (shapeSelect)="onExternalIconShape($event)"
+                  />
+                  <p class="help-text">
+                    {{ 'marketplace.goals.manage.form.externalIcon.hint' | t }}
+                  </p>
+                </div>
+              }
             </div>
           }
         </fieldset>
@@ -1694,6 +1715,21 @@ export class GoalFormComponent {
 
   readonly externalBenefitTitle = signal('');
   readonly externalBenefitDescription = signal('');
+  /** Sprite picked for an external benefit; null until the professor picks one (a trophy shows). */
+  readonly externalIcon = signal<ItemKind | null>(null);
+  protected readonly externalIconKinds = EXTERNAL_ICON_KINDS;
+  protected readonly externalIconNameKeys = EXTERNAL_ICON_KINDS.map(
+    kind =>
+      `marketplace.goals.manage.form.externalIcon.shapes.${kind.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}`,
+  );
+  /** 1-based position of the shown sprite in the picker: the picked one, or the default trophy. */
+  protected readonly externalIconShape = computed(
+    () => EXTERNAL_ICON_KINDS.indexOf(externalBenefitIconOf({ icon: this.externalIcon() })) + 1,
+  );
+
+  protected onExternalIconShape(shape: number): void {
+    this.externalIcon.set(EXTERNAL_ICON_KINDS[shape - 1] ?? null);
+  }
 
   readonly contributionMode = signal<string>('FREE');
   readonly minContributionStr = signal('');
@@ -1926,6 +1962,7 @@ export class GoalFormComponent {
       this.iconVariant(),
       this.externalBenefitTitle(),
       this.externalBenefitDescription(),
+      this.externalIcon(),
       this.contributionMode(),
       this.minContributionStr(),
       this.maxPerStudentStr(),
@@ -2036,6 +2073,9 @@ export class GoalFormComponent {
         } else if (goal.benefitType === 'EXTERNAL' && goal.externalBenefit) {
           this.externalBenefitTitle.set(goal.externalBenefit.title);
           this.externalBenefitDescription.set(goal.externalBenefit.description ?? '');
+          this.externalIcon.set(
+            goal.externalBenefit.icon ? externalBenefitIconOf(goal.externalBenefit) : null,
+          );
         }
         this.pristine.set(this.snapshot());
       });
@@ -2360,6 +2400,7 @@ export class GoalFormComponent {
           ? {
               title: this.externalBenefitTitle(),
               description: this.externalBenefitDescription() || undefined,
+              icon: this.externalIcon() ?? undefined,
             }
           : undefined,
       targetAmount: target,

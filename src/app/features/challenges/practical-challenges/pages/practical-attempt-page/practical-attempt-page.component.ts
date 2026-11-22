@@ -52,9 +52,11 @@ import {
   goToReturnLink,
 } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { ReviewAttemptPageComponent } from '../review-attempt-page/review-attempt-page.component';
 import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
@@ -132,6 +134,7 @@ const activationRetryMs = (error: unknown): number => {
     GenericPageLoading,
     InlineAttemptWorkbenchComponent,
     SqlAttemptComponent,
+    ReviewAttemptPageComponent,
     TPipe,
     AttemptItemsComponent,
   ],
@@ -177,6 +180,8 @@ const activationRetryMs = (error: unknown): number => {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
+    } @else if (isVirtualPeerReview()) {
+      <app-review-attempt-page [attemptId]="attemptId()!" />
     } @else if (
       launchJourney() ||
       (attemptMissing() && !browserWaiting()) ||
@@ -186,6 +191,7 @@ const activationRetryMs = (error: unknown): number => {
       <app-attempt-entry
         [attemptId]="realAttemptId()"
         [attemptResource]="attemptResource"
+        [challengeResource]="challengeResource"
         [starting]="starting()"
         [keepLaunch]="launchJourney()"
       />
@@ -288,6 +294,7 @@ export class PracticalAttemptPageComponent {
       !this.inlineMode() &&
       !this.view() &&
       !this.sqlUnsupported() &&
+      !this.isVirtualPeerReview() &&
       !this.openingInBrowser(),
   );
 
@@ -298,6 +305,7 @@ export class PracticalAttemptPageComponent {
   private readonly router = inject(Router);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
 
   readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
 
@@ -378,6 +386,33 @@ export class PracticalAttemptPageComponent {
   );
 
   /**
+   * The challenge of an attempt that Practical already registered. Read once here and handed
+   * to the attempt entry, which used to ask for the same challenge on its own.
+   */
+  readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.attemptDetail()?.practicalChallengeId,
+  );
+
+  /** A VPCR attempt opens the review screen, never the desktop launch or the inline workbench. */
+  readonly isVirtualPeerReview = computed(() => {
+    // With the feature flag off the review screens stay unreachable: the attempt falls back
+    // to the launch view until the VPCR visuals are validated.
+    if (!this.vpcrFlag) return false;
+    // value() throws while the resource is in an error state: a failed challenge read
+    // must fall back to the launch view, not crash the page.
+    const challenge = this.challengeResource.hasValue()
+      ? this.challengeResource.value()
+      : undefined;
+    const opening = this.openingChallengeResource.hasValue()
+      ? this.openingChallengeResource.value()
+      : undefined;
+    return (
+      challenge?.type === ChallengeType.VirtualPeerCodeReview ||
+      opening?.type === ChallengeType.VirtualPeerCodeReview
+    );
+  });
+
+  /**
    * Whether the challenge being opened is solved in the browser (bug hunting, code completion)
    * and its opening has not failed. An SQL query can be answered in the browser or in the desktop
    * app, so it keeps the launch view until the attempt says which.
@@ -423,7 +458,9 @@ export class PracticalAttemptPageComponent {
 
   /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
+    !this.isVirtualPeerReview() && (this.inlineMode() || this.modeUnknown())
+      ? this.attemptId()
+      : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
