@@ -14037,10 +14037,6 @@
           "moreLabel": "Filter by metric values",
           "rangeMin": "{{ metric }}: minimum",
           "rangeMax": "{{ metric }}: maximum"
-        },
-        "truncated": {
-          "title": "Showing the first {{ shown }} of {{ total }} rows",
-          "body": "Narrow the period or group by fewer dimensions to see them all. The exported file does hold every row."
         }
       },
       "form": {

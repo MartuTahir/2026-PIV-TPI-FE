@@ -14037,10 +14037,6 @@
           "moreLabel": "Filtrar por valores de las métricas",
           "rangeMin": "{{ metric }}: mínimo",
           "rangeMax": "{{ metric }}: máximo"
-        },
-        "truncated": {
-          "title": "Se muestran las primeras {{ shown }} filas de {{ total }}",
-          "body": "Acotá el período o agrupá por menos dimensiones para verlas todas. El archivo exportado sí trae todas las filas."
         }
       },
       "form": {
