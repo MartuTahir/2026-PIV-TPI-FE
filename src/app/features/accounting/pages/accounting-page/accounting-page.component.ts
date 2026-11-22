@@ -23,12 +23,9 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
-  GenericNavTabLink,
-  GenericNavTabs,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -198,8 +195,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericSectionCard,
     AccountingLoadErrorComponent,
     GenericPageLoading,
-    GenericNavTabLink,
-    GenericNavTabs,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -233,26 +228,6 @@ export class AccountingPageComponent {
 
   protected readonly movementsPath = computed(() => economyPath(null, 'movements'));
 
-  /**
-   * The two sections the links next to the title lead to (the full list belongs to the wallet).
-   * The course travels in `?course=`, so the student keeps looking at the same one.
-   */
-  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
-    const course = this.selected()?.courseId;
-    const queryParams = { ...(course ? { course } : {}), ...this.returnQuery() };
-    return (['wallet', 'inventory'] as const).map(section => {
-      const link = economyPath(null, section);
-      return {
-        id: section,
-        label: this.label(
-          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
-        ),
-        href: link,
-        link,
-        queryParams,
-      };
-    });
-  });
   protected readonly walletPath = computed(() => economyPath(null, 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -272,8 +247,6 @@ export class AccountingPageComponent {
   protected readonly isMovements = computed(() => this.view() === 'movements');
   /** The wallet itself, the only view with the summary strip. */
   private readonly isWallet = computed(() => this.view() === 'wallet');
-  /** Section the switch marks: the full list of movements counts as the wallet. */
-  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(

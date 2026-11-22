@@ -373,10 +373,6 @@ describe('AccountingPageComponent', () => {
 
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    const sectionLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
-      Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')).find(a =>
-        a.textContent?.includes(label),
-      );
     const settle = async (harness: RouterTestingHarness): Promise<void> => {
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -692,33 +688,9 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the links next to the title', async () => {
-      const { host } = await open(`/accounting?course=${second.courseId}`);
-
-      expect(sectionLink(host, 'Mochila')?.getAttribute('href')).toBe(
-        `/accounting/inventory?course=${second.courseId}`,
-      );
-      expect(sectionLink(host, 'Billetera')?.getAttribute('href')).toBe(
-        `/accounting?course=${second.courseId}`,
-      );
-    });
-
-    it('marks the wallet section it shows, with real links that navigate to the backpack', async () => {
-      const { harness, host } = await open(`/accounting?course=${second.courseId}`);
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBeNull();
-
-      sectionLink(host, 'Mochila')?.click();
-      await settle(harness);
-
-      const url = TestBed.inject(Router).url;
-      expect(url).toContain(`course=${second.courseId}`);
-      expect(url).toContain('inventory');
-    });
-
-    it('swaps the section tabs of the backpack for the button of the item movements', async () => {
+    it('shows the button of the item movements in the backpack and no section tabs', async () => {
       const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Mochila')).toBeFalsy();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(
         Array.from(host.querySelectorAll('generic-button button')).some(
           button => button.textContent?.trim() === 'Movimientos de ítems',
@@ -745,9 +717,8 @@ describe('AccountingPageComponent', () => {
 
     it('goes back to the resources from the full list of movements', async () => {
       const { harness, host } = await open(`/accounting/movements?course=${second.courseId}`);
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
-
-      sectionLink(host, 'Billetera')?.click();
+      const back = host.querySelector<HTMLAnchorElement>('.title-slot app-back-link a');
+      back?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
@@ -1609,10 +1580,10 @@ describe('AccountingPageComponent', () => {
       });
     });
 
-    it('keeps the section switch while the picked course loads', async () => {
+    it('shows the loading text while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-nav-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(host.querySelector('generic-page-loading')?.textContent).toContain(
         'Cargando tu economía...',
       );
@@ -1623,7 +1594,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-nav-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
