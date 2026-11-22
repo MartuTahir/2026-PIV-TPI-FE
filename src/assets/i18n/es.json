@@ -22867,7 +22867,7 @@
       "challenges": "Desafíos"
     },
     "nav": {
-      "reviewQueue": "Entregas a revisar",
+      "submissions": "Entregas",
       "aria": "Navegación del curso",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
@@ -22998,7 +22998,7 @@
       },
       "gradesSubmissions": {
         "title": "Entregas",
-        "description": "Los desafíos del curso con cuántos alumnos entregaron, aprobaron o esperan corrección."
+        "description": "Los desafíos del curso con cuántos alumnos entregaron y aprobaron."
       },
       "groups": {
         "title": "Grupos",
@@ -25517,7 +25517,6 @@
         "clearAll": "Limpiar todo",
         "challenge": "Desafío",
         "allChallenges": "Todos los desafíos",
-        "submissions": "Ver entregas",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -27316,7 +27315,7 @@
       "title": "Entregas",
       "noun": "desafíos",
       "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
-      "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
+      "description": "Cada desafío del curso con cuántos alumnos entregaron y aprobaron. Los que tienen correcciones pendientes aparecen primero.",
       "caption": "Entregas por desafío",
       "search": "Buscar desafío",
       "clearSearch": "Borrar la búsqueda",
@@ -27354,8 +27353,7 @@
         "challenge": "Desafío",
         "type": "Tipo",
         "submitted": "Entregaron",
-        "passed": "Aprobados",
-        "pending": "Pendientes de corregir"
+        "passed": "Aprobados"
       },
       "types": {
         "PRACTICAL": "Práctico",
@@ -27369,6 +27367,20 @@
       "error": {
         "title": "No se pudieron cargar las entregas",
         "description": "Probá de nuevo en unos instantes."
+      },
+      "appealed": {
+        "show": "Ver entregas apeladas ({{ count }})",
+        "error": {
+          "title": "No se pudieron cargar las apelaciones",
+          "description": "Probá de nuevo en unos instantes."
+        }
+      },
+      "flagged": {
+        "show": "Ver entregas con alertas ({{ count }})",
+        "error": {
+          "title": "No se pudieron cargar las entregas a revisar",
+          "description": "Probá de nuevo en unos instantes."
+        }
       }
     },
     "term": {

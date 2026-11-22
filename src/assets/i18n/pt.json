@@ -22867,7 +22867,7 @@
       "challenges": "Desafios"
     },
     "nav": {
-      "reviewQueue": "Entregas a revisar",
+      "submissions": "Entregas",
       "aria": "Navegação do curso",
       "ranking": "Ranking",
       "myProgress": "Meu progresso",
@@ -22998,7 +22998,7 @@
       },
       "gradesSubmissions": {
         "title": "Entregas",
-        "description": "Os desafios do curso com quantos alunos entregaram, foram aprovados ou aguardam correção."
+        "description": "Os desafios do curso com quantos alunos entregaram e foram aprovados."
       },
       "groups": {
         "title": "Grupos",
@@ -25521,7 +25521,6 @@
         "clearAll": "Limpar tudo",
         "challenge": "Desafio",
         "allChallenges": "Todos os desafios",
-        "submissions": "Ver entregas",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -27316,7 +27315,7 @@
       "title": "Entregas",
       "noun": "desafios",
       "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
-      "description": "Cada desafio do curso com quantos alunos entregaram, foram aprovados ou aguardam correção. Os que têm correções pendentes aparecem primeiro.",
+      "description": "Cada desafio do curso com quantos alunos entregaram e foram aprovados. Os que têm correções pendentes aparecem primeiro.",
       "caption": "Entregas por desafio",
       "search": "Buscar desafio",
       "clearSearch": "Limpar a busca",
@@ -27354,8 +27353,7 @@
         "challenge": "Desafio",
         "type": "Tipo",
         "submitted": "Entregaram",
-        "passed": "Aprovados",
-        "pending": "Pendentes de correção"
+        "passed": "Aprovados"
       },
       "types": {
         "PRACTICAL": "Prático",
@@ -27369,6 +27367,20 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "appealed": {
+        "show": "Ver entregas com recurso ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar os recursos",
+          "description": "Tente novamente em alguns instantes."
+        }
+      },
+      "flagged": {
+        "show": "Ver entregas com alertas ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar as entregas a revisar",
+          "description": "Tente novamente em alguns instantes."
+        }
       }
     },
     "term": {

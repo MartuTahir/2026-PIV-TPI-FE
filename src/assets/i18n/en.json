@@ -22867,7 +22867,7 @@
       "challenges": "Challenges"
     },
     "nav": {
-      "reviewQueue": "Submissions to review",
+      "submissions": "Submissions",
       "aria": "Course navigation",
       "ranking": "Ranking",
       "myProgress": "My progress",
@@ -22994,7 +22994,7 @@
       },
       "gradesSubmissions": {
         "title": "Submissions",
-        "description": "The course challenges with how many students submitted, passed or are waiting for grading."
+        "description": "The course challenges with how many students submitted and passed."
       },
       "gradesAppeals": {
         "title": "Appeals",
@@ -25517,7 +25517,6 @@
         "clearAll": "Clear all",
         "challenge": "Challenge",
         "allChallenges": "All challenges",
-        "submissions": "View submissions",
         "recalculate": "Recalculate grades"
       },
       "table": {
@@ -27226,7 +27225,7 @@
       "title": "Submissions",
       "noun": "challenges",
       "range": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
-      "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
+      "description": "Each challenge of the course with how many students submitted and passed. Those with pending corrections come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
       "clearSearch": "Clear search",
@@ -27264,8 +27263,7 @@
         "challenge": "Challenge",
         "type": "Type",
         "submitted": "Submitted",
-        "passed": "Passed",
-        "pending": "Pending grading"
+        "passed": "Passed"
       },
       "types": {
         "PRACTICAL": "Practical",
@@ -27279,6 +27277,20 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "appealed": {
+        "show": "View appealed submissions ({{ count }})",
+        "error": {
+          "title": "The appeals could not be loaded",
+          "description": "Try again in a moment."
+        }
+      },
+      "flagged": {
+        "show": "View submissions with alerts ({{ count }})",
+        "error": {
+          "title": "The submissions to review could not be loaded",
+          "description": "Try again in a moment."
+        }
       }
     },
     "reviewQueue": {

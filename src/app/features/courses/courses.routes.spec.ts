@@ -194,6 +194,14 @@ describe('COURSES_ROUTES', () => {
     expect(old?.pathMatch).toBe('full');
   });
 
+  it('sends the old grades submissions address to the Entregas tab', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'grades/submissions');
+    expect(old?.redirectTo).toBe('submissions');
+    expect(old?.pathMatch).toBe('full');
+    expect(children.find(child => child.path === 'submissions')?.loadComponent).toBeDefined();
+  });
+
   it('guards the content tabs with the content permission instead of the membership alone', () => {
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of ['general', 'sections/:sectionId']) {

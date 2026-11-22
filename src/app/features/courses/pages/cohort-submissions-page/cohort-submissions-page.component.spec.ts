@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -6,6 +8,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -15,6 +18,10 @@ import {
   PendingCorrectionsResult,
   PendingCorrectionsService,
 } from '../../data-access/pending-corrections.service';
+import type {
+  PracticalIntegritySummary,
+  TheorySubmissionsSummary,
+} from '../../data-access/submissions-summary.models';
 import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
 
 const pendingAttempt = (over: Partial<PendingCorrection> = {}): PendingCorrection => ({
@@ -88,6 +95,7 @@ describe('CohortSubmissionsPageComponent', () => {
   const reload = vi.fn();
   const pendingResult = signal<PendingCorrectionsResult>({ items: [] });
   const load = vi.fn((_scope: unknown) => of(pendingResult()));
+  let granted = new Set<string>();
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -97,13 +105,20 @@ describe('CohortSubmissionsPageComponent', () => {
     reload.mockReset();
     load.mockClear();
     pendingResult.set({ items: [pendingAttempt()] });
+    granted = new Set(['readTheoreticalChallenges', 'viewAttemptEvidence']);
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         { provide: PendingCorrectionsService, useValue: { load } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => granted.has(capability) },
+        },
         {
           provide: CohortGradesService,
           useValue: {
@@ -128,22 +143,232 @@ describe('CohortSubmissionsPageComponent', () => {
     const rows = fixture.componentInstance.tableRows();
     expect(rows.map(row => row['id'])).toEqual(['c2', 'c1']);
     expect(rows).toEqual([
-      { id: 'c2', challenge: 'Theory quiz', type: 'Teórico', submitted: 1, passed: 0, pending: 1 },
-      { id: 'c1', challenge: 'Loops TP', type: 'Práctico', submitted: 0, passed: 0, pending: 0 },
+      { id: 'c2', challenge: 'Theory quiz', type: 'Teórico', submitted: 1, passed: 0 },
+      { id: 'c1', challenge: 'Loops TP', type: 'Práctico', submitted: 0, passed: 0 },
     ]);
     expect(text()).toContain('Entregas');
     expect(text()).toContain('Loops TP');
   });
 
-  it('goes back to the grades of the course', () => {
+  const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
+
+  const theory = (over: Partial<TheorySubmissionsSummary> = {}): TheorySubmissionsSummary => ({
+    courseCohortId: 'cohort-1',
+    generatedAt: '2026-11-22T10:00:00Z',
+    totals: { openAppeals: 1, openAlerts: 2 },
+    challenges: {
+      content: [{ challengeId: 'c2', openAppeals: 1, openAlerts: 2 }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    },
+    ...over,
+  });
+
+  const practical = (over: Partial<PracticalIntegritySummary> = {}): PracticalIntegritySummary => ({
+    courseId: 'cohort-1',
+    generatedAt: '2026-11-22T10:00:00Z',
+    totals: { attemptsWithSimilarityAlert: 1 },
+    nextCursor: null,
+    challenges: [{ challengeId: 'c1', attemptsWithSimilarityAlert: 1 }],
+    ...over,
+  });
+
+  const THEORY_URL = '/theoretical-challenge/courses/cohort-1/submissions-summary';
+  const PRACTICAL_URL = '/practical-challenge/courses/cohort-1/attempts/integrity/summary';
+
+  /** Answers the summaries waiting to be read: a body, an error, or nothing for one not expected. */
+  const answer = async (bodies: {
+    theory?: TheorySubmissionsSummary | 'error';
+    practical?: PracticalIntegritySummary | 'error';
+  }): Promise<void> => {
+    fixture.detectChanges();
+    TestBed.tick();
+    for (const [url, body] of [
+      [THEORY_URL, bodies.theory],
+      [PRACTICAL_URL, bodies.practical],
+    ] as const) {
+      if (body === undefined) continue;
+      const request = http().expectOne(item => item.url.endsWith(url));
+      if (body === 'error') {
+        request.flush({}, { status: 503, statusText: 'Unavailable' });
+      } else {
+        request.flush(body);
+      }
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  const button = (label: string): HTMLButtonElement | undefined =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(item =>
+      item.textContent?.includes(label),
+    );
+
+  /** Presses a button that narrows the table: it reads the summaries again, answered here. */
+  const press = async (label: string, bodies: Parameters<typeof answer>[0]): Promise<void> => {
+    button(label)?.click();
+    await answer(bodies);
+  };
+
+  it('counts appeals and alerts from one summary per backend, adding both alert counts', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    const request = http().match(() => true);
+    expect(request).toEqual([]);
+    expect(text()).toContain('Ver entregas apeladas (1)');
+    expect(text()).toContain('Ver entregas con alertas (3)');
+    // The pending count stays the gradebook's, the same source as the pending list.
+    expect(text()).toContain('Ver pendientes de corrección (1)');
+  });
+
+  it('reads one page of each summary as wide as the backends allow', () => {
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(
+      http()
+        .expectOne(item => item.url.endsWith(THEORY_URL))
+        .request.params.get('size'),
+    ).toBe('100');
+    expect(
+      http()
+        .expectOne(item => item.url.endsWith(PRACTICAL_URL))
+        .request.params.get('limit'),
+    ).toBe('100');
+  });
+
+  it('narrows the challenges table to those with appeals, and back, without leaving the page', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    // Appeals are theoretical only: pressing it reads the theoretical summary again, nothing else.
+    await press('Ver entregas apeladas', { theory: theory() });
+    expect(http().match(() => true)).toEqual([]);
+    expect(fixture.componentInstance.view()).toBe('appeals');
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+    expect(text()).toContain('Theory quiz');
+    expect(text()).not.toContain('Loops TP');
+
+    button('Ver todos los desafíos')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.view()).toBe('challenges');
+    expect(text()).toContain('Loops TP');
+  });
+
+  it('keeps every challenge when an appealed quiz is linked to no challenge', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    const unlinked = theory({
+      challenges: {
+        content: [{ challengeId: null, openAppeals: 1, openAlerts: 0 }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: unlinked, practical: practical() });
+
+    await press('Ver entregas apeladas', { theory: unlinked });
+
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
+  });
+
+  it('narrows the same challenges table to those with alerts in either backend', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    await press('Ver entregas con alertas', { theory: theory(), practical: practical() });
+
+    expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+      'challenge',
+      'type',
+      'submitted',
+      'passed',
+    ]);
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
+  });
+
+  it('counts only the alerts a backend may show: null is not available, never zero', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    const noIntegrity = theory({
+      totals: { openAppeals: 1, openAlerts: null },
+      challenges: {
+        content: [{ challengeId: 'c2', openAppeals: 1, openAlerts: null }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: noIntegrity, practical: practical() });
+
+    expect(text()).toContain('Ver entregas con alertas (1)');
+    await press('Ver entregas con alertas', { theory: noIntegrity, practical: practical() });
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
+  });
+
+  it('offers no alerts button when the account may not see alerts in any backend', async () => {
+    // Without the practical evidence capability that summary is never read.
+    granted = new Set(['readTheoreticalChallenges']);
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory({ totals: { openAppeals: 1, openAlerts: null } }) });
+
+    expect(text()).toContain('Ver entregas apeladas (1)');
+    expect(text()).not.toContain('Ver entregas con alertas');
+    http().verify();
+  });
+
+  it('does not let a backend that fails hold the other one', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: 'error' });
+
+    expect(text()).toContain('Ver entregas con alertas (2)');
+    await press('Ver entregas con alertas', { theory: theory(), practical: 'error' });
+    expect(fixture.componentInstance.narrowWait()).toBeNull();
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+  });
+
+  it('offers a retry in place of the table when every summary it narrows by failed', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    await press('Ver entregas apeladas', { theory: 'error' });
+
+    expect(fixture.componentInstance.narrowWait()?.failed).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('offers neither list without the capability its screen asks for, and reads neither', () => {
+    granted = new Set();
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(text()).not.toContain('Ver entregas apeladas');
+    expect(text()).not.toContain('Ver entregas con alertas');
+    http().verify();
+  });
+
+  it('has no back link: it is a course tab of its own', () => {
     value.set(snapshot());
     status.set('resolved');
     fixture.detectChanges();
 
-    const back = (fixture.nativeElement as HTMLElement).querySelector(
-      'a[href="/courses/cohort-1/grades"]',
-    );
-    expect(back?.textContent).toContain('Calificaciones');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-back-link')).toBeNull();
   });
 
   it('renders the table in the page body, not in the header actions slot', () => {
@@ -196,7 +421,7 @@ describe('CohortSubmissionsPageComponent', () => {
     });
   });
 
-  it('shows the counts as badges, the pending ones highlighted only when there are any', () => {
+  it('shows the counts as badges, without a pending column: its button shows them', () => {
     value.set(snapshot());
     status.set('resolved');
     fixture.detectChanges();
@@ -205,10 +430,9 @@ describe('CohortSubmissionsPageComponent', () => {
     const badges = (row: Element): string[] =>
       Array.from(row.querySelectorAll('generic-badge'), badge => badge.textContent?.trim() ?? '');
     // The cell template receives the whole row: each badge shows its own count, never the row object.
-    expect(badges(rows[0])).toEqual(['1', '0', '1']);
-    expect(badges(rows[1])).toEqual(['0', '0', '0']);
-    expect(fixture.componentInstance.pendingTone({ pending: 1 })).toBe('gold');
-    expect(fixture.componentInstance.pendingTone({ pending: 0 })).toBe('neutral');
+    expect(badges(rows[0])).toEqual(['1', '0']);
+    expect(badges(rows[1])).toEqual(['0', '0']);
+    expect(text()).not.toContain('Pendientes de corregir');
   });
 
   it('pages the challenges twenty at a time', () => {
@@ -234,6 +458,11 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   describe('pending corrections', () => {
+    // Without the other lists' capabilities nothing else is read, so `whenStable` waits only for these.
+    beforeEach(() => {
+      granted = new Set();
+    });
+
     const open = async (): Promise<void> => {
       value.set(snapshot());
       status.set('resolved');
@@ -246,15 +475,12 @@ describe('CohortSubmissionsPageComponent', () => {
     const button = (): HTMLButtonElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('.toolbar-row button');
 
-    it('counts in the button the same pending corrections the table shows', () => {
+    it('counts in the button the pending corrections of every challenge', () => {
       value.set(snapshot());
       status.set('resolved');
       fixture.detectChanges();
 
-      const inTable = fixture.componentInstance
-        .tableRows()
-        .reduce((sum, row) => sum + Number(row['pending']), 0);
-      expect(fixture.componentInstance.pendingTotal()).toBe(inTable);
+      expect(fixture.componentInstance.pendingTotal()).toBe(1);
       expect(button()?.textContent).toContain('Ver pendientes de corrección (1)');
     });
 
@@ -283,6 +509,15 @@ describe('CohortSubmissionsPageComponent', () => {
         ['att-1', 'Ana', 'Theory quiz'],
       ]);
       expect(button()?.textContent).toContain('Ver todos los desafíos');
+    });
+
+    it('renders the pending attempts in place of the challenges table', async () => {
+      await open();
+
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr');
+      expect(rows.length).toBe(1);
+      expect(rows[0].textContent).toContain('Ana');
+      expect(rows[0].textContent).toContain('Theory quiz');
     });
 
     it('narrows the pending list by student or by challenge, ignoring accents and case', async () => {
