@@ -145,6 +145,18 @@
         {{ 'accounting.movements.xpTruncated' | t: { count: limit } }}
       </p>
     }
+    @if (xpPlacementError()) {
+      <generic-callout
+        class="xp-incomplete"
+        tone="danger"
+        density="compact"
+        [title]="'accounting.movements.xpPlacementFailed' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="xpPlacementRetry.emit()">
+          {{ 'accounting.errors.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     @if (showTotals() && totalsError()) {
       <generic-callout
         class="totals-failed"

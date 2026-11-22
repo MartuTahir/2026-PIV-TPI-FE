@@ -21122,6 +21122,7 @@
       "unchanged": "No change",
       "truncated": "We only show the {{ count }} most recent movements, so the list may be incomplete. Choose a shorter period to see the rest.",
       "xpTruncated": "Roadmap only gives us your {{ count }} most recent XP movements, so the XP of the period may be incomplete. Choose a shorter period.",
+      "xpPlacementFailed": "Some XP may be missing from this page: we could not place it",
       "totalsFailed": "We could not load the totals of the period",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",

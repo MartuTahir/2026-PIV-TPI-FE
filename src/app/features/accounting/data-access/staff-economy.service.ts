@@ -12,6 +12,7 @@ import {
   CohortParticipantPageResponse,
   getParticipantDisplayName,
 } from '../../courses/data-access/cohort-participant.models';
+import { MOVEMENTS_PAGE_SIZE } from './accounting-http/accounting-api.service';
 import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
 import type {
   BackendHistoryPage,
@@ -48,8 +49,6 @@ import {
 const ROSTER_PAGE_SIZE = 100;
 /** Profiles asked for at once while reading the legajos: never a burst on Users. */
 const LEGAJO_READ_CONCURRENCY = 4;
-/** Largest page the movements endpoint takes, in transactions. */
-const MOVEMENTS_PAGE_SIZE = 100;
 /**
  * Most pages read for one whole list: 2000 transactions. Only a filter the server cannot apply
  * (a purchase against a chest, which only Mercado tells apart) and the export read every page; a

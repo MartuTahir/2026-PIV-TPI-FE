@@ -92,6 +92,7 @@
           [xpNet]="xpNet()"
           [truncatedAt]="truncatedAt()"
           [xpTruncatedAt]="xpTruncatedAt()"
+          [xpPlacementError]="xpPlacementError()"
           [reservedCoins]="loaded.reservedCoins"
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
@@ -108,6 +109,7 @@
           (pageRequested)="page.set($event)"
           (retry)="reloadList()"
           (totalsRetry)="reloadTotals()"
+          (xpPlacementRetry)="reloadXpPlacement()"
         />
       } @else {
         <!-- The coins have a card of their own; the strip under it keeps the lives and the XP,

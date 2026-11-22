@@ -1120,6 +1120,35 @@ describe('StaffEconomyPageComponent', () => {
       expect(data.length).toBe(13);
     });
 
+    for (const field of ['amount', 'search', 'date'] as const) {
+      for (const types of [[], ['purchase']]) {
+        it(`waits for the ${field} just typed before exporting (types: ${types.join() || 'all'})`, async () => {
+          await answer(backend);
+          await openFilters();
+          if (types.length) {
+            pickTypes(types);
+            await answer(backend);
+          }
+          expect(exportButton()?.disabled).toBe(false);
+
+          if (field === 'amount') typeAmount('min', '100');
+          if (field === 'date')
+            parts('generic-input')[0].triggerEventHandler('valueChange', '2026-10-01');
+          if (field === 'search') {
+            fixture.debugElement
+              .query(By.css('generic-search-field'))
+              .triggerEventHandler('valueChange', 'ana');
+          }
+          await settle();
+          expect(exportButton()?.disabled).toBe(true);
+
+          await new Promise(resolve => setTimeout(resolve, 350));
+          await answer(backend);
+          expect(exportButton()?.disabled).toBe(false);
+        });
+      }
+    }
+
     it('exports with the direction and the amount the list asked', async () => {
       await answer(backend);
       await openFilters();

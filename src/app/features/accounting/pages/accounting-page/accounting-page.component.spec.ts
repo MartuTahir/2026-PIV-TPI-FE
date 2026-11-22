@@ -3,7 +3,11 @@ import {
   recordCourseAccess,
 } from '../../../courses/data-access/course-access.util';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { DebugElement, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -1008,6 +1012,58 @@ describe('AccountingPageComponent', () => {
 
       expect(rows()).toBe(5);
       expect(host.querySelector<HTMLElement>('app-wallet-movements ul.list')?.inert).toBe(false);
+    });
+  });
+
+  describe('over the real resources, without the transaction before', () => {
+    it('keeps the page, says XP may be missing and retries only that read', async () => {
+      const { harness, host } = await open('/accounting/movements', {
+        realApi: true,
+        xp: [xpRow('alone', { recordedAt: '2026-10-07T10:30:00' })],
+      });
+      const http = TestBed.inject(HttpTestingController);
+      const settle = async (): Promise<void> => {
+        for (let round = 0; round < 3; round++) {
+          TestBed.tick();
+          await new Promise(resolve => setTimeout(resolve));
+          harness.detectChanges();
+        }
+      };
+      const read = (size: string): TestRequest =>
+        http.expectOne(r => r.url.endsWith('/me/movements') && r.params.get('size') === size);
+      const page = (index: number, size: number, rows: BackendCoinsMovement[]): OwnPage => ({
+        ...movementsPage(ownRows(rows), 25),
+        page: index,
+        size,
+        totalPages: Math.ceil(25 / size),
+      });
+      const rows = (): number => host.querySelectorAll('app-wallet-movements li.row').length;
+      await settle();
+      read('20').flush(page(0, 20, [coin('newest')]));
+      await settle();
+
+      harness.fixture.debugElement
+        .query(By.css('app-wallet-movements'))
+        .triggerEventHandler('pageRequested', 1);
+      await settle();
+      read('20').flush(page(1, 20, [coin('older')]));
+      read('1').flush({}, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(rows()).toBe(1);
+      const notice = host.querySelector('.xp-incomplete');
+      expect(notice?.textContent).toContain('Puede faltar XP en esta página');
+
+      notice?.querySelector<HTMLButtonElement>('button')?.click();
+      await settle();
+      http.expectNone(r => r.url.endsWith('/me/movements') && r.params.get('size') === '20');
+      read('1').flush(
+        page(19, 1, [{ ...coin('boundary'), createdDatetime: '2026-10-07T11:00:00' }]),
+      );
+      await settle();
+
+      expect(host.querySelector('.xp-incomplete')).toBeNull();
+      expect(rows()).toBe(2);
     });
   });
 

@@ -1001,6 +1001,12 @@ export class AccountingPageComponent {
     () => !!this.pageResource.error() || !!this.wholeResource.error(),
   );
 
+  /**
+   * The transaction before the page could not be read: the page stands, but the XP that moved
+   * nothing in Accounting cannot be placed on it, so a notice says it apart from `listError`.
+   */
+  protected readonly xpPlacementError = computed(() => !!this.beforeResource.error());
+
   /** The totals are of every movement of the period, so the list of auctions has none. */
   protected readonly showsTotals = computed(() => this.scope() === 'all');
   protected readonly totals = computed(() => valueOr(this.summaryResource, undefined) ?? null);
@@ -1184,6 +1190,11 @@ export class AccountingPageComponent {
   protected reloadList(): void {
     this.pageResource.reload();
     this.wholeResource.reload();
+    this.beforeResource.reload();
+  }
+
+  /** Reads again only the transaction before the page: the rows shown are good. */
+  protected reloadXpPlacement(): void {
     this.beforeResource.reload();
   }
 

@@ -21122,6 +21122,7 @@
       "unchanged": "Sem alterações",
       "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes, então a lista pode estar incompleta. Escolha um período mais curto para ver o restante.",
       "xpTruncated": "O Roadmap nos envia apenas suas {{ count }} movimentações de XP mais recentes, então o XP do período pode estar incompleto. Escolha um período mais curto.",
+      "xpPlacementFailed": "Pode faltar XP nesta página: não foi possível posicioná-lo",
       "totalsFailed": "Não foi possível carregar os totais do período",
       "loading": "Carregando movimentos...",
       "loadErrorTitle": "Não foi possível carregar seus movimentos",

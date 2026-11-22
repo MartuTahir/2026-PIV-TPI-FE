@@ -609,9 +609,31 @@ export class StaffEconomyPageComponent {
   /** Every page of the period is being read for the export: the button says so. */
   protected readonly exporting = signal(false);
 
-  /** There is something to export, read and with valid dates. */
+  /** What is typed in the search, the dates or the amount is not applied yet (see `DEBOUNCE_MS`). */
+  private readonly awaitingPause = computed(() => {
+    const applied = this.applied();
+    const range = this.amountRange();
+    const typed = amountRangeOf(this.minAmount(), this.maxAmount());
+    return (
+      this.search() !== applied.search ||
+      this.fromDay() !== applied.from ||
+      this.toDay() !== applied.to ||
+      typed.min !== range.min ||
+      typed.max !== range.max
+    );
+  });
+
+  /**
+   * There is something to export, read with what the fields say and with valid dates: a file asked
+   * during the pause of typing would have the filters of before.
+   */
   protected readonly canExport = computed(
-    () => !this.loading() && !this.exporting() && this.filtered().length > 0 && !this.rangeError(),
+    () =>
+      !this.awaitingPause() &&
+      !this.loading() &&
+      !this.exporting() &&
+      this.filtered().length > 0 &&
+      !this.rangeError(),
   );
 
   // --- Every movement of one student, in the side panel ---

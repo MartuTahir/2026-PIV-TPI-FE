@@ -130,6 +130,8 @@ export class WalletMovementsComponent {
   readonly truncatedAt = input<number | null>(null);
   /** XP movements read when the period has more. */
   readonly xpTruncatedAt = input<number | null>(null);
+  /** The page could not place the XP that moved nothing in Accounting: some may be missing. */
+  readonly xpPlacementError = input(false);
   /** Coins the course holds today (auction bids, purchases in progress); null hides the figure. */
   readonly reservedCoins = input<number | null>(null);
 
@@ -156,6 +158,8 @@ export class WalletMovementsComponent {
   readonly retry = output<void>();
   /** Emitted when "Reintentar" of the totals notice is pressed. */
   readonly totalsRetry = output<void>();
+  /** Emitted when "Reintentar" of the notice of the XP that may be missing is pressed. */
+  readonly xpPlacementRetry = output<void>();
   /** Emitted with the zero-based page the student went to. */
   readonly pageRequested = output<number>();
   /** Emitted with the movement whose detail the student opens, or null when they close it. */
