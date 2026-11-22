@@ -2,11 +2,11 @@ import { Provider } from '@angular/core';
 
 import { Observable, of } from 'rxjs';
 
-import { GradeReview, RetestCandidatesResponse } from './challenge-retest.models';
+import { GradeReview, RetestBatch, RetestCandidatesResponse } from './challenge-retest.models';
 import { ChallengeRetestService } from './challenge-retest.service';
 
 /** The retest calls the screens make when they only embed the notices. */
-type RetestStub = Pick<ChallengeRetestService, 'candidates' | 'gradeReview'>;
+type RetestStub = Pick<ChallengeRetestService, 'candidates' | 'gradeReview' | 'watchOpenBatch'>;
 
 /**
  * Test helper: answers the reads of the retest and grade review notices without HTTP, so the specs of the screens
@@ -19,6 +19,7 @@ export function provideChallengeRetestStub(overrides: Partial<RetestStub> = {}):
     provide: ChallengeRetestService,
     useValue: {
       candidates: (): Observable<RetestCandidatesResponse> => of({ candidates: [] }),
+      watchOpenBatch: (): Observable<RetestBatch | null> => of(null),
       gradeReview: (): Observable<GradeReview> =>
         of({ reviewed: false, reviewedAt: null, reasonKind: null, reviewCount: 0 }),
       ...overrides,

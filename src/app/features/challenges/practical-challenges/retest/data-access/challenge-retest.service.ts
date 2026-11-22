@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, map } from 'rxjs';
+import { EMPTY, Observable, catchError, expand, map, of, switchMap, timer } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -14,6 +14,7 @@ import {
   RetestBatch,
   RetestBatchesResponse,
   RetestCandidatesResponse,
+  isInProgress,
   normalizeRetestBatch,
   normalizeRetestCandidate,
 } from './challenge-retest.models';
@@ -41,6 +42,9 @@ export const retestBatchesEndpoint = (challengeId: string): string =>
  */
 export const gradeReviewEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/grade-review`;
+
+/** Time between two reads of an open batch that is still running, for the notices outside the retest page. */
+export const OPEN_BATCH_POLL_MS = 10000;
 
 /** Header the backend uses to answer the same batch to a repeated request. */
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -114,6 +118,45 @@ export class ChallengeRetestService {
         context: this.ownErrors(),
       })
       .pipe(map(normalizeRetestBatch));
+  }
+
+  /**
+   * Reads the newest batch of the challenge that was not confirmed yet, with its summary and attempts.
+   * @param challengeId challenge identifier
+   * @returns the open batch, or null when every batch was confirmed or there is none
+   */
+  openBatch(challengeId: string): Observable<RetestBatch | null> {
+    return this.batches(challengeId).pipe(
+      switchMap(response => {
+        const open = response.batches.find(batch => batch.confirmedAt == null);
+        return open === undefined ? of(null) : this.batch(challengeId, open.batchId);
+      }),
+    );
+  }
+
+  /**
+   * Follows the open batch of the challenge: reads it now and again while its attempts run, then stops. A failed
+   * read in between keeps the last answer and tries again on the next turn, so a short outage never freezes it.
+   * @param challengeId challenge identifier
+   * @param intervalMs time between two reads while the batch runs
+   * @returns the open batch on every read, or null when there is none
+   */
+  watchOpenBatch(
+    challengeId: string,
+    intervalMs = OPEN_BATCH_POLL_MS,
+  ): Observable<RetestBatch | null> {
+    return this.openBatch(challengeId).pipe(
+      expand(batch =>
+        batch !== null && isInProgress(batch)
+          ? timer(intervalMs).pipe(
+              switchMap(() =>
+                // error-toast-exempt: a notice; the next turn reads again.
+                this.batch(challengeId, batch.batchId).pipe(catchError(() => of(batch))),
+              ),
+            )
+          : EMPTY,
+      ),
+    );
   }
 
   /**
