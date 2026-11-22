@@ -657,6 +657,17 @@ describe('BundleLoaderComponent', () => {
       expect(element.textContent).not.toContain('Idempotency');
     });
 
+    it('never shows the server detail, even when it reads like plain language', async () => {
+      api.create.mockReturnValueOnce(
+        throwError(() => llmProblem(500, { detail: 'La base de datos rechazó el paquete' })),
+      );
+      await load();
+      page.create();
+      fixture.detectChanges();
+      expect(page.problem()).toBe('platform');
+      expect(element.textContent).not.toContain('La base de datos');
+    });
+
     it('offers to retry when the service is unavailable (503)', async () => {
       api.create
         .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))

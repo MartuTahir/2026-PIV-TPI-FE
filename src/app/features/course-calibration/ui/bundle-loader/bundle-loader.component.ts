@@ -653,8 +653,5 @@ function plainDetailOf(failure: unknown): string {
       ? ''
       : failure.message;
   }
-  const detail = failureAnswer(failure)?.body?.['detail'];
-  return typeof detail === 'string' && detail.includes(' ') && !TECHNICAL_WORDS.test(detail)
-    ? detail
-    : '';
+  return '';
 }
