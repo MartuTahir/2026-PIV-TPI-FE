@@ -38714,7 +38714,6 @@
       "last": "Last recorded capture"
     },
     "player": {
-      "label": "Answer playback",
       "noSnapshots": "There are no text snapshots to show.",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved.",
       "toggle": "See how it was written",
@@ -40819,6 +40818,7 @@
     }
   },
   "rectifyAnswers": {
+    "noAttemptedVersions": "This challenge has no attempts in this course yet.",
     "pagination": {
       "noun": "answers",
       "nav": "Answers pagination"
@@ -40850,7 +40850,7 @@
       "challenge": "Theoretical challenge",
       "title": "Filters",
       "more": "More filters",
-      "moreActive": "{{ count }} filters active"
+      "moreActive": "Active filters: {{ count }}"
     },
     "title": "Revise answers",
     "subtitle": "Answers are shown without the student's name so that the grading is impartial.",
@@ -40869,7 +40869,7 @@
       "OPEN_ANSWER": "Open answer",
       "SHORT_ANSWER": "Short answer"
     },
-    "emptyTitle": "This challenge has no open answers to rectify",
+    "emptyTitle": "This challenge has no open or short answers to rectify",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",

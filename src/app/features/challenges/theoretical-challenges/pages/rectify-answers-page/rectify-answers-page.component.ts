@@ -187,7 +187,7 @@ export class RectifyAnswersPageComponent {
   );
   /** The name of the challenge is the title; the rectification is its subtitle, once the name is known. */
   readonly pageTitle = computed(() => this.challengeName() || this.i18n.t('rectifyAnswers.title'));
-  readonly pageEyebrow = computed(() =>
+  readonly pageSubtitle = computed(() =>
     this.challengeName() ? this.i18n.t('rectifyAnswers.title') : undefined,
   );
   /** Without the course in the link there is no list of challenges and nothing to rectify against it. */

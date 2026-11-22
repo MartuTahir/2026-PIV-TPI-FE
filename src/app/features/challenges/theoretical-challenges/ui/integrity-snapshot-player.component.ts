@@ -69,7 +69,7 @@ export class IntegritySnapshotPlayerComponent {
   readonly snapshots = input.required<readonly IntegrityReviewSnapshot[]>();
   readonly events = input<readonly IntegrityReviewEvent[]>([]);
 
-  /** Index of the capture the student chose; `null` means the last one, which is the default. */
+  /** Index of the capture the teacher chose; `null` means the last one, which is the default. */
   private readonly selected = signal<number | null>(null);
   readonly lastIndex = computed(() => Math.max(0, this.snapshots().length - 1));
   readonly viewIndex = computed(() =>

@@ -1,7 +1,7 @@
 <app-page
   focusTitle
   [title]="pageTitle()"
-  [subtitle]="pageEyebrow()"
+  [subtitle]="pageSubtitle()"
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
@@ -24,7 +24,7 @@
       </generic-callout>
     }
     @if (!missingCourse()) {
-      <p class="rectify-note">{{ 'rectifyAnswers.subtitle' | t }}</p>
+      <p>{{ 'rectifyAnswers.subtitle' | t }}</p>
       @if (courseChallenges.error()) {
         <generic-callout tone="danger" [title]="'rectifyAnswers.challenges.loadError' | t">
           <p>{{ 'rectifyAnswers.challenges.loadErrorBody' | t }}</p>
@@ -63,7 +63,7 @@
             [label]="'rectifyAnswers.filters.version' | t"
             [disabled]="answerFiltersDisabled()"
             [options]="versionOptions()"
-            [value]="contentId() ?? ''"
+            [value]="contentId()"
             (valueChange)="setVersion($event)"
           />
           <generic-select
@@ -144,7 +144,7 @@
     } @else if (!contentId()) {
       <generic-empty-state
         [title]="'rectifyAnswers.emptyTitle' | t"
-        [description]="'rectifyAnswers.emptyDescription' | t"
+        [description]="'rectifyAnswers.noAttemptedVersions' | t"
       />
     } @else if (resource.isLoading() && !resource.value()) {
       <div class="loading">
@@ -218,7 +218,7 @@
                   <generic-badge tone="neutral" appearance="outline" size="sm">
                     {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
                   </generic-badge>
-                  @if (item.questionNumber != null) {
+                  @if (item.questionNumber !== undefined) {
                     <generic-badge tone="neutral" appearance="outline" size="sm">
                       {{ 'rectifyAnswers.questionNumber' | t: { number: item.questionNumber } }}
                     </generic-badge>

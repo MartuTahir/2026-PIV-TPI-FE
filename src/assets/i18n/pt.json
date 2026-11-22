@@ -38830,7 +38830,6 @@
       "last": "Última captura registrada"
     },
     "player": {
-      "label": "Reprodução da resposta",
       "noSnapshots": "Não há capturas de texto para mostrar.",
       "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida.",
       "toggle": "Ver como foi sendo escrito",
@@ -40937,6 +40936,7 @@
     }
   },
   "rectifyAnswers": {
+    "noAttemptedVersions": "Este desafio ainda não tem tentativas realizadas neste curso.",
     "pagination": {
       "noun": "respostas",
       "nav": "Paginação das respostas"
@@ -40968,7 +40968,7 @@
       "challenge": "Desafio teórico",
       "title": "Filtros",
       "more": "Mais filtros",
-      "moreActive": "{{ count }} filtros ativos"
+      "moreActive": "Filtros ativos: {{ count }}"
     },
     "title": "Retificar respostas",
     "subtitle": "As respostas são mostradas sem o nome do aluno para que a correção seja imparcial.",
@@ -40987,7 +40987,7 @@
       "OPEN_ANSWER": "Resposta aberta",
       "SHORT_ANSWER": "Resposta curta"
     },
-    "emptyTitle": "Este desafio não tem respostas abertas para retificar",
+    "emptyTitle": "Este desafio não tem respostas abertas ou curtas para retificar",
     "emptyDescription": "Este desafio ainda não tem respostas abertas ou curtas com nota registrada.",
     "saved": "A nota retificada foi registrada.",
     "back": "Voltar às entregas",

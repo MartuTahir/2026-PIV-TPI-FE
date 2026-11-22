@@ -55,8 +55,6 @@
   gap: var(--space-4);
 }
 
-.filters-main generic-select,
-.filters-more generic-select,
 .filters-body generic-select {
   min-width: 0;
 }
