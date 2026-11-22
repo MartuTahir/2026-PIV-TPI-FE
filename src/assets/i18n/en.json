@@ -34332,6 +34332,7 @@
       "errors": {
         "noTests": "The execution returned no tests. Review the suites and selectors in tests/grading.yml and validate again.",
         "executionIncomplete": "Some tests or suites did not complete. Review the time limits and results before validating again.",
+        "executionIncompleteMissingSelectors": "The tests referenced in tests/grading.yml were not found: {{ selectors }}. Check the suite or method names and validate again.",
         "timeout": "Validation exceeded the waiting time. Your changes remain in the editor. Check the status before retrying; execution may still be running.",
         "executionUnavailable": "Sandbox could not start the execution. Your changes remain in the editor. Retry when the service is available.",
         "tooLarge": "The request exceeds the allowed size. Draft previews accept up to 100 files and 512 KiB; saves are also subject to the server request limit. Reduce the content and retry.",
