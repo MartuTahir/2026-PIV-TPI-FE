@@ -37883,6 +37883,7 @@
         "submitting": "Posting...",
         "cancel": "Cancel",
         "success": "Comment posted.",
+        "editSuccess": "Comment updated successfully.",
         "errors": {
           "required": "Write a comment before sending it.",
           "tooLong": "The comment cannot be longer than 1000 characters.",

@@ -76,6 +76,7 @@ describe('ThreadPageComponent', () => {
     commentPost: ReturnType<typeof vi.fn>;
     commentAnswer: ReturnType<typeof vi.fn>;
     deleteComment: ReturnType<typeof vi.fn>;
+    updateComment: ReturnType<typeof vi.fn>;
     validatePost: ReturnType<typeof vi.fn>;
     invalidatePost: ReturnType<typeof vi.fn>;
     validateAnswer: ReturnType<typeof vi.fn>;
@@ -248,6 +249,7 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.errors.notFound': 'El contenido ya no está disponible.',
     'community.thread.comments.errors.validationFailed': 'Revisá el comentario.',
     'community.thread.comments.deleteConfirm.success': 'Comentario eliminado.',
+    'community.thread.comments.editSuccess': 'Comentario actualizado correctamente.',
   };
 
   const mockPost: PostDetail = {
@@ -382,6 +384,7 @@ describe('ThreadPageComponent', () => {
       commentPost: vi.fn(),
       commentAnswer: vi.fn(),
       deleteComment: vi.fn().mockReturnValue(of(void 0)),
+      updateComment: vi.fn(),
       validatePost: vi.fn().mockReturnValue(of(void 0)),
       invalidatePost: vi.fn().mockReturnValue(of(void 0)),
       validateAnswer: vi.fn().mockReturnValue(of(void 0)),
@@ -4511,16 +4514,113 @@ describe('ThreadPageComponent', () => {
       ]);
     });
 
+    const chooseFromMenu = (host: HTMLElement, commentId: string, label: string): void => {
+      menuOf(host, commentId)?.click();
+      fixture.detectChanges();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .find(item => item.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+    };
+
     it('still opens the delete confirmation from the menu of an own comment', async () => {
       const host = await load();
-      menuOf(host, 'post-mine')?.click();
-      fixture.detectChanges();
 
-      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
-      fixture.detectChanges();
+      chooseFromMenu(host, 'post-mine', 'Eliminar');
 
       expect(component.confirmingCommentId()).toBe('post-mine');
       expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+
+    describe('inline edit of an own comment', () => {
+      const editedComment = (text: string): PostComment => ({
+        ...comment('post-mine', 'user-author', null),
+        contentText: text,
+        contentFormat: 'MARKDOWN',
+      });
+      const commentText = (host: HTMLElement, commentId: string): string =>
+        host.querySelector(`#comment-${commentId} .comment-text`)?.textContent?.trim() ?? '';
+
+      it('opens the editor with the current text from the comment menu', async () => {
+        const host = await load();
+
+        chooseFromMenu(host, 'post-mine', 'Editar');
+
+        expect(component.editingCommentId()).toBe('post-mine');
+        expect(component.commentEditDraft()).toBe('Texto de post-mine');
+        expect(host.querySelector<HTMLTextAreaElement>('#comment-post-mine textarea')?.value).toBe(
+          'Texto de post-mine',
+        );
+      });
+
+      it('saves the new text, shows it in the thread and confirms with a toast', async () => {
+        communityService.updateComment = vi.fn().mockReturnValue(of(editedComment('Texto nuevo')));
+        const host = await load();
+        chooseFromMenu(host, 'post-mine', 'Editar');
+        component.commentEditDraft.set('Texto nuevo');
+
+        component.submitEditComment();
+        fixture.detectChanges();
+
+        expect(communityService.updateComment).toHaveBeenCalledWith('post-mine', 'Texto nuevo');
+        expect(component.editingCommentId()).toBe('');
+        expect(commentText(host, 'post-mine')).toBe('Texto nuevo');
+        expect(toastService.success).toHaveBeenCalledWith('Comentario actualizado correctamente.');
+      });
+
+      it('keeps the editor open and explains a refusal with a toast', async () => {
+        communityService.updateComment = vi.fn().mockReturnValue(
+          throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://api.example.com/errors/conflict',
+                  title: 'Conflict',
+                  status: 409,
+                  detail: 'Locked',
+                  instance: '/comments/post-mine',
+                  requestId: 'req-conflict',
+                },
+                'conflict',
+              ),
+          ),
+        );
+        const host = await load();
+        chooseFromMenu(host, 'post-mine', 'Editar');
+        component.commentEditDraft.set('Texto nuevo');
+
+        component.submitEditComment();
+        fixture.detectChanges();
+
+        expect(component.editingCommentId()).toBe('post-mine');
+        expect(component.isUpdatingComment()).toBe(false);
+        expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
+        expect(commentText(host, 'post-mine')).toBe('');
+      });
+
+      it('closes the editor without a request when the person cancels', async () => {
+        communityService.updateComment = vi.fn();
+        const host = await load();
+        chooseFromMenu(host, 'post-mine', 'Editar');
+        component.commentEditDraft.set('Texto nuevo');
+
+        component.cancelEditComment();
+        fixture.detectChanges();
+
+        expect(component.editingCommentId()).toBe('');
+        expect(communityService.updateComment).not.toHaveBeenCalled();
+        expect(commentText(host, 'post-mine')).toBe('Texto de post-mine');
+      });
+
+      it('counts a changed comment draft as unsaved work', async () => {
+        const host = await load();
+        chooseFromMenu(host, 'post-mine', 'Editar');
+        expect(component.hasUnsavedWork()).toBe(false);
+
+        component.commentEditDraft.set('Texto nuevo');
+
+        expect(component.hasUnsavedWork()).toBe(true);
+      });
     });
   });
 

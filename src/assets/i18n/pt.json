@@ -38001,6 +38001,7 @@
         "submitting": "Publicando...",
         "cancel": "Cancelar",
         "success": "Comentário publicado.",
+        "editSuccess": "Comentário atualizado corretamente.",
         "errors": {
           "required": "Escreva um comentário antes de enviá-lo.",
           "tooLong": "O comentário não pode ter mais de 1000 caracteres.",

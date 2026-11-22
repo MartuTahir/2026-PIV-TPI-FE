@@ -45,6 +45,11 @@ describe('CommentThreadComponent', () => {
     'community.richEditor.toolbar.label': 'Formato del texto',
     'community.richEditor.toolbar.bold': 'Negrita (Ctrl+B)',
     'community.thread.comments.errors.submitFailed': 'No se pudo publicar el comentario.',
+    'community.thread.actions.edit': 'Editar',
+    'community.thread.edit.contentLabel': 'Contenido',
+    'community.thread.edit.save': 'Guardar cambios',
+    'community.thread.edit.saving': 'Guardando...',
+    'community.thread.edit.cancel': 'Cancelar edición',
   };
 
   const baseComment: PostComment = {
@@ -341,6 +346,121 @@ describe('CommentThreadComponent', () => {
       chooseFromMenu('c-1', 'Eliminar');
 
       expect(requested).toHaveBeenCalledWith(baseComment);
+    });
+  });
+
+  describe('inline edit', () => {
+    const menuLabels = (commentId: string): string[] => {
+      menuButton(commentId)?.click();
+      fixture.detectChanges();
+      const labels = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(
+        item => item.textContent?.trim() ?? '',
+      );
+      menuButton(commentId)?.click();
+      fixture.detectChanges();
+      return labels;
+    };
+    const startEditing = (draft: string): void => {
+      fixture.componentRef.setInput('editingCommentId', 'c-1');
+      fixture.componentRef.setInput('editDraft', draft);
+      fixture.detectChanges();
+    };
+
+    it('offers Edit before Delete on the viewer’s own live comment', () => {
+      expect(menuLabels('c-1')).toEqual(['Editar', 'Eliminar']);
+    });
+
+    it('does not offer Edit on someone else’s comment', () => {
+      expect(menuLabels('c-2')).not.toContain('Editar');
+    });
+
+    it('does not offer Edit while the post is locked', () => {
+      fixture.componentRef.setInput('isLocked', true);
+      fixture.detectChanges();
+
+      expect(menuLabels('c-1')).not.toContain('Editar');
+    });
+
+    it('does not offer Edit on an own comment hidden by moderation', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, isHidden: true, contentText: 'Texto oculto' },
+      ]);
+      fixture.detectChanges();
+
+      expect(menuLabels('c-1')).not.toContain('Editar');
+    });
+
+    it('asks the host to edit the chosen comment', () => {
+      const requested = vi.fn();
+      component.editRequested.subscribe(requested);
+
+      chooseFromMenu('c-1', 'Editar');
+
+      expect(requested).toHaveBeenCalledWith(baseComment);
+    });
+
+    it('replaces the comment body with an editor holding the draft', () => {
+      startEditing('¿Probaste con el caso base?');
+
+      const item = root().querySelector('#comment-c-1')!;
+      expect(item.querySelector('.comment-text')).toBeNull();
+      expect(item.querySelector('generic-dropdown')).toBeNull();
+      expect(item.querySelector('textarea')?.value).toBe('¿Probaste con el caso base?');
+      expect(item.textContent).toContain('Contenido');
+      expect(root().querySelector('#comment-c-2 .comment-text')).not.toBeNull();
+    });
+
+    it('emits the trimmed new text when Save is pressed', () => {
+      const saved = vi.fn();
+      component.editSubmitted.subscribe(saved);
+      startEditing('  Texto nuevo  ');
+
+      buttonByText('Guardar cambios')?.click();
+
+      expect(saved).toHaveBeenCalledWith({ comment: baseComment, text: 'Texto nuevo' });
+    });
+
+    it('refuses an empty text and shows why', () => {
+      const saved = vi.fn();
+      component.editSubmitted.subscribe(saved);
+      startEditing('   ');
+
+      buttonByText('Guardar cambios')?.click();
+      fixture.detectChanges();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(root().textContent).toContain('Escribí un comentario antes de enviarlo.');
+    });
+
+    it('refuses a text longer than 1000 characters', () => {
+      const saved = vi.fn();
+      component.editSubmitted.subscribe(saved);
+      startEditing('x'.repeat(1001));
+
+      buttonByText('Guardar cambios')?.click();
+      fixture.detectChanges();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(root().textContent).toContain('El comentario no puede superar los 1000 caracteres.');
+    });
+
+    it('tells the host when the person cancels the edit', () => {
+      const cancelled = vi.fn();
+      component.editCancelled.subscribe(cancelled);
+      startEditing('Texto nuevo');
+
+      buttonByText('Cancelar edición')?.click();
+
+      expect(cancelled).toHaveBeenCalledWith(baseComment);
+    });
+
+    it('disables the buttons and shows the saving label while the host saves', () => {
+      startEditing('Texto nuevo');
+      fixture.componentRef.setInput('updating', true);
+      fixture.detectChanges();
+
+      expect(buttonByText('Guardando...')?.disabled).toBe(true);
+      expect(buttonByText('Cancelar edición')?.disabled).toBe(true);
     });
   });
 
@@ -704,11 +824,11 @@ describe('CommentThreadComponent actions menu', () => {
     expect(menuTrigger('c-1')?.getAttribute('aria-label')).toBe('Acciones del comentario');
   });
 
-  it('offers only Eliminar on the viewer’s own comment', () => {
+  it('offers Editar and Eliminar on the viewer’s own comment', () => {
     setup([mine]);
     openMenu('c-1');
 
-    expect(menuLabels()).toEqual(['Eliminar']);
+    expect(menuLabels()).toEqual(['Editar', 'Eliminar']);
   });
 
   it('offers only Reportar on a comment of someone else', () => {

@@ -90,7 +90,7 @@ import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import { answerAgentNotes, postAgentNotes } from '../../data-access/agent-notes';
-import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
+import { ThreadModerationCoordinator, resolveEditError } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -629,12 +629,22 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
 
+  /** ID of the own comment being edited inline, or an empty string; one comment at a time. */
+  readonly editingCommentId = signal('');
+
+  /** Text of the comment being edited. */
+  readonly commentEditDraft = signal('');
+
+  /** Whether the edited comment is being saved. */
+  readonly isUpdatingComment = signal(false);
+
   /**
-   * Something typed in the thread that leaving would lose: an answer being edited or an answer
-   * draft. Posts are edited in the editor route (`posts/:postId/edit`), which has its own guard.
+   * Something typed in the thread that leaving would lose: an answer or a comment being edited,
+   * or an answer draft. Posts are edited in the editor route (`posts/:postId/edit`), which has its
+   * own guard.
    */
   readonly hasUnsavedWork = computed(
-    () => this.isAnswerEditDirty() || this.answerText().trim() !== '',
+    () => this.isAnswerEditDirty() || this.isCommentEditDirty() || this.answerText().trim() !== '',
   );
 
   /** True while the "leave without saving?" confirmation is up. */
@@ -685,10 +695,12 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
-    const started = this.moderation.startEditAnswer(answer, false, this.isAnswerEditDirty(), () => {
+    const otherEditDirty = this.isAnswerEditDirty() || this.isCommentEditDirty();
+    const started = this.moderation.startEditAnswer(answer, false, otherEditDirty, () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
     });
     if (!started) return;
+    this.cancelEditComment();
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
     afterNextRender(() => this.answerEditEditor()?.focus(), { injector: this.injector });
@@ -737,6 +749,64 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       },
       editedAnswer?.isHidden === true,
     );
+  }
+
+  /** Whether the comment being edited has a text different from the saved one. */
+  isCommentEditDirty(): boolean {
+    const id = this.editingCommentId();
+    if (!id) return false;
+    const saved = this.findComment(id)?.contentText ?? '';
+    return this.commentEditDraft() !== saved;
+  }
+
+  /** Opens the inline editor of an own comment, unless another edit holds unsaved changes. */
+  startEditComment(comment: PostComment): void {
+    if (this.editingCommentId() === comment.id) return;
+    if (this.isCommentEditDirty() || this.isAnswerEditDirty()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
+      return;
+    }
+    this.moderation.cancelEditAnswer();
+    this.commentEditDraft.set(comment.contentText ?? '');
+    this.editingCommentId.set(comment.id);
+  }
+
+  /** Closes the inline editor without saving; the comment block gives the focus back. */
+  cancelEditComment(): void {
+    if (this.isUpdatingComment()) return;
+    this.editingCommentId.set('');
+    this.commentEditDraft.set('');
+  }
+
+  /** Saves the edited comment; a refusal keeps the editor open and is explained in a toast. */
+  submitEditComment(): void {
+    const commentId = this.editingCommentId();
+    if (!commentId || this.isUpdatingComment()) return;
+    const text = this.commentEditDraft().trim();
+    if (!text) return;
+
+    const edited = this.findComment(commentId);
+    this.isUpdatingComment.set(true);
+    this.communityService
+      .updateComment(commentId, text)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          // Sent as Markdown: if the response does not say so, it still is.
+          this.replaceComment(commentId, {
+            ...updated,
+            contentFormat: updated.contentFormat ?? 'MARKDOWN',
+          });
+          this.isUpdatingComment.set(false);
+          this.editingCommentId.set('');
+          this.commentEditDraft.set('');
+          this.showPageToast('success', this.i18n.t('community.thread.comments.editSuccess'));
+        },
+        error: err => {
+          this.isUpdatingComment.set(false);
+          this.showPageToast('error', resolveEditError(err, this.i18n, edited?.isHidden === true));
+        },
+      });
   }
 
   requestDeletePost(post: PostDetail): void {
@@ -969,6 +1039,26 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       list.map(a =>
         a.comments ? { ...a, comments: a.comments.filter(c => c.id !== commentId) } : a,
       ),
+    );
+  }
+
+  /** Puts the edited comment in place of the old one, in the question or in its answer. */
+  private replaceComment(commentId: string, updated: PostComment): void {
+    const swap = (comments: PostComment[]): PostComment[] =>
+      comments.map(c => (c.id === commentId ? { ...c, ...updated } : c));
+    this.post.update(p => (p?.comments ? { ...p, comments: swap(p.comments) } : p));
+    this.answers.update(list =>
+      list.map(a => (a.comments ? { ...a, comments: swap(a.comments) } : a)),
+    );
+  }
+
+  /** The comment with that ID, in the question or in any answer. */
+  private findComment(commentId: string): PostComment | undefined {
+    return (
+      this.post()?.comments?.find(c => c.id === commentId) ??
+      this.answers()
+        .flatMap(a => a.comments ?? [])
+        .find(c => c.id === commentId)
     );
   }
 

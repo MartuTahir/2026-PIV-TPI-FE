@@ -37883,6 +37883,7 @@
         "submitting": "Publicando...",
         "cancel": "Cancelar",
         "success": "Comentario publicado.",
+        "editSuccess": "Comentario actualizado correctamente.",
         "errors": {
           "required": "Escribí un comentario antes de enviarlo.",
           "tooLong": "El comentario no puede superar los 1000 caracteres.",
