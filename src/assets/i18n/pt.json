@@ -7450,13 +7450,14 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Ler",
+          "label": "Leitura",
           "description": "Consultar seus cursos, questionários e rubricas."
         },
         "agent.draft": {
-          "label": "Preparar rascunhos",
-          "description": "Criar e editar rascunhos. Nada é publicado sem a sua revisão."
-        }
+          "label": "Escrita",
+          "description": "Criar rascunhos ocultos e questões no seu banco. Nada é publicado sem a sua revisão."
+        },
+        "hint": "«Escrita» só cria rascunhos ocultos e questões de banco: nunca publica nem apaga nada."
       },
       "dialog": {
         "title": "Criar token para agente",
@@ -7507,6 +7508,197 @@
         "ineligible": "Sua conta não pode criar tokens de agente.",
         "limit": "Você atingiu o máximo de tokens ativos. Revogue um para criar outro.",
         "unknown": "Não foi possível criar o token. Revise os dados e tente de novo."
+      },
+      "tabs": {
+        "label": "Seções de acesso para agentes",
+        "tokens": "Tokens",
+        "connect": "Conectar agente",
+        "tools": "Ferramentas"
+      },
+      "install": {
+        "intro": {
+          "title": "Como funciona",
+          "short": {
+            "reads": "Lê seus cursos, questões e rubricas",
+            "drafts": "Cria rascunhos ocultos e questões",
+            "never": "Nunca publica nem vê dados de um aluno"
+          },
+          "server": "Endereço do servidor"
+        },
+        "security": {
+          "title": "Seu token é como sua senha",
+          "short": "Ele aparece uma única vez: não o cole em chats nem em repositórios."
+        },
+        "pick": {
+          "title": "Seu equipamento",
+          "os": "Sistema operacional",
+          "client": "Ferramenta"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "Não testado",
+        "untested": "Não testado pela equipe",
+        "untestedNote": "Ainda não testamos esta ferramenta com o AulaQuest. Os passos seguem a documentação oficial dela: se algo não bater, avise-nos.",
+        "showing": "Mostrando os passos para {{ client }} no {{ os }}.",
+        "steps": {
+          "title": "Passos para {{ client }} no {{ os }}",
+          "requirements": {
+            "title": "Confira os requisitos",
+            "http": "Tenha o {{ client }} instalado e atualizado. Não é preciso instalar mais nada: o {{ client }} se conecta direto ao servidor do AulaQuest.",
+            "powershell": "Os comandos são para o PowerShell, não para o Prompt de Comando."
+          },
+          "token": {
+            "title": "Crie um token",
+            "text": "Marque Leitura e, se quiser que o agente prepare rascunhos, também Escrita: as ferramentas de rascunho precisam das duas permissões. Copie o token assim que ele aparecer."
+          },
+          "save": {
+            "title": "Carregue o token sem deixá-lo no histórico",
+            "prompt": "Cole seu token",
+            "unix": "Cole o token e pressione Enter: ele não aparece na tela e não fica no histórico. Vale para este terminal; se abrir outro, repita.",
+            "fish": "Se você usa fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Cole o token e pressione Enter: ele não aparece na tela e o histórico guarda só o nome da variável. Vale para esta janela do PowerShell.",
+            "persistTitle": "Para não repetir em cada terminal",
+            "persistUnix": "O {{ client }} lê o token do ambiente toda vez que inicia. Salve-o em um arquivo que só você pode ler e carregue-o a partir de {{ file }}:",
+            "persistWindows": "O {{ client }} lê o token do ambiente toda vez que inicia. Salve-o como variável do seu usuário do Windows (fica em texto simples, como qualquer variável de ambiente) e abra o {{ client }} de novo:"
+          },
+          "register": {
+            "title": "Registre o servidor",
+            "claudeCode": "O Claude Code guarda o token em {{ file }}, em texto simples: não compartilhe esse arquivo.",
+            "codex": "O Codex guarda só o nome da variável, nunca o token. Por isso TPI_MCP_TOKEN precisa existir no terminal onde você abre o codex: se faltar, ele se conecta sem token e o servidor o rejeita.",
+            "gemini": "O Gemini CLI guarda o token em {{ file }}, em texto simples. O Google o substituiu pelo Antigravity CLI: se você já mudou, o comando pode ser diferente.",
+            "opencodeEdit": "Depois abra {{ file }} e adicione \"oauth\": false (sem isso, o opencode tenta fazer login por conta própria). A entrada fica assim:"
+          },
+          "verify": {
+            "title": "Confira se conectou",
+            "claudeCode": "Deve aparecer Connected. Dentro do Claude Code, /mcp mostra aulaquest com suas ferramentas.",
+            "codex": "aulaquest deve aparecer na lista. Dentro do Codex, /mcp mostra suas ferramentas.",
+            "gemini": "aulaquest deve aparecer como conectado.",
+            "opencode": "aulaquest deve aparecer como conectado."
+          }
+        },
+        "try": {
+          "title": "Experimente",
+          "lead": "Peça algo em linguagem natural; o agente escolhe sozinho qual ferramenta usar. Por exemplo:",
+          "cohorts": "Liste minhas turmas e diga quais estão em rascunho.",
+          "sections": "Quais unidades e seções tem minha turma de Programação IV?",
+          "question": "Crie no banco de questões dessa turma uma questão de múltipla escolha sobre herança em Java, com 4 opções.",
+          "unit": "Monte uma unidade oculta com três links de leitura sobre testes na minha turma em rascunho.",
+          "copy": "Copiar exemplo",
+          "copied": "Exemplo copiado",
+          "copyFailed": "Não foi possível copiar",
+          "note": "O que o agente cria fica oculto, em rascunho ou no seu banco de questões. Revise e publique você mesmo pelo AulaQuest."
+        },
+        "manage": {
+          "title": "Trocar ou revogar o token",
+          "revoke": "Para revogá-lo, toque em Revogar na linha dele na aba Tokens. O agente perde o acesso na próxima ação.",
+          "rotate": "Para trocá-lo (por exemplo, quando vencer), crie um token novo, carregue-o como no passo 3 e depois:",
+          "rotateClaudeCode": "Apague o registro anterior e repita o passo 4:",
+          "rotateGemini": "Apague o registro anterior e repita o passo 4:",
+          "rotateEnv": "Mais nada: o {{ client }} lê o token novo do ambiente. Se você o salvou em um arquivo ou em uma variável de usuário, substitua-o lá."
+        },
+        "trouble": {
+          "title": "Se algo falhar",
+          "rejected": {
+            "label": "Token inválido (401)",
+            "text": "Confira se você copiou o token inteiro e se ele não venceu nem foi revogado. Se a ferramenta o lê do ambiente, verifique se TPI_MCP_TOKEN existe onde você a abriu."
+          },
+          "login": {
+            "label": "Pede para fazer login",
+            "text": "A ferramenta não está enviando o token. Confira a variável de ambiente; no opencode, que a entrada tenha \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "Não tem permissão para criar",
+            "text": "Seu token tem só Leitura. Crie outro com Leitura e Escrita."
+          },
+          "rateLimited": {
+            "label": "Solicitações demais (429)",
+            "text": "Espere os segundos que a mensagem indica e tente de novo."
+          },
+          "unavailable": {
+            "label": "Uma página de erro em vez de uma resposta",
+            "text": "O servidor não está disponível ou a rede o bloqueia. Tente mais tarde; se continuar, avise quem administra o AulaQuest na sua instituição."
+          }
+        },
+        "tools": {
+          "title": "Ferramentas do agente",
+          "lead": "As {{ total }} ações que o agente pode usar. Ele as escolhe sozinho conforme o que você pedir: não é preciso nomeá-las.",
+          "search": "Buscar ferramenta",
+          "clearSearch": "Limpar busca",
+          "scope": "Permissão",
+          "all": "Todas",
+          "results": "{{ count }} de {{ total }} ferramentas",
+          "emptyTitle": "Nenhuma ferramenta corresponde.",
+          "emptyText": "Tente outra palavra ou mostre todas.",
+          "clear": "Limpar filtros",
+          "groups": {
+            "course": "Cursos e estrutura",
+            "courseDrafts": "Rascunhos de curso",
+            "cohortSummaries": "Resumos da turma",
+            "courseImport": "Curso completo em um passo",
+            "questionBank": "Banco de questões",
+            "challenges": "Desafios",
+            "rubrics": "Rubricas e catálogos",
+            "market": "Mercado"
+          },
+          "items": {
+            "listCourseBases": "Lista as disciplinas (bases de curso) de uma instituição ou as das suas turmas.",
+            "listMyCohorts": "Lista as turmas que você leciona, com o status de cada uma.",
+            "getCohort": "Mostra uma das suas turmas.",
+            "listSections": "Lista as unidades e seções de uma turma.",
+            "listContents": "Lista os materiais de uma turma ou de uma seção.",
+            "getCourseStructure": "Mostra de uma vez a árvore de uma turma que você leciona: unidades, seções e materiais.",
+            "createCohortDraft": "Cria uma turma em rascunho para uma disciplina existente.",
+            "cloneCohortDraft": "Copia uma turma que você leciona em uma nova turma em rascunho, com tudo oculto e você como único professor.",
+            "createHiddenSection": "Cria uma unidade ou seção oculta em uma turma em rascunho.",
+            "createLinkContent": "Adiciona um link ou um vídeo externo (https) a uma seção oculta.",
+            "getCohortSummary": "Mostra os totais de uma turma que você leciona: inscrições, convites, grupos e frequência.",
+            "getPendingCorrectionsSummary": "Conta as respostas sem correção e os recursos abertos de uma turma, sem mostrar as respostas.",
+            "getGradeSummary": "Mostra as notas agregadas de uma turma (média, mediana, distribuição), nunca a de um aluno.",
+            "validateCourseImport": "Revisa um curso completo antes de criá-lo, sem criar nada.",
+            "importCourse": "Cria um curso completo em rascunho: turma, unidades, seções, materiais e questionários ocultos.",
+            "getCourseImport": "Mostra o andamento da criação de um curso completo.",
+            "listCourseImports": "Lista as criações de cursos completos de uma turma.",
+            "searchItems": "Busca no seu banco de questões, sem mostrar as respostas corretas.",
+            "listBankCategories": "Lista as categorias do banco de questões de uma turma que você leciona.",
+            "getItem": "Mostra uma questão do banco, com o seu gabarito.",
+            "createItem": "Cria uma questão no banco de uma turma que você leciona.",
+            "createItems": "Cria de 1 a 20 questões de uma vez nesse banco.",
+            "listChallenges": "Lista os seus desafios, de todas as suas turmas ou de uma.",
+            "getChallenge": "Mostra um desafio e o seu status.",
+            "getTheoreticalContent": "Mostra o questionário de um desafio teórico, com os seus gabaritos.",
+            "createTheoreticalChallenge": "Cria um desafio teórico em rascunho, sem questões e sem publicar.",
+            "composeTheoreticalQuiz": "Monta o questionário de um desafio teórico em rascunho com questões do banco ou novas, sem publicá-lo.",
+            "getRubric": "Mostra a rubrica de avaliação de um desafio prático.",
+            "listEvaluationProfiles": "Lista os perfis de avaliação publicados ou os seus.",
+            "getCriteriaCatalog": "Mostra o catálogo de critérios de rubrica.",
+            "getCriteriaPresets": "Mostra critérios sugeridos para uma linguagem de programação.",
+            "getTechnologyCatalog": "Mostra o catálogo de tecnologias dos desafios práticos.",
+            "validateRubric": "Revisa uma rubrica em JSON ou YAML sem salvá-la.",
+            "listMarketTemplates": "Lista os modelos de itens do mercado e quais o agente pode usar.",
+            "listMarketItems": "Lista as ofertas, baús, metas ou rascunhos de leilão do mercado de uma turma que você leciona.",
+            "createMarketOfferDraft": "Cria uma oferta pausada de escudo, vida extra ou potenciador de XP no mercado de uma turma.",
+            "createChestDraft": "Cria um baú em rascunho com prêmios das ofertas da turma e probabilidades visíveis.",
+            "createGoalDraft": "Cria uma meta coletiva sem publicar; se não for alcançada, devolve as moedas.",
+            "createAuctionDraft": "Cria um leilão em rascunho e sem data; quem perde nunca paga."
+          }
+        },
+        "cannot": {
+          "title": "O que o agente não pode fazer",
+          "lead": "Mesmo que você peça, o AulaQuest recusa:",
+          "publish": "Publicar, ativar ou arquivar cursos, seções ou desafios.",
+          "edit": "Editar ou apagar nada que já exista, exceto montar o questionário de um desafio teórico em rascunho.",
+          "visible": "Mostrar algo aos seus alunos: tudo o que cria fica oculto, em rascunho ou pausado.",
+          "market": "Ativar ofertas nem publicar baús, metas ou leilões do mercado, cobrar de quem perde um leilão nem oferecer créditos de IA ou potenciadores de moedas.",
+          "grade": "Dar nota ou corrigir, nem ver dados de um aluno (inscrições, entregas, tentativas ou notas): de uma turma só vê resumos agregados.",
+          "files": "Enviar arquivos, criar repositórios ou criar desafios práticos.",
+          "settings": "Salvar rubricas, atribuir professores ou ativar o assistente de IA de um curso.",
+          "accounts": "Ver códigos de convite, outros usuários ou outros tokens.",
+          "keysTitle": "Ele vê o mesmo que você",
+          "keys": "Ele pode ler os gabaritos das suas questões e desafios, como você. Leve isso em conta antes de compartilhar o que ele responde."
+        }
       }
     },
     "assistantKey": {

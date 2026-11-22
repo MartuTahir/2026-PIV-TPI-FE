@@ -7450,13 +7450,14 @@
       },
       "scopes": {
         "agent.read": {
-          "label": "Read",
+          "label": "Read access",
           "description": "Look up your courses, quizzes and rubrics."
         },
         "agent.draft": {
-          "label": "Prepare drafts",
-          "description": "Create and edit drafts. Nothing is published without your review."
-        }
+          "label": "Write access",
+          "description": "Create hidden drafts and questions in your bank. Nothing is published without your review."
+        },
+        "hint": "\"Write access\" only creates hidden drafts and bank questions: it never publishes or deletes anything."
       },
       "dialog": {
         "title": "Create agent token",
@@ -7507,6 +7508,197 @@
         "ineligible": "Your account cannot create agent tokens.",
         "limit": "You reached the maximum of active tokens. Revoke one to create another.",
         "unknown": "The token could not be created. Check the data and try again."
+      },
+      "tabs": {
+        "label": "Agent access sections",
+        "tokens": "Tokens",
+        "connect": "Connect agent",
+        "tools": "Tools"
+      },
+      "install": {
+        "intro": {
+          "title": "How it works",
+          "short": {
+            "reads": "Reads your courses, questions and rubrics",
+            "drafts": "Creates hidden drafts and questions",
+            "never": "Never publishes or sees a student's data"
+          },
+          "server": "Server address"
+        },
+        "security": {
+          "title": "Your token is like your password",
+          "short": "It is shown only once: do not paste it into chats or repositories."
+        },
+        "pick": {
+          "title": "Your setup",
+          "os": "Operating system",
+          "client": "Tool"
+        },
+        "os": {
+          "linux": "Linux",
+          "macos": "macOS",
+          "windows": "Windows"
+        },
+        "untestedTag": "Not tested",
+        "untested": "Not tested by the team",
+        "untestedNote": "We have not tested this tool with AulaQuest yet. The steps follow its official documentation: if something does not match, let us know.",
+        "showing": "Showing the steps for {{ client }} on {{ os }}.",
+        "steps": {
+          "title": "Steps for {{ client }} on {{ os }}",
+          "requirements": {
+            "title": "Check the requirements",
+            "http": "Have {{ client }} installed and up to date. Nothing else needs to be installed: {{ client }} connects straight to the AulaQuest server.",
+            "powershell": "The commands are for PowerShell, not for the Command Prompt."
+          },
+          "token": {
+            "title": "Create a token",
+            "text": "Check Read access and, if you want the agent to prepare drafts, also Write access: the draft tools need both permissions. Copy the token as soon as it appears."
+          },
+          "save": {
+            "title": "Load the token without leaving it in the history",
+            "prompt": "Paste your token",
+            "unix": "Paste the token and press Enter: it is not shown on screen and is not kept in the history. It applies to this terminal; if you open another one, repeat it.",
+            "fish": "If you use fish: read -s -x TPI_MCP_TOKEN",
+            "windows": "Paste the token and press Enter: it is not shown on screen and the history keeps only the variable name. It applies to this PowerShell window.",
+            "persistTitle": "To avoid repeating it in every terminal",
+            "persistUnix": "{{ client }} reads the token from the environment every time it starts. Save it in a file only you can read and load it from {{ file }}:",
+            "persistWindows": "{{ client }} reads the token from the environment every time it starts. Save it as a variable of your Windows user (it stays in plain text, like any environment variable) and open {{ client }} again:"
+          },
+          "register": {
+            "title": "Register the server",
+            "claudeCode": "Claude Code stores the token in {{ file }}, in plain text: do not share that file.",
+            "codex": "Codex stores only the variable name, never the token. That is why TPI_MCP_TOKEN must exist in the terminal where you open codex: if it is missing, it connects without a token and the server rejects it.",
+            "gemini": "Gemini CLI stores the token in {{ file }}, in plain text. Google replaced it with Antigravity CLI: if you already switched, the command may be different.",
+            "opencodeEdit": "Then open {{ file }} and add \"oauth\": false (without it, opencode tries to sign in on its own). The entry ends up like this:"
+          },
+          "verify": {
+            "title": "Check that it connected",
+            "claudeCode": "It must say Connected. Inside Claude Code, /mcp shows aulaquest with its tools.",
+            "codex": "aulaquest must appear in the list. Inside Codex, /mcp shows its tools.",
+            "gemini": "aulaquest must appear as connected.",
+            "opencode": "aulaquest must appear as connected."
+          }
+        },
+        "try": {
+          "title": "Try it",
+          "lead": "Ask it something in plain language; the agent picks the tool on its own. For example:",
+          "cohorts": "List my cohorts and tell me which ones are drafts.",
+          "sections": "Which units and sections does my Programming IV cohort have?",
+          "question": "Create a multiple-choice question about inheritance in Java, with 4 options, in the question bank of that cohort.",
+          "unit": "Build a hidden unit with three reading links about testing in my draft cohort.",
+          "copy": "Copy example",
+          "copied": "Example copied",
+          "copyFailed": "Could not copy",
+          "note": "Whatever the agent creates stays hidden, as a draft or in your question bank. Review it and publish it yourself from AulaQuest."
+        },
+        "manage": {
+          "title": "Change or revoke the token",
+          "revoke": "To revoke it, select Revoke on its row in the Tokens tab. The agent loses access on its next action.",
+          "rotate": "To change it (for example, when it expires), create a new token, load it as in step 3 and then:",
+          "rotateClaudeCode": "Remove the previous registration and repeat step 4:",
+          "rotateGemini": "Remove the previous registration and repeat step 4:",
+          "rotateEnv": "Nothing else: {{ client }} reads the new token from the environment. If you saved it in a file or in a user variable, replace it there."
+        },
+        "trouble": {
+          "title": "If something fails",
+          "rejected": {
+            "label": "Invalid token (401)",
+            "text": "Check that you copied the whole token and that it has not expired or been revoked. If the tool reads it from the environment, make sure TPI_MCP_TOKEN exists where you opened it."
+          },
+          "login": {
+            "label": "It asks you to sign in",
+            "text": "The tool is not sending the token. Check the environment variable; in opencode, that the entry has \"oauth\": false."
+          },
+          "forbidden": {
+            "label": "It has no permission to create",
+            "text": "Your token has Read access only. Create another one with Read and Write access."
+          },
+          "rateLimited": {
+            "label": "Too many requests (429)",
+            "text": "Wait the seconds the message says and try again."
+          },
+          "unavailable": {
+            "label": "An error page instead of an answer",
+            "text": "The server is not available or the network blocks it. Try later; if it persists, tell whoever runs AulaQuest at your institution."
+          }
+        },
+        "tools": {
+          "title": "Agent tools",
+          "lead": "The {{ total }} actions the agent can use. It picks them on its own from what you ask: no need to name them.",
+          "search": "Search tool",
+          "clearSearch": "Clear search",
+          "scope": "Permission",
+          "all": "All",
+          "results": "{{ count }} of {{ total }} tools",
+          "emptyTitle": "No tool matches.",
+          "emptyText": "Try another word or show them all.",
+          "clear": "Clear filters",
+          "groups": {
+            "course": "Courses and structure",
+            "courseDrafts": "Course drafts",
+            "cohortSummaries": "Cohort summaries",
+            "courseImport": "Whole course in one step",
+            "questionBank": "Question bank",
+            "challenges": "Challenges",
+            "rubrics": "Rubrics and catalogs",
+            "market": "Market"
+          },
+          "items": {
+            "listCourseBases": "Lists the subjects (course bases) of an institution or those of your cohorts.",
+            "listMyCohorts": "Lists the cohorts you teach, with their status.",
+            "getCohort": "Shows one of your cohorts.",
+            "listSections": "Lists the units and sections of a cohort.",
+            "listContents": "Lists the materials of a cohort or of a section.",
+            "getCourseStructure": "Shows at once the tree of a cohort you teach: units, sections and materials.",
+            "createCohortDraft": "Creates a draft cohort for an existing subject.",
+            "cloneCohortDraft": "Copies a cohort you teach into a new draft cohort, with everything hidden and you as the only professor.",
+            "createHiddenSection": "Creates a hidden unit or section in a draft cohort.",
+            "createLinkContent": "Adds a link or an external video (https) to a hidden section.",
+            "getCohortSummary": "Shows the totals of a cohort you teach: enrollments, invitations, groups and attendance.",
+            "getPendingCorrectionsSummary": "Counts the uncorrected answers and open appeals of a cohort, without showing the answers.",
+            "getGradeSummary": "Shows the aggregated grades of a cohort (average, median, distribution), never a single student's.",
+            "validateCourseImport": "Checks a whole course before creating it, without creating anything.",
+            "importCourse": "Creates a whole draft course: cohort, units, sections, materials and hidden quizzes.",
+            "getCourseImport": "Shows how the creation of a whole course is going.",
+            "listCourseImports": "Lists the whole-course creations of a cohort.",
+            "searchItems": "Searches your question bank, without showing the correct answers.",
+            "listBankCategories": "Lists the categories of the question bank of a cohort you teach.",
+            "getItem": "Shows one question of the bank, with its answer key.",
+            "createItem": "Creates a question in the bank of a cohort you teach.",
+            "createItems": "Creates 1 to 20 questions at once in that bank.",
+            "listChallenges": "Lists your challenges, from all your cohorts or from one.",
+            "getChallenge": "Shows a challenge and its status.",
+            "getTheoreticalContent": "Shows the quiz of a theoretical challenge, with its answer keys.",
+            "createTheoreticalChallenge": "Creates a draft theoretical challenge, with no questions and unpublished.",
+            "composeTheoreticalQuiz": "Builds the quiz of a draft theoretical challenge with bank or new questions, without publishing it.",
+            "getRubric": "Shows the evaluation rubric of a practical challenge.",
+            "listEvaluationProfiles": "Lists the published evaluation profiles or your own.",
+            "getCriteriaCatalog": "Shows the catalog of rubric criteria.",
+            "getCriteriaPresets": "Shows suggested criteria for a programming language.",
+            "getTechnologyCatalog": "Shows the technology catalog of practical challenges.",
+            "validateRubric": "Checks a rubric in JSON or YAML without saving it.",
+            "listMarketTemplates": "Lists the market item templates and which ones the agent can use.",
+            "listMarketItems": "Lists the offers, chests, goals or auction drafts of the market of a cohort you teach.",
+            "createMarketOfferDraft": "Creates a paused shield, extra life or XP booster offer in the market of a cohort.",
+            "createChestDraft": "Creates a draft chest with prizes from the cohort offers and visible odds.",
+            "createGoalDraft": "Creates an unpublished collective goal; if it is not reached, the coins are refunded.",
+            "createAuctionDraft": "Creates an unscheduled draft auction; losing bidders never pay."
+          }
+        },
+        "cannot": {
+          "title": "What the agent cannot do",
+          "lead": "Even if you ask it to, AulaQuest refuses:",
+          "publish": "Publish, activate or archive courses, sections or challenges.",
+          "edit": "Edit or delete anything that already exists, except building the quiz of a draft theoretical challenge.",
+          "visible": "Show anything to your students: everything it creates stays hidden, as a draft or paused.",
+          "market": "Activate offers or publish market chests, goals or auctions, charge losing bidders, or offer AI credits or coin boosters.",
+          "grade": "Grade or correct, or see a student's data (enrollments, submissions, attempts or grades): of a cohort it only sees aggregated summaries.",
+          "files": "Upload files, create repositories or create practical challenges.",
+          "settings": "Save rubrics, assign professors or turn on the AI assistant of a course.",
+          "accounts": "See invitation codes, other users or other tokens.",
+          "keysTitle": "It sees what you see",
+          "keys": "It can read the answer keys of your questions and challenges, as you can. Keep that in mind before sharing what it answers."
+        }
       }
     },
     "assistantKey": {
