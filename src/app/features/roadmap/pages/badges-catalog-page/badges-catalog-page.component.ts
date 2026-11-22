@@ -351,8 +351,11 @@ export class BadgesCatalogPageComponent {
     effect(onCleanup => {
       const courseId = this.courseCohortId();
       if (this.isStudent() || !this.permissions.can('manageBadges') || !courseId) return;
-      const unsubscribe = this.events.subscribe(courseId, type => {
-        if (type === 'badges_changed') this.catalog.reload();
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (type !== 'badges_changed') return;
+        // `awarded` reaches staff each time a student earns a badge: it moves the statistics, not the catalog.
+        if (!isAwardedEvent(payload)) this.catalog.reload();
+        if (this.statsOpen()) this.stats.reload();
       });
       onCleanup(unsubscribe);
     });
@@ -1639,4 +1642,9 @@ export class BadgesCatalogPageComponent {
   }
 
   private readonly paintedIcons = new Map<string, GenericIcon>();
+}
+
+/** A badge was earned by a student: Roadmap sends `change: awarded`; a catalog edit sends `catalog`. */
+function isAwardedEvent(payload: unknown): boolean {
+  return (payload as { change?: unknown } | null)?.change === 'awarded';
 }

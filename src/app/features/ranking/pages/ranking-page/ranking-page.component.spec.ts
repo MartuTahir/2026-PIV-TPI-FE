@@ -21,6 +21,11 @@ import {
   spanishSubset,
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { EVENT_BURST_MS } from '../../../roadmap/data-access/recovery/event-burst';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../../roadmap/data-access/recovery/recovery-events.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
@@ -466,6 +471,58 @@ describe('RankingPageComponent', () => {
     fixture.detectChanges();
     // All the remaining students share second place, so none has a P10 zone.
     expect(cells('first-child')).toHaveLength(0);
+  });
+
+  it('reads the ranking again, once, after a burst of staff or student stream events', () => {
+    vi.useFakeTimers();
+    try {
+      let emit: (type: RecoveryStreamEvent) => void = () => undefined;
+      const unsubscribe = vi.fn<() => void>();
+      const getRanking = vi.fn((): Observable<StaffRankingView> => of(staffOf(3)));
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideSystemSettingsTesting(),
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          { provide: RankingDataPort, useValue: { getRanking } },
+          {
+            provide: RecoveryEventsService,
+            useValue: {
+              subscribe: (
+                _courseId: string,
+                listener: (type: RecoveryStreamEvent) => void,
+              ): (() => void) => {
+                emit = listener;
+                return unsubscribe;
+              },
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const initialReads = getRanking.mock.calls.length;
+
+      // Staff hear `progress_changed`, students `ranking_changed`; any other event is not about the ranking.
+      emit('progress_changed');
+      emit('ranking_changed');
+      emit('badges_changed');
+      emit('progress_changed');
+      vi.advanceTimersByTime(EVENT_BURST_MS - 1);
+      fixture.detectChanges();
+      expect(getRanking).toHaveBeenCalledTimes(initialReads);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(getRanking).toHaveBeenCalledTimes(initialReads + 1);
+
+      fixture.destroy();
+      expect(unsubscribe).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('draws a profile photo only once it loads, and the initials for a broken one', async () => {

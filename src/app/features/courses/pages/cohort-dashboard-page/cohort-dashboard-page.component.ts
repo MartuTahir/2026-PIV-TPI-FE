@@ -21,6 +21,7 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
+import { debounceBurst } from '../../../roadmap/data-access/recovery/event-burst';
 import { RecoveryEventsService } from '../../../roadmap/data-access/recovery/recovery-events.service';
 import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
 import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
@@ -173,10 +174,14 @@ export class CohortDashboardPageComponent {
   private readonly timelineEvents: EffectRef = effect(onCleanup => {
     const courseId = this.cohortId();
     if (!courseId) return;
+    const reload = debounceBurst(() => this.xpTimeline.reload());
     const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
-      if (type === 'progress_changed') this.xpTimeline.reload();
+      if (type === 'progress_changed') reload();
     });
-    onCleanup(unsubscribe);
+    onCleanup(() => {
+      unsubscribe();
+      reload.cancel();
+    });
   });
 
   /**
