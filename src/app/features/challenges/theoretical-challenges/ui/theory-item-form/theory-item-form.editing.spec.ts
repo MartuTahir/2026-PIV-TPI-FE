@@ -799,4 +799,100 @@ describe('AI correction switch of an open answer', () => {
 
     expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
   });
+
+  describe('clears server fieldErrors when the teacher edits the affected field (R2-M3)', () => {
+    const renderWithErrors = (
+      type: TheoryItemType,
+      fieldErrors: Record<string, string>,
+    ): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', type);
+      fixture.componentRef.setInput('fieldErrors', fieldErrors);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('hides the calculated formula error as soon as calcFormula changes, and shows it again on new errors', () => {
+      const fixture = renderWithErrors('CALCULATED', {
+        'criterion.formula': 'La fórmula no es válida.',
+        'criterion.tolerance': 'Falta la tolerancia',
+      });
+      const form = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(form.getFieldError('criterion.formula')).toBe('La fórmula no es válida.');
+      expect(host.querySelector('.calc-formula-input')?.textContent).toContain(
+        'La fórmula no es válida.',
+      );
+      expect(form.getFieldError('criterion.tolerance')).toBe('Falta la tolerancia');
+
+      form.calcFormula.set('x * 2');
+      fixture.detectChanges();
+
+      expect(form.getFieldError('criterion.formula')).toBe('');
+      expect(host.querySelector('.calc-formula-input')?.textContent).not.toContain(
+        'La fórmula no es válida.',
+      );
+      expect(form.getFieldError('criterion.tolerance')).toBe('Falta la tolerancia');
+
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.formula': 'La fórmula no es válida.',
+      });
+      fixture.detectChanges();
+
+      expect(form.getFieldError('criterion.formula')).toBe('La fórmula no es válida.');
+    });
+
+    it('clears a specific calculated variable error only when that variable changes', () => {
+      const fixture = renderWithErrors('CALCULATED', {
+        'payload.variables[1].name': 'Nombre inválido',
+      });
+      const form = fixture.componentInstance;
+      form.addCalcVariable();
+      fixture.componentRef.setInput('fieldErrors', {
+        'payload.variables[1].name': 'Nombre inválido',
+      });
+      fixture.detectChanges();
+
+      form.updateCalcVariable(0, { name: 'a' });
+      expect(form.getCalcVariableError(1)).toBe('Nombre inválido');
+
+      form.updateCalcVariable(1, { name: 'b' });
+      expect(form.getCalcVariableError(1)).toBe('');
+    });
+
+    it('clears child editor and cloze blank errors when their fields change', () => {
+      const matchingFixture = renderWithErrors('MATCHING', {
+        'payload.left': 'Existen elementos duplicados en la columna izquierda',
+        statement: 'El enunciado es obligatorio',
+      });
+      const matchingForm = matchingFixture.componentInstance;
+      const matchingHost = matchingFixture.nativeElement as HTMLElement;
+      expect(matchingHost.textContent).toContain(
+        'Existen elementos duplicados en la columna izquierda',
+      );
+      matchingForm.updateMatchingLeft(0, 'TCP');
+      matchingFixture.detectChanges();
+      expect(matchingHost.textContent).not.toContain(
+        'Existen elementos duplicados en la columna izquierda',
+      );
+      expect(matchingForm.getFieldError('statement')).toBe('El enunciado es obligatorio');
+
+      matchingForm.statement.set('Nuevo enunciado');
+      expect(matchingForm.getFieldError('statement')).toBe('');
+
+      const clozeFixture = renderWithErrors('CLOZE', {});
+      const clozeForm = clozeFixture.componentInstance;
+      clozeForm.setClozeText('___ y ___');
+      clozeFixture.componentRef.setInput('fieldErrors', {
+        'criterion.blanks[0].points': 'Faltan los puntos',
+        'criterion.blanks[1].points': 'Faltan los puntos del segundo',
+      });
+      clozeFixture.detectChanges();
+
+      clozeForm.updateClozeBlank(0, { points: '50' });
+      expect(clozeForm.getClozeBlankError(0)).toBe('');
+      expect(clozeForm.getClozeBlankError(1)).toBe('Faltan los puntos del segundo');
+    });
+  });
 });
