@@ -44,17 +44,17 @@ describe('StudentExceptionsService', () => {
     const listed = firstValueFrom(service.listStudentExceptions(NODE));
     const request = httpTesting.expectOne(EXCEPTIONS_PATH);
     expect(request.request.method).toBe('GET');
-    request.flush([EXCEPTION]);
+    request.flush({ data: [EXCEPTION] });
     expect(await listed).toEqual([EXCEPTION]);
   });
 
-  it('upserts the exception of one student with the three values of the contract', () => {
+  it('upserts the exception of one student with the three values of the contract', async () => {
     const body: StudentExceptionRequest = {
       availableUntil: '2026-11-20T23:59:00Z',
       allowedRetries: null,
       note: null,
     };
-    service.putStudentException(NODE, STUDENT, body).subscribe();
+    const saved = firstValueFrom(service.putStudentException(NODE, STUDENT, body));
     const request = httpTesting.expectOne(`${EXCEPTIONS_PATH}/${STUDENT}`);
     expect(request.request.method).toBe('PUT');
     // The case converter turns these keys into available_until, allowed_retries and note on the wire.
@@ -63,7 +63,8 @@ describe('StudentExceptionsService', () => {
       allowedRetries: null,
       note: null,
     });
-    request.flush(EXCEPTION);
+    request.flush({ data: EXCEPTION });
+    expect(await saved).toEqual(EXCEPTION);
   });
 
   it('removes the exception of one student', () => {
