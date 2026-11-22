@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { CourseBalance } from '../../accounting/data-access/accounting.models';
 import { RankingView, RankingRow } from '../../ranking/data-access/ranking.models';
 import { Progress, StudentLevel } from '../../roadmap/data-access/roadmap/roadmap.models';
@@ -167,6 +169,15 @@ describe('progressBlockStateOf', () => {
       hasValue: (): boolean => false,
     };
     expect(progressBlockStateOf(request, false)).toBe('error');
+  });
+
+  it('progressBlockStateOf_whenTheRequestIsRefused_returnsForbidden', () => {
+    const request = {
+      error: (): HttpErrorResponse => new HttpErrorResponse({ status: 403 }),
+      isLoading: (): boolean => false,
+      hasValue: (): boolean => false,
+    };
+    expect(progressBlockStateOf(request, false)).toBe('forbidden');
   });
 
   it('progressBlockStateOf_whenLoadingWithoutValue_returnsLoading', () => {

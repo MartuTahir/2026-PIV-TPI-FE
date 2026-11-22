@@ -5,6 +5,7 @@ import { AuctionLot } from './auction-manage.models';
 import { auctionItemKind, auctionLotSummary } from './auction-manage-view';
 import { ItemType } from './catalog-manage.models';
 import { GoalBenefitType, GoalExternalBenefit, GoalRewardItem } from './course-goals-manage.models';
+import { externalBenefitIconOf } from './goal-benefit-art';
 import { ItemIcon, itemIconOf } from './item-icon';
 import { describeOfferEffect, OfferEffectLine } from './offer-effect.text';
 
@@ -28,6 +29,8 @@ export interface MarketBenefitExternal {
   readonly title: string;
   readonly description?: string | null;
   readonly badgeLabel: string;
+  /** Sprite drawn as the benefit's art: the picked one, or the trophy. */
+  readonly icon: ItemKind;
 }
 
 export type MarketBenefit = MarketBenefitItem | MarketBenefitExternal;
@@ -71,6 +74,7 @@ export function resolveGoalBenefit(
       title,
       description,
       badgeLabel: i18n.t('marketplace.goals.manage.benefitType.EXTERNAL'),
+      icon: externalBenefitIconOf(ext),
     };
   }
 

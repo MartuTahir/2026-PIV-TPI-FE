@@ -31,6 +31,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ShopOffer } from './shop-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 
 /** Tone of the status badge. Color is paired with the visible text of the state. */
 const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
@@ -64,10 +65,13 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
     ShopCardComponent,
     TPipe,
     ItemArtComponent,
+    RobotSkinIconComponent,
   ],
   template: `
     <ng-template #art let-size="size">
-      @if (art3d) {
+      @if (offer().robotSkinId; as skin) {
+        <app-robot-skin-icon class="art-icon" [skin]="skin" [size]="size ?? 36" />
+      } @else if (art3d) {
         <app-item-icon-3d
           class="art-icon"
           [kind]="offer().kind"
@@ -128,6 +132,9 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
             {{ 'marketplace.shop.buy' | t }}
           </generic-button>
         }
+      } @else if (offer().fixedOffer) {
+        <!-- A skin is set by the platform: price and state are fixed, nothing to edit or pause. -->
+        <span class="fixed-note">{{ 'marketplace.manage.skinFixed' | t }}</span>
       } @else if (!readOnly()) {
         @if (offer().awaitingPool) {
           <generic-button
@@ -257,6 +264,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
         [kind]="offer().kind"
         [tier]="offer().tier"
         [variant]="offer().variant"
+        [robotSkin]="offer().robotSkinId ?? null"
         [effect]="offer().effect"
         [paused]="offer().paused"
         [statusLabel]="shop() ? null : offer().statusLabel"

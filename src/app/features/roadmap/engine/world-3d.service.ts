@@ -51,7 +51,7 @@ import {
   buildProceduralFish,
   trailRoad,
 } from './world-3d.procedural';
-import { CameraController } from './camera-controller';
+import { CameraController, sizeWorldRenderer } from './camera-controller';
 import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
@@ -2626,8 +2626,7 @@ export class World3dService {
     const h = canvas.clientHeight || window.innerHeight;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    sizeWorldRenderer(this.renderer, w, h);
     // Snapped zombie-city buildings are cut with clipping planes: no other biome pays for it
     this.renderer.localClippingEnabled = this.biome === 'zombie';
     this.renderer.shadowMap.enabled = true;
@@ -2639,7 +2638,7 @@ export class World3dService {
       this.camController.height = 6;
     }
     this.camController.bindInput(canvas, (nw, nh) => {
-      this.renderer?.setSize(nw, nh);
+      if (this.renderer) sizeWorldRenderer(this.renderer, nw, nh);
     });
 
     // Configure base lights

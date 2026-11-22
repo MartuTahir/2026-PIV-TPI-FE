@@ -37,6 +37,7 @@ import {
   FieldErrors,
   ImpactSummary,
   needsConfirmation,
+  recalculatesNothing,
   parseBackendError,
   summarizeImpacts,
   TheoryItem,
@@ -486,6 +487,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
               this.update(Number(activeId), dto);
               return;
             }
+            // N-08: the challenges keep their own copy, so there is nothing to recalculate or
+            // confirm. It saves right away and says the quizzes keep their version.
+            if (recalculatesNothing(impact)) {
+              this.update(Number(activeId), { ...dto, recalculationConfirmed: true }, true);
+              return;
+            }
             this.pendingEdit = dto;
             this.impact.set(summarizeImpacts([impact]));
             this.reason.set('');
@@ -620,17 +627,22 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * Saves a versioned update (HU59 #3023).
    * @param id the question being edited
    * @param dto the edit, with the confirmation when it recalculates (HU51)
+   * @param copiesKeepVersion N-08: nothing was recalculated, so the notice says the quizzes keep
+   * their version
    */
-  private update(id: number, dto: TheoryItemRequest): void {
+  private update(id: number, dto: TheoryItemRequest, copiesKeepVersion = false): void {
     this.bankService
       .updateItem(id, dto)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => {
           this.activeItem.set(response);
-          const updated = this.i18n.t('theoryBankUi.editor.updated', {
+          const saved = this.i18n.t('theoryBankUi.editor.updated', {
             number: response.versionNumber,
           });
+          const updated = copiesKeepVersion
+            ? `${saved}. ${this.i18n.t('theoryBankUi.editor.copiesKeepVersion')}`
+            : saved;
           // HU110: categories chosen along with the edit are saved after the new version.
           if (this.categoriesChanged()) {
             this.saveCategories(id, () => this.backToBank(updated), updated);

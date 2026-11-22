@@ -152,9 +152,29 @@ function courseRunRequest(
   });
 }
 
-/** Request of the "hardest challenges" block: rates, time and students of every challenge. */
+/**
+ * Request of the "hardest challenges" block: only its top `HARDEST_CHALLENGES_LIMIT`, ranked by the
+ * Backoffice over every challenge of the course (the rules of `isRankable` and the order of
+ * `toHardestChallenges`), so the block reads one short page instead of the whole report.
+ */
 export function hardestChallengesRequest(courseId: string, period: IsoDateRange): ReportRunRequest {
-  return courseRunRequest(courseId, period, HARDEST_CHALLENGES_METRICS, 'CHALLENGE');
+  return {
+    ...courseRunRequest(courseId, period, HARDEST_CHALLENGES_METRICS, 'CHALLENGE'),
+    page: 0,
+    size: HARDEST_CHALLENGES_LIMIT,
+    exclude: [{ dimension: 'CHALLENGE', values: [UNKNOWN_CHALLENGE_ID] }],
+    ranges: [
+      { metric: HARDEST_CHALLENGES_KEY_METRIC, min: 0, minExclusive: true },
+      { metric: HARDEST_CHALLENGES_SAMPLE_METRIC, min: HARDEST_CHALLENGES_MIN_STUDENTS },
+    ],
+    sort: [
+      `${HARDEST_CHALLENGES_KEY_METRIC},desc`,
+      `${HARDEST_CHALLENGES_SAMPLE_METRIC},desc`,
+      'APPROVAL_RATE,asc',
+      'AVG_RESOLUTION_TIME,desc',
+      'CHALLENGE,asc',
+    ],
+  };
 }
 
 /** Request of the "weekly participation" block: students, attempts and pace of every week. */

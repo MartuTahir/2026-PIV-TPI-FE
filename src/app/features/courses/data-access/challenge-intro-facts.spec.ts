@@ -60,4 +60,24 @@ describe('introFacts', () => {
       'facts.attemptsFreeUsed',
     );
   });
+
+  it('leaves the attempts without losing a life out of a challenge that uses no lives', () => {
+    const facts = introFacts(intro, translate, { ...base, livesPolicy: 'LLM' }, value => value);
+    expect(facts.map(fact => fact.key)).not.toContain('attempts');
+    expect(facts[0].key).toBe('time');
+  });
+
+  it('keeps the attempt budget of an exam even when it uses no lives', () => {
+    const facts = introFacts(
+      intro,
+      translate,
+      { ...base, livesPolicy: 'LLM', isExam: true },
+      value => value,
+    );
+    expect(facts[0]).toEqual({
+      key: 'attempts',
+      label: 'facts.attempts',
+      value: 'facts.attemptsOf{"used":1,"total":3}',
+    });
+  });
 });
