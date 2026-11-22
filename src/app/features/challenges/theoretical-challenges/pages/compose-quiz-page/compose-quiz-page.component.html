@@ -1,4 +1,9 @@
-<section class="quiz-page" [class.is-embedded]="embedded()" [attr.aria-busy]="submitting()">
+<section
+  class="quiz-page"
+  [class.is-embedded]="embedded()"
+  [class.is-adding]="wizard() && addOpen()"
+  [attr.aria-busy]="submitting()"
+>
   <!-- Embedded, the page that holds the composer has the heading, the steps and the review. -->
   @if (!embedded()) {
     <header class="page-header">
@@ -584,6 +589,16 @@
                 [value]="stagedCategory()"
                 (valueChange)="setStagedCategory($event)"
               />
+              <!-- The subcategories of the category chosen, beside it; only when it has some. -->
+              @if (stagedSubcategoryOptions().length > 0) {
+                <generic-select
+                  class="add-category-select"
+                  [label]="'myQuiz.wizard.panel.subcategory' | t"
+                  [options]="stagedSubcategoryOptions()"
+                  [value]="stagedSubcategory()"
+                  (valueChange)="setStagedSubcategory($event)"
+                />
+              }
               <generic-button variant="secondary" size="sm" (click)="categoriesOpen.set(true)">
                 {{ 'myQuiz.bank.createCategory' | t }}
               </generic-button>

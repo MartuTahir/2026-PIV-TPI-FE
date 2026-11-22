@@ -8141,6 +8141,8 @@
         "category": "Category (optional)",
         "noCategory": "No category",
         "noCategoriesHint": "You don't have categories yet. You can create one here without leaving the form.",
+        "subcategory": "Subcategory (optional)",
+        "noSubcategory": "No subcategory",
         "origin": {
           "write": "Write",
           "bank": "Bank",
