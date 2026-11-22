@@ -249,6 +249,41 @@ describe('HttpRankingAdapter', () => {
     expect((await withoutGroup).role).toBe('STUDENT');
   });
 
+  it('reads the roster of the course once while the table changes, and again after a failure', async () => {
+    const staff = envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 });
+    const roster = (): void => {
+      http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
+      http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    };
+
+    const first = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    roster();
+    await first;
+
+    const second = firstValueFrom(adapter.getRanking(COURSE, null, { page: 1, size: 20 }));
+    http.expectOne(req => req.url.startsWith(URL)).flush(staff);
+    await second;
+    http.expectNone(STUDENTS_URL);
+    http.expectNone(ENROLLMENTS_URL);
+  });
+
+  it('does not keep a roster that could not be read', async () => {
+    const staff = envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 });
+
+    const first = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    await first;
+
+    const second = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    await second;
+  });
+
   it('builds who is in each group from the participants it already reads', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 

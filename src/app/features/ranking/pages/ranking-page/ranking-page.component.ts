@@ -9,6 +9,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
@@ -329,6 +330,9 @@ interface PodiumStep {
 /** How long the confetti of the podium stays when the ranking opens. */
 const CELEBRATION_MS = 3000;
 
+/** How long the search box waits after the last key before the server is asked. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'medal'>[] = [
   { tier: 'gold', medal: 'ranking.page.topThree.gold' },
   { tier: 'silver', medal: 'ranking.page.topThree.silver' },
@@ -507,6 +511,16 @@ export class RankingPageComponent {
   });
 
   constructor() {
+    effect(onCleanup => {
+      const typed = this.searchQuery();
+      if (typed === untracked(this.serverSearch)) return;
+      if (typed.trim() === '') {
+        this.serverSearch.set(typed);
+        return;
+      }
+      const timer = setTimeout(() => this.serverSearch.set(typed), SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // A podium that comes back (another course, or after a failure) is waited for again.
     effect(() => {
       if (!this.immersive()) this.podiumSettled.set(false);
@@ -571,6 +585,11 @@ export class RankingPageComponent {
   private readonly reloadCount = signal(0);
 
   protected readonly searchQuery = signal('');
+  /**
+   * The search text the server is asked about. It follows `searchQuery` once the typing pauses, so
+   * typing "garcia" is one read and not six; clearing the search applies at once.
+   */
+  private readonly serverSearch = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -632,7 +651,7 @@ export class RankingPageComponent {
     const group = this.selectedGroup() || null;
     const roadmapId = this.rankingRoadmapId();
     const request = roadmapId
-      ? this.data.getRoadmapRanking(roadmapId, group, query)
+      ? this.data.getRoadmapRanking(roadmapId, group, { query })
       : this.data.getRanking(courseId, group, query);
     request.pipe(finalize(() => this.exportingCsv.set(false))).subscribe({
       next: result => {
@@ -779,7 +798,7 @@ export class RankingPageComponent {
       toObservable(this.rankingRoadmapId),
       toObservable(this.page),
       toObservable(this.pageSize),
-      toObservable(this.searchQuery),
+      toObservable(this.serverSearch),
       toObservable(this.standingFilter),
       toObservable(this.sortField),
       toObservable(this.sortDirection),
@@ -789,15 +808,13 @@ export class RankingPageComponent {
       switchMap(([id, group, _reloadCount, roadmapId, page, size, q, zone, sort, direction]) =>
         id
           ? (roadmapId
-              ? this.data.getRoadmapRanking(
-                  roadmapId,
-                  group,
-                  this.isStudent()
+              ? this.data.getRoadmapRanking(roadmapId, group, {
+                  query: this.isStudent()
                     ? undefined
                     : this.groupsPicked()
                       ? { ...this.rankingQuery(0, 100, '', 'all', 'pos', 'asc'), allPages: true }
                       : this.rankingQuery(page, size, q, zone, sort, direction),
-                )
+                })
               : this.data.getRanking(
                   id,
                   group,
@@ -1061,7 +1078,7 @@ export class RankingPageComponent {
       ),
       toObservable(this.rankingRoadmapId),
       toObservable(this.page),
-      toObservable(this.searchQuery),
+      toObservable(this.serverSearch),
       toObservable(this.standingFilter),
       toObservable(this.sortField),
       toObservable(this.sortDirection),
@@ -1080,7 +1097,7 @@ export class RankingPageComponent {
           sort: 'pos,asc',
         };
         const request = roadmapId
-          ? this.data.getRoadmapRanking(roadmapId, group, query)
+          ? this.data.getRoadmapRanking(roadmapId, group, { query })
           : this.data.getRanking(courseId, group, query);
         return request.pipe(
           map(view => ({ courseId, group, roadmapId, view })),

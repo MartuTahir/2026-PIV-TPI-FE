@@ -12,6 +12,16 @@ export interface RankingQuery {
   allPages?: boolean;
 }
 
+/**
+ * What a roadmap ranking read can carry besides the roadmap and the group. An options object so
+ * that other readers can add to it (`courseCohortId`, in #3042) without another positional
+ * parameter.
+ */
+export interface RoadmapRankingOptions {
+  /** Paging, order, search and zone, as for the course ranking. */
+  query?: RankingQuery;
+}
+
 /** What the detail reads of the student's Accounting account. */
 export interface RankingAccount {
   maxLives: number | null;
@@ -60,7 +70,7 @@ export abstract class RankingDataPort {
   abstract getRoadmapRanking(
     roadmapId: string,
     groupId?: string | null,
-    query?: RankingQuery,
+    options?: RoadmapRankingOptions,
   ): Observable<RankingView>;
 
   /**

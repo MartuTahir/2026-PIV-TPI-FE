@@ -199,6 +199,7 @@ function internals(c: RankingPageComponent): {
   selectedGroup(): string;
   selectOptions(): { value: string; label: string }[];
   onGroupChange(value: string): void;
+  onSearchChange(q: string): void;
   loading(): boolean;
   groupOptions(): { id: string; name: string }[];
 } {
@@ -2293,6 +2294,38 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       { value: 'g-1', label: 'Comisión 1K1' },
       { value: 'g-2', label: 'Comisión 1K2' },
     ]);
+  });
+
+  it('asks the server once after the typing pauses, and at once when the search is cleared', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, getRanking } = createWithFilter({ groups: GROUPS });
+      const page = internals(fixture.componentInstance);
+      const searches = (): unknown[] =>
+        getRanking.mock.calls.map((call: [string, string | null, { q?: string }?]) => call[2]?.q);
+      getRanking.mockClear();
+
+      for (const typed of ['g', 'ga', 'gar']) {
+        page.onSearchChange(typed);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(100);
+      }
+      expect(getRanking).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(searches()).toContain('gar');
+      expect(searches()).not.toContain('g');
+      expect(searches()).not.toContain('ga');
+      const asked = getRanking.mock.calls.length;
+
+      page.onSearchChange('');
+      fixture.detectChanges();
+      expect(getRanking.mock.calls.length).toBeGreaterThan(asked);
+      expect(searches().at(-1)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('filters by group on the server while retaining the local membership check', () => {
