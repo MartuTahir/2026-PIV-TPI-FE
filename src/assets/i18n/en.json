@@ -42830,20 +42830,16 @@
       "title": "What do you want to create?",
       "where": "Where does it go?",
       "kind": {
-        "theory": {
-          "title": "Reading content",
-          "hint": "A file from the section or a link"
+        "resource": {
+          "hint": "File, link, video or text for the section"
         },
-        "practical-challenge": {
-          "title": "Practical challenge",
-          "hint": "From the challenge bank, with XP and difficulty"
+        "repository": {
+          "hint": "Pick files from a GitHub repository to show"
         },
-        "theoretical-challenge": {
-          "title": "Theoretical challenge",
-          "hint": "Questions or a quiz from the bank"
+        "challenge": {
+          "hint": "Practical or theoretical challenge, new or from the bank"
         },
         "subsection": {
-          "title": "Subsection",
           "hint": "A group inside a unit, with its own rules"
         },
         "section": {

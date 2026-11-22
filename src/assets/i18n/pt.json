@@ -41832,20 +41832,16 @@
       "title": "O que você quer criar?",
       "where": "Onde vai?",
       "kind": {
-        "theory": {
-          "title": "Conteúdo teórico",
-          "hint": "Um arquivo da seção ou um link"
+        "resource": {
+          "hint": "Arquivo, link, vídeo ou texto para a seção"
         },
-        "practical-challenge": {
-          "title": "Desafio prático",
-          "hint": "Do banco de desafios, com XP e dificuldade"
+        "repository": {
+          "hint": "Escolha os arquivos de um repositório do GitHub para mostrar"
         },
-        "theoretical-challenge": {
-          "title": "Desafio teórico",
-          "hint": "Perguntas ou questionário do banco"
+        "challenge": {
+          "hint": "Desafio prático ou teórico, novo ou do banco"
         },
         "subsection": {
-          "title": "Subseção",
           "hint": "Um grupo dentro de uma unidade, com suas próprias regras"
         },
         "section": {

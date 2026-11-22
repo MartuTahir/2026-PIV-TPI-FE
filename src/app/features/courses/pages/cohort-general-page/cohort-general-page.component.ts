@@ -1578,18 +1578,41 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     const cohortId = this.cohortId();
     const unit = this.roadmapStore.sectionById(choice.sectionId);
     if (!cohortId || !unit) return;
-    const kind =
-      choice.kind === 'theory'
-        ? 'content'
-        : choice.kind === 'subsection'
-          ? 'subsection'
-          : 'challenge';
-    const type =
-      choice.kind === 'practical-challenge'
-        ? 'PRACTICAL'
-        : choice.kind === 'theoretical-challenge'
-          ? 'THEORETICAL'
-          : undefined;
+    this.closeAssistant();
+    if (choice.kind === 'resource') {
+      const sectionId =
+        unit.courseSectionId && !this.isNonPrimaryRoadmap() ? unit.courseSectionId : undefined;
+      void this.router.navigate(['/courses', cohortId, 'general', 'resources', 'new'], {
+        queryParams: {
+          ...(sectionId ? { sectionId } : {}),
+          returnUrl: this.router.url,
+        },
+      });
+      return;
+    }
+    if (choice.kind === 'repository') {
+      const sectionId =
+        unit.courseSectionId && !this.isNonPrimaryRoadmap() ? unit.courseSectionId : undefined;
+      void this.router.navigate(
+        [
+          '/courses',
+          cohortId,
+          'general',
+          ...(sectionId ? ['sections', sectionId] : []),
+          'repository',
+        ],
+        {
+          queryParams: {
+            returnUrl: this.router.url,
+            ...(this.isNonPrimaryRoadmap()
+              ? { roadmapId: this.roadmapStore.roadmapId(), nodeUnitId: unit.id }
+              : {}),
+          },
+        },
+      );
+      return;
+    }
+    const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
     void this.router.navigate(
       [
         '/courses',
@@ -1606,7 +1629,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
           nodeUnitId: unit.id,
           roadmapId: this.roadmapStore.roadmapId(),
           group: this.roadmapStore.selectedGroupId(),
-          type,
           returnUrl: this.router.url,
         },
       },
