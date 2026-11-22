@@ -194,8 +194,8 @@ describe('BackofficeShellComponent', () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
-        'Proveedores LLM',
-        'Modelos LLM',
+        'Proveedores',
+        'Funciones',
         'Calibración',
         'Guía base del evaluador',
         'Keys de alumnos',

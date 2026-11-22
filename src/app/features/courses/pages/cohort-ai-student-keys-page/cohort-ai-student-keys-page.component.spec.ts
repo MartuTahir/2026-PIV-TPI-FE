@@ -1,5 +1,6 @@
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { GenericSkeleton } from '@2026-p4-fe/ui';
@@ -34,6 +35,10 @@ class PanelStub {
   readonly providerToggled = output<unknown>();
   readonly modelToggled = output<unknown>();
   readonly modelMoved = output<unknown>();
+  readonly catalogProviderAdded = output<unknown>();
+  readonly catalogProviderRemoved = output<string>();
+  readonly catalogModelAdded = output<unknown>();
+  readonly catalogRemove = output<string>();
   readonly retry = output<void>();
 }
 
@@ -66,6 +71,10 @@ describe('CohortAiStudentKeysPageComponent', () => {
     providerToggled: ReturnType<typeof vi.fn>;
     modelToggled: ReturnType<typeof vi.fn>;
     modelMoved: ReturnType<typeof vi.fn>;
+    catalogProviderAdded: ReturnType<typeof vi.fn>;
+    catalogProviderRemoved: ReturnType<typeof vi.fn>;
+    catalogModelAdded: ReturnType<typeof vi.fn>;
+    catalogModelRemoved: ReturnType<typeof vi.fn>;
   };
 
   function render(): void {
@@ -82,6 +91,10 @@ describe('CohortAiStudentKeysPageComponent', () => {
       providerToggled: vi.fn(),
       modelToggled: vi.fn(),
       modelMoved: vi.fn(),
+      catalogProviderAdded: vi.fn(),
+      catalogProviderRemoved: vi.fn(),
+      catalogModelAdded: vi.fn(),
+      catalogModelRemoved: vi.fn(),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -116,6 +129,28 @@ describe('CohortAiStudentKeysPageComponent', () => {
     expect(host.querySelector('app-course-ai-section-nav .nav-stub')).not.toBeNull();
     expect(host.querySelector('app-student-keys-panel .panel-stub')).not.toBeNull();
     expect(facade.load).toHaveBeenCalledWith('c1');
+  });
+
+  it('wires the catalog outputs of the panel to the facade', () => {
+    render();
+    cohort.set({ id: 'c1' });
+    fixture.detectChanges();
+    const panel = fixture.debugElement.query(By.directive(PanelStub))
+      .componentInstance as PanelStub;
+
+    panel.catalogProviderAdded.emit({ knownId: 'groq' });
+    panel.catalogProviderRemoved.emit('p1');
+    panel.catalogModelAdded.emit({ provider: 'groq', modelId: 'm', acceptRetention: true });
+    panel.catalogRemove.emit('d1');
+
+    expect(facade.catalogProviderAdded).toHaveBeenCalledWith({ knownId: 'groq' });
+    expect(facade.catalogProviderRemoved).toHaveBeenCalledWith('p1');
+    expect(facade.catalogModelAdded).toHaveBeenCalledWith({
+      provider: 'groq',
+      modelId: 'm',
+      acceptRetention: true,
+    });
+    expect(facade.catalogModelRemoved).toHaveBeenCalledWith('d1');
   });
 
   it('shows the shared error state with the translated failure and retries', () => {

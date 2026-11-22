@@ -75,6 +75,59 @@ describe('AssistantKeyFacade', () => {
     vi.clearAllMocks();
   });
 
+  it('reads every active course (the service chunks them) and sends the first 30 when no chunk is tied', () => {
+    const cohorts = Array.from({ length: 35 }, (_, index) => ({ ...cohort, id: `c-${index}` }));
+    const all = cohorts.map(item => item.id);
+    coursesService.getMyCohorts.mockReturnValueOnce(of(cohorts));
+    service.load.mockReturnValue(of(overviewOf([])));
+    service.courses.mockReturnValue(of(courseViewOf('STUDENT_ONLY')));
+    service.save.mockReturnValue(of(storedKey()));
+    service.test.mockReturnValue(of({ ok: true, latencyMs: 5 }));
+    const facade = create();
+    facade.ensureLoaded();
+    facade.loadCourses();
+
+    facade.save('groq', 'sk-fake', true);
+    facade.test('groq', 'sk-fake');
+
+    expect(service.load).toHaveBeenLastCalledWith(all);
+    expect(service.save).toHaveBeenCalledWith('groq', 'sk-fake', 'v1', all.slice(0, 30));
+    expect(service.test).toHaveBeenCalledWith('groq', 'sk-fake', all.slice(0, 30));
+  });
+
+  it('sends the chunk that admits the provider when it is past the first 30 courses', () => {
+    const cohorts = Array.from({ length: 31 }, (_, index) => ({ ...cohort, id: `c-${index}` }));
+    coursesService.getMyCohorts.mockReturnValueOnce(of(cohorts));
+    service.load.mockReturnValue(of({ ...overviewOf([]), courseScopes: { groq: ['c-30'] } }));
+    service.courses.mockReturnValue(of(courseViewOf('STUDENT_ONLY')));
+    service.save.mockReturnValue(of(storedKey()));
+    service.test.mockReturnValue(of({ ok: true, latencyMs: 5 }));
+    const facade = create();
+    facade.ensureLoaded();
+    facade.loadCourses();
+
+    facade.save('groq', 'sk-fake', true);
+    facade.test('groq', 'sk-fake');
+
+    expect(service.save).toHaveBeenCalledWith('groq', 'sk-fake', 'v1', ['c-30']);
+    expect(service.test).toHaveBeenCalledWith('groq', 'sk-fake', ['c-30']);
+  });
+
+  it('reads the overview again with the courses once they are known, and not before', () => {
+    service.load.mockReturnValue(of(overviewOf([])));
+    service.courses.mockReturnValue(of(courseViewOf('STUDENT_ONLY')));
+    const facade = create();
+    facade.ensureLoaded();
+    expect(service.load).toHaveBeenLastCalledWith([]);
+
+    facade.loadCourses();
+    expect(service.load).toHaveBeenCalledTimes(2);
+    expect(service.load).toHaveBeenLastCalledWith(['c-1']);
+
+    facade.loadCourses();
+    expect(service.load).toHaveBeenCalledTimes(2);
+  });
+
   it('drops a response that arrives after the session ended, even once another one started', () => {
     const previousLoad = new Subject<AssistantKeyOverview>();
     const previousCourses = new Subject<AssistantKeyCourseView>();
@@ -146,6 +199,8 @@ describe('AssistantKeyFacade', () => {
 
   it('refreshes the summary and the course view after the stored key is accepted', () => {
     const updated = storedKey({ lastUsedAt: '2026-11-13T10:00:00Z' });
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(of({ ok: true, latencyMs: 42 }));
@@ -157,7 +212,7 @@ describe('AssistantKeyFacade', () => {
 
     facade.test('openai', '');
 
-    expect(service.test).toHaveBeenCalledWith('openai', undefined);
+    expect(service.test).toHaveBeenCalledWith('openai', undefined, ['c-1']);
     expect(facade.feedback()?.key).toBe('profile.assistantKey.feedback.tested');
     expect(facade.feedback()?.params).toEqual({ latency: 42 });
     expect(facade.keys()).toEqual([updated]);
@@ -166,6 +221,8 @@ describe('AssistantKeyFacade', () => {
 
   it('refreshes after a typed key is rejected without dropping the failure feedback', () => {
     const rejected = storedKey({ status: 'FAILING', lastFailureReason: 'STUDENT_KEY_INVALID' });
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 424 })));
@@ -177,13 +234,15 @@ describe('AssistantKeyFacade', () => {
 
     facade.test('openai', 'sk-typed');
 
-    expect(service.test).toHaveBeenCalledWith('openai', 'sk-typed');
+    expect(service.test).toHaveBeenCalledWith('openai', 'sk-typed', ['c-1']);
     expect(facade.feedback()?.tone).toBe('danger');
     expect(facade.keys()).toEqual([rejected]);
     expect(facade.courses()[0]?.practiceMode).toBe('SYSTEM_ONLY');
   });
 
   it('keeps the test feedback when the refresh itself fails', () => {
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(of({ ok: true, latencyMs: 8 }));
@@ -207,6 +266,8 @@ describe('AssistantKeyFacade', () => {
 
   it('clears the refresh failure when the retry succeeds, keeping the test feedback', () => {
     const updated = storedKey({ lastUsedAt: '2026-11-13T11:00:00Z' });
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(of({ ok: true, latencyMs: 8 }));
@@ -230,6 +291,8 @@ describe('AssistantKeyFacade', () => {
 
   it('refreshes after a stored key is rejected, without dropping the failure feedback', () => {
     const rejected = storedKey({ status: 'FAILING', lastFailureReason: 'STUDENT_KEY_INVALID' });
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(
@@ -249,7 +312,7 @@ describe('AssistantKeyFacade', () => {
 
     facade.test('openai', '');
 
-    expect(service.test).toHaveBeenCalledWith('openai', undefined);
+    expect(service.test).toHaveBeenCalledWith('openai', undefined, ['c-1']);
     expect(facade.feedback()?.tone).toBe('danger');
     expect(facade.keys()).toEqual([rejected]);
     expect(facade.courses()[0]?.practiceMode).toBe('SYSTEM_ONLY');
@@ -261,6 +324,8 @@ describe('AssistantKeyFacade', () => {
     const retry = new Subject<AssistantKeyOverview>();
     service.load.mockReturnValueOnce(of(overviewOf([primary, backup])));
     service.load.mockReturnValueOnce(retry.asObservable());
+    // The remove restarts the course load, which reads the overview again with the course ids.
+    service.load.mockReturnValueOnce(of(overviewOf([backup])));
     service.remove.mockReturnValue(of(undefined));
     const facade = create();
     facade.ensureLoaded();
@@ -282,6 +347,8 @@ describe('AssistantKeyFacade', () => {
     const lateLoad = new Subject<AssistantKeyOverview>();
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(lateLoad.asObservable());
+    // The save restarts the course load, which reads the overview again with the course ids.
+    service.load.mockReturnValueOnce(of(overviewOf([storedKey({ maskedKey: 'sk-new' })])));
     service.save.mockReturnValue(of(storedKey({ maskedKey: 'sk-new' })));
     const facade = create();
     facade.ensureLoaded();
@@ -342,7 +409,7 @@ describe('AssistantKeyFacade', () => {
     service.load.mockReturnValueOnce(firstLoad.asObservable());
     coursesService.getMyCohorts.mockReturnValueOnce(firstCohorts.asObservable());
     service.test.mockReturnValue(of({ ok: true, latencyMs: 5 }));
-    service.load.mockReturnValueOnce(of(overviewOf([storedKey({ maskedKey: 'sk-current' })])));
+    service.load.mockReturnValue(of(overviewOf([storedKey({ maskedKey: 'sk-current' })])));
     coursesService.getMyCohorts.mockReturnValueOnce(of([cohort]));
     service.courses.mockReturnValueOnce(of(courseViewOf('SYSTEM_ONLY')));
     const facade = create();
@@ -356,7 +423,7 @@ describe('AssistantKeyFacade', () => {
     firstCohorts.next([cohort]);
     firstCohorts.complete();
 
-    expect(service.test).toHaveBeenCalledWith('openai', 'sk-typed');
+    expect(service.test).toHaveBeenCalledWith('openai', 'sk-typed', []);
     expect(facade.status()).toBe('ready');
     expect(facade.keys()[0]?.maskedKey).toBe('sk-current');
     expect(facade.coursesStatus()).toBe('ready');
@@ -400,6 +467,8 @@ describe('AssistantKeyFacade', () => {
     const firstCourses = new Subject<AssistantKeyCourseView>();
     const secondRefresh = new Subject<AssistantKeyOverview>();
     const secondCourses = new Subject<AssistantKeyCourseView>();
+    // loadCourses re-reads the overview once the courses are known, so the first read is served twice.
+    service.load.mockReturnValueOnce(of(overviewOf()));
     service.load.mockReturnValueOnce(of(overviewOf()));
     service.courses.mockReturnValueOnce(of(courseViewOf('STUDENT_ONLY')));
     service.test.mockReturnValue(of({ ok: true, latencyMs: 5 }));

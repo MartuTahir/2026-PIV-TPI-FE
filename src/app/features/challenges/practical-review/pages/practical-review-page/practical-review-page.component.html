@@ -37,9 +37,6 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
-        @if (sessionBadge(); as badge) {
-          <generic-badge [tone]="badge.tone" size="sm">{{ badge.label }}</generic-badge>
-        }
         <div class="attempt-navigation" data-testid="attempt-navigation">
           <a
             genericButton

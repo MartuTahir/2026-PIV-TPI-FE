@@ -12,6 +12,7 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import { CohortContextFacade } from './cohort-context.facade';
 import {
   canRetryCourseCredits,
+  isTransientCourseCreditsFailure,
   compareCreditDecimal,
   courseCreditDomain,
   courseCreditDomainsByCost,
@@ -20,6 +21,21 @@ import {
   createCourseCreditContext,
 } from './course-ai-credit-context';
 import type { CourseCreditGroup, ProfessorCreditStudent } from './course-ai-credit.models';
+
+describe('transient credit read failures', () => {
+  it.each([0, 408, 500, 503])('retries HTTP %s automatically', status => {
+    expect(isTransientCourseCreditsFailure(new HttpErrorResponse({ status }))).toBe(true);
+  });
+
+  it.each([400, 401, 403, 422, 429])('does not retry HTTP %s on the poll', status => {
+    expect(isTransientCourseCreditsFailure(new HttpErrorResponse({ status }))).toBe(false);
+  });
+
+  it('does not retry a non-HTTP failure or an absent error', () => {
+    expect(isTransientCourseCreditsFailure(new Error('Invalid page'))).toBe(false);
+    expect(isTransientCourseCreditsFailure(undefined)).toBe(false);
+  });
+});
 
 describe('professor credit query context', () => {
   beforeEach(() => TestBed.resetTestingModule());

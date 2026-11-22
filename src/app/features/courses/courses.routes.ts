@@ -320,6 +320,31 @@ export const COURSES_ROUTES: Routes = [
             m => m.SubsectionCreatePageComponent,
           ),
       },
+      // «Nueva sección»: the same page, for a top-level section.
+      {
+        path: 'general/section/new',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('courses.sectionForm.titles.newSection'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        data: { kind: 'section' },
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      // «Editar sección» / «Editar subsección»: the editor of the drawer, as a page.
+      {
+        path: 'general/sections/:sectionId/edit',
+        title: titleOf('courses.sectionForm.titles.editSection'),
+        canActivate: [cohortProfessorGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/section-edit-page/section-edit-page.component').then(
+            m => m.SectionEditPageComponent,
+          ),
+      },
       {
         path: 'general/subsection/new',
         canMatch: [permissionGuard('editRoadmap')],
@@ -641,14 +666,8 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.attendance.description',
         },
         children: [
-          {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/attendance/attendance-start-page/attendance-start-page.component').then(
-                m => m.AttendanceStartPageComponent,
-              ),
-          },
+          // Taking attendance starts from the card of today's class, above the history.
+          { path: '', pathMatch: 'full', redirectTo: 'history' },
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
@@ -883,7 +902,7 @@ export const COURSES_ROUTES: Routes = [
         canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
         // Tienda is a global section: no course header or tabs, the market's own course switcher.
-        data: { preload: true, outsideCourse: true },
+        data: { preload: true, outsideCourse: true, breadcrumbRoot: true },
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
@@ -975,7 +994,7 @@ export const COURSES_ROUTES: Routes = [
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
         path: 'market',
-        data: { preload: true },
+        data: { preload: true, breadcrumbRoot: true },
         title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {

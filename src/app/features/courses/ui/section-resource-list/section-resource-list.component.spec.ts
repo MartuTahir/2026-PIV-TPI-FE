@@ -185,4 +185,47 @@ describe('SectionResourceListComponent', () => {
 
     expect(emitted).toEqual(BASE);
   });
+
+  describe('material the AI tutor cannot use yet', () => {
+    const FAILED: CourseContent = {
+      ...BASE,
+      id: 'failed',
+      title: 'Roto.pdf',
+      indexingStatus: 'FAILED',
+      indexingFailureReason: 'INVALID_FILE',
+    };
+
+    function noticesWith(contents: CourseContent[], show: boolean): HTMLElement[] {
+      fixture.componentRef.setInput('contents', contents);
+      if (show) fixture.componentRef.setInput('showIndexingNotice', true);
+      fixture.detectChanges();
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.resource-indexing'),
+      );
+    }
+
+    it('draws nothing unless the page turns the notice on', () => {
+      expect(noticesWith([FAILED], false).length).toBe(0);
+    });
+
+    it('tells the student only that it is not available yet, without the reason', () => {
+      const notices = noticesWith([FAILED], true);
+      expect(notices.length).toBe(1);
+      expect(notices[0].textContent).toContain('todavía no está disponible para el tutor IA');
+      expect(notices[0].textContent).not.toContain('INVALID_FILE');
+      expect(notices[0].textContent).not.toContain('dañado');
+    });
+
+    it('says nothing while the material is pending, indexed or not announced', () => {
+      const notices = noticesWith(
+        [
+          { ...BASE, id: 'pending', indexingStatus: 'PENDING' },
+          { ...BASE, id: 'indexed', indexingStatus: 'INDEXED' },
+          { ...BASE, id: 'none' },
+        ],
+        true,
+      );
+      expect(notices.length).toBe(0);
+    });
+  });
 });

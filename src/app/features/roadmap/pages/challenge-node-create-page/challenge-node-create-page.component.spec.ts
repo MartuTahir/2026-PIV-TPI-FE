@@ -260,6 +260,8 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+/** Challenge whose publication waits for its baseline, as ChallengesService.baselinesWaiting tells it (#2951). */
+const waitingBaseline = signal<string | null>(null);
 const publishChallenge =
   vi.fn<
     (
@@ -298,6 +300,7 @@ async function createPage(
     recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
+  waitingBaseline.set(null);
   const realTemplate = options.realTemplate ?? options.mountStep1 ?? false;
   const mountStep1 = options.mountStep1 ?? false;
   store = new RoadmapStoreStub();
@@ -415,6 +418,10 @@ async function createPage(
         useValue: {
           createChallenge,
           updateChallengeStatus: publishChallenge,
+          baselinesWaiting: computed(() => {
+            const id = waitingBaseline();
+            return new Set<string>(id ? [id] : []);
+          }),
           getChallenge,
           getChallengeVersions,
           getChallengeResource: (id?: () => string | undefined): unknown => ({
@@ -4985,6 +4992,36 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     expect(submit).toHaveBeenCalled();
   });
+
+  // #2951: the publication waits for the bug-fixing or refactoring baseline; the review says it validates.
+  it('says the challenge is being validated while its publication waits for the baseline', () => {
+    reachQuizContent();
+    page.step.set('review');
+    // The challenge the review is publishing, as a saved «Contenido» step leaves it.
+    (
+      page as unknown as {
+        progress: { update(change: (progress: object) => object): void };
+      }
+    ).progress.update(progress => ({ ...progress, challenge: CREATED }));
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set('another-challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set(CREATED.id);
+    fixture.detectChanges();
+    const notice = host().querySelector('[data-testid="review-baseline-wait"]');
+    expect(notice?.getAttribute('tone')).toBe('info');
+    expect(notice?.getAttribute('title')).toBe('Validando el desafío');
+    expect(notice?.textContent).toContain('Estamos corriendo los tests contra el código original.');
+    expect(host().querySelector('generic-callout[tone="danger"]')).toBeNull();
+
+    waitingBaseline.set(null);
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+  });
 });
 
 describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
@@ -5774,7 +5811,12 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.publishVisible.set(false);
   });
 
-  it('lays out one card, with the exam switch at the foot of the prerequisites (Figma 2.7b)', () => {
+  const examSwitch = (host: HTMLElement): (HTMLElement & { label?: string }) | undefined =>
+    Array.from(host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch')).find(
+      element => element.label === 'Modo examen',
+    );
+
+  it('lays out one card with the prerequisites, and the exam switch is not in this step', () => {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
     page.next();
@@ -5788,22 +5830,33 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(disclosure).toBeTruthy();
     // «Sin prerrequisitos» by default: folded and out of reach.
     expect(box!.hasAttribute('inert')).toBe(true);
-    const exam = Array.from(
-      host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
-    ).find(element => element.label === 'Modo examen');
-    expect(exam).toBeDefined();
-    // Outside the inert box: an exam needs no prerequisite, so it is reachable without any.
-    expect(exam!.closest('.cn-exam-row')).not.toBeNull();
-    expect(box!.contains(exam!)).toBe(false);
-    expect(exam!.closest('[inert]')).toBeNull();
-    page.setExamMode(true);
-    expect(page.prerequisitesOn()).toBe(false);
-    expect(page.examOn()).toBe(true);
-    expect(host.querySelector('.cn-course-checks generic-switch')).toBeNull();
+    expect(examSwitch(host)).toBeUndefined();
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
     expect(box!.hasAttribute('inert')).toBe(false);
     expect(disclosure!.querySelector('app-prerequisite-finder')).not.toBeNull();
+  });
+
+  it('puts the exam switch in the first step; an exam takes no life, no items and no free attempts', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.form.retries.set('2');
+    fixture.detectChanges();
+    expect(page.step()).toBe('challenge');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(examSwitch(host)).toBeDefined();
+
+    page.setExamMode(true);
+    expect(page.examOn()).toBe(true);
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+    expect(page.form.retries()).toBe('0');
+  });
+
+  it('drops the free attempts when «No consume vida» is chosen', () => {
+    page.form.retries.set('2');
+    page.setLivesMode('NONE');
+    expect(page.form.retries()).toBe('0');
   });
 });
 

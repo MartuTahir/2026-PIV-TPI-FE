@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 
 import { skipErrorToast } from '../../../core/http';
 import { ApiError, httpStatusOf } from '../../../core/models/problem-details.model';
@@ -46,27 +46,8 @@ export function challengeErrorStatus(error: unknown): number {
 }
 
 /**
- * Stable `reason` member of an engine problem (e.g. a marketplace refusal), or `null`.
- * Never shown as is: callers map known values to their own copy.
- */
-export function challengeErrorReason(error: unknown): string | null {
-  let problem: unknown = null;
-  if (error instanceof ApiError) {
-    problem = error.problem;
-  } else if (error instanceof HttpErrorResponse) {
-    problem = error.error;
-  }
-  if (!problem || typeof problem !== 'object') {
-    return null;
-  }
-  const reason = (problem as Record<string, unknown>)['reason'];
-  return typeof reason === 'string' && reason !== '' ? reason : null;
-}
-
-/**
- * Request context for calls whose page shows the failure in place, such as the marketplace
- * sharing refusals on the catalog and the copy failures on the card: the global toast stays
- * quiet, so it neither repeats the engine's English detail nor fires on every copy retry. The
+ * Request context for calls whose page shows the failure in place: the global toast stays
+ * quiet, so it neither repeats the engine's English detail nor fires on every retry. The
  * name the challenges give to `skipErrorToast()`, which builds it.
  */
 export function inlineErrors(): HttpContext {

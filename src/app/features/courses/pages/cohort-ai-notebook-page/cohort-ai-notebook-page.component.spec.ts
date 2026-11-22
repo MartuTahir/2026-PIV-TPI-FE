@@ -40,6 +40,7 @@ interface PageApi {
   load(id: string): void;
   decideLeave(allow: boolean): void;
   nextReset(): string;
+  dayOptions(): { value: string; label: string }[];
   draft(): Record<string, string> | null;
   error(): string | null;
   saving(): boolean;
@@ -100,8 +101,9 @@ describe('CohortAiNotebookPageComponent', () => {
     expect(api.get).toHaveBeenCalledWith('c-1');
     expect(text()).toContain('Key con la que responde');
     expect(text()).toContain('rige lo que fija el administrador');
-    expect(text()).toContain('Lo fija la institución');
-    expect(text()).toContain('50');
+    expect(text()).toContain('200');
+    expect(text()).not.toContain('Precio por pregunta');
+    expect(text()).not.toContain('Cada pregunta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.bar')).toBeNull();
   });
 
@@ -141,7 +143,7 @@ describe('CohortAiNotebookPageComponent', () => {
     await render();
     page.pickKey('TEACHER');
     fixture.detectChanges();
-    expect(text()).toContain('Ir a Modelos');
+    expect(text()).toContain('Ir a Funciones');
 
     TestBed.resetTestingModule();
     await render(ownKeyFixture());
@@ -157,7 +159,10 @@ describe('CohortAiNotebookPageComponent', () => {
     await render(ownKeyFixture());
     page.pickPeriod('MONTHLY');
     expect(page.draft()).toEqual(expect.objectContaining({ limit: '800', day: '1' }));
-    expect(page.nextReset()).toBe('Día 1 a las 00:00');
+    expect(page.nextReset()).toBe('El 1 de cada mes a las 00:00');
+    expect(page.dayOptions()).toHaveLength(32);
+    page.update('day', '30');
+    expect(page.nextReset()).toBe('El 30 de cada mes a las 00:00');
   });
 
   it('resets to the institution and discards local changes', async () => {

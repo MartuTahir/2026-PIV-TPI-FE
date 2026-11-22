@@ -88,6 +88,10 @@ describe('EvidenceWorkProfileComponent', () => {
     expect(text()).toContain('Fuera de la app');
     expect(text()).toContain('Pegado');
     expect(text()).toContain('Main.java');
+    // The absences one by one are in the process: only their total is here, and the table lists the pastes.
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-table').length).toBe(1);
+    expect(fixture.componentInstance.hint()).toContain('Burbuja rosa');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.work__legend')).toBeNull();
     expect(text()).toContain('Fuera de la app en total: 1 min 0 s en 1 salidas');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-evidence-info-hint button'),
@@ -153,7 +157,7 @@ describe('EvidenceWorkProfileComponent', () => {
     expect(text()).toContain('Sin actividad registrada');
   });
 
-  it('marks an absence that was still open and offers a retry on a failed read', async () => {
+  it('keeps an absence that was still open and offers a retry on a failed read', async () => {
     await start();
     http
       .expectOne(request => request.url === url)
@@ -172,7 +176,7 @@ describe('EvidenceWorkProfileComponent', () => {
       });
     await settle();
     expect(fixture.componentInstance.failed()).toBe(false);
-    expect(text()).toContain('hasta el último evento leído');
+    expect(fixture.componentInstance.absences()[0].toMs).toBeNull();
   });
 
   it('warns that the totals may be incomplete when the pages never end', async () => {

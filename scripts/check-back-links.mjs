@@ -40,6 +40,10 @@ const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/community/pages/post-editor-page/post-editor-page.component.html',
   'features/course-calibration/pages/calibration-run-page/calibration-run-page.component.html',
   'features/courses/pages/content-preview-page/content-preview-page.component.ts',
+  'features/course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component.html',
+  'features/course-calibration/pages/challenge-rubric-overlays-page/challenge-rubric-overlays-page.component.html',
+  'features/course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component.html',
+  'features/course-calibration/pages/rubric-editor-page/rubric-editor-page.component.html',
   'features/courses/pages/course-html-page-view-page/course-html-page-view-page.component.ts',
   'features/courses/pages/section-html-page-editor-page/section-html-page-editor-page.component.html',
   'features/harbor/pages/harbor-page/harbor-page.component.ts',
@@ -71,13 +75,19 @@ for (const path of await collect(SRC_ROOT)) {
   const relPath = relative(SRC_ROOT, path).replaceAll('\\', '/');
   if (relPath.endsWith('.spec.ts')) continue;
 
-  if (KIT_BACK_LINK.test(source)) kitBackLinks.push(path);
+  if (KIT_BACK_LINK.test(source)) {
+    kitBackLinks.push(path);
+  }
   if (source.includes(HAND_DRAWN_ARROW) && !ALLOWED_ARROW.some(name => path.endsWith(name))) {
     handDrawnArrows.push(path);
   }
   if (APP_BACK_LINK.test(source)) {
     // The roadmap keeps its own visual language and is outside the migration (SPEC §7).
-    if (relPath.startsWith('core/layout/page/') || relPath.startsWith('features/roadmap/')) {
+    if (
+      relPath.startsWith('core/layout/page/') ||
+      relPath.startsWith('core/layout/main-layout/') ||
+      relPath.startsWith('features/roadmap/')
+    ) {
       // Allowed: <app-back-link> is encapsulated inside <app-page>
     } else if (UNMIGRATED_APP_BACK_LINKS.has(relPath)) {
       seenAppBackLinks.add(relPath);

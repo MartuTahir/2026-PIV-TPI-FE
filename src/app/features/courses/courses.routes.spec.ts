@@ -47,7 +47,6 @@ import { AttendanceManualPageComponent } from './pages/attendance/attendance-man
 import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
 import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
 import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
-import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
@@ -435,9 +434,7 @@ describe('COURSES_ROUTES', () => {
       'ranking',
     ]);
     expect(screens.get('')?.pathMatch).toBe('full');
-    expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
-      AttendanceStartPageComponent,
-    );
+    expect(screens.get('')?.redirectTo).toBe('history');
     expect((await screens.get('manual')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceManualPageComponent,
     );

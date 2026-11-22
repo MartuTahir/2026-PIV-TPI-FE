@@ -133,6 +133,31 @@ describe('CommunitySideStore', () => {
     });
   });
 
+  it('asks again for every block on reload and shows the new numbers', async () => {
+    http.expectOne(TAGS_URL).flush([]);
+    postsRequest('unanswered').flush(page([]));
+    postsRequest('featured').flush(page([post('p1', { title: 'Destacada' })]));
+    http.expectOne(STATS_URL).flush({ posts: 37, questions_unanswered: 3 });
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(store.stats()?.posts).toBe(37);
+
+    store.reload();
+    TestBed.tick();
+
+    http.expectOne(TAGS_URL).flush([]);
+    postsRequest('unanswered').flush(page([]));
+    postsRequest('featured').flush(page([]));
+    http.expectOne(STATS_URL).flush({ posts: 36, questions_unanswered: 3 });
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(store.stats()?.posts).toBe(36);
+    expect(store.featured()).toEqual([]);
+  });
+
   it('keeps the ten most used tag names', async () => {
     http.expectOne(TAGS_URL).flush(Array.from({ length: 12 }, (_, i) => tag(`tag${i}`)));
     postsRequest('unanswered').flush(page([]));

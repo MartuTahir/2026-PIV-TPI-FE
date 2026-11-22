@@ -23,7 +23,6 @@ import {
   GenericEmptyState,
   GenericFilterChips,
   GenericIcon,
-  GenericIconButton,
   GenericSearchField,
   GenericSpinner,
   GenericSwitch,
@@ -36,7 +35,7 @@ import { SystemSettingsService } from '../../../../../../core/config/system-sett
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { EvidenceDetailState } from '../../evidence-event-detail.state';
+import { EvidenceDetailState, commandOutputCandidates } from '../../evidence-event-detail.state';
 import {
   EVIDENCE_EVENT_CATALOG,
   EVIDENCE_TRAIL_CATEGORIES,
@@ -175,6 +174,18 @@ const PREFETCH_THRESHOLD_ROWS = 10;
  * items, and keeps the focus and the active filters while it appends. The gaps of
  * the attempt are interleaved as explicit blocks (DSH-003).
  */
+/** An event a link of a detail points at; `output` asks for the output of that command. */
+export interface EvidenceReference {
+  readonly eventId: string;
+  readonly output?: boolean;
+}
+
+/** A detail left by a link: the fact it showed, and the event the link went to (null: the page picks it). */
+interface DetailStep {
+  readonly from: TimelineItem;
+  readonly to: string | null;
+}
+
 @Component({
   selector: 'app-evidence-timeline',
   imports: [
@@ -190,7 +201,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     GenericEmptyState,
     GenericFilterChips,
     GenericIcon,
-    GenericIconButton,
     GenericSearchField,
     GenericSpinner,
     GenericSwitch,
@@ -392,13 +402,21 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               (valueChange)="onCategory($event)"
             />
             @if (subfilterOptions().length > 0) {
-              <generic-filter-chips
-                [label]="'evidencePanel.timeline.subfilters.label' | t"
-                [options]="subfilterOptions()"
-                [multiple]="true"
-                [value]="subfilter()"
-                (valueChange)="onSubfilter($event)"
-              />
+              <div class="timeline__subfilters" [attr.data-category]="category()">
+                <generic-text class="timeline__subfilters-caption" [muted]="false">
+                  {{ subfilterCaption() }}
+                  @if (subfilterHint(); as hint) {
+                    <span class="timeline__subfilters-hint">· {{ hint }}</span>
+                  }
+                </generic-text>
+                <generic-filter-chips
+                  [label]="subfilterCaption()"
+                  [options]="subfilterOptions()"
+                  [multiple]="true"
+                  [value]="subfilter()"
+                  (valueChange)="onSubfilter($event)"
+                />
+              </div>
             }
             <generic-switch
               [label]="'evidencePanel.timeline.technical.label' | t"
@@ -513,21 +531,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </time>
                 }
               </button>
-              @if (row.kind === 'item' && row.entry?.turn; as turn) {
-                <button
-                  genericIconButton
-                  size="sm"
-                  type="button"
-                  class="timeline__turn-toggle"
-                  [class.timeline__turn-toggle--open]="turn.expanded"
-                  [attr.aria-expanded]="turn.expanded"
-                  [attr.aria-label]="turnToggleLabel(turn)"
-                  [attr.title]="turnToggleLabel(turn)"
-                  (click)="toggleTurn(turn.turnId)"
-                >
-                  <generic-icon name="chevron" [size]="16" />
-                </button>
-              }
             </div>
           </cdk-virtual-scroll-viewport>
           <p class="timeline__list-foot">
@@ -578,6 +581,23 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             @if (inspectedItem(); as item) {
               <header class="timeline__detail-head">
                 <div class="timeline__detail-heading">
+                  @if (backTarget(); as back) {
+                    <div class="timeline__detail-back">
+                      <generic-button
+                        variant="quiet"
+                        size="sm"
+                        data-testid="detail-back"
+                        [ariaLabel]="
+                          'evidencePanel.timeline.inspector.backTo'
+                            | t: { subject: rowSubject(back) }
+                        "
+                        (click)="goBack()"
+                      >
+                        <generic-icon name="arrow-left" [size]="16" />
+                        {{ 'evidencePanel.timeline.inspector.back' | t }}
+                      </generic-button>
+                    </div>
+                  }
                   <p class="timeline__detail-kind">
                     <span
                       class="timeline__symbol timeline__symbol--small"
@@ -629,9 +649,11 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     [attemptId]="attemptId()"
                     [timelineItems]="items()"
                     (eventSelected)="openDetailById($event)"
+                    (outputRequested)="openOutputOf($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
+                    [showTurn]="grouped()"
                     [audit]="detailAudit()"
                     [flags]="flags()"
                     (closed)="closeDetail()"
@@ -1021,6 +1043,20 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         padding: var(--space-4);
         border-bottom: 1px solid var(--tpi-border);
       }
+      /* The subfilters hang from their category: its color and its name, so a chip never reads alone. */
+      .timeline__subfilters {
+        display: grid;
+        gap: var(--space-2);
+        padding-inline-start: var(--space-3);
+        border-inline-start: 3px solid var(--category, var(--tpi-border));
+      }
+      .timeline__subfilters-caption {
+        font-weight: 600;
+      }
+      .timeline__subfilters-hint {
+        font-weight: 400;
+        color: var(--tpi-text-secondary);
+      }
       .timeline__list-empty {
         padding: var(--space-4);
       }
@@ -1049,17 +1085,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       /* The rows of an open agent turn hang from its request. */
       .timeline__row--member .timeline__row-hit {
         padding-inline-start: calc(var(--space-4) + 1.75rem);
-      }
-      .timeline__turn-toggle {
-        flex: none;
-        align-self: center;
-        margin-inline-end: var(--space-3);
-      }
-      .timeline__turn-toggle generic-icon {
-        transition: transform var(--duration-fast) var(--ease-out);
-      }
-      .timeline__turn-toggle--open generic-icon {
-        transform: rotate(180deg);
       }
       .timeline__folded {
         margin-top: var(--space-3);
@@ -1245,6 +1270,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         gap: var(--space-2);
         min-width: 0;
       }
+      .timeline__detail-back {
+        justify-self: start;
+      }
       .timeline__detail-kind,
       .timeline__detail-meta {
         display: flex;
@@ -1336,9 +1364,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         .timeline__row-hit {
           transition: none;
         }
-        .timeline__turn-toggle generic-icon {
-          transition: none;
-        }
         .timeline__dot:hover .timeline__dot-mark {
           transform: none;
         }
@@ -1354,6 +1379,8 @@ export class EvidenceTimelineComponent {
 
   /** The accumulated items of the timeline. */
   readonly items = input.required<readonly TimelineItem[]>();
+  /** The question that opened each AI turn, by turn id, to name the row of the turn. */
+  readonly turnQuestions = input<ReadonlyMap<string, string>>(new Map());
 
   /** The gaps of the attempt, interleaved between the events (DSH-003). */
   readonly gaps = input<readonly EvidenceGap[]>([]);
@@ -1468,24 +1495,14 @@ export class EvidenceTimelineComponent {
   });
 
   /**
-   * Whether one action of the agent is one row and an agent turn hangs from its request. A finer filter
-   * or a search shows the events one by one, so what the professor asked for is never hidden in a group.
+   * Whether one action of the agent is one row and an AI turn is the single row of its request. A finer
+   * filter or a search shows the events one by one, so what the professor asked for is never hidden in a
+   * group.
    */
   readonly groupActions = signal(true);
-  private readonly grouped = computed(
+  protected readonly grouped = computed(
     () => this.groupActions() && this.subfilter().length === 0 && !this.normalizedQuery(),
   );
-  /** The agent turns the professor opened. */
-  readonly expandedTurns = signal<ReadonlySet<string>>(new Set());
-
-  toggleTurn(turnId: string): void {
-    this.expandedTurns.update(turns => {
-      const next = new Set(turns);
-      if (next.has(turnId)) next.delete(turnId);
-      else next.add(turnId);
-      return next;
-    });
-  }
 
   onSubfilter(values: string[]): void {
     this.subfilter.set(values);
@@ -1494,6 +1511,25 @@ export class EvidenceTimelineComponent {
     const types = subfilterTypes(this.subfilters(), values);
     this.emitFilters([], types.length ? types : this.categoryTypes(category));
   }
+
+  /** The visible name of the subfilters: the category they narrow, so a chip never reads alone. */
+  readonly subfilterCaption = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('evidencePanel.timeline.subfilters.within', {
+      category: this.i18n.t(`evidencePanel.timeline.categories.${this.category()}`),
+    });
+  });
+
+  /** Under the tutor: whether a turn is one row or the events go one by one. */
+  readonly subfilterHint = computed(() => {
+    if (this.category() !== 'ai') return '';
+    this.i18n.lang();
+    return this.i18n.t(
+      this.subfilter().length
+        ? 'evidencePanel.timeline.subfilters.aiUngrouped'
+        : 'evidencePanel.timeline.subfilters.aiGrouped',
+    );
+  });
 
   /** Every type a trail filter selects, recorded or not, so an empty filter shows nothing. */
   categoryTypes(category: EvidenceTrailCategory): readonly string[] {
@@ -1761,10 +1797,48 @@ export class EvidenceTimelineComponent {
   /** Emitted when the professor retries a failed detail read. */
   readonly detailRetry = output<void>();
 
+  /**
+   * Emitted with an event a link of the open detail points at when it is not among the loaded rows, for the
+   * page to read and open beside the list; `output` asks for the output of that command instead.
+   */
+  readonly referenceRequested = output<EvidenceReference>();
+
   private readonly detailPane = viewChild<ElementRef<HTMLElement>>('detailPane');
   private detailTrigger: HTMLElement | null = null;
 
+  /**
+   * The details opened from a link of another detail, oldest first: each step remembers the fact it left
+   * and the event it went to, so the inspector can offer to go back while it still shows that event.
+   */
+  private readonly detailTrail = signal<readonly DetailStep[]>([]);
+
+  /**
+   * The fact to go back to: the one the inspector left by a link, while it shows where the link went (or,
+   * when the page picks the target, anything but the fact it left).
+   */
+  readonly backTarget = computed<TimelineItem | null>(() => {
+    const last = this.detailTrail().at(-1);
+    const shown = this.inspectedItem()?.eventId;
+    if (!last || !shown) return null;
+    const there = last.to === null ? shown !== last.from.eventId : shown === last.to;
+    return there ? last.from : null;
+  });
+
+  /** Opens the detail of a fact the professor picked: a new start, so nothing is left to go back to. */
   openDetail(item: TimelineItem): void {
+    this.detailTrail.set([]);
+    this.showDetail(item);
+  }
+
+  /** Goes back to the fact the open detail was reached from. */
+  goBack(): void {
+    const last = this.detailTrail().at(-1);
+    if (!last) return;
+    this.detailTrail.update(trail => trail.slice(0, -1));
+    this.showDetail(last.from);
+  }
+
+  private showDetail(item: TimelineItem): void {
     this.detailTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const index = this.rows().findIndex(
@@ -1774,15 +1848,43 @@ export class EvidenceTimelineComponent {
     this.detailRequested.emit(item);
   }
 
-  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  /**
+   * Opens the event a link of the open detail points at, remembering the fact it leaves so the inspector
+   * offers to go back. An event that is not loaded is asked to the page, which finds it in the process.
+   */
   openDetailById(eventId: string): void {
+    const from = this.inspectedItem();
+    if (from && from.eventId !== eventId) {
+      this.detailTrail.update(trail => [...trail, { from, to: eventId }]);
+    }
     const target = this.items().find(entry => entry.eventId === eventId);
-    if (target) this.openDetail(target);
+    if (target) {
+      this.showDetail(target);
+    } else {
+      this.referenceRequested.emit({ eventId });
+    }
+  }
+
+  /**
+   * Opens the output of a command of a turn: its first chunk among the loaded rows, or else the page reads
+   * it, so the list and its filters stay as they are and the inspector offers to go back to the turn.
+   * @param commandEventId the `PTY_COMMAND` whose output was asked for
+   */
+  openOutputOf(commandEventId: string): void {
+    const chunk = commandOutputCandidates(this.items(), commandEventId)[0];
+    if (chunk) {
+      this.openDetailById(chunk);
+      return;
+    }
+    const from = this.inspectedItem();
+    if (from) this.detailTrail.update(trail => [...trail, { from, to: null }]);
+    this.referenceRequested.emit({ eventId: commandEventId, output: true });
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */
   closeInspector(): void {
     this.selectedTimelineRow.set(null);
+    this.detailTrail.set([]);
     this.closeDetail();
   }
 
@@ -1978,7 +2080,7 @@ export class EvidenceTimelineComponent {
       .sort((a, b) => a.anchor - b.anchor);
     // A row that gathers nothing stays a plain row.
     const itemRows: ItemRow[] = this.grouped()
-      ? groupTimeline(items, this.expandedTurns(), this.highlightEventId()).map(entry =>
+      ? groupTimeline(items, this.highlightEventId()).map(entry =>
           entry.folded.length || entry.action || entry.turn || entry.depth
             ? { kind: 'item', item: entry.item, entry }
             : { kind: 'item', item: entry.item },
@@ -2312,6 +2414,8 @@ export class EvidenceTimelineComponent {
   entrySubject(row: ItemRow): string {
     const entry = row.entry;
     if (entry?.turn) {
+      const question = this.turnQuestions().get(entry.turn.turnId)?.trim();
+      if (question) return `“${question}”`;
       this.i18n.lang();
       return this.i18n.t('evidencePanel.timeline.turn.subject');
     }
@@ -2350,14 +2454,6 @@ export class EvidenceTimelineComponent {
     if (entry?.action === 'agentCommand') return this.commandQualifier(entry);
     if (entry?.action === 'agentReads') return '';
     return this.rowQualifier(row.item);
-  }
-
-  turnToggleLabel(turn: TurnSummary): string {
-    this.i18n.lang();
-    return this.i18n.t(
-      turn.expanded ? 'evidencePanel.timeline.turn.collapse' : 'evidencePanel.timeline.turn.expand',
-      { count: turn.members },
-    );
   }
 
   private countText(key: string, count: number): string {

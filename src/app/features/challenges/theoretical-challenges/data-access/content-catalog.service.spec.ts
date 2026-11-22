@@ -78,36 +78,9 @@ describe('ContentCatalogService', () => {
           navigation: 'FREE',
           levelKind: 'WALKWAY',
           shuffleQuestions: false,
-          showCorrection: true,
         },
         expect.anything(),
       );
-    });
-  });
-
-  describe('show correction', () => {
-    it('sends the correction on when nothing is said', () => {
-      service().compose('challenge-1', ITEMS).subscribe();
-
-      expect(post.mock.calls[0]?.[1]).toMatchObject({ showCorrection: true });
-    });
-
-    it('sends the correction off when the professor turned it off', () => {
-      service()
-        .compose(
-          'challenge-1',
-          ITEMS,
-          'CLASSIC',
-          'FREE',
-          'WALKWAY',
-          false,
-          undefined,
-          undefined,
-          false,
-        )
-        .subscribe();
-
-      expect(post.mock.calls[0]?.[1]).toMatchObject({ showCorrection: false });
     });
   });
 
@@ -124,7 +97,6 @@ describe('ContentCatalogService', () => {
           navigation: 'FORWARD_ONLY',
           levelKind: 'TOWER',
           shuffleQuestions: false,
-          showCorrection: true,
         },
         expect.anything(),
       );

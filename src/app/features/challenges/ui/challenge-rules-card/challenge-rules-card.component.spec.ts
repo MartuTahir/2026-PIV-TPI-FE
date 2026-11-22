@@ -198,6 +198,21 @@ describe('ChallengeRulesCardComponent', () => {
     });
   });
 
+  it('asks when the student sees the correction only on a theoretical challenge', () => {
+    const field = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.field-correction');
+    expect(field()).toBeNull();
+
+    fixture.componentRef.setInput('type', 'THEORETICAL');
+    fixture.detectChanges();
+    expect(field()?.textContent).toContain('Cuándo ve las respuestas correctas');
+
+    component.updateCorrectionRelease('NEVER');
+    expect(component.settings().correctionRelease).toBe('NEVER');
+    component.updateCorrectionRelease('LATER');
+    expect(component.settings().correctionRelease).toBe('NEVER');
+  });
+
   it('preserves hidden settings while editing a visible field', () => {
     fixture.componentRef.setInput(
       'settings',

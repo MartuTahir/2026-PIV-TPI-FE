@@ -14,13 +14,13 @@ export interface NotebookCourseDraft {
   readonly limit: string;
   readonly files: string;
   readonly mb: string;
-  readonly price: string;
+  readonly links: string;
   readonly notebookEnabled: boolean;
   readonly studentKeyEnabled: boolean;
 }
 
 /** Field of the draft with an invalid value. */
-export type NotebookDraftField = 'day' | 'hour' | 'minute' | 'limit' | 'files' | 'mb' | 'price';
+export type NotebookDraftField = 'day' | 'hour' | 'minute' | 'limit' | 'files' | 'mb' | 'links';
 
 /** Whole number of the field, or null when it is not one. */
 export function wholeNumber(text: string): number | null {
@@ -43,7 +43,7 @@ export function draftOf(settings: NotebookCourseSettings): NotebookCourseDraft {
     limit: String(rules.interactionLimit ?? ''),
     files: String(rules.maxFiles ?? ''),
     mb: String(rules.maxFileMb ?? ''),
-    price: String(rules.priceCredits ?? 0),
+    links: String(rules.maxLinksAndNotes ?? ''),
     notebookEnabled: rules.notebookEnabled ?? true,
     studentKeyEnabled: rules.studentKeyEnabled ?? false,
   };
@@ -60,7 +60,7 @@ export function firstDayOf(period: NotebookResetPeriod): string {
  */
 export function ceilingOf(
   settings: NotebookCourseSettings,
-  field: 'limit' | 'files' | 'mb',
+  field: 'limit' | 'files' | 'mb' | 'links',
 ): number | null {
   return field === 'mb' ? settings.uploadLimitMb : null;
 }
@@ -76,12 +76,11 @@ export function invalidFields(
   if (hour === null || hour > 23) wrong.push('hour');
   if (minute === null || minute > 59) wrong.push('minute');
   if (draft.period !== 'DAILY' && draft.day === '') wrong.push('day');
-  for (const field of ['limit', 'files', 'mb'] as const) {
+  for (const field of ['limit', 'files', 'mb', 'links'] as const) {
     const value = wholeNumber(draft[field]);
     const top = ceilingOf(settings, field);
     if (value === null || value < 1 || (top !== null && value > top)) wrong.push(field);
   }
-  if (wholeNumber(draft.price) === null) wrong.push('price');
   return wrong;
 }
 
@@ -111,8 +110,8 @@ export function changeOf(
     ),
     maxFiles: own(Number(draft.files), inst.maxFiles),
     maxFileMb: own(Number(draft.mb), inst.maxFileMb),
+    maxLinksAndNotes: own(Number(draft.links), inst.maxLinksAndNotes),
     notebookEnabled: draft.notebookEnabled ? null : false,
     studentKeyEnabled: draft.studentKeyEnabled === inst.studentKeyEnabled ? null : false,
-    priceCredits: own(Number(draft.price), inst.priceCredits),
   };
 }

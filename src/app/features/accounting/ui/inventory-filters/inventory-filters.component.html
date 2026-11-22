@@ -1,5 +1,5 @@
 @if (!compact()) {
-  <app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()">
+  <app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()" hideCount>
     <generic-search-field
       search
       [label]="'accounting.inventory.filters.search' | t"
@@ -10,7 +10,9 @@
     />
     <generic-filter
       filters
-      [label]="'accounting.inventory.filters.bar' | t"
+      class="filter"
+      showLabel
+      [label]="'common.filters.regionLabel' | t"
       [groups]="groups()"
       [value]="selection()"
       [clearLabel]="'common.filters.clearSelection' | t"
@@ -19,8 +21,9 @@
     <generic-select
       end
       class="sort"
-      [label]="'accounting.inventory.filters.sortLabel' | t"
-      [options]="sortOptions()"
+      variant="listbox"
+      [ariaLabel]="'accounting.inventory.filters.sortLabel' | t"
+      [options]="sortChoices()"
       [value]="sort()"
       (valueChange)="sortChange.emit($event)"
     />

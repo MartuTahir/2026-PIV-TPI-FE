@@ -1,6 +1,11 @@
 <app-page
-  [title]="'courses.sectionForm.titles.newSubsection' | t"
-  [subtitle]="parentName()"
+  [title]="
+    (isSection()
+      ? 'courses.sectionForm.titles.newSection'
+      : 'courses.sectionForm.titles.newSubsection'
+    ) | t
+  "
+  [subtitle]="subtitle()"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -61,7 +66,7 @@
       <generic-card class="cn-card" padding="md">
         <app-section-form-modal
           mode="create"
-          entityKind="subsection"
+          [entityKind]="kind()"
           presentation="inline"
           [showPrerequisites]="true"
           [prerequisiteOptions]="prerequisiteOptions()"
@@ -83,10 +88,7 @@
         }
         @if (form()?.isLastStep() ?? true) {
           <generic-button variant="primary" [disabled]="creating()" (click)="form()?.submit()">
-            {{
-              (creating() ? 'courses.sectionForm.creating' : 'courses.sectionForm.createSubsection')
-                | t
-            }}
+            {{ (creating() ? 'courses.sectionForm.creating' : createKey()) | t }}
           </generic-button>
         } @else {
           <generic-button variant="primary" [disabled]="creating()" (click)="form()?.next()">

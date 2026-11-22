@@ -89,10 +89,6 @@
   width: 10rem;
 }
 
-.fixed {
-  margin: 0;
-}
-
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -126,4 +122,9 @@
 
 .ph dd {
   margin: 0;
+}
+
+/* After .desc, so the message keeps the danger colour. */
+.desc.time-error {
+  color: var(--tpi-danger);
 }

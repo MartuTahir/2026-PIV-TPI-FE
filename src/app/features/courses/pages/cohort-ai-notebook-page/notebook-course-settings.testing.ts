@@ -3,6 +3,7 @@ import type { NotebookCourseSettings } from '../../data-access/notebook-course-s
 const INSTITUTION = {
   maxFileMb: 20,
   maxFiles: 10,
+  maxLinksAndNotes: 10,
   interactionLimit: 200,
   interactionPeriod: 'WEEKLY' as const,
   resetDay: 1,
@@ -10,7 +11,6 @@ const INSTITUTION = {
   resetMinute: 0,
   notebookEnabled: true,
   studentKeyEnabled: true,
-  priceCredits: 50,
 };
 
 /** A course that set nothing and answers with the institution key: the teacher only sees it. */
@@ -20,6 +20,7 @@ export function settingsFixture(
   return {
     maxFileMb: null,
     maxFiles: null,
+    maxLinksAndNotes: null,
     interactionLimit: null,
     interactionPeriod: null,
     resetDay: null,
@@ -27,12 +28,12 @@ export function settingsFixture(
     resetMinute: null,
     notebookEnabled: null,
     studentKeyEnabled: null,
-    priceCredits: null,
     effective: INSTITUTION,
     defaults: { ...INSTITUTION, interactionLimits: { DAILY: 40, WEEKLY: 200, MONTHLY: 800 } },
     ceilings: {
       maxFileMb: 24,
       maxFiles: 50,
+      maxLinksAndNotes: 30,
       interactionLimit: 1000,
       interactionLimits: { DAILY: 200, WEEKLY: 1000, MONTHLY: 3000 },
     },

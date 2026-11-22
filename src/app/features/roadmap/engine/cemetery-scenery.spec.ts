@@ -5,6 +5,21 @@ import { buildCemeteryScenery } from './cemetery-scenery';
 const land = Array.from({ length: 22 }, (_, i) => ({ x: i * 2, z: Math.sin(i / 4) * 5 }));
 
 describe('Cemetery landscape', () => {
+  it('keeps the ground rim beyond a very long offset world', () => {
+    const scenery = buildCemeteryScenery(
+      [
+        { x: 500, z: -100 },
+        { x: 5500, z: -100 },
+      ],
+      2,
+    );
+    scenery.group.updateMatrixWorld(true);
+    const ground = scenery.group.getObjectByName('cemetery-ground')!;
+    const bounds = new THREE.Box3().setFromObject(ground);
+    expect(bounds.min.x).toBeLessThanOrEqual(500 - 330);
+    expect(bounds.max.x).toBeGreaterThanOrEqual(5500 + 330);
+    scenery.dispose();
+  });
   it('loads land even when the random gate leaves all tree geometry empty', () => {
     const scenery = buildCemeteryScenery([{ x: 0, z: 0 }], 2, () => 0.99);
     expect(scenery.group.getObjectByName('cemetery-trees')).toBeUndefined();

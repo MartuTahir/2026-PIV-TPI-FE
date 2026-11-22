@@ -23,19 +23,19 @@ const values = {
   notebook_enabled: true,
   student_key_enabled: false,
   questions: { period: 'WEEKLY', limit: 200, reset_day: 1, reset_hour: 8, reset_minute: 30 },
-  files: { max_files: 10, max_file_mb: 20 },
-  price_credits: 50,
+  files: { max_files: 10, max_file_mb: 20, max_links_and_notes: 8 },
   teacher_limits: {
     questions: { daily: 200, weekly: 1000, monthly: 3000 },
     max_files: 50,
     max_file_mb: 24,
+    max_links_and_notes: 30,
   },
 };
 
 const body = {
   ...values,
   service_defaults: values,
-  technical: { max_file_mb: 24, max_files: 500, max_questions: 100000, max_price_credits: 1000000 },
+  technical: { max_file_mb: 24, max_files: 500, max_questions: 100000, max_links_and_notes: 500 },
   customized_courses: ['course-1'],
   updated_at: '2026-11-20T12:00:00Z',
   updated_by: 'admin-1',
@@ -75,8 +75,10 @@ describe('NotebookSettingsService', () => {
 
     expect(result?.questions.resetDay).toBe(1);
     expect(result?.teacherLimits.questions.weekly).toBe(1000);
-    expect(result?.serviceDefaults.priceCredits).toBe(50);
-    expect(result?.technical.maxPriceCredits).toBe(1000000);
+    expect(result?.serviceDefaults.files.maxFiles).toBe(10);
+    expect(result?.technical.maxQuestions).toBe(100000);
+    expect(result?.files.maxLinksAndNotes).toBe(8);
+    expect(result?.teacherLimits.maxLinksAndNotes).toBe(30);
     expect(result?.customizedCourses).toEqual(['course-1']);
   });
 
@@ -86,12 +88,12 @@ describe('NotebookSettingsService', () => {
       notebookEnabled: true,
       studentKeyEnabled: false,
       questions: { period: 'WEEKLY', limit: 200, resetDay: 1, resetHour: 8, resetMinute: 30 },
-      files: { maxFiles: 10, maxFileMb: 20 },
-      priceCredits: 50,
+      files: { maxFiles: 10, maxFileMb: 20, maxLinksAndNotes: 8 },
       teacherLimits: {
         questions: { daily: 200, weekly: 1000, monthly: 3000 },
         maxFiles: 50,
         maxFileMb: 24,
+        maxLinksAndNotes: 30,
       },
       updatedAt: null,
     } as const;

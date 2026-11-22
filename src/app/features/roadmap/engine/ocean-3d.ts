@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { OceanShore } from './ocean-shore';
 
 /**
  * Independent low-poly ocean that replaces the store table under the map.
@@ -43,6 +44,7 @@ export const MEADOW_LAKE_PALETTE: OceanPalette = {
 export interface Ocean {
   mesh: THREE.Mesh;
   update: (t: number) => void;
+  dispose(): void;
 }
 
 /**
@@ -71,6 +73,7 @@ export function oceanColorAt(dist: number, span: number, palette: OceanPalette):
 export function buildOcean(
   span: number = OCEAN_SPAN,
   palette: OceanPalette = PIRATE_OCEAN_PALETTE,
+  shore: OceanShore | null = null,
 ): Ocean {
   const geo = new THREE.PlaneGeometry(span, span, OCEAN_SEGMENTS, OCEAN_SEGMENTS);
   geo.rotateX(-Math.PI / 2);
@@ -86,20 +89,120 @@ export function buildOcean(
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,
-    roughness: 0.6,
-    metalness: 0,
+    roughness: 0.42,
+    metalness: 0.04,
   });
+  const fallback = shore ? null : new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+  if (fallback) fallback.needsUpdate = true;
+  const uniforms = {
+    uOceanTime: { value: 0 },
+    uOceanShore: { value: shore?.texture ?? fallback },
+    uOceanShoreOrigin: { value: shore?.origin ?? new THREE.Vector2() },
+    uOceanShoreSize: { value: shore?.size ?? new THREE.Vector2(1, 1) },
+    uOceanShoreScale: { value: shore?.distanceScale ?? 20 },
+    uOceanHasShore: { value: shore ? 1 : 0 },
+    uOceanNear: { value: new THREE.Color(palette.shore) },
+    uOceanMid: { value: new THREE.Color(palette.mid) },
+    uOceanDeep: { value: new THREE.Color(palette.deep) },
+    uOceanFoam: { value: new THREE.Color(0xdff4ed) },
+  };
+  mat.onBeforeCompile = (shader): void => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = `varying vec2 vOceanXZ;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvOceanXZ = (modelMatrix * vec4(transformed, 1.0)).xz;',
+    );
+    shader.fragmentShader = `
+      varying vec2 vOceanXZ;
+      uniform float uOceanTime;
+      uniform sampler2D uOceanShore;
+      uniform vec2 uOceanShoreOrigin;
+      uniform vec2 uOceanShoreSize;
+      uniform float uOceanShoreScale;
+      uniform float uOceanHasShore;
+      uniform vec3 uOceanNear;
+      uniform vec3 uOceanMid;
+      uniform vec3 uOceanDeep;
+      uniform vec3 uOceanFoam;
+      float oceanHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float oceanNoise(vec2 p) {
+        vec2 cell = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(oceanHash(cell), oceanHash(cell + vec2(1.0, 0.0)), u.x),
+          mix(oceanHash(cell + vec2(0.0, 1.0)), oceanHash(cell + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      ${shader.fragmentShader}
+    `
+      .replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 waterP = vOceanXZ;
+      float waterT = uOceanTime;
+      vec2 shoreInfo = texture2D(uOceanShore, (waterP - uOceanShoreOrigin) / uOceanShoreSize).rg;
+      float shoreDistance = shoreInfo.r * uOceanShoreScale;
+      if (uOceanHasShore > 0.5) {
+        vec3 coastalColor = mix(uOceanNear, uOceanMid, smoothstep(0.5, 6.0, shoreDistance));
+        diffuseColor.rgb = mix(coastalColor, uOceanDeep, smoothstep(5.0, 18.0, shoreDistance));
+      }
+      float waterNoiseA = oceanNoise(waterP * 0.35 + vec2(waterT * 0.05, -waterT * 0.03));
+      float waterNoiseB = oceanNoise(waterP * 0.57 + vec2(-waterT * 0.04, waterT * 0.06) + 17.0);
+      float waterDetail = 1.0 - smoothstep(0.5, 2.0, length(fwidth(waterP)));
+      float waterPhaseA = dot(waterP, vec2(1.45, 0.62)) - waterT * 0.9 + waterNoiseA * 5.0;
+      float waterPhaseB = dot(waterP, vec2(-0.8, 2.15)) + waterT * 1.1 + waterNoiseB * 3.0;
+      float waterA = sin(waterPhaseA);
+      float waterB = sin(waterPhaseB);
+      diffuseColor.rgb *= 0.94 + (waterA * 0.07 + waterB * 0.03) * waterDetail + (waterNoiseA - 0.5) * 0.06;
+      float coastWave = sin(shoreDistance * 4.2 - waterT * 1.6
+        + waterNoiseB * 2.4);
+      float coastFoam = smoothstep(0.72, 0.98, coastWave)
+        * (1.0 - smoothstep(0.4, 2.6, shoreDistance)) * shoreInfo.g * uOceanHasShore
+        * (0.35 + 0.65 * waterNoiseA);
+      float crestFoam = smoothstep(0.96, 1.0, waterA) * smoothstep(0.6, 0.84, waterNoiseB) * 0.12 * waterDetail;
+      diffuseColor.rgb = mix(diffuseColor.rgb, uOceanFoam, max(coastFoam * 0.6, crestFoam));
+    `,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `
+      #include <normal_fragment_begin>
+      vec2 waterSlope = vec2(1.45, 0.62) * cos(waterPhaseA) * 0.055
+        + vec2(-0.8, 2.15) * cos(waterPhaseB) * 0.028;
+      normal = normalize(normal + mat3(viewMatrix) * vec3(-waterSlope.x, 0.0, -waterSlope.y) * waterDetail);
+      float waterFresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uOceanFoam, waterFresnel * 0.12);
+    `,
+      );
+  };
+  mat.customProgramCacheKey = (): string => 'living-ocean-v1';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = OCEAN_Y;
   mesh.receiveShadow = true;
   const update = (t: number): void => {
+    uniforms.uOceanTime.value = t;
     for (let i = 0; i < pos.count; i++) {
-      pos.setY(i, oceanWaveHeight(pos.getX(i), pos.getZ(i), t));
+      pos.setY(i, oceanWaveHeight(pos.getX(i) + mesh.position.x, pos.getZ(i) + mesh.position.z, t));
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
   };
-  return { mesh, update };
+  let disposed = false;
+  return {
+    mesh,
+    update,
+    dispose: (): void => {
+      if (disposed) return;
+      disposed = true;
+      mesh.removeFromParent();
+      geo.dispose();
+      mat.dispose();
+      shore?.texture.dispose();
+      fallback?.dispose();
+    },
+  };
 }
 
 /** Arrival distance: reaching the waypoint picks a new one. */

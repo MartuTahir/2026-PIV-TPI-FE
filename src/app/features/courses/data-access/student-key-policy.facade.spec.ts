@@ -1,12 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { ToastService } from '../../../core/services/toast.service';
 import type { StudentKeyAvailableModel } from './student-key-policy.models';
-import { StudentKeyPolicy, StudentKeyPolicyRequest } from './student-key-policy.models';
+import {
+  StudentKeyCatalog,
+  StudentKeyPolicy,
+  StudentKeyPolicyRequest,
+} from './student-key-policy.models';
 import { StudentKeyPolicyFacade } from './student-key-policy.facade';
 import { StudentKeyPolicyService } from './student-key-policy.service';
 
@@ -46,6 +52,43 @@ function courseModel(
   };
 }
 
+function catalogOf(overrides: Partial<StudentKeyCatalog> = {}): StudentKeyCatalog {
+  return {
+    teachersCanAdd: true,
+    known: [{ knownId: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' }],
+    providers: [
+      {
+        id: 'p1',
+        provider: 'groq',
+        label: 'Groq',
+        baseUrl: 'https://api.groq.com/openai/v1',
+        knownId: 'groq',
+        scope: 'COURSE',
+        removable: true,
+      },
+    ],
+    models: [],
+    ...overrides,
+  };
+}
+
+function catalogMocks(): Pick<
+  StudentKeyPolicyServiceMock,
+  | 'catalog'
+  | 'addCatalogProvider'
+  | 'removeCatalogProvider'
+  | 'addCatalogModel'
+  | 'removeCatalogModel'
+> {
+  return {
+    catalog: vi.fn(() => of(catalogOf())),
+    addCatalogProvider: vi.fn(() => of({})),
+    removeCatalogProvider: vi.fn(() => of(undefined)),
+    addCatalogModel: vi.fn(() => of({})),
+    removeCatalogModel: vi.fn(() => of(undefined)),
+  };
+}
+
 function policy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
   return {
     courseId: 'c1',
@@ -64,17 +107,34 @@ function policy(overrides: Partial<StudentKeyPolicy> = {}): StudentKeyPolicy {
   };
 }
 
+interface StudentKeyPolicyServiceMock {
+  policy: ReturnType<typeof vi.fn>;
+  save: ReturnType<typeof vi.fn>;
+  providerImpact: ReturnType<typeof vi.fn>;
+  catalog: ReturnType<typeof vi.fn>;
+  addCatalogProvider: ReturnType<typeof vi.fn>;
+  removeCatalogProvider: ReturnType<typeof vi.fn>;
+  addCatalogModel: ReturnType<typeof vi.fn>;
+  removeCatalogModel: ReturnType<typeof vi.fn>;
+}
+
 describe('StudentKeyPolicyFacade', () => {
   let facade: StudentKeyPolicyFacade;
   let service: {
     policy: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     providerImpact: ReturnType<typeof vi.fn>;
+    catalog: ReturnType<typeof vi.fn>;
+    addCatalogProvider: ReturnType<typeof vi.fn>;
+    removeCatalogProvider: ReturnType<typeof vi.fn>;
+    addCatalogModel: ReturnType<typeof vi.fn>;
+    removeCatalogModel: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn> };
 
   function setup(initial: StudentKeyPolicy): void {
     service = {
+      ...catalogMocks(),
       policy: vi.fn(() => of(initial)),
       providerImpact: vi.fn(() =>
         of({ courseId: 'c1', provider: 'openai', primaryCount: 0, backupCount: 0 }),
@@ -110,6 +170,7 @@ describe('StudentKeyPolicyFacade', () => {
   function setupWithPendingSave(initial: StudentKeyPolicy): Subject<StudentKeyPolicy> {
     const pending = new Subject<StudentKeyPolicy>();
     service = {
+      ...catalogMocks(),
       policy: vi.fn(() => of(initial)),
       providerImpact: vi.fn(),
       save: vi.fn(() => pending),
@@ -528,6 +589,236 @@ describe('StudentKeyPolicyFacade', () => {
       facade.providerToggled({ provider: 'groq', enabled: false });
 
       expect(savedRequest().models.map(model => model.deploymentId)).toEqual(['d1', 'd2']);
+    });
+  });
+  describe('catalog', () => {
+    it('loads the catalog with the policy and offers adding only when teachers can', () => {
+      setup(policy());
+
+      expect(service.catalog).toHaveBeenCalledWith('c1');
+      expect(facade.view().catalog?.canAdd).toBe(true);
+      expect(facade.view().catalog?.providers[0].id).toBe('p1');
+
+      service.catalog = vi.fn(() => of(catalogOf({ teachersCanAdd: false })));
+      facade.load('c1');
+      expect(facade.view().catalog?.canAdd).toBe(false);
+    });
+
+    it('a catalog that fails hides the section but keeps the policy', () => {
+      setup(policy());
+      service.catalog.mockReturnValue(throwError(() => new Error('down')));
+
+      facade.load('c1');
+
+      expect(facade.status()).toBe('ready');
+      expect(facade.view().catalog).toBeUndefined();
+    });
+
+    it('adding a provider posts the draft and reloads policy and catalog', () => {
+      setup(policy());
+
+      facade.catalogProviderAdded({ knownId: 'groq' });
+
+      expect(service.addCatalogProvider).toHaveBeenCalledWith('c1', { knownId: 'groq' });
+      expect(service.policy).toHaveBeenCalledTimes(2);
+      expect(service.catalog).toHaveBeenCalledTimes(2);
+      expect(facade.busy()).toBe(false);
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('removing a provider and adding or removing a model call their endpoints', () => {
+      setup(policy());
+
+      facade.catalogProviderRemoved('p1');
+      facade.catalogModelAdded({ provider: 'groq', modelId: 'm1', acceptRetention: true });
+      facade.catalogModelRemoved('d1');
+
+      expect(service.removeCatalogProvider).toHaveBeenCalledWith('c1', 'p1');
+      expect(service.addCatalogModel).toHaveBeenCalledWith('c1', {
+        provider: 'groq',
+        modelId: 'm1',
+        acceptRetention: true,
+      });
+      expect(service.removeCatalogModel).toHaveBeenCalledWith('c1', 'd1');
+      expect(service.policy).toHaveBeenCalledTimes(4);
+    });
+
+    it('403 BYOK_CATALOG_TEACHERS_OFF shows the teachers-off text and does not reload', () => {
+      setup(policy());
+      service.addCatalogProvider.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { status: 403, code: 'BYOK_CATALOG_TEACHERS_OFF' },
+            }),
+        ),
+      );
+
+      facade.catalogProviderAdded({ knownId: 'groq' });
+
+      expect(facade.view().addError).toBe(
+        'La organización no permite que los profesores agreguen proveedores ni modelos.',
+      );
+      expect(facade.busy()).toBe(false);
+      expect(service.policy).toHaveBeenCalledTimes(1);
+    });
+
+    it('another failure is told once in addError and the next attempt clears it', () => {
+      setup(policy());
+      service.addCatalogModel.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 422, error: { status: 422 } })),
+      );
+
+      facade.catalogModelAdded({ provider: 'groq', modelId: 'x', acceptRetention: false });
+      expect(facade.view().addError).not.toBeNull();
+
+      facade.catalogModelAdded({ provider: 'groq', modelId: 'x', acceptRetention: true });
+      expect(facade.view().addError).toBeNull();
+    });
+
+    it('M3: a new course with no models still offers the catalog, and cannot be turned on empty', () => {
+      setup(policy({ practiceMode: 'SYSTEM_ONLY', availableModels: [] }));
+
+      expect(facade.view().main).toBe('off');
+      expect(facade.view().catalog?.canAdd).toBe(true);
+
+      facade.mainToggled(true);
+
+      expect(service.save).not.toHaveBeenCalled();
+      expect(facade.view().error).not.toBeNull();
+    });
+
+    it('M4: marks as removable only the models listed in catalog.models', () => {
+      setup(
+        policy({
+          models: [courseModel('own', 'groq')],
+          availableModels: [available('own', 'groq'), available('org', 'groq')],
+        }),
+      );
+      service.catalog.mockReturnValue(
+        of(catalogOf({ models: [{ deploymentId: 'own', provider: 'groq', modelId: 'own' }] })),
+      );
+      facade.load('c1');
+
+      const byId = Object.fromEntries(
+        facade.view().models.map(item => [item.deploymentId, item.removable]),
+      );
+      expect(byId).toEqual({ own: true, org: false });
+    });
+
+    it('m1: a failed removal of a provider or a model sets error, once, and not addError', () => {
+      setup(policy());
+      service.removeCatalogProvider.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500, error: { status: 500 } })),
+      );
+      facade.catalogProviderRemoved('p1');
+      expect(facade.view().error).not.toBeNull();
+      expect(facade.view().addError).toBeNull();
+      expect(facade.busy()).toBe(false);
+      expect(toast.success).not.toHaveBeenCalled();
+
+      service.removeCatalogModel.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 404, error: { status: 404 } })),
+      );
+      facade.catalogModelRemoved('d1');
+      expect(facade.view().error).not.toBeNull();
+      expect(facade.view().addError).toBeNull();
+    });
+
+    it('drops catalog actions while another save is pending', () => {
+      const pending = setupWithPendingSave(policy({ models: [courseModel('d1')] }));
+      facade.mainToggled(false);
+
+      facade.catalogProviderAdded({ knownId: 'groq' });
+
+      expect(service.addCatalogProvider).not.toHaveBeenCalled();
+      pending.complete();
+    });
+  });
+
+  describe('E2E findings', () => {
+    function problem(status: number, code: string, field: string): ApiError {
+      return new ApiError(
+        {
+          type: 'about:blank',
+          title: 't',
+          status,
+          detail: 'd',
+          instance: '',
+          requestId: 'r',
+          code,
+          errors: field ? [{ field, code: 'X', params: {} }] : [],
+        },
+        null,
+      );
+    }
+
+    it('F2: a 422 on base_url and a 409 give a specific text, not the generic one', () => {
+      setup(policy());
+      service.addCatalogProvider.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'base_url')),
+      );
+      facade.catalogProviderAdded({ label: 'A', baseUrl: 'http://x' });
+      expect(facade.view().addError).toContain('https pública');
+
+      service.addCatalogProvider.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '')),
+      );
+      facade.catalogProviderAdded({ label: 'A', baseUrl: 'https://x.test' });
+      expect(facade.view().addError).toContain('otra URL');
+
+      service.addCatalogModel.mockReturnValueOnce(throwError(() => problem(409, 'CONFLICT', '')));
+      facade.catalogModelAdded({ provider: 'groq', modelId: 'm', acceptRetention: true });
+      expect(facade.view().addError).toContain('ya está en el catálogo');
+    });
+
+    it('F5: each catalog provider counts the catalog models of its provider', () => {
+      setup(policy());
+      service.catalog.mockReturnValue(
+        of(
+          catalogOf({
+            models: [
+              { deploymentId: 'a', provider: 'groq', modelId: 'a' },
+              { deploymentId: 'b', provider: 'groq', modelId: 'b' },
+              { deploymentId: 'c', provider: 'other', modelId: 'c' },
+            ],
+          }),
+        ),
+      );
+      facade.load('c1');
+
+      expect(facade.view().catalog?.providers[0]).toMatchObject({ provider: 'groq', models: 2 });
+    });
+
+    it('F9: a pinned model marked invalid is not a row, not "enabled" and not counted', () => {
+      setup(
+        policy({
+          models: [courseModel('d1'), { ...courseModel('gone'), valid: false }],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      const view = facade.view();
+      expect(view.models.map(m => m.deploymentId)).toEqual(['d1']);
+      expect(view.providers[0]).toMatchObject({ modelsTotal: 1, modelsEnabled: 1 });
+      expect(view.models[0].lastEnabled).toBe(true);
+    });
+
+    it('F9: N of M never has N above M, even with several invalid pins', () => {
+      setup(
+        policy({
+          models: [
+            courseModel('d1'),
+            { ...courseModel('g1'), valid: false },
+            { ...courseModel('g2'), valid: false },
+          ],
+          availableModels: [available('d1')],
+        }),
+      );
+
+      const [only] = facade.view().providers;
+      expect(only.modelsEnabled).toBeLessThanOrEqual(only.modelsTotal);
     });
   });
 });

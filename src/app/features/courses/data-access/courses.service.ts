@@ -557,16 +557,19 @@ export class CoursesService {
         switchMap(cohort => {
           const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
 
+          // Every page of /me: a teacher with more than one page of cohorts keeps the name too.
           const nameObs$ = needsCourseBaseName
-            ? this.httpService
-                .get<CourseCohortPageResponse>(
-                  `/course/course-cohorts/me?size=100`,
-                  inlineErrorOptions(),
-                )
-                .pipe(
-                  map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
-                  catchError(() => of('')),
-                )
+            ? fetchAllPages(page =>
+                this.httpService
+                  .get<CourseCohortPageResponse>(
+                    `/course/course-cohorts/me?page=${page}&size=100`,
+                    inlineErrorOptions(),
+                  )
+                  .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
+              ).pipe(
+                map(cohorts => cohorts.find(c => c.id === id)?.courseBaseName ?? ''),
+                catchError(() => of('')),
+              )
             : of(cohort.courseBaseName);
 
           // The settings only hold the professors chosen when the cohort was created:

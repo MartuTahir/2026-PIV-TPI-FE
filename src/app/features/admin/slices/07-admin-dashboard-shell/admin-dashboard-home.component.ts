@@ -33,7 +33,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { AppDateTimePipe, formatPlatformNumber, formatRelativeTime } from '../../../../core/format';
+import {
+  AppCompactNumberPipe,
+  AppDateTimePipe,
+  RegionalFormatService,
+  formatRelativeTime,
+} from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -218,6 +223,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   selector: 'app-admin-dashboard-home',
   standalone: true,
   imports: [
+    AppCompactNumberPipe,
     AppDateTimePipe,
     NgTemplateOutlet,
     RouterLink,
@@ -253,6 +259,7 @@ export class AdminDashboardHomeComponent {
   private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly auth = inject(AuthService);
   private readonly adminUsers = inject(AdminUsersService);
   private readonly aiCredits = inject(AdminAiCreditsService);
@@ -450,13 +457,13 @@ export class AdminDashboardHomeComponent {
         : [],
     );
   });
+  readonly formatCompactNumber = (value: number): string =>
+    this.regionalFormat.compactNumber(value);
+
   /** The same figures in words, for screen readers: the chart itself is hidden from them. */
   readonly dashboardAccountingSummary = computed(() =>
     this.dashboardAccountingPoints()
-      .map(
-        point =>
-          `${point.label}: ${formatPlatformNumber(point.value, '1.0-0', this.i18n.locale())}`,
-      )
+      .map(point => `${point.label}: ${this.regionalFormat.compactNumber(point.value)}`)
       .join('. '),
   );
   /** The economy tab opens on the course the preview shows, like the courses tile. */

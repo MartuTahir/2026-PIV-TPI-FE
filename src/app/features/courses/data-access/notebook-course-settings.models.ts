@@ -11,6 +11,8 @@ export type NotebookAnswerKey = 'INSTITUTION' | 'TEACHER';
 export interface NotebookCourseValues {
   readonly maxFileMb: number | null;
   readonly maxFiles: number | null;
+  /** Links, YouTube videos and notes; files count apart. */
+  readonly maxLinksAndNotes: number | null;
   readonly interactionLimit: number | null;
   readonly interactionPeriod: NotebookResetPeriod | null;
   /** WEEKLY 1..7 (1 = Monday); MONTHLY 1..28 or 0 = last day. */
@@ -21,13 +23,13 @@ export interface NotebookCourseValues {
   readonly resetMinute: number | null;
   readonly notebookEnabled: boolean | null;
   readonly studentKeyEnabled: boolean | null;
-  readonly priceCredits: number | null;
 }
 
 /** What the ADMIN caps: a reference for the teacher, who only edits with their own key. */
 export interface NotebookCourseCeilings {
   readonly maxFileMb: number;
   readonly maxFiles: number;
+  readonly maxLinksAndNotes: number;
   readonly interactionLimit: number;
   readonly interactionLimits: Readonly<Record<NotebookResetPeriod, number>>;
 }

@@ -36,7 +36,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
-import { PracticalReviewPageComponent } from './practical-review-page.component';
+import { PracticalReviewPageComponent, authorFullName } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
 const COUNTED = (node: string): string =>
@@ -7111,5 +7111,25 @@ describe('PracticalReviewPageComponent', () => {
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
     });
+  });
+});
+
+describe('authorFullName', () => {
+  it('joins first and last names', () => {
+    expect(authorFullName('Ana María', 'Pérez')).toBe('Ana María Pérez');
+  });
+
+  it('trims each part and collapses inner spaces', () => {
+    expect(authorFullName('  Ana   María ', ' Pérez  Gómez ')).toBe('Ana María Pérez Gómez');
+  });
+
+  it('drops a blank part instead of leaving a stray space', () => {
+    expect(authorFullName('Ana', '   ')).toBe('Ana');
+    expect(authorFullName('', 'Pérez')).toBe('Pérez');
+  });
+
+  it('is empty when both parts are blank, null or undefined', () => {
+    expect(authorFullName(null, undefined)).toBe('');
+    expect(authorFullName('  ', '')).toBe('');
   });
 });

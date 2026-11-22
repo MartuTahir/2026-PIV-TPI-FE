@@ -14,6 +14,102 @@
   transform: translateX(-50%);
 }
 
+.island-slab {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 16px 16px color-mix(in srgb, black 55%, transparent))
+    drop-shadow(0 0 12px var(--glow));
+  pointer-events: none;
+}
+
+.island-slab::before,
+.island-slab::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--jag);
+  pointer-events: none;
+}
+
+.island-slab::before {
+  inset: 0;
+  background: var(--rim);
+}
+
+/* The face: the material the biome cuts the slab from. */
+.island-slab::after {
+  inset: 5px;
+  background: var(--face);
+}
+
+/* Fog veil over a unit that cannot be entered yet: built from tokens, never plain opacity, so
+   the card stays readable and the veil goes away when the unit unlocks. */
+.island-fog {
+  position: absolute;
+  z-index: 1;
+  inset: 5px;
+  clip-path: var(--jag);
+  background:
+    repeating-linear-gradient(
+      115deg,
+      color-mix(in srgb, white 14%, transparent) 0 12px,
+      transparent 12px 26px
+    ),
+    color-mix(in srgb, var(--ink) 38%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+/* The weather of the biome drifts over the stone, cut with the outline of the slab. */
+.island-motes {
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  overflow: hidden;
+  clip-path: var(--jag);
+  pointer-events: none;
+}
+
+.island-motes i {
+  position: absolute;
+  bottom: -0.4rem;
+  left: calc(4% + var(--i) * 6.7%);
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 50%;
+  background: var(--mote);
+  box-shadow: 0 0 6px var(--mote);
+  opacity: 0;
+}
+
+.island-motes i:nth-child(3n) {
+  width: 0.22rem;
+  height: 0.22rem;
+  background: var(--mote-2);
+  box-shadow: 0 0 5px var(--mote-2);
+}
+
+.island-motes i:nth-child(4n) {
+  width: 0.46rem;
+  height: 0.46rem;
+}
+
+.island-motes.falling i {
+  top: -0.4rem;
+  bottom: auto;
+}
+
+/* The ornament of the biome grows over the top right corner, away from the emblem, and sways a little. */
+.island-flora {
+  top: -1.1rem;
+  right: -1.2rem;
+  z-index: 1;
+  width: 6.4rem;
+  height: 5rem;
+  background: var(--flora) center / contain no-repeat;
+  scale: -1 1;
+  pointer-events: none;
+}
+
 /* The place on the route, on a swallow-tailed ribbon over the top edge. */
 .island-ribbon {
   position: absolute;
@@ -44,236 +140,124 @@
   padding: 0.15rem 0 0;
 }
 
-/* The emblem: the island seen in a ring of wood, with its model inside the ring and a halo around it. */
-.island-stage {
+/* The button: a gold crystal in a carved wooden frame, with a shine that sweeps over it. */
+.island-enter {
+  --tone: var(--btn-mid);
+  --rock: color-mix(in srgb, var(--accent-gold-fill) 14%, color-mix(in srgb, white 42%, black));
+
   position: relative;
+  display: inline-flex;
   flex-shrink: 0;
-  width: 5rem;
-  height: 5rem;
-  border: 6px solid transparent;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-        circle at 50% 72%,
-        color-mix(in srgb, var(--frame) 50%, transparent),
-        transparent 64%
-      )
-      padding-box,
-    radial-gradient(circle at 50% 30%, var(--scene-fx), var(--scene)) padding-box,
-    var(--ring) border-box;
-  box-shadow:
-    inset 0 0 14px color-mix(in srgb, black 55%, transparent),
-    0 0 0 2px color-mix(in srgb, var(--stone-edge) 55%, black),
-    0 0 20px var(--ring-glow),
-    0 5px 0 2px color-mix(in srgb, var(--stone-edge) 55%, black);
-}
-
-/* What grows on the ring: leaves, icicles, cracks that glow. */
-.island-stage::after {
-  content: '';
-  position: absolute;
-  inset: -14%;
-  z-index: 2;
-  background: var(--ring-deco) center / contain no-repeat;
-  pointer-events: none;
-}
-
-.island-aura {
-  position: absolute;
-  inset: -38%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--frame) 70%, transparent),
-    color-mix(in srgb, var(--frame) 22%, transparent) 55%,
-    transparent 72%
-  );
-  pointer-events: none;
-}
-
-.island-emblem {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  width: 124%;
-  height: 124%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 3px color-mix(in srgb, black 45%, transparent));
-
-  /* the island is not in the middle of its picture: it is moved back by what was measured */
-  translate: calc(var(--emblem-dx, 0%) * -1) calc(var(--emblem-dy, 0%) * -1);
-  transform: translate(-50%, -50%);
-  transition: scale 0.2s ease-out;
-}
-
-.island-info {
-  flex: 1;
-  min-width: 9.5rem;
-}
-
-.island-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-}
-
-/* Up to two lines: the names of the units are long, and one line cut them with dots. */
-.island-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  justify-content: center;
+  width: 100%;
+  min-width: 6.4rem;
+  min-height: 2.6rem;
+  padding-inline: var(--space-2);
   overflow: hidden;
-  color: var(--ink);
+  border: 4px solid transparent;
+  border-radius: 0.8rem;
+  background:
+    radial-gradient(circle at 86% 24%, white 0 1.8px, transparent 3.4px) padding-box,
+    radial-gradient(circle at 10% 72%, white 0 1.4px, transparent 3px) padding-box,
+    linear-gradient(180deg, var(--btn-hi), var(--btn-mid) 52%, var(--btn-lo)) padding-box,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .12  0 0 0 0 .03  1.1 0 0 0 -.45'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")
+      0 0 / 140px 140px repeat border-box,
+    linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--rock) 80%, white),
+        var(--rock) 50%,
+        color-mix(in srgb, var(--rock) 70%, black)
+      )
+      border-box;
+  box-shadow:
+    inset 0 3px 0 color-mix(in srgb, white 55%, transparent),
+    inset 0 -6px 8px color-mix(in srgb, var(--tone) 55%, black),
+    0 6px 0 color-mix(in srgb, var(--rock) 55%, black),
+    0 0 22px color-mix(in srgb, var(--tone) 75%, transparent),
+    0 14px 18px color-mix(in srgb, black 42%, transparent);
+  color: var(--btn-ink);
   text-shadow:
     0 1px 0 var(--ink-shadow),
-    0 2px 1px color-mix(in srgb, var(--ink) 25%, transparent);
+    0 0 10px var(--glow);
   font-family: var(--font-display);
-  font-size: var(--fs-ui);
+  font-size: var(--fs-small);
   font-weight: 900;
-  line-height: 1.08;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    filter 0.15s ease;
 }
 
-/* The description of the unit: a bubble in the material of the biome, over the card, with the
-   whole text, while the title is hovered or focused. */
-.island-tip {
+.island-enter::before {
+  content: '';
   position: absolute;
-  bottom: calc(100% + 1.5rem);
-  left: 50%;
-  z-index: 30;
-  display: none;
-  width: max-content;
-  max-width: 19rem;
-  padding: 0.5rem 0.75rem;
-  border: 3px solid var(--stone-edge);
-  border-radius: 0.8rem;
-  background: var(--face);
-  box-shadow: 0 8px 18px color-mix(in srgb, black 45%, transparent);
-  color: var(--ink);
-  font-size: var(--fs-small);
-  line-height: 1.35;
-
-  /* A long word or a long text stays inside the bubble: it breaks, and it is cut with an ellipsis. */
-  overflow-wrap: anywhere;
-  transform: translateX(-50%);
+  top: -20%;
+  bottom: -20%;
+  left: -60%;
+  width: 34%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in srgb, white 65%, transparent),
+    transparent
+  );
+  transform: skewX(-20deg);
   pointer-events: none;
 }
 
-.island-tip::after {
-  content: '';
-  position: absolute;
-  bottom: -10px;
-  left: 50%;
-  z-index: -1;
-  width: 14px;
-  height: 14px;
-  background: var(--stone-edge);
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.island-tip-title {
-  display: block;
-  margin-bottom: 0.15rem;
-}
-
-/* The bubble opens upwards over the card, so a long text is cut: it must not grow off the screen. */
-.island-tip-text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 8;
-  line-clamp: 8;
-}
-
-.island-card:has(.island-head:is(:hover, :focus-visible)) .island-tip {
-  display: block;
-}
-
-/* Tower, book and zone: little images with their text. */
-.island-stats {
-  container-type: inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-1) var(--space-3);
-  margin-top: var(--space-1);
-}
-
-/* Each count is a little column: the icon on top and its words under it. */
-.island-stat {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  font-size: var(--fs-micro);
-  font-weight: 800;
-  line-height: 1.1;
+/* The label wraps in two lines, so the button is slim and the text column keeps its room. */
+.island-enter span {
+  max-width: 5.4rem;
+  line-height: 1.05;
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
 }
 
-.island-icon {
-  width: 1.4rem;
-  height: 1.4rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px color-mix(in srgb, black 40%, transparent));
+.island-enter::after {
+  content: '';
+  width: 0.6rem;
+  height: 0.75rem;
+  margin-left: var(--space-1);
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-/* The name of the unit a zone belongs to can be long: it is cut with an ellipsis (the full text
-   is in its title) instead of spilling out of the card. */
-.island-zone {
-  display: block;
-  max-width: 7rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.island-enter:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
 }
 
-.island-lock {
-  min-width: 0;
-  margin: var(--space-1) 0 0;
-  padding: var(--space-1) calc(var(--space-2) + (var(--space-1) / 2));
-  border: 1px solid color-mix(in srgb, var(--danger-ink) 50%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
-  color: var(--danger-ink);
-  font-size: var(--fs-small);
-  font-weight: 600;
+.island-enter:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+  opacity: 0.8;
 }
 
-/* At most two lines: a long list of units must not make the card grow over what is above it. */
-.island-lock-reason {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin: 0;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+.island-enter:hover:not(:disabled) {
+  filter: brightness(1.1) saturate(1.1);
+  transform: translateY(-2px);
 }
 
-/* A closed unit: its island is greyed out and a lock sits over it. */
-.island-card.locked .island-emblem {
-  filter: grayscale(0.9) brightness(0.65)
-    drop-shadow(0 4px 3px color-mix(in srgb, black 45%, transparent));
+.island-enter:active:not(:disabled) {
+  box-shadow:
+    inset 0 3px 0 color-mix(in srgb, white 40%, transparent),
+    0 1px 0 color-mix(in srgb, var(--rock) 55%, black);
+  transform: translateY(5px);
 }
 
-.island-stage-lock {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border: 3px solid var(--rim);
-  border-radius: 50%;
-  background: color-mix(in srgb, black 72%, transparent);
-  box-shadow: 0 3px 6px color-mix(in srgb, black 50%, transparent);
-  color: var(--danger-ink);
-  transform: translate(-50%, -50%);
+.island-enter:disabled::before,
+.island-enter:disabled::after {
+  display: none;
+}
+
+@keyframes island-nudge-arrow {
+  50% {
+    transform: translateX(0.25rem);
+  }
 }
 
 @keyframes island-pop {
@@ -292,36 +276,88 @@
   }
 }
 
+@keyframes island-drift-up {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(0.6rem, -9rem);
+  }
+}
+
+@keyframes island-drift-down {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-0.8rem, 9rem);
+  }
+}
+
 @media (width >= 640px) {
   .island-row {
     flex-wrap: nowrap;
   }
 
-  .island-stage {
-    width: 5.2rem;
-    height: 5.2rem;
+  .island-enter {
+    width: auto;
   }
 }
 
 @media (width < 640px) {
-  .island-stage {
-    width: 4.4rem;
-    height: 4.4rem;
+  .island-flora {
+    width: 4.8rem;
+    height: 3.8rem;
   }
 }
 
 /* Life: the halo breathes, the model floats, the ornament sways, the bar and the button shine. */
 @media (prefers-reduced-motion: no-preference) {
+  .island-gold {
+    animation: island-gold-shine 3.4s ease-in-out infinite;
+  }
+
   .island-card {
     animation: island-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
 
-  .island-aura {
-    animation: island-breathe 3.6s ease-in-out infinite;
+  .island-motes i {
+    animation: island-drift-up calc(3.2s + (var(--i) % 4) * 0.7s) ease-out calc(var(--i) * 0.28s)
+      infinite;
   }
 
-  .island-emblem {
-    animation: island-float 3.8s ease-in-out infinite;
+  .island-motes.falling i {
+    animation-name: island-drift-down;
+  }
+
+  .island-enter:not(:disabled)::after {
+    animation: island-nudge-arrow 1.4s ease-in-out infinite;
+  }
+
+  .island-flora {
+    animation: island-sway 5.5s ease-in-out infinite alternate;
+  }
+
+  .island-enter:not(:disabled) {
+    animation: island-call 2.6s ease-in-out infinite;
+  }
+
+  .island-enter:not(:disabled)::before {
+    animation: island-sweep-button 3.4s ease-in-out infinite;
   }
 }
 
@@ -338,61 +374,158 @@
   }
 }
 
+@keyframes island-sway {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(-2.4deg);
+  }
+}
+
+@keyframes island-sweep {
+  0%,
+  35% {
+    left: -40%;
+  }
+
+  100% {
+    left: 130%;
+  }
+}
+
+@keyframes island-sweep-button {
+  0%,
+  45% {
+    left: -60%;
+  }
+
+  100% {
+    left: 140%;
+  }
+}
+
+@keyframes island-twinkle {
+  50% {
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+
+@keyframes island-call {
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+/* The effect of the biome moves over the face: lava that beats, ice that glints, stars... */
+.island-fx {
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  clip-path: var(--jag);
+  background: var(--fx);
+  opacity: var(--fx-opacity, 1);
+  pointer-events: none;
+}
+
+/* A finished island: the shine that runs over its gold rim. */
+.island-gold {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  clip-path: var(--jag);
+  background: linear-gradient(
+      100deg,
+      transparent 42%,
+      color-mix(in srgb, white 65%, transparent) 50%,
+      transparent 58%
+    ) -80%
+    0 / 60% 100% no-repeat;
+  pointer-events: none;
+}
+
 /* A finished island: a medal that hangs from the ring, a golden halo and a bigger star. */
-.island-medal {
+
+/* Entering a finished island again is not the main thing any more. */
+.island-enter.review {
+  filter: saturate(0.7) brightness(0.95);
+}
+
+/* Drawings of the biome over the face (cobwebs, bats...): none in most of them. */
+.island-trim {
   position: absolute;
-  right: -6px;
-  bottom: -4px;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border: 2.5px solid var(--medal-edge);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 30%,
-    var(--medal-hi),
-    var(--medal-mid) 60%,
-    var(--medal-lo)
-  );
-  box-shadow:
-    0 2px 4px color-mix(in srgb, black 50%, transparent),
-    0 0 10px color-mix(in srgb, var(--medal-mid) 80%, transparent);
-  color: var(--medal-ink);
+  inset: 5px;
+  z-index: 1;
+  clip-path: var(--jag);
+  background: var(--trim, none);
+  pointer-events: none;
 }
 
-.island-medal::before,
-.island-medal::after {
-  content: '';
+/* The fringe of the biome on the top edge: grass, snow and icicles, drips of lava... */
+.island-fringe {
   position: absolute;
-  bottom: -9px;
-  z-index: -1;
-  width: 8px;
-  height: 11px;
-  background: var(--medal-ribbon);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
-}
-
-.island-medal::before {
-  left: 5px;
-  transform: rotate(8deg);
-}
-
-.island-medal::after {
+  top: var(--fringe-top);
   right: 5px;
-  transform: rotate(-8deg);
+  left: 5px;
+  z-index: 2;
+  height: var(--fringe-h);
+  background: var(--fringe) repeat-x 0 0 / var(--fringe-w) 100%;
+  pointer-events: none;
 }
 
-.island-card.complete .island-aura {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--medal-hi) 75%, transparent),
-    transparent 72%
-  );
+@media (prefers-reduced-motion: no-preference) {
+  .island-fx {
+    animation: var(--fx-anim) 3.6s ease-in-out infinite;
+  }
+}
+
+@keyframes island-gold-shine {
+  0%,
+  45% {
+    background-position: -80% 0;
+  }
+
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+@keyframes island-fx-pulse {
+  50% {
+    opacity: calc(var(--fx-opacity, 1) * 0.5);
+  }
+}
+
+@keyframes island-fx-twinkle {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes island-fx-glint {
+  to {
+    background-position: 36px 0;
+  }
+}
+
+@keyframes island-fx-scan {
+  to {
+    background-position: 0 4px;
+  }
+}
+
+@keyframes island-fx-mist {
+  from {
+    background-position: 0% 100%;
+  }
+
+  to {
+    background-position: 200% 100%;
+  }
 }
 
 /* The island leans toward the student when the card is under the cursor. */
-.island-card:hover .island-emblem {
+.island-card:hover app-island-dock-stage {
   scale: 1.07;
 }

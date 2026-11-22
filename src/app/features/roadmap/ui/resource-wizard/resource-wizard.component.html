@@ -25,21 +25,31 @@
   <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
     @for (step of steps; track step.number) {
       @let isDone = state.reached() > step.number && state.step() !== step.number;
-      <generic-button
+      @let isActive = state.step() === step.number;
+      <button
+        type="button"
+        genericButton
         variant="ghost"
         size="sm"
-        type="button"
         class="step"
-        [class.active]="state.step() === step.number"
+        [class.active]="isActive"
         [class.done]="isDone"
         [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
         [disabled]="busy() || step.number > state.reached()"
-        [attr.aria-current]="state.step() === step.number ? 'step' : null"
+        [attr.aria-current]="isActive ? 'step' : null"
         (click)="goTo(step.number)"
       >
         <span class="num" aria-hidden="true">{{ isDone ? '✓' : step.number }}</span>
         <span class="label">{{ step.key | t }}</span>
-      </generic-button>
+      </button>
+      @if (!$last) {
+        <span
+          class="step-line"
+          [class.active]="isActive"
+          [class.done]="isDone"
+          aria-hidden="true"
+        ></span>
+      }
     }
   </nav>
 </header>
@@ -284,6 +294,9 @@
               <strong>{{ editKindLabel() }}</strong>
               · {{ 'resourceWizard.edit.locked' | t }}
             </p>
+            @if (indexingNotice(); as notice) {
+              <app-content-indexing-notice [notice]="notice" />
+            }
           }
 
           <div class="fields">
@@ -757,6 +770,41 @@
                   }
                 </div>
               </div>
+              @if (entry.id === batch.active().id && entry.state.requirement().kind === 'pick') {
+                <div #requirementPicker class="picker" [class.bad]="!!requirementError()">
+                  <generic-search-field
+                    class="search"
+                    [label]="'resourceWizard.requirements.searchLabel' | t"
+                    [placeholder]="'resourceWizard.requirements.searchPlaceholder' | t"
+                    [value]="requirementSearch()"
+                    (valueChange)="onRequirementSearch($event)"
+                  />
+                  <div class="picklist">
+                    @for (group of visibleGroups(); track group.id) {
+                      <div class="pgroup">{{ group.unit }}</div>
+                      @for (option of group.options; track option.id) {
+                        <generic-checkbox
+                          [label]="option.title"
+                          [description]="option.disabledReason ?? ''"
+                          [disabled]="!!option.disabledReason"
+                          [checked]="isPicked(option.id)"
+                          (checkedChange)="togglePicked(option.id, $event)"
+                        />
+                      } @empty {
+                        <p class="small">{{ 'resourceWizard.requirements.noneHere' | t }}</p>
+                      }
+                    } @empty {
+                      <p class="small">{{ 'resourceWizard.requirements.noResults' | t }}</p>
+                    }
+                  </div>
+                  <p class="small">
+                    {{ pickedText() }} · {{ 'resourceWizard.requirements.laterNote' | t }}
+                  </p>
+                </div>
+                @if (requirementError(); as error) {
+                  <p class="err" role="alert">{{ error }}</p>
+                }
+              }
             }
           </div>
 
@@ -769,42 +817,6 @@
           >
             {{ 'resourceWizard.bulk.applySelected' | t }}
           </generic-button>
-
-          @if (state.requirement().kind === 'pick') {
-            <div class="picker" [class.bad]="!!requirementError()">
-              <generic-search-field
-                class="search"
-                [label]="'resourceWizard.requirements.searchLabel' | t"
-                [placeholder]="'resourceWizard.requirements.searchPlaceholder' | t"
-                [value]="requirementSearch()"
-                (valueChange)="onRequirementSearch($event)"
-              />
-              <div class="picklist">
-                @for (group of visibleGroups(); track group.id) {
-                  <div class="pgroup">{{ group.unit }}</div>
-                  @for (option of group.options; track option.id) {
-                    <generic-checkbox
-                      [label]="option.title"
-                      [description]="option.disabledReason ?? ''"
-                      [disabled]="!!option.disabledReason"
-                      [checked]="isPicked(option.id)"
-                      (checkedChange)="togglePicked(option.id, $event)"
-                    />
-                  } @empty {
-                    <p class="small">{{ 'resourceWizard.requirements.noneHere' | t }}</p>
-                  }
-                } @empty {
-                  <p class="small">{{ 'resourceWizard.requirements.noResults' | t }}</p>
-                }
-              </div>
-              <p class="small">
-                {{ pickedText() }} · {{ 'resourceWizard.requirements.laterNote' | t }}
-              </p>
-            </div>
-            @if (requirementError(); as error) {
-              <p class="err" role="alert">{{ error }}</p>
-            }
-          }
         </div>
 
         <ng-container *ngTemplateOutlet="resultPanel" />
