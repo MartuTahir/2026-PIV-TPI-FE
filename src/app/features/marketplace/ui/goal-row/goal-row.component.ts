@@ -128,7 +128,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
         <h2 class="name tpi-offer-name" [attr.title]="goal().title">{{ goal().title }}</h2>
         @if (benefit(); as b) {
           <div class="goal-benefit-row">
-            <app-market-benefit [benefit]="b" layout="row" />
+            <app-market-benefit [benefit]="b" layout="row" [showArt]="false" />
           </div>
         }
       </div>
