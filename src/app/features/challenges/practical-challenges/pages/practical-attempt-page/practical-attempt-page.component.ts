@@ -392,11 +392,20 @@ export class PracticalAttemptPageComponent {
   );
 
   /** A VPCR attempt opens the review screen, never the desktop launch or the inline workbench. */
-  readonly isVirtualPeerReview = computed(
-    () =>
-      this.challengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview ||
-      this.openingChallengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview,
-  );
+  readonly isVirtualPeerReview = computed(() => {
+    // value() throws while the resource is in an error state: a failed challenge read
+    // must fall back to the launch view, not crash the page.
+    const challenge = this.challengeResource.hasValue()
+      ? this.challengeResource.value()
+      : undefined;
+    const opening = this.openingChallengeResource.hasValue()
+      ? this.openingChallengeResource.value()
+      : undefined;
+    return (
+      challenge?.type === ChallengeType.VirtualPeerCodeReview ||
+      opening?.type === ChallengeType.VirtualPeerCodeReview
+    );
+  });
 
   /**
    * Whether the challenge being opened is solved in the browser (bug hunting, code completion)

@@ -825,6 +825,51 @@ describe('PracticalAttemptPageComponent', () => {
       expect(textOf(fixture)).not.toContain('launch page');
     });
 
+    it('keeps the launch view when the challenge read of a workspace attempt fails', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Workspace));
+      await settle();
+      http.expectOne('/api/practical-challenge/challenges/challenge-1').flush(failure, failed);
+      await settle();
+
+      // A failed challenge read must not throw: the launch view takes over.
+      expect(textOf(fixture)).toContain('launch page');
+    });
+
+    it('keeps the launch view when the opening challenge read answers forbidden', async () => {
+      vi.spyOn(TestBed.inject(ActivatedRoute).snapshot, 'queryParamMap', 'get').mockReturnValue(
+        convertToParamMap({ desafioId: 'challenge-1' }),
+      );
+      const withoutMode = (): Record<string, string> => {
+        const detail = attemptDetail();
+        delete detail['resolution_mode'];
+        return detail;
+      };
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(withoutMode());
+      await settle();
+      for (const request of http.match('/api/practical-challenge/challenges/challenge-1')) {
+        if (!request.cancelled) {
+          request.flush(
+            { type: 'https://tpi.utn.frc/errors/forbidden', status: 403 },
+            { status: 403, statusText: 'Forbidden' },
+          );
+        }
+      }
+      // Without a resolution mode the page also probes the inline endpoint.
+      for (const request of http.match(`${BASE}/inline`)) {
+        if (!request.cancelled) {
+          request.flush(
+            { type: 'https://tpi.utn.frc/errors/not-inline-attempt', status: 409 },
+            { status: 409, statusText: 'Conflict' },
+          );
+        }
+      }
+      await settle();
+
+      expect(textOf(fixture)).toContain('launch page');
+    });
+
     it('shows a failed autosave only in the save status', async () => {
       await load(bugHunting());
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
