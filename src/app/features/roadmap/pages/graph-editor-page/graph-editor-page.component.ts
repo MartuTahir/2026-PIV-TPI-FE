@@ -1575,7 +1575,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       id: section.id,
       courseCohortId: cohortId,
       title: section.name,
-      description: '',
+      description: section.description ?? '',
       orderIndex: section.order,
       ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
       isVisible: section.visible !== false,

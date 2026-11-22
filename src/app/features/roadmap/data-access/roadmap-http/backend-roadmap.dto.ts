@@ -126,6 +126,8 @@ export interface BackendNodeResponse {
 export interface BackendSectionResponse {
   id: string;
   name: string;
+  /** Optional unit description; absent when omitted by the backend. */
+  description?: string | null;
   sortOrder: number;
   /** Biome chosen by the teacher; null or absent means meadow. */
   biome?: BackendBiome | null;

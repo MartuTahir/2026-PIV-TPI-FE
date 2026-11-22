@@ -1030,12 +1030,18 @@ describe('GraphEditorPageComponent creation entry points', () => {
 
     TestBed.resetTestingModule();
     const own = mount({ roadmap: 'secondary' });
+    own.sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, description: 'Existing summary' } : section,
+      ),
+    );
     const ownStore = TestBed.inject(RoadmapStore);
 
     own.page.sectionAction({ id: 'u1', action: 'rename' });
     own.view.detectChanges();
 
     expect(own.page.ownSectionEditing()?.id).toBe('u1');
+    expect(own.page.ownSectionEditing()?.description).toBe('Existing summary');
     expect(
       (own.view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
     ).not.toBeNull();
