@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -12,6 +12,8 @@ import { GroupProgress, GroupProgressResult } from './group-progress.models';
 
 /** API prefix under `environment.apiUrl`: the gateway routes `/api/roadmap/**` to tpi-roadmap. */
 const ROADMAP_API_PREFIX = '/roadmap';
+/** Comparison reads only the group-wide aggregate; the detail table fetches its own pages. */
+const COMPARISON_PAGE_SIZE = 1;
 
 /**
  * HTTP implementation of {@link GroupProgressDataPort} against `tpi-roadmap`
@@ -66,12 +68,30 @@ export class HttpGroupProgressAdapter extends GroupProgressDataPort {
             this.http
               .get<ApiResponse<GroupProgress>>(
                 `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(course)}/groups/${encodeURIComponent(groupId)}/progress`,
-                { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+                {
+                  params: { page: 0, size: COMPARISON_PAGE_SIZE },
+                  context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+                },
               )
               .pipe(
-                map(
-                  (raw: unknown): GroupProgressResult => (raw as ApiResponse<GroupProgress>).data,
+                map((raw: unknown) => (raw as ApiResponse<GroupProgress>).data),
+                // Keep comparison accurate while older Roadmap versions are rolling out: only
+                // fall back to the full roster when the response lacks the group-wide totals.
+                switchMap(progress =>
+                  progress.averageProgress !== undefined &&
+                  progress.averageXp !== undefined &&
+                  progress.studentsWithoutProgress !== undefined
+                    ? of(progress)
+                    : this.http
+                        .get<ApiResponse<GroupProgress>>(
+                          `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(course)}/groups/${encodeURIComponent(groupId)}/progress`,
+                          { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+                        )
+                        .pipe(map((raw: unknown) => (raw as ApiResponse<GroupProgress>).data)),
                 ),
+              )
+              .pipe(
+                map((progress): GroupProgressResult => progress),
                 catchError(() =>
                   of<GroupProgressResult>({ group: { id: groupId, name: '' }, error: true }),
                 ),
