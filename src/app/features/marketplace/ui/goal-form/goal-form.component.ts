@@ -1719,7 +1719,7 @@ export class GoalFormComponent {
   protected readonly externalIconKinds = EXTERNAL_ICON_KINDS;
   protected readonly externalIconNameKeys = EXTERNAL_ICON_KINDS.map(
     kind =>
-      `marketplace.goals.manage.form.externalIcon.shapes.${kind.replace(/-(w)/g, (_, c: string) => c.toUpperCase())}`,
+      `marketplace.goals.manage.form.externalIcon.shapes.${kind.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}`,
   );
   /** 1-based position of the shown sprite in the picker: the picked one, or the default trophy. */
   protected readonly externalIconShape = computed(

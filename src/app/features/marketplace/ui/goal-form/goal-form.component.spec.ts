@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings/system-settings.models';
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
@@ -1927,6 +1928,21 @@ describe('GoalFormComponent', () => {
       expect(picker()).toBeDefined();
       expect(picker()?.shapeKinds()).toEqual(EXTERNAL_ICON_KINDS);
       expect(picker()?.showColors()).toBe(false);
+    });
+
+    it('names every icon of the picker, hyphenated kinds included', () => {
+      component.benefitType.set('EXTERNAL');
+      fixture.detectChanges();
+      const i18n = TestBed.inject(I18nPort);
+      const keys = picker()?.shapeNameKeys() ?? [];
+
+      expect(keys).toHaveLength(EXTERNAL_ICON_KINDS.length);
+      expect(keys[EXTERNAL_ICON_KINDS.indexOf('xp-boost')]).toBe(
+        'marketplace.goals.manage.form.externalIcon.shapes.xpBoost',
+      );
+      for (const key of keys) {
+        expect(i18n.t(key)).not.toBe(key);
+      }
     });
 
     it('shows the trophy while nothing is picked and sends no icon', () => {
