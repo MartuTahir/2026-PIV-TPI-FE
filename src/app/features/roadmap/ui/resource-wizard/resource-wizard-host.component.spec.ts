@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
@@ -14,7 +14,11 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ResourceWizardHostComponent } from './resource-wizard-host.component';
 import type { BatchItemSubmission } from './resource-wizard.batch';
 import { ResourceWizardComponent } from './resource-wizard.component';
-import { emptyResourceDraft, type ResourceDraft } from './resource-wizard.state';
+import {
+  emptyResourceDraft,
+  type ResourceDraft,
+  type WizardPanelRow,
+} from './resource-wizard.state';
 
 type AddCallback = (created: unknown) => void;
 type AddError = (error: unknown) => void;
@@ -140,6 +144,93 @@ describe('ResourceWizardHostComponent', () => {
       leaveConfirmation: () => boolean;
     };
   }
+
+  describe('content of a resource whose node failed', () => {
+    const row = (id: string): WizardPanelRow => ({
+      id,
+      title: 'youtube',
+      icon: 'link',
+      availability: 'always',
+      requirement: null,
+    });
+    const panelIds = (fixture: ComponentFixture<ResourceWizardHostComponent>): string[] =>
+      (fixture.componentInstance as unknown as { panelRows: () => WizardPanelRow[] })
+        .panelRows()
+        .map(item => item.id);
+    const failNodeOnce = (): void => {
+      addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+        error(new Error('nombre repetido')),
+      );
+    };
+
+    it('is not shown a second time in the panel while the wizard holds it', () => {
+      const fixture = create();
+      fixture.componentRef.setInput('unitRows', [row('node-1'), row('resource:content-1')]);
+      expect(panelIds(fixture)).toEqual(['node-1', 'resource:content-1']);
+      failNodeOnce();
+
+      submitOne(fixture, submission());
+
+      expect(panelIds(fixture)).toEqual(['node-1']);
+    });
+
+    it('is deleted before the renamed resource publishes, so the list never has both', () => {
+      const fixture = create();
+      failNodeOnce();
+      submitOne(fixture, submission());
+
+      submitOne(fixture, submission({ draft: linkDraft({ title: 'youtube 2' }) }));
+
+      expect(deleteContent).toHaveBeenCalledWith('content-1', { quiet: true });
+      expect(deleteContent.mock.invocationCallOrder[0]).toBeLessThan(
+        publishContent.mock.invocationCallOrder[1],
+      );
+    });
+
+    it('is deleted when its resource is taken out of the batch', () => {
+      const fixture = create();
+      failNodeOnce();
+      submitOne(fixture, submission({ id: 1 }));
+
+      submitOne(fixture, submission({ id: 2, draft: linkDraft({ title: 'Otro' }) }));
+
+      expect(deleteContent).toHaveBeenCalledWith('content-1', { quiet: true });
+    });
+
+    it('leaves the list without it: reads it again only after the removal ended', () => {
+      const removal = new Subject<void>();
+      deleteContent.mockReturnValueOnce(removal);
+      const fixture = create();
+      const progressed = vi.fn();
+      const closed = vi.fn();
+      fixture.componentInstance.progressed.subscribe(progressed);
+      fixture.componentInstance.closed.subscribe(closed);
+      failNodeOnce();
+      submitOne(fixture, submission());
+
+      host(fixture).confirmLeave();
+      expect(progressed).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
+
+      removal.next();
+      removal.complete();
+      expect(progressed).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('still closes the wizard when the removal fails', () => {
+      deleteContent.mockReturnValueOnce(throwError(() => new Error('sin conexión')));
+      const fixture = create();
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
+      failNodeOnce();
+      submitOne(fixture, submission());
+
+      host(fixture).confirmLeave();
+
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it('publishes the link in Courses and adds its reading at the end of the unit, with its rule', () => {
     const fixture = create();
