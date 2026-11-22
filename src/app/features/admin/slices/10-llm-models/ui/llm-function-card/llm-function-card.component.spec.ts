@@ -912,7 +912,7 @@ describe('LlmFunctionCardComponent', () => {
 
   it('platformAgentWithoutAModelSaysItIsOff', () => {
     const host = render('AGENT');
-    expect(text(host)).toContain('Sin modelo asignado: el agente del curso está apagado');
+    expect(text(host)).toContain('Sin modelo asignado: el asistente del cuaderno está apagado');
     expect(text(host)).not.toContain('Usa el modelo del Tutor');
   });
 
