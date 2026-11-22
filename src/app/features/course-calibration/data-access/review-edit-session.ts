@@ -41,7 +41,6 @@ export class EditSession<T> {
    *   change of structure (a turn added, a weight adjusted)
    */
   edit(next: T, label: string, field: string | null): void {
-    if (this.status() === 'saving') return;
     this.history.update(history => recordChange(history, this.draft(), label, field));
     this.draft.set(next);
     this.serverErrors.set({});

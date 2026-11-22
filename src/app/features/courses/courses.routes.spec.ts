@@ -873,10 +873,9 @@ describe('COURSES_ROUTES', () => {
     expect(at('create')?.canActivate?.length).toBe(2);
     expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    // The follow-up of a run has nothing to lose: every correction is saved when it is made, and
-    // the page has no `canLeave` for the guard to ask (the guard failed every way out of it).
+    // The follow-up keeps score corrections locally until the teacher applies or discards them.
     expect(at('runs/:runId')?.loadComponent).toBeDefined();
-    expect(at('runs/:runId')?.canDeactivate).toBeUndefined();
+    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();

@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { NavigationExtras, Router, RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 
 import {
@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericProgress,
   GenericSkeleton,
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe, translateOr } from '../../../../core/i18n';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -106,6 +108,7 @@ type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' 
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericProgress,
     GenericSkeleton,
@@ -118,7 +121,7 @@ type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' 
   styleUrl: './calibration-run-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CalibrationRunPageComponent {
+export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly challengeApi = inject(ChallengeCalibrationService);
   private readonly i18n = inject(I18nPort);
@@ -323,6 +326,10 @@ export class CalibrationRunPageComponent {
   readonly problem = signal<CorrectionProblem | null>(null);
   /** A change above 20 points waits here for the teacher's explicit yes (the dialog asks). */
   readonly pending = signal<{ differences: ScoreDifference[]; resend: () => void } | null>(null);
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+  private leaveApproved = false;
 
   /**
    * The notes the teacher has not applied yet, per run and per case. The page keeps them, not the
@@ -368,6 +375,29 @@ export class CalibrationRunPageComponent {
     }
     return { changes, changed, invalid };
   });
+
+  /** Route guard: unsent score corrections stay on this page until the teacher confirms leaving. */
+  canLeave(
+    _targetUrl?: string,
+    _byHistory?: boolean,
+    _extras?: NavigationExtras,
+  ): boolean | Promise<boolean> {
+    if ((this.edits().changed === 0 && this.edits().invalid === 0) || this.leaveApproved)
+      return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveApproved = leave;
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
   /** "Aplicar cambios" is enabled only for a valid, non-empty set of changes that can be sent now. */
   readonly canApplyEdits = computed(
     () =>

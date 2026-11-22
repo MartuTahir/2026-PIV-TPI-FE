@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -31,6 +32,7 @@ export class CopilotPhaseBarComponent {
   private readonly injector = inject(Injector);
 
   readonly phases = input.required<readonly CopilotPhaseView[]>();
+  private readonly currentPhase = computed(() => this.phases().find(phase => phase.current)?.key);
   /** A phase is picked: the page shows its first open task. */
   readonly phaseSelect = output<CopilotPhaseKey>();
 
@@ -42,7 +44,7 @@ export class CopilotPhaseBarComponent {
 
   constructor() {
     effect(() => {
-      const current = this.phases().find(phase => phase.current)?.key;
+      const current = this.currentPhase();
       if (!current) return;
       afterNextRender(
         () => {

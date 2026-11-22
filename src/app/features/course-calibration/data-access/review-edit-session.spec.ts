@@ -48,7 +48,7 @@ describe('EditSession', () => {
     expect(session.canUndo()).toBe(false);
   });
 
-  it('shows saving, then saved, and the sent draft becomes the saved one', () => {
+  it('keeps a newer edit made during a save when the older snapshot succeeds', () => {
     const session = new EditSession({ text: 'a' });
     session.edit({ text: 'b' }, 'write', 'text');
 
@@ -56,14 +56,12 @@ describe('EditSession', () => {
     expect(session.status()).toBe('saving');
     expect(session.pending()).toBe(true);
     session.edit({ text: 'c' }, 'write', 'text');
-    expect(session.draft()).toEqual({ text: 'b' });
-    session.undo();
-    expect(session.draft()).toEqual({ text: 'b' });
-
+    expect(session.draft()).toEqual({ text: 'c' });
     session.succeeded({ text: 'b' });
-    expect(session.status()).toBe('saved');
-    expect(session.dirty()).toBe(false);
-    expect(session.pending()).toBe(false);
+    expect(session.saved()).toEqual({ text: 'b' });
+    expect(session.draft()).toEqual({ text: 'c' });
+    expect(session.status()).toBe('dirty');
+    expect(session.pending()).toBe(true);
   });
 
   it('keeps what was typed when the save fails, with the errors by field', () => {

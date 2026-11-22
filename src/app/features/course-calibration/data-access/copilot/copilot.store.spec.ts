@@ -286,6 +286,29 @@ describe('CopilotStore', () => {
     expect(store.hasPendingTurn()).toBe(false);
   });
 
+  it('starts a failed terminal turn again with a fresh key and the adopted revision', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Hola #fallar');
+    const failedSession = sessionView({ revision: 8 });
+    api.turn.mockReturnValue(
+      of(finished(failedSession, { status: 'FAILED', error_code: 'COPILOT_PROVIDER_UNAVAILABLE' })),
+    );
+
+    store.send('Hola #fallar');
+    vi.advanceTimersByTime(5_000);
+    const firstKey = api.sendTurn.mock.calls[0][3];
+
+    store.retry();
+
+    const [course, session, body, retryKey] = api.sendTurn.mock.calls[1];
+    expect(course).toBe('c-1');
+    expect(session).toBe('session-1');
+    expect(body).toEqual({ text: 'Hola #fallar', revision: 8, focus: null });
+    expect(retryKey).not.toBe(firstKey);
+    expect(store.composer()).toBe('Hola #fallar');
+  });
+
   it('saves one grade of a criterion as a set_levels operation, and takes the session it returns', () => {
     setUp();
     store.enter('c-1');

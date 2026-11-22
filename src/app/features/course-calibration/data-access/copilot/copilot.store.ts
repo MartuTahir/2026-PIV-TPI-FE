@@ -540,7 +540,16 @@ export class CopilotStore {
     if (turn.status === 'FAILED') {
       // A failed opening has no intent to resend: the page offers requesting the proposal instead.
       this.openingFailed.set(wasOpening);
-      // The text stays in the composer and the intent stays, so a retry sends it again.
+      // The terminal result is cached under its key. A deliberate retry is a new attempt, with
+      // the current revision and a fresh key, while preserving the teacher's text and focus.
+      if (!wasOpening && this.intent) {
+        const current = this.session();
+        this.intent = {
+          ...this.intent,
+          revision: current?.revision ?? this.intent.revision,
+          key: newIdempotencyKey(),
+        };
+      }
       this.notice.set(turn.error_code ?? 'COPILOT_PROVIDER_UNAVAILABLE');
       return;
     }

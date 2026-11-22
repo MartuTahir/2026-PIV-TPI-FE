@@ -243,3 +243,14 @@
     (cancelled)="cancelPending()"
   />
 </section>
+
+<generic-confirm-modal
+  [(open)]="confirmLeave"
+  [title]="'calibrationFlow.edit.leave.title' | t"
+  [message]="'calibrationFlow.edit.leave.message' | t"
+  [confirmLabel]="'calibrationFlow.edit.leave.confirm' | t"
+  [cancelLabel]="'calibrationFlow.edit.leave.cancel' | t"
+  [destructive]="true"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>
