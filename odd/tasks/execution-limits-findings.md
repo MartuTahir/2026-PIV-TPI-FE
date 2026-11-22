@@ -16,11 +16,11 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 
 ## Tasks
 
-| ID  | Specs | Route  | Status  | Evidence |
-| --- | ----- | ------ | ------- | -------- |
-| T1  | S2    | inline | pending |          |
-| T2  | S3    | inline | pending |          |
-| T3  | S1    | inline | pending |          |
+| ID  | Specs | Route  | Status | Evidence                                                                                                                                                                                     |
+| --- | ----- | ------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | S2    | inline | done   | RED: form spec `marks the custom input invalid only while its error shows` (aria-invalid null); GREEN: `[invalid]` + `[touched]` on both custom inputs                                       |
+| T2  | S3    | inline | done   | RED: page spec `words the leave notice without saying "files" when the change is a limit` (received 'en los archivos: 1'); GREEN: es/en/pt `unsavedLeave.message.files                       | both` say 'challenge'; two older specs updated to the new copy |
+| T3  | S1    | inline | done   | RED: page spec `translates the page status again when the language changes` (stayed Spanish); GREEN: `saveMessage` stores how to build the sentence (`liveMessage()`) and translates on read |
 
 ## Log
 

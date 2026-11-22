@@ -21,7 +21,7 @@ import { I18nPort } from '../../../../../core/i18n';
 import {
   provideSpanishI18n,
   spanishI18n,
-  switchableI18n,
+  englishI18n,
 } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -5218,7 +5218,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           document.body.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
         ).map(button => button.textContent?.trim());
         expect(dialogButtons).toContain('Salir sin guardar');
-        expect(text).toContain('cambios sin guardar en los archivos: 1');
+        expect(text).toContain('cambios sin guardar en el desafío: 1');
         expect(text).toContain(
           'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
         );
@@ -5235,7 +5235,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         expect(fixture.componentInstance.leaveScope()).toBe('both');
         const text = document.body.textContent ?? '';
-        expect(text).toContain('en los archivos (1) y en la rúbrica (2)');
+        expect(text).toContain('en el desafío (1) y en la rúbrica (2)');
         expect(text).toContain('La rúbrica no se guarda sola');
         expect(text).toContain('borrador local');
       });
@@ -5853,8 +5853,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
 
     it('translates the page status again when the language changes', () => {
-      const i18n = switchableI18n();
-      TestBed.overrideProvider(I18nPort, { useValue: i18n });
+      const i18n = TestBed.inject(I18nPort);
+      const spanish = i18n.t.bind(i18n);
+      const english = englishI18n();
+      vi.spyOn(i18n, 't').mockImplementation((key, params) =>
+        i18n.lang() === 'en' ? english.t(key, params) : spanish(key, params),
+      );
       const page = openExecution();
       const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
         .componentInstance as unknown as {

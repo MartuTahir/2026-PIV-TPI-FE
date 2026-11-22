@@ -34637,9 +34637,9 @@
     "unsavedLeave": {
       "title": "Sair sem salvar as alterações?",
       "message": {
-        "files": "Existem alterações não salvas nos arquivos: {{ files }}.",
+        "files": "Existem alterações não salvas no desafio: {{ files }}.",
         "rubric": "Existem alterações não salvas na rubrica: {{ rubric }}.",
-        "both": "Existem alterações não salvas nos arquivos ({{ files }}) e na rubrica ({{ rubric }}).",
+        "both": "Existem alterações não salvas no desafio ({{ files }}) e na rubrica ({{ rubric }}).",
         "budget": "Há uma alteração não salva no orçamento de turnos do assistente.",
         "saving": "Há um salvamento em andamento que ainda não foi concluído."
       },

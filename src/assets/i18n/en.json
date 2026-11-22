@@ -34507,9 +34507,9 @@
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
-        "files": "There are unsaved changes in the files: {{ files }}.",
+        "files": "There are unsaved changes in the challenge: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
-        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "both": "There are unsaved changes in the challenge ({{ files }}) and in the rubric ({{ rubric }}).",
         "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
