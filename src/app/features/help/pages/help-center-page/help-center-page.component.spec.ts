@@ -222,15 +222,61 @@ describe('HelpCenterPageComponent', () => {
     expect(images[0].getAttribute('src')).toBe('assets/help/schemes/category-students.svg');
   });
 
-  it('moves the focus to the top of the list when only the page changes', () => {
+  it('moves the focus to the top of the list when only the page changes', async () => {
     grants.set(new Set(['readCourseContent']));
     render();
     fixture.componentInstance.pageSize.set(2);
     render();
     fixture.componentInstance.goToPage(1);
+    await Promise.resolve();
     render();
     expect(fixture.componentInstance.page()).toBe(1);
     expect(document.activeElement).toBe(host().querySelector('.list-top'));
+  });
+
+  it('leaves the focus where it was when the page size changes', async () => {
+    // GIVEN: the person is on the second page, with the focus outside the list
+    grants.set(new Set(['readCourseContent']));
+    render();
+    const page = fixture.componentInstance;
+    page.pageSize.set(2);
+    render();
+    page.page.set(1);
+    render();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+
+    // WHEN: the pager goes back to page 0 and then applies the new size, in that order
+    page.goToPage(0);
+    page.pageSize.set(4);
+    await Promise.resolve();
+    render();
+
+    // THEN
+    expect(page.page()).toBe(0);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it('never shows a page past the last one when the results shrink without a new search', () => {
+    // GIVEN: the second page of the four community guides, two per page
+    grants.set(new Set(['readCourseContent']));
+    render();
+    const page = fixture.componentInstance;
+    page.pageSize.set(2);
+    render();
+
+    // WHEN: the page points past the results, as it does when they shrink under it
+    page.page.set(5);
+    render();
+
+    // THEN: the list shows the last page that exists, the same one the pager marks
+    expect(page.currentPage()).toBe(1);
+    expect(page.pagedGuides().map(guide => guide.id)).toEqual([
+      'community-interact-thread',
+      'community-report-content',
+    ]);
   });
 
   it('shows an unavailable state for an unknown or unauthorized article', () => {

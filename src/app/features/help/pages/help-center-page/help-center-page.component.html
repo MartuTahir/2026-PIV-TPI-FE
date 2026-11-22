@@ -277,7 +277,7 @@
         </div>
         <div class="pager">
           <generic-pagination
-            [page]="page()"
+            [page]="currentPage()"
             (pageChange)="goToPage($event)"
             [(pageSize)]="pageSize"
             [pageSizeOptions]="pageSizeOptions()"

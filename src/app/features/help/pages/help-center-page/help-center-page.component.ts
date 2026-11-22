@@ -259,9 +259,17 @@ export class HelpCenterPageComponent {
       scheme: guideScheme(guide),
     })),
   );
+  /**
+   * The page the list and the pager show. The results can shrink with no new search (the language
+   * or the permissions change), so it never goes past the last page that still exists.
+   */
+  readonly currentPage = computed(() => {
+    const lastPage = Math.max(0, Math.ceil(this.results().length / this.pageSize()) - 1);
+    return Math.min(this.page(), lastPage);
+  });
   /** The guides of the current page. */
   readonly pagedGuides = computed(() => {
-    const start = this.page() * this.pageSize();
+    const start = this.currentPage() * this.pageSize();
     return this.guideItems().slice(start, start + this.pageSize());
   });
   /**
@@ -380,10 +388,17 @@ export class HelpCenterPageComponent {
     return scopeOrganizationPath(organizationPathPrefix(this.router.url), route);
   }
 
-  /** Changing only the page puts the focus back at the top of the list. */
+  /**
+   * Changing only the page puts the focus back at the top of the list. A new page size also sends
+   * the pager back to page 0, right before the size itself, so the focus waits a microtask and stays
+   * on the size picker when the size changed too.
+   */
   goToPage(page: number): void {
+    const size = this.pageSize();
     this.page.set(page);
-    this.listTop()?.nativeElement.focus();
+    queueMicrotask(() => {
+      if (this.pageSize() === size) this.listTop()?.nativeElement.focus();
+    });
   }
 
   toggleChapter(change: HelpChapterToggle): void {
