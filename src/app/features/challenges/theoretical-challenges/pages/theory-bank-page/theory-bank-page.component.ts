@@ -118,7 +118,6 @@ import {
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
-import { windowFitHeight } from '../../../../../core/ui/window-fit/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */
@@ -132,9 +131,6 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
-
-/** Wait after the results area changes size before asking for a page of the new size. */
-export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
@@ -249,11 +245,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   ],
   template: `
     <!-- The breadcrumb places the bank; no tab bar of the theory challenges on top of it. -->
-    <section
-      class="bank-page"
-      [style.height.px]="viewMode() === 'cards' ? frameHeight() : null"
-      [attr.aria-busy]="items.isLoading()"
-    >
+    <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <app-course-tab-header
         [heading]="'theoryBankUi.title' | t"
         [description]="'theoryBankUi.subtitle' | t"
@@ -372,8 +364,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </p>
       }
 
-      <!-- The cards fill what the window leaves, as many as fit. The table shows the rows the
-           professor picks and grows with them: the page scrolls, never an inner box. -->
+      <!-- Both views show the questions the professor picks per page and grow with them: the page
+           scrolls, never an inner box. The area is measured only for the columns of the cards. -->
       <div
         class="bank-results"
         genericFitPage
@@ -512,14 +504,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 (action)="onRowAction($event)"
               />
             }
-            @if (totalItems() > pageSize() || viewMode() === 'list') {
+            @if (totalItems() > 0) {
               <div class="pagination">
                 <generic-pagination
                   [page]="currentPage()"
                   (pageChange)="goToPage($event)"
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  [pageSizeOptions]="listPageSizeOptions()"
                   allowCustomPageSize
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
@@ -675,7 +667,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The first touch of the list ends the "just created" mark, so it is not shown again later.
   host: {
-    '[attr.data-fit-viewport]': "viewMode() === 'cards' ? '' : null",
     '(click)': 'onInteraction($event)',
     '(keydown)': 'onInteraction($event)',
   },
@@ -769,7 +760,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** One-based page of the URL. */
   readonly page = input<string | undefined>();
 
-  /** Rows of the table, as the professor picks them; the cards use the measured capacity instead. */
+  /** Questions per page, as the professor picks them: the rows of the table or the cards. */
   readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
   /** The standard sizes, plus a typed one (35) so the selector can show it. */
   readonly listPageSizeOptions = computed(() =>
@@ -793,10 +784,6 @@ export class TheoryBankPageComponent implements OnInit {
     this.viewMode.set(mode);
     // The cards have no checkboxes: what was selected would be out of sight.
     if (mode === 'cards') this.clearSelection();
-    if (mode === 'list') {
-      clearTimeout(this.capacityTimer);
-      this.service.setPageSize(this.listPageSize());
-    }
     try {
       localStorage.setItem(VIEW_KEY, mode);
     } catch {
@@ -968,48 +955,30 @@ export class TheoryBankPageComponent implements OnInit {
   /** Zero-based page currently listed. */
   readonly currentPage = this.service.currentPage;
 
-  /** Questions per page: the rows picked for the table, or as many cards as fit the window. */
+  /** Questions per page: what the professor picked in the selector, in both views. */
   readonly pageSize = this.service.pageSize;
 
-  /** The cards take what the window leaves below the course header; the table is not bound. */
-  readonly frameHeight = windowFitHeight();
-
-  /** Columns of the cards, as many as the measure fits; the list has one. */
+  /** Columns of the cards, as many as the width fits; the list has one. */
   readonly cardColumns = signal(1);
 
-  /** Size of one question in the current view, for measuring how many fit. */
+  /** Size of one question in the current view, for measuring how many columns fit. */
   readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
 
   /**
-   * Lists as many cards as fit the results area, in its columns. The table keeps the rows picked:
-   * its area grows with them, so measuring it would only feed its own height back.
-   * @param capacity rows and columns that fit, measured by the area
+   * Lays the cards out in as many columns as the width fits. The rows are not measured: the area
+   * grows with the questions picked, so its height would only feed itself back.
+   * @param capacity columns that fit, measured by the area
    */
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
-    clearTimeout(this.capacityTimer);
-    if (this.viewMode() === 'list') {
-      this.service.setPageSize(this.listPageSize());
-      return;
-    }
-    if (this.service.pageSizeMeasured()) {
-      // While the window is being resized, ask for the new size once it settles.
-      this.capacityTimer = setTimeout(
-        () => this.service.setPageSize(capacity.pageSize),
-        CAPACITY_DELAY_MS,
-      );
-    } else {
-      this.service.setPageSize(capacity.pageSize);
-    }
+    // The first measure also tells the service the page size is settled, so the list loads.
+    this.service.setPageSize(this.listPageSize());
   }
 
-  private capacityTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Changes the table page size and returns to its first page. */
+  /** Changes the questions per page and returns to the first page. */
   onListPageSizeChange(size: number): void {
     const valid = parsePageSize(size, this.listPageSize());
     if (valid === this.listPageSize()) return;
-    clearTimeout(this.capacityTimer);
     this.listPageSize.set(valid);
     this.service.setPageSize(valid);
     this.service.goToPage(0);
