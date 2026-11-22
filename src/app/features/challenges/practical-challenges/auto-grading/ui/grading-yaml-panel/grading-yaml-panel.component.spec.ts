@@ -88,6 +88,7 @@ describe('GradingYamlPanelComponent', () => {
 
     expect(fixture.componentInstance.bannerState()).toBe('danger');
     expect(host().querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+    expect(host().querySelector('ul.diff-extra')).toBeNull();
     expect(text()).toContain('Corregí los errores marcados en las pruebas.');
     expect(text()).not.toContain('Listo para guardar');
   });

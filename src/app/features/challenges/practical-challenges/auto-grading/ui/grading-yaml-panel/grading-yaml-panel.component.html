@@ -16,20 +16,22 @@
               {{ 'autoGrading.yamlPanel.blockedErrorsMany' | t: { count: cardErrors().length } }}
             }
           </p>
-          <ul class="diff-extra">
-            @for (err of displayedErrors(); track err.name) {
-              <!-- A line break before the colon would show as a space, so prettier leaves this item alone. -->
-              <!-- prettier-ignore -->
-              <li>
-                <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
-              </li>
-            }
-            @if (remainingErrorsCount() > 0) {
-              <li>
-                {{ 'autoGrading.yamlPanel.moreErrors' | t: { count: remainingErrorsCount() } }}
-              </li>
-            }
-          </ul>
+          @if (displayedErrors().length > 0) {
+            <ul class="diff-extra">
+              @for (err of displayedErrors(); track err.name) {
+                <!-- A line break before the colon would show as a space, so prettier leaves this item alone. -->
+                <!-- prettier-ignore -->
+                <li>
+                  <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
+                </li>
+              }
+              @if (remainingErrorsCount() > 0) {
+                <li>
+                  {{ 'autoGrading.yamlPanel.moreErrors' | t: { count: remainingErrorsCount() } }}
+                </li>
+              }
+            </ul>
+          }
           <generic-button action variant="secondary" size="sm" (click)="review.emit()">
             {{ 'autoGrading.yamlPanel.review' | t }}
           </generic-button>
