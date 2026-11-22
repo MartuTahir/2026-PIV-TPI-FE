@@ -2181,7 +2181,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
     expect(page.hasWindow()).toBe(true);
     expect(page.availableFrom()).toBe(page.openedAt());
-    expect(page.availableUntil() > page.availableFrom()).toBe(true);
+    // Without a closing date by default: the node stays open after it is created.
+    expect(page.availableUntil()).toBe('');
     fillTheoretical();
     reachReview();
 
@@ -2212,9 +2213,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto.allowedRetries).toBeUndefined();
     expect(dto.timeLimitMinutes).toBeUndefined();
     expect(dto.allowedItemEffects).toBeUndefined();
-    // New challenge nodes share the editor's seven-day availability window by default.
+    // New challenge nodes open at creation and have no closing date unless the teacher sets one.
     expect(dto.availableFrom).toBeTruthy();
-    expect(dto.availableUntil).toBeTruthy();
+    expect(dto.availableUntil).toBeUndefined();
     // The node is born not startable in the create itself: nothing turns it off afterwards.
     expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
@@ -2757,12 +2758,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const labels = (): string[] => page.reviewNode().map(item => item.label);
 
     expect(labels()).toContain('Se desbloquea');
-    // New challenge nodes start with the editor's seven-day window; it can be disabled explicitly.
+    // New challenge nodes start open from creation (no closing date); the window can be disabled.
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
     page.hasWindow.set(false);
     expect(labels()).toContain('Disponible');
     page.hasWindow.set(true);
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+    // Without a closing date the review says so in the «Cierra» row.
+    const course = page.reviewBlocks().find(block => block.step === 'course')?.rows ?? [];
+    expect(course.find(row => row.label === 'Cierra')?.value).toBe('Sin fecha de cierre');
 
     page.prerequisiteIds.set(['node-a', 'node-b', 'unit-c']);
     expect(labels()).toEqual(

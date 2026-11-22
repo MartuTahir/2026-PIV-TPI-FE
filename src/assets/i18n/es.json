@@ -26912,7 +26912,7 @@
         "attemptsTotal": "{{ total }} en total",
         "attemptsFreeOf": "{{ used }} de {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "Ya los usaste",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Se abre sin vidas; al aprobar recupera una vida",
         "lives": "Vidas",
@@ -32474,6 +32474,7 @@
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No pudimos cargar la pregunta. Volvé a abrirla desde el banco o intentá nuevamente.",
       "updated": "Pregunta guardada como v{{ number }}",
+      "copiesKeepVersion": "Los cuestionarios que ya la usan conservan su versión.",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
       "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.",
@@ -32487,9 +32488,9 @@
     },
     "impact": {
       "title": "Confirmar el recálculo",
-      "attention": "Algunas notas pueden bajar",
-      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
-      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "attention": "Algunas notas pueden cambiar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden cambiar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden cambiar.",
       "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
       "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
       "contentsTitle": "Contenidos afectados",
@@ -32500,7 +32501,7 @@
       "reasonLabel": "Motivo del cambio (opcional)",
       "reasonHint": "Queda registrado junto al recálculo.",
       "confirm": "Recalcular y guardar",
-      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden cambiar.",
       "questionsTitle": "Preguntas que recalculan",
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
@@ -43151,6 +43152,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Apelación pendiente",
+      "one": "Una respuesta de este intento tiene una apelación sin resolver.",
+      "many": "{{ count }} respuestas de este intento tienen una apelación sin resolver.",
+      "link": "Ir a Apelaciones"
+    },
     "title": "Entrega del intento",
     "back": "Calificaciones",
     "backToTracking": "Seguimiento de entregas",
