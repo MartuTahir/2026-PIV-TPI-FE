@@ -19,8 +19,14 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
 import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
 import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
+
+/** Motor's official grade: none by default, so the header keeps the grade of the attempt. */
+const nodeFeedback = {
+  officialScore: vi.fn<(attemptId: string) => Observable<number | null>>(() => of(null)),
+};
 
 describe('AttemptReviewPageComponent', () => {
   const ATTEMPT = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
@@ -133,6 +139,7 @@ describe('AttemptReviewPageComponent', () => {
         },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
+        { provide: NodeFeedbackService, useValue: nodeFeedback },
         { provide: CoursesService, useValue: courses },
         provideSpanishI18n(),
         provideRouter([]),
@@ -247,6 +254,39 @@ describe('AttemptReviewPageComponent', () => {
     expect(questionAt(2).textContent).toContain('12,50 de 25,00 pts');
     expect(text()).toContain('Tu nota: 50,00 / 100');
     expect(text()).toContain('1 de 4 correctas');
+  });
+
+  it('heads the review with the official grade Motor kept, and keeps the decimals of each question', () => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id, grade: 50.34 }) }),
+    );
+    nodeFeedback.officialScore.mockReturnValueOnce(of(50));
+    render();
+
+    expect(nodeFeedback.officialScore).toHaveBeenCalledWith(ATTEMPT);
+    expect(text()).toContain('Tu nota: 50,00 / 100');
+    expect(text()).not.toContain('50,34');
+    expect(questionAt(2).textContent).toContain('12,50 de 25,00 pts');
+  });
+
+  it("keeps the attempt's grade when Motor's one is stale after a rectification", () => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id, grade: 75 }) }),
+    );
+    nodeFeedback.officialScore.mockReturnValueOnce(of(50));
+    render();
+
+    expect(text()).toContain('Tu nota: 75,00 / 100');
+    expect(text()).not.toContain('Tu nota: 50,00');
+  });
+
+  it('keeps the grade of the attempt when Motor has no official grade to give', () => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id, grade: 50.34 }) }),
+    );
+    render();
+
+    expect(text()).toContain('Tu nota: 50,34 / 100');
   });
 
   it('puts the score in the header of its card, and the answer in a box of its own', () => {
@@ -633,6 +673,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
         },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
+        { provide: NodeFeedbackService, useValue: nodeFeedback },
         provideSpanishI18n(),
         provideRouter([]),
       ],
@@ -1045,6 +1086,7 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
         },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
+        { provide: NodeFeedbackService, useValue: nodeFeedback },
         provideSpanishI18n(),
         provideRouter([]),
       ],

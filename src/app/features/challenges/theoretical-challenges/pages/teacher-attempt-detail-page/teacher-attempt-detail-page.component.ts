@@ -51,6 +51,7 @@ import {
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
@@ -384,6 +385,27 @@ interface QuestionSuggestion {
                 </ul>
               </generic-disclosure>
             </generic-card>
+          }
+
+          <!-- O-2: an answer of this attempt waits for the professor in the appeals list. -->
+          @if (appealedQuestions() > 0) {
+            <generic-callout
+              tone="warning"
+              [live]="false"
+              [title]="'teacherAttempt.appeals.title' | t"
+            >
+              <p>
+                {{
+                  (appealedQuestions() === 1
+                    ? 'teacherAttempt.appeals.one'
+                    : 'teacherAttempt.appeals.many'
+                  ) | t: { count: appealedQuestions() }
+                }}
+              </p>
+              @if (appealsLink(); as link) {
+                <a [routerLink]="link">{{ 'teacherAttempt.appeals.link' | t }}</a>
+              }
+            </generic-callout>
           }
 
           @if (data.annulled) {
@@ -1190,6 +1212,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly studentNames = inject(MiniProfileService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly appealQueue = inject(AppealQueueService);
 
   /** The attempt of the route (`attempts/:attemptId/teacher-review`). */
   readonly attemptId = input.required<string>();
@@ -1230,6 +1253,28 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
   readonly studentId = input<string>();
+
+  /**
+   * O-2: the pending appeals of the challenge, to tell which answers of this attempt wait in the
+   * appeals list. A failed read only leaves the notice out.
+   */
+  private readonly pendingAppeals = this.appealQueue.pending(() => this.challengeId());
+
+  /** O-2: how many answers of this attempt have an appeal the professor has not resolved. */
+  protected readonly appealedQuestions = computed(() => {
+    const appeals = this.pendingAppeals.hasValue() ? (this.pendingAppeals.value() ?? []) : [];
+    if (appeals.length === 0) return 0;
+    const appealed = new Set(appeals.map(appeal => appeal.correctionId));
+    return (this.current()?.questions ?? []).filter(
+      question => question.correctionId !== null && appealed.has(question.correctionId),
+    ).length;
+  });
+
+  /** O-2: the appeals list of the course, where the professor resolves them. */
+  protected readonly appealsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? ['/courses', cohortId, 'grades', 'appeals'] : null;
+  });
 
   /** Where the professor came from (`tracking`); without it, from the course grades. */
   readonly from = input<string>();

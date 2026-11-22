@@ -1337,12 +1337,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** When the page opened: the node cannot open before it, to the minute. */
   readonly openedAt = signal(dateTimeFieldValue());
   /**
-   * New nodes default to the same seven-day window as the roadmap node editor. Teachers can turn
-   * it off to leave the node available from creation with no expiry. Dates stay visible while off.
+   * New nodes open when they are created and have no closing date by default (empty «Cierra»
+   * field, sent as no bound). Teachers can set one, or turn the window off. Dates stay visible
+   * while off.
    */
   readonly hasWindow = signal(true);
   readonly availableFrom = signal(this.openedAt());
-  readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
+  readonly availableUntil = signal('');
   readonly nodeRetries = signal('');
   readonly nodeTimeLimit = signal('');
   readonly nodeDifficulty = signal('');

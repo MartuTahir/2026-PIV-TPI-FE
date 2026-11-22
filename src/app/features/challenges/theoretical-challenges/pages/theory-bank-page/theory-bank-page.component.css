@@ -8,17 +8,13 @@
   gap: var(--space-2);
 }
 
-/* Fixed to what the window leaves: header and filters on top, the results fill the rest. */
+/* Header and filters on top, the results below: as tall as the questions picked, the page scrolls. */
 .bank-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
   gap: var(--page-gap);
   min-width: 0;
-  min-height: 20rem;
-
-  /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
-  overflow-y: auto;
 }
 
 .created-notice {
@@ -39,16 +35,14 @@
 }
 
 .bank-results {
-  min-height: 0;
-  overflow-y: auto;
+  min-width: 0;
 }
 
-/* The list on top and the pager pinned to the bottom of the area, whatever the page holds. */
+/* The list on top and the pager under it. */
 .bank-table-container {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  height: 100%;
   min-width: 0;
 }
 
