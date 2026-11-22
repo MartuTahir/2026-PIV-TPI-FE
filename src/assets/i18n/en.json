@@ -672,6 +672,7 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "That target is inactive and can't be assigned. Activate it or choose another.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "There is no active execution target to grade this challenge. Tell an administrator so they can activate one.",
       "COMMUNITY_READ_ONLY": "This community is archived and read-only. You can no longer post, comment or vote; if you need to take part, ask a teacher.",
+      "COMMUNITY_FORUM_ARCHIVED": "This forum is archived and read-only: you cannot post, answer, comment, vote, edit or delete.",
       "COMMUNITY_SELF_VOTE": "You can't vote on your own content. Vote on posts or comments from other people.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "The file is larger than allowed. Choose a smaller one or compress it, then upload it again.",
       "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "This type of file can't be attached. Choose a file in a supported format and upload it again.",
