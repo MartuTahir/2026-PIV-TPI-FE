@@ -315,6 +315,7 @@ const PREVIOUS_WINDOW_GRACE_MS = MIN_QR_STEP_SECONDS * 1000;
       color: var(--tpi-text-secondary);
     }
 
+    /* ui-kit#599: no type step reads from the back of a room; replace with --fs-projector. */
     .counter-value {
       font-size: calc(var(--fs-display) * 2);
       font-weight: 800;
