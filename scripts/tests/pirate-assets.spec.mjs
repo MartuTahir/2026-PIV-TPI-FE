@@ -10,6 +10,7 @@ import {
 } from '../../src/app/features/roadmap/engine/pirate-buildings.ts';
 import { batchDesertBuilding } from '../../src/app/features/roadmap/engine/desert-buildings.ts';
 import { buildingCollider } from '../../src/app/features/roadmap/engine/building-collider.ts';
+import { fitFinalCastle } from '../../src/app/features/roadmap/engine/final-castle-fit.ts';
 
 const stats = group => {
   let meshes = 0;
@@ -87,6 +88,21 @@ describe('shipped pirate land buildings', () => {
           collider.bounds.maxZ - collider.bounds.minZ,
         ),
       ).toBeCloseTo(width, 4);
+      if (url === PIRATE_KIT.castle) {
+        fitFinalCastle(model, 2.5);
+        const finalBox = new THREE.Box3().setFromObject(model);
+        expect(finalBox.getSize(new THREE.Vector3()).y).toBeGreaterThan(6.4);
+        expect(finalBox.getSize(new THREE.Vector3()).y).toBeLessThan(6.6);
+        expect(finalBox.min.y).toBeCloseTo(2.52);
+        const finalCollider = buildingCollider(model, 1).bounds;
+        expect(
+          Math.max(
+            finalCollider.maxX - finalCollider.minX,
+            finalCollider.maxZ - finalCollider.minZ,
+          ),
+        ).toBeCloseTo(6, 4);
+        expect(stats(source)).toEqual(original);
+      }
     } finally {
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(material => material.dispose());

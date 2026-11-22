@@ -51,6 +51,8 @@ export class WorldMinimapRenderer {
       width: xs.reduce((m, x) => Math.max(m, x), sx) + sx - minX,
       height: zs.reduce((m, z) => Math.max(m, z), sz) + sz - minZ,
     };
+    // Bound the static background to 2048px per axis even when the world grows. Pan/zoom
+    // reuse this raster; only actor positions, route and interest icons are redrawn live.
     this.rasterScale = Math.min(10, 2048 / Math.max(this.bounds.width, this.bounds.height));
     this.background.width = Math.max(1, Math.ceil(this.bounds.width * this.rasterScale));
     this.background.height = Math.max(1, Math.ceil(this.bounds.height * this.rasterScale));

@@ -10,6 +10,7 @@ import {
 } from '../../src/app/features/roadmap/engine/cemetery-buildings.ts';
 import { batchDesertBuilding } from '../../src/app/features/roadmap/engine/desert-buildings.ts';
 import { buildingCollider } from '../../src/app/features/roadmap/engine/building-collider.ts';
+import { fitFinalCastle } from '../../src/app/features/roadmap/engine/final-castle-fit.ts';
 
 const stats = group => {
   let meshes = 0;
@@ -81,6 +82,17 @@ describe('shipped cemetery necropolis', () => {
       expect(front.dot(approach)).toBeCloseTo(1);
       fitCemeteryBuilding(model, CEMETERY_KIT.castle, 2.5);
       expect(new THREE.Box3().setFromObject(model)).toEqual(box);
+      // Exercise the production order: per-kit fitting, shared castle sizing, then collision.
+      fitFinalCastle(model, 2.5);
+      const finalBounds = new THREE.Box3().setFromObject(model);
+      expect(finalBounds.getSize(new THREE.Vector3()).y).toBeCloseTo(7);
+      expect(finalBounds.min.y).toBeCloseTo(2.52);
+      const finalCollider = buildingCollider(model, 1).bounds;
+      expect(
+        Math.max(finalCollider.maxX - finalCollider.minX, finalCollider.maxZ - finalCollider.minZ),
+      ).toBeLessThanOrEqual(6);
+      expect(stats(model).emissive).toEqual(original.emissive);
+      expect(stats(source)).toEqual(original);
     } finally {
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(material => material.dispose());

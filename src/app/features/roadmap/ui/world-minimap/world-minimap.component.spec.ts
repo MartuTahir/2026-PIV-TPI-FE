@@ -106,6 +106,25 @@ describe('collapsible world minimap', () => {
     expect(read.mock.calls.length).toBeLessThanOrEqual(31);
   });
 
+  it('keeps a single update loop when rapidly reopening during the exit transition', () => {
+    const { read, toggle } = mount();
+    for (let i = 0; i < 8; i++) {
+      toggle();
+      vi.advanceTimersByTime(16);
+      toggle();
+      vi.advanceTimersByTime(16);
+    }
+    toggle();
+    read.mockClear();
+    vi.advanceTimersByTime(1000);
+    expect(read.mock.calls.length).toBeGreaterThanOrEqual(25);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(31);
+    toggle();
+    const closedCalls = read.mock.calls.length;
+    vi.advanceTimersByTime(1000);
+    expect(read).toHaveBeenCalledTimes(closedCalls);
+  });
+
   it('keeps the canvas for the exit transition but immediately disables folded controls', () => {
     const { fixture, toggle } = mount();
     const panel = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.radar')!;

@@ -172,7 +172,7 @@ Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, woo
 and Maestro Panda.
 
 - **Buildings** (`BIOME_BUILDINGS.japan`): challenge towers are Pagodas (`pagoda.glb`), the unit
-  end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
+  end landmark is a larger Pagoda governed by the shared final-castle size policy, and annexes use Japanese
   houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
   Torii gates are placed along paths leading to challenge doors and endpoints.
 - **Terrain and Ambience:** FX ON uses a blue sky (`JAPAN_ATMOSPHERE.sky`: `#b9dce6`),

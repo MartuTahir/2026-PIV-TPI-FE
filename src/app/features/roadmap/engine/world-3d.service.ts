@@ -4045,7 +4045,10 @@ export class World3dService {
     return [...waypoints, { x, z }];
   }
 
-  /** Lightweight state for the 2D radar: no second 3D render or backend request. */
+  /** Read-only radar state: no second 3D render, backend request or route search.
+   * This is sampled up to 30 times per second. Keep nodeSpot()/movementPath() out of it;
+   * the route below comes from the controller's already-computed movement command.
+   */
   minimapSnapshot(): WorldMinimapSnapshot | null {
     const layout = this.layout,
       ctl = this.charController,

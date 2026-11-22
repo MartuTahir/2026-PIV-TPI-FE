@@ -296,7 +296,10 @@ const rotate = (p: TileRef, n: number): TileRef => {
   return { q, r };
 };
 
-/** Finite, asymmetric patches grow together around the content rather than repeating square lots. */
+/** Finite, asymmetric patches grow around the content while retaining the original hex assets.
+ * Content ids and prerequisite relationships come from the legacy generator; only placement changes.
+ * Appending nodes consumes later lots. Pass `previous` to retain destinations across deletions/reorders.
+ */
 export function genOrganicSectionWorld(
   section: Section,
   subjectId: string,
@@ -384,6 +387,8 @@ export function genOrganicSectionWorld(
         : 'moduleId' in item
           ? options.previous.modules.find(p => p.moduleId === item.moduleId)
           : undefined);
+    // Reconcile by educational identity, never by array index: removing one node must not
+    // assign its former coordinates to an unrelated surviving node.
     const p = old
       ? { q: old.q, r: old.r }
       : preferred && allowed(preferred)

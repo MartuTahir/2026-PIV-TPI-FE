@@ -16,6 +16,8 @@ export function fitFinalCastle(group: THREE.Group, surfaceHeight: number): void 
     if (box.isEmpty() || !Number.isFinite(width + size.y) || width <= 0 || size.y <= 0) return;
     let fitted = group.children.find(child => child.name === 'final-castle-fit');
     if (!fitted) {
+      // Own only this instance's transforms; the asset cache still owns shared GLTF buffers
+      // and materials, which must remain unchanged for other placed clones.
       fitted = new THREE.Group();
       fitted.name = 'final-castle-fit';
       fitted.add(...group.children.slice());

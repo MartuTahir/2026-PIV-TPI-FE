@@ -1,5 +1,8 @@
 # Organic hex worlds
 
+For the current gameplay architecture, HUD behavior and regression commands, see
+[Organic worlds and gameplay](roadmap/world-generation-and-gameplay.md).
+
 The opt-in development viewer uses the real `World3dService`, original beveled hex assets,
 character controller and biome models. Its lesson data is a fixture. The normal course world route
 uses organic generation for all ten biomes: meadow, desert, Japan, snow, lava, space, zombie,

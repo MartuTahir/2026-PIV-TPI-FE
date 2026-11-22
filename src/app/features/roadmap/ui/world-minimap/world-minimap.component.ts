@@ -120,6 +120,7 @@ export class WorldMinimapComponent implements AfterViewInit {
       return;
     }
     this.expanded.set(true);
+    // Wait for layout before measuring the canvas or moving focus into the panel.
     afterNextRender(
       () => {
         this.start();
@@ -134,6 +135,7 @@ export class WorldMinimapComponent implements AfterViewInit {
     event?.preventDefault();
     event?.stopPropagation();
     this.expanded.set(false);
+    // The CSS exit keeps the last cached image visible briefly; live work and input stop now.
     this.stop();
     afterNextRender(
       () => {

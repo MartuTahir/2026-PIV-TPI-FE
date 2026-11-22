@@ -104,6 +104,76 @@ try {
       assert.ok(collisions.length > 0, `${biome}: measured building colliders`);
       for (const collision of collisions)
         assert.ok(collision.blocked, `${biome}: walked through building`);
+      const castle = await page.evaluate(() => {
+        const { world, layout } = window.japanPreview;
+        if (!layout.terrain) return null;
+        const model = world.interactionBuildings.get('castle');
+        const fitted = model?.getObjectByName('final-castle-fit');
+        if (!fitted) throw new Error('Shared final-castle sizing is missing');
+        const [x, z] = world.ax(layout.castle.q, layout.castle.r);
+        const obstacle = world.colliders.find(c => c.bounds && Math.hypot(c.x - x, c.z - z) < 0.01);
+        if (!obstacle) throw new Error('Measured castle collider is missing');
+        const width = Math.max(
+          obstacle.bounds.maxX - obstacle.bounds.minX,
+          obstacle.bounds.maxZ - obstacle.bounds.minZ,
+        );
+        let minY = Infinity,
+          maxY = -Infinity;
+        model.updateWorldMatrix(true, true);
+        model.traverse(part => {
+          if (!part.isMesh) return;
+          part.geometry.computeBoundingBox();
+          const bounds = part.geometry.boundingBox;
+          for (const px of [bounds.min.x, bounds.max.x])
+            for (const py of [bounds.min.y, bounds.max.y])
+              for (const pz of [bounds.min.z, bounds.max.z]) {
+                const corner = part.position.clone().set(px, py, pz).applyMatrix4(part.matrixWorld);
+                minY = Math.min(minY, corner.y);
+                maxY = Math.max(maxY, corner.y);
+              }
+        });
+        // Collision probes deliberately leave the avatar against an isolated wall.
+        // Start the independent arrival check from the world's normal spawn instead.
+        const [sx, sz] = world.ax(layout.spawn.q, layout.spawn.r);
+        world.placeCharacter(sx, sz, 0);
+        const goal = world.standBy(x, z, world.outsideCollider());
+        world.walkTo(goal.x, goal.z);
+        for (let frame = 0; frame < 6000; frame++)
+          world.charController.update(
+            0.05,
+            frame * 0.05,
+            0,
+            false,
+            world.colliders,
+            world.walk,
+            10000,
+            null,
+          );
+        return {
+          height: maxY - minY,
+          width,
+          seated: Math.abs(minY - world.groundY(x, z) - world.tileTop - 0.02) < 0.001,
+          uniform:
+            Math.abs(fitted.scale.x - fitted.scale.y) < 1e-8 &&
+            Math.abs(fitted.scale.y - fitted.scale.z) < 1e-8,
+          arrivalError: Math.hypot(
+            world.charController.char.position.x - goal.x,
+            world.charController.char.position.z - goal.z,
+          ),
+        };
+      });
+      if (castle) {
+        assert.ok(castle.height <= 7.001 && castle.width <= 6.001, `${biome}: castle size budget`);
+        assert.ok(
+          Math.abs(castle.height - 7) < 0.001 || Math.abs(castle.width - 6) < 0.001,
+          `${biome}: castle reaches its height target or width cap`,
+        );
+        assert.ok(
+          castle.seated && castle.uniform,
+          `${biome}: castle proportions and ground placement`,
+        );
+        assert.ok(castle.arrivalError < 0.31, `${biome}: castle approach (${castle.arrivalError})`);
+      }
       const samples = [];
       for (const [name, fraction] of [
         ['start', 0],
@@ -200,7 +270,16 @@ try {
       });
       assert.ok(Math.abs(renderer.mobileAspect - 390 / 844) < 0.001);
       assert.deepEqual(errors, [], `${biome} browser errors`);
-      reports.push({ biome, nodes: count, navigation, collisions, samples, renderer, errors });
+      reports.push({
+        biome,
+        nodes: count,
+        navigation,
+        collisions,
+        castle,
+        samples,
+        renderer,
+        errors,
+      });
       await writeFile(
         resolve(output, 'verification.json'),
         JSON.stringify(reports, null, 2) + '\n',
