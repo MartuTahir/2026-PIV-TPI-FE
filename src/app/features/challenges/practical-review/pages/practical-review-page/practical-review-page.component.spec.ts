@@ -589,7 +589,7 @@ describe('PracticalReviewPageComponent', () => {
         });
         await tick();
 
-        expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined);
+        expect(show).toHaveBeenCalledWith('success', 'Revisión extendida.', undefined, undefined);
         expect(fixture.componentInstance.reviewSessionStatus()?.expiresAt).toBe(extended);
         vi.useRealTimers();
       });
