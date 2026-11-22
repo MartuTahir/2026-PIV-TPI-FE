@@ -148,6 +148,7 @@ import {
   markPracticalContentSaved,
   practicalContentSavedKey,
 } from '../../data-access/practical-content-saved.store';
+import { handsBackSavedContent } from '../../../utils/challenge-authoring-context.util';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
@@ -2056,13 +2057,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('a save opened from Contenido', () => {
-    const openFromContent = (): void => {
+    const RESUME_URL = '/courses/12/roadmap/challenges/new?unitId=unit-7&resume=content';
+    const openFromContent = (returnUrl = RETURN_URL): void => {
       params.next(
         convertToParamMap({
           origin: 'course',
           courseCohortId: COHORT_ID,
           sectionId: SECTION_ID,
-          returnUrl: RETURN_URL,
+          returnUrl,
           nodeUnitId: 'unit-7',
           returnTo: 'content',
         }),
@@ -2153,6 +2155,90 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
         `${RETURN_URL}?editedChallenge=challenge-1`,
       );
+    });
+
+    it('hands back as not saved and returns to returnUrl when discarding after a prior save', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      expect(isPracticalContentSaved('challenge-1')).toBe(true);
+
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('class Main { int discarded = 99; }');
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+      fixture.componentInstance.confirmDiscard();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(false);
+    });
+
+    it('still hands back contentSaved when leaving to returnUrl after saving', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      button('after-commit-leave')?.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+    });
+
+    it('still hands back contentSaved when exiting from the header cleanly after staying', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      button('exit-without-saving')?.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
     });
 
     it('shows no dialog when the commit fails, only the error as before', () => {
