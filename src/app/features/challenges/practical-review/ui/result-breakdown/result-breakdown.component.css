@@ -134,11 +134,6 @@
   cursor: pointer;
 }
 
-.sort-button:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 2px;
-}
-
 /* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
 .table th[aria-sort] {
   color: var(--tpi-text);
@@ -213,6 +208,7 @@
   cursor: pointer;
 }
 
+.sort-button:focus-visible,
 .row-toggle:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
   outline-offset: 2px;
@@ -343,7 +339,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.preview-text {
+.preview-text,
+.preview-aside {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -378,17 +375,12 @@
   max-width: 100%;
 }
 
-.preview-strip-label {
+.preview-strip-label,
+.evidence-title {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 600;
-}
-
-.preview-aside {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
 }
 
 .preview-student-toggle {
@@ -510,13 +502,6 @@
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.evidence-title {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
 }
 
 .lines {

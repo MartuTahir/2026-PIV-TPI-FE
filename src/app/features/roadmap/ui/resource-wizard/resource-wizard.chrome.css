@@ -80,34 +80,25 @@ h3 {
 
 .step {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  height: auto;
   min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   color: var(--text-muted);
-  font: inherit;
   font-size: var(--fs-small);
   font-weight: 500;
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.step:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
-  outline-offset: var(--focus-ring-offset, 2px);
+.step:not(:disabled):hover {
+  color: var(--color-ink);
 }
 
-.step:last-child {
-  flex: 0 0 auto;
-}
-
-/* The line that joins a circle to the next one: blue up to the step on screen, grey after it. */
-.step::after {
-  content: '';
+/* The line that joins a step pill to the next one: blue up to the step on screen, grey after it. */
+.step-line {
   flex: 1 1 auto;
   min-width: 24px;
   height: 2px;
@@ -116,22 +107,9 @@ h3 {
   background: var(--color-line);
 }
 
-.step:last-child::after {
-  display: none;
-}
-
-.step.active::after,
-.step.done::after {
+.step-line.active,
+.step-line.done {
   background: var(--accent-primary);
-}
-
-.step:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.step:not(:disabled):hover {
-  color: var(--color-ink);
 }
 
 .step.active {
@@ -147,14 +125,15 @@ h3 {
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 1.375rem;
+  height: 1.375rem;
   border: 1px solid var(--color-line);
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--text-muted);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: 650;
+  line-height: 1;
 }
 
 .step.active .num {
@@ -229,8 +208,12 @@ h3 {
 }
 
 @media (width <= 640px) {
-  .step::after {
+  .step-line {
     margin: 0 var(--space-2);
+  }
+
+  .step:not(.active) {
+    padding: var(--space-2);
   }
 
   .step:not(.active) .label {
