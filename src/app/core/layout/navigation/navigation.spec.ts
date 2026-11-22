@@ -32,15 +32,22 @@ describe('shell navigation', () => {
     expect(navigation.primary.map(item => item.path)).not.toContain('/admin/llm/golden-set/cases');
   });
 
-  it('adds the student keys tab after calibration, with the models capability', () => {
+  it('includes the base guide and student keys with their capabilities', () => {
     const ai = GROUPS.find(group => group.id === 'ai');
 
     expect(ai?.sections.map(section => section.id)).toEqual([
       'providers',
       'models',
       'calibration',
+      'base-guide',
       'student-keys',
     ]);
+    expect(ai?.sections.at(-2)).toEqual({
+      id: 'base-guide',
+      labelKey: 'admin.backoffice.sections.baseGuide',
+      route: '/admin/llm/base-guide',
+      capability: 'viewAiCalibration',
+    });
     expect(ai?.sections.at(-1)).toEqual({
       id: 'student-keys',
       labelKey: 'admin.backoffice.sections.studentKeys',

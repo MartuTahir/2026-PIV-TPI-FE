@@ -177,6 +177,13 @@ export class NotificationFeed {
     return true;
   }
 
+  /** Updates an existing live notification without counting it as a new arrival. */
+  applyUpdated(notification: UserNotification): void {
+    this.itemsState.update(items =>
+      items.map(item => (item.id === notification.id ? notification : item)),
+    );
+  }
+
   /** Whether the feed holds an item with this id. */
   holds(id: string): boolean {
     return this.itemsState().some(item => item.id === id);

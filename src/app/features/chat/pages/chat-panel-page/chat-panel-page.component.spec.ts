@@ -369,6 +369,10 @@ describe('ChatPanelPageComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    // The panel moves its full-screen <dialog> to the body of the document, which every spec of
+    // the test process shares, and does not take it back when it is destroyed: a later spec that
+    // reads the whole document would find this one's screen in it.
+    document.querySelectorAll('dialog.chat-expanded-overlay').forEach(dialog => dialog.remove());
   });
 
   it('loads the data once when the panel opens while idle', async () => {
@@ -1134,6 +1138,36 @@ describe('ChatPanelPageComponent', () => {
       expect(professor.componentInstance.expanded()).toBe(true);
       professor.componentInstance.expanded.set(false);
       professor.detectChanges();
+    });
+  });
+
+  describe('full screen dialog on destroy', () => {
+    it('leaves no chat dialog in the body once the component is destroyed', () => {
+      const fixture = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      fixture.detectChanges();
+      fixture.componentInstance.expanded.set(true);
+      fixture.detectChanges();
+      const dialog = fixture.debugElement.query(By.css('dialog'))
+        .nativeElement as HTMLDialogElement;
+      expect(dialog.parentElement).toBe(document.body);
+
+      fixture.destroy();
+
+      expect(dialog.isConnected).toBe(false);
+      expect(document.body.querySelectorAll('dialog').length).toBe(0);
+    });
+
+    it('also removes the dialog when it is destroyed without ever having been opened', () => {
+      const fixture = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      fixture.detectChanges();
+      const dialog = fixture.debugElement.query(By.css('dialog'))
+        .nativeElement as HTMLDialogElement;
+
+      fixture.destroy();
+
+      expect(dialog.isConnected).toBe(false);
     });
   });
 

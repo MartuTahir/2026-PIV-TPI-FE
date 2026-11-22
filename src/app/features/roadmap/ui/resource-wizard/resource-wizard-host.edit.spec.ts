@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,7 @@ import type { Activity, Section } from '../../data-access/roadmap/roadmap.models
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ResourceWizardHostComponent } from './resource-wizard-host.component';
 import type { BatchItemSubmission } from './resource-wizard.batch';
+import { ResourceWizardComponent } from './resource-wizard.component';
 import {
   draftOfTarget,
   type ResourceEditTarget,
@@ -166,6 +168,29 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     expect(grid?.classList).toContain('single');
     expect((fixture.nativeElement as HTMLElement).querySelector('.resource-list')).toBeNull();
   });
+  describe('material the AI tutor could not use', () => {
+    const noticeOf = (fixture: ComponentFixture<ResourceWizardHostComponent>): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-content-indexing-notice');
+
+    it('says why above the fields, so the replacement fixes it', () => {
+      const fixture = create({
+        ...target(),
+        indexingNotice: {
+          reasonKey: 'roadmapNodes.indexing.reason.invalidFile',
+          action: 'reupload',
+        },
+      });
+      fixture.detectChanges();
+      expect(noticeOf(fixture)).not.toBeNull();
+    });
+
+    it('says nothing when the material has no notice', () => {
+      const fixture = create(target());
+      fixture.detectChanges();
+      expect(noticeOf(fixture)).toBeNull();
+    });
+  });
+
   it('sends only the title that changed, with the revision it read, and renames the node too', () => {
     const fixture = create(target());
     const finished = vi.fn();
@@ -214,6 +239,48 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     expect(finished).not.toHaveBeenCalled();
     expect(handle(fixture).errorMessage()).not.toBe('');
     expect(saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('says the name is taken, not that someone saved first, when the roadmap refuses a repeated name', () => {
+    saveNodeEdit.mockImplementationOnce(
+      (
+        _sectionId: string,
+        _current: unknown,
+        _dto: unknown,
+        _changes: unknown,
+        _ok: () => void,
+        error: (cause: unknown) => void,
+      ) =>
+        error(
+          Object.assign(new Error('Ya existe un elemento con ese nombre'), {
+            status: 409,
+            backendCode: 'ROADMAP_NODE_DUPLICATE_NAME',
+          }),
+        ),
+    );
+    const fixture = create(target());
+    fixture.detectChanges();
+
+    handle(fixture).onSubmitted([editedItem({ title: 'Guía repetida' })]);
+    fixture.detectChanges();
+
+    // Told once, under the title: the footer does not repeat it.
+    expect(handle(fixture).errorMessage()).toBe('');
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    expect(wizard.state.serverError()).toEqual({
+      field: 'title',
+      message: 'resourceWizard.errors.titleDuplicate',
+    });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text.split('resourceWizard.errors.titleDuplicate')).toHaveLength(2);
+
+    // A new title clears it, so nothing is left saying the name is taken.
+    wizard.state.patch({ title: 'Guía sin repetir' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'resourceWizard.errors.titleDuplicate',
+    );
   });
 
   it('keeps the wizard open with the typed text when someone saved first (412)', () => {

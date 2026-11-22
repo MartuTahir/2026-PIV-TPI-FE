@@ -580,6 +580,24 @@ describe('NotificationsService', () => {
     expect(service.streamOpens()).toBe(2);
   });
 
+  it('updates a grouped notification without counting it as a new arrival', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    service.connectStream();
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_UPDATED',
+      JSON.stringify({
+        type: 'NOTIFICATION_UPDATED',
+        occurred_at: '2026-09-29T12:00:00.000Z',
+        unread_count: 1,
+        notification: { ...notification('a'), title: 'Actualizada' },
+      }),
+    );
+    expect(service.notifications()[0]?.title).toBe('Actualizada');
+    expect(service.notifications()).toHaveLength(1);
+    expect(service.unreadCount()).toBe(1);
+  });
+
   it('counts the terms notices that arrive on the stream, and only those', () => {
     service.connectStream();
     const arrive = (id: string, notificationType: string): void => {

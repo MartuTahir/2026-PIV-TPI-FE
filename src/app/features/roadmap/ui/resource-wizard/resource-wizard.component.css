@@ -93,9 +93,19 @@
   font-size: var(--fs-small);
 }
 
-.bulk-toolbar generic-button.selected {
-  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-  color: var(--accent-primary);
+/* Source of the copy, the apply button and its result, stacked under the list. */
+.bulk-apply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.bulk-apply .hint,
+.bulk-applied {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
 }
 
 .resource-settings-row {

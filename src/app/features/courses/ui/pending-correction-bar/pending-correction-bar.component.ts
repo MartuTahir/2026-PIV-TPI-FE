@@ -132,8 +132,6 @@ export class PendingCorrectionBarComponent {
   leave(): void {
     const cohortId = this.queue.cohortId();
     this.queue.clear();
-    void this.router.navigate(
-      cohortId ? ['/courses', cohortId, 'grades', 'submissions'] : ['/courses'],
-    );
+    void this.router.navigate(cohortId ? ['/courses', cohortId, 'submissions'] : ['/courses']);
   }
 }

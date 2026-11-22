@@ -49,9 +49,11 @@ import {
   CONTENT_FILE_ACCEPT,
   MAX_CONTENT_FILE_MB,
 } from '../../../courses/data-access/course-content.models';
+import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
 import { renderHtmlPage } from '../../../courses/data-access/html-page';
 import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
+import { ContentIndexingNoticeComponent } from '../content-indexing-notice/content-indexing-notice.component';
 import {
   MAX_BATCH_RESOURCES,
   ResourceBatchState,
@@ -129,9 +131,9 @@ interface ItemStatus {
  * Wizard that adds a batch of resources (up to eight) to a unit: a fixed-height screen with a list
  * on the left, the editor of the resource on the right and a three-step stepper. The steps are
  * common to the batch; the availability and the requirement belong to each resource, and going
- * forward checks all of them. The parent gives it the unit (its rows
- * and the resources a requirement can pick), the upload port of the files, and listens to
- * `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
+ * forward checks all of them. The parent gives it the unit (its rows and the resources a
+ * requirement can pick), the upload port of the files, and listens to `submitted`; it reports
+ * back through `busy`, `errorMessage` and `itemErrors`.
  */
 @Component({
   selector: 'app-resource-wizard',
@@ -140,6 +142,7 @@ interface ItemStatus {
     CdkDragHandle,
     CdkDragPlaceholder,
     CdkDropList,
+    ContentIndexingNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -200,15 +203,27 @@ export class ResourceWizardComponent {
   /** Edit mode: the resource as Courses holds it, with its node. Applied once, when it arrives. */
   readonly editSeed = input<ResourceEditSeed | null>(null);
   readonly allowInteractiveHtml = input(false);
+  /** Edit mode: why the AI tutor could not use the material, shown on top of the fields. */
+  readonly indexingNotice = input<TeacherIndexingNotice | null>(null);
 
-  /** The wizard's output: the resources of the batch, all valid, with their common settings. */
+  /** The wizard's output: the resources of the batch, all valid, each with its own settings. */
   readonly submitted = output<readonly BatchItemSubmission[]>();
   readonly cancelled = output<void>();
   /** Edit mode: «Eliminar recurso» was pressed; the parent asks and removes it. */
   readonly deleteRequested = output<void>();
 
   /** The resources of the alta. Public so the parent and the specs can read them. */
-  readonly batch = new ResourceBatchState(() => this.uploadPort());
+  readonly batch = new ResourceBatchState(
+    () => this.uploadPort(),
+    () => this.unitTitles(),
+  );
+  /** Titles already in the unit; in edit mode, without the resource being edited. */
+  private readonly unitTitles = computed(() => {
+    const editedKey = this.editSeed()?.rowKey ?? null;
+    return this.panelRows()
+      .filter(row => row.id !== editedKey)
+      .map(row => row.title);
+  });
   /** Resources targeted by the optional bulk-apply action in steps 2 and 3. */
   protected readonly bulkSelection = signal<readonly number[]>([]);
   protected readonly bulkTargetMode = signal<'all' | 'selected'>('selected');
@@ -302,7 +317,7 @@ export class ResourceWizardComponent {
   protected readonly maxResources = MAX_BATCH_RESOURCES;
   protected readonly descriptionMax = RESOURCE_DESCRIPTION_MAX_LENGTH;
 
-  /** The resource in the editor. Its steps and common settings are the batch's. */
+  /** The resource in the editor. Its steps are the batch's; its settings are its own. */
   get state(): ResourceWizardState {
     return this.batch.state;
   }
@@ -486,16 +501,15 @@ export class ResourceWizardComponent {
   });
 
   /**
-   * The new resources as the panel shows them while they are being written. Each one follows the
-   * one before it in the batch, and the first one follows the last resource of the unit.
+   * The new resources as the panel shows them while they are being written, each one with its own
+   * availability and requirement: what the alta will create. Each one follows the one before it in
+   * the batch, and the first one follows the last resource of the unit.
    */
   protected readonly newPanelRows = computed<WizardPanelRow[]>(() => {
     this.i18n.lang();
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     const untitled = t('resourceWizard.panel.untitled');
-    const availability = this.state.availability();
-    const requirement = this.state.requirement();
     const entries = this.batch.items();
     return entries.map((entry, index) => {
       const draft = entry.state.draft();
@@ -507,9 +521,10 @@ export class ResourceWizardComponent {
         id: String(entry.id),
         title: draft.title.trim() || untitled,
         icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
-        availability: availabilityLabel(availability, t),
+        // Each resource keeps its own settings: the row never reads the one in the editor.
+        availability: availabilityLabel(entry.state.availability(), t),
         requirement: requirementLabel(
-          requirement,
+          entry.state.requirement(),
           previous ? { title: previous } : null,
           id => this.titleOfPicked(id),
           t,
@@ -521,7 +536,7 @@ export class ResourceWizardComponent {
   /** Upload of the file of the resource in the editor. */
   protected readonly activeUpload = computed<UploadStatus>(() => this.batch.active().upload());
 
-  /** The scope note: how many resources the common settings apply to. */
+  /** The scope note: whose settings these are. In a batch, each resource has its own. */
   protected readonly scopeText = computed(() => {
     this.i18n.lang();
     if (this.editing()) {
@@ -593,6 +608,7 @@ export class ResourceWizardComponent {
 
   private missingText(part: MissingPart): string {
     if (part === 'invalid') return this.i18n.t('resourceWizard.batch.invalid');
+    if (part === 'duplicate') return this.i18n.t('resourceWizard.batch.duplicate');
     const what = this.i18n.t(`resourceWizard.batch.what.${part}`);
     return this.i18n.t('resourceWizard.batch.missing', { what });
   }
@@ -722,6 +738,7 @@ export class ResourceWizardComponent {
     this.i18n.lang();
     const reason = this.issueFor('title');
     if (reason === 'missing') return this.i18n.t('resourceWizard.errors.titleMissing');
+    if (reason === 'duplicate') return this.i18n.t('resourceWizard.errors.titleDuplicate');
     if (reason === 'length') {
       return this.i18n.t('resourceWizard.errors.titleLength', {
         min: RESOURCE_TITLE_MIN_LENGTH,
@@ -779,15 +796,33 @@ export class ResourceWizardComponent {
     focusFirstInvalid(this.host.nativeElement, this.injector);
   }
 
-  protected setAvailabilityKind(value: string): void {
+  /**
+   * An option picked on a row changes only that resource, which becomes the one in the editor. The
+   * other checked resources keep their settings until «Aplicar a los seleccionados» copies this
+   * one's, dates included: moving them at once would leave them with a kind and no dates.
+   */
+  protected pickRowAvailability(id: number, value: string): void {
     const kind = this.availabilityChoices().find(choice => choice.value === value)?.value;
-    if (kind) this.state.setAvailability({ kind });
+    if (!kind) return;
+    this.selectResource(id);
+    this.state.setAvailability({ kind });
+  }
+
+  /** Same as `pickRowAvailability`, for the requirement. */
+  protected pickRowRequirement(id: number, value: string): void {
+    const kind = this.requirementChoices().find(choice => choice.value === value)?.value;
+    if (!kind) return;
+    this.selectResource(id);
+    this.state.setRequirementKind(kind);
   }
 
   protected toggleBulkSelection(id: number, checked: boolean): void {
+    // In «Todos» the checkboxes only show the scope; they never change the manual selection.
+    if (this.bulkTargetMode() === 'all') return;
     this.bulkSelection.update(ids =>
       checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter(item => item !== id),
     );
+    this.bulkApplied.set(null);
   }
 
   protected applyAvailabilityToSelected(): void {
@@ -797,6 +832,7 @@ export class ResourceWizardComponent {
     for (const entry of this.batch.items()) {
       if (selected.has(entry.id)) entry.state.availability.set({ ...current });
     }
+    this.announceBulkApplied(2, selected.size);
   }
 
   protected applyRequirementToSelected(): void {
@@ -807,11 +843,57 @@ export class ResourceWizardComponent {
       if (selected.has(entry.id))
         entry.state.requirement.set({ ...current, picked: [...current.picked] });
     }
+    this.announceBulkApplied(3, selected.size);
   }
 
-  protected setBulkTargetMode(mode: 'all' | 'selected'): void {
-    this.bulkTargetMode.set(mode);
-    if (mode === 'all') this.bulkSelection.set(this.batch.items().map(entry => entry.id));
+  /**
+   * Changes only the scope of the bulk action. The manual selection is kept untouched, so going
+   * back to «Seleccionados» restores exactly the resources the teacher had checked.
+   */
+  protected setBulkTargetMode(value: string): void {
+    if (value !== 'all' && value !== 'selected') return;
+    this.bulkTargetMode.set(value);
+    this.bulkApplied.set(null);
+  }
+
+  /** Whether a row's checkbox shows as checked: in «Todos» every resource is reached. */
+  protected isBulkTarget(id: number): boolean {
+    return this.bulkTargetMode() === 'all' || this.bulkSelection().includes(id);
+  }
+
+  protected readonly bulkTargetOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'selected', label: this.i18n.t('resourceWizard.bulk.selected') },
+      { value: 'all', label: this.i18n.t('resourceWizard.bulk.all') },
+    ];
+  });
+
+  /** The resource whose settings the bulk action copies: the one in the editor. */
+  protected readonly bulkSourceText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('resourceWizard.bulk.source', { name: this.entryName(this.batch.active()) });
+  });
+
+  /** Label of the apply button, with how many resources it reaches. */
+  protected readonly bulkApplyLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.bulkTargets().size;
+    return this.bulkTargetMode() === 'all'
+      ? this.i18n.t('resourceWizard.bulk.applyAll', { count })
+      : this.i18n.t('resourceWizard.bulk.applySelected', { count });
+  });
+
+  /** Result of the last bulk action, announced next to its button on the step it was done. */
+  protected readonly bulkApplied = signal<{ readonly step: 2 | 3; readonly text: string } | null>(
+    null,
+  );
+
+  private announceBulkApplied(step: 2 | 3, count: number): void {
+    this.bulkApplied.set({
+      step,
+      text: this.i18n.t('resourceWizard.bulk.applied', { count, total: this.batch.count() }),
+    });
   }
 
   /** The resources the bulk action reaches; ids of removed resources are left out. */
@@ -823,11 +905,6 @@ export class ResourceWizardComponent {
         : this.bulkSelection().filter(id => present.includes(id)),
     );
   });
-
-  protected setRequirementKind(value: string): void {
-    const kind = this.requirementChoices().find(choice => choice.value === value)?.value;
-    if (kind) this.state.setRequirementKind(kind);
-  }
 
   /**
    * Arrows move between the options of a radio group and select the one reached, as the radio

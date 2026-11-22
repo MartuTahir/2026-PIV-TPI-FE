@@ -56,10 +56,12 @@ const slices = (root: HTMLElement): string[] =>
 const chosen = (root: HTMLElement): string | undefined =>
   root.querySelector<HTMLElement>('.slice.selected')?.dataset['emote'];
 
-/** A hub of 100 px centred on (200, 200), as the layout would give it. */
+/** A wheel of 400 px with a hub of 100 px, both centred on (200, 200), as the layout would give. */
 function placeHub(root: HTMLElement): void {
   root.querySelector('.wheel-hub')!.getBoundingClientRect = (): DOMRect =>
     ({ left: 150, top: 150, width: 100, height: 100 }) as DOMRect;
+  root.querySelector('.wheel')!.getBoundingClientRect = (): DOMRect =>
+    ({ left: 0, top: 0, width: 400, height: 400 }) as DOMRect;
 }
 
 describe('AvatarEmotesComponent', () => {
@@ -212,6 +214,144 @@ describe('AvatarEmotesComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('.wheel')).toBeNull();
     expect(played).toHaveLength(1);
+  });
+
+  describe('a plain click on the button', () => {
+    const toggle = (root: HTMLElement): HTMLElement =>
+      root.querySelector<HTMLElement>('button.emotes-toggle')!;
+    const clickToggle = (harness: Harness): void => {
+      const button = toggle(harness.root);
+      button.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 20, clientY: 20, bubbles: true }),
+      );
+      harness.fixture.detectChanges();
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 22, clientY: 21, bubbles: true }),
+      );
+      button.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 22, clientY: 21, bubbles: true }),
+      );
+      button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      harness.fixture.detectChanges();
+    };
+
+    it('leaves the wheel open, with nothing picked and the click help', () => {
+      const harness = setup();
+      clickToggle(harness);
+
+      expect(harness.root.querySelector('.wheel')).not.toBeNull();
+      expect(chosen(harness.root)).toBeUndefined();
+      expect(harness.holds).toEqual([true]);
+      expect(harness.root.querySelector('.emotes-help')?.textContent).toContain('hacé clic');
+      expect(harness.root.querySelector('.hub-hint')?.textContent).toContain('Elegí un baile');
+    });
+
+    it('plays the slice clicked next, and the island never sees that click', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+      const island = vi.fn();
+      document.body.addEventListener('pointerdown', island);
+      document.body.addEventListener('pointerup', island);
+
+      document.body.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: 200, clientY: 20, bubbles: true }),
+      );
+      document.body.dispatchEvent(
+        new PointerEvent('pointerup', { clientX: 200, clientY: 20, bubbles: true }),
+      );
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      document.body.removeEventListener('pointerdown', island);
+      document.body.removeEventListener('pointerup', island);
+
+      expect(island).not.toHaveBeenCalled();
+      expect(harness.played).toHaveLength(1);
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
+
+    it('closes without playing on a second click on the button', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+      // The button sits outside the wheel in the real layout.
+      harness.root.querySelector('.wheel')!.getBoundingClientRect = (): DOMRect =>
+        ({ left: 100, top: 100, width: 400, height: 400 }) as DOMRect;
+
+      clickToggle(harness);
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+      expect(harness.played).toEqual([]);
+    });
+
+    const pointer = (type: string, init: PointerEventInit): void => {
+      document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, ...init }));
+    };
+
+    it('closes on a click outside the wheel, without playing or moving the character', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+      const island = vi.fn();
+      document.body.addEventListener('pointerdown', island);
+      document.body.addEventListener('pointerup', island);
+
+      pointer('pointerdown', { clientX: 700, clientY: 20 });
+      pointer('pointerup', { clientX: 700, clientY: 20 });
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      document.body.removeEventListener('pointerdown', island);
+      document.body.removeEventListener('pointerup', island);
+
+      expect(island).not.toHaveBeenCalled();
+      expect(harness.played).toEqual([]);
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
+
+    it('cancels on a right click over a slice instead of playing it', async () => {
+      const harness = setup();
+      clickToggle(harness);
+      placeHub(harness.root);
+      const right = { clientX: 200, clientY: 20, button: 2, pointerType: 'mouse' };
+
+      pointer('pointerdown', right);
+      pointer('pointerup', right);
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+
+      expect(harness.played).toEqual([]);
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
+
+    it('does not open with the right button', () => {
+      const harness = setup();
+
+      toggle(harness.root).dispatchEvent(
+        new PointerEvent('pointerdown', { button: 2, pointerType: 'mouse', bubbles: true }),
+      );
+      harness.fixture.detectChanges();
+
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
+
+    it('closes and lets the press through when a dialog opened over the wheel', () => {
+      const harness = setup();
+      clickToggle(harness);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.append(dialog);
+      const seen = vi.fn();
+      dialog.addEventListener('pointerdown', seen);
+
+      dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      harness.fixture.detectChanges();
+      dialog.remove();
+
+      expect(seen).toHaveBeenCalledOnce();
+      expect(harness.root.querySelector('.wheel')).toBeNull();
+    });
   });
 
   it('reports a clip that could not load and plays nothing', async () => {

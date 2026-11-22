@@ -9,6 +9,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
@@ -17,11 +18,11 @@ import {
   combineLatest,
   distinctUntilChanged,
   forkJoin,
+  finalize,
   map,
   of,
   startWith,
   switchMap,
-  tap,
 } from 'rxjs';
 
 import {
@@ -34,7 +35,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
-  GenericProgress,
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -72,6 +72,7 @@ import {
   RankingDataPort,
   RankingLoadError,
   type RankingFailure,
+  type RankingQuery,
 } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -331,6 +332,9 @@ interface PodiumStep {
 /** How long the confetti of the podium stays when the ranking opens. */
 const CELEBRATION_MS = 3000;
 
+/** How long the search box waits after the last key before the server is asked. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'medal'>[] = [
   { tier: 'gold', medal: 'ranking.page.topThree.gold' },
   { tier: 'silver', medal: 'ranking.page.topThree.silver' },
@@ -366,7 +370,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
-    GenericProgress,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
@@ -524,6 +527,16 @@ export class RankingPageComponent {
         reload.cancel();
       });
     });
+    effect(onCleanup => {
+      const typed = this.searchQuery();
+      if (typed === untracked(this.serverSearch)) return;
+      if (typed.trim() === '') {
+        this.serverSearch.set(typed);
+        return;
+      }
+      const timer = setTimeout(() => this.serverSearch.set(typed), SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // A podium that comes back (another course, or after a failure) is waited for again.
     effect(() => {
       if (!this.immersive()) this.podiumSettled.set(false);
@@ -588,10 +601,24 @@ export class RankingPageComponent {
   private readonly reloadCount = signal(0);
 
   protected readonly searchQuery = signal('');
+  /**
+   * The search text the server is asked about. It follows `searchQuery` once the typing pauses, so
+   * typing "garcia" is one read and not six; clearing the search applies at once.
+   */
+  private readonly serverSearch = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly sortField = signal<RankingSortField>('pos');
   protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly exportingCsv = signal(false);
+  protected readonly exportFailed = signal(false);
+  /** Kept before the request pipeline because the groups overview needs every ranking page. */
+  private readonly groupsPicked = linkedSignal({
+    source: () => this.courseId(),
+    computation: () => false,
+  });
 
   protected readonly isDefaultSort = computed(
     () => this.sortField() === 'pos' && this.sortDirection() === 'asc',
@@ -626,18 +653,45 @@ export class RankingPageComponent {
     const v = this.view();
     if (v?.role !== 'TEACHER') return;
     if (this.groupsMode()) return this.exportGroupsCsv();
+    const courseId = this.courseId();
+    if (!courseId || this.exportingCsv()) return;
+
+    this.exportingCsv.set(true);
+    this.exportFailed.set(false);
+    const query: RankingQuery = {
+      page: 0,
+      size: 100,
+      sort: 'pos,asc',
+      allPages: true,
+    };
+    const group = this.selectedGroup() || null;
+    const roadmapId = this.rankingRoadmapId();
+    const request = roadmapId
+      ? this.data.getRoadmapRanking(roadmapId, group, { query })
+      : this.data.getRanking(courseId, group, query);
+    request.pipe(finalize(() => this.exportingCsv.set(false))).subscribe({
+      next: result => {
+        if (result.role !== 'TEACHER') return;
+        this.saveStaffCsv(result.rows);
+      },
+      error: () => this.exportFailed.set(true),
+    });
+  }
+
+  /** Creates the CSV from all rows returned by the adapter's page-by-page export read. */
+  private saveStaffCsv(rows: RankingRow[]): void {
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
 
-    const rows: ExportRow[] = [...this.lines()]
-      .sort((a, b) => a.coursePlace - b.coursePlace)
-      .map(line => {
-        const r = line.row as RankingRow;
+    const exportRows: ExportRow[] = [...rows]
+      .sort((a, b) => a.position - b.position)
+      .map(row => {
+        const line = this.toLine(row, `${row.name} ${row.lastName}`, false);
         return {
-          position: line.coursePlace,
-          lastName: r.lastName,
-          name: r.name,
-          fileNumber: r.fileNumber,
+          position: line.position,
+          lastName: row.lastName,
+          name: row.name,
+          fileNumber: row.fileNumber,
           level: line.level ?? '',
           xp: line.xp,
           score: line.avgScore === null ? '' : this.regional.number(line.avgScore, '1.0-2'),
@@ -660,7 +714,7 @@ export class RankingPageComponent {
       { key: 'lostLives', header: t('ranking.page.col.lostLives') },
       ...(zones ? [{ key: 'state' as const, header: t('ranking.page.col.state') }] : []),
     ];
-    this.saveCsv(rows, columns, exportFileName(this.courseName(), new Date()));
+    this.saveCsv(exportRows, columns, exportFileName(this.courseName(), new Date()));
   }
 
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
@@ -707,8 +761,6 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly configuredStudentView = computed(() => {
     const view = this.view();
     return view?.role === 'STUDENT' && view.visibility ? view : null;
@@ -741,13 +793,13 @@ export class RankingPageComponent {
 
   /** A new group starts on the first page; navigation can still set the page. */
   protected readonly page = linkedSignal({
-    source: () => this.selectedGroup(),
+    source: () => `${this.courseId() ?? ''}:${this.selectedGroup()}`,
     computation: () => 0,
   });
 
   /**
    * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
-   * page) when `:courseId` changes, group changes, or the user retries.
+   * page) when the course, group, filters, ordering, page, page size or retry count changes.
    */
   private readonly result = toSignal(
     combineLatest([
@@ -755,19 +807,39 @@ export class RankingPageComponent {
       // Staff filter by group on the page (`staffGroup`): only a student's group goes to the
       // backend, so picking a group does not read the whole ranking again.
       this.route.queryParamMap.pipe(
-        map(q => (this.isStudent() ? q.get('group') : null)),
+        map(q => q.get('group')),
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
       toObservable(this.rankingRoadmapId),
+      toObservable(this.page),
+      toObservable(this.pageSize),
+      toObservable(this.serverSearch),
+      toObservable(this.standingFilter),
+      toObservable(this.sortField),
+      toObservable(this.sortDirection),
+      toObservable(this.groupsPicked),
     ]).pipe(
-      tap(() => this.page.set(0)),
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(([id, group, _reloadCount, roadmapId]) =>
+      switchMap(([id, group, _reloadCount, roadmapId, page, size, q, zone, sort, direction]) =>
         id
           ? (roadmapId
-              ? this.data.getRoadmapRanking(roadmapId, group)
-              : this.data.getRanking(id, group)
+              ? this.data.getRoadmapRanking(roadmapId, group, {
+                  query: this.isStudent()
+                    ? undefined
+                    : this.groupsPicked()
+                      ? { ...this.rankingQuery(0, 100, '', 'all', 'pos', 'asc'), allPages: true }
+                      : this.rankingQuery(page, size, q, zone, sort, direction),
+                })
+              : this.data.getRanking(
+                  id,
+                  group,
+                  this.isStudent()
+                    ? undefined
+                    : this.groupsPicked()
+                      ? { ...this.rankingQuery(0, 100, '', 'all', 'pos', 'asc'), allPages: true }
+                      : this.rankingQuery(page, size, q, zone, sort, direction),
+                )
             ).pipe(
               catchError((error: unknown) => {
                 const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
@@ -789,6 +861,37 @@ export class RankingPageComponent {
     const result = this.result();
     return result && 'failure' in result ? null : result;
   });
+
+  /** Map the controls to Roadmap's allow-listed sort keys and server filters. */
+  private rankingQuery(
+    page: number,
+    size: number,
+    q: string,
+    zone: Standing | 'all',
+    field: RankingSortField,
+    direction: SortDirection,
+  ): RankingQuery {
+    const sortField: Record<RankingSortField, string> = {
+      pos: 'pos',
+      name: 'name',
+      fileNumber: 'file_number',
+      level: 'level',
+      xp: this.currentOrder() === 'SCORE' ? 'avg_score' : 'xp',
+      badges: 'badges',
+      mandatory: 'mandatory',
+      lostLives: 'lost_lives',
+      percentile: 'percentile',
+      standing: 'zone',
+    };
+    return {
+      page,
+      size,
+      sort: `${sortField[field]},${direction}`,
+      q: q.trim() || undefined,
+      zone:
+        zone === 'all' ? undefined : zone === 'promo' ? 'p90' : zone === 'risk' ? 'p10' : 'none',
+    };
+  }
   /** Message of the failure; null unless the fetch failed. */
   protected readonly failure = computed(() => {
     const result = this.result();
@@ -877,7 +980,12 @@ export class RankingPageComponent {
       const ids = params.split(',');
       return forkJoin(
         ids.map(id => {
-          const request = this.data.getRanking(id);
+          const request = this.data.getRanking(id, null, {
+            page: 0,
+            size: 100,
+            sort: 'pos,asc',
+            allPages: true,
+          });
           // A test double may not implement the optional summary read.
           if (!request) return of([id, null] as const);
           return request.pipe(
@@ -955,9 +1063,73 @@ export class RankingPageComponent {
     return v?.role === 'TEACHER' && v.identityIncomplete === true;
   });
   /** Students in the ranking: those of the picked group, or the enrolled of the course. */
-  protected readonly total = computed(() =>
-    this.staffGroup() ? this.staffRows().length : (this.view()?.totalEnrolled ?? 0),
+  protected readonly total = computed(
+    () => this.view()?.totalEnrolled ?? this.staffGroup()?.memberIds.length ?? 0,
   );
+
+  /** Row count after server filters, used by the staff pager; student paging stays local. */
+  protected readonly pageTotal = computed(() => {
+    const view = this.view();
+    return view?.role === 'TEACHER' && view.page
+      ? view.page.totalElements
+      : this.filteredLines().length;
+  });
+
+  /** When the table is filtered or past page zero, keep the podium sourced from the true top. */
+  private readonly needsFirstStaffPage = computed(() => {
+    const view = this.view();
+    return (
+      view?.role === 'TEACHER' &&
+      !!view.page &&
+      (view.page.page > 0 || this.narrowed() || !this.isDefaultSort())
+    );
+  });
+
+  private readonly firstStaffPageResult = toSignal(
+    combineLatest([
+      this.courseId$.pipe(distinctUntilChanged()),
+      this.route.queryParamMap.pipe(
+        map(query => query.get('group')),
+        distinctUntilChanged(),
+      ),
+      toObservable(this.rankingRoadmapId),
+      toObservable(this.page),
+      toObservable(this.serverSearch),
+      toObservable(this.standingFilter),
+      toObservable(this.sortField),
+      toObservable(this.sortDirection),
+    ]).pipe(
+      switchMap(([courseId, group, roadmapId, page, q, zone, sort, direction]) => {
+        if (
+          !courseId ||
+          this.isStudent() ||
+          (page === 0 && !q.trim() && zone === 'all' && sort === 'pos' && direction === 'asc')
+        ) {
+          return of(null);
+        }
+        const query: RankingQuery = {
+          page: 0,
+          size: 100,
+          sort: 'pos,asc',
+        };
+        const request = roadmapId
+          ? this.data.getRoadmapRanking(roadmapId, group, { query })
+          : this.data.getRanking(courseId, group, query);
+        return request.pipe(
+          map(view => ({ courseId, group, roadmapId, view })),
+          catchError(() => of(null)),
+          startWith(null),
+        );
+      }),
+    ),
+    { initialValue: null },
+  );
+
+  private readonly podiumRanking = computed(() => {
+    if (!this.needsFirstStaffPage()) return this.view();
+    const result = this.firstStaffPageResult();
+    return result?.view ?? null;
+  });
 
   /** Order of the course (T-45.11): the one the backend ranks with, and every student sees. */
   protected readonly officialOrder = computed<RankingOrder>(
@@ -968,11 +1140,6 @@ export class RankingPageComponent {
   protected readonly currentOrder = computed<RankingOrder>(() => this.officialOrder());
 
   /** Whether staff picked the groups; it starts over with each course. */
-  private readonly groupsPicked = linkedSignal({
-    source: () => this.courseId(),
-    computation: () => false,
-  });
-
   /**
    * Staff look at the students or at the groups of the course (by their averages). Only while the
    * course has groups: a course without them, or participants that did not load, show the students
@@ -1034,6 +1201,13 @@ export class RankingPageComponent {
    */
   protected readonly cutPlaces = computed<{ p90: number; p10: number } | null>(() => {
     if (!this.zonesActive()) return null;
+    const currentView = this.view();
+    if (currentView?.role === 'TEACHER' && currentView.page) {
+      return {
+        p90: currentView.cutoffs?.p90 ?? 0,
+        p10: currentView.cutoffs?.p10 ?? 0,
+      };
+    }
     const total = this.total();
     const decile = Math.max(1, Math.floor(total / 10));
     const view = this.view();
@@ -1084,6 +1258,7 @@ export class RankingPageComponent {
                 : (anonymousAlias(courseId, (index % 512) + 1, lang) ?? ''));
             return this.toLine(censorRow(r, pseudonym), pseudonym, false);
           });
+    if (v.role === 'TEACHER' && v.page) return all;
     return this.withZones(this.inViewOrder(all));
   });
 
@@ -1146,6 +1321,9 @@ export class RankingPageComponent {
 
   /** Lines filtered by student search and standing status. */
   protected readonly filteredLines = computed<Line[]>(() => {
+    // Roadmap already applied the query, zone and sort to the full dataset before paging.
+    const currentView = this.view();
+    if (this.staff() && currentView?.role === 'TEACHER' && currentView.page) return this.lines();
     let list = this.lines();
     const standing = this.standingFilter();
     if (standing !== 'all') list = list.filter(l => l.standing === standing);
@@ -1213,8 +1391,13 @@ export class RankingPageComponent {
    * nobody reached stays, empty.
    */
   protected readonly podium = computed<PodiumStep[]>(() => {
-    const ranked = this.lines();
-    const view = this.view();
+    const view = this.podiumRanking();
+    const ranked =
+      view?.role === 'TEACHER' && view.page
+        ? view.rows.map(row => this.toLine(row, `${row.name} ${row.lastName}`, false))
+        : view?.role === 'TEACHER' && this.needsFirstStaffPage()
+          ? []
+          : this.lines();
     if (view?.role === 'STUDENT' && view.visibility) {
       const compact = view.visibility === 'COMPACT';
       const mine = ranked.findIndex(line => line.isMe);
@@ -1251,6 +1434,20 @@ export class RankingPageComponent {
    */
   protected readonly pageRows = computed(() => {
     const all = this.filteredLines();
+    const currentView = this.view();
+    const serverPage = this.staff() && currentView?.role === 'TEACHER' && currentView.page;
+    if (serverPage) {
+      return all.map(line => {
+        const cut = line.row.cut ?? null;
+        return {
+          line,
+          cut: cut === 'p90' || cut === 'p10' ? cut : null,
+          gapBefore: line.row.gapBefore ?? false,
+          cutPlace:
+            cut === 'p90' || cut === 'p10' ? (this.cutPlaces()?.[cut] ?? line.position) : null,
+        };
+      });
+    }
     const start = this.page() * this.pageSize();
     const marks =
       this.zonesActive() &&
@@ -1733,6 +1930,9 @@ export class RankingPageComponent {
       return cut ? [{ key: `cut-${cut}`, cut, cutPlace }, row] : [row];
     }),
   );
+
+  protected readonly tableSortKey = computed(() => this.sortField());
+  protected readonly tableSortDirection = computed(() => this.sortDirection());
 
   protected readonly isCutRow = (row: GenericTableRow): boolean => !!row['cut'];
 

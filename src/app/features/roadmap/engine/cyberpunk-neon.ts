@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { NB } from '../domain/world-gen/hex-math';
 import { CYBER_NEON } from '../domain/world-gen/cyberpunk-kit';
 import type { WorldLayout } from '../domain/world-gen/world-gen';
+import { buildCyberpunkRoadLighting, type CyberpunkRoadLighting } from './cyberpunk-road-lighting';
 
 /** What the neon trim needs from the world service (kept as a plain bag to avoid a circular import). */
 export interface NeonContext {
@@ -14,9 +15,11 @@ export interface NeonContext {
   radius: number;
   /** Height of the tile top. */
   tileTop: number;
+  groundHeight?: (x: number, z: number) => number;
 }
 
 export interface NeonResult {
+  roadLighting?: CyberpunkRoadLighting;
   /** Halo materials: the engine pulses their opacity every frame. */
   glow: THREE.MeshBasicMaterial[];
   /** Everything added to the scene, to dispose on destroy. */
@@ -24,6 +27,7 @@ export interface NeonResult {
 }
 
 interface Seg {
+  height: number;
   ax: number;
   az: number;
   bx: number;
@@ -70,6 +74,7 @@ export function buildNeonOutlines(c: NeonContext): NeonResult {
       const [nx, nz] = c.ax(t.q + dq, t.r + dr);
       const [i, j] = edgeToward(nx - cx, nz - cz);
       const seg: Seg = {
+        height: c.groundHeight?.(cx, cz) ?? 0,
         ax: cx + corners[i][0],
         az: cz + corners[i][1],
         bx: cx + corners[j][0],
@@ -82,7 +87,7 @@ export function buildNeonOutlines(c: NeonContext): NeonResult {
       const k = `${Math.round((seg.ax + seg.bx) * 20)},${Math.round((seg.az + seg.bz) * 20)}`;
       if (seen.has(k)) continue;
       seen.add(k);
-      gridPts.push(seg.ax, y, seg.az, seg.bx, y, seg.bz);
+      gridPts.push(seg.ax, y + seg.height, seg.az, seg.bx, y + seg.height, seg.bz);
     }
   }
   if (rim.length) tubes(c, out, rim, y + 0.02, 0.016);
@@ -95,6 +100,10 @@ export function buildNeonOutlines(c: NeonContext): NeonResult {
     );
     c.scene.add(grid);
     out.objs.push(grid);
+  }
+  if (c.layout.roads.length) {
+    out.roadLighting = buildCyberpunkRoadLighting(c);
+    c.scene.add(out.roadLighting.group);
   }
   return out;
 }
@@ -115,7 +124,7 @@ function tubes(c: NeonContext, out: NeonResult, segs: Seg[], y: number, radius: 
       const len = dir.length();
       q.setFromUnitVectors(up, dir.normalize());
       m.compose(
-        new THREE.Vector3((s.ax + s.bx) / 2, y, (s.az + s.bz) / 2),
+        new THREE.Vector3((s.ax + s.bx) / 2, y + s.height, (s.az + s.bz) / 2),
         q,
         new THREE.Vector3(r, len + r, r),
       );

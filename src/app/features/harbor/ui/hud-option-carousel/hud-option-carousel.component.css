@@ -63,18 +63,23 @@ button.hud-carousel-arrow:active {
 }
 
 .hud-cards {
+  /* Match the label font so the shared width also scales with text and localization. */
+  --hud-option-min-width: calc(20ch + var(--hud-card-padding, var(--space-2)) * 2);
+
   display: flex;
   align-items: stretch;
   gap: 0.65rem;
   width: max-content;
   padding: 0 0.25rem;
+  box-sizing: border-box;
+  font-size: var(--hud-card-font-size, var(--fs-micro));
 }
 
 button.hud-item-card {
-  flex: 0 0 7.5rem;
+  flex: 0 0 var(--hud-option-min-width);
   height: auto;
   min-height: 4.85rem;
-  white-space: normal;
+  white-space: nowrap;
   scroll-snap-align: center;
   display: flex;
   flex-direction: column;
@@ -112,11 +117,9 @@ button.hud-item-card.is-selected {
   font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1.2;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  display: block;
 }
 
 .hud-live {
@@ -136,7 +139,6 @@ button.hud-item-card:focus-visible {
 
 @media (width <= 768px) {
   button.hud-item-card {
-    flex: 0 0 6.25rem;
     padding: 0.5rem 0.35rem;
   }
 }
@@ -147,7 +149,7 @@ button.hud-item-card:focus-visible {
   }
 }
 
-/* Embedded options use the panel height for a scrollable grid, keeping every choice discoverable. */
+/* Three equal columns preserve the wardrobe layout while giving each choice more room. */
 .hud-carousel.compact {
   gap: var(--space-1);
   min-height: 0;
@@ -155,7 +157,7 @@ button.hud-item-card:focus-visible {
 }
 
 .compact button.hud-item-card {
-  height: auto;
+  height: 100%;
   width: 100%;
   min-width: 0;
   min-height: var(--hud-card-height, 2.5rem);
@@ -185,8 +187,8 @@ button.hud-item-card:focus-visible {
 
 .compact .hud-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--hud-card-min-width, 3.5rem), 1fr));
-  grid-auto-rows: var(--hud-card-height, 2.5rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--hud-card-height, 2.5rem), 1fr);
   align-content: start;
   width: 100%;
   align-items: stretch;
@@ -196,6 +198,10 @@ button.hud-item-card:focus-visible {
 
 .compact .hud-item-label {
   font-size: var(--hud-card-font-size, var(--fs-micro));
+  max-width: 100%;
+  white-space: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 @media (width <= 760px) {

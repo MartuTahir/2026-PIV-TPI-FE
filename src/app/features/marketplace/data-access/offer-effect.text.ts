@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../core/i18n';
+import { aiCreditsStock } from './ai-credits-stock.text';
 import {
   ApplicableChallenges,
   BoostMode,
@@ -19,6 +20,7 @@ export interface EffectConfigurationSource {
   readonly consumptionRule?: ConsumptionRule | null;
   readonly livesGranted?: number | null;
   readonly creditsQuantity?: number | null;
+  readonly packagesAvailable?: number | null;
 }
 
 /** One labelled line of an offer effect, written in plain language for students. */
@@ -91,6 +93,9 @@ export function describeOfferEffect(
  * @returns the availability sentence
  */
 export function describeStock(i18n: I18nPort, offer: StorefrontOffer): string {
+  if (offer.itemType === 'AI_CREDITS') {
+    return aiCreditsStock(i18n, offer.configuration?.packagesAvailable).text;
+  }
   if (!offer.limitedStock || offer.availableStock == null) {
     return i18n.t(`${KEY}.stockUnlimited`);
   }
