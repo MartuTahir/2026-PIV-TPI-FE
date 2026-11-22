@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Recursos",
-      "label": "Aplicar configuración",
-      "applyTo": "Aplicar configuración a:",
+      "applyTo": "Aplicar configuración a",
       "all": "Todos",
       "selected": "Seleccionados",
-      "applySelected": "Aplicar esta configuración a los seleccionados"
+      "source": "Se copia la configuración de «{{ name }}», el recurso que estás editando.",
+      "applySelected": "Aplicar a los seleccionados ({{ count }})",
+      "applyAll": "Aplicar a todos ({{ count }})",
+      "applied": "Configuración aplicada a {{ count }} de {{ total }} recursos."
     },
     "errors": {
       "conflict": "Alguien guardó cambios antes que vos. Revisá el recurso y volvé a guardar.",
@@ -73,6 +75,7 @@
       "kindMissing": "Elegí qué tipo de recurso es.",
       "titleMissing": "Escribí un título: es lo que ven los alumnos.",
       "titleLength": "El título tiene que tener entre {{ min }} y {{ max }} caracteres.",
+      "titleDuplicate": "Ya hay un recurso con este nombre en la unidad. Elegí otro.",
       "descriptionLength": "La descripción no puede superar los {{ max }} caracteres.",
       "urlLength": "La dirección no puede superar los {{ max }} caracteres.",
       "fieldRefused": "El roadmap no acepta este dato. Revisalo y probá de nuevo.",
@@ -253,6 +256,7 @@
         "content": "contenido"
       },
       "invalid": "Revisar el contenido",
+      "duplicate": "Nombre repetido",
       "stillUploading": "Hay archivos que se están subiendo. Podés agregar cuando terminen.",
       "readyCount": "{{ ready }} de {{ total }} recursos listos",
       "readyOne": "{{ ready }} de 1 recurso listo"
