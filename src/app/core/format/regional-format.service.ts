@@ -10,6 +10,7 @@ import {
   datePartOf,
   dayKeyOf,
   formatAmount,
+  formatCompactAmount,
   formatInstant,
   numberSeparators,
   previousDayKey,
@@ -131,6 +132,14 @@ export class RegionalFormatService {
    */
   number(value: NumberInput, digitsInfo?: string): string {
     return formatAmount(value, this.numberLocale(), digitsInfo);
+  }
+
+  /**
+   * A compact number with `K`, `M`, `B` or `T` suffix and up to `maxFractionDigits` decimals
+   * (default 2) using the SYS-04 separators, e.g. `1,25M` in es-AR.
+   */
+  compactNumber(value: NumberInput, maxFractionDigits = 2): string {
+    return formatCompactAmount(value, this.numberLocale(), maxFractionDigits);
   }
 
   /** Separators (thousand, decimal, csvDelimiter) for the active number locale. */

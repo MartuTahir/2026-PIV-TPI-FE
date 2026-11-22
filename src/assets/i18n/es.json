@@ -14569,7 +14569,7 @@
     },
     "usersList": {
       "title": "Usuarios",
-      "newUser": "+ Nuevo usuario",
+      "newUser": "Crear usuario",
       "empty": "Todavía no hay usuarios.",
       "noun": "usuarios",
       "countOne": "{{ count }} usuario",
@@ -14596,7 +14596,7 @@
         "ACTIVE": "Activo",
         "PENDING_EMAIL": "Pendiente de email",
         "PENDING_COURSE": "Pendiente de curso",
-        "DEACTIVATED": "Desactivado"
+        "DEACTIVATED": "Inactivo"
       },
       "menu": {
         "profile": "Ver perfil",
@@ -16187,7 +16187,8 @@
         "ai": "IA",
         "aiUsage": "Consumo de IA",
         "monitoring": "Monitoreo",
-        "reports": "Reportes y auditoría"
+        "reports": "Reportes y auditoría",
+        "aiTitle": "Inteligencia Artificial"
       },
       "sections": {
         "users": "Usuarios",
