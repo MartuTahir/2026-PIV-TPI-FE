@@ -271,6 +271,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           }
           <generic-textarea
             [label]="'vpcr.commentBody' | t"
+            [placeholder]="'vpcr.commentPlaceholder' | t"
             [value]="body()"
             (valueChange)="setBody($event)"
             [maxLength]="limits().maxBodyChars"
@@ -279,6 +280,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           />
           <generic-textarea
             [label]="'vpcr.suggestedFix' | t"
+            [placeholder]="'vpcr.suggestedFixPlaceholder' | t"
             [value]="suggestedFix()"
             (valueChange)="setSuggestedFix($event)"
             [maxLength]="limits().maxSuggestedFixChars"
@@ -355,6 +357,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           />
           <generic-textarea
             [label]="'vpcr.submissionSummary' | t"
+            [placeholder]="'vpcr.summarizeYourReview' | t"
             [value]="summary()"
             (valueChange)="setSummary($event)"
             [maxLength]="limits().maxSummaryChars"
