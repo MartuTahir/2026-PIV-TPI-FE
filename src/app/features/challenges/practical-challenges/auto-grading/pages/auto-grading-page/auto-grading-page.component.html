@@ -106,6 +106,8 @@
         class="auto-grading-card"
         fill
         data-testid="budget-card"
+        role="region"
+        [attr.aria-labelledby]="budgetTitleId"
         [attr.aria-busy]="budget.isLoading() ? 'true' : null"
       >
         <div class="auto-grading-card-head">
@@ -143,6 +145,10 @@
             [saving]="budgetSaving()"
             [readOnly]="!canEditBudget()"
           />
+          <p class="auto-grading-card-note" data-testid="budget-scope">
+            <generic-icon name="info" [size]="14" />
+            <span>{{ 'assistantUsageBudget.scope' | t }}</span>
+          </p>
           @if (!canEditBudget()) {
             <p class="auto-grading-card-note" data-testid="budget-read-only">
               <generic-icon name="lock" [size]="14" />

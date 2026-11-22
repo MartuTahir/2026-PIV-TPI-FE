@@ -26,6 +26,7 @@ const ISSUE_KEYS: Record<AssistantUsageBudgetIssue, string> = {
   required: 'assistantUsageBudget.errors.required',
   'not-integer': 'assistantUsageBudget.errors.notInteger',
   'too-small': 'assistantUsageBudget.errors.tooSmall',
+  'too-large': 'assistantUsageBudget.errors.tooLarge',
 };
 
 /** Usual budgets, offered as one-click values next to the field. */

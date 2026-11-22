@@ -13,6 +13,9 @@ export interface AssistantUsageBudgetRequest {
 /** Smallest number of turns the backend accepts. */
 export const ASSISTANT_USAGE_BUDGET_MIN = 1;
 
+/** Largest number the backend can store: the turns are a Java `Integer`. There is no product ceiling. */
+export const ASSISTANT_USAGE_BUDGET_MAX = 2_147_483_647;
+
 /** Whether the turns have no limit or a custom one. */
 export type AssistantUsageBudgetMode = 'unlimited' | 'custom';
 
@@ -23,7 +26,7 @@ export interface AssistantUsageBudgetField {
 }
 
 /** Why the field cannot be saved. */
-export type AssistantUsageBudgetIssue = 'required' | 'not-integer' | 'too-small';
+export type AssistantUsageBudgetIssue = 'required' | 'not-integer' | 'too-small' | 'too-large';
 
 /** @returns the field that shows a stored value; `null` is unlimited */
 export function budgetFieldOf(value: number | null | undefined): AssistantUsageBudgetField {
@@ -34,7 +37,8 @@ export function budgetFieldOf(value: number | null | undefined): AssistantUsageB
 
 /**
  * Validates the field. An unlimited field is always valid; a custom one needs a whole number
- * from 1 up, with no ceiling: the teacher decides how many turns an attempt has.
+ * from 1 up, with no product ceiling: the teacher decides how many turns an attempt has. The only
+ * bound is the largest number the backend can store.
  * @returns the issue, or `null` when the field can be saved
  */
 export function budgetIssueOf(field: AssistantUsageBudgetField): AssistantUsageBudgetIssue | null {
@@ -44,6 +48,7 @@ export function budgetIssueOf(field: AssistantUsageBudgetField): AssistantUsageB
   if (!/^\d+$/.test(trimmed)) return 'not-integer';
   const value = Number(trimmed);
   if (value < ASSISTANT_USAGE_BUDGET_MIN) return 'too-small';
+  if (value > ASSISTANT_USAGE_BUDGET_MAX) return 'too-large';
   return null;
 }
 

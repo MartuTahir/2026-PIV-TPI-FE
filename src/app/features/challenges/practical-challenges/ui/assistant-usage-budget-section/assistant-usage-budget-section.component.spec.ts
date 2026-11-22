@@ -83,6 +83,15 @@ describe('AssistantUsageBudgetSectionComponent', () => {
     expect(component.canSave()).toBe(false);
   });
 
+  it('refuses a number the backend cannot store', () => {
+    const { component, form } = create();
+
+    form.changeValue('99999999999');
+
+    expect(form.message()).toBe('assistantUsageBudget.errors.tooLarge');
+    expect(component.canSave()).toBe(false);
+  });
+
   it('takes any number of turns from 1 up, with no ceiling', () => {
     const { component, form } = create();
 
