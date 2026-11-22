@@ -36359,7 +36359,6 @@
       "weightsHint": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.",
       "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %.",
       "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %.",
-      "adjustWeights": "Ajustar a 100 manteniendo proporciones",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
@@ -36653,7 +36652,6 @@
         "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
-        "adjust": "Pesos ajustados a 100.",
         "button": "Deshacer",
         "pendingCount": " ({{ count }} en espera)"
       },

@@ -36359,7 +36359,6 @@
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
       "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
       "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
-      "adjustWeights": "Adjust to 100 keeping proportions",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -36653,7 +36652,6 @@
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
         "split": "Weights distributed equally.",
-        "adjust": "Weights adjusted to 100.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },
