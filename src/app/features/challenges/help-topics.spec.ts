@@ -30,7 +30,6 @@ describe('CHALLENGES_HELP_TOPICS', () => {
       'advancedSettings',
       'challengeForm',
       'challengeTitle',
-      'myAttempts',
     ]);
   });
 

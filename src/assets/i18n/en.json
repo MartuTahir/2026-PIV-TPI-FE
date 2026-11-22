@@ -23177,8 +23177,7 @@
         "counter": "Challenge {{ index }} of {{ total }}",
         "previous": "Previous challenge",
         "next": "Next challenge"
-      },
-      "refresh": "Refresh attempts"
+      }
     },
     "accessDenied": {
       "title": "Access denied",
@@ -36217,12 +36216,6 @@
         "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
         "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard.",
         "staff": "Customizes time per attempt, grading, rewards, items, AI assistance and visibility. It is optional: without changes, the platform standard applies."
-      },
-      "myAttempts": {
-        "title": "My attempts",
-        "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
-        "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
-        "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
       }
     },
     "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."

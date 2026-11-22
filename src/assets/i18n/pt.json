@@ -23177,8 +23177,7 @@
         "counter": "Desafio {{ index }} de {{ total }}",
         "previous": "Desafio anterior",
         "next": "Próximo desafio"
-      },
-      "refresh": "Atualizar tentativas"
+      }
     },
     "accessDenied": {
       "title": "Acesso negado",
@@ -36335,12 +36334,6 @@
         "step2": "Todos estes blocos são opcionais: enquanto você não os modificar, o desafio aplica os valores padrão da plataforma.",
         "step3": "Você pode redefinir qualquer bloco para os valores padrão individualmente ou desativar o modo avançado para voltar tudo ao padrão.",
         "staff": "Personaliza tempo por tentativa, classificação, recompensas, itens, assistência de IA e visibilidade. É opcional: sem mudanças, vale o padrão da plataforma."
-      },
-      "myAttempts": {
-        "title": "Minhas tentativas",
-        "step1": "Minhas tentativas é o histórico das resoluções que você iniciou nos desafios teóricos e práticos de seus cursos.",
-        "step2": "Cada tentativa mostra seu status e tanto a nota original quanto a nota efetiva, que é a pontuação que conta após a aplicação das penalidades.",
-        "step3": "Você pode dar continuidade a qualquer desafio teórico ou prático que ainda esteja em aberto e, nos teóricos concluídos, revisar suas respostas."
       }
     },
     "descriptionShownAsText": "O enunciado é exibido sem formatação porque não passou na verificação de segurança. Avise seu professor."
