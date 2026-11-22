@@ -12,6 +12,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDateTimeField,
   GenericSectionCard,
   GenericSegmented,
   ToastService as UiToastService,
@@ -338,6 +339,7 @@ async function createPage(
             NgTemplateOutlet,
             GenericCheckbox,
             GenericConfirmModal,
+            GenericDateTimeField,
             GenericSegmented,
             GenericTooltip,
             TPipe,
@@ -6044,6 +6046,139 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.form.retries.set('2');
     page.setLivesMode('NONE');
     expect(page.form.retries()).toBe('0');
+  });
+
+  describe('availability date-time clearing (ui-kit#605)', () => {
+    const queryDateFieldDebugs = (): DebugElement[] =>
+      fixture.debugElement.queryAll(By.directive(GenericDateTimeField));
+
+    const clearDateInput = (fieldDe: DebugElement): void => {
+      const dateInput = (fieldDe.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="date"]',
+      )!;
+      dateInput.value = '';
+      dateInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    const clearHourSelect = (fieldDe: DebugElement): void => {
+      const hourSelect = (fieldDe.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        'generic-time-field select',
+      )!;
+      hourSelect.value = '';
+      hourSelect.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    it('clears time when the date is cleared in wizard create mode', () => {
+      page.form.title.set('Recursión');
+      page.form.type.set('THEORETICAL');
+      page.availableFrom.set('2026-11-25T23:38');
+      page.availableUntil.set('2026-12-02T23:38');
+      page.next();
+      page.next();
+      expect(page.step()).toBe('course');
+      fixture.detectChanges();
+
+      const fields = queryDateFieldDebugs();
+      expect(fields).toHaveLength(2);
+      const [opensDe, closesDe] = fields;
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearDateInput(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('');
+      expect(opens.time()).toBe('');
+      expect(
+        Array.from(
+          (opensDe.nativeElement as HTMLElement).querySelectorAll('generic-time-field select'),
+        ).map(select => (select as HTMLSelectElement).value),
+      ).toEqual(['', '']);
+
+      clearDateInput(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('');
+      expect(closes.time()).toBe('');
+    });
+
+    it('keeps the date when only the time is cleared in wizard create mode', () => {
+      page.form.title.set('Recursión');
+      page.form.type.set('THEORETICAL');
+      page.availableFrom.set('2026-11-25T23:38');
+      page.availableUntil.set('2026-12-02T23:38');
+      page.next();
+      page.next();
+      fixture.detectChanges();
+
+      const [opensDe, closesDe] = queryDateFieldDebugs();
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearHourSelect(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('2026-11-25');
+      expect(opens.time()).toBe('');
+
+      clearHourSelect(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('2026-12-02');
+      expect(closes.time()).toBe('');
+    });
+
+    it('clears time when the date is cleared and keeps date when only time is cleared in edit mode', async () => {
+      const node: Activity = {
+        id: 'node-edit',
+        name: 'Original',
+        type: 'theoretical-challenge',
+        challengeId: CREATED.id,
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+        available: true,
+        availableFrom: new Date(2026, 10, 25, 23, 38).toISOString(),
+        availableUntil: new Date(2026, 11, 2, 23, 38).toISOString(),
+      };
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+      fixture.componentRef.setInput('nodeId', node.id);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(page.rulesInWizard()).toBe(false);
+      page.goTo(2);
+      expect(page.step()).toBe('course');
+      fixture.detectChanges();
+
+      const fields = queryDateFieldDebugs();
+      expect(fields).toHaveLength(2);
+      const [opensDe, closesDe] = fields;
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearDateInput(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('');
+      expect(opens.time()).toBe('');
+      expect(
+        Array.from(
+          (opensDe.nativeElement as HTMLElement).querySelectorAll('generic-time-field select'),
+        ).map(select => (select as HTMLSelectElement).value),
+      ).toEqual(['', '']);
+
+      clearHourSelect(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('2026-12-02');
+      expect(closes.time()).toBe('');
+
+      // Also verify clearing the date on the closing field in edit mode clears its time.
+      page.availableUntil.set('2026-12-02T23:38');
+      fixture.detectChanges();
+      clearDateInput(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('');
+      expect(closes.time()).toBe('');
+    });
   });
 });
 

@@ -1445,6 +1445,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly hasWindow = signal(true);
   readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
+  // TODO(ui-kit#605): drop these field refs once GenericDateTimeField.setDate('') clears its time.
+  private readonly opensField = viewChild('opensField', { read: GenericDateTimeField });
+  private readonly closesField = viewChild('closesField', { read: GenericDateTimeField });
+  private readonly editOpensField = viewChild('editOpensField', { read: GenericDateTimeField });
+  private readonly editClosesField = viewChild('editClosesField', { read: GenericDateTimeField });
   readonly nodeRetries = signal('');
   readonly nodeTimeLimit = signal('');
   readonly nodeDifficulty = signal('');
@@ -3915,7 +3920,28 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.availableUntil.set('');
       this.hasWindow.set(true);
     }
+    this.setWindowBound(end, value, end === 'from' ? this.opensField() : this.closesField());
+  }
+
+  /** Updates one availability bound in the non-wizard course view (edit mode or reused challenge). */
+  setEditWindowDate(end: 'from' | 'until', value: string): void {
+    this.setWindowBound(
+      end,
+      value,
+      end === 'from' ? this.editOpensField() : this.editClosesField(),
+    );
+  }
+
+  private setWindowBound(
+    end: 'from' | 'until',
+    value: string,
+    field: GenericDateTimeField | undefined,
+  ): void {
     (end === 'from' ? this.availableFrom : this.availableUntil).set(value);
+    // TODO(ui-kit#605): GenericDateTimeField.setDate('') clears value without clearing time.
+    if (value === '' && field?.date() === '' && field.time() !== '') {
+      field.clear();
+    }
   }
 
   setIconKey(value: string): void {
