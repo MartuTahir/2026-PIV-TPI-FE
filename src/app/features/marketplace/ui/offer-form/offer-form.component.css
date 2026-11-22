@@ -124,7 +124,8 @@ app-template-picker {
   color: var(--text-muted);
 }
 
-.sr-only {
+.sr-only,
+.tpi-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
