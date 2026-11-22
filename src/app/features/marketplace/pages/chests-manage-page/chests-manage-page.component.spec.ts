@@ -15,6 +15,7 @@ import { ChestManageService, ChestPageQuery } from '../../data-access/chest-mana
 import { ChestPageResponse } from '../../data-access/chest.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 import { ChestsManagePageComponent } from './chests-manage-page.component';
 
 const MOCK_PAGE: ChestPageResponse = {
@@ -458,6 +459,16 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     const createBtn = host().querySelector('a[genericButton][variant="primary"]');
     expect(createBtn).not.toBeNull();
     expect(createBtn?.textContent).toContain('Nuevo cofre');
+  });
+
+  it('renders the editor drawer with a return link to chests list and reloads on close', () => {
+    const drawer = fixture.debugElement.query(By.directive(ManageEditorDrawerComponent));
+    expect(drawer).not.toBeNull();
+    const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
+    expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'chests']);
+
+    page().onDrawerClosed();
+    expect(resource.reload).toHaveBeenCalled();
   });
 });
 

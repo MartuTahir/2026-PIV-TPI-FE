@@ -487,5 +487,15 @@ describe('AuctionFormPageComponent', () => {
 
       expect(navigateAfterSave).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
     });
+
+    it('navigates to custom returnTo when provided', async () => {
+      await render();
+      fixture.componentRef.setInput('returnTo', '');
+      await settle();
+
+      const navigateBack = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.backToSection();
+      expect(navigateBack).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+    });
   });
 });

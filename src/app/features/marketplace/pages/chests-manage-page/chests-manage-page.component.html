@@ -219,3 +219,9 @@
     (cancelled)="dismissDialog()"
   />
 }
+
+<app-manage-editor-drawer
+  [courseId]="courseId()"
+  [closeLink]="chestsCloseLink()"
+  (closed)="onDrawerClosed()"
+/>

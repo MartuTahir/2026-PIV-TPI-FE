@@ -71,6 +71,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
@@ -124,6 +125,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
     GenericSelect,
     GenericSkeleton,
     GenericViewToggle,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -395,11 +397,23 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
         </div>
       </generic-modal>
     }
+
+    <app-manage-editor-drawer
+      [courseId]="courseId()"
+      [closeLink]="auctionsCloseLink()"
+      (closed)="onDrawerClosed()"
+    />
   `,
   styleUrl: './auctions-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionsManagePageComponent {
+  protected readonly auctionsCloseLink = computed(() => this.link(this.courseId(), 'auctions'));
+
+  onDrawerClosed(): void {
+    this.reloadAll();
+  }
+
   readonly celebration = createMarketCelebration<string>();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
