@@ -268,6 +268,17 @@ describe('AttemptReviewPageComponent', () => {
     expect(questionAt(2).textContent).toContain('12,50 de 25,00 pts');
   });
 
+  it("keeps the attempt's grade when Motor's one is stale after a rectification", () => {
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id, grade: 75 }) }),
+    );
+    nodeFeedback.officialScore.mockReturnValueOnce(of(50));
+    render();
+
+    expect(text()).toContain('Tu nota: 75,00 / 100');
+    expect(text()).not.toContain('Tu nota: 50,00');
+  });
+
   it('keeps the grade of the attempt when Motor has no official grade to give', () => {
     service.load.mockImplementation((id: string) =>
       of({ view, result: result({ attemptId: id, grade: 50.34 }) }),

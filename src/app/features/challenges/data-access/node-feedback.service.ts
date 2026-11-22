@@ -84,6 +84,23 @@ export function officialScoreOf(result: AttemptFeedbackResult | null | undefined
   return top == null || top === 100 ? score : null;
 }
 
+/**
+ * The grade the header shows (N-05): Motor's official one only while it is the rounding of ours.
+ * Our grade changes by rectification (an accepted appeal, an integrity annulment) before Motor
+ * hears of it; a difference of a whole point or more means Motor's is stale, so ours stays.
+ * @param official Motor's grade on 100, null when it has none
+ * @param own the attempt's own grade on 100, null when it has none
+ * @returns the grade on 100 to show, null when neither has one
+ */
+export function shownGradeOf(
+  official: number | null | undefined,
+  own: number | null | undefined,
+): number | null {
+  if (official === null || official === undefined) return own ?? null;
+  if (own === null || own === undefined) return official;
+  return Math.abs(official - own) < 1 ? official : own;
+}
+
 /** The fields of `GET /engine-challenge/attempts/me` read to tell a delivered or settled attempt. */
 interface OwnAttemptsPage {
   content: readonly {

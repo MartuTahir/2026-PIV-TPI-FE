@@ -12,6 +12,7 @@ import {
   itemWasUsed,
   itemRecapItems,
   officialScoreOf,
+  shownGradeOf,
   type AttemptFeedbackSummary,
 } from './node-feedback.service';
 
@@ -25,6 +26,24 @@ describe('officialScoreOf', () => {
     expect(officialScoreOf({ score: null })).toBeNull();
     expect(officialScoreOf(null)).toBeNull();
     expect(officialScoreOf({ score: 8, maxScore: 10 })).toBeNull();
+  });
+});
+
+describe('shownGradeOf', () => {
+  it("takes Motor's grade while it is the rounding of the attempt's own", () => {
+    expect(shownGradeOf(83, 83.34)).toBe(83);
+    expect(shownGradeOf(84, 83.5)).toBe(84);
+  });
+
+  it("keeps the attempt's own grade when Motor's is stale after a rectification", () => {
+    expect(shownGradeOf(60, 85)).toBe(85);
+    expect(shownGradeOf(85, 84)).toBe(84);
+  });
+
+  it('falls back to whichever grade there is', () => {
+    expect(shownGradeOf(null, 83.34)).toBe(83.34);
+    expect(shownGradeOf(undefined, null)).toBeNull();
+    expect(shownGradeOf(83, null)).toBe(83);
   });
 });
 

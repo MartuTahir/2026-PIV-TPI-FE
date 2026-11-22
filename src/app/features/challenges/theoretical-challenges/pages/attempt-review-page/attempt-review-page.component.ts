@@ -60,7 +60,7 @@ import {
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
-import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
+import { NodeFeedbackService, shownGradeOf } from '../../../data-access/node-feedback.service';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -625,10 +625,13 @@ export class AttemptReviewPageComponent {
     const review = buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
     const official = this.officialScore.hasValue() ? this.officialScore.value() : null;
     // The header shows the grade that counts; the points of each question keep their decimals.
-    return review.grade !== null && official !== null && official !== undefined
+    // Motor's grade only while it is the rounding of ours: after a rectification it may be stale.
+    const own = source.result.grade;
+    const shown = shownGradeOf(official, own);
+    return review.grade !== null && shown !== null && shown !== own
       ? {
           ...review,
-          grade: formatInScale(official, gradeScaleOf(review.scale), this.i18n.locale()),
+          grade: formatInScale(shown, gradeScaleOf(review.scale), this.i18n.locale()),
         }
       : review;
   });

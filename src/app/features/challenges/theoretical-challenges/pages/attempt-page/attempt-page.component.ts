@@ -150,6 +150,7 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
 import {
   ITEM_RECAP_KINDS,
+  shownGradeOf,
   type AttemptItemRecapItem,
 } from '../../../data-access/node-feedback.service';
 
@@ -2372,11 +2373,13 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    // N-05: the grade Motor kept (rounded as the challenge says) once the settlement brings it.
+    // N-05: the grade Motor kept (rounded as the challenge says) once the settlement brings it,
+    // only while it is the rounding of ours: after a rectification it may be stale.
     const step = this.reward();
     const official =
       step && 'facts' in step && step.facts ? (step.facts.officialScore ?? null) : null;
-    return `${formatInScale(official ?? result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
+    const shown = shownGradeOf(official, result.grade) ?? 0;
+    return `${formatInScale(shown, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**
