@@ -11,6 +11,7 @@ const PIXELS_PER_UNIT = 600;
 export interface PlaqueContent {
   position: number | null;
   label: string;
+  labelBlurred?: boolean;
   /** The value with its unit ("410 XP"). */
   value: string;
   isMe: boolean;
@@ -112,10 +113,15 @@ export function buildPlaque(medalColor: number): Plaque {
         context.font = `700 ${height * 0.235}px ${family}`;
         const lines = wrapLines(context, content.label, room, 2);
         const firstY = lines.length === 1 ? height * 0.36 : height * 0.23;
+        context.save();
+        if (content.labelBlurred) context.filter = `blur(${height * 0.055}px)`;
         lines.forEach((line, i) => context.fillText(line, left, firstY + i * height * 0.27));
-        context.fillStyle = '#e2c892';
-        context.font = `600 ${height * 0.18}px ${family}`;
-        context.fillText(fitWidth(context, content.value, room), left, height * 0.78);
+        context.restore();
+        if (content.value) {
+          context.fillStyle = '#e2c892';
+          context.font = `600 ${height * 0.18}px ${family}`;
+          context.fillText(fitWidth(context, content.value, room), left, height * 0.78);
+        }
       }
       texture.needsUpdate = true;
     },

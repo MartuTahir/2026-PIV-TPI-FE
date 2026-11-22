@@ -256,6 +256,29 @@ describe('CourseCreditAdministrationComponent', () => {
       'Cada uno de los 2 alumnos recibió +50.000 créditos (100.000 en total).',
     );
   });
+  it('asks for the figures again when the top-up goes over the budget, times out or fails', async () => {
+    await create();
+    const page = draft();
+    const failed = vi.fn();
+    page.failed.subscribe(failed);
+    commands.execute.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'LLM_ALLOCATION_EXCEEDS_BUDGET' },
+          }),
+      ),
+    );
+    page.review();
+    page.save();
+    expect(failed).toHaveBeenCalledTimes(1);
+
+    commands.execute.mockReturnValue(throwError(() => new TimeoutError()));
+    page.review();
+    page.save();
+    expect(failed).toHaveBeenCalledTimes(2);
+  });
   it('says nothing went through when the top-up fails, and keeps what was typed', async () => {
     await create();
     const page = draft();

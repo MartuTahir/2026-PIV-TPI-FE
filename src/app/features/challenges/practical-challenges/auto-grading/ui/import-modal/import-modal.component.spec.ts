@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   provideEnglishI18n,
   provideFakeI18n,
+  providePortugueseI18n,
   spanishSubset,
 } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { MAX_IMPORT_SIZE_BYTES, ImportRow } from '../../data-access/import/parse-import';
-import { ImportDrawerComponent } from './import-drawer.component';
+import { ImportModalComponent } from './import-modal.component';
 
 const CLASSES = {
   'ej4.SumaTest': ['suma', 'sumaCero', 'sumaNegativos'],
@@ -39,9 +41,9 @@ const row = (over: object = {}): object => ({
   ...over,
 });
 
-describe('ImportDrawerComponent', () => {
-  let fixture: ComponentFixture<ImportDrawerComponent>;
-  let component: ImportDrawerComponent;
+describe('ImportModalComponent', () => {
+  let fixture: ComponentFixture<ImportModalComponent>;
+  let component: ImportModalComponent;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent ?? '';
@@ -66,10 +68,10 @@ describe('ImportDrawerComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [ImportDrawerComponent],
+      imports: [ImportModalComponent],
       providers: [provideFakeI18n(spanishSubset('autoGrading'))],
     });
-    fixture = TestBed.createComponent(ImportDrawerComponent);
+    fixture = TestBed.createComponent(ImportModalComponent);
     component = fixture.componentInstance;
   });
 
@@ -138,7 +140,7 @@ describe('ImportDrawerComponent', () => {
 
     await load(json([row(), row({ nombre: 'Resta cero', metodos: ['restaCero'] })]));
 
-    expect(text()).toContain('2 pruebas (2 nuevas, 0 actualizaciones)');
+    expect(text()).toContain('2 pruebas (nuevas: 2, actualizaciones: 0)');
     expect(text()).toContain('Resta cero');
     expect(text()).toContain('Nueva');
     expect(confirm()?.disabled).toBe(false);
@@ -150,7 +152,7 @@ describe('ImportDrawerComponent', () => {
 
     await load(json([row()]));
 
-    expect(text()).toContain('1 prueba (1 nuevas, 0 actualizaciones)');
+    expect(text()).toContain('1 prueba (nuevas: 1, actualizaciones: 0)');
     expect(confirm()?.textContent?.trim()).toBe('Importar 1 prueba');
   });
 
@@ -186,6 +188,18 @@ describe('ImportDrawerComponent', () => {
     expect(text()).toContain('Actualiza');
     expect(text()).toContain('Se van a reemplazar los datos de 1 prueba existente');
     expect(text()).toContain('Podés deshacerlo después.');
+  });
+
+  it('says once that the replacement can be undone', async () => {
+    setup([EXISTING]);
+
+    await load(
+      json([
+        row({ ref: 'suma-basica', nombre: 'Suma v2', clase: 'ej4.SumaTest', metodos: ['suma'] }),
+      ]),
+    );
+
+    expect(text().split('Podés deshacerlo después.').length - 1).toBe(1);
   });
 
   it('shows a readable error and blocks the import for a broken file', async () => {
@@ -290,6 +304,91 @@ describe('ImportDrawerComponent', () => {
     });
   });
 
+  function drop(...files: File[]): void {
+    const dataTransfer = { files, types: ['Files'] } as unknown as DataTransfer;
+    const event = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+    host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
+  }
+
+  it('refuses a selected file that is not a .json or a .csv without reading it', async () => {
+    setup();
+
+    await component.readFile(new File(['nombre,clase\n'], 'pruebas.txt'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('refuses a dropped file that is not a .json or a .csv without reading it', () => {
+    setup();
+
+    drop(new File([json([row()])], 'pruebas.txt'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('refuses a dropped file whose name only ends in the letters of the extension', () => {
+    setup();
+
+    drop(new File([json([row()])], 'pruebasjson'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Solo se aceptan archivos .json o .csv.');
+  });
+
+  it('refuses several dropped files instead of reading only the first one', () => {
+    setup();
+
+    drop(new File([json([row()])], 'uno.json'), new File([json([row()])], 'dos.json'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Soltaste varios archivos');
+    expect(confirm()?.disabled).toBe(true);
+  });
+
+  it('accepts a dropped .CSV whatever the case of its extension', async () => {
+    setup();
+
+    drop(new File(['nombre,clase,metodos,puntos\nResta,ej4.RestaTest,resta,10'], 'PRUEBAS.CSV'));
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('1 prueba');
+    });
+  });
+
+  it('keeps the last file picked when an older read finishes after it', async () => {
+    setup();
+    const readers: { onload: () => void; result: string }[] = [];
+    class FakeReader {
+      result = '';
+      onload: () => void = () => undefined;
+      onerror: () => void = () => undefined;
+      readAsText(file: File & { fake: string }): void {
+        this.result = file.fake;
+        readers.push(this);
+      }
+    }
+    vi.stubGlobal('FileReader', FakeReader);
+    const fake = (name: string, content: string): File =>
+      Object.assign(new File([''], name), { fake: content });
+
+    const first = component.readFile(fake('a.json', json([row({ nombre: 'Primera' })])));
+    const second = component.readFile(fake('b.json', json([row({ nombre: 'Segunda' })])));
+    readers[1].onload();
+    readers[0].onload();
+    await Promise.all([first, second]);
+    fixture.detectChanges();
+    vi.unstubAllGlobals();
+
+    expect(text()).toContain('Segunda');
+    expect(text()).not.toContain('Primera');
+  });
+
   it('highlights the drop zone while a file is dragged over it', () => {
     setup();
     const zone = host().querySelector('[data-testid="import-dropzone"]')!;
@@ -301,6 +400,48 @@ describe('ImportDrawerComponent', () => {
     zone.dispatchEvent(new Event('dragleave', { cancelable: true }));
     fixture.detectChanges();
     expect(zone.classList.contains('is-over')).toBe(false);
+  });
+
+  it('fills the downloaded template with methods no test selects yet', async () => {
+    setup([{ ...EXISTING, typeId: 'class', methods: [], ref: undefined }]);
+    const created: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => {
+        created.push(blob);
+        return 'blob:x';
+      },
+      revokeObjectURL: vi.fn(),
+    });
+
+    component.downloadTemplate('json');
+
+    const content = await created[0].text();
+    expect(content).toContain('ej4.RestaTest');
+    expect(content).not.toContain('ej4.SumaTest');
+    vi.unstubAllGlobals();
+  });
+
+  it('warns that the template cannot be imported when every method is already in a test', () => {
+    setup([
+      { ...EXISTING, typeId: 'class', methods: [], ref: undefined },
+      {
+        ...EXISTING,
+        uid: 'u2',
+        typeId: 'class',
+        className: 'ej4.RestaTest',
+        methods: [],
+        ref: undefined,
+      },
+    ]);
+
+    expect(text()).toContain('Todos los métodos del repo ya están en alguna prueba');
+  });
+
+  it('does not warn about the template while some method is free', () => {
+    setup([EXISTING]);
+
+    expect(text()).not.toContain('Todos los métodos del repo ya están en alguna prueba');
   });
 
   it('offers a JSON template and a CSV template that import without errors', () => {
@@ -323,13 +464,13 @@ describe('ImportDrawerComponent', () => {
   });
 });
 
-describe('ImportDrawerComponent in English', () => {
+describe('ImportModalComponent in English', () => {
   it('shows the preview and the row errors in English, not in Spanish', async () => {
     TestBed.configureTestingModule({
-      imports: [ImportDrawerComponent],
+      imports: [ImportModalComponent],
       providers: [provideEnglishI18n()],
     });
-    const fixture = TestBed.createComponent(ImportDrawerComponent);
+    const fixture = TestBed.createComponent(ImportModalComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', []);
@@ -347,5 +488,57 @@ describe('ImportDrawerComponent in English', () => {
     expect(text).toContain('1 test');
     expect(text).not.toContain('Falta el nombre');
     expect(text).not.toContain('prueba');
+  });
+});
+
+describe('ImportModalComponent in Portuguese', () => {
+  let fixture: ComponentFixture<ImportModalComponent>;
+  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportModalComponent],
+      providers: [providePortugueseI18n()],
+    });
+    fixture = TestBed.createComponent(ImportModalComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('availableClasses', CLASSES);
+    fixture.componentRef.setInput('existingCards', [EXISTING]);
+    fixture.componentRef.setInput('classLabel', 'Classe de teste');
+    fixture.componentRef.setInput('methodsLabel', 'métodos');
+    fixture.detectChanges();
+
+    await fixture.componentInstance.readFile(
+      new File(
+        [
+          json([
+            row({
+              ref: 'suma-basica',
+              nombre: 'Suma v2',
+              clase: 'ej4.SumaTest',
+              metodos: ['suma'],
+            }),
+            row(),
+          ]),
+        ],
+        'x.json',
+      ),
+    );
+    fixture.detectChanges();
+  });
+
+  it('counts the new and updated tests without disagreeing in number', () => {
+    expect(text()).toContain('(novos: 1, atualizações: 1)');
+    expect(text()).not.toContain('1 novas');
+  });
+
+  it('calls a test class "classe", not "aula", in the nouns and in the menu', () => {
+    const i18n = TestBed.inject(I18nPort);
+
+    expect(i18n.t('autoGrading.listTools.nouns.classOne')).toBe('classe');
+    expect(i18n.t('autoGrading.listTools.nouns.classMany')).toBe('classes');
+    expect(i18n.t('autoGrading.listTools.addMenu.byClass', { what: 'classe' })).toBe(
+      'Uma para cada classe do repositório…',
+    );
   });
 });

@@ -194,6 +194,37 @@ export interface BackendItemMovement {
   createdDatetime: string;
 }
 
+/**
+ * One row of `GET .../accounts/me/movements`: the entry its own history returns, in the field its
+ * `resource` names.
+ */
+export interface BackendOwnMovement {
+  resource: 'COINS' | 'LIVES' | 'ITEMS';
+  coins: BackendCoinsMovement | null;
+  lives: BackendLivesMovement | null;
+  item: BackendItemMovement | null;
+  /** Transaction of the movement; null on one that joins nothing. */
+  transactionRef: string | null;
+}
+
+/**
+ * Totals of one student (`StudentEconomySummaryResponse`): the sums are of the window asked for,
+ * the balances and lives of now. A reversal counts on the side of what it reverses, so a sum can
+ * be negative when the original is older than the window.
+ */
+export interface BackendStudentEconomySummary {
+  totalBalance: number;
+  reservedBalance: number;
+  availableBalance: number;
+  coinsEarned: number;
+  /** A positive amount, net of refunds. */
+  coinsSpent: number;
+  /** Lives lost, less the losses undone. */
+  livesLost: number;
+  currentLives: number;
+  active: boolean;
+}
+
 /** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */
 export interface BackendItemHistoryEntry {
   itemInstanceId: string;

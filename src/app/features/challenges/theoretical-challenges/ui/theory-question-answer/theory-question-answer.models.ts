@@ -87,6 +87,24 @@ export const isAnswerable = (type: string): boolean =>
   (ANSWERABLE_TYPES as readonly string[]).includes(type);
 
 /**
+ * Question types whose key the answer component marks through its `reveal` input (the right option
+ * of a single choice, a true/false or a calculated choice, and the right options of a multiple
+ * answers question). Keep it in step with `correctChoice` and `correctIndexes` in the component.
+ */
+const KEY_MARKED_TYPES: ReadonlySet<string> = new Set([
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+  'CALCULATED_MULTIPLE_CHOICE',
+]);
+
+/**
+ * Tells whether the answer component marks the key of a question of this type once it is revealed.
+ * @param type the question type, as the backend sends it
+ * @returns true when passing the key to `reveal` marks it
+ */
+export const marksKey = (type: string): boolean => KEY_MARKED_TYPES.has(type);
+
+/**
  * Reads a field of a saved response, which may be absent or of another shape.
  * @param response the saved response
  * @param key      the field

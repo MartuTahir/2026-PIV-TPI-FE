@@ -1000,7 +1000,7 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <app-avatar-run-loader [biome]="currentBiome()" />
+        <app-avatar-run-loader bare [biome]="currentBiome()" />
       </div>
     }
     @if (error()) {

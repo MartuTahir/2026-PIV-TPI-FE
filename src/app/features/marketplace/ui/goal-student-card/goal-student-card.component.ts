@@ -14,6 +14,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
@@ -202,8 +203,12 @@ export class GoalStudentCardComponent {
   protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
 
   protected readonly rewardItemArt = computed(() => {
-    const item = this.goal().rewardItem;
-    if (this.goal().benefitType !== 'ITEM' || !item?.itemType) return null;
+    const goal = this.goal();
+    if (goal.benefitType === 'EXTERNAL') {
+      return { kind: goalBenefitArt(goal).kind, icon: { shape: 1, variant: 'default' as const } };
+    }
+    const item = goal.rewardItem;
+    if (!item?.itemType) return null;
     return {
       kind: auctionItemKind(item.itemType),
       icon: itemIconOf(item.itemType, item, item.configuration),

@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, type UrlTree } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map, switchMap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -79,6 +79,7 @@ import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
   challengePublicationErrorKey,
+  isGradingPlanModeConflict,
 } from '../../../challenges/data-access/challenge-page-errors';
 import { PublicationBaselineUnusableError } from '../../../challenges/data-access/publication-baseline-wait';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
@@ -2667,6 +2668,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
+  /**
+   * The failure on screen is the engine refusing the publication because an active grading plan
+   * needs `AUTOMATIC` grading. The review then offers the action that resolves it: the rules step
+   * is locked for a challenge that already exists, so the mode cannot be changed there.
+   */
+  readonly gradingPlanModeConflict = signal(false);
+  /**
+   * Challenge whose publication the engine refused with that code. It is read back by the action
+   * that fixes it: `finish()` can publish a challenge that `progress` does not hold (it falls back
+   * to the one linked to the node), and there the id would be missing.
+   */
+  private gradingPlanConflictId = '';
   private readonly progress = signal<Progress>(NOTHING_SAVED);
   /**
    * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
@@ -3758,6 +3771,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (!this.unit()) {
+      // Written straight into the message: the pending publication refusal no longer applies, so
+      // its action must not travel with this other reason.
+      this.gradingPlanModeConflict.set(false);
+      this.gradingPlanConflictId = '';
       this.errorMessage.set(this.i18n.t('challengeNodeCreate.errors.unitMissing'));
       return;
     }
@@ -4813,6 +4830,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * the refusal is then the state, not a failure of this page, so the flow goes on.
    */
   private publishFailure(challengeId: string, error: unknown): void {
+    const conflict = isGradingPlanModeConflict(error);
+    this.gradingPlanConflictId = conflict ? challengeId : '';
     this.challenges
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -4824,10 +4843,76 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             this.markPublishedAndLeave(challengeId);
             return;
           }
-          this.fail(this.i18n.t(challengePublicationErrorKey(error)));
+          this.fail(this.i18n.t(challengePublicationErrorKey(error)), conflict);
         },
         // The publication error is the one to tell; the read that tried to explain it is quiet.
-        error: () => this.fail(this.i18n.t(challengePublicationErrorKey(error))),
+        error: () => this.fail(this.i18n.t(challengePublicationErrorKey(error)), conflict),
+      });
+  }
+
+  /**
+   * Writes the `AUTOMATIC` grading mode an active grading plan requires and publishes again.
+   *
+   * The engine holds the contradiction and will not publish until one of the two settings moves;
+   * the «Reglas» step is locked for a challenge that already exists, so the page edits it here.
+   * The definition sent is the one the wizard created the challenge with, which carries no
+   * deadline and no opening date (only the node owns a window), so both travel empty, as they
+   * were stored.
+   */
+  automaticGradingAndPublish(): void {
+    // The refusal names its own challenge: `progress` may not carry it when the node did.
+    const challengeId = this.gradingPlanConflictId || (this.progress().challenge?.id ?? '');
+    const type = this.progress().challenge?.type;
+    if (!challengeId || this.saving()) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.gradingPlanModeConflict.set(false);
+    // The AI decision travels as the creation sent it: the form holds the raw settings, and only
+    // `settingsToSend` normalises the tutor type and the retry options the engine would reject.
+    const llmAllowed =
+      Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
+    this.challenges
+      .getChallenge(challengeId, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        switchMap(current =>
+          current.currentVersion === null
+            ? throwError(() => new Error('The challenge has no version to edit'))
+            : this.challenges
+                .updateChallenge(
+                  challengeId,
+                  {
+                    title: this.form.title(),
+                    description: this.form.description(),
+                    difficulty: this.form.difficulty(),
+                    retries: Number(this.form.retries()),
+                    approvalThreshold: Number(this.form.approvalThreshold()),
+                    dueDate: null,
+                    opensAt: null,
+                    settings: { ...this.form.settingsToSend(llmAllowed), gradingMode: 'AUTOMATIC' },
+                    baseVersion: current.currentVersion,
+                  },
+                  { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+                )
+                .pipe(map(() => current)),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: current => {
+          this.gradingPlanConflictId = '';
+          this.form.settings.update(settings => ({ ...settings, gradingMode: 'AUTOMATIC' }));
+          // The publication needs the type of the challenge, and `progress` does not carry it when
+          // the node did: the read above always answers it.
+          this.requestPublication(challengeId, type ?? current.type);
+        },
+        // The mode did not move: the reason still holds, so the message and the action stay up.
+        error: (err: unknown) =>
+          this.fail(
+            this.i18n.t(challengeMutationErrorKey(err, 'challengeNodeCreate.errors.contentFailed')),
+            true,
+          ),
       });
   }
 
@@ -4886,11 +4971,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return this.router.serializeUrl(tree);
   }
 
-  private fail(message: string): void {
+  private fail(message: string, gradingPlanModeConflict = false): void {
     if (this.destroyRef.destroyed) return;
     this.openingPractical = false;
     this.leaveConfirmed = false;
     this.saving.set(false);
+    this.gradingPlanModeConflict.set(gradingPlanModeConflict);
+    // The id exists exactly while the refusal that names it is the one on screen.
+    if (!gradingPlanModeConflict) this.gradingPlanConflictId = '';
     this.errorMessage.set(message);
   }
 

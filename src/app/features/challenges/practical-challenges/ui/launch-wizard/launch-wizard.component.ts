@@ -308,12 +308,13 @@ const SPIN_MS = 900;
                             data-testid="request-command"
                             [attr.data-focus-target]="state() === 'expired' ? 'expired' : null"
                           >
+                            <!-- The label is always the action: a full sentence does not fit the
+                                 290px column of this stage (the kit button never wraps), so the
+                                 wait goes to the status line below the button. -->
                             {{
-                              (waitingForActivation()
-                                ? 'attemptLaunch.wizard.link.waitActivation'
-                                : state() === 'expired' || codeForOtherSystem()
-                                  ? 'attemptLaunch.requestAnother'
-                                  : 'attemptLaunch.wizard.link.generate'
+                              (state() === 'expired' || codeForOtherSystem()
+                                ? 'attemptLaunch.requestAnother'
+                                : 'attemptLaunch.wizard.link.generate'
                               ) | t
                             }}
                             <generic-icon name="arrow-right" [size]="16" />
@@ -336,6 +337,11 @@ const SPIN_MS = 900;
                             >
                               <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
                             </generic-callout>
+                          } @else if (waitingForActivation()) {
+                            <p class="small gen-wait">
+                              <generic-icon name="clock" [size]="14" />
+                              {{ 'attemptLaunch.wizard.link.waitActivation' | t }}
+                            </p>
                           } @else {
                             <p class="small pre-gen">
                               {{ 'attemptLaunch.wizard.link.preGen' | t }}
