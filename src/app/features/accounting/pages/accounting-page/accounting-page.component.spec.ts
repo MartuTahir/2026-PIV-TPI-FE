@@ -915,13 +915,14 @@ describe('AccountingPageComponent', () => {
         expect(TestBed.inject(Router).url).toContain('resource=coins');
       });
 
-      it('links the reserved coins of the card to the auctions of the course', async () => {
+      it('does not render an auctions link in the wallet card', async () => {
         const { host } = await open('/accounting');
-        const [course] = COURSES_FIXTURE;
 
-        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero .reserved a');
+        const auctionsLink = host.querySelector<HTMLAnchorElement>(
+          'app-student-wallet-hero a[href*="market/auctions"]',
+        );
 
-        expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
+        expect(auctionsLink).toBeNull();
       });
 
       it('does not draw the card in the full list of movements', async () => {
