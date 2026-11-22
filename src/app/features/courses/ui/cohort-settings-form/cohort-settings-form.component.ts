@@ -25,7 +25,6 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -73,7 +72,6 @@ export type CohortSettingsSection =
   | 'enrollment'
   | 'links'
   | 'streaks'
-  | 'gameRoom'
   | 'integrations'
   | 'danger';
 
@@ -85,7 +83,6 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   enrollment: 'users',
   links: 'chat',
   streaks: 'trending-up',
-  gameRoom: 'coin',
   integrations: 'link',
   danger: 'alert',
 };
@@ -115,7 +112,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   maxStudents: 'enrollment',
   invitationLinkTtlHours: 'enrollment',
   registrationAlertDays: 'enrollment',
-  casinoEnabled: 'gameRoom',
 };
 
 /**
@@ -141,7 +137,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
     GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
-    GenericSwitch,
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
@@ -462,31 +457,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </app-cohort-settings-section>
 
         <app-cohort-settings-section
-          data-section="gameRoom"
-          [state]="sectionState('gameRoom')"
-          [icon]="icons.gameRoom"
-          [title]="'courses.settings.sections.gameRoom.title' | t"
-          [summary]="summaries().gameRoom"
-          [open]="openSection() === 'gameRoom'"
-          (openChange)="toggleSection('gameRoom', $event)"
-        >
-          <div class="group">
-            <div class="switch-row">
-              <generic-switch
-                [label]="'courses.settings.gameRoom.switch' | t"
-                [disabled]="locked()"
-                [checked]="casinoEnabled()"
-                (checkedChange)="setCasino($event)"
-              />
-              <app-help-hint
-                [title]="'courses.settings.gameRoom.switch' | t"
-                [steps]="['courses.settings.gameRoom.warningMessage' | t]"
-              />
-            </div>
-          </div>
-        </app-cohort-settings-section>
-
-        <app-cohort-settings-section
           data-section="integrations"
           [redStateDot]="true"
           [state]="sectionState('integrations')"
@@ -573,21 +543,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
       (confirmed)="discard()"
     />
-
-    <!-- The game room is for adults only: turning it on asks first, and any close that is not a
-         confirmation (cancel button, Esc) turns it off. The dialog does not close itself on confirm,
-         so every openChange(false) it emits is a dismissal. -->
-    <generic-confirm-modal
-      data-modal="casino-warning"
-      [open]="casinoWarningOpen()"
-      (openChange)="onCasinoWarningOpenChange($event)"
-      [closeOnConfirm]="false"
-      [title]="'courses.settings.gameRoom.warningTitle' | t"
-      [message]="'courses.settings.gameRoom.warningMessage' | t"
-      [confirmLabel]="'courses.settings.gameRoom.confirm' | t"
-      [cancelLabel]="'courses.settings.gameRoom.cancel' | t"
-      (confirmed)="confirmCasino()"
-    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -624,8 +579,6 @@ export class CohortSettingsFormComponent {
   readonly streaksDirty = input(false);
   /** Whether those streak changes cannot be saved as they are typed. */
   readonly streaksInvalid = input(false);
-  /** Whether the game room (casino) is on for the cohort, as saved. */
-  readonly initialCasinoEnabled = input(false);
   /** Section the screen opens and brings into view on its first render, when a link asks for one. */
   readonly initialSection = input<CohortSettingsSection | null>(null);
 
@@ -733,10 +686,6 @@ export class CohortSettingsFormComponent {
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
 
-  readonly casinoEnabled = linkedSignal(() => this.initialCasinoEnabled());
-  /** Whether the 18+ warning is asking before the game room is turned on. */
-  readonly casinoWarningOpen = signal(false);
-
   readonly submitHint = signal('');
   /** Whether «Descartar cambios» is asking before it drops every change of the form. */
   readonly confirmingDiscard = signal(false);
@@ -773,32 +722,6 @@ export class CohortSettingsFormComponent {
     } else if (this.openSection() === section) {
       this.openSection.set(null);
     }
-  }
-
-  /**
-   * Turning the game room on shows the 18+ warning and keeps the switch on until the
-   * professor answers; turning it off needs no confirmation.
-   */
-  setCasino(on: boolean): void {
-    if (this.locked()) return;
-    this.casinoEnabled.set(on);
-    this.casinoWarningOpen.set(on);
-  }
-
-  /** The professor accepted the 18+ warning: the game room stays on. */
-  confirmCasino(): void {
-    this.casinoWarningOpen.set(false);
-  }
-
-  /** The warning dialog closed itself, which only happens when it was dismissed without confirming. */
-  onCasinoWarningOpenChange(open: boolean): void {
-    if (!open) this.cancelCasino();
-  }
-
-  /** The professor backed out of the 18+ warning: the game room goes back off. */
-  cancelCasino(): void {
-    this.casinoWarningOpen.set(false);
-    this.casinoEnabled.set(false);
   }
 
   onVisibilityChange(value: string | undefined): void {
@@ -1073,9 +996,6 @@ export class CohortSettingsFormComponent {
     }
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
-    if (this.casinoEnabled() !== this.initialCasinoEnabled()) {
-      changes.casinoEnabled = this.casinoEnabled();
-    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -1137,13 +1057,6 @@ export class CohortSettingsFormComponent {
       schedule: withPending('schedule', this.scheduleSummary()),
       enrollment: withPending('enrollment', this.enrollmentSummary()),
       links: withPending('links', this.linksSummary()),
-      gameRoom: withPending('gameRoom', [
-        this.i18n.t(
-          this.casinoEnabled()
-            ? 'courses.settings.sections.gameRoom.summaryOn'
-            : 'courses.settings.sections.gameRoom.summaryOff',
-        ),
-      ]),
       integrations: withPending('integrations', this.integrationsSummary()),
     };
   });
@@ -1289,8 +1202,6 @@ export class CohortSettingsFormComponent {
     this.registrationAlertDays.set(
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
-    this.casinoEnabled.set(this.initialCasinoEnabled());
-    this.casinoWarningOpen.set(false);
     this.submitHint.set('');
     this.discarded.emit();
   }

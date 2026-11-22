@@ -202,7 +202,7 @@ describe('MainLayoutComponent', () => {
     create('ADMIN');
 
     // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
-    // This ADMIN holds no course catalog grant, so the Tienda and Sala de Juegos items stay out.
+    // This ADMIN holds no course catalog grant, so the Tienda item stays out.
     expect(railLinks()).toEqual(
       backofficeNavigation(capability => capability !== 'manageCourseCatalog').primary.map(
         item => item.path,

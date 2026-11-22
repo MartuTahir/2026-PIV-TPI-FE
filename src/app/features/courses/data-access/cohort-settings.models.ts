@@ -141,8 +141,6 @@ export interface UpdateCohortConfigurationRequest {
    * authorizes authoring only when this and `aiEnabled` are both explicitly true.
    */
   authoringEnabled?: boolean;
-  /** Whether the game room (casino) is available to the cohort. Omit it to keep the stored value. */
-  casinoEnabled?: boolean;
   settings?: CohortSettingsChanges;
 }
 
