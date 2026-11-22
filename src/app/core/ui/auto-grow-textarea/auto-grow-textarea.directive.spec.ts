@@ -80,6 +80,8 @@ describe('AutoGrowTextareaDirective', () => {
   });
 
   it('keepsTheScrollOfTheContainerWhileItMeasures', async () => {
+    // The container is the body of the document, which the whole test process shares: the
+    // stand-in for its scroll position is removed at the end so no later spec inherits it.
     const container = (fixture.nativeElement as HTMLElement).parentElement!;
     let top = 120;
     Object.defineProperty(container, 'scrollTop', {
@@ -87,23 +89,27 @@ describe('AutoGrowTextareaDirective', () => {
       get: () => top,
       set: (value: number) => (top = value),
     });
-    // The page gets shorter while the field is collapsed: the browser clamps the scroll to 0.
-    const style = area().style;
-    let height = '';
-    Object.defineProperty(style, 'height', {
-      configurable: true,
-      get: () => height,
-      set: (value: string) => {
-        height = value;
-        if (value === 'auto') top = 0;
-      },
-    });
-    measure(area(), { content: 180, box: 62 });
+    try {
+      // The page gets shorter while the field is collapsed: the browser clamps the scroll to 0.
+      const style = area().style;
+      let height = '';
+      Object.defineProperty(style, 'height', {
+        configurable: true,
+        get: () => height,
+        set: (value: string) => {
+          height = value;
+          if (value === 'auto') top = 0;
+        },
+      });
+      measure(area(), { content: 180, box: 62 });
 
-    fixture.componentInstance.text.set('S'.repeat(500));
-    await settle();
+      fixture.componentInstance.text.set('S'.repeat(500));
+      await settle();
 
-    expect(top).toBe(120);
+      expect(top).toBe(120);
+    } finally {
+      Reflect.deleteProperty(container, 'scrollTop');
+    }
   });
 
   it('leavesTheHeightToTheStylesheetWhileTheFieldIsHidden', async () => {

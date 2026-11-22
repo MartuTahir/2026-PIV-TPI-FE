@@ -396,11 +396,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       }
 
       /* Avoid duplicate back links when the active page already renders its own: app-page and
-         the standalone links draw a back-link element, generic-page-header draws an anchor. */
+         the standalone links draw a back-link element, generic-page-header draws an anchor, and
+         the attempt review screens (practical and theoretical) draw an arrow of their own. */
       .content:has(
           router-outlet ~ * app-back-link,
           router-outlet ~ * generic-back-link,
-          router-outlet ~ * generic-page-header a.back
+          router-outlet ~ * generic-page-header a.back,
+          router-outlet ~ * a[data-testid='review-back']
         )
         .shell-back-link {
         display: none;
@@ -559,7 +561,7 @@ export class MainLayoutComponent {
     const marketTab = '(?:store|catalog|showcase|chests|auctions|goals|inventory|movements|course)';
     return (
       new RegExp(
-        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|review-queue|ai-consumption(?:/[^/]+)?)/?$`,
+        `^/courses/[^/]+/(general|progress(?:/(?:attempts|attendance(?:/ranking)?|wellbeing))?|ranking|community|market(?:/${marketTab})?|inventory(?:/equipment)?|notebook|my-ai-credits|dashboard|teacher-panel|participants|attendance|grades|submissions|ai-consumption(?:/[^/]+)?)/?$`,
       ).test(cleanPath) ||
       new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
       /^\/accounting(?:\/[^/]+)?\/?$/.test(cleanPath) ||

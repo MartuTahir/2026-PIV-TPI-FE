@@ -11,7 +11,10 @@ describe('Community Mock API Integration', () => {
   before(async () => {
     const app = express();
     app.use(express.json());
-    registerCommunityMock(app);
+    // The membership of a cohort is decided by the session that asks (server.mjs `requireSession`).
+    registerCommunityMock(app, {
+      requireSession: req => ({ id: 'u1', role: req.get('X-Role') ?? 'STUDENT' }),
+    });
 
     server = app.listen(0, '127.0.0.1');
     await new Promise(resolve => server.once('listening', resolve));
@@ -353,6 +356,15 @@ describe('Community Mock API Integration', () => {
     assert.equal(membership.course_cohort_id, 'c1');
     assert.equal(membership.role, 'STUDENT');
     assert.equal(membership.can_read, true);
+  });
+
+  it('GET /api/course/course-cohorts/:id/membership gives a professor session a teaching role', async () => {
+    const origin = base.replace('/api/community', '');
+    const res = await fetch(`${origin}/api/course/course-cohorts/c1/membership`, {
+      headers: { 'X-Role': 'PROFESSOR' },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).role, 'PROFESSOR');
   });
 
   it('GET /api/course/students/me/pending-surveys returns empty array', async () => {

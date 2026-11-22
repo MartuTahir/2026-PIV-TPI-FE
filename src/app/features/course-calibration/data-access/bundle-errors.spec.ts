@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Criterion } from './authoring-criteria';
-import { describeBundleError } from './bundle-errors';
+import { describeBundleError, describeBundleErrors } from './bundle-errors';
 
 const criteria: Criterion[] = [
   { name: 'Claridad', weight: 60, description: 'Explica con sus palabras qué hace.' },
@@ -9,6 +9,21 @@ const criteria: Criterion[] = [
 ];
 
 describe('server errors by path', () => {
+  it('explains each missing level using the criterion name', () => {
+    const problems = describeBundleErrors(
+      {
+        path: '/golden_cases',
+        code: 'LEVELS_MISSING',
+        message: '',
+        params: { criterion: 'claridad', missing: { LOW: 2, MEDIUM: 0, HIGH: 1 } },
+      },
+      criteria,
+    );
+    expect(problems.map(problem => problem.what)).toEqual([
+      { key: 'calibrationCopilot.coverage.LOW', params: { count: 2, criterion: 'Claridad' } },
+      { key: 'calibrationCopilot.coverage.HIGH', params: { count: 1, criterion: 'Claridad' } },
+    ]);
+  });
   it('points a level field to its criterion and level', () => {
     const problem = describeBundleError(
       { path: 'dimensions[1].levels.medium.example', code: 'REQUIRED', message: 'x' },
@@ -18,8 +33,8 @@ describe('server errors by path', () => {
       step: 'levels',
       index: 1,
       where: {
-        key: 'calibrationFlow.problems.whereLevel',
-        params: { criterion: 'Corrección técnica', level: 'medium' },
+        key: 'calibrationFlow.problems.whereLevel.medium',
+        params: { criterion: 'Corrección técnica' },
       },
       what: { key: 'calibrationFlow.problems.required.example' },
     });

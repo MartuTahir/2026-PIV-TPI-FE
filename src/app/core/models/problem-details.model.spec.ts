@@ -434,10 +434,11 @@ describe('error code dictionary', () => {
     (dict as { errors: { byCode: Record<string, string> } }).errors.byCode;
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
-  it('uses upper snake case keys, as the backend sends the code', () => {
+  it('uses upper snake case keys except documented service-specific codes', () => {
     // The LLM gateway of the AI credit administration and the Market pool catalog of llm-service
-    // (credit-economy 0.9.0) answer with lower snake case codes.
-    const gatewayCodes = [
+    // (credit-economy 0.9.0) answer with lower snake case codes. Roadmap also sends the
+    // namespaced recovery code documented by the course import orchestrator (tpi-roadmap#479).
+    const serviceSpecificCodes = [
       'invalid_amount',
       'budget_exceeded',
       'idempotency_conflict',
@@ -451,9 +452,10 @@ describe('error code dictionary', () => {
       'cohort_capacity_restricted',
       'credit_checkpoint_conflict',
       'credit_checkpoint_organization_unverified',
+      'node.recovery-system-managed',
     ];
     for (const code of Object.keys(codes(es))) {
-      if (gatewayCodes.includes(code)) continue;
+      if (serviceSpecificCodes.includes(code)) continue;
       expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
     }
   });

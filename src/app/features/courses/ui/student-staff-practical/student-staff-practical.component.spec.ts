@@ -22,7 +22,8 @@ const attempt = (overrides: Partial<PracticalAttemptRow> = {}): PracticalAttempt
   verdict: 'PASSED',
   late: false,
   closureReason: null,
-  submittedAt: '2026-10-20T10:30:00',
+  // With its offset: 10:30 in the zone the app writes dates in (SYS-02, UTC-3), on any runner.
+  submittedAt: '2026-10-20T10:30:00-03:00',
   counted: false,
   ...overrides,
 });

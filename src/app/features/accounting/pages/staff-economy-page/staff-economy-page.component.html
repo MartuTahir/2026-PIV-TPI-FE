@@ -237,7 +237,7 @@
                 (studentPicked)="openHistory($event)"
               />
             </div>
-            @if (view().total > pageSizeOptions[0]) {
+            @if (view().total > 0) {
               <generic-pagination
                 appAnnouncePagination
                 class="pager"
@@ -304,14 +304,6 @@
           }
         </p>
 
-        @if (historyTruncatedAt(); as count) {
-          <generic-callout
-            tone="warning"
-            density="compact"
-            [title]="'accounting.staffEconomy.history.truncated' | t: { count }"
-          />
-        }
-
         @if (historySalesFailed()) {
           <generic-callout
             tone="warning"
@@ -342,15 +334,16 @@
             [description]="'accounting.staffEconomy.history.emptyDescription' | t"
           />
         } @else {
-          <!-- The figures of what the panel read of the student: the whole course, or its most
-               recent part when the notice above says it was cut. The balance is always the
-               current one. The same totals as the period above the table, with the balance. -->
+          <!-- The figures of the student in the whole course, from Accounting, whatever page is
+               open. The same totals as the period above the table, with the current balance. -->
           <app-staff-economy-totals
             class="history-totals"
             [balance]="historyFigures().balance"
             [movements]="historyView().total"
             [earned]="historyFigures().earned"
             [spent]="historyFigures().spent"
+            [failed]="!!historySummary.error()"
+            (retry)="historySummary.reload()"
           />
           <div class="table-wrap">
             @if (historyLoading()) {
@@ -367,7 +360,7 @@
               (opened)="onOpened($event)"
             />
           </div>
-          @if (historyView().total > pageSizeOptions[0]) {
+          @if (historyView().total > 0) {
             <generic-pagination
               appAnnouncePagination
               class="pager"

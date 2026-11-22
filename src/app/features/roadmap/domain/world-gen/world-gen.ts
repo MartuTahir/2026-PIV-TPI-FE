@@ -67,6 +67,8 @@ import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
 import { LAVA_KIT } from './lava-kit';
+import { PIRATE_KIT } from './pirate-kit';
+import { CEMETERY_KIT } from './cemetery-kit';
 import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
@@ -157,6 +159,12 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  pirate: {
+    tower: { model: PIRATE_KIT.tower },
+    annexes: [PIRATE_KIT.annex],
+    castle: PIRATE_KIT.castle,
+    castleScale: 1,
+  },
   snow: {
     tower: { model: SNOW_KIT.tower },
     annexes: [SNOW_KIT.annex],
@@ -211,6 +219,8 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       parts: [`${CEMETERY_DIR}/crypt_small_roof.glb`],
     },
     annexes: cemeteryModels('crypt_a', 'crypt_b', 'altar_stone'),
+    castle: CEMETERY_KIT.castle,
+    castleScale: 1,
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -302,6 +312,10 @@ export interface Cloud {
   model: string;
 }
 export interface WorldLayout {
+  /** Opt-in pilot: original hex assets with biome-specific terrain and connected level changes. */
+  terrain?: import('./hex-terrain-data').HexTerrainData;
+  /** Continuous compact city with traversable elevation corridors. */
+  city?: boolean;
   /** Dedicated reward clearing and its approach, always in the open starting stretch. */
   rewardChestArea?: RewardChestArea;
   tiles: TileRef[];

@@ -131,8 +131,8 @@ export class SubmissionTrackingPageComponent {
         });
       }
       crumbs.push({
-        label: this.i18n.t('courses.routes.grades.title'),
-        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+        label: this.i18n.t('courses.routes.gradesSubmissions.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/submissions`,
       });
       return crumbs;
     }
@@ -153,11 +153,11 @@ export class SubmissionTrackingPageComponent {
     const cohortId = this.query().get('cohortId')?.trim();
     return challengeId && cohortId ? { challengeId, cohortId } : undefined;
   });
-  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
+  /** Back to the Entregas tab of the cohort it was opened from, or to the courses without one. */
   readonly backTree = computed(() => {
     const cohortId = this.context()?.cohortId;
     return cohortId
-      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
+      ? this.router.createUrlTree(['/courses', cohortId, 'submissions'])
       : this.router.createUrlTree(['/courses']);
   });
   readonly resource = this.service.resource(this.context);
@@ -168,6 +168,16 @@ export class SubmissionTrackingPageComponent {
   private readonly refreshed = signal<TrackingSnapshot | undefined>(undefined);
   /** Whether a background read of the attempts is running. */
   protected readonly refreshing = signal(false);
+
+  /**
+   * Whether a row belongs to the tracking and its counts. Every student does here; a challenge
+   * that only some students may start leaves the others out.
+   * @param _row the row of one student
+   * @returns true to show and count it
+   */
+  protected isTracked(_row: TrackingRow): boolean {
+    return true;
+  }
   private refreshRead?: Subscription;
   readonly snapshot = computed(() =>
     this.resource.hasValue() && !this.resource.isLoading()
@@ -176,7 +186,9 @@ export class SubmissionTrackingPageComponent {
   );
   /** The tracking is being read in front of the user: the first read, a retry or a new course. */
   readonly loadingInFront = computed(() => this.resource.isLoading());
-  readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
+  readonly rows = computed(() =>
+    this.snapshot() ? trackingRows(this.snapshot()!).filter(row => this.isTracked(row)) : [],
+  );
   readonly summary = computed(() => trackingSummary(this.rows()));
   readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;

@@ -14,8 +14,8 @@ import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import type { AvatarModularConfig } from '../../data-access/avatar-config';
 import {
-  AVATAR_DANCES,
-  isAvatarDanceId,
+  SELECTABLE_AVATAR_DANCES,
+  isSelectableAvatarDanceId,
   type AvatarDanceId,
 } from '../../data-access/avatar-dances';
 import {
@@ -634,7 +634,7 @@ export class HarborAvatarHudComponent {
   protected readonly currentOptions = computed<AvatarOption[]>(() => {
     switch (this.currentSubtab()) {
       case 'danceId':
-        return AVATAR_DANCES.map(dance => ({ value: dance.id, key: dance.nameKey }));
+        return SELECTABLE_AVATAR_DANCES.map(dance => ({ value: dance.id, key: dance.nameKey }));
       case 'headStyle':
         return HEAD_OPTIONS;
       case 'hairStyle':
@@ -770,7 +770,7 @@ export class HarborAvatarHudComponent {
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();
-    if (sub === 'danceId' && !isAvatarDanceId(val)) return;
+    if (sub === 'danceId' && !isSelectableAvatarDanceId(val)) return;
     let next: AvatarModularConfig;
 
     if (sub === 'characterClass') {
@@ -784,7 +784,7 @@ export class HarborAvatarHudComponent {
     const announced = this.currentOptions().find(opt => opt.value === val)?.key ?? null;
     this.announcementKey.set(announced);
     this.configChange.emit(next);
-    if (sub === 'danceId' && isAvatarDanceId(val) && !this.danceReducedMotion()) {
+    if (sub === 'danceId' && isSelectableAvatarDanceId(val) && !this.danceReducedMotion()) {
       this.danceRequested.emit(val);
     }
   }

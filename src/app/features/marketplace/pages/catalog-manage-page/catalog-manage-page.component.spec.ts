@@ -775,7 +775,35 @@ describe('CatalogManagePageComponent', () => {
     });
   });
 
+  describe('cards view', () => {
+    it('draws every offer with the student shop card in manage mode', async () => {
+      await renderOffers();
+
+      expect(element().querySelectorAll('app-shop-card').length).toBe(3);
+      expect(element().querySelector('generic-offer-card')).toBeNull();
+      expect(element().querySelector('app-shop-card .cta')?.textContent).toContain('Editar');
+    });
+
+    it('draws card skeletons, not rows, while loading', async () => {
+      await renderAs('PROFESSOR');
+
+      expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
+      expect(element().querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+      await settle();
+    });
+  });
+
   describe('list view', () => {
+    it('keeps the kit offer card for the compact rows', async () => {
+      await renderOffers();
+      fixture.componentInstance.view.set('list');
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().querySelectorAll('generic-offer-card').length).toBe(3);
+      expect(element().querySelector('app-shop-card')).toBeNull();
+    });
+
     it('switches the same offers to compact rows and back', async () => {
       await renderOffers();
       expect(element().querySelector('.tpi-offer-list')).toBeNull();
@@ -794,11 +822,11 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('pagination', () => {
-    it('shows twelve cards per page and no pager while everything fits on one page', async () => {
+    it('shows twelve cards per page and keeps the pager while everything fits on one page', async () => {
       await renderOffers([...managementOffers, ...extraShields(9)]);
 
       expect(offerCards().length).toBe(12);
-      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('shows a pager from the 13th offer on, with twelve offers on the first page', async () => {
@@ -875,7 +903,7 @@ describe('CatalogManagePageComponent', () => {
 
       expect(page.page()).toBe(0);
       expect(offerCards().length).toBe(12);
-      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
   });
 

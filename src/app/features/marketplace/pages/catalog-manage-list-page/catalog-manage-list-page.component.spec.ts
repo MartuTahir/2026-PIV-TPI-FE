@@ -533,11 +533,11 @@ describe('CatalogManageListPageComponent', () => {
     });
   });
 
-  it('hides pagination when there is a single page', () => {
+  it('shows pagination even when there is a single page', () => {
     mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-pagination')).toBeNull();
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('translates the pagination summary and accessible names when the language changes', async () => {

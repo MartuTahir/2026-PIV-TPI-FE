@@ -15,6 +15,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
+import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -324,6 +325,29 @@ describe('HarborPageComponent with ?editor=true', () => {
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.editorMode()).toBe(true);
     expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
+  });
+
+  it('lets the student mute the music and turn it back on while editing', async () => {
+    localStorage.removeItem('world_music_volume');
+    localStorage.removeItem('world_music_audible_volume');
+    const { fixture, root } = await createPage('true');
+    const audio = TestBed.inject(WorldAudioPreferences);
+    audio.setMusic(40);
+    fixture.detectChanges();
+    const button = (): HTMLButtonElement =>
+      root.querySelector<HTMLButtonElement>('.harbor-music-btn button')!;
+    expect(button().textContent).toContain('Silenciar música');
+
+    button().click();
+    fixture.detectChanges();
+    expect(audio.music()).toBe(0);
+    expect(button().textContent).toContain('Activar música');
+
+    button().click();
+    fixture.detectChanges();
+    expect(audio.music()).toBe(40);
+    localStorage.removeItem('world_music_volume');
+    localStorage.removeItem('world_music_audible_volume');
   });
 });
 

@@ -140,12 +140,6 @@
   padding-top: var(--space-2);
 }
 
-/* Same height as the pager with its top padding (PAGER_SPACE in the component). */
-.pager-slot {
-  flex: none;
-  height: 3.5rem;
-}
-
 /* Same heading as the preview's shop block. */
 .showcase-heading {
   display: flex;

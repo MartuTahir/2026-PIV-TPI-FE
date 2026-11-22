@@ -87,7 +87,6 @@ import {
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { ShopCardComponent } from '../../ui/shop-card/shop-card.component';
@@ -510,9 +509,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
                         [livesRoom]="livesRoomOf(shopOffer.offer)"
-                        [detailLink]="
-                          marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
-                        "
                         (buy)="openPurchaseDialog(shopOffer.offer)"
                       />
                     } @else {
@@ -535,7 +531,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
                 @if (showcase()) {
                   <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
-                } @else if (total() > pageSizeOptions()[0]) {
+                } @else {
                   <generic-pagination
                     appAnnouncePagination
                     allowCustomPageSize
@@ -554,9 +550,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     (pageChange)="changePage($event)"
                     (pageSizeChange)="setPageSize($event)"
                   />
-                } @else {
-                  <!-- Keeps the pager's room, so the cards keep their size when everything fits one page. -->
-                  <div class="pager-slot" aria-hidden="true"></div>
                 }
               }
             }
@@ -624,7 +617,6 @@ export class CatalogPageComponent {
   private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
-  readonly marketLink = injectStudentMarketLink();
 
   /** Compact storefront widget; shares the complete purchase flow with the catalog. */
   readonly showcase = input(false);

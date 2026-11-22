@@ -15,6 +15,8 @@ export interface RankingPodiumStageStep {
   celebrationDance?: AvatarDanceId;
   /** Look of the student's own character; null shows a stand-in made from the label. */
   celebrationAvatar?: CelebrationLook | null;
+  /** Stable seed for an anonymous stand-in, distinct from its displayed label. */
+  avatarSeed?: string;
   tier: 'gold' | 'silver' | 'bronze';
   /** Dictionary key of the medal name. */
   medalKey: string;
@@ -22,6 +24,7 @@ export interface RankingPodiumStageStep {
   position: number | null;
   /** Who holds the step; null while it is empty. */
   label: string | null;
+  labelBlurred?: boolean;
   isMe: boolean;
   /** Rows that share the place with the one shown. */
   others: number;
@@ -32,6 +35,8 @@ export interface RankingPodiumStageStep {
 
 /** A row of the ranking list that stands beside the podium (the places after it). */
 export interface RankingPodiumListRow {
+  /** Omitted rows can have an ordering hint without a known official position. */
+  omitPosition?: boolean;
   position: number;
   /** A position outside the compact student's visible neighborhood; no private fields are sent. */
   hidden?: boolean;

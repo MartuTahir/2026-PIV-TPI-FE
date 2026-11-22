@@ -2451,7 +2451,7 @@ describe('QuestionEditorPageComponent', () => {
       statement: 'Value of PI?',
       type: 'NUMERIC',
       payload: {},
-      criterion: { expected_value: 3.14, tolerance: 0.01 },
+      criterion: { expectedValue: 3.14, tolerance: 0.01 },
       authorId: 'prof-1',
       totalVersions: 1,
       createdAt: '2026-09-01T10:00:00Z',

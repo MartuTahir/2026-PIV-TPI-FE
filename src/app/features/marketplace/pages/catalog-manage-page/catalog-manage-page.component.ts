@@ -29,6 +29,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -362,7 +363,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -414,6 +415,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
 })
 export class CatalogManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly manageService = inject(CatalogManageService);
   private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly router = inject(Router);
@@ -704,7 +706,10 @@ export class CatalogManagePageComponent {
 
   readonly pageOffers = computed(() => {
     this.i18n.lang();
-    return this.offers().map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
+    const expiry = { format: this.regionalFormat, now: this.now() };
+    return this.offers().map(offer =>
+      toCatalogOfferView(this.i18n, offer, this.stateOf(offer), expiry),
+    );
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */

@@ -496,7 +496,7 @@
             <p>{{ 'challengeAudience.loadFailedBody' | t }}</p>
           </generic-callout>
         }
-        @if (audience.value(); as current) {
+        @if (currentAudience(); as current) {
           @if (audienceCohortId(); as cohortId) {
             <app-challenge-audience-picker
               [courseCohortId]="cohortId"
@@ -516,7 +516,9 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!audience.hasValue() || audienceSaving() || !audiencePickValid()"
+          [disabled]="
+            !audience.hasValue() || audience.isLoading() || audienceSaving() || !audiencePickValid()
+          "
           (click)="saveAudience()"
         >
           {{ 'challengeAudience.save' | t }}

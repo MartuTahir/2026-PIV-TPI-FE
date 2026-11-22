@@ -86,17 +86,17 @@ import {
   type StaffMovement,
 } from '../../data-access/staff-economy';
 import {
+  OPEN_AMOUNT_RANGE,
   amountRangeOf,
   amountRangeProblem,
-  applyListFilters,
+  applyTypes,
   coinsAmountOf,
+  needsSalesToFilter,
   parseAmountBound,
   MOVEMENT_DIRECTIONS,
-  type ListFilters,
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
-import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
@@ -139,8 +139,6 @@ const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
 
 /** Sortable in a spreadsheet, on the clock of the screen. */
 const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
-
-/** Transactions per page, the standard of a list. */
 
 /** The last page of a server read that came back past its end; null for any other read. */
 const lastPageOf = (read: StaffMovementsRead | undefined): number | null =>
@@ -257,18 +255,11 @@ export class StaffEconomyPageComponent {
   protected readonly search = signal('');
   /** Types picked; none is every type. */
   protected readonly types = signal<readonly MovementFilter[]>([]);
-  /** What the server is asked for: one type alone, or every one when several are picked. */
-  private readonly filter = computed<MovementFilter>(() => {
-    const types = this.types();
-    return types.length === 1 ? types[0] : 'all';
-  });
-  /** Purchases and chests tell each other apart with Mercado's sales. */
-  private readonly needsSales = computed(() =>
-    this.types().some(type => type === 'purchase' || type === 'chest'),
-  );
-  /** Credits, debits, or all: worked out on what was read, never asked. */
+  /** The types picked need Mercado's sales to tell purchases from chests. */
+  private readonly needsSales = computed(() => needsSalesToFilter(this.types()));
+  /** Credits, debits, or all: the server compares the net coins of each transaction. */
   protected readonly direction = signal<MovementDirection>('all');
-  /** Amount bounds as typed; applied on what was read, like the direction. */
+  /** Amount bounds as typed; the server gets them once typing has paused. */
   protected readonly minAmount = signal('');
   protected readonly maxAmount = signal('');
 
@@ -290,7 +281,13 @@ export class StaffEconomyPageComponent {
   protected readonly amountProblem = computed(() =>
     amountRangeProblem(this.minAmount(), this.maxAmount()),
   );
-  private readonly amountRange = computed(() => amountRangeOf(this.minAmount(), this.maxAmount()));
+  /**
+   * The range once typing has paused. Apart from `applied`, whose change reads the summary again:
+   * the totals of the period ignore the amount.
+   */
+  private readonly amountRange = signal(OPEN_AMOUNT_RANGE, {
+    equal: (a, b) => a.min === b.min && a.max === b.max,
+  });
 
   /** The error goes on the field that has it: the bound that is not a number, or "to" when out of order. */
   protected readonly minAmountError = computed(() =>
@@ -348,7 +345,7 @@ export class StaffEconomyPageComponent {
 
   /** Filters in use, for the count on "Filtros": the search has its own clear button. */
   protected readonly activeCount = computed(() => {
-    const { min, max } = this.amountRange();
+    const { min, max } = amountRangeOf(this.minAmount(), this.maxAmount());
     const period = this.period();
     return (
       (period === 'course' || (period === 'custom' && !this.customDays()) ? 0 : 1) +
@@ -414,8 +411,6 @@ export class StaffEconomyPageComponent {
 
   // --- Movements ---
 
-  // Direction and amount go back to the first page too, but `query` leaves them out: they are
-  // worked out on what was read, so changing them does not read again.
   private readonly listKey = computed(() =>
     JSON.stringify([
       this.window(),
@@ -433,20 +428,10 @@ export class StaffEconomyPageComponent {
   });
 
   /**
-   * The server pages the list when it applies every filter in use: one type at most, and not a
-   * purchase or a chest (only Mercado's sales tell them apart), with no direction or amount.
-   * Otherwise the list reads the whole period and cuts its own pages, all of the same size.
+   * The server pages the list whatever the filters, but a purchase against a chest: only Mercado's
+   * sales tell them apart. The list then reads the whole period and cuts its own pages.
    */
-  private readonly serverPaged = computed(() => {
-    const { min, max } = this.amountRange();
-    return (
-      this.types().length <= 1 &&
-      !this.needsSales() &&
-      this.direction() === 'all' &&
-      min === null &&
-      max === null
-    );
-  });
+  private readonly serverPaged = computed(() => !this.needsSales());
 
   /** What the table reads, without the page: the export reads every page of it. */
   private readonly baseQuery = computed<StaffMovementsQuery | undefined>(() => {
@@ -456,7 +441,14 @@ export class StaffEconomyPageComponent {
     if (!courseId || !window || this.nobodyMatched()) return undefined;
     // The search needs the roster to know which ids to ask for.
     if (searching && !this.roster.hasValue()) return undefined;
-    return { courseId, window, filter: this.filter(), studentIds: this.studentIds() };
+    return {
+      courseId,
+      window,
+      types: this.types(),
+      direction: this.direction(),
+      range: this.amountRange(),
+      studentIds: this.studentIds(),
+    };
   });
 
   /**
@@ -490,16 +482,12 @@ export class StaffEconomyPageComponent {
       : joinStaffTransactions(toStaffMovements(this.lastPage()?.content ?? [])),
   );
 
-  /** The filters of the list worked out on screen; the export takes them at the click. */
-  private readonly listFilters = computed<ListFilters>(() => ({
-    types: this.types(),
-    direction: this.direction(),
-    range: this.amountRange(),
-  }));
-
-  /** The transactions the filters show, with the amounts each one shows (see `applyListFilters`). */
+  /**
+   * The transactions the types show, with the amounts each one shows. The direction and the amount
+   * are not looked at again: the server compared the net coins, which no single part shows.
+   */
   private readonly filtered = computed(() =>
-    applyListFilters(this.transactions(), this.listFilters(), this.chestOrders()),
+    applyTypes(this.transactions(), this.types(), this.chestOrders()),
   );
 
   /** Transactions of the list: the server counts them when it pages, the screen otherwise. */
@@ -621,9 +609,31 @@ export class StaffEconomyPageComponent {
   /** Every page of the period is being read for the export: the button says so. */
   protected readonly exporting = signal(false);
 
-  /** There is something to export, read and with valid dates. */
+  /** What is typed in the search, the dates or the amount is not applied yet (see `DEBOUNCE_MS`). */
+  private readonly awaitingPause = computed(() => {
+    const applied = this.applied();
+    const range = this.amountRange();
+    const typed = amountRangeOf(this.minAmount(), this.maxAmount());
+    return (
+      this.search() !== applied.search ||
+      this.fromDay() !== applied.from ||
+      this.toDay() !== applied.to ||
+      typed.min !== range.min ||
+      typed.max !== range.max
+    );
+  });
+
+  /**
+   * There is something to export, read with what the fields say and with valid dates: a file asked
+   * during the pause of typing would have the filters of before.
+   */
   protected readonly canExport = computed(
-    () => !this.loading() && !this.exporting() && this.filtered().length > 0 && !this.rangeError(),
+    () =>
+      !this.awaitingPause() &&
+      !this.loading() &&
+      !this.exporting() &&
+      this.filtered().length > 0 &&
+      !this.rangeError(),
   );
 
   // --- Every movement of one student, in the side panel ---
@@ -642,7 +652,7 @@ export class StaffEconomyPageComponent {
   });
 
   /**
-   * The whole course of the student, whatever the period and the filters of the page: the panel
+   * A page of the whole course of the student, whatever the period and the filters: the panel
    * answers "what did this student do", and leaves the table behind it as it was.
    */
   private readonly historyQuery = computed<StaffMovementsQuery | undefined>(
@@ -650,7 +660,14 @@ export class StaffEconomyPageComponent {
       const courseId = this.course();
       const student = this.historyStudent();
       return courseId && student
-        ? { courseId, window: {}, filter: 'all', studentIds: [student.id] }
+        ? {
+            courseId,
+            window: {},
+            types: [],
+            studentIds: [student.id],
+            page: this.historyPage(),
+            size: this.pageSize(),
+          }
         : undefined;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
@@ -658,10 +675,7 @@ export class StaffEconomyPageComponent {
 
   protected readonly history = this.economy.movementsResource(this.historyQuery);
 
-  /**
-   * The whole course of the student, read at once: its figures add up every transaction, so the
-   * panel pages on screen. A reload keeps the last read in place while it loads.
-   */
+  /** The last page read of the student: another page or a reload keeps it in place meanwhile. */
   private readonly historyRead = linkedSignal<
     { student: string | undefined; read: StaffMovementsRead | undefined },
     StaffMovementsRead | undefined
@@ -703,16 +717,8 @@ export class StaffEconomyPageComponent {
     applyFilter(this.historyTransactions(), 'all', chestOrdersOf(this.historySalesByOrder())),
   );
 
-  /** Transactions of the student the panel read: the whole course, or its most recent part. */
-  protected readonly historyTotal = computed(() => this.historyFiltered().length);
-
-  /**
-   * The read left transactions out (the student has more than a read takes): how many it did
-   * read, the same count as the figures and the status, or null when nothing was left out.
-   */
-  protected readonly historyTruncatedAt = computed(() =>
-    this.historyRead()?.cut ? this.historyTotal() : null,
-  );
+  /** Transactions of the student in the whole course, as the server counts them. */
+  protected readonly historyTotal = computed(() => this.historyRead()?.totalElements ?? 0);
 
   protected readonly historyShownPage = computed(() =>
     Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / this.pageSize()) - 1, 0)),
@@ -720,13 +726,8 @@ export class StaffEconomyPageComponent {
 
   /** Transactions of the page of the panel, one row each. */
   private readonly historyRows = computed<StaffMovementRow[]>(() => {
-    const start = this.historyShownPage() * this.pageSize();
     const sales = this.historySalesByOrder();
-    return this.toRows(
-      this.historyFiltered().slice(start, start + this.pageSize()),
-      sales,
-      chestOrdersOf(sales),
-    );
+    return this.toRows(this.historyFiltered(), sales, chestOrdersOf(sales));
   });
 
   /**
@@ -739,13 +740,25 @@ export class StaffEconomyPageComponent {
     next: { rows: this.historyRows(), total: this.historyTotal(), ready: !!this.historyRead() },
   }));
 
-  /** The course of the student, or the sales that name its purchases, is on its way. */
+  /** The page of the student, or the sales that name its purchases, is on its way. */
   protected readonly historyLoading = computed(
     () => this.history.isLoading() || this.historySales.isLoading(),
   );
 
-  /** Balance and coins credited and used of the student, out of the transactions the panel read. */
-  protected readonly historyFigures = computed(() => studentFigures(this.historyTransactions()));
+  /** Balance and coins of the student in the whole course: one page cannot add them up. */
+  protected readonly historySummary = this.economy.studentSummaryResource(() => {
+    const courseId = this.course();
+    const studentId = this.historyStudent()?.id;
+    return courseId && studentId ? { courseId, studentId } : undefined;
+  });
+  protected readonly historyFigures = computed(() => {
+    const summary = valueOr(this.historySummary, undefined);
+    return {
+      balance: summary?.totalBalance ?? null,
+      earned: summary?.coinsEarned ?? null,
+      spent: summary?.coinsSpent ?? null,
+    };
+  });
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
   protected readonly historyFirstLoad = computed(
@@ -916,11 +929,20 @@ export class StaffEconomyPageComponent {
       const timer = setTimeout(() => this.applied.set(next), DEBOUNCE_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    effect(onCleanup => {
+      const range = amountRangeOf(this.minAmount(), this.maxAmount());
+      const timer = setTimeout(() => this.amountRange.set(range), DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // A reload (an adjustment, a voided grant) can leave fewer pages than the one open: the server
     // answers an empty page past the end, so the list goes back to its last page and asks again.
     effect(() => {
       const last = lastPageOf(valueOr(this.movements, undefined));
       if (last !== null && untracked(this.page) > last) this.page.set(last);
+    });
+    effect(() => {
+      const last = lastPageOf(valueOr(this.history, undefined));
+      if (last !== null && untracked(this.historyPage) > last) this.historyPage.set(last);
     });
     effect(() => {
       const breakdown = valueOr(this.breakdown, undefined);
@@ -984,6 +1006,8 @@ export class StaffEconomyPageComponent {
     this.direction.set('all');
     this.minAmount.set('');
     this.maxAmount.set('');
+    // Not after the pause of typing: the list would be read twice.
+    this.amountRange.set(OPEN_AMOUNT_RANGE);
     this.pickPeriod('course');
   }
 
@@ -1013,6 +1037,7 @@ export class StaffEconomyPageComponent {
 
   protected reloadHistory(): void {
     this.history.reload();
+    this.historySummary.reload();
     this.historySales.reload();
   }
 
@@ -1035,7 +1060,7 @@ export class StaffEconomyPageComponent {
     }
     // What the list has at the click: its filters, and the sales of the period, already read for
     // every page. Changing a filter while the pages are read does not change the file.
-    const filters = this.listFilters();
+    const types = this.types();
     const sales = this.salesByOrder();
     const chests = this.chestOrders();
     const salesFailed = !!this.sales.error();
@@ -1050,7 +1075,7 @@ export class StaffEconomyPageComponent {
       .subscribe({
         next: read => {
           const transactions = joinStaffTransactions(toStaffMovements(read.content));
-          this.writeCsv(applyListFilters(transactions, filters, chests), sales, chests);
+          this.writeCsv(applyTypes(transactions, types, chests), sales, chests);
           // The paged list shows none of these notices: without a word the file would differ.
           if (read.cut) {
             this.toast.warning(

@@ -21,6 +21,41 @@ describe('WorldAudioPreferences', () => {
     expect(restored.effects()).toBe(85);
   });
 
+  it('mutes the music and brings it back at the volume it had, also on a later visit', () => {
+    const preferences = new WorldAudioPreferences();
+    preferences.setMusic(70);
+
+    preferences.toggleMusic();
+    expect(preferences.music()).toBe(0);
+    expect(preferences.musicMuted()).toBe(true);
+
+    const restored = new WorldAudioPreferences();
+    restored.toggleMusic();
+    expect(restored.music()).toBe(70);
+    expect(restored.musicMuted()).toBe(false);
+  });
+
+  it('brings back a volume saved before the audible volume was remembered', () => {
+    localStorage.setItem('world_music_volume', '70');
+    const preferences = new WorldAudioPreferences();
+
+    preferences.toggleMusic();
+    expect(preferences.music()).toBe(0);
+    preferences.toggleMusic();
+
+    expect(preferences.music()).toBe(70);
+  });
+
+  it('brings the music back at the default volume when it was never audible', () => {
+    localStorage.setItem('world_music_volume', '0');
+    localStorage.setItem('world_music_audible_volume', '0');
+    const preferences = new WorldAudioPreferences();
+
+    preferences.toggleMusic();
+
+    expect(preferences.music()).toBe(30);
+  });
+
   it('clamps out of range values and ignores non-finite input', () => {
     const preferences = new WorldAudioPreferences();
     preferences.setEffects(200);

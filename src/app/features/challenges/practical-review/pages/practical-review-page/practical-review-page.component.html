@@ -37,9 +37,6 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
-        @if (sessionBadge(); as badge) {
-          <generic-badge [tone]="badge.tone" size="sm">{{ badge.label }}</generic-badge>
-        }
         <div class="attempt-navigation" data-testid="attempt-navigation">
           <a
             genericButton
@@ -152,7 +149,11 @@
               }
             }
             @case ('review') {
-              @if (view() === 'ready') {
+              @if (teacherVpcr()) {
+                @if (attemptId(); as id) {
+                  <app-vpcr-teacher-submission [attemptId]="id" />
+                }
+              } @else if (view() === 'ready') {
                 @if (!isTeacher) {
                   <ng-container [ngTemplateOutlet]="reviewMarkContent" />
                 }
@@ -218,6 +219,7 @@
         }
         @if (
           (view() === 'hidden' || view() === 'notCorrected' || view() === 'awaitingAi') &&
+          !teacherVpcr() &&
           !(tab.id === 'technical' && canInspectSubmission()) &&
           tab.id !== 'telemetry'
         ) {
@@ -924,6 +926,13 @@
           flush
         >
           <div class="ai-body">
+            @if (aiReviewTarget(); as target) {
+              <app-ai-grade-review-action
+                [courseId]="target.courseId"
+                [attemptId]="target.attemptId"
+                (resolved)="aiEvaluation.reload()"
+              />
+            }
             @if (aiEvaluationScoreText(); as score) {
               <div class="ai-meta">
                 <span class="ai-score-label">
@@ -959,7 +968,7 @@
                 </generic-button>
               </generic-callout>
             } @else if (aiEvaluationData(); as evaluation) {
-              <app-ai-evaluation [evaluation]="evaluation" />
+              <app-ai-evaluation [evaluation]="evaluation" [staffView]="isTeacher" />
             } @else {
               <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
             }

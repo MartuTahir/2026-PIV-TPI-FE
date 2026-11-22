@@ -8,7 +8,12 @@ import { IntegrityCaptureDirective } from './integrity-capture.directive';
   standalone: true,
   imports: [IntegrityCaptureDirective],
   template: `
-    <section appIntegrityCapture [integrityItemVersionId]="12" [integritySnapshot]="answer()">
+    <section
+      appIntegrityCapture
+      [integrityItemVersionId]="12"
+      [integritySnapshot]="answer()"
+      [integrityEnabled]="enabled()"
+    >
       <p data-integrity-statement><span>Texto del enunciado</span></p>
       <textarea (input)="answer.set({ answer: $any($event.target).value })"></textarea>
     </section>
@@ -16,6 +21,7 @@ import { IntegrityCaptureDirective } from './integrity-capture.directive';
 })
 class CaptureHostComponent {
   readonly answer = signal({ answer: '' });
+  readonly enabled = signal(true);
 }
 
 describe('IntegrityCaptureDirective', () => {
@@ -109,5 +115,28 @@ describe('IntegrityCaptureDirective', () => {
     vi.advanceTimersByTime(2000);
     const delta = record.mock.calls.find(([type]) => type === 'INPUT_DELTA');
     expect(delta?.[1]).toEqual(expect.objectContaining({ windowMs: 2000 }));
+  });
+
+  it('records nothing while disabled: no copy, paste, keystrokes, deltas or snapshots', () => {
+    vi.useFakeTimers();
+    fixture.componentInstance.enabled.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const statement = host.querySelector('span')!;
+    const range = document.createRange();
+    range.selectNodeContents(statement);
+    window.getSelection()?.addRange(range);
+    statement.dispatchEvent(new Event('copy', { bubbles: true }));
+    const field = host.querySelector('textarea')!;
+    const paste = new Event('paste', { bubbles: true });
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => 'pegado' } });
+    field.dispatchEvent(paste);
+    field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
+    field.value = 'a'.repeat(40);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(5000);
+    fixture.destroy();
+    expect(record).not.toHaveBeenCalled();
   });
 });
