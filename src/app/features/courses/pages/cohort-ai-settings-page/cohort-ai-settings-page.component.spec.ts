@@ -103,6 +103,7 @@ describe('CohortAiSettingsPageComponent', () => {
           provide: TokenStoreService,
           useValue: {
             roles: signal([role]),
+            organizationId: signal(null),
             hasAnyRole: (allowed: string[]): boolean => allowed.includes(role),
           },
         },
