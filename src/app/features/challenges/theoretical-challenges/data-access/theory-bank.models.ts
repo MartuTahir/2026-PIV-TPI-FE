@@ -1,17 +1,20 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { I18nParams, I18nPort } from '../../../../core/i18n';
 import { errorBody, errorCode } from '../../../../core/http';
 import { PAGE_SIZE } from '../../../../core/pagination';
-import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
   errorCodeMessageKey,
   errorStatusMessageKey,
   fieldErrorMessageKey,
+  httpStatusOf,
   ProblemDetails,
   resolveErrorMessage,
 } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
+import { RubricRef } from './open-answer-rubric.models';
 import { ItemCategorySummary } from './item-category.models';
 import { TheoryTranslate } from './theory-translate';
 
@@ -1032,6 +1035,75 @@ const FIELD_PATH = /^[A-Za-z_]\w*(\[\d+\])?(\.\w+(\[\d+\])?)*$/;
  */
 export function parseBackendError(i18n: I18nPort, error: unknown): ParsedBackendError {
   return parseProblems(i18n, error);
+}
+
+/** Why saving a composed quiz stopped (R2-4), so an embedding host can react to an outage. */
+export type QuizSaveFailureReason = 'validation' | 'unavailable' | 'other';
+
+const THEORY_UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * Whether a theoretical-challenge request failed because the service or gateway is unavailable
+ * (HTTP 502, 503, or 504), reading both `ApiError` and `HttpErrorResponse` (R2-4).
+ * @param error failed HTTP response or wrapped `ApiError`
+ * @returns true when the upstream service or gateway returned 502, 503, or 504
+ */
+export function isTheoryServiceUnavailable(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  if (status !== null) return THEORY_UNAVAILABLE_STATUSES.has(status);
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { status?: unknown }).status === 'number' &&
+    THEORY_UNAVAILABLE_STATUSES.has((error as { status: number }).status)
+  );
+}
+
+function positiveRetrySeconds(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? Math.ceil(value) : undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  const numeric = Number(trimmed);
+  if (Number.isFinite(numeric)) {
+    return numeric > 0 ? Math.ceil(numeric) : undefined;
+  }
+  const delayMs = Date.parse(trimmed) - Date.now();
+  return Number.isFinite(delayMs) && delayMs > 0 ? Math.ceil(delayMs / 1000) : undefined;
+}
+
+/**
+ * Seconds the theoretical-challenge service asked to wait before retrying (`Retry-After` header
+ * or `retryAfterSeconds` body field), or `undefined` when absent or not positive (R2-4).
+ * @param error failed HTTP response or wrapped `ApiError`
+ * @returns whole seconds to wait, or `undefined`
+ */
+export function theoryServiceRetryAfterSeconds(error: unknown): number | undefined {
+  if (error instanceof ApiError) {
+    return (
+      positiveRetrySeconds(error.problem.retryAfterSeconds) ??
+      positiveRetrySeconds(error.params?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(error.problem.params?.['retryAfterSeconds'])
+    );
+  }
+  if (error instanceof HttpErrorResponse) {
+    const fromHeader = positiveRetrySeconds(error.headers?.get('Retry-After'));
+    if (fromHeader !== undefined) return fromHeader;
+    const body = errorBody(error);
+    const params =
+      body && typeof body['params'] === 'object' && body['params'] !== null
+        ? (body['params'] as Record<string, unknown>)
+        : null;
+    return (
+      positiveRetrySeconds(body?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(body?.['retry_after_seconds']) ??
+      positiveRetrySeconds(params?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(params?.['retry_after_seconds'])
+    );
+  }
+  return undefined;
 }
 
 /** What {@link parseBackendError} returns. */

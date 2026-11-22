@@ -92,6 +92,7 @@ import {
   skipErrorToast,
 } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
@@ -154,12 +155,15 @@ import {
   TheoryItemType,
   TheoryItemImpact,
   WIZARD_ARCADE_KEY,
+  QuizSaveFailureReason,
   backendProblemValue,
   hasBackendProblem,
   EditImpactPreview,
+  isTheoryServiceUnavailable,
   needsConfirmation,
   parseBackendError,
   summarizeImpacts,
+  theoryServiceRetryAfterSeconds,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import {
@@ -283,6 +287,13 @@ interface DraftSaveError {
   error: unknown;
 }
 
+interface DraftBatchSaveError {
+  failures: readonly DraftSaveError[];
+}
+
+type BankWriteOutcome =
+  { ok: true; key: string; item: TheoryItemBase } | { ok: false; draftKey: string; error: unknown };
+
 /**
  * Where the professor asked to go while the composition is unsaved. `route` is a navigation
  * started outside the page (sidebar, navbar, browser Back) that the route guard held back.
@@ -351,6 +362,25 @@ export const BANK_SEARCH_DEBOUNCE_MS = 300;
 
 const isDraftSaveError = (value: unknown): value is DraftSaveError =>
   typeof value === 'object' && value !== null && 'draftKey' in value;
+
+const isDraftBatchSaveError = (value: unknown): value is DraftBatchSaveError =>
+  typeof value === 'object' && value !== null && 'failures' in value;
+
+const rawStatusOf = (error: unknown): number | null => {
+  const status = httpStatusOf(error);
+  if (status !== null) return status;
+  return typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { status?: unknown }).status === 'number'
+    ? (error as { status: number }).status
+    : null;
+};
+
+const shouldAbortBankWrites = (error: unknown): boolean => {
+  if (isTheoryServiceUnavailable(error)) return true;
+  const status = rawStatusOf(error);
+  return status !== null && (status === 0 || status === 401 || status === 403 || status >= 500);
+};
 
 /**
  * What the editor opens with when a question already has an edit of the professor: the edit
@@ -572,7 +602,7 @@ export class ComposeQuizPageComponent {
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
-  readonly saveFailed = output<void>();
+  readonly saveFailed = output<QuizSaveFailureReason>();
   readonly isEditing = computed(() => this.edit() === '1');
   /**
    * Bumped on every finished navigation: a hand-over that reuses the same challenge id carries a
@@ -908,7 +938,8 @@ export class ComposeQuizPageComponent {
     const form = this.editorForm();
     if (state?.staged && state.type && form?.dirty()) {
       if (!form.isComplete()) {
-        this.editorProblems.set(form.problems());
+        this.externalEditorProblems.set([]);
+        this.showEditorProblems.set(true);
         // The problems are told under the form, in «Escribir».
         this.addTab.set('write');
         return;
@@ -1065,8 +1096,23 @@ export class ComposeQuizPageComponent {
   readonly editorCourseLoading = computed(
     () => this.editor()?.type === 'OPEN_ANSWER' && this.editorCourseAi() === 'checking',
   );
-  /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
-  readonly editorProblems = signal<string[]>([]);
+  private readonly showEditorProblems = signal(false);
+  private readonly externalEditorProblems = signal<string[]>([]);
+  /**
+   * What still blocks the question in the editor: recalculated live from the active form once the
+   * professor tried to confirm it (R2-M3), or showing an external precondition.
+   */
+  readonly editorProblems = computed<string[]>(() => {
+    const external = this.externalEditorProblems();
+    if (external.length) return external;
+    return this.showEditorProblems() ? (this.editorForm()?.problems() ?? []) : [];
+  });
+
+  /** Hides the editor problem callout until the professor confirms the question again. */
+  dismissEditorProblems(): void {
+    this.showEditorProblems.set(false);
+    this.externalEditorProblems.set([]);
+  }
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
 
@@ -2189,7 +2235,7 @@ export class ComposeQuizPageComponent {
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
     if (state?.key !== null || !type || NOT_AUTHORED_TYPES.has(type)) return;
-    this.editorProblems.set([]);
+    this.dismissEditorProblems();
     this.editor.set({
       ...state,
       type,
@@ -2287,7 +2333,8 @@ export class ComposeQuizPageComponent {
     // A question in steps is added from its last step only, as its buttons are.
     if (!form.onLastStep()) return;
     if (!form.isComplete()) {
-      this.editorProblems.set(form.problems());
+      this.externalEditorProblems.set([]);
+      this.showEditorProblems.set(true);
       return;
     }
     const current = state.key
@@ -2301,7 +2348,7 @@ export class ComposeQuizPageComponent {
     if (state.key === null && state.intoBank) {
       const cohortId = this.savingContext().courseCohortId;
       if (!cohortId) {
-        this.editorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
+        this.externalEditorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
         return;
       }
       const categoryIds = this.bankCategoryIds();
@@ -2448,7 +2495,7 @@ export class ComposeQuizPageComponent {
     const backToPanel = this.addOpen() && this.editor() !== null && !this.editor()?.staged;
     this.bankCategoryIds.set([]);
     this.editor.set(null);
-    this.editorProblems.set([]);
+    this.dismissEditorProblems();
     this.editorDiscardPending.set(false);
     this.bankAdded.set('');
     if (backToPanel) this.openStagedEditor();
@@ -2805,8 +2852,8 @@ export class ComposeQuizPageComponent {
   }
 
   /** Embedded: tells the page that holds the composer that its save stopped. */
-  private reportStopped(): void {
-    if (this.embedded()) this.saveFailed.emit();
+  private reportStopped(reason: QuizSaveFailureReason = 'other'): void {
+    if (this.embedded()) this.saveFailed.emit(reason);
   }
 
   /** A precondition can stop a save before any request; never leave the embedding page waiting. */
@@ -3044,15 +3091,28 @@ export class ComposeQuizPageComponent {
                   : this.bankService.updateItem(write.itemId, request);
               return api$.pipe(
                 tap(item => this.replaceWithSaved(write.key, item)),
+                map((item): BankWriteOutcome => ({ ok: true, key: write.key, item })),
                 catchError((error: unknown) =>
-                  throwError((): DraftSaveError => ({ draftKey: write.key, error })),
+                  shouldAbortBankWrites(error)
+                    ? throwError(() => error)
+                    : of<BankWriteOutcome>({ ok: false, draftKey: write.key, error }),
                 ),
               );
             }),
             toArray(),
-            switchMap(savedItems => {
+            switchMap(outcomes => {
+              const failures = outcomes.filter(
+                (outcome): outcome is Extract<BankWriteOutcome, { ok: false }> => !outcome.ok,
+              );
+              if (failures.length > 0) {
+                return throwError((): DraftBatchSaveError => ({ failures }));
+              }
               const savedByKey = new Map(
-                bankWrites.map((write, index) => [write.key, savedItems[index]]),
+                outcomes
+                  .filter(
+                    (outcome): outcome is Extract<BankWriteOutcome, { ok: true }> => outcome.ok,
+                  )
+                  .map(outcome => [outcome.key, outcome.item]),
               );
               const items = this.composeRequest(
                 selections,
@@ -3133,17 +3193,40 @@ export class ComposeQuizPageComponent {
    */
   private showSaveError(error: unknown): void {
     this.submitting.set(false);
-    this.reportStopped();
+    const raw = isDraftSaveError(error) ? error.error : error;
+    if (isTheoryServiceUnavailable(raw)) {
+      const seconds = theoryServiceRetryAfterSeconds(raw);
+      this.submitError.set(
+        seconds !== undefined
+          ? this.i18n.t('myQuiz.save.serviceUnavailableRetryAfter', { seconds })
+          : this.i18n.t('myQuiz.save.serviceUnavailable'),
+      );
+      this.reportStopped('unavailable');
+      return;
+    }
+    if (isDraftBatchSaveError(error)) {
+      const impactMessage =
+        error.failures.length === 1 ? this.impactRejection(error.failures[0].error) : null;
+      if (impactMessage) {
+        this.submitError.set(impactMessage);
+        this.reportStopped('other');
+        return;
+      }
+      this.showDraftErrors(error.failures);
+      return;
+    }
     // HU51: these rejections name a field the composer has no place for; their text must be seen.
-    const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
+    const impactMessage = this.impactRejection(raw);
     if (impactMessage) {
       this.submitError.set(impactMessage);
+      this.reportStopped('other');
       return;
     }
     if (isDraftSaveError(error)) {
-      this.showDraftError(error);
+      this.showDraftErrors([error]);
       return;
     }
+    this.reportStopped('other');
     const parsed = parseBackendError(this.i18n, error);
     this.submitError.set(
       this.totalMismatchMessage(error) ??
@@ -3208,7 +3291,7 @@ export class ComposeQuizPageComponent {
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
-    this.editorProblems.set([]);
+    this.dismissEditorProblems();
     this.addedAndNext.set(null);
     const courseId = this.savingContext().courseCohortId ?? undefined;
     if (courseId && courseId === this.editorCourseId()) {
@@ -3572,22 +3655,51 @@ export class ComposeQuizPageComponent {
     });
   }
 
-  /** A question the bank refused: its editor opens on the fields the service rejected. */
-  private showDraftError({ draftKey, error }: DraftSaveError): void {
-    const parsed = parseBackendError(this.i18n, error);
-    const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
-    this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
-    // The form cannot present every server field. Summarize all distinct reasons as well as
-    // marking the known inputs, including when a top-level code accompanies field problems.
-    const reasons = [
-      ...new Set([parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean)),
-    ];
-    this.submitError.set(
-      this.i18n.t('myQuiz.inline.saveError', {
-        position,
-        reason: (reasons.join('; ') || null) ?? this.i18n.t('myQuiz.inline.reviewFields'),
-      }),
-    );
-    this.editQuestion(draftKey);
+  /** Questions the bank refused: marks all failed entries and opens the editor on the first one. */
+  private showDraftErrors(failures: readonly DraftSaveError[]): void {
+    this.reportStopped('validation');
+    if (failures.length === 0) return;
+    const selections = this.selected();
+    const errorMap: Record<string, FieldErrors> = {};
+    const failedPositions: number[] = [];
+    let firstParsed: ReturnType<typeof parseBackendError> | null = null;
+    let firstPosition = 0;
+
+    for (const { draftKey, error } of failures) {
+      const parsed = parseBackendError(this.i18n, error);
+      errorMap[draftKey] = parsed.fieldErrors;
+      const position = selections.findIndex(selection => selection.key === draftKey) + 1;
+      if (position > 0) failedPositions.push(position);
+      if (firstParsed === null) {
+        firstParsed = parsed;
+        firstPosition = position;
+      }
+    }
+    this.draftErrors.set(errorMap);
+
+    if (failures.length === 1 && firstParsed) {
+      // The form cannot present every server field. Summarize all distinct reasons as well as
+      // marking the known inputs, including when a top-level code accompanies field problems.
+      const reasons = [
+        ...new Set(
+          [firstParsed.generalError, ...Object.values(firstParsed.fieldErrors)].filter(Boolean),
+        ),
+      ];
+      this.submitError.set(
+        this.i18n.t('myQuiz.inline.saveError', {
+          position: firstPosition,
+          reason: (reasons.join('; ') || null) ?? this.i18n.t('myQuiz.inline.reviewFields'),
+        }),
+      );
+    } else {
+      const positions = [...failedPositions].sort((a, b) => a - b).join(', ');
+      this.submitError.set(
+        this.i18n.t('myQuiz.inline.saveErrorsSummary', {
+          count: failures.length,
+          positions,
+        }),
+      );
+    }
+    this.editQuestion(failures[0].draftKey);
   }
 }

@@ -8311,6 +8311,7 @@
       "incomplete": "Complete as perguntas {{ positions }} antes de salvar.",
       "problems": "Dados pendentes da pergunta",
       "saveError": "Não foi possível salvar a pergunta {{ position }} em seu banco: {{ reason }}",
+      "saveErrorsSummary": "Não foi possível salvar {{ count }} perguntas ({{ positions }}). Revise os erros marcados e tente novamente.",
       "reviewFields": "Verifique os campos marcados."
     },
     "leave": {
@@ -8431,7 +8432,9 @@
       "backendOver": "As pontuações somam {{ sum }} de {{ total }}: sobram {{ amount }}.",
       "wizardArcade": "O questionário do mago exige o modo clássico. Escolha esse modo para continuar.",
       "replacedMeanwhile": "Outro salvamento alterou este questionário enquanto você o editava e não o sobrescrevemos. Abra-o de novo para ver a versão vigente.",
-      "conflict": "Não foi possível salvar o questionário no estado atual. Abra-o novamente pelo desafio para consultar seu estado."
+      "conflict": "Não foi possível salvar o questionário no estado atual. Abra-o novamente pelo desafio para consultar seu estado.",
+      "serviceUnavailable": "O serviço de perguntas não está disponível no momento. Tente novamente em alguns minutos.",
+      "serviceUnavailableRetryAfter": "O serviço não está disponível; tente novamente em {{ seconds }} segundos."
     },
     "draw": {
       "label": "Sortear perguntas por aluno",

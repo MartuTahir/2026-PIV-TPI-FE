@@ -8311,6 +8311,7 @@
       "incomplete": "Complete questions {{positions}} before saving.",
       "problems": "Question fields still required",
       "saveError": "Question {{ position }} could not be saved to your bank: {{ reason }}",
+      "saveErrorsSummary": "Could not save {{ count }} questions ({{ positions }}). Review the marked errors and try again.",
       "reviewFields": "review the marked fields."
     },
     "leave": {
@@ -8431,7 +8432,9 @@
       "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
       "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version.",
-      "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status."
+      "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status.",
+      "serviceUnavailable": "The questions service is unavailable right now. Try again in a few minutes.",
+      "serviceUnavailableRetryAfter": "The service is unavailable; try again in {{ seconds }} seconds."
     },
     "draw": {
       "label": "Draw questions for each student",
