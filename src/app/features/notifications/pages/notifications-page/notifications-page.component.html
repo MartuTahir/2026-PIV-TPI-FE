@@ -33,7 +33,9 @@
         variant="full"
         [filters]="filters()"
         [categories]="service.categories()"
+        [markAllDisabled]="service.unreadCount() === 0"
         (filtersChange)="applyFilters($event)"
+        (markAllRead)="markAllRead()"
       />
 
       <h2 #listHeading class="tpi-sr-only" tabindex="-1">
