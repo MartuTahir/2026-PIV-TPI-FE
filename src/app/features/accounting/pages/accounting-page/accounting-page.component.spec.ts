@@ -703,18 +703,44 @@ describe('AccountingPageComponent', () => {
       );
     });
 
-    it('marks the section it shows, with real links that navigate', async () => {
-      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBeNull();
+    it('marks the wallet section it shows, with real links that navigate to the backpack', async () => {
+      const { harness, host } = await open(`/accounting?course=${second.courseId}`);
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBeNull();
 
-      sectionLink(host, 'Billetera')?.click();
+      sectionLink(host, 'Mochila')?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
       expect(url).toContain(`course=${second.courseId}`);
-      expect(url).not.toContain('inventory');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(url).toContain('inventory');
+    });
+
+    it('swaps the section tabs of the backpack for the button of the item movements', async () => {
+      const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(sectionLink(host, 'Mochila')).toBeFalsy();
+      expect(
+        Array.from(host.querySelectorAll('generic-button button')).some(
+          button => button.textContent?.trim() === 'Movimientos de ítems',
+        ),
+      ).toBe(true);
+    });
+
+    it('does not bring the movements drawer back open when the student returns to the backpack', async () => {
+      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      const drawerHead = (): Element | null => document.querySelector('.tpi-drawer-head');
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(drawerHead()).not.toBeNull();
+
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.fixture.whenStable();
+
+      expect(drawerHead()).toBeNull();
     });
 
     it('goes back to the resources from the full list of movements', async () => {
@@ -1207,15 +1233,21 @@ describe('AccountingPageComponent', () => {
 
     it('does not carry the way back to the course the page fell back to', async () => {
       const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
-      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+      const { harness, host } = await open(
+        `/accounting/inventory?course=unknown-course&returnTo=${back}`,
+      );
 
-      // The global section tab and the ledger link must not carry an address for another course.
-      const inventoryTab = Array.from(
-        host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a'),
-      ).find(anchor => anchor.textContent?.includes('Mochila'));
-      expect(inventoryTab?.getAttribute('href')).not.toContain('returnTo');
+      // The backpack has no section tabs: the link of the movements drawer must not carry an
+      // address for another course.
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      // Not settled: once the page rewrites `?course=` to the one it fell back to, the address
+      // names that course and its own way back is the one it keeps.
+      harness.detectChanges();
       expect(
-        host.querySelector('app-item-ledger .see-more')?.getAttribute('href') ?? '',
+        document.querySelector('.ledger-drawer .tpi-drawer-foot a')?.getAttribute('href') ?? '',
       ).not.toContain('returnTo');
     });
 

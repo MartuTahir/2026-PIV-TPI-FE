@@ -553,6 +553,19 @@ export class AccountingPageComponent {
     computation: () => null,
   });
 
+  /**
+   * The drawer with the movements of the items, opened from the header of the inventory. It closes
+   * when the course or the view changes: one page draws the three views, so a drawer left open
+   * would otherwise come back open when the student returns to the backpack.
+   */
+  protected readonly ledgerOpen = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    boolean
+  >({
+    source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
+    computation: () => false,
+  });
+
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {
     const error = this.cohorts.error();

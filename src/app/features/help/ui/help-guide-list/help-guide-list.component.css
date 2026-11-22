@@ -9,30 +9,41 @@ ul {
   padding: 0;
 }
 
-/* List layout of the mock: one framed block per chapter, rows split by a hairline. */
-.tasks {
+/* List layout of the mock: one framed block, rows split by a hairline. */
+.tasks,
+.rows {
   border: 2px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
 }
 
-.tasks li {
+.tasks li,
+.rows li {
   border-bottom: 1px solid var(--tpi-border);
 }
 
 .tasks li:hover,
-.tasks li:focus-within {
+.tasks li:focus-within,
+.rows li:hover,
+.rows li:focus-within {
   background: var(--tpi-surface-subtle);
 }
 
-.tasks li:last-child {
+.tasks li:last-child,
+.rows li:last-child {
   border-bottom: 0;
 }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-5);
+}
+
+/* The cards of a manual chapter are plain links: they keep the tighter grid they had. */
+.cards-plain {
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -44,6 +55,10 @@ ul {
   padding: var(--space-3) var(--space-4);
   color: var(--tpi-text);
   text-decoration: none;
+}
+
+.rows .guide-link {
+  padding-block: var(--space-4);
 }
 
 .guide-link:focus-visible {
@@ -59,8 +74,15 @@ ul {
 }
 
 .title {
+  margin: 0;
   font-family: var(--font-display);
+  font-size: var(--fs-title-3);
   font-weight: 600;
+}
+
+.purpose {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 .guide-link:hover .title {
@@ -75,4 +97,44 @@ ul {
   font-family: var(--font-display);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Thumbnail of a guide (app-help-guide-art): the row takes a small one, the card a wide header. */
+.rows .thumb {
+  --badge-size: 1.75rem;
+  --badge-gap: 0.25rem;
+
+  flex: 0 0 auto;
+  width: 9rem;
+  height: 6rem;
+  border-radius: var(--radius-control);
+}
+
+.cards .thumb {
+  --badge-gap: var(--space-3);
+
+  aspect-ratio: 372 / 200;
+  padding: var(--space-4);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: auto;
+  padding-block-start: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .rows .thumb {
+    width: 6rem;
+    height: 4rem;
+  }
 }

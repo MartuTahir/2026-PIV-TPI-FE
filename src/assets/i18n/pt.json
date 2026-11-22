@@ -5244,7 +5244,8 @@
       "LLM_ALLOWED": "Variante LLM",
       "LLM_COMPLEXITY": "Complexidade LLM",
       "VISIBLE_BEFORE_OPEN": "visível antes de abrir",
-      "RESULTS_VISIBILITY": "visibilidade dos resultados"
+      "RESULTS_VISIBILITY": "visibilidade dos resultados",
+      "CORRECTION_RELEASE": "quando vê as respostas corretas"
     }
   },
   "challengeHelp": {
@@ -5286,7 +5287,8 @@
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nTipo de tutor: o que o desafio usa e seus nós herdam. Enquanto nenhum aluno tiver começado uma tentativa em um nó, você pode mudar o tipo desse nó, desligar a IA dele ou voltar a herdar o do desafio.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
-    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento."
+    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento.",
+    "correctionRelease": "Decide quando o aluno vê, em cada pergunta do questionário, a resposta correta e se acertou.\nSó nas tentativas que aprova: uma tentativa reprovada nunca a mostra, mesmo que depois aprove outra.\nEm todas, quando o nó fecha: passada a data de fechamento do nó no roadmap, vê em todas as suas tentativas, aprovadas ou não. Se o nó não tem data de fechamento, nunca a vê.\nNunca: só vê a nota.\nEnquanto não a vê, o aluno pode revisar as opções que escolheu, sem saber quais eram corretas."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -8034,13 +8036,6 @@
           "draw": "Sortear",
           "allHint": "Cada aluno recebe todas as perguntas.",
           "drawHint": "Cada aluno recebe uma seleção diferente, em ordem aleatória."
-        },
-        "correction": {
-          "label": "Correção",
-          "end": "Ao terminar",
-          "never": "Não mostrar",
-          "endHint": "Se não, o aluno só vê sua nota.",
-          "neverHint": "O aluno só vê sua nota."
         }
       }
     },
@@ -8445,10 +8440,6 @@
       "randomOrderReview": "Ordem das perguntas",
       "randomOrderOn": "Aleatório, um por tentativa",
       "randomOrderOff": "Aquele que você montou",
-      "showCorrection": "Mostrar correção ao terminar",
-      "showCorrectionReview": "Correção ao terminar",
-      "showCorrectionOn": "Sim, ao terminar",
-      "showCorrectionOff": "Não, só a nota",
       "level": "Forma de nível",
       "walkway": "Passarela",
       "towerSoon": "Torre (em breve)",
@@ -12278,7 +12269,11 @@
         "blank": "Espaço {{ number }}",
         "pendingNote": "Esta pergunta é corrigida por um professor; você verá a pontuação quando ele corrigir.",
         "noKeyNote": "Por enquanto a resposta correta não é mostrada.",
-        "correctionHidden": "O professor não habilitou a correção deste desafio.",
+        "correctionHidden": "Este desafio só mostra a nota.",
+        "correctionWithheld": "Estas são suas respostas. A correção só aparece nas tentativas aprovadas.",
+        "correctionWithheldUntilClose": "Estas são suas respostas. A correção aparece quando o desafio fechar.",
+        "correctionNotShown": "Estas são suas respostas. A correção ainda não está disponível.",
+        "correctionUnavailable": "Por enquanto não conseguimos mostrar suas respostas. Abra a revisão de novo mais tarde.",
         "aiAssisted": "Corrigida com ajuda de IA e confirmada pelo seu docente",
         "feedback": "Justificativa da sua nota",
         "outcome": {
@@ -20729,6 +20724,7 @@
         "noun": "itens",
         "option": "{{ label }} ({{ count }})",
         "sortLabel": "Classificar por",
+        "sortOption": "Classificar por: {{ label }}",
         "bar": "Filtros do inventário"
       },
       "detailTitle": "Item selecionado",
@@ -20759,6 +20755,12 @@
         "usable": "O E indica que também serve em exames.",
         "notUsable": "Não é usado em exames: em um exame fica na mochila."
       },
+      "slotMenu": {
+        "title": "Escolha um item para {{ scope }}",
+        "subtitle": "Só aparecem os que cabem nesta vaga.",
+        "empty": "Você não tem itens que caibam nesta vaga."
+      },
+      "slotHint": "Toque em uma vaga livre para escolher qual item vai ali.",
       "equippedTitle": "Itens equipados"
     },
     "slot": {
@@ -20766,7 +20768,8 @@
       "usableInExams": "Também serve em exames",
       "units": "unidades",
       "inUse": "em uso em um desafio",
-      "uses": "{{ charges }} usos disponíveis"
+      "uses": "{{ charges }} usos disponíveis",
+      "usesShort": "{{ left }} de {{ max }} usos"
     },
     "backpack": {
       "label": "Mochila do curso"
@@ -20998,7 +21001,8 @@
         "useOne": "uso",
         "useOther": "usos"
       },
-      "seeMore": "Ver todas as movimentações de itens"
+      "seeAll": "Ver todos os movimentos",
+      "subtitle": "O mais recente que você comprou, ganhou ou usou neste curso."
     },
     "staffEconomy": {
       "title": "Moedas e movimentos",
@@ -28881,6 +28885,7 @@
     "finishReviewTitle": "Questionário entregue!",
     "finishReviewOne": "Falta corrigir 1 resposta aberta.",
     "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas.",
+    "finishReviewPending": "Falta o professor corrigir suas respostas abertas.",
     "seeDetail": "Mostrar correção",
     "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} corretas.",
@@ -40776,6 +40781,12 @@
       "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
+      "correctionReleaseLabel": "Quando vê as respostas corretas",
+      "correctionRelease": {
+        "ON_PASS": "Só nas tentativas que aprova",
+        "AFTER_NODE_CLOSE": "Em todas, quando o nó fecha",
+        "NEVER": "Nunca, só vê a nota"
+      },
       "tutorLabel": "Tipo de tutor",
       "tutorInherit": "Herdar do desafio",
       "tutorInheritNamed": "Herdar do desafio: {{ tutor }}",
@@ -42167,12 +42178,6 @@
           "hint": "Falta o logo ou o nome exibido no login.",
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspensas",
-          "hint": "Seus integrantes não podem entrar até que você as reative.",
-          "action": "Reativar",
-          "actionFor": "Reativar {{ name }}"
         }
       }
     },
@@ -44593,9 +44598,7 @@
         "label": "Questionário",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Navegação livre",
-        "navigationForward": "Navegação sequencial",
-        "correctionShown": "Mostra a correção ao terminar",
-        "correctionHidden": "Mostra só a nota"
+        "navigationForward": "Navegação sequencial"
       },
       "alreadyLinkedTitle": "Este desafio já está no roadmap",
       "alreadyLinked": "Este desafio já está vinculado ao nó «{{ name }}» deste roadmap."
@@ -44966,10 +44969,12 @@
   "helpCenter": {
     "title": "Central de ajuda",
     "question": "Como podemos ajudar?",
+    "subtitle": "Guias passo a passo, organizados pelo que você precisa fazer.",
+    "guidesTitle": "Guias",
+    "guidesNoun": "guias",
     "searchLabel": "Buscar na central de ajuda",
-    "searchPlaceholder": "Busque uma tarefa, por exemplo: convidar alunos",
+    "searchPlaceholder": "Busque um guia, por exemplo: fazer uma pergunta",
     "clearSearch": "Limpar busca",
-    "personalized": "Estes guias correspondem às funções habilitadas para sua conta.",
     "filters": {
       "label": "Filtros da central de ajuda",
       "button": "Categorias",
@@ -44979,6 +44984,8 @@
     "results": "Resultados da busca",
     "clearFilters": "Mostrar todos os guias",
     "back": "Voltar à central de ajuda",
+    "readGuide": "Ler guia",
+    "readGuideNamed": "Ler guia: {{ title }}",
     "goal": "O que você vai conseguir:",
     "tip": "Lembre-se",
     "noResultsTitle": "Nenhum guia corresponde a esses filtros",

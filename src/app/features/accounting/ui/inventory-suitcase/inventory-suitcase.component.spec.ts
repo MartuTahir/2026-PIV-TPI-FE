@@ -47,6 +47,17 @@ const ROWS: SuitcaseRow[] = [
   },
 ];
 
+/**
+ * The styles the component put in the document, as text and without the attributes of its view
+ * encapsulation and the `::ng-deep` marks, in one line: for the rules a test environment cannot compute, like `var()` or a media query.
+ */
+const css = (): string =>
+  Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ');
+
 describe('InventorySuitcaseComponent', () => {
   let fixture: ComponentFixture<InventorySuitcaseComponent>;
   let host: HTMLElement;
@@ -75,6 +86,36 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
 
+  it('draws the design of the full screen: the panel title, the name of each row and the 72px slots', () => {
+    expect(host.querySelector('.panel-title h2')?.textContent?.trim()).toBe('Ítems equipados');
+    expect(host.querySelector('.pack-meta .pack-title')?.textContent?.trim()).toBe(
+      'Mochila del curso',
+    );
+    expect(host.querySelector('.comp-name')).not.toBeNull();
+    expect(host.querySelector('.compartment generic-badge')).toBeNull();
+    // The kit tile, drawn larger by a class of the draggable so the copy that floats while it is
+    // dragged (hung from the body) is drawn the same size.
+    expect(
+      host.querySelector('.drag.large-tile app-accounting-item-slot generic-item-tile'),
+    ).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+  });
+
+  it('keeps the look it had in the map menu: the title with its help beside the meter, badges for the rows and the kit tile', () => {
+    fixture.componentRef.setInput('horizontal', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.panel-title')).toBeNull();
+    expect(host.querySelector('.pack-meta h2.pack-title')?.textContent?.trim()).toBe(
+      'Ítems equipados',
+    );
+    expect(host.querySelector('.comp-name')).toBeNull();
+    expect(host.querySelector('.compartment generic-badge')).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot generic-item-tile')).not.toBeNull();
+    expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+    expect(host.querySelector('.drag.large-tile')).toBeNull();
+  });
+
   it('has the backpack show how many items are equipped, not the course initials', () => {
     const viewer = fixture.debugElement.query(By.directive(ItemViewer3dComponent))
       .componentInstance as ItemViewer3dComponent;
@@ -96,7 +137,8 @@ describe('InventorySuitcaseComponent', () => {
   it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {
     const labelOf = (row: Element): string | null | undefined =>
       row.querySelector('app-help-hint button[aria-haspopup]')?.getAttribute('aria-label');
-    const [titleRow, meterRow] = Array.from(host.querySelectorAll('.pack-meta .title-row'));
+    const titleRow = host.querySelector('.panel-title')!;
+    const meterRow = host.querySelector('.pack-meta .title-row')!;
 
     expect(titleRow.querySelector('h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(labelOf(titleRow)).toBe('Ayuda: ¿Qué ítems se usan en un desafío?');
@@ -145,5 +187,28 @@ describe('InventorySuitcaseComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.target')?.textContent).toContain('Elegiste un espacio');
+  });
+
+  describe('the dashed border of a free slot', () => {
+    it('is drawn on the read-only slots too, which are not buttons', () => {
+      // A backpack with nothing to equip draws its free slots as a div, so the pattern cannot ask for a button.
+      expect(css()).toContain('.drop .tpi-slot:not(.tpi-filled)::before');
+      expect(css()).not.toMatch(/ button\.tpi-slot::before \{/);
+    });
+
+    it('leaves the solid border of the chosen slot alone', () => {
+      // Same specificity as the rule of the chosen slot, and later: it would paint the border over.
+      expect(css()).toContain(
+        '.drop:not(.chosen) .tpi-slot:not(.tpi-filled) { border-color: transparent; }',
+      );
+    });
+
+    it('keeps its colour in forced colours, where a background is repainted', () => {
+      const forced = /@media \(forced-colors: active\) \{(.*?)\} \}/.exec(css())?.[1] ?? '';
+
+      expect(forced).toContain('forced-color-adjust: none');
+      expect(forced).toContain('CanvasText');
+      expect(forced).toContain('Highlight');
+    });
   });
 });

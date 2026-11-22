@@ -236,7 +236,6 @@
           [navigation]="navigation()"
           [randomOrder]="randomOrder()"
           [randomOrderHint]="randomOrderHint()"
-          [showCorrection]="showCorrection()"
           [drawMode]="randomDraw()"
           [drawAvailable]="drawBlocked() !== 'wizard'"
           [drawDisabled]="drawBlocked() !== null"
@@ -257,7 +256,6 @@
           (drawModeChange)="onRandomDrawChange($event)"
           (navigationChange)="onNavigationChange($event)"
           (randomOrderChange)="onRandomOrderChange($event)"
-          (showCorrectionChange)="onShowCorrectionChange($event)"
           (review)="goToStep(1)"
           (jump)="jumpToQuestion($event)"
           (exit)="leaveEdit()"
@@ -533,7 +531,6 @@
           [rows]="questionRows()"
           [navigationLabel]="navigationLabel()"
           [randomOrderLabel]="randomOrderLabel()"
-          [showCorrectionLabel]="showCorrectionLabel()"
           [scoreLabel]="
             'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
           "
