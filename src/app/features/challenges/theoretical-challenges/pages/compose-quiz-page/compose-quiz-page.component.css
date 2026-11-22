@@ -27,6 +27,11 @@
   min-height: 0;
 }
 
+/* With «Agregar preguntas» open the questions are hidden: the page keeps no room above the panel. */
+.quiz-page.is-adding {
+  flex: none;
+}
+
 /* The title, with the back button of the step. */
 .page-header {
   display: grid;
