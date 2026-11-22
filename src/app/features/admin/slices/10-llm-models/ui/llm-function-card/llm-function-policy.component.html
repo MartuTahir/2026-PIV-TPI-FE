@@ -45,6 +45,44 @@
       />
     </section>
 
+    @if ((dirty() || dialogMode()) && !deferConfirm()) {
+      <section class="policy-section">
+        @if (scheduledMode()) {
+          <div
+            class="confirm-group"
+            role="group"
+            [attr.aria-labelledby]="'policy-effective-' + fn()"
+          >
+            <h3 class="confirm-heading" [id]="'policy-effective-' + fn()">
+              <generic-icon name="calendar" [size]="18" />
+              {{ 'admin.llm.functionPage.customizeDrawer.effectiveTitle' | t }}
+            </h3>
+            <generic-segmented
+              fullWidth
+              [label]="'admin.llm.policy.effectiveAt.label' | t"
+              [options]="effectiveOptions()"
+              [value]="effectiveChoice()"
+              (valueChange)="onEffective($event)"
+            />
+            @if (effectiveChoice() === 'scheduled') {
+              <generic-date-time-field
+                [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                [min]="minDateTime()"
+                [error]="submitted() ? errors().effectiveAt : ''"
+                [(value)]="scheduledAt"
+              />
+            }
+          </div>
+        }
+        @if (effectiveLine()) {
+          <p class="info-row effective-line">
+            <generic-status-icon tone="info" [size]="16" />
+            <span>{{ effectiveLine() }}</span>
+          </p>
+        }
+      </section>
+    }
+
     @if (layout() !== 'side') {
       @if (holdApplies() && mode() !== 'ORGANIZATION') {
         <div class="setting-row">
@@ -74,41 +112,17 @@
 
       @if (fallbackEditable()) {
         <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
-          <div class="setting-text">
-            <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
-              {{ 'admin.llm.policy.fallbackDialog.title' | t }}
-            </h3>
-            <p class="policy-help">{{ 'admin.llm.policy.fallbackDialog.subtitle' | t }}</p>
-          </div>
-          @if (fallbackReadOnly()) {
-            <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
-          }
-          <div class="switch-row">
-            <generic-switch
-              [label]="'admin.llm.policy.fallbackDialog.switch' | t"
-              [hint]="
-                fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
-              "
-              [disabled]="fallbackBlocked() || fallbackReadOnly()"
-              [checked]="fallbackOn()"
-              (checkedChange)="onFallback($event)"
-            />
-            <generic-popover
-              [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-              [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-              placement="bottom"
-              alignment="end"
-              [width]="320"
-              [(open)]="fallbackHelpOpen"
-            >
-              <span popoverTrigger class="glyph">
-                <generic-status-icon tone="info" [size]="16" />
-              </span>
-              <div class="hint-popover-content">
-                <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
-              </div>
-            </generic-popover>
-          </div>
+          <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
+            {{ 'admin.llm.policy.fallbackDialog.title' | t }}
+          </h3>
+          <generic-switch
+            class="fallback-switch"
+            [label]="'admin.llm.policy.fallbackDialog.switch' | t"
+            [hint]="fallbackHint()"
+            [disabled]="fallbackBlocked() || fallbackReadOnly()"
+            [checked]="fallbackOn()"
+            (checkedChange)="onFallback($event)"
+          />
           @if (fallbackOn()) {
             <div class="cap-group" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
               <span class="setting-title" [id]="'policy-cap-' + fn()">
@@ -160,35 +174,12 @@
       </generic-callout>
     }
 
-    @if (dirty() && !deferConfirm()) {
+    @if (layout() !== 'side') {
+      <ng-content select="[policyImpact]" />
+    }
+
+    @if ((dirty() || dialogMode()) && !deferConfirm()) {
       <section class="policy-section confirm-block">
-        @if (scheduledMode()) {
-          <div
-            class="confirm-group"
-            role="group"
-            [attr.aria-labelledby]="'policy-effective-' + fn()"
-          >
-            <h3 class="confirm-heading" [id]="'policy-effective-' + fn()">
-              <generic-icon name="calendar" [size]="18" />
-              {{ 'admin.llm.functionPage.customizeDrawer.effectiveTitle' | t }}
-            </h3>
-            <generic-segmented
-              fullWidth
-              [label]="'admin.llm.policy.effectiveAt.label' | t"
-              [options]="effectiveOptions()"
-              [value]="effectiveChoice()"
-              (valueChange)="onEffective($event)"
-            />
-            @if (effectiveChoice() === 'scheduled') {
-              <generic-date-time-field
-                [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
-                [min]="minDateTime()"
-                [error]="submitted() ? errors().effectiveAt : ''"
-                [(value)]="scheduledAt"
-              />
-            }
-          </div>
-        }
         <!-- The textarea's own label names it: a heading next to it would leave the field unnamed. -->
         <div class="confirm-group">
           <generic-textarea
@@ -202,12 +193,6 @@
             [(value)]="reason"
           />
         </div>
-        @if (effectiveLine()) {
-          <p class="info-row effective-line">
-            <generic-status-icon tone="info" [size]="16" />
-            <span>{{ effectiveLine() }}</span>
-          </p>
-        }
       </section>
     }
 

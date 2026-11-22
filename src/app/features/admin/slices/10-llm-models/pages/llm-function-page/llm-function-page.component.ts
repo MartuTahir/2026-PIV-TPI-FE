@@ -61,9 +61,9 @@ import {
   type FunctionHistoryRow,
 } from '../../data-access/function-history-rows';
 import {
-  CHAIN_FUNCTIONS,
   COURSE_FUNCTIONS,
   FUNCTIONS,
+  CHAIN_FUNCTIONS,
   SCHEDULED_MODES,
   isCourseWithoutException,
   type CourseFunctionPolicy,
@@ -274,13 +274,12 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     });
   });
   /** Each cohort with its period: the same course name repeats from one cohort to the next. */
-  readonly historyCourseOptions = computed<GenericSelectOption[]>(() => [
-    { value: '', label: this.i18n.t('admin.llm.functionPage.historyAllCourses') },
-    ...this.catalog.entries().map(course => ({
+  readonly historyCourseOptions = computed<GenericSelectOption[]>(() =>
+    this.catalog.entries().map(course => ({
       value: course.id,
       label: this.courseLabel(course),
     })),
-  ]);
+  );
   readonly historyCourseName = computed(() => {
     const course = this.catalog.entries().find(item => item.id === this.historyCourseId());
     return course ? this.courseLabel(course) : this.i18n.t('admin.courseCatalog.unnamed');
@@ -331,7 +330,6 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly functionName = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.functionKey()}.name`),
   );
-  /** Chain functions use the summary card + drawer instead of the inline model selector. */
   readonly usesModelSummary = computed(() => CHAIN_FUNCTIONS.includes(this.functionKey()));
   /** Header subtitle with the real general/customized course counts once loaded. */
   readonly headerSubtitle = computed(() => {
@@ -573,8 +571,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     () => this.applyImpact()?.coursesAffected ?? this.applyIds()?.length ?? 0,
   );
   readonly applySaving = computed(() => this.applyEditor()?.saving() ?? false);
+  readonly applyDirty = computed(() => this.applyEditor()?.dirty() ?? false);
+  readonly applyNoChanges = computed(() => !this.applyDirty());
   readonly applyDisabled = computed(
     () =>
+      this.applyNoChanges() ||
       this.applySaving() ||
       this.applyImpactLoading() ||
       (this.needsOffAcknowledge() && !this.offAcknowledged()),
@@ -587,6 +588,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       ids.length === 1 ? this.exceptionItems().find(item => item.courseId === ids[0]) : undefined;
     return exception ? this.asPolicy(exception) : null;
   });
+  /** Baseline compared against when `applyPolicy` is null (courses without an exception or bulk). */
+  readonly applyBaseline = computed<FunctionPolicy | null>(() =>
+    this.editTarget()?.kind === 'courses' && !this.applyPolicy() ? this.policyOfFunction() : null,
+  );
   readonly applyVersions = computed<Record<string, number>>(() =>
     Object.fromEntries(
       this.exceptionItems()
@@ -849,10 +854,26 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       mode: this.i18n.t(`admin.llm.policy.mode.${mode}.name`),
     });
   }
-  protected impactNoticesText(keys: number): string {
-    if (keys === 0) return this.i18n.t('admin.llm.functionPage.impact.noticesNone');
-    if (keys === 1) return this.i18n.t('admin.llm.functionPage.impact.noticesOne');
-    return this.i18n.t('admin.llm.functionPage.impact.noticesMany', { count: keys });
+  protected impactSummaryText(impact: FunctionPolicyImpact): string {
+    const courses =
+      impact.coursesAffected === 1
+        ? this.i18n.t('admin.llm.functionPage.impact.summary.coursesOne')
+        : this.i18n.t('admin.llm.functionPage.impact.summary.coursesMany', {
+            count: impact.coursesAffected,
+          });
+    const keys = impact.teacherKeysAffected;
+    if (keys === null || keys === undefined) return courses;
+    const keysText =
+      keys === 1
+        ? this.i18n.t('admin.llm.functionPage.impact.summary.keysOne')
+        : this.i18n.t('admin.llm.functionPage.impact.summary.keysMany', { count: keys });
+    const noticesText =
+      keys === 0
+        ? this.i18n.t('admin.llm.functionPage.impact.summary.noticesNone')
+        : keys === 1
+          ? this.i18n.t('admin.llm.functionPage.impact.summary.noticesOne')
+          : this.i18n.t('admin.llm.functionPage.impact.summary.noticesMany', { count: keys });
+    return `${courses} · ${keysText} · ${noticesText}`;
   }
   onApplySaved(saved: boolean): void {
     if (!saved) return;

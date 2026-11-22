@@ -38,27 +38,15 @@
 }
 
 /* A settings row: icon, then title over a one-line subtitle, then a compact control on the right. */
-.setting-row,
-.switch-row {
+.setting-row {
   padding: var(--space-3);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-md, 0.5rem);
-}
-
-.setting-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-2) var(--space-3);
   align-items: center;
-}
-
-.switch-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .setting-icon {
@@ -72,8 +60,15 @@
   min-width: 0;
 }
 
-.setting-text .policy-help {
+.setting-text .policy-help,
+.cap-group .policy-help {
   font-size: var(--fs-small);
+}
+
+/* The kit's switch leaves its hint at the body size: it matches the other help texts. */
+.fallback-switch ::ng-deep .tpi-hint {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .setting-title {
@@ -104,11 +99,11 @@
   max-width: 100%;
 }
 
-/* The cap group sits under the switch, indented like Figma. */
+/* The limit sits under the switch's text: the kit's track (2.5rem) plus the gap it leaves (space-3). */
 .cap-group {
   display: grid;
   gap: var(--space-2);
-  padding-inline-start: calc(var(--space-4) * 2);
+  padding-inline-start: calc(2.5rem + var(--space-3));
 }
 
 .cap-group .setting-control {

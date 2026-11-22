@@ -18108,6 +18108,10 @@
           "save": "Salvar lista",
           "saved": "Lista salva",
           "saveFailed": "Não foi possível salvar a lista"
+        },
+        "chatModeration": {
+          "credential": "Sempre usa a key da organização.",
+          "noCourseOverrides": "Não é personalizado por curso: aplica-se igual em toda a plataforma."
         }
       },
       "policy": {
@@ -18302,8 +18306,8 @@
         },
         "effectiveLine": {
           "immediate": "Entra em vigor imediatamente.",
-          "immediateNotice": "Entra em vigor imediatamente. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
-          "on": "Entra em vigor em {{ date }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso."
+          "onDate": "Entra em vigor em {{ date }}.",
+          "onApply": "Entra em vigor ao aplicar."
         },
         "courseExceptions": {
           "title": "Cursos personalizados",
@@ -18328,7 +18332,8 @@
         },
         "fallbackDialog": {
           "title": "Reserva da organização",
-          "subtitle": "Se o docente não cadastrou sua key, o agente usa a da organização.",
+          "hint": "Se a key do docente estiver ausente, falhar ou ficar sem saldo, usa-se a da organização, que paga esse uso.",
+          "hintReadOnly": "Para alterar a reserva, aplique a alteração «Agora».",
           "switch": "Usar a key da organização como reserva",
           "capLabel": "Limite por curso",
           "capPlaceholder": "Sem limite",
@@ -18517,16 +18522,22 @@
           "reason": "Motivo da mudança",
           "reasonPlaceholder": "Escreva o motivo da mudança…",
           "effectiveNow": "Entra em vigor ao aplicar. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
-          "effectiveAt": "Entra em vigor {{ when }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso."
+          "effectiveAt": "Entra em vigor {{ when }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
+          "noChanges": "Escolha uma alteração para aplicar"
         },
         "impact": {
           "oneCourseOff": "{{ course }} fica sem {{ function }}",
           "manyCoursesOff": "{{ count }} cursos ficam sem {{ function }}",
-          "coursesAffected": "Cursos afetados: {{ count }}",
-          "teacherKeysAffected": "API keys de docentes afetadas: {{ count }}",
-          "noticesNone": "Avisos: nenhum docente",
-          "noticesMany": "Avisos: os {{ count }} docentes com chave ativada",
-          "noticesOne": "Avisos: 1 docente com chave ativada",
+          "summary": {
+            "coursesOne": "1 curso afetado",
+            "coursesMany": "{{ count }} cursos afetados",
+            "keysOne": "1 chave de docente",
+            "keysMany": "{{ count }} chaves de docentes",
+            "noticesNone": "Avisos: nenhum docente",
+            "noticesOne": "Avisos: 1 docente",
+            "noticesMany": "Avisos: {{ count }} docentes"
+          },
+          "noticeRule": "Apenas os docentes que ativaram sua chave no curso e na função são avisados.",
           "acknowledge": "Entendo que {{ function }} deixa de responder em {{ count }} cursos."
         },
         "removeDialog": {
@@ -18536,7 +18547,8 @@
           "confirm": "Remover personalização"
         },
         "historyTable": {
-          "title": "Alterações",
+          "searchPlaceholder": "Pesquisar um curso…",
+          "titleCourse": "Histórico de {{ course }}",
           "columns": {
             "date": "Data",
             "change": "Alteração",
@@ -18565,7 +18577,9 @@
           },
           "transition": "{{ before }} → {{ after }}",
           "fallback": "reserva da organização (limite de {{ cap }} USD por {{ period }})",
-          "fallbackNoCap": "reserva da organização (sem limite)"
+          "fallbackNoCap": "reserva da organização (sem limite)",
+          "clearCourse": "Remover o filtro de curso e ver o histórico da organização",
+          "reason": "Motivo: {{ reason }}"
         }
       },
       "notebookSettings": {

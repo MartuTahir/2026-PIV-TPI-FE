@@ -18108,6 +18108,10 @@
           "save": "Save list",
           "saved": "List saved",
           "saveFailed": "The list could not be saved"
+        },
+        "chatModeration": {
+          "credential": "Always uses the organization key.",
+          "noCourseOverrides": "Not customized per course: applies the same across the platform."
         }
       },
       "policy": {
@@ -18277,8 +18281,8 @@
         },
         "effectiveLine": {
           "immediate": "Takes effect immediately.",
-          "immediateNotice": "Takes effect immediately. Only teachers who activated their key for the course and function receive a notice.",
-          "on": "Takes effect on {{ date }}. Only teachers who activated their key for the course and function receive a notice."
+          "onDate": "Takes effect on {{ date }}.",
+          "onApply": "Takes effect when applied."
         },
         "courseExceptions": {
           "title": "Customized courses",
@@ -18328,7 +18332,8 @@
         },
         "fallbackDialog": {
           "title": "Organization fallback",
-          "subtitle": "If the teacher has not added their key, the agent uses the organization's.",
+          "hint": "If the teacher's key is missing, fails or runs out of balance, the organization's key is used, and the organization pays for that use.",
+          "hintReadOnly": "To change the fallback, apply the change “Now”.",
           "switch": "Use the organization's key as a fallback",
           "capLabel": "Limit per course",
           "capPlaceholder": "No limit",
@@ -18517,16 +18522,22 @@
           "reason": "Reason for the change",
           "reasonPlaceholder": "Write the reason for the change…",
           "effectiveNow": "Takes effect when applied. Only teachers who activated their key for the course and function receive a notice.",
-          "effectiveAt": "Takes effect {{ when }}. Only teachers who activated their key for the course and function receive a notice."
+          "effectiveAt": "Takes effect {{ when }}. Only teachers who activated their key for the course and function receive a notice.",
+          "noChanges": "Choose a change to apply"
         },
         "impact": {
           "oneCourseOff": "{{ course }} is left without {{ function }}",
           "manyCoursesOff": "{{ count }} courses are left without {{ function }}",
-          "coursesAffected": "Courses affected: {{ count }}",
-          "teacherKeysAffected": "Teacher API keys affected: {{ count }}",
-          "noticesNone": "Notices: no teachers",
-          "noticesMany": "Notices: the {{ count }} teachers with an activated key",
-          "noticesOne": "Notices: 1 teacher with an activated key",
+          "summary": {
+            "coursesOne": "1 course affected",
+            "coursesMany": "{{ count }} courses affected",
+            "keysOne": "1 teacher key",
+            "keysMany": "{{ count }} teacher keys",
+            "noticesNone": "Notices: no teachers",
+            "noticesOne": "Notices: 1 teacher",
+            "noticesMany": "Notices: {{ count }} teachers"
+          },
+          "noticeRule": "Only teachers who activated their key for the course and function are notified.",
           "acknowledge": "I understand that {{ function }} will stop responding in {{ count }} courses."
         },
         "removeDialog": {
@@ -18536,7 +18547,8 @@
           "confirm": "Remove customization"
         },
         "historyTable": {
-          "title": "Changes",
+          "searchPlaceholder": "Search a course…",
+          "titleCourse": "History of {{ course }}",
           "columns": {
             "date": "Date",
             "change": "Change",
@@ -18565,7 +18577,9 @@
           },
           "transition": "{{ before }} → {{ after }}",
           "fallback": "organization fallback (limit {{ cap }} USD per {{ period }})",
-          "fallbackNoCap": "organization fallback (no limit)"
+          "fallbackNoCap": "organization fallback (no limit)",
+          "clearCourse": "Clear the course filter and show the organization history",
+          "reason": "Reason: {{ reason }}"
         }
       },
       "notebookSettings": {

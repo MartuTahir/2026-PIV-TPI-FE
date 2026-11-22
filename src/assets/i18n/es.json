@@ -18108,6 +18108,10 @@
           "save": "Guardar lista",
           "saved": "Lista guardada",
           "saveFailed": "No se pudo guardar la lista"
+        },
+        "chatModeration": {
+          "credential": "Siempre usa la key de la organización.",
+          "noCourseOverrides": "No se personaliza por curso: aplica igual en toda la plataforma."
         }
       },
       "policy": {
@@ -18277,8 +18281,8 @@
         },
         "effectiveLine": {
           "immediate": "Rige de inmediato.",
-          "immediateNotice": "Rige de inmediato. Solo reciben un aviso los docentes que activaron su key en el curso y la función.",
-          "on": "Rige el {{ date }}. Solo reciben un aviso los docentes que activaron su key en el curso y la función."
+          "onDate": "Rige el {{ date }}.",
+          "onApply": "Rige al aplicar."
         },
         "courseExceptions": {
           "title": "Cursos personalizados",
@@ -18328,7 +18332,8 @@
         },
         "fallbackDialog": {
           "title": "Respaldo de la organización",
-          "subtitle": "Si el docente no cargó su key, el agente usa la de la organización.",
+          "hint": "Si la key del docente falta, falla o se queda sin saldo, se usa la de la organización, que paga ese uso.",
+          "hintReadOnly": "Para cambiar el respaldo, aplicá el cambio «Ahora».",
           "switch": "Usar la key de la organización como respaldo",
           "capLabel": "Límite por curso",
           "capPlaceholder": "Sin límite",
@@ -18517,16 +18522,22 @@
           "reason": "Motivo del cambio",
           "reasonPlaceholder": "Escribí el motivo del cambio…",
           "effectiveNow": "Rige al aplicar. Solo reciben un aviso los docentes que activaron su key en el curso y la función.",
-          "effectiveAt": "Rige {{ when }}. Solo reciben un aviso los docentes que activaron su key en el curso y la función."
+          "effectiveAt": "Rige {{ when }}. Solo reciben un aviso los docentes que activaron su key en el curso y la función.",
+          "noChanges": "Elegí un cambio para aplicar"
         },
         "impact": {
           "oneCourseOff": "{{ course }} se queda sin {{ function }}",
           "manyCoursesOff": "{{ count }} cursos se quedan sin {{ function }}",
-          "coursesAffected": "Cursos afectados: {{ count }}",
-          "teacherKeysAffected": "API keys de docentes afectadas: {{ count }}",
-          "noticesNone": "Avisos: ningún docente",
-          "noticesMany": "Avisos: los {{ count }} docentes con key activada",
-          "noticesOne": "Avisos: 1 docente con key activada",
+          "summary": {
+            "coursesOne": "1 curso afectado",
+            "coursesMany": "{{ count }} cursos afectados",
+            "keysOne": "1 key de docente",
+            "keysMany": "{{ count }} keys de docentes",
+            "noticesNone": "Avisos: ningún docente",
+            "noticesOne": "Avisos: 1 docente",
+            "noticesMany": "Avisos: {{ count }} docentes"
+          },
+          "noticeRule": "Solo se avisa a los docentes que activaron su key en el curso y la función.",
           "acknowledge": "Entiendo que {{ function }} deja de responder en {{ count }} cursos."
         },
         "removeDialog": {
@@ -18536,7 +18547,8 @@
           "confirm": "Quitar personalización"
         },
         "historyTable": {
-          "title": "Cambios",
+          "searchPlaceholder": "Buscar un curso…",
+          "titleCourse": "Historial de {{ course }}",
           "columns": {
             "date": "Fecha",
             "change": "Cambio",
@@ -18565,7 +18577,9 @@
           },
           "transition": "{{ before }} → {{ after }}",
           "fallback": "respaldo de la organización (límite {{ cap }} USD por {{ period }})",
-          "fallbackNoCap": "respaldo de la organización (sin límite)"
+          "fallbackNoCap": "respaldo de la organización (sin límite)",
+          "clearCourse": "Quitar el filtro de curso y ver el historial de la organización",
+          "reason": "Motivo: {{ reason }}"
         }
       },
       "notebookSettings": {

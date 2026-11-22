@@ -148,6 +148,11 @@ export class LlmFunctionPolicyComponent {
   /** The policy as the panel read it; null while it is not loaded. */
   readonly policy = input<FunctionPolicy | null>(null);
   /**
+   * Policy to compare against in dialog mode when `policy` is null (e.g. the general rule for a
+   * course without an exception or a bulk selection).
+   */
+  readonly baseline = input<FunctionPolicy | null>(null);
+  /**
    * The organization has a saved, enabled model for this function. Without it the fallback has
    * nothing to fall back to: the switch stays off and disabled, and the change sends it off.
    */
@@ -174,9 +179,16 @@ export class LlmFunctionPolicyComponent {
 
   /** The policy in force: the input until a save or a cancellation returns a newer one. */
   readonly current = linkedSignal<FunctionPolicy | null>(() => this.policy());
+  /**
+   * Effective policy used as the baseline in dialog mode: the target's own policy when present,
+   * otherwise `baseline` (e.g. the general rule for a course without an exception or bulk).
+   */
+  private readonly effectiveBaseline = computed(
+    () => this.current() ?? (this.dialogMode() ? this.baseline() : null),
+  );
   /** What is stored, as form values: the form compares against it to know what changed. */
   readonly stored = computed(() => {
-    const policy = this.current();
+    const policy = this.effectiveBaseline();
     return {
       mode: policy?.mode ?? 'ORGANIZATION',
       fallback: (policy?.fallbackToOrganization ?? true) ? 'yes' : 'no',
@@ -260,12 +272,14 @@ export class LlmFunctionPolicyComponent {
   /** Whether the form holds a change that is not stored yet: the drawer's Save depends on it. */
   readonly dirty = computed(() => {
     const stored = this.stored();
+    if (this.dialogMode()) {
+      return this.mode() !== stored.mode || this.limitDirty();
+    }
     return (
       this.mode() !== stored.mode ||
       this.limitDirty() ||
       this.holdHours().trim() !== stored.hold ||
-      (!!this.courseId() && this.policy() === null) ||
-      this.dialogMode()
+      (!!this.courseId() && this.policy() === null)
     );
   });
 
@@ -359,15 +373,16 @@ export class LlmFunctionPolicyComponent {
   ]);
 
   /**
-   * The line next to the reason: when the change takes effect. Going back to the organization is
-   * immediate; the other modes take effect on the date chosen, and the teachers get a notice.
+   * The line next to the date control: when the change takes effect. Going back to the
+   * organization is immediate; "now" takes effect when applied; the rest, on the date chosen.
+   * The notice to the teachers is said by the impact callout, not here.
    */
   readonly effectiveLine = computed(() => {
     if (this.mode() === 'ORGANIZATION') {
       return this.i18n.t('admin.llm.policy.effectiveLine.immediate');
     }
     if (this.scheduledMode() && this.effectiveChoice() === 'now') {
-      return this.i18n.t('admin.llm.policy.effectiveLine.immediateNotice');
+      return this.i18n.t('admin.llm.policy.effectiveLine.onApply');
     }
     const at =
       this.effectiveChoice() === 'scheduled'
@@ -376,7 +391,18 @@ export class LlmFunctionPolicyComponent {
     if (Number.isNaN(at.getTime())) {
       return '';
     }
-    return this.i18n.t('admin.llm.policy.effectiveLine.on', { date: this.formatDate(at) });
+    return this.i18n.t('admin.llm.policy.effectiveLine.onDate', { date: this.formatDate(at) });
+  });
+
+  /** The single explanation of the fallback; read only, it adds how to change it. */
+  readonly fallbackHint = computed(() => {
+    if (this.fallbackBlocked()) {
+      return this.i18n.t('admin.llm.policy.fallback.noOrganizationModel');
+    }
+    const hint = this.i18n.t('admin.llm.policy.fallbackDialog.hint');
+    return this.fallbackReadOnly()
+      ? `${hint} ${this.i18n.t('admin.llm.policy.fallbackDialog.hintReadOnly')}`
+      : hint;
   });
 
   readonly periodOptions = computed<GenericSelectOption[]>(() =>

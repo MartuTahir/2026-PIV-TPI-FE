@@ -8,7 +8,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { expect, vi } from 'vitest';
 
-import { GenericPagination, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericSelect, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -223,6 +223,7 @@ describe('LlmFunctionPageComponent', () => {
       providers: [
         provideSystemSettingsTesting(),
         provideFakeI18n({
+          'admin.llm.functionPage.historyTable.reason': 'Motivo: {{ reason }}',
           'admin.llm.functionPage.errors.coursesMissing': 'Courses missing: {{ courses }}',
           'admin.llm.functionPage.selectCourse': 'Select {{ course }}',
           'admin.llm.functionPage.scheduledRemoval': 'baja programada {{ date }}',
@@ -232,6 +233,8 @@ describe('LlmFunctionPageComponent', () => {
           'admin.llm.policy.mode.OFF.name': 'Desactivada',
           'admin.llm.policy.mode.ORGANIZATION.name': 'Organización',
           'admin.llm.policy.mode.TEACHER_KEY_ONLY.name': 'Docente',
+          'admin.llm.functionPage.historyAllCourses': 'Historial de la organización',
+          'admin.llm.functionPage.historyTable.titleCourse': 'Historial de {{ course }}',
           'admin.llm.functionPage.historyTable.system': 'Sistema',
           'admin.llm.functionPage.historyTable.transition': '{{ before }} → {{ after }}',
           'admin.llm.policy.history.effective': 'Rige desde el {{ date }}',
@@ -239,9 +242,15 @@ describe('LlmFunctionPageComponent', () => {
           'admin.llm.functionPage.impact.oneCourseOff': '{{ course }} off for {{ function }}',
           'admin.llm.functionPage.impact.manyCoursesOff':
             '{{ count }} courses off for {{ function }}',
-          'admin.llm.functionPage.impact.coursesAffected': 'Affected: {{ count }}',
-          'admin.llm.functionPage.impact.teacherKeysAffected': 'Keys: {{ count }}',
-          'admin.llm.functionPage.impact.noticesMany': 'Notices: {{ count }} teachers',
+          'admin.llm.functionPage.impact.summary.coursesOne': '1 course affected',
+          'admin.llm.functionPage.impact.summary.coursesMany': '{{ count }} courses affected',
+          'admin.llm.functionPage.impact.summary.keysOne': '1 teacher key',
+          'admin.llm.functionPage.impact.summary.keysMany': '{{ count }} teacher keys',
+          'admin.llm.functionPage.impact.summary.noticesNone': 'Notices: no teacher',
+          'admin.llm.functionPage.impact.summary.noticesOne': 'Notices: 1 teacher',
+          'admin.llm.functionPage.impact.summary.noticesMany': 'Notices: {{ count }} teachers',
+          'admin.llm.functionPage.impact.noticeRule':
+            'Only teachers who activated their key for the course and function are notified.',
           'admin.llm.functionPage.impact.acknowledge':
             'Acknowledge {{ function }} in {{ count }} courses',
           'admin.llm.functionPage.removeDialog.one': 'Remove {{ course }} -> {{ mode }}',
@@ -366,10 +375,13 @@ describe('LlmFunctionPageComponent', () => {
     expect(historyPanel).toBeTruthy();
     const table = historyPanel?.querySelector('app-function-history-table generic-table');
     expect(table).toBeTruthy();
-    expect(page.historyCourseOptions()[0]).toEqual({
-      value: '',
-      label: 'admin.llm.functionPage.historyAllCourses',
-    });
+    expect(page.historyCourseOptions().some(option => option.value === '')).toBe(false);
+    expect(page.historyCourseOptions().map(option => option.value)).toEqual(['c1', 'c2', 'c3']);
+    expect(
+      historyPanel
+        ?.querySelector('app-function-history-table h2.history-title')
+        ?.textContent?.trim(),
+    ).toBe('Historial de la organización');
 
     const rows = Array.from(root.querySelectorAll('app-function-history-table tbody tr'));
     expect(rows).toHaveLength(2);
@@ -434,6 +446,9 @@ describe('LlmFunctionPageComponent', () => {
     harness.detectChanges();
 
     expect(page.historyCourseId()).toBe('c1');
+    expect(
+      root.querySelector('app-function-history-table h2.history-title')?.textContent?.trim(),
+    ).toContain('Historial de Algebra');
     const rows = Array.from(root.querySelectorAll('app-function-history-table tbody tr'));
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain(
@@ -1266,8 +1281,13 @@ describe('LlmFunctionPageComponent', () => {
       expect(models.policyImpact).toHaveBeenCalledWith('TUTOR', 'TEACHER_KEY_ONLY');
       expect(models.coursePolicyImpact).not.toHaveBeenCalled();
       const drawer = root.querySelector('generic-drawer')!;
-      expect(drawer.textContent).toContain('Impact Tutor -> Docente');
-      expect(drawer.textContent).toContain('Affected: 3');
+      const callout = drawer.querySelector('generic-callout')!;
+      expect(callout.textContent).toContain('Impact Tutor -> Docente');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '3 courses affected',
+      );
+      expect(callout.querySelector('.impact-note')).toBeNull();
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
       expect(drawer.querySelector('generic-checkbox')).toBeNull();
     });
 
@@ -1286,12 +1306,18 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
       expect(models.policyImpact).toHaveBeenCalledWith('TUTOR', 'OFF');
       expect(page.needsOffAcknowledge()).toBe(true);
-      expect(root.querySelector('generic-drawer')?.textContent).toContain(
-        '3 courses off for Tutor',
+      const callout = root.querySelector('generic-drawer generic-callout')!;
+      expect(callout.textContent).toContain('3 courses off for Tutor');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '3 courses affected · 1 teacher key · Notices: 1 teacher',
       );
-      expect(root.querySelector('generic-drawer generic-checkbox')?.textContent).toContain(
-        'Acknowledge Tutor in 3 courses',
+      expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+        'Only teachers who activated their key for the course and function are notified.',
       );
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
+      const checkboxHost = root.querySelector('generic-drawer generic-checkbox')!;
+      expect(checkboxHost.textContent).toContain('Acknowledge Tutor in 3 courses');
+      expect(root.querySelector('generic-drawer generic-disclosure')).toBeNull();
       expect(applyButton(root).disabled).toBe(true);
       root
         .querySelector<HTMLInputElement>('generic-drawer generic-checkbox input[type="checkbox"]')!
@@ -1354,6 +1380,27 @@ describe('LlmFunctionPageComponent', () => {
       expect(page.editTarget()).toEqual({ kind: 'general' });
       expect(page.applyIds()).toBeNull();
       expect(root.querySelectorAll('generic-drawer')).toHaveLength(1);
+    });
+
+    it('disables Aplicar with the no-changes hint on open and enables it after a real change', async () => {
+      const { harness, root, editor } = await openGeneral();
+      const hint = (): HTMLElement | null => root.querySelector('#apply-no-changes-hint');
+
+      expect(applyButton(root).disabled).toBe(true);
+      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
+      expect(applyButton(root).getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
+
+      editor.reason.set('Only a reason');
+      editor.onEffective('now');
+      harness.detectChanges();
+      expect(applyButton(root).disabled).toBe(true);
+      expect(hint()).toBeTruthy();
+
+      editor.onMode('ORGANIZATION');
+      harness.detectChanges();
+      expect(applyButton(root).disabled).toBe(false);
+      expect(hint()).toBeNull();
+      expect(applyButton(root).getAttribute('aria-describedby')).toBeNull();
     });
   });
 
@@ -1426,13 +1473,14 @@ describe('LlmFunctionPageComponent', () => {
 
       const labels = page.historyCourseOptions().map(option => option.label);
 
-      expect(labels[1]).toContain('Programming · ');
-      expect(labels[1]).toContain('2026');
-      expect(labels[2]).toContain('2027');
-      expect(labels[1]).not.toBe(labels[2]);
-      expect(labels[3]).toBe('No dates');
+      expect(labels).toHaveLength(3);
+      expect(labels[0]).toContain('Programming · ');
+      expect(labels[0]).toContain('2026');
+      expect(labels[1]).toContain('2027');
+      expect(labels[0]).not.toBe(labels[1]);
+      expect(labels[2]).toBe('No dates');
       page.historyCourseId.set('a2');
-      expect(page.historyCourseName()).toBe(labels[2]);
+      expect(page.historyCourseName()).toBe(labels[1]);
       catalog.entries.set(before);
     });
   });
@@ -1683,7 +1731,7 @@ describe('LlmFunctionPageComponent', () => {
     }
   });
 
-  it('forwards modelSummary for chain functions and inlineModelEditor for others', async () => {
+  it('forwards modelSummary for chain functions and inlineModelEditor for others, the evaluator included', async () => {
     const { harness, stub } = await settings('/admin/llm/models/tutor');
     expect(stub.modelSummary()).toBe(true);
     expect(stub.inlineModelEditor()).toBe(false);
@@ -1692,6 +1740,11 @@ describe('LlmFunctionPageComponent', () => {
     harness.detectChanges();
     expect(stub.modelSummary()).toBe(true);
     expect(stub.inlineModelEditor()).toBe(false);
+
+    await harness.navigateByUrl('/admin/llm/models/evaluator');
+    harness.detectChanges();
+    expect(stub.modelSummary()).toBe(false);
+    expect(stub.inlineModelEditor()).toBe(true);
 
     await harness.navigateByUrl('/admin/llm/models/agent');
     harness.detectChanges();
@@ -1774,6 +1827,7 @@ describe('LlmFunctionPageComponent', () => {
     });
 
     it('calls applyEditor.save() when clicking Aplicar in the drawer footer without opening a second modal for OFF', async () => {
+      generalInOrganization();
       const { harness, page, root } = await settings();
       page.openApply(['c2']);
       harness.detectChanges();
@@ -1864,14 +1918,32 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
 
       expect(models.coursePolicyImpact).toHaveBeenCalledWith('TUTOR', 'c2', 'TEACHER_KEY_ONLY');
-      const callout = root.querySelector('generic-drawer generic-callout');
+      const drawer = root.querySelector('generic-drawer')!;
+      const callout = drawer.querySelector('generic-callout')!;
       expect(callout).toBeTruthy();
-      expect(callout?.textContent).toContain('admin.llm.policy.impact.title');
-      expect(callout?.textContent).toContain('Impact Tutor -> Docente');
-      expect(callout?.textContent).toContain('Affected: 1');
-      expect(callout?.textContent).toContain('Keys: 2');
-      expect(callout?.textContent).toContain('Notices: 2 teachers');
+      expect(callout.textContent).toContain('admin.llm.policy.impact.title');
+      expect(callout.textContent).toContain('Impact Tutor -> Docente');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '1 course affected · 2 teacher keys · Notices: 2 teachers',
+      );
+      expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+        'Only teachers who activated their key for the course and function are notified.',
+      );
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
       expect(root.querySelector('generic-drawer generic-checkbox')).toBeNull();
+
+      const fallbackSwitch = drawer.querySelector('generic-switch')!;
+      const reasonTextarea = drawer.querySelector('generic-textarea')!;
+      expect(
+        fallbackSwitch.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        callout.compareDocumentPosition(reasonTextarea) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const textareaCmp = harness.routeDebugElement!.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+      expect(textareaCmp.rows()).toBe(2);
+      expect(reasonTextarea.querySelector('textarea')?.getAttribute('rows')).toBe('2');
 
       const impactCallsBeforeSave = models.coursePolicyImpact.mock.calls.length;
       const applyBtn = Array.from(
@@ -1926,13 +1998,17 @@ describe('LlmFunctionPageComponent', () => {
         ['c2', 'c3'],
         'ORGANIZATION',
       );
-      const callout = root.querySelector('generic-drawer generic-callout');
+      const callout = root.querySelector('generic-drawer generic-callout')!;
       expect(callout).toBeTruthy();
-      expect(callout?.textContent).toContain('admin.llm.policy.impact.title');
-      expect(callout?.textContent).toContain('Impact Tutor -> Organización');
-      expect(callout?.textContent).toContain('Affected: 2');
-      expect(callout?.textContent).toContain('Keys: 3');
-      expect(callout?.textContent).toContain('Notices: 3 teachers');
+      expect(callout.textContent).toContain('admin.llm.policy.impact.title');
+      expect(callout.textContent).toContain('Impact Tutor -> Organización');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '2 courses affected · 3 teacher keys · Notices: 3 teachers',
+      );
+      expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+        'Only teachers who activated their key for the course and function are notified.',
+      );
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
       expect(root.querySelector('generic-drawer generic-checkbox')).toBeNull();
 
       const editor = (
@@ -2009,9 +2085,13 @@ describe('LlmFunctionPageComponent', () => {
       expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
         'Impact Tutor -> Docente',
       );
-      expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
-        'Keys: 2',
-      );
+      expect(
+        root.querySelector('generic-drawer generic-callout .impact-summary')?.textContent?.trim(),
+      ).toBe('1 course affected · 2 teacher keys · Notices: 2 teachers');
+      expect(
+        root.querySelector('generic-drawer generic-callout .impact-note')?.textContent?.trim(),
+      ).toBe('Only teachers who activated their key for the course and function are notified.');
+      expect(root.querySelector('generic-drawer generic-disclosure')).toBeNull();
 
       editor.onMode('OFF');
       harness.detectChanges();
@@ -2022,9 +2102,13 @@ describe('LlmFunctionPageComponent', () => {
       expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
         'Programming off for Tutor',
       );
-      expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
-        'Keys: 4',
-      );
+      expect(
+        root.querySelector('generic-drawer generic-callout .impact-summary')?.textContent?.trim(),
+      ).toBe('1 course affected · 4 teacher keys · Notices: 4 teachers');
+      expect(
+        root.querySelector('generic-drawer generic-callout .impact-note')?.textContent?.trim(),
+      ).toBe('Only teachers who activated their key for the course and function are notified.');
+      expect(root.querySelector('generic-drawer generic-disclosure')).toBeNull();
 
       const callsBefore = models.coursePolicyImpact.mock.calls.length;
       editor.onMode('ORGANIZATION');
@@ -2061,12 +2145,16 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
 
       expect(models.coursePolicyImpact).toHaveBeenCalledWith('TUTOR', 'c1', 'OFF');
-      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]');
+      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
       expect(callout).toBeTruthy();
-      expect(callout?.textContent).toContain('Algebra off for Tutor');
-      expect(callout?.textContent).toContain('Affected: 1');
-      expect(callout?.textContent).toContain('Keys: 0');
-      expect(callout?.textContent).toContain('admin.llm.functionPage.impact.noticesNone');
+      expect(callout.textContent).toContain('Algebra off for Tutor');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '1 course affected · 0 teacher keys · Notices: no teacher',
+      );
+      expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+        'Only teachers who activated their key for the course and function are notified.',
+      );
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
       expect(root.querySelector('generic-drawer generic-checkbox')).toBeNull();
 
       editor.reason.set('Disable course');
@@ -2156,19 +2244,29 @@ describe('LlmFunctionPageComponent', () => {
       harness.detectChanges();
 
       expect(models.bulkCoursePolicyImpact).toHaveBeenCalledWith('TUTOR', ['c2', 'c3'], 'OFF');
-      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]');
-      expect(callout?.textContent).toContain('2 courses off for Tutor');
-      expect(callout?.textContent).toContain('Affected: 2');
-      expect(callout?.textContent).toContain('Keys: 3');
-      expect(callout?.textContent).toContain('Notices: 3 teachers');
+      const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
+      expect(callout.textContent).toContain('2 courses off for Tutor');
+      expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+        '2 courses affected · 3 teacher keys · Notices: 3 teachers',
+      );
+      expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+        'Only teachers who activated their key for the course and function are notified.',
+      );
+      expect(callout.querySelector('generic-disclosure')).toBeNull();
 
-      const checkbox = root.querySelector<HTMLInputElement>(
-        'generic-drawer generic-checkbox input[type="checkbox"]',
-      );
+      const checkboxHost = root.querySelector('generic-drawer generic-checkbox.off-acknowledge')!;
+      const checkbox = checkboxHost.querySelector<HTMLInputElement>('input[type="checkbox"]');
       expect(checkbox).toBeTruthy();
-      expect(root.querySelector('generic-drawer generic-checkbox')?.textContent).toContain(
-        'Acknowledge Tutor in 2 courses',
-      );
+      expect(checkboxHost.closest('.impact-block')).toBeNull();
+      expect(root.querySelector('generic-drawer generic-disclosure')).toBeNull();
+      expect(checkboxHost.textContent).toContain('Acknowledge Tutor in 2 courses');
+      const reasonTextarea = root.querySelector('generic-drawer generic-textarea')!;
+      expect(
+        callout.compareDocumentPosition(checkboxHost) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        reasonTextarea.compareDocumentPosition(checkboxHost) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(applyBtn().disabled).toBe(true);
 
       checkbox!.click();
@@ -2485,6 +2583,74 @@ describe('LlmFunctionPageComponent', () => {
         root.querySelector('generic-modal generic-callout[tone="danger"]')?.textContent,
       ).toContain('errors.conflict');
     });
+
+    it('disables Aplicar with hint on open for exception, course without exception, and bulk, and enables it after a real change', async () => {
+      const { harness, page, root } = await settings();
+      const applyBtn = (): HTMLButtonElement =>
+        Array.from(root.querySelectorAll<HTMLButtonElement>('generic-drawer [footer] button')).find(
+          btn => btn.textContent?.trim() === 'admin.llm.functionPage.applyConfirm',
+        )!;
+      const hint = (): HTMLElement | null => root.querySelector('#apply-no-changes-hint');
+
+      // 1. Course with an exception (c1: TEACHER_KEY_ONLY)
+      page.openApply(['c1']);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(applyBtn().disabled).toBe(true);
+      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
+      expect(applyBtn().getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
+
+      const exceptionEditor = editorOf(page);
+      exceptionEditor.onEffective('now');
+      exceptionEditor.reason.set('Just a reason');
+      harness.detectChanges();
+      expect(applyBtn().disabled).toBe(true);
+
+      exceptionEditor.onFallback(false);
+      harness.detectChanges();
+      expect(applyBtn().disabled).toBe(false);
+      expect(hint()).toBeNull();
+      expect(applyBtn().getAttribute('aria-describedby')).toBeNull();
+      page.closeApply();
+      harness.detectChanges();
+
+      // 2. Course without an exception (c2: compares against general OFF)
+      page.openApply(['c2']);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      const plainEditor = editorOf(page);
+      expect(plainEditor.baseline()).toEqual(page.policyOfFunction());
+      expect(applyBtn().disabled).toBe(true);
+      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
+      expect(applyBtn().getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
+
+      plainEditor.onMode('ORGANIZATION');
+      harness.detectChanges();
+      expect(applyBtn().disabled).toBe(false);
+      expect(hint()).toBeNull();
+      expect(applyBtn().getAttribute('aria-describedby')).toBeNull();
+      page.closeApply();
+      harness.detectChanges();
+
+      // 3. Bulk selection (c2, c3: compares against general OFF)
+      page.openApply(['c2', 'c3']);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      const bulkEditor = editorOf(page);
+      expect(bulkEditor.baseline()).toEqual(page.policyOfFunction());
+      expect(applyBtn().disabled).toBe(true);
+      expect(hint()?.textContent?.trim()).toBe('admin.llm.functionPage.customizeDrawer.noChanges');
+      expect(applyBtn().getAttribute('aria-describedby')).toBe('apply-no-changes-hint');
+
+      bulkEditor.onMode('ORGANIZATION');
+      harness.detectChanges();
+      expect(applyBtn().disabled).toBe(false);
+      expect(hint()).toBeNull();
+      expect(applyBtn().getAttribute('aria-describedby')).toBeNull();
+    });
   });
 });
 
@@ -2537,6 +2703,14 @@ describe('LlmFunctionPageComponent with real model panel', () => {
       removeAgentModel: vi.fn(() => of(undefined)),
       policyImpact: vi.fn(() =>
         of({ function: 'TUTOR', mode: 'ORGANIZATION', coursesAffected: 1 }),
+      ),
+      coursePolicyImpact: vi.fn(() =>
+        of({
+          function: 'TUTOR',
+          mode: 'OFF',
+          coursesAffected: 1,
+          teacherKeysAffected: 0,
+        }),
       ),
     };
     const providers = {
@@ -2650,5 +2824,33 @@ describe('LlmFunctionPageComponent with real model panel', () => {
     harness.detectChanges();
     expect(page.notice()).toContain('Se guardaron los cambios.');
     expect(root.querySelector('.save-bar')).toBeNull();
+  });
+
+  it('renders the Spanish impact summary and notice rule in the customize drawer without a disclosure', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor');
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    const page = harness.routeDebugElement!.componentInstance as LlmFunctionPageComponent;
+
+    page.openApply(['c1']);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const editor = editorOf(page);
+    editor.onMode('OFF');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const callout = root.querySelector('generic-drawer generic-callout[tone="warning"]')!;
+    expect(callout).toBeTruthy();
+    expect(callout.querySelector('.impact-summary')?.textContent?.trim()).toBe(
+      '1 curso afectado · 0 keys de docentes · Avisos: ningún docente',
+    );
+    expect(callout.querySelector('.impact-note')?.textContent?.trim()).toBe(
+      'Solo se avisa a los docentes que activaron su key en el curso y la función.',
+    );
+    expect(callout.querySelector('generic-disclosure')).toBeNull();
   });
 });

@@ -184,66 +184,71 @@
           [courseIds]="applyCourseIds()"
           [versions]="applyVersions()"
           [policy]="applyPolicy()"
+          [baseline]="applyBaseline()"
           [organizationServes]="true"
           [dialogMode]="true"
           [confirmChange]="confirmPolicyChange"
           [errorText]="applyErrorText"
           (saveDone)="onApplySaved($event)"
-        />
-        @if (showInlineImpact()) {
-          @if (applyImpactLoading()) {
-            <p class="muted" role="status">{{ 'admin.llm.policy.impact.loading' | t }}</p>
-          } @else if (applyImpactError()) {
-            <generic-callout tone="warning">
-              {{ 'admin.llm.policy.impact.loadError' | t }}
-            </generic-callout>
-          } @else if (applyImpact(); as impact) {
-            <generic-callout
-              [tone]="applyImpactTone()"
-              [attr.tone]="applyImpactTone()"
-              [title]="applyImpactTitle(impact, applyEditor.mode())"
-            >
-              @if (applyEditor.mode() !== 'OFF') {
-                <p class="impact-headline">{{ applyImpactHeadline(applyEditor.mode()) }}</p>
+        >
+          @if (showInlineImpact()) {
+            <div class="impact-block" policyImpact>
+              @if (applyImpactLoading()) {
+                <p class="muted" role="status">{{ 'admin.llm.policy.impact.loading' | t }}</p>
+              } @else if (applyImpactError()) {
+                <generic-callout tone="warning">
+                  {{ 'admin.llm.policy.impact.loadError' | t }}
+                </generic-callout>
+              } @else if (applyImpact(); as impact) {
+                <generic-callout
+                  [tone]="applyImpactTone()"
+                  [attr.tone]="applyImpactTone()"
+                  [title]="applyImpactTitle(impact, applyEditor.mode())"
+                >
+                  @if (applyEditor.mode() !== 'OFF') {
+                    <p class="impact-headline">{{ applyImpactHeadline(applyEditor.mode()) }}</p>
+                  }
+                  <p class="impact-summary">{{ impactSummaryText(impact) }}</p>
+                  @if (
+                    impact.teacherKeysAffected !== null && impact.teacherKeysAffected !== undefined
+                  ) {
+                    <p class="impact-note">
+                      {{ 'admin.llm.functionPage.impact.noticeRule' | t }}
+                    </p>
+                  }
+                </generic-callout>
               }
-              <ul class="impact-list">
-                <li>
-                  {{
-                    'admin.llm.functionPage.impact.coursesAffected'
-                      | t: { count: impact.coursesAffected }
-                  }}
-                </li>
-                @if (
-                  impact.teacherKeysAffected !== null && impact.teacherKeysAffected !== undefined
-                ) {
-                  <li>
-                    {{
-                      'admin.llm.functionPage.impact.teacherKeysAffected'
-                        | t: { count: impact.teacherKeysAffected }
-                    }}
-                  </li>
-                  <li>{{ impactNoticesText(impact.teacherKeysAffected) }}</li>
-                }
-              </ul>
-            </generic-callout>
+            </div>
           }
-          @if (needsOffAcknowledge()) {
-            <generic-checkbox
-              [label]="
-                'admin.llm.functionPage.impact.acknowledge'
-                  | t: { function: functionName(), count: applyImpactCount() }
-              "
-              [checked]="offAcknowledged()"
-              (checkedChange)="offAcknowledged.set($event)"
-            />
-          }
+        </app-llm-function-policy>
+        <!-- The acknowledgement closes the form, right above Aplicar, after the reason. -->
+        @if (needsOffAcknowledge()) {
+          <generic-checkbox
+            class="off-acknowledge"
+            [label]="
+              'admin.llm.functionPage.impact.acknowledge'
+                | t: { function: functionName(), count: applyImpactCount() }
+            "
+            [checked]="offAcknowledged()"
+            (checkedChange)="offAcknowledged.set($event)"
+          />
         }
       </div>
       <div footer class="dialog-actions">
+        @if (applyNoChanges()) {
+          <p class="muted" id="apply-no-changes-hint">
+            {{ 'admin.llm.functionPage.customizeDrawer.noChanges' | t }}
+          </p>
+        }
         <generic-button variant="ghost" [disabled]="applySaving()" (click)="closeApply()">
           {{ 'common.actions.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="applyDisabled()" (click)="applyEditor.save()">
+        <generic-button
+          variant="primary"
+          [disabled]="applyDisabled()"
+          [ariaDescribedBy]="applyNoChanges() ? 'apply-no-changes-hint' : null"
+          (click)="applyEditor.save()"
+        >
           {{
             (applySaving() ? 'common.actions.saving' : 'admin.llm.functionPage.applyConfirm') | t
           }}

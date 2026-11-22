@@ -188,13 +188,18 @@
   padding-inline-start: var(--space-5);
 }
 
-.impact-headline {
+.impact-block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.impact-headline,
+.impact-summary {
   margin: var(--space-1) 0 0;
 }
 
-.impact-list {
-  display: grid;
-  gap: var(--space-1);
+.impact-note {
   margin: var(--space-2) 0 0;
-  padding-inline-start: var(--space-5);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
