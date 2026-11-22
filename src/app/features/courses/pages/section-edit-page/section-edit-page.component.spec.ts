@@ -117,16 +117,16 @@ describe('SectionEditPageComponent', () => {
     expect(open).toHaveBeenCalledWith(COHORT_ID, 'rm-2');
   });
 
-  it('resolves initialTab from the optional step query parameter', () => {
+  it('resolves initialTab from the optional stepStart query parameter', () => {
     expect(fixture.componentInstance.initialTab()).toBe('general');
 
-    fixture.componentRef.setInput('step', 'rules');
+    fixture.componentRef.setInput('stepStart', 'rules');
     expect(fixture.componentInstance.initialTab()).toBe('rules');
 
-    fixture.componentRef.setInput('step', 'content');
+    fixture.componentRef.setInput('stepStart', 'content');
     expect(fixture.componentInstance.initialTab()).toBe('content');
 
-    fixture.componentRef.setInput('step', 'unknown');
+    fixture.componentRef.setInput('stepStart', 'unknown');
     expect(fixture.componentInstance.initialTab()).toBe('general');
   });
 });

@@ -1505,7 +1505,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           queryParams: {
             returnUrl: this.router.url,
             ...(this.store.roadmapId() ? { roadmapId: this.store.roadmapId() } : {}),
-            ...(step ? { step } : {}),
+            ...(step ? { stepStart: step } : {}),
           },
         },
       );

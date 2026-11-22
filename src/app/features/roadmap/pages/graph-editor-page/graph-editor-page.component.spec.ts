@@ -1163,7 +1163,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
       {
         queryParams: {
           returnUrl: router.url,
-          step: 'rules',
+          stepStart: 'rules',
         },
       },
     );
