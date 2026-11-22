@@ -239,7 +239,8 @@ describe('AttemptReviewPageComponent', () => {
     expect(questionAt(0).textContent).toContain('25,00 de 25,00 pts');
     expect(questionAt(1).textContent).toContain('Incorrecta');
     expect(questionAt(1).textContent).toContain('a = 2');
-    expect(questionAt(1).textContent).toContain('6');
+    // The drawn calculated answer keeps the student's number in its input, not in the text.
+    expect(questionAt(1).querySelector<HTMLInputElement>('input')?.value).toBe('6');
     expect(questionAt(2).textContent).toContain('Parcialmente correcta');
     expect(questionAt(2).textContent).toContain('A');
     expect(questionAt(2).textContent).toContain('B');
@@ -251,16 +252,17 @@ describe('AttemptReviewPageComponent', () => {
   it('puts the score in the header of its card, and the answer in a box of its own', () => {
     render();
 
-    const head = questionAt(0).querySelector<HTMLElement>('.question-head');
-    expect(head?.querySelector('.status')?.textContent).toContain('Correcta');
-    expect(head?.querySelector('.status')?.textContent).toContain('25,00 de 25,00 pts');
+    // The open answer is the one still read as text: the other types are drawn with their statement.
+    const head = questionAt(3).querySelector<HTMLElement>('.question-head');
+    expect(head?.querySelector('.status')?.textContent).toContain('Pendiente de corrección');
+    expect(head?.querySelector('.status')?.textContent).toContain('Sin puntaje de 25,00 pts');
     expect([...(head?.children ?? [])].map(child => child.tagName)).toEqual([
       'H2',
       'APP-STATEMENT-VIEW',
       'DIV',
     ]);
-    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
-    expect(questionAt(0).querySelector('.answer-box li')).not.toBeNull();
+    expect(questionAt(3).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(questionAt(3).querySelector('.answer-box li')).not.toBeNull();
   });
 
   it('marks a question a professor still has to grade as pending (HU30-CA2)', () => {
@@ -1060,20 +1062,14 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
     expect(questionAt(0).querySelector('.question-head .statement')).toBeNull();
   });
 
-  it('keeps "Tu respuesta" for every question while the answers are not revealed', () => {
+  it('draws the answer of each question without its key while the answers are not revealed', () => {
     render({ answersRevealed: false, questions: [] });
 
     expect(fixture.debugElement.queryAll(By.directive(TheoryQuestionAnswerComponent)).length).toBe(
-      0,
+      2,
     );
-    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(host().querySelectorAll('.tpi-choice.correct, .tpi-choice.incorrect').length).toBe(0);
     expect(text()).toContain('Por ahora no se muestra la respuesta correcta.');
-  });
-
-  it('keeps "Tu respuesta" for an answer whose type has no key view', () => {
-    render({ answersRevealed: true, questions: [{ itemVersionId: 1, correctAnswer: null }] });
-
-    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
   });
 
   it('hides the questions and says so when the challenge only shows the grade', () => {
@@ -1194,5 +1190,322 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
 
       expect(service.load).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('AttemptReviewPageComponent answer view for every answerable type', () => {
+  const ATTEMPT = 'att-answer-view';
+  const view: StudentContent = {
+    contentId: 'c-1',
+    questions: [
+      {
+        itemVersionId: 1,
+        statement: 'Elegi una',
+        type: 'MULTIPLE_CHOICE',
+        points: 10,
+        payload: { options: ['A', 'B'] },
+      },
+      {
+        itemVersionId: 2,
+        statement: 'Verdadero o falso',
+        type: 'TRUE_FALSE',
+        points: 10,
+        payload: {},
+      },
+      { itemVersionId: 3, statement: 'Texto corto', type: 'SHORT_ANSWER', points: 10, payload: {} },
+      { itemVersionId: 4, statement: 'Numero', type: 'NUMERIC', points: 10, payload: {} },
+      {
+        itemVersionId: 5,
+        statement: 'Ordena',
+        type: 'ORDERING',
+        points: 10,
+        payload: { items: ['x', 'y'] },
+      },
+      {
+        itemVersionId: 6,
+        statement: 'Pares',
+        type: 'MATCHING',
+        points: 10,
+        payload: { left: ['a', 'b'], right: ['1', '2'] },
+      },
+      {
+        itemVersionId: 7,
+        statement: 'Huecos',
+        type: 'MISSING_WORD',
+        points: 10,
+        payload: {
+          text: 'Hola ___ y ___',
+          gaps: [{ options: ['x', 'y'] }, { options: ['z', 'w'] }],
+        },
+      },
+      {
+        itemVersionId: 8,
+        statement: 'Cloze',
+        type: 'CLOZE',
+        points: 10,
+        payload: {
+          text: 'Uno ___ dos ___',
+          blanks: [
+            { type: 'NUMERIC', payload: {} },
+            { type: 'SHORT_ANSWER', payload: {} },
+          ],
+        },
+      },
+      {
+        itemVersionId: 9,
+        statement: 'Calculo',
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        points: 10,
+        payload: { values: { b: 7 }, options: [9, 12.5, 14, 16] },
+      },
+      { itemVersionId: 10, statement: 'Abierta', type: 'OPEN_ANSWER', points: 10, payload: {} },
+    ],
+    draft: {
+      savedAt: 'x',
+      answers: [
+        { itemVersionId: 1, response: { selectedIndex: 0 } },
+        { itemVersionId: 2, response: { value: false } },
+        { itemVersionId: 3, response: { answer: 'bytecode' } },
+        { itemVersionId: 4, response: { value: 0 } },
+        { itemVersionId: 5, response: { order: ['y', 'x'] } },
+        { itemVersionId: 6, response: { pairs: [{ left: 'a', right: '1' }] } },
+        { itemVersionId: 7, response: { selectedIndexes: [1] } },
+        { itemVersionId: 8, response: { blanks: [{ index: 0, response: { value: 0 } }] } },
+        { itemVersionId: 9, response: { selectedIndex: 2 } },
+        { itemVersionId: 10, response: { answer: 'texto' } },
+      ],
+    },
+  };
+  const result: AttemptResult = {
+    attemptId: ATTEMPT,
+    status: 'GRADED',
+    submitted: true,
+    correction: 'DEFERRED',
+    grade: 0,
+    submittedAt: null,
+    items: [],
+    manuallyAdjusted: false,
+  };
+  const service = { load: vi.fn() };
+  const appeals = { list: vi.fn(), appeal: vi.fn() };
+  let fixture: ComponentFixture<AttemptReviewPageComponent>;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const questionAt = (index: number): HTMLElement =>
+    host().querySelectorAll<HTMLElement>('li.question')[index];
+  const drawn = (): TheoryQuestionAnswerComponent[] =>
+    fixture.debugElement
+      .queryAll(By.directive(TheoryQuestionAnswerComponent))
+      .map(debug => debug.componentInstance as TheoryQuestionAnswerComponent);
+
+  /** What `/review` gives with the correction shown and the key not revealed yet. */
+  const unrevealed = { answersRevealed: false, questions: [] };
+  /** The result with the points of every question: the correction is known without `/review`. */
+  const corrected: AttemptResult = {
+    ...result,
+    items: view.questions.map(question => ({
+      itemVersionId: question.itemVersionId,
+      pointsObtained: 0,
+      pointsPossible: question.points,
+    })),
+  };
+
+  /** Renders the review of the attempt; `feedback` is what `/review` gave, null when it failed. */
+  const render = (
+    feedback: unknown,
+    answers: StudentContent = view,
+    graded: AttemptResult = result,
+  ): void => {
+    service.load.mockReturnValue(of({ view: answers, result: graded, feedback }));
+    fixture = TestBed.createComponent(AttemptReviewPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    service.load.mockReset();
+    appeals.list.mockReset();
+    appeals.appeal.mockReset();
+    appeals.list.mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
+        { provide: AttemptReviewService, useValue: service },
+        { provide: StudentAppealService, useValue: appeals },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
+    });
+  });
+
+  it('draws the student answer of every answerable type, and keeps an open answer as text', () => {
+    render(unrevealed);
+
+    expect(drawn().length).toBe(9);
+    for (let index = 0; index < 9; index++) {
+      expect(questionAt(index).querySelector('app-theory-question-answer')).not.toBeNull();
+    }
+    expect(questionAt(9).querySelector('app-theory-question-answer')).toBeNull();
+    expect(questionAt(9).querySelector('ul.answer')?.textContent).toContain('texto');
+  });
+
+  it('marks no key while the review does not reveal it', () => {
+    render({ answersRevealed: false, questions: [] });
+
+    expect(drawn().every(answer => answer.reveal() === undefined)).toBe(true);
+    expect(host().querySelectorAll('.tpi-choice.correct, .tpi-choice.incorrect').length).toBe(0);
+  });
+
+  it('shows the answers without a key and without an error when /review failed', () => {
+    // The result carries the points, so the correction is known to be shown even without /review.
+    render(null, view, corrected);
+
+    expect(drawn().every(answer => answer.reveal() === undefined)).toBe(true);
+    expect(host().querySelector('app-error-state')).toBeNull();
+    expect(questionAt(0).querySelector('.tpi-choice')).not.toBeNull();
+  });
+
+  it('marks the key of the choice types once revealed, and gives the calculated one its draw', () => {
+    render({
+      answersRevealed: true,
+      questions: [
+        { itemVersionId: 1, correctAnswer: { correctIndex: 1 } },
+        { itemVersionId: 2, correctAnswer: { correctValue: false } },
+        { itemVersionId: 3, correctAnswer: { answers: ['bytecode'] } },
+        { itemVersionId: 9, correctAnswer: { expectedValue: 14 } },
+      ],
+    });
+
+    const answers = drawn();
+    expect(answers[0].reveal()).toEqual({ correctIndex: 1 });
+    expect(answers[1].reveal()).toEqual({ correctValue: false });
+    expect(answers[2].reveal()).toBeUndefined();
+    expect(answers[8].reveal()).toEqual({ expectedValue: 14, options: [9, 12.5, 14, 16] });
+    expect(host().querySelectorAll('.tpi-choice.correct').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps false and zero as the answers they are, not as unanswered', () => {
+    render(unrevealed);
+
+    expect(questionAt(1).textContent).not.toContain('Sin responder');
+    expect(drawn()[1].response()).toEqual({ value: false });
+    expect(questionAt(3).textContent).not.toContain('Sin responder');
+    expect(questionAt(3).querySelector<HTMLInputElement>('input')?.value).toBe('0');
+  });
+
+  it('says "Sin responder" for an unanswered ordering, without its initial order', () => {
+    const left = {
+      ...view,
+      draft: {
+        savedAt: 'x',
+        answers: view.draft?.answers.filter(a => a.itemVersionId !== 5) ?? [],
+      },
+    };
+    render(unrevealed, left);
+
+    expect(questionAt(4).textContent).toContain('No respondiste esta pregunta.');
+    expect(questionAt(4).querySelector('ol.ordering-list')).toBeNull();
+    expect(questionAt(4).querySelector('app-theory-question-answer')).toBeNull();
+  });
+
+  it('draws a partial cloze with the blank answered and the other one empty', () => {
+    render(unrevealed);
+
+    const inputs = questionAt(7).querySelectorAll<HTMLInputElement>('input');
+    expect(inputs[0].value).toBe('0');
+    expect(inputs[1].value).toBe('');
+    expect(questionAt(7).textContent).not.toContain('Sin responder');
+  });
+
+  it('keeps an unanswered choice with its key marked under "Sin responder"', () => {
+    const left = {
+      ...view,
+      draft: {
+        savedAt: 'x',
+        answers: view.draft?.answers.filter(a => a.itemVersionId !== 1) ?? [],
+      },
+    };
+    render(
+      {
+        answersRevealed: true,
+        questions: [{ itemVersionId: 1, correctAnswer: { correctIndex: 1 } }],
+      },
+      left,
+    );
+
+    expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
+    expect(drawn()[0].reveal()).toEqual({ correctIndex: 1 });
+  });
+
+  it('draws every answer neutral while the correction is withheld, a missing choice included', () => {
+    const left = {
+      ...view,
+      draft: {
+        savedAt: 'x',
+        answers:
+          view.draft?.answers.filter(a => a.itemVersionId !== 1 && a.itemVersionId !== 5) ?? [],
+      },
+    };
+    render(
+      {
+        correctionVisible: false,
+        submittedAnswersVisible: true,
+        correctionRelease: 'ON_PASS',
+        answersRevealed: true,
+        questions: [{ itemVersionId: 1, correctAnswer: { correctIndex: 1 } }],
+      },
+      left,
+    );
+
+    // The unanswered choice keeps its options under "Sin responder", without the withheld key.
+    expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
+    expect(questionAt(0).querySelector('app-theory-question-answer')).not.toBeNull();
+    // An unanswered ordering is never drawn with its starting order.
+    expect(questionAt(4).querySelector('app-theory-question-answer')).toBeNull();
+    expect(questionAt(3).querySelector<HTMLInputElement>('input')?.value).toBe('0');
+    expect(drawn().every(answer => answer.reveal() === undefined)).toBe(true);
+    expect(host().querySelectorAll('.tpi-choice.correct, .tpi-choice.incorrect').length).toBe(0);
+    expect(host().querySelector('.status')).toBeNull();
+  });
+
+  it('does not duplicate calculated variables when drawn, and keeps them when unanswered', () => {
+    const withUnansweredCalc: StudentContent = {
+      ...view,
+      questions: [
+        ...view.questions,
+        {
+          itemVersionId: 11,
+          statement: 'Calculada sin responder',
+          type: 'CALCULATED',
+          points: 10,
+          payload: { values: { k: 3 } },
+        },
+      ],
+    };
+    render(unrevealed, withUnansweredCalc);
+
+    // Drawn CALCULATED_MULTIPLE_CHOICE shows variables only inside app-theory-question-answer.
+    expect(questionAt(8).querySelector('ul.variables')).toBeNull();
+    expect(questionAt(8).querySelector('.calculated-values')?.textContent).toContain('b = 7');
+    // Unanswered CALCULATED is not drawn, so the card still renders its variables.
+    expect(questionAt(10).querySelector('app-theory-question-answer')).toBeNull();
+    expect(questionAt(10).querySelector('ul.variables')?.textContent).toContain('k = 3');
   });
 });
