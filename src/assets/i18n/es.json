@@ -42274,14 +42274,11 @@
     },
     "sectionActions": {
       "biome": "Tema / bioma",
-      "rule": "Regla de sección",
+      "edit": "Editar sección",
       "menu": "Acciones de {{ name }}",
       "add": "Agregar subsección",
-      "rename": "Cambiar nombre",
       "show": "Mostrar",
       "hide": "Ocultar",
-      "up": "Subir",
-      "down": "Bajar",
       "delete": "Eliminar",
       "save": "Guardar",
       "saved": "Cambio de sección guardado.",
@@ -42656,8 +42653,7 @@
       "noBiome": "Sin bioma",
       "order": "Orden",
       "nodes": "Nodos",
-      "orderShort": "Orden {{ n }}",
-      "rulesShort": "Prerrequisitos"
+      "orderShort": "Orden {{ n }}"
     },
     "connections": {
       "title": "Conexiones ({{ n }})",
@@ -42753,7 +42749,6 @@
       "clearPrerequisite": "Quitar requisito",
       "contextSection": "Nuevo nodo en {{ section }}.",
       "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
-      "openGeneral": "Crear unidades en General",
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
       "newZone": "+ Subsección",
