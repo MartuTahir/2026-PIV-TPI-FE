@@ -5,6 +5,7 @@ import { I18nPort } from '../../../../core/i18n';
 import { aiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import type { ItemIconColor } from '../../data-access/item-icon';
+import { RobotSkinId, robotSkinIdOf } from '../../data-access/robot-skin';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferPublicationState, parseMarketDateTime } from '../../data-access/offer-publication';
@@ -15,6 +16,7 @@ export const TYPE_TONES: Record<ItemType, Tone> = {
   BOOST_COINS: 'gold',
   LIFE: 'danger',
   AI_CREDITS: 'success',
+  ROBOT_SKIN: 'secondary',
 };
 
 export const TYPE_KINDS: Record<ItemType, ItemKind> = {
@@ -23,7 +25,22 @@ export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   BOOST_COINS: 'coins-boost',
   LIFE: 'heart',
   AI_CREDITS: 'ai-token',
+  // A kit kind that is never drawn: a skin shows the robot instead (see robotSkinId).
+  ROBOT_SKIN: 'shield',
 };
+
+/**
+ * Skin an offer sells, only for the skin type.
+ * @param itemType the offer's item type
+ * @param robotSkinId `robot_skin_id` as the backend sends it
+ * @returns the known skin id, or `null` for any other type or an unknown skin
+ */
+export function robotSkinOf(
+  itemType: ItemType,
+  robotSkinId: string | null | undefined,
+): RobotSkinId | null {
+  return itemType === 'ROBOT_SKIN' ? robotSkinIdOf(robotSkinId) : null;
+}
 
 /** Everything a catalog offer needs to draw itself, resolved from the manage offer. */
 export interface CatalogOfferView<Price extends number | null = number> {
@@ -38,6 +55,16 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly tier: number;
   /** Icon colour the professor picked. */
   readonly variant: ItemIconColor;
+  /**
+   * ROBOT_SKIN only: the skin the card draws (the recoloured IDE robot) instead of a kit sprite.
+   * Absent for every other type.
+   */
+  readonly robotSkinId?: RobotSkinId | null;
+  /**
+   * The offer is set by the platform (a robot skin): the professor sees it read-only, with no edit,
+   * price change or pause.
+   */
+  readonly fixedOffer?: boolean;
   readonly state: OfferPublicationState;
   readonly statusLabel: string;
   /** Greys the art out: anything that is not on sale. */
@@ -177,6 +204,8 @@ export function toCatalogOfferView<Price extends number | null>(
     kind: TYPE_KINDS[offer.itemType],
     tier: offer.icon.shape,
     variant: offer.icon.variant,
+    robotSkinId: robotSkinOf(offer.itemType, offer.robotSkinId),
+    fixedOffer: offer.itemType === 'ROBOT_SKIN',
     state,
     statusLabel: i18n.t(
       awaitingPool ? 'marketplace.shop.status.AWAITING_POOL' : `marketplace.shop.status.${state}`,

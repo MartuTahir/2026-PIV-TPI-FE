@@ -1588,7 +1588,8 @@ export class GoalFormComponent {
             // An empty custom description falls back to the effect, like the shop card.
             (offer.customDescription ?? '') || (offer.effectSummary ?? ''),
             offer.coinPrice,
-            offer.configuration,
+            // A reward is never a skin (isRewardItemAllowed), so there are no extra parameters.
+            offer.configuration as StorefrontOfferConfiguration,
             offer.icon.shape,
             offer.icon.variant,
           )
