@@ -1888,7 +1888,7 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Nota del intento 100,00 / 100');
+    expect(pageText()).toContain('Nota del intento 100 / 100');
     // The question by question detail is in the review page, not in the summary.
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
 
@@ -3678,7 +3678,7 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
         expect(page.delivery()).toBe('idle');
         expect(dialogs().sent).toBeNull();
-        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80 / 100');
         expect(host().querySelector('generic-modal, [role="dialog"]')).toBeNull();
       });
 
@@ -3735,7 +3735,7 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(host().querySelector('app-attempt-item-recap')).toBeNull();
-        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80 / 100');
         expect(navigate).not.toHaveBeenCalled();
       });
 
@@ -3756,7 +3756,7 @@ describe('AttemptPageComponent', () => {
 
         vi.advanceTimersByTime(SENT_MS);
         fixture.detectChanges();
-        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80 / 100');
       });
 
       it('announces the delivery status in a live region, not in a modal', () => {

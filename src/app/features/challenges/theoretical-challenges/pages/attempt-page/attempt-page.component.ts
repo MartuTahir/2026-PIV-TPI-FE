@@ -450,7 +450,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
-                [animationActive]="outcomeTab() === 'reward'"
                 [questionCount]="view()?.questions?.length ?? 0"
                 [answersVisible]="submittedAnswersVisible() !== false"
                 [knownAttemptNumber]="listedAttemptNumber()"

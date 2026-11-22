@@ -147,11 +147,17 @@ describe('AttemptSummaryComponent', () => {
   });
 
   describe('the four figures', () => {
+    it('writes a whole grade with no decimals and a fractional one with the ones it has', () => {
+      expect(kpi(render({ ...GRADED, grade: 100 }), 'score')).toContain('100 / 100');
+      expect(kpi(render({ ...GRADED, grade: 87.5 }), 'score')).toContain('87,5 / 100');
+      expect(kpi(render({ ...GRADED, grade: 87.25 }), 'score')).toContain('87,25 / 100');
+    });
+
     it('shows the grade over the top of its scale, as a grade and not as points', () => {
       const host = render(GRADED, PASSED);
 
       expect(kpi(host, 'score')).toContain('Nota del intento');
-      expect(kpi(host, 'score')).toContain('75,00');
+      expect(kpi(host, 'score')).toContain('75 ');
       expect(kpi(host, 'score')).toContain('/ 100');
       expect(kpi(host, 'score')).toContain('Aprobado');
       expect(kpi(host, 'score')).not.toContain('pts');
@@ -269,7 +275,7 @@ describe('AttemptSummaryComponent', () => {
     it('keeps the grade and the delivery of the result when the settlement timed out', () => {
       const host = render(GRADED, { kind: 'timeout' });
 
-      expect(kpi(host, 'score')).toContain('75,00');
+      expect(kpi(host, 'score')).toContain('75 ');
       expect(kpi(host, 'delivered')).not.toContain('—');
       expect(host.querySelector('.summary-verdict')).toBeNull();
     });
@@ -293,7 +299,7 @@ describe('AttemptSummaryComponent', () => {
     it('shows the grade divided by 10', () => {
       const host = render({ ...GRADED, gradeScale: 10 });
 
-      expect(kpi(host, 'score')).toContain('7,50');
+      expect(kpi(host, 'score')).toContain('7,5 ');
       expect(kpi(host, 'score')).toContain('/ 10');
     });
 
@@ -471,26 +477,6 @@ describe('AttemptSummaryComponent', () => {
 
       expect(host.querySelector('.summary-earned')).toBeNull();
       expect(text(host)).toContain(i18n.t('attemptResult.reward.settling'));
-    });
-  });
-
-  describe('the XP bar', () => {
-    it('draws where the XP comes from under the strip, without a legend', () => {
-      const host = render(GRADED, PASSED);
-
-      expect(host.querySelector('app-xp-bar')).not.toBeNull();
-      expect(text(host.querySelector('app-xp-bar'))).toContain('Por la nota');
-    });
-
-    it('draws no bar when the attempt gave no XP', () => {
-      expect(render(GRADED, { ...PASSED, xp: 0 }).querySelector('app-xp-bar')).toBeNull();
-    });
-
-    it('tells that a grade change adjusted the XP', () => {
-      const host = render(GRADED, { ...PASSED, adjusted: true });
-
-      expect(text(host)).toContain(i18n.t('attemptResult.reward.adjusted'));
-      expect(text(render(GRADED, PASSED))).not.toContain(i18n.t('attemptResult.reward.adjusted'));
     });
   });
 

@@ -17,8 +17,6 @@ import {
   EconomicItemSummary,
   spentBreakdownItems,
 } from '../../../data-access/attempt-economic-breakdown.models';
-import { XpBarComponent } from '../../../practical-review/ui/xp-bar/xp-bar.component';
-import { attemptXpBar } from '../../data-access/attempt-xp-bar';
 import {
   AttemptSettlementStep,
   AttemptVerdict,
@@ -29,7 +27,7 @@ import {
   durationParts,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
-import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
+import { gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { itemRowsOf } from '../../data-access/item-rows';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { ChallengeProgress } from '../../data-access/student-attempt.service';
@@ -85,7 +83,6 @@ const BLANK = ' ';
     GenericStat,
     GenericStatusIcon,
     TPipe,
-    XpBarComponent,
   ],
   template: `
     @if (result().status === 'GRADED') {
@@ -222,24 +219,6 @@ const BLANK = ' ';
             </div>
           } @else if (statusKey(); as key) {
             <p class="summary-note" role="status">{{ key | t }}</p>
-          }
-
-          @if (xpBar(); as bar) {
-            <app-xp-bar
-              class="summary-xp-bar"
-              [segments]="bar.segments"
-              [groups]="bar.groups"
-              [fillPercent]="null"
-              [penalty]="bar.penalty"
-              [ariaLabel]="bar.ariaLabel"
-              [animationActive]="animationActive()"
-              [animationKey]="result().attemptId"
-              [interactive]="false"
-              [showLegend]="false"
-            />
-          }
-          @if (settled()?.kind === 'settled' && adjusted()) {
-            <p class="summary-note">{{ 'attemptResult.reward.adjusted' | t }}</p>
           }
         </div>
       </generic-card>
@@ -563,9 +542,6 @@ export class AttemptSummaryComponent {
   /** The summary of the items is still being read. */
   readonly itemsLoading = input(false);
 
-  /** Whether the bar of the XP draws itself now: false while the tab is hidden. */
-  readonly animationActive = input(true);
-
   /** Whether "Ver revisión" is offered: a practice quiz has no review to show. */
   readonly canViewAnswers = input(true);
 
@@ -591,11 +567,16 @@ export class AttemptSummaryComponent {
   private readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
 
   /**
-   * The grade in the scale of the content, with two decimals, and the top of that scale: "7,50" of
-   * "10". It is a grade, not points: the points of each question are in "Ver revisión".
+   * The grade in the scale of the content and the top of that scale: "7,5" of "10", "100" of
+   * "100". A whole grade has no decimals and a fractional one keeps up to two, as the practical
+   * review writes its score. It is a grade, not points: the points of each question are in
+   * "Ver revisión".
    */
   readonly gradeLabel = computed(() => ({
-    obtained: formatInScale(this.result().grade ?? 0, this.scale(), this.i18n.locale()),
+    obtained: this.regional.number(
+      toScaleCents(this.result().grade ?? 0, this.scale()) / 100,
+      '1.0-2',
+    ),
     scale: this.scale(),
   }));
 
@@ -862,25 +843,5 @@ export class AttemptSummaryComponent {
       if (items.pending) return 'attemptResult.reward.items.noNews';
     }
     return 'attemptResult.attempt.earned.noItems';
-  });
-
-  /** Whether a grade change reversed some XP of the attempt ("Ajuste por cambio de nota"). */
-  protected readonly adjusted = computed(() => {
-    const step = this.settled();
-    return step?.kind === 'settled' && step.adjusted;
-  });
-
-  /** The bar that tells where the XP comes from; null without XP to draw. */
-  protected readonly xpBar = computed(() => {
-    this.i18n.lang();
-    const step = this.settled();
-    const xp = step?.xp;
-    if (typeof xp !== 'number' || xp <= 0) return null;
-    return attemptXpBar({
-      experience: xp,
-      breakdown: step?.kind === 'settled' ? step.experienceBreakdown : null,
-      i18n: this.i18n,
-      regional: this.regional,
-    });
   });
 }
