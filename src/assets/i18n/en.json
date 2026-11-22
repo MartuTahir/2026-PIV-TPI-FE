@@ -33696,7 +33696,7 @@
       "conflictLoad": "Load the current version",
       "conflictKeep": "Keep editing",
       "automaticGradingTitle": "The plan needs automatic grading",
-      "automaticGradingBody": "The challenge is set to \"{{ mode }}\". The grading plan only applies when the tests set the final grade, and the engine will not publish it in this state.",
+      "automaticGradingBody": "The challenge is set to \"{{ mode }}\" and has an active plan. The grading plan only applies when the tests set the final grade, and the engine will not publish it in this state.",
       "automaticGradingAction": "Switch to automatic",
       "automaticGradingPrompt": "\"How it is graded\" is set to \"{{ mode }}\". The plan only applies when the tests set the final grade, so the engine will not publish the challenge. Switch to automatic and save the plan?",
       "automaticGradingConfirm": "Switch and save",

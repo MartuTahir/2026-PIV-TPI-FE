@@ -33696,7 +33696,7 @@
       "conflictLoad": "Cargar la versión actual",
       "conflictKeep": "Seguir editando",
       "automaticGradingTitle": "El plan necesita la corrección automática",
-      "automaticGradingBody": "El desafío está en «{{ mode }}». El plan de corrección solo se aplica cuando las pruebas ponen la nota final, y el motor no deja publicarlo en este estado.",
+      "automaticGradingBody": "El desafío está en «{{ mode }}» y tiene un plan activo. El plan de corrección solo se aplica cuando las pruebas ponen la nota final, y el motor no deja publicarlo en este estado.",
       "automaticGradingAction": "Cambiar a automático",
       "automaticGradingPrompt": "«Cómo se corrige» está en «{{ mode }}». El plan solo se aplica si las pruebas ponen la nota final, así que el motor no va a dejar publicar el desafío. ¿Cambiarlo a automático y guardar el plan?",
       "automaticGradingConfirm": "Cambiar y guardar",

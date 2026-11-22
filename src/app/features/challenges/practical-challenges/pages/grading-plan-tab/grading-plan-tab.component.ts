@@ -226,7 +226,12 @@ export class GradingPlanTabComponent {
   readonly automaticGradingNeeded = computed(() => {
     if (this.automaticGradingGranted()) return false;
     const mode = this.gradingMode();
-    return mode === 'MANUAL' || mode === 'MIXED';
+    if (mode !== 'MANUAL' && mode !== 'MIXED') {
+      return false;
+    }
+    // Without an active plan there is nothing to publish in another mode, and the action would
+    // rewrite the whole definition of a challenge that has no plan at all.
+    return this.activeVersion() !== null;
   });
   /** The current grading mode in the teacher's words, so the warning names what has to move. */
   readonly gradingModeLabel = computed(() => {

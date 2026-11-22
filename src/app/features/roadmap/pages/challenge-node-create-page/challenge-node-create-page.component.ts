@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, type UrlTree } from '@angular/router';
-import { forkJoin, switchMap, throwError } from 'rxjs';
+import { forkJoin, map, switchMap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -4866,6 +4866,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.saving.set(true);
     this.errorMessage.set('');
     this.gradingPlanModeConflict.set(false);
+    // The AI decision travels as the creation sent it: the form holds the raw settings, and only
+    // `settingsToSend` normalises the tutor type and the retry options the engine would reject.
+    const llmAllowed =
+      Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
     this.challenges
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -4874,29 +4878,33 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         switchMap(current =>
           current.currentVersion === null
             ? throwError(() => new Error('The challenge has no version to edit'))
-            : this.challenges.updateChallenge(
-                challengeId,
-                {
-                  title: this.form.title(),
-                  description: this.form.description(),
-                  difficulty: this.form.difficulty(),
-                  retries: Number(this.form.retries()),
-                  approvalThreshold: Number(this.form.approvalThreshold()),
-                  dueDate: null,
-                  opensAt: null,
-                  settings: { ...this.form.settings(), gradingMode: 'AUTOMATIC' },
-                  baseVersion: current.currentVersion,
-                },
-                { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
-              ),
+            : this.challenges
+                .updateChallenge(
+                  challengeId,
+                  {
+                    title: this.form.title(),
+                    description: this.form.description(),
+                    difficulty: this.form.difficulty(),
+                    retries: Number(this.form.retries()),
+                    approvalThreshold: Number(this.form.approvalThreshold()),
+                    dueDate: null,
+                    opensAt: null,
+                    settings: { ...this.form.settingsToSend(llmAllowed), gradingMode: 'AUTOMATIC' },
+                    baseVersion: current.currentVersion,
+                  },
+                  { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+                )
+                .pipe(map(() => current)),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => {
+        next: current => {
           this.gradingPlanConflictId = '';
           this.form.settings.update(settings => ({ ...settings, gradingMode: 'AUTOMATIC' }));
-          this.requestPublication(challengeId, type);
+          // The publication needs the type of the challenge, and `progress` does not carry it when
+          // the node did: the read above always answers it.
+          this.requestPublication(challengeId, type ?? current.type);
         },
         // The mode did not move: the reason still holds, so the message and the action stay up.
         error: (err: unknown) =>

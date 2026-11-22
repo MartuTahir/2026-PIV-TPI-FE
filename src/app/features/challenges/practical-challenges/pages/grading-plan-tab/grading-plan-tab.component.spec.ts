@@ -317,7 +317,7 @@ describe('GradingPlanTabComponent', () => {
 
   it('warns that an active plan needs automatic grading, and moves the challenge when asked', () => {
     storedGradingMode = 'MIXED';
-    render();
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
     fixture.detectChanges();
 
     const warning = (): Element | undefined =>
@@ -345,7 +345,7 @@ describe('GradingPlanTabComponent', () => {
 
   it('holds a save the engine would refuse, and lets it go once the mode moves', () => {
     storedGradingMode = 'MANUAL';
-    render();
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
     const settled = vi.fn();
     tab().changeItem(0, { minimum: 50 });
     expect(tab().canSaveChanges()).toBe(true);
@@ -368,7 +368,7 @@ describe('GradingPlanTabComponent', () => {
 
   it('changes neither the mode nor the plan when the teacher cancels the prompt', () => {
     storedGradingMode = 'MANUAL';
-    render();
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
     const settled = vi.fn();
     tab().changeItem(0, { minimum: 50 });
 
@@ -380,6 +380,21 @@ describe('GradingPlanTabComponent', () => {
     expect(settled).toHaveBeenCalledWith(false);
     expect(tab().gradingModePrompt()).toBe(false);
     expect(tab().automaticGradingNeeded()).toBe(true);
+  });
+
+  it('asks for automatic grading only when there is an active plan to publish', () => {
+    storedGradingMode = 'MANUAL';
+    // No plan at all: there is nothing to publish in another mode, so nothing is asked of the
+    // teacher and no whole-definition write is offered.
+    render();
+    fixture.detectChanges();
+
+    expect(tab().automaticGradingNeeded()).toBe(false);
+    expect(
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout')].some(
+        callout => callout.textContent?.includes('El plan necesita la corrección automática'),
+      ),
+    ).toBe(false);
   });
 
   it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
