@@ -118,6 +118,8 @@ const INTRO_TURN_DURATION = 650;
 const INTRO_FLAP_DELAY = 150;
 const DROP_HEIGHT = 0.6;
 const STASH_SQUASH = 0.15;
+/** Scale of a voxel item drop relative to its 1-unit bounds so it fits neatly into the mouth. */
+const ITEM_DROP_SCALE = 0.3;
 
 /**
  * The camera looks down at the platform, as a game item showcase does, high enough to see into
@@ -479,7 +481,8 @@ export class ItemStage {
     this.flap?.rotation.set(-FLAP_OPEN_ANGLE * pose.open, 0, 0);
     this.currentDrop.visible = pose.gemScale > 0;
     this.currentDrop.position.y = pose.gemHeight;
-    const scale = this.currentDrop === this.defaultDrop ? pose.gemScale : pose.gemScale * 0.38;
+    const scale =
+      this.currentDrop === this.defaultDrop ? pose.gemScale : pose.gemScale * ITEM_DROP_SCALE;
     this.currentDrop.scale.setScalar(Math.max(scale, 0.0001));
     this.currentDrop.rotation.y = t * 14;
     this.pivot.scale.set(1 + pose.squash / 2, 1 - pose.squash, 1 + pose.squash / 2);

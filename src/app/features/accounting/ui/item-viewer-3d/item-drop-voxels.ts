@@ -61,8 +61,16 @@ export function buildItemDropMesh(art: ItemArt): THREE.Group | null {
 
   const byColor = new Map<string, THREE.BufferGeometry[]>();
   for (const run of runs) {
-    const box = new THREE.BoxGeometry(run.width, run.height, DEPTH);
-    box.translate(run.x + run.width / 2 - centerX, centerY - run.y - run.height / 2, 0);
+    const box = new THREE.BoxGeometry(
+      run.width / SPRITE_GRID,
+      run.height / SPRITE_GRID,
+      DEPTH / SPRITE_GRID,
+    );
+    box.translate(
+      (run.x + run.width / 2 - centerX) / SPRITE_GRID,
+      (centerY - run.y - run.height / 2) / SPRITE_GRID,
+      0,
+    );
     const list = byColor.get(run.color) ?? [];
     list.push(box);
     byColor.set(run.color, list);
@@ -82,6 +90,5 @@ export function buildItemDropMesh(art: ItemArt): THREE.Group | null {
     mesh.castShadow = true;
     group.add(mesh);
   }
-  group.scale.setScalar(1 / SPRITE_GRID);
   return group;
 }
