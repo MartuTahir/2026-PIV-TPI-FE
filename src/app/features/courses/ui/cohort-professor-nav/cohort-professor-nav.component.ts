@@ -65,7 +65,8 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
     id: 'submissions',
     label: 'courses.nav.submissions',
     path: 'submissions',
-    icon: 'scroll',
+    // Not 'scroll': the kit counts it as a decorative game icon and hides it in the sober mode.
+    icon: 'inbox',
   },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },

@@ -5,7 +5,11 @@ import { provideRouter, Router } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { FakeResizeObserver } from '../../../../core/testing/fake-resize-observer';
-import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
+import {
+  CohortProfessorNavComponent,
+  PROFESSOR_COURSE_TABS,
+  studentCourseTabs,
+} from './cohort-professor-nav.component';
 
 @Component({ standalone: true, template: '' })
 class DummyRouteComponent {}
@@ -428,6 +432,19 @@ describe('CohortProfessorNavComponent', () => {
     );
     expect(link?.classList.contains('active')).toBe(true);
     expect(link?.getAttribute('aria-current')).toBe('page');
+  });
+});
+
+describe('course tab icons', () => {
+  /** Game icons the kit hides in the sober mode (DECORATIVE_ICON_NAMES of GenericIcon). */
+  const decorative = ['trophy', 'chest', 'coin', 'fire', 'medal', 'scroll'];
+
+  it('never uses an icon the sober mode hides, so every tab keeps its icon', () => {
+    const icons = [...PROFESSOR_COURSE_TABS, ...studentCourseTabs(true, [])].map(
+      tab => `${tab.id}:${tab.icon}`,
+    );
+
+    expect(icons.filter(icon => decorative.includes(icon.split(':')[1]))).toEqual([]);
   });
 });
 
