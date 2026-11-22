@@ -29,6 +29,11 @@ describe('MainLayoutComponent', () => {
   let logout: ReturnType<typeof vi.fn>;
   let refreshAvatarUrl: ReturnType<typeof vi.fn>;
   let termsCheck: ReturnType<typeof vi.fn>;
+  let streamSource: {
+    onopen: (() => void) | null;
+    addEventListener: () => void;
+    close: () => void;
+  };
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
@@ -41,6 +46,11 @@ describe('MainLayoutComponent', () => {
   ): void {
     refreshAvatarUrl = vi.fn();
     termsCheck = vi.fn();
+    streamSource = {
+      onopen: null,
+      addEventListener: (): void => undefined,
+      close: (): void => undefined,
+    };
     logout = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -62,11 +72,7 @@ describe('MainLayoutComponent', () => {
         {
           // The bell in the top bar opens an SSE stream on creation; jsdom has no EventSource.
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
-          useValue: (): EventSource =>
-            ({
-              addEventListener: (): void => undefined,
-              close: (): void => undefined,
-            }) as unknown as EventSource,
+          useValue: (): EventSource => streamSource as unknown as EventSource,
         },
         {
           provide: AuthService,
@@ -377,12 +383,7 @@ describe('MainLayoutComponent', () => {
     create();
     expect(termsCheck).toHaveBeenCalledTimes(1);
 
-    const opens = (
-      TestBed.inject(NotificationsService) as unknown as {
-        streamOpensState: WritableSignal<number>;
-      }
-    ).streamOpensState;
-    opens.update(count => count + 1);
+    streamSource.onopen?.();
     fixture.detectChanges();
 
     expect(termsCheck).toHaveBeenCalledTimes(2);
