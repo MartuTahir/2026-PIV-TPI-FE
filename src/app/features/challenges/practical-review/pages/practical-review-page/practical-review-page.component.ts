@@ -751,33 +751,6 @@ export class PracticalReviewPageComponent {
       : null,
   );
   /**
-   * The state of the attempt's sessions, shown in the page header so it stays visible on every
-   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
-   */
-  readonly sessionBadge = computed<{
-    label: string;
-    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
-  } | null>(() => {
-    this.i18n.lang();
-    const sessions = this.evidenceSummary()?.sessions ?? [];
-    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
-    if (!state) return null;
-    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
-      state === 'REVOKED'
-        ? 'danger'
-        : state === 'ACTIVE'
-          ? 'primary'
-          : state === 'ENDED'
-            ? 'success'
-            : state === 'EXPIRED'
-              ? 'gold'
-              : 'neutral';
-    return {
-      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
-      tone,
-    };
-  });
-  /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
    */
