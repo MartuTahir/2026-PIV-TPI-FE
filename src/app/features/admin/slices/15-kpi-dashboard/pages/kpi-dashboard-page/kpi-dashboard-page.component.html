@@ -46,7 +46,7 @@
       <generic-title [level]="2" class="tpi-sr-only">
         {{ 'admin.kpiDashboard.tabs.courses' | t }}
       </generic-title>
-      @if (courseKpis().length > 0) {
+      @if (!noCourseKpis()) {
         <div class="courses-toolbar">
           <div class="courses-search">
             <generic-search-field
@@ -201,17 +201,17 @@
         />
       }
     } @else {
-      @if (courseIds().length > 0) {
-        <div class="course-actions">
-          <div class="course-filter">
-            <app-course-picker
-              [label]="'admin.kpiDashboard.courseFilter' | t"
-              [allowAll]="true"
-              [restrictTo]="courseIds()"
-              [value]="course()"
-              (valueChange)="course.set($event)"
-            />
-          </div>
+      <div class="course-actions">
+        <div class="course-filter">
+          <app-course-picker
+            [label]="'admin.kpiDashboard.courseFilter' | t"
+            [allowAll]="true"
+            [value]="course()"
+            (valueChange)="course.set($event)"
+          />
+        </div>
+        <!-- Nothing to download while no answer reached the Backoffice for what is on screen. -->
+        @if (!noData()) {
           <div class="export-action">
             <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
             <app-kpi-export-menu
@@ -221,8 +221,8 @@
               (exportRequested)="downloadExport($event)"
             />
           </div>
-        </div>
-      }
+        }
+      </div>
 
       @if (insufficientSample()) {
         <generic-callout tone="danger" [title]="'admin.kpiDashboard.insufficientSample.title' | t">

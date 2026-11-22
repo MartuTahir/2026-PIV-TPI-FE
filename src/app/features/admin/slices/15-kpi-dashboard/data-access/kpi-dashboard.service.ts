@@ -1,6 +1,5 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
-import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -117,8 +116,9 @@ export function kpiExportFileName(
 }
 
 /**
- * Data-access service of the KPI dashboard slice (HU13 / #322): the platform
- * CSAT KPIs consolidated from every course, reserved to the ADMIN.
+ * The platform CSAT KPIs of every course (HU13 / #322), reserved to the ADMIN: the overview and
+ * the teacher panel read the whole list. It reads as soon as it exists; the KPI dashboard page reads
+ * only what it shows through `CsatKpiReadService`.
  */
 @Injectable({ providedIn: 'root' })
 export class KpiDashboardService {
@@ -167,50 +167,4 @@ export class KpiDashboardService {
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;
     return consolidated ? { ...consolidated, courseId: null } : null;
   });
-
-  /**
-   * One page of the KPIs by course, filtered and sorted by the Backoffice, so the page and its total
-   * cover every course. The screen words a failure itself, so no global toast repeats it. Must be
-   * called in an injection context, like any resource.
-   *
-   * @param query the query on screen; undefined asks nothing
-   * @returns the resource of the page
-   */
-  coursePageResource(
-    query: () => CourseKpiPageQuery | undefined,
-  ): HttpResourceRef<CourseKpiPage | undefined> {
-    return this.httpService.resource<CourseKpiPage>(
-      () => {
-        const current = query();
-        if (!current || !this.session.isAuthenticated()) {
-          return undefined;
-        }
-        return {
-          url: COURSE_KPIS_PAGE_ENDPOINT,
-          method: 'POST',
-          body: courseKpiPageBody(current),
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-        };
-      },
-      { parse: toCourseKpiPage },
-    );
-  }
-
-  /**
-   * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no
-   * period, so no date travels with the request. The page words any failure in its own toast (a
-   * refused one included), so the global toast is skipped.
-   *
-   * @param courseId course identifier; null downloads the platform
-   * @param format file format
-   * @returns an Observable emitting the file as a Blob
-   */
-  downloadKpisExport(courseId: string | null, format: ReportExportFormat): Observable<Blob> {
-    const endpoint =
-      courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
-    return this.httpService.getBlob(endpoint, {
-      params: { format },
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
-  }
 }
