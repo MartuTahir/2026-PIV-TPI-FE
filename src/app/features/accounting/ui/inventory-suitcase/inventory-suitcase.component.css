@@ -491,3 +491,43 @@
 .suitcase-body .drop ::ng-deep button.tpi-slot:not(:disabled) {
   cursor: pointer;
 }
+
+/* Short desktop windows (e.g. 1360x760): the slots scale down to ~58px and gaps tighten so all 3
+   compartment rows fit on screen without vertical scroll, while keeping the backpack prominent. */
+@media (width >= 900px) and (height < 920px) {
+  .suitcase-body:not(.horizontal) {
+    gap: var(--space-3);
+  }
+
+  .suitcase-body:not(.horizontal) .pack-head {
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .suitcase-body:not(.horizontal) .pack-art {
+    width: clamp(10rem, calc(100dvh - 36rem), 11.5rem);
+  }
+
+  .suitcase-body:not(.horizontal) .compartments {
+    gap: var(--space-2);
+  }
+
+  .suitcase-body:not(.horizontal) .compartment {
+    gap: var(--space-1);
+  }
+
+  .suitcase-body:not(.horizontal) .comp-name {
+    font-size: var(--fs-ui);
+  }
+
+  .suitcase-body:not(.horizontal) .comp-label small {
+    font-size: var(--fs-micro);
+  }
+
+  .suitcase-body:not(.horizontal) .slots {
+    gap: var(--space-2);
+  }
+
+  .suitcase-body:not(.horizontal) .drop {
+    zoom: 0.8;
+  }
+}
