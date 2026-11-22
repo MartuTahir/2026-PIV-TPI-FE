@@ -127,8 +127,9 @@ interface ItemStatus {
 
 /**
  * Wizard that adds a batch of resources (up to eight) to a unit: a fixed-height screen with a list
- * on the left, the editor of the resource on the right and a three-step stepper. The steps, the
- * availability and the requirement are common to the batch. The parent gives it the unit (its rows
+ * on the left, the editor of the resource on the right and a three-step stepper. The steps are
+ * common to the batch; the availability and the requirement belong to each resource, and going
+ * forward checks all of them. The parent gives it the unit (its rows
  * and the resources a requirement can pick), the upload port of the files, and listens to
  * `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
  */
