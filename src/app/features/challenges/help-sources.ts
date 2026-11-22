@@ -16,7 +16,6 @@ const OWNER = 'defined by Nicolás Castelli (Group 9, Challenges), 2026-10-17';
 export const CHALLENGES_HELP_SOURCES: Readonly<
   Record<keyof typeof CHALLENGES_HELP_TOPICS, HelpSources>
 > = {
-  catalog: [OWNER],
   challengeForm: [
     `${REPO}/pages/challenge-create-page/challenge-create-page.component.ts (L159-165, L238-244, L695-740)`,
     OWNER,

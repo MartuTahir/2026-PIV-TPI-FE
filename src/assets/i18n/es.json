@@ -4839,7 +4839,6 @@
       "title": "Título",
       "difficulty": "Dificultad",
       "dueDate": "Vencimiento",
-      "rules": "Evaluación",
       "rewards": "Recompensas",
       "type": "Tipo",
       "material": "Material",
@@ -4873,12 +4872,10 @@
       "baselineFailed": "No se publicó: la validación contra el código original no pudo completarse (por ejemplo, el código o los tests no compilan). Abrí el contenido, revisá los errores y volvé a guardar.",
       "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
       "forbidden": "No tienes permisos para publicar este desafío.",
-      "success": "«{{ title }}» se publicó correctamente.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
       "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
     },
     "quizEdit": {
-      "title": "Cuestionario",
       "action": "Editar cuestionario",
       "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
@@ -4893,15 +4890,7 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página",
-    "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo.",
-    "errors": {
-      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para acceder al catálogo de desafíos.",
-      "forbidden": "No tienes permisos para acceder a este catálogo de desafíos.",
-      "invalidFilters": "No pudimos aplicar los filtros seleccionados. Revísalos y vuelve a intentarlo.",
-      "unavailable": "No pudimos cargar el catálogo de desafíos en este momento. Vuelve a intentarlo más tarde.",
-      "network": "No pudimos cargar el catálogo de desafíos. Revisa tu conexión a internet y vuelve a intentarlo.",
-      "generic": "No pudimos cargar el catálogo de desafíos. Vuelve a intentarlo en unos momentos."
-    }
+    "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo."
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -35991,13 +35980,6 @@
         "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
         "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre.",
         "staff": "Nombre del desafío en el catálogo; cada nodo tiene el suyo. Al crearlo, el nodo toma este título; al editar uno enlazado, el nodo conserva su nombre."
-      },
-      "catalog": {
-        "title": "Catálogo de desafíos",
-        "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
-        "step2": "Un desafío empieza como borrador, necesita tener su contenido confirmado para publicarse y, si se elimina tras publicarse, pasa a archivado.",
-        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por curso o compartirlo en el catálogo compartido según su tipo y estado.",
-        "staff": "Los desafíos teóricos y prácticos que gestionás. Empiezan como borrador, necesitan contenido confirmado para publicarse y, si se eliminan, pasan a archivado."
       },
       "challengeForm": {
         "title": "Formulario de creación del desafío",

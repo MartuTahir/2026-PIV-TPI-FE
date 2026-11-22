@@ -53,9 +53,7 @@ describe('challenge page errors', () => {
     [504, 'unavailable'],
   ])('classifies load status %i for both error representations', (status, reason) => {
     for (const failure of [new HttpErrorResponse({ status }), problem(status, 'unknown')]) {
-      expect(challengeLoadErrorKey(failure, 'teacherCatalog')).toBe(
-        `teacherCatalog.errors.${reason}`,
-      );
+      expect(challengeLoadErrorKey(failure, 'myQuizzes')).toBe(`myQuizzes.errors.${reason}`);
     }
   });
 

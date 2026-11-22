@@ -28,7 +28,6 @@ describe('CHALLENGES_HELP_TOPICS', () => {
   it('has a help for each approved challenge concept', () => {
     expect(Object.keys(CHALLENGES_HELP_TOPICS).sort()).toEqual([
       'advancedSettings',
-      'catalog',
       'challengeForm',
       'challengeTitle',
       'myAttempts',

@@ -176,7 +176,7 @@ import { MiniProfileService, sameIds } from '../../../../../core/services/mini-p
 import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 
 /** Joins first and last names, dropping blanks and repeated spaces; empty when both are blank. */
-function authorFullName(
+export function authorFullName(
   firstNames: string | null | undefined,
   lastNames: string | null | undefined,
 ): string {

@@ -4839,7 +4839,6 @@
       "title": "Title",
       "difficulty": "Difficulty",
       "dueDate": "Due date",
-      "rules": "Evaluation",
       "rewards": "Rewards",
       "type": "Type",
       "material": "Material",
@@ -4873,12 +4872,10 @@
       "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
       "forbidden": "You do not have permission to publish this challenge.",
-      "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
       "unavailable": "We could not publish the challenge. Try again in a few moments."
     },
     "quizEdit": {
-      "title": "Quiz",
       "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
@@ -4893,15 +4890,7 @@
     "previous": "Previous page",
     "next": "Next page",
     "page": "Page",
-    "saveError": "We could not save the challenge changes. Check the details you entered and try again.",
-    "errors": {
-      "sessionExpired": "Your session has expired. Sign in again to access the challenge catalog.",
-      "forbidden": "You do not have permission to access this challenge catalog.",
-      "invalidFilters": "We could not apply the selected filters. Check them and try again.",
-      "unavailable": "We could not load the challenge catalog right now. Try again later.",
-      "network": "We could not load the challenge catalog. Check your internet connection and try again.",
-      "generic": "We could not load the challenge catalog. Try again in a few moments."
-    }
+    "saveError": "We could not save the challenge changes. Check the details you entered and try again."
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -35991,13 +35980,6 @@
         "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
         "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name.",
         "staff": "Name of the challenge in the catalog; each node has its own. On creation the node takes this title; editing a linked one keeps the node name."
-      },
-      "catalog": {
-        "title": "Challenge catalog",
-        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
-        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
-        "step3": "From each row's actions you can edit it, check its version history, view attempts by course, or share it in the shared catalog depending on its type and status.",
-        "staff": "The theoretical and practical challenges you manage. They start as drafts, need confirmed content to be published and, if removed, move to archived."
       },
       "challengeForm": {
         "title": "Challenge creation form",
