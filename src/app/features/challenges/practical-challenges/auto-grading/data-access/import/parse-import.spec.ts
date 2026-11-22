@@ -62,6 +62,51 @@ describe('parseImportText', () => {
     ]);
   });
 
+  it('does not unclaim methods of an existing card if the update row fails with overlap', () => {
+    const cardA = createExistingCard({
+      uid: 'c-a',
+      typeId: 'class',
+      name: 'Card A Whole Class',
+      className: 'ar.edu.utn.SumaTest',
+      methods: [],
+      ref: 'ref-a',
+    });
+    const cardB = createExistingCard({
+      uid: 'c-b',
+      typeId: 'methods',
+      name: 'Card B Other Class',
+      className: 'ar.edu.utn.RestaTest',
+      methods: ['testRestaPositivos'],
+      ref: 'ref-b',
+    });
+
+    const json = JSON.stringify([
+      {
+        ref: 'ref-a',
+        nombre: 'Fila 1 Actualiza A hacia metodo ocupado de B',
+        clase: 'ar.edu.utn.RestaTest',
+        metodos: ['testRestaPositivos'],
+        puntos: 10,
+      },
+      {
+        nombre: 'Fila 2 Nueva prueba usando metodo de SumaTest',
+        clase: 'ar.edu.utn.SumaTest',
+        metodos: ['testSumaCero'],
+        puntos: 10,
+      },
+    ]);
+
+    const result = parseImportText(json, MOCK_CLASSES, [cardA, cardB]);
+    expect(result.rows[0].errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.overlaps',
+      params: { owner: 'Card B Other Class', methods: 'testRestaPositivos' },
+    });
+    expect(result.rows[1].errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.overlaps',
+      params: { owner: 'Card A Whole Class', methods: 'testSumaCero' },
+    });
+  });
+
   it('rejects binary file containing null character', () => {
     const result = parseImportText('nombre,clase\0bad', MOCK_CLASSES, []);
     expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.notText' });

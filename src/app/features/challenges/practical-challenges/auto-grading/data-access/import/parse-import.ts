@@ -362,16 +362,20 @@ export function parseImportText(
     if (row.errors.length > 0) {
       continue;
     }
+    const ownKeys = new Set<string>();
     if (row.existingCardUid) {
       const existing = existingCards.find(c => c.uid === row.existingCardUid);
       if (existing) {
         for (const method of methodsOf(existing, availableClasses)) {
-          claimed.delete(`${existing.className}|${method}`);
+          ownKeys.add(`${existing.className}|${method}`);
         }
       }
     }
 
-    const clashingMethods = row.methods.filter(method => claimed.has(`${row.className}|${method}`));
+    const clashingMethods = row.methods.filter(
+      method =>
+        claimed.has(`${row.className}|${method}`) && !ownKeys.has(`${row.className}|${method}`),
+    );
     if (clashingMethods.length > 0) {
       const existingOwner = claimed.get(`${row.className}|${clashingMethods[0]}`);
       (row.errors as ImportMessage[]).push(
@@ -380,6 +384,9 @@ export function parseImportText(
           : message('overlaps', { owner: existingOwner, methods: clashingMethods.join(', ') }),
       );
     } else {
+      for (const key of ownKeys) {
+        claimed.delete(key);
+      }
       for (const method of row.methods) {
         claimed.set(`${row.className}|${method}`, row.name);
       }
