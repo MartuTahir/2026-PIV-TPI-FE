@@ -30,8 +30,8 @@ describe('FunctionHistoryTableComponent', () => {
   let host: HTMLElement;
 
   const courseOptions = [
-    { value: '', label: 'Organization history' },
     { value: 'c1', label: 'Algebra' },
+    { value: 'c2', label: 'Programming' },
   ];
 
   function setup(inputs: Record<string, unknown> = {}): void {
@@ -39,6 +39,12 @@ describe('FunctionHistoryTableComponent', () => {
       imports: [FunctionHistoryTableComponent],
       providers: [
         provideFakeI18n({
+          'admin.llm.functionPage.historyTable.reason': 'Motivo: {{ reason }}',
+          'admin.llm.functionPage.historyAllCourses': 'Historial de la organización',
+          'admin.llm.functionPage.historyTable.titleCourse': 'Historial de {{ course }}',
+          'admin.llm.functionPage.historyTable.searchPlaceholder': 'Buscar un curso…',
+          'admin.llm.functionPage.historyTable.clearCourse':
+            'Quitar el filtro de curso y ver el historial de la organización',
           'admin.llm.policy.history.effective': 'Effective from {{ date }}',
         }),
         provideSystemSettingsTesting(),
@@ -78,6 +84,7 @@ describe('FunctionHistoryTableComponent', () => {
     expect(text()).toContain('Change 01');
     expect(text()).toContain('Detail 01 · Effective from 20/11/2026 12:45');
     expect(text()).toContain('Schedule off');
+    expect(host.querySelector('.detail-reason')?.textContent?.trim()).toBe('Motivo: Schedule off');
     expect(text()).toContain('admin.llm.functionPage.sourceGeneral');
     expect(text()).toContain('admin.llm.functionPage.course');
     expect(text()).toContain('Author 01');
@@ -134,19 +141,74 @@ describe('FunctionHistoryTableComponent', () => {
     expect(retried).toBe(1);
   });
 
-  it('offers the organization option and the courses, and emits courseIdChange on pick', () => {
+  it('shows the organization title by default and the selected course title when a course is set', () => {
+    setup({ rows: [row(1)] });
+
+    const heading = (): string | undefined =>
+      host.querySelector('h2.history-title')?.textContent?.trim();
+    const caption = (): string | undefined =>
+      host.querySelector('generic-table caption')?.textContent?.trim();
+
+    expect(heading()).toBe('Historial de la organización');
+    expect(caption()).toBe('Historial de la organización');
+
+    fixture.componentRef.setInput('courseId', 'c1');
+    fixture.detectChanges();
+
+    expect(heading()).toBe('Historial de Algebra');
+    expect(caption()).toBe('Historial de Algebra');
+
+    fixture.componentRef.setInput('courseId', '');
+    fixture.detectChanges();
+
+    expect(heading()).toBe('Historial de la organización');
+  });
+
+  it('offers only course options with the search placeholder, and clearing emits empty string', () => {
     setup({ rows: [row(1)] });
     const emitted: string[] = [];
     component.courseIdChange.subscribe(id => emitted.push(id));
 
     const picker = fixture.debugElement.query(By.directive(SearchableSelectComponent));
     const instance = picker.componentInstance as SearchableSelectComponent;
-    expect(instance.options().map(option => option.value)).toEqual(['', 'c1']);
+    expect(instance.options().map(option => option.value)).toEqual(['c1', 'c2']);
+    expect(instance.options().some(option => option.value === '')).toBe(false);
+
+    const input = host.querySelector<HTMLInputElement>('app-searchable-select input')!;
+    expect(input.placeholder).toBe('Buscar un curso…');
 
     picker.triggerEventHandler('valueChange', 'c1');
-    picker.triggerEventHandler('valueChange', '');
+    fixture.componentRef.setInput('courseId', 'c1');
+    fixture.detectChanges();
+
+    input.click();
+    fixture.detectChanges();
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    fixture.detectChanges();
 
     expect(emitted).toEqual(['c1', '']);
+  });
+
+  it('shows a clear button only with a course selected, and it returns to the organization', () => {
+    setup({ rows: [row(1)] });
+    const emitted: string[] = [];
+    component.courseIdChange.subscribe(id => emitted.push(id));
+    const clear = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('.history-clear-course button');
+
+    expect(clear()).toBeNull();
+
+    fixture.componentRef.setInput('courseId', 'c1');
+    fixture.detectChanges();
+    expect(clear()?.getAttribute('aria-label')).toBe(
+      'Quitar el filtro de curso y ver el historial de la organización',
+    );
+
+    clear()!.click();
+    expect(emitted).toEqual(['']);
   });
 
   it('paginates rows and resets page to 0 when courseId or rows change', () => {

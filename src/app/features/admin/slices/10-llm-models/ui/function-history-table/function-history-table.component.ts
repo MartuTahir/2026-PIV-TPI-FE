@@ -77,7 +77,7 @@ export class FunctionHistoryTableComponent {
   /** All history rows for the current scope selection; sliced per page internally. */
   readonly rows = input<readonly FunctionHistoryRow[]>([]);
 
-  /** Course filter options; the first entry represents the organization scope with value `''`. */
+  /** Course filter options; empty `courseId` (`''`) represents the organization scope. */
   readonly courseOptions = input<readonly SearchableSelectOption[]>([]);
 
   /** Active course filter (`''` for organization scope). */
@@ -123,6 +123,15 @@ export class FunctionHistoryTableComponent {
   protected readonly selectOptions = computed<SearchableSelectOption[]>(() => [
     ...this.courseOptions(),
   ]);
+
+  protected readonly tableTitle = computed<string>(() => {
+    this.i18n.lang();
+    const id = this.courseId();
+    const course = id ? this.courseOptions().find(option => option.value === id)?.label : '';
+    return course
+      ? this.i18n.t('admin.llm.functionPage.historyTable.titleCourse', { course })
+      : this.i18n.t('admin.llm.functionPage.historyAllCourses');
+  });
 
   protected readonly pagedRows = computed<readonly FunctionHistoryRow[]>(() => {
     const size = this.effectivePageSize();

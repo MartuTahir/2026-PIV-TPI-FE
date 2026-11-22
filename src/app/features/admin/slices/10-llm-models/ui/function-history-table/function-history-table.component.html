@@ -2,18 +2,32 @@
   <div class="history-card-content">
     <div class="history-header">
       <h2 class="history-title card-title">
-        {{ 'admin.llm.functionPage.historyTable.title' | t }}
+        {{ tableTitle() }}
       </h2>
       @if (selectOptions().length > 0) {
-        <app-searchable-select
-          class="history-course-select"
-          [label]="'admin.llm.functionPage.historyCourseLabel' | t"
-          [labelHidden]="true"
-          [options]="selectOptions()"
-          [value]="courseId()"
-          [clearable]="true"
-          (valueChange)="onCourseChange($event)"
-        />
+        <div class="history-filter">
+          <app-searchable-select
+            class="history-course-select"
+            [label]="'admin.llm.functionPage.historyCourseLabel' | t"
+            [labelHidden]="true"
+            [placeholder]="'admin.llm.functionPage.historyTable.searchPlaceholder' | t"
+            [options]="selectOptions()"
+            [value]="courseId()"
+            [clearable]="true"
+            (valueChange)="onCourseChange($event)"
+          />
+          @if (courseId()) {
+            <generic-button
+              class="history-clear-course"
+              variant="ghost"
+              size="sm"
+              iconOnly
+              icon="close"
+              [ariaLabel]="'admin.llm.functionPage.historyTable.clearCourse' | t"
+              (click)="onCourseChange('')"
+            />
+          }
+        </div>
       }
     </div>
 
@@ -58,7 +72,7 @@
               rowKey="id"
               [searchable]="false"
               [pageSize]="tableRows().length || 1"
-              [caption]="'admin.llm.functionPage.historyTable.title' | t"
+              [caption]="tableTitle()"
               [emptyMessage]="'admin.llm.functionPage.historyTable.emptyTitle' | t"
               [emptyCell]="'—'"
             >
@@ -90,7 +104,11 @@
                     </span>
                   }
                   @if (row['reason']) {
-                    <span class="detail-reason">{{ row['reason'] }}</span>
+                    <span class="detail-reason">
+                      {{
+                        'admin.llm.functionPage.historyTable.reason' | t: { reason: row['reason'] }
+                      }}
+                    </span>
                   }
                 </div>
               </ng-template>
