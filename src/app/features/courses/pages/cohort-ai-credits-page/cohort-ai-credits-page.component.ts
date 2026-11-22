@@ -688,8 +688,16 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const balance = JSON.stringify(data.financial.balance);
     const seen = this.seenBalance;
     this.seenBalance = { query, balance };
-    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance)
+    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance) {
       this.pendingStudentRefresh.set(query);
+      // Another teacher or an admin may have moved credits: the header and the limit follow.
+      untracked(() => this.refreshPool());
+    }
+  }
+  /** Total, Repartido, En Mercado and Disponible, and the limit of the allocation form. */
+  refreshPool(): void {
+    this.pool.reload();
+    this.allPools.reload();
   }
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {

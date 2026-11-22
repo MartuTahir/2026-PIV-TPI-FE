@@ -59,7 +59,12 @@ describe('CohortAiCreditsPageComponent', () => {
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
   /** Route snapshot, so a test can open the page as it is reached from a student detail. */
   let snapshot: { paramMap: ParamMap; queryParamMap: ParamMap };
+  /** Reads of the course pool and of the Market pools answered so far. */
+  let poolReads = 0;
+  let marketReads = 0;
   beforeEach(async () => {
+    poolReads = 0;
+    marketReads = 0;
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
@@ -136,6 +141,7 @@ describe('CohortAiCreditsPageComponent', () => {
   });
   function flushPool(): void {
     for (const req of http.match(request => request.url.endsWith('/ai-budget/credits'))) {
+      poolReads++;
       req.flush({
         course_cohort_id: cohort().id,
         unit: 'CREDITS',
@@ -156,6 +162,7 @@ describe('CohortAiCreditsPageComponent', () => {
   function flushPools(): void {
     for (const req of http.match(request => request.url.endsWith('/market/pools'))) {
       if (req.cancelled) continue;
+      marketReads++;
       if (pools === null) {
         req.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
         continue;
@@ -720,6 +727,43 @@ describe('CohortAiCreditsPageComponent', () => {
     await settle();
     expect(roster.reload).not.toHaveBeenCalled();
     expect(page.allLoaded()).toBe(true);
+  });
+  it('reads the course pool and the Market pools again when the polled balance changed', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    const [pool, market] = [poolReads, marketReads];
+
+    // The same balance again: nothing else is read.
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    await settle();
+    expect([poolReads, marketReads]).toEqual([pool, market]);
+
+    // Another teacher or an admin moved credits.
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('424242.000'));
+    await pending();
+    request(BASE + '/students').flush(students);
+    await settle();
+
+    expect(poolReads).toBeGreaterThan(pool);
+    expect(marketReads).toBeGreaterThan(market);
+  });
+  it('reads the course pool and the Market pools again when a top-up fails', async () => {
+    canWrite.set(true);
+    await load();
+    const [pool, market] = [poolReads, marketReads];
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+
+    administration.failed.emit();
+    await settle();
+
+    expect(poolReads).toBeGreaterThan(pool);
+    expect(marketReads).toBeGreaterThan(market);
   });
   it('ends loading with an error when the backend repeats a student cursor', async () => {
     tick();
