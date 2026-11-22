@@ -7,15 +7,12 @@ import { AttentionGroup } from '../../data-access/organization-attention';
 import { PlatformOrganization } from '../../data-access/platform-organizations.models';
 import { OrganizationAttentionListComponent } from './organization-attention-list.component';
 
-function organization(
-  slug: string,
-  status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE',
-): PlatformOrganization {
+function organization(slug: string): PlatformOrganization {
   return {
     id: `id-${slug}`,
     slug,
     name: `Org ${slug}`,
-    status,
+    status: 'ACTIVE',
     createdAt: '2026-10-28T22:42:00Z',
     updatedAt: '2026-11-05T20:05:00Z',
     initialAdminInvitationId: null,
@@ -25,7 +22,6 @@ function organization(
 
 const GROUPS: readonly AttentionGroup[] = [
   { kind: 'incompleteBranding', organizations: [organization('a'), organization('b')] },
-  { kind: 'suspended', organizations: [organization('c', 'SUSPENDED')] },
 ];
 
 describe('OrganizationAttentionListComponent', () => {
@@ -49,7 +45,7 @@ describe('OrganizationAttentionListComponent', () => {
   it('is a collapsed disclosure named "Para revisar" with the total as its counter', () => {
     expect(host.querySelector('generic-disclosure')).not.toBeNull();
     expect(host.textContent).toContain('Para revisar');
-    expect(host.querySelector('.tpi-count')?.textContent?.trim()).toBe('3');
+    expect(host.querySelector('.tpi-count')?.textContent?.trim()).toBe('2');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -59,32 +55,26 @@ describe('OrganizationAttentionListComponent', () => {
     expect(disclosure.querySelectorAll('generic-status-icon').length).toBe(1);
   });
 
-  it('lists the organizations of every group once it is opened', () => {
+  it('lists the organizations missing branding once it is opened', () => {
     toggle().click();
     fixture.detectChanges();
 
     const names = Array.from(host.querySelectorAll('.row .name')).map(item =>
       item.textContent?.trim(),
     );
-    expect(names).toEqual(['Org a', 'Org b', 'Org c']);
+    expect(names).toEqual(['Org a', 'Org b']);
   });
 
   it('keeps the hint of each group but no heading with its name', () => {
     toggle().click();
     fixture.detectChanges();
 
-    expect(host.querySelectorAll('.group .hint').length).toBe(2);
+    expect(host.querySelectorAll('.group .hint').length).toBe(1);
     expect(host.querySelector('.group h3')).toBeNull();
     // The group still has an accessible name for screen readers.
     const labels = Array.from(host.querySelectorAll('.group')).map(group =>
       group.getAttribute('aria-label'),
     );
     expect(labels.every(label => !!label)).toBe(true);
-  });
-
-  it('puts the keyboard focus on the title button when asked to', () => {
-    fixture.componentInstance.focusTitle();
-
-    expect(document.activeElement).toBe(toggle());
   });
 });

@@ -1,53 +1,40 @@
 :host {
-  display: block;
-  min-width: 0;
-}
-
-.budget {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4, 1rem);
-  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+  container-type: inline-size;
 }
 
-.heading h2 {
-  margin: 0;
-}
-
-.intro {
-  margin: var(--space-1, 0.25rem) 0 0;
-  color: var(--tpi-text-secondary);
-}
-
+/* The mode on the left and the amount beside it, one under the other on narrow cards. */
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-4, 1rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4, 1rem) var(--space-5, 1.5rem);
   align-items: start;
 }
 
-.field {
+.mode,
+.amount {
   display: flex;
   flex-direction: column;
   gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+
+/* Unlimited keeps the amount in view, dimmed, so the teacher sees what "Con límite" offers. */
+.amount.is-off {
+  opacity: 0.5;
 }
 
 .field-title {
   margin: 0;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
-.unlimited-hint {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.cost-note {
-  grid-column: 1 / -1;
-}
-
-.actions {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
+@container (max-width: 30rem) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

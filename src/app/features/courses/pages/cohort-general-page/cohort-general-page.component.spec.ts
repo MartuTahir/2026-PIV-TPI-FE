@@ -753,7 +753,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Expandir todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
-    expect(compiled.textContent).toContain('Cerrar todo');
+    expect(compiled.textContent).toContain('Contraer todo');
     expect(
       (
         fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
@@ -782,7 +782,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('titles the content "Contenido del curso" for a student', () => {
+  it('gives a student the content toolbar instead of the teaching header', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -793,27 +793,11 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain(
-      'Contenido del curso',
-    );
-    expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
-  });
-
-  it('shows the content title to a student, not only to screen readers', () => {
-    facade.setCohort({ ...mockCohort, professorRole: undefined });
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    fixture.detectChanges();
-
-    const title = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-course-tab-header generic-title',
-    );
-    expect(title?.textContent?.trim()).toBe('Contenido del curso');
-    expect(title?.classList.contains('tpi-sr-only')).toBe(false);
+    const toolbar = host.querySelector('.student-content-toolbar');
+    expect(toolbar).toBeTruthy();
+    expect(toolbar?.textContent).toContain('Expandir todo');
+    expect(host.querySelector('app-course-tab-header')).toBeNull();
+    expect(host.querySelector('.student-content-toolbar app-help-hint')).toBeNull();
   });
 
   it('tells a student what a locked section is waiting for, in its row', () => {
@@ -1801,7 +1785,7 @@ describe('CohortGeneralPageComponent', () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       const root = openAsStudent();
 
-      const select = root.querySelector('.tab-header-title-row .roadmap-select');
+      const select = root.querySelector('.student-content-toolbar .roadmap-select');
       expect(select?.textContent).toContain('Roadmap principal');
       expect(select?.textContent).toContain('Práctico');
       expect(root.querySelector('.content-toolbar-filters .roadmap-select')).toBeNull();
@@ -1813,7 +1797,7 @@ describe('CohortGeneralPageComponent', () => {
       const root = openAsStudent('r-2');
 
       expect(fixture.componentInstance.cardSections()).toEqual([]);
-      expect(root.querySelector('app-course-tab-header')).toBeTruthy();
+      expect(root.querySelector('.student-content-toolbar')).toBeTruthy();
       expect(root.querySelector<HTMLSelectElement>('.roadmap-select select')?.value).toBe('r-2');
     });
 
@@ -1839,17 +1823,14 @@ describe('CohortGeneralPageComponent', () => {
       sectionsService.sectionItems.set([]);
       const root = openAsStudent();
 
-      expect(root.querySelector('.roadmap-select')).toBeTruthy();
-      expect(root.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
-        'Contenido del curso',
-      );
+      expect(root.querySelector('.student-content-toolbar .roadmap-select')).toBeTruthy();
     });
 
     it('shows no selector when the student can see a single roadmap', () => {
       roadmapsList.set([PRIMARY_ROADMAP]);
       const root = openAsStudent();
 
-      expect(root.querySelector('app-course-tab-header')).toBeTruthy();
+      expect(root.querySelector('.student-content-toolbar')).toBeTruthy();
       expect(root.querySelector('.roadmap-select')).toBeNull();
     });
 
@@ -1859,6 +1840,7 @@ describe('CohortGeneralPageComponent', () => {
       const root = openAsStudent();
 
       expect(root.querySelector('app-course-tab-header')).toBeNull();
+      expect(root.querySelector('.student-content-toolbar')).toBeNull();
     });
   });
 
@@ -1885,7 +1867,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(compiled.querySelector('.content-toolbar-filters .roadmap-select')).toBeNull();
     });
 
-    it('moves the roadmap selector to the header for a student too', () => {
+    it('moves the roadmap selector to the content toolbar for a student', () => {
       facade.setCohort({ ...mockCohort, professorRole: undefined });
       facade.setMembership({
         courseCohortId: mockCohort.id,
@@ -1897,7 +1879,7 @@ describe('CohortGeneralPageComponent', () => {
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      const select = compiled.querySelector('.tab-header-title-row .roadmap-select');
+      const select = compiled.querySelector('.student-content-toolbar .roadmap-select');
       expect(select).toBeTruthy();
       expect(select?.textContent).toContain('Práctico');
       expect(compiled.querySelector('.content-toolbar-filters')).toBeNull();

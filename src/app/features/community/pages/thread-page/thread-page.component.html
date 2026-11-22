@@ -41,6 +41,14 @@
       <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
       @let p = post()!;
 
+      @if (revealMissing()) {
+        <div class="thread-notice">
+          <generic-callout tone="info" [live]="true">
+            <p>{{ 'community.thread.revealMissing' | t }}</p>
+          </generic-callout>
+        </div>
+      }
+
       @if (store.error()) {
         <div class="thread-notice thread-cohort-error">
           <generic-callout tone="danger" [live]="true">
@@ -301,6 +309,7 @@
             [submitError]="commentSubmitError()"
             (submitted)="submitComment('post', $event)"
             (cancelled)="cancelComment('post')"
+            [revealedId]="revealedId()"
             [confirmingCommentId]="confirmingCommentId()"
             [deleting]="isDeleting()"
             [deleteFailure]="commentDeleteFailure()"
@@ -425,6 +434,7 @@
                 [class.is-accepted]="answer.isAccepted"
                 [class.is-deleted]="answer.isDeleted"
                 [class.is-hidden]="answer.isHidden"
+                [class.is-revealed]="revealedId() === 'answer-' + answer.id"
                 role="listitem"
                 tabindex="-1"
               >
@@ -716,6 +726,7 @@
                       [submitError]="commentSubmitError()"
                       (submitted)="submitComment(answer.id, $event)"
                       (cancelled)="cancelComment(answer.id)"
+                      [revealedId]="revealedId()"
                       [confirmingCommentId]="confirmingCommentId()"
                       [deleting]="isDeleting()"
                       [deleteFailure]="commentDeleteFailure()"

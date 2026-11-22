@@ -21,6 +21,17 @@ export type ChallengeResultsVisibility = (typeof CHALLENGE_RESULTS_VISIBILITY_OP
 export type ChallengeStoredResultsVisibility = ChallengeResultsVisibility | 'AFTER_CLOSE';
 
 /**
+ * When a student sees the correction of a theoretical attempt: once that attempt passes, for every
+ * attempt once the roadmap node closes, or never (grade only). Theoretical challenges only.
+ */
+export const CHALLENGE_CORRECTION_RELEASE_OPTIONS = [
+  'ON_PASS',
+  'AFTER_NODE_CLOSE',
+  'NEVER',
+] as const;
+export type ChallengeCorrectionRelease = (typeof CHALLENGE_CORRECTION_RELEASE_OPTIONS)[number];
+
+/**
  * Item effects the engine accepts. The form offers the local alias; the engine also
  * accepts the Accounting wire code, so a saved one counts as the same effect.
  */
@@ -113,6 +124,8 @@ export interface ChallengeSettings {
   /** @deprecated Read only, as a fallback for `tutorMode` (see {@link withoutRetiredAiCeiling}). */
   assessmentAiCeiling?: LegacyAiCeiling | null;
   resultsVisibility: ChallengeStoredResultsVisibility;
+  /** Absent on versions saved before the setting existed; the engine reads that as `ON_PASS`. */
+  correctionRelease?: ChallengeCorrectionRelease;
 }
 
 /** Engine defaults, mirrored so a new challenge can start from them. */
@@ -140,6 +153,7 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   maxItemsPerAttempt: null,
   llmAllowed: true,
   resultsVisibility: 'ON_CORRECTION',
+  correctionRelease: 'ON_PASS',
 };
 
 /** Every effect token the engine accepts: aliases and wire codes. */

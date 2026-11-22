@@ -134,11 +134,12 @@ describe('LlmFunctionPageComponent', () => {
     notebookEnabled: true,
     studentKeyEnabled: false,
     questions: { period: 'DAILY', limit: 40, resetDay: null, resetHour: 0, resetMinute: 0 },
-    files: { maxFiles: 10, maxFileMb: 20 },
+    files: { maxFiles: 10, maxFileMb: 20, maxLinksAndNotes: 8 },
     teacherLimits: {
       questions: { daily: 200, weekly: 1000, monthly: 3000 },
       maxFiles: 50,
       maxFileMb: 24,
+      maxLinksAndNotes: 30,
     },
   } as const;
   const notebook = {
@@ -146,7 +147,7 @@ describe('LlmFunctionPageComponent', () => {
       of({
         ...notebookValues,
         serviceDefaults: notebookValues,
-        technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000 },
+        technical: { maxFileMb: 24, maxFiles: 500, maxQuestions: 100000, maxLinksAndNotes: 500 },
         customizedCourses: [],
         updatedAt: null,
         updatedBy: null,

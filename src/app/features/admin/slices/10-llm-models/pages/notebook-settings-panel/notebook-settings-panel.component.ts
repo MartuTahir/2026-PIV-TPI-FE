@@ -27,6 +27,7 @@ import {
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CyclicNumberDirective } from '../../../../../../shared/ui/cyclic-number/cyclic-number.directive';
 import {
   LAST_MONTH_DAY,
   MAX_MONTH_DAY,
@@ -37,6 +38,7 @@ import {
   validateNotebookSettings,
   valuesOf,
   type NotebookField,
+  type NotebookFiles,
   type NotebookPeriod,
   type NotebookSettings,
   type NotebookSettingsValues,
@@ -59,6 +61,7 @@ const PREFIX = 'admin.llm.notebookSettings';
 @Component({
   selector: 'app-notebook-settings-panel',
   imports: [
+    CyclicNumberDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -164,6 +167,7 @@ export class NotebookSettingsPanelComponent {
       unit: this.unit(),
       files: draft.teacherLimits.maxFiles,
       mb: draft.teacherLimits.maxFileMb,
+      links: draft.teacherLimits.maxLinksAndNotes,
     });
   });
 
@@ -182,6 +186,18 @@ export class NotebookSettingsPanelComponent {
   /** A number as the input shows it: empty while it is not a number. */
   protected text(value: number): string {
     return Number.isFinite(value) ? String(value) : '';
+  }
+
+  /** One message for the hour and the minutes, below the row: inside the short fields it breaks it. */
+  protected readonly timeError = computed(() =>
+    this.errorOf('questions.resetHour') || this.errorOf('questions.resetMinute')
+      ? this.i18n.t(`${PREFIX}.questions.timeError`)
+      : '',
+  );
+
+  /** Minutes with two digits, as a clock shows them: 05. */
+  protected minutes(value: number): string {
+    return Number.isFinite(value) ? pad(value) : '';
   }
 
   protected setSwitch(field: 'notebookEnabled' | 'studentKeyEnabled', checked: boolean): void {
@@ -217,7 +233,7 @@ export class NotebookSettingsPanelComponent {
     }));
   }
 
-  protected setFiles(field: 'maxFiles' | 'maxFileMb', value: string): void {
+  protected setFiles(field: keyof NotebookFiles, value: string): void {
     this.update(draft => ({ ...draft, files: { ...draft.files, [field]: toNumber(value) } }));
   }
 
@@ -231,7 +247,7 @@ export class NotebookSettingsPanelComponent {
     }));
   }
 
-  protected setTeacherFiles(field: 'maxFiles' | 'maxFileMb', value: string): void {
+  protected setTeacherFiles(field: keyof NotebookFiles, value: string): void {
     this.update(draft => ({
       ...draft,
       teacherLimits: { ...draft.teacherLimits, [field]: toNumber(value) },
