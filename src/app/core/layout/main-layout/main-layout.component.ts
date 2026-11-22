@@ -1,8 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -857,7 +859,15 @@ export class MainLayoutComponent {
     // After each in-app navigation to another page, start keyboard and screen reader users at the
     // new content. A change of the query string alone (a filter or a search box that keeps its state
     // in the URL) stays on the same page, so it must not pull the focus away from the field being
-    // typed in.
+    // typed in. If that change removes the element that had the focus (a "clear filters" button, a
+    // dismissed notice), the focus would fall to the page body, so it goes to the content instead.
+    const injector = inject(Injector);
+    const doc = inject(DOCUMENT);
+    const focusLost = (): boolean => {
+      const active = doc.activeElement;
+      return !active || active === doc.body || !active.isConnected;
+    };
+    const focusMain = (): void => this.main().nativeElement.focus({ preventScroll: true });
     let focusedPath: string | null = null;
     this.router.events
       .pipe(
@@ -868,8 +878,21 @@ export class MainLayoutComponent {
         const path = event.urlAfterRedirects.split(/[?#]/, 1)[0];
         const previous = focusedPath;
         focusedPath = path;
-        if (previous === null || previous === path) return;
-        this.main().nativeElement.focus({ preventScroll: true });
+        if (previous === null) return;
+        if (previous !== path) {
+          focusMain();
+          return;
+        }
+        if (focusLost()) {
+          focusMain();
+          return;
+        }
+        afterNextRender(
+          () => {
+            if (focusLost()) focusMain();
+          },
+          { injector },
+        );
       });
   }
 

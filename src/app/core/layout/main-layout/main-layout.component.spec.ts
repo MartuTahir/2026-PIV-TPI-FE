@@ -196,6 +196,37 @@ describe('MainLayoutComponent', () => {
     expect(document.activeElement).toBe(main());
   });
 
+  it('moves the focus to the main content when a query change removes the focused element', async () => {
+    create();
+    const button = document.createElement('button');
+    host.appendChild(button);
+
+    await router.navigateByUrl('/one');
+    await router.navigateByUrl('/two');
+    fixture.detectChanges();
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    // A "clear filters" button that disappears with the filters it clears.
+    button.remove();
+    await router.navigateByUrl('/two?q=');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(main());
+  });
+
+  it('moves the focus to the main content when a query change finds nothing focused', async () => {
+    create();
+
+    await router.navigateByUrl('/one');
+    await router.navigateByUrl('/two');
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await router.navigateByUrl('/two?tab=b');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(main());
+  });
+
   it('builds the navigation of the primary role of the user', () => {
     create('PROFESSOR');
 
