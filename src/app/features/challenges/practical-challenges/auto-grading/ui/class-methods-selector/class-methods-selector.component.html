@@ -18,13 +18,15 @@
               (valueChange)="onClassChange($event)"
             />
           </div>
-          <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
+          <app-help-hint
+            class="field-help-slot"
+            appHelpHintBesideTitle=".class-combobox-label"
+            [topic]="help.classMethods"
+          />
         </div>
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
-          } @else if (classHelperText(); as helper) {
-            <span class="class-methods-selector-component">{{ helper }}</span>
           }
         </div>
       }
@@ -45,7 +47,11 @@
             (valueChange)="onClassChange($event)"
             (focusout)="markTouched('className')"
           />
-          <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
+          <app-help-hint
+            class="field-help-slot"
+            appHelpHintBesideTitle="label"
+            [topic]="help.classMethods"
+          />
         </div>
         <!-- The input shows its error itself, through its [error]. -->
       }

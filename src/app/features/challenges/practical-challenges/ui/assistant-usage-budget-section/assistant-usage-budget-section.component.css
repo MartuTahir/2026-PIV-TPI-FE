@@ -22,6 +22,14 @@
   min-width: 0;
 }
 
+/*
+ * The kit field puts 5px between its label and its control (no token for it): the mode mirrors
+ * that gap, so its segmented sits level with the amount field beside it.
+ */
+.mode {
+  gap: 5px;
+}
+
 /* Unlimited keeps the amount in view, dimmed, so the teacher sees what "Con límite" offers. */
 .amount.is-off {
   opacity: 0.5;
@@ -37,4 +45,32 @@
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* A few digits: the field keeps the size of the other number fields of the screen. */
+.amount generic-input {
+  max-width: 16rem;
+}
+
+/* ui-review: UI-004; the kit draws the unit at the size of the value; here it is a quiet label. */
+.amount generic-input ::ng-deep .affix {
+  font-size: var(--fs-small);
+}
+
+.cost-note {
+  font-size: var(--fs-small);
+}
+
+/* ui-review: UI-004; the segmented takes the field height, level with the amount beside it. */
+generic-segmented ::ng-deep .tpi-seg {
+  /* The kit defines --control-height only inside its form controls: the same 38px, mirrored. */
+  --control-height: 38px;
+
+  height: var(--control-height);
+  align-items: stretch;
+}
+
+/* Its options carry their own fixed height: they fill the taller box, so the selected one is whole. */
+generic-segmented ::ng-deep .tpi-seg > button {
+  height: auto;
 }

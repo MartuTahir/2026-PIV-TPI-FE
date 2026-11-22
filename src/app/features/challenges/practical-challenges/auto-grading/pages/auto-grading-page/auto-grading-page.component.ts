@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { errorStatus } from '../../../../../../core/http';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -115,6 +116,7 @@ const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS
     GenericTitle,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
+    HelpHintComponent,
     OverlayFocusDirective,
     SaveBarComponent,
     TestCardsSectionComponent,
