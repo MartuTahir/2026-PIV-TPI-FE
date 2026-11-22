@@ -8,7 +8,7 @@
   list-style: none;
 }
 
-/* A row of the panel: the sprite of the item in a 40px circle, what happened and the change. */
+/* A row of the panel: the sprite of the item in a control container, what happened and the change. */
 .row {
   display: flex;
   align-items: center;
@@ -17,15 +17,39 @@
   border-block-end: var(--border-width) solid var(--tpi-border);
 }
 
+.row:last-child {
+  border-block-end: 0;
+}
+
 .ico {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  background: var(--tpi-surface);
-  border-radius: var(--radius-pill);
+  width: 2.25rem;
+  height: 2.25rem;
+  background: color-mix(in srgb, var(--cf) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.ico.coins {
+  --cf: var(--accent-gold-fill);
+}
+
+.ico.lives {
+  --cf: var(--accent-danger-fill);
+}
+
+/* The XP is Roadmap's, and its row reads with the same accent as the XP card. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
+}
+
+.ico.items {
+  --cf: var(--accent-primary-fill);
 }
 
 .main {
@@ -55,18 +79,27 @@
   font-weight: 500;
 }
 
-/* The change of the movement: green when the student gets something, plain when it is spent. */
+/* One line per resource the transaction moved, right-aligned like the full list. */
 .amount {
+  display: flex;
   flex: none;
-  color: var(--tpi-text);
-  font-family: var(--font-display);
-  font-size: var(--fs-lead);
-  font-weight: 700;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
   white-space: nowrap;
 }
 
-.amount.gain {
-  color: var(--tpi-success);
+.amount .part {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.unchanged {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
 }
 
 .state {

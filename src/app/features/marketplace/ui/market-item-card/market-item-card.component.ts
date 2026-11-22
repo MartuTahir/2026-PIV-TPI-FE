@@ -3,8 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericBadge, GenericCard, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import type { ItemIconColor } from '../../data-access/item-icon';
+import type { RobotSkinId } from '../../data-access/robot-skin';
 import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 
 /**
  * Visual shell of a marketplace item card: category chip and optional status, a compact icon
@@ -20,14 +22,22 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
  */
 @Component({
   selector: 'app-market-item-card',
-  imports: [GenericBadge, GenericCard, ItemArtComponent, ItemIcon3dComponent],
+  imports: [
+    GenericBadge,
+    GenericCard,
+    ItemArtComponent,
+    ItemIcon3dComponent,
+    RobotSkinIconComponent,
+  ],
   template: `
     <generic-card padding="none" [fill]="true" [stack]="true">
       <div [class]="itemClass()" [style.--slot]="slotSize()">
         <ng-content select="[overlay]" />
         <div class="item-top">
           <div class="item-icon">
-            @if (art3d()) {
+            @if (robotSkin(); as skin) {
+              <app-robot-skin-icon [skin]="skin" [size]="iconSize()" />
+            } @else if (art3d()) {
               <app-item-icon-3d
                 [kind]="kind()"
                 [tier]="tier() ?? 1"
@@ -91,6 +101,8 @@ export class MarketItemCardComponent {
   readonly kind = input.required<ItemKind>();
   readonly tier = input<number | undefined>(undefined);
   readonly variant = input<ItemIconColor>('default');
+  /** A robot skin: the icon is the recoloured IDE robot instead of a kit sprite. */
+  readonly robotSkin = input<RobotSkinId | null>(null);
   /** Draws the icon as the 3D item on trial (`app-item-icon-3d`) instead of the kit's flat sprite. */
   readonly art3d = input(false);
   readonly effect = input('');

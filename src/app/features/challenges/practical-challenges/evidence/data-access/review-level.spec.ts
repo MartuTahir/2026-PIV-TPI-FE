@@ -63,6 +63,26 @@ describe('review level', () => {
     expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.6 })).toBe('critical');
   });
 
+  it('is never below grave when the AI grade is held under review', () => {
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null }, true)).toBe('grave');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null }, false)).toBe('normal');
+    expect(reviewLevel({ priorityCount: 3, maxSimilarity: null }, true)).toBe('critical');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.9 }, true)).toBe('critical');
+  });
+
+  it('puts a held grade before a grave one of the same level when ordering', () => {
+    const rows = [row('b', 1, null), row('a', 0, null)];
+    const sorted = [...rows].sort((left, right) =>
+      compareByAttention(
+        left,
+        right,
+        item => item.attemptId,
+        item => item.attemptId === 'a',
+      ),
+    );
+    expect(sorted.map(item => item.attemptId)).toEqual(['a', 'b']);
+  });
+
   it('ranks the levels from the least to the most urgent', () => {
     expect(['normal', 'grave', 'critical'].map(level => reviewRank(level as never))).toEqual([
       0, 1, 2,

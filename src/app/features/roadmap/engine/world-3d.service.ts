@@ -9,6 +9,7 @@ import type { WorldInteractionTarget } from '../domain/world-interaction';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
+import { worldModelUrls } from './world-asset-preload';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 import { disposeModelSkeletons } from './model-resources';
 import { NodeBarriers, type BarrierTarget } from './node-barriers';
@@ -50,7 +51,7 @@ import {
   buildProceduralFish,
   trailRoad,
 } from './world-3d.procedural';
-import { CameraController } from './camera-controller';
+import { CameraController, sizeWorldRenderer } from './camera-controller';
 import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
@@ -2625,8 +2626,7 @@ export class World3dService {
     const h = canvas.clientHeight || window.innerHeight;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    sizeWorldRenderer(this.renderer, w, h);
     // Snapped zombie-city buildings are cut with clipping planes: no other biome pays for it
     this.renderer.localClippingEnabled = this.biome === 'zombie';
     this.renderer.shadowMap.enabled = true;
@@ -2638,7 +2638,7 @@ export class World3dService {
       this.camController.height = 6;
     }
     this.camController.bindInput(canvas, (nw, nh) => {
-      this.renderer?.setSize(nw, nh);
+      if (this.renderer) sizeWorldRenderer(this.renderer, nw, nh);
     });
 
     // Configure base lights
@@ -2665,6 +2665,10 @@ export class World3dService {
     this.accentLight2.position.set(15, 12, 10);
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
+
+    // Ask for every model of the island at once: the build below still awaits them in order,
+    // but each one is then already downloading instead of starting when the previous one ends.
+    this.assets.preload(worldModelUrls(layout, this.engineModelUrls(layout)));
 
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
@@ -4138,6 +4142,19 @@ export class World3dService {
   }
 
   /** Space: theoretical challenges are characters, not towers. */
+  /**
+   * Models the build picks itself rather than reading them from the layout: the ground tiles
+   * (the probe tile is always grass), the planets of space and the tumbleweeds of the desert.
+   */
+  private engineModelUrls(layout: WorldLayout): string[] {
+    // The zombie field lays grass where water would be, and a flat city lays no tiles at all.
+    const water = this.biome !== 'zombie' && (!layout.city || !!layout.terrain);
+    const urls = water ? [TILE_GRASS, TILE_WATER] : [TILE_GRASS];
+    if (this.biome === 'space') urls.push(...SPACE_PLANETS.map(p => p.model));
+    if (this.biome === 'desert') urls.push(TUMBLEWEED);
+    return urls;
+  }
+
   private isNpcChallenge(m: ModulePlaced): boolean {
     return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
   }

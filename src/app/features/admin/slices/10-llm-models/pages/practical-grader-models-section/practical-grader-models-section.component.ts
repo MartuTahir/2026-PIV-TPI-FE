@@ -141,6 +141,11 @@ export class PracticalGraderModelsSectionComponent {
     this.cards.reload();
   }
 
+  /** The functions panel registered a model: it is a candidate for grading from now on. */
+  reloadCards(): void {
+    this.cards.reload();
+  }
+
   save(): void {
     if (this.busy() || !this.canWrite() || !this.dirty()) {
       return;

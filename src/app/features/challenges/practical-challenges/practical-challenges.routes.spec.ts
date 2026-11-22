@@ -112,6 +112,9 @@ describe('practical challenge authorization', () => {
 
     expect(legacyRoute?.pathMatch).toBe('full');
     expect(legacyRoute?.redirectTo).toBe('edit/:challengeId');
+    expect(
+      PRACTICAL_CHALLENGES_ROUTES.some(route => route.path === 'review-authoring/:challengeId'),
+    ).toBe(false);
   });
 
   it('keeps the legacy setup route capability-restricted', () => {

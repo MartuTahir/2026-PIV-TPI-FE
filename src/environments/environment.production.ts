@@ -35,4 +35,6 @@ export const environment = {
   // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
   // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
   notebookKeyChoiceEnabled: false,
+  // Virtual peer code review (VPCR). Off until its screens are visually validated (see environment.ts).
+  vpcrEnabled: false,
 };

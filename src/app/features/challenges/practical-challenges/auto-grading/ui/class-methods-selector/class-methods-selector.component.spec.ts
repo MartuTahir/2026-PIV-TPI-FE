@@ -134,6 +134,14 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(methodChanges).toEqual([['testCaminoDirectoDosNodos', 'testPesoCero']]);
   });
 
+  it('names the methods group once, through its fieldset legend, with no second group inside', () => {
+    render({ className: BASIC, methods: ['testPesoCero'] });
+
+    const fieldset = host.querySelector('fieldset');
+    expect(fieldset?.querySelector('legend')).not.toBeNull();
+    expect(fieldset?.querySelector('[role="group"]')).toBeNull();
+  });
+
   it('keeps every method when two checkboxes change before the next render', () => {
     render({ className: BASIC, methods: [] });
 

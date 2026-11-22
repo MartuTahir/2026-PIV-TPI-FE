@@ -42,6 +42,7 @@ export const AI_DOMAINS = [
   'authoring',
   'open_answer_grader',
   'practical_grader',
+  'calibration_copilot',
   'assistant',
   'platform',
   'unattributed',

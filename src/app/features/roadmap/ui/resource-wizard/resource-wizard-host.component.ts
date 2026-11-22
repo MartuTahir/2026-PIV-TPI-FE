@@ -377,8 +377,9 @@ export class ResourceWizardHostComponent implements OnInit {
    * Null when the refusal names no field of the resource.
    */
   private serverFieldOf(cause: unknown, draft: ResourceDraft): ServerFieldError | null {
-    if (errorCodeOf(cause) === 'ROADMAP_NODE_DUPLICATE_NAME') {
-      return { field: 'title', message: this.i18n.t('resourceWizard.errors.duplicateName') };
+    // The roadmap refuses a name already used in the unit without a field error: it is the title.
+    if (isDuplicateNodeName(cause)) {
+      return { field: 'title', message: this.i18n.t('resourceWizard.errors.titleDuplicate') };
     }
     for (const name of fieldNamesOf(cause)) {
       if (name === 'name') {
@@ -471,8 +472,17 @@ export class ResourceWizardHostComponent implements OnInit {
       .subscribe({
         complete: () => this.finished.emit(),
         error: (error: unknown) => {
-          this.errorMessage.set(this.editMessageOf(error));
           if (persisted) this.progressed.emit();
+          const field = this.serverFieldOf(error, item.draft);
+          const wizard = this.wizard();
+          if (field && wizard) {
+            // The refusal is told once, under its field: it goes away when the field changes,
+            // while a copy in the footer would stay until the next save.
+            this.errorMessage.set('');
+            wizard.showServerError(wizard.batch.active().id, field);
+            return;
+          }
+          this.errorMessage.set(this.editMessageOf(error));
         },
       });
   }
@@ -622,6 +632,8 @@ export class ResourceWizardHostComponent implements OnInit {
 
   /** What a failed edit says: a revision that moved (someone saved first) or the reason of the failure. */
   private editMessageOf(error: unknown): string {
+    // Also a 409, but it is the name, not a revision that moved.
+    if (isDuplicateNodeName(error)) return this.i18n.t('resourceWizard.errors.titleDuplicate');
     if ([409, 412].includes(errorStatus(error)))
       return this.i18n.t('resourceWizard.errors.conflict');
     return this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason'));
@@ -942,6 +954,15 @@ function fingerprintOf(draft: ResourceDraft): string {
 }
 
 /** The field names of the `errors[]` of a refused request; empty when it names none. */
+/** The roadmap refused the name because another node of the unit already has it. */
+function isDuplicateNodeName(cause: unknown): boolean {
+  if (typeof cause !== 'object' || cause === null) return false;
+  const failure = cause as { backendCode?: unknown; code?: unknown };
+  return [failure.backendCode, failure.code].some(
+    code => code === 'ROADMAP_NODE_DUPLICATE_NAME' || code === 'node.duplicate-name',
+  );
+}
+
 function fieldNamesOf(cause: unknown): string[] {
   if (typeof cause !== 'object' || cause === null) return [];
   const errors = (cause as { fieldErrors?: unknown }).fieldErrors;
@@ -965,15 +986,4 @@ function resourceUrlOf(draft: ResourceDraft): string | undefined {
   if (draft.kind === 'link') return draft.linkUrl.trim() || undefined;
   if (draft.kind === 'video') return draft.videoUrl.trim() || undefined;
   return undefined;
-}
-
-/** Problem `code` of a refusal, as `ApiError` or an `HttpErrorResponse` carries it (snake converted). */
-function errorCodeOf(cause: unknown): string | null {
-  if (typeof cause !== 'object' || cause === null) return null;
-  const direct = (cause as { code?: unknown }).code;
-  if (typeof direct === 'string') return direct;
-  const body = (cause as { error?: unknown }).error;
-  if (typeof body !== 'object' || body === null) return null;
-  const nested = (body as { code?: unknown }).code;
-  return typeof nested === 'string' ? nested : null;
 }

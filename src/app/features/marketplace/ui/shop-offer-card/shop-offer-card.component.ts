@@ -16,6 +16,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 
 /**
  * Offer of the student's shop. The cards view feeds the marketplace item card: a compact icon
@@ -38,6 +39,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
     TPipe,
     ItemArtComponent,
     ItemIcon3dComponent,
+    RobotSkinIconComponent,
   ],
   template: `
     <!-- With a discount: old price struck through, then the new price. -->
@@ -128,7 +130,9 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
         }
         <!-- The item turns on the arcade stage, as in the cards view (MARKET_ART_3D). -->
         <div class="tpi-offer-art art">
-          @if (art3d) {
+          @if (offer().robotSkinId; as skin) {
+            <app-robot-skin-icon [skin]="skin" [size]="40" />
+          } @else if (art3d) {
             <app-item-icon-3d
               [kind]="offer().kind"
               [tier]="offer().tier"
@@ -160,7 +164,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
               <generic-badge size="sm" tone="success">
                 {{ 'marketplace.shop.discountPercent' | t: { percent: percent() } }}
               </generic-badge>
-            } @else if (!blocked() && missing() === 0) {
+            } @else if (!blocked() && missing() === 0 && !offer().aiCreditsQuotaUnknown) {
               <generic-badge size="sm" tone="success">
                 {{ 'marketplace.shop.available' | t }}
               </generic-badge>
@@ -201,6 +205,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
         [kind]="offer().kind"
         [tier]="offer().tier"
         [variant]="offer().variant"
+        [robotSkin]="offer().robotSkinId ?? null"
         [effect]="offer().effect"
         density="compact"
       >
@@ -269,6 +274,8 @@ export class ShopOfferCardComponent {
   readonly lack = input(0);
   /** Nothing is left to buy. */
   readonly soldOut = input(false);
+  /** A skin the student already owns: it is not bought twice. */
+  readonly owned = input(false);
   /** In stock but not on sale. */
   readonly unavailable = input(false);
   /** The course is archived, so nothing can be bought. */
@@ -288,6 +295,7 @@ export class ShopOfferCardComponent {
 
   /** Why the offer cannot be bought, named by its `marketplace.shop` label key. */
   protected readonly blocked = computed(() => {
+    if (this.owned()) return 'alreadyOwned';
     if (this.courseClosed()) return 'courseClosed';
     if (this.soldOut()) return 'soldOut';
     if (this.maxLivesReached()) return 'maxLivesBlocked';

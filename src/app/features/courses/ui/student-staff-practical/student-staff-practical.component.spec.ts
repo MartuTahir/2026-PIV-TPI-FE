@@ -22,7 +22,8 @@ const attempt = (overrides: Partial<PracticalAttemptRow> = {}): PracticalAttempt
   verdict: 'PASSED',
   late: false,
   closureReason: null,
-  submittedAt: '2026-10-20T10:30:00',
+  // With its offset: 10:30 in the zone the app writes dates in (SYS-02, UTC-3), on any runner.
+  submittedAt: '2026-10-20T10:30:00-03:00',
   counted: false,
   ...overrides,
 });
@@ -235,5 +236,17 @@ describe('StudentStaffPracticalComponent', () => {
 
     expect(clean(root)).toContain('No pudimos cargar esta sección');
     expect(retries).toBe(1);
+  });
+
+  it('says the reader may not see it and offers no retry', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
+    const root = render('forbidden', null);
+
+    // A 403 is a permission answer, not a failure: it says so and asks for no retry.
+    expect(root.querySelector('app-error-state')).not.toBeNull();
+    expect(clean(root)).toContain('No tenés acceso a esta sección');
+    expect(root.querySelector('app-error-state button')).toBeNull();
+    expect(retries).toBe(0);
   });
 });

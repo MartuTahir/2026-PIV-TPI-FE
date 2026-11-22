@@ -152,7 +152,8 @@
 }
 
 /* A unit in use fades like in the inventory; its "En uso" mark stays at full contrast. */
-.in-use generic-item-icon {
+.in-use generic-item-icon,
+.in-use app-item-icon-3d {
   opacity: 0.6;
 }
 

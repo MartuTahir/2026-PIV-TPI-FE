@@ -11,9 +11,12 @@ import {
   OPEN_AMOUNT_RANGE,
   amountRangeOf,
   amountRangeProblem,
-  applyDirectionAndAmount,
+  applyTypes,
   coinsAmountOf,
+  coinsParams,
+  needsSalesToFilter,
   parseAmountBound,
+  typeParams,
 } from './staff-filters';
 
 /** A coins row; a direct purchase carries the reference of its order, as Accounting sends it. */
@@ -106,89 +109,62 @@ describe('coinsAmountOf', () => {
   });
 });
 
-describe('applyDirectionAndAmount', () => {
-  const items = listed([
-    coinsRow({ id: 'credit', amount: 150 }),
-    coinsRow({
-      id: 'debit',
-      movementType: 'DIRECT_PURCHASE_DEBIT',
-      amount: -50,
-      sourceReferenceId: 'o-1',
-    }),
-    itemRow('i1', 'o-1'),
-    // A reversal of a credit takes the coins back: it is a debit.
-    coinsRow({
-      id: 'reversal',
-      movementType: 'COINS_REVERSAL',
-      amount: -150,
-      sourceReferenceId: 'attempt-2',
-    }),
-    itemRow('lonely', 'o-9'),
-    lifeRow,
-  ]);
-
-  it('keeps everything without a direction or a range', () => {
-    expect(applyDirectionAndAmount(items, 'all', OPEN_AMOUNT_RANGE)).toEqual(items);
+describe('typeParams', () => {
+  it('asks nothing for every type, and one type alone without match', () => {
+    expect(typeParams([])).toEqual({});
+    expect(typeParams(['lives'])).toEqual({ resource: ['LIVES'] });
   });
 
-  it('keeps the credits or the debits by the sign of the coins', () => {
-    expect(ids(applyDirectionAndAmount(items, 'credit', OPEN_AMOUNT_RANGE))).toEqual([
-      'coins-credit',
-    ]);
-    expect(ids(applyDirectionAndAmount(items, 'debit', OPEN_AMOUNT_RANGE)).sort()).toEqual([
-      'coins-debit',
-      'coins-reversal',
-    ]);
+  it('joins several with match=any, each value once', () => {
+    expect(typeParams(['lives', 'purchase', 'chest'])).toEqual({
+      resource: ['LIVES'],
+      movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_COIN_PRIZE_CREDIT', 'CHEST_REWARD_CREDIT'],
+      match: 'any',
+    });
   });
+});
 
-  it('compares the absolute amount, with each side of the range open when unset', () => {
-    expect(ids(applyDirectionAndAmount(items, 'all', { min: 100, max: null })).sort()).toEqual([
-      'coins-credit',
-      'coins-reversal',
-    ]);
-    expect(ids(applyDirectionAndAmount(items, 'all', { min: null, max: 50 }))).toEqual([
-      'coins-debit',
-    ]);
-    expect(ids(applyDirectionAndAmount(items, 'debit', { min: 100, max: 200 }))).toEqual([
-      'coins-reversal',
-    ]);
+describe('needsSalesToFilter', () => {
+  it('is true only for a purchase against a chest', () => {
+    expect(needsSalesToFilter(['purchase'])).toBe(true);
+    expect(needsSalesToFilter(['chest', 'lives'])).toBe(true);
+    expect(needsSalesToFilter(['purchase', 'chest'])).toBe(false);
+    expect(needsSalesToFilter(['coins', 'chest'])).toBe(false);
+    expect(needsSalesToFilter(['auction', 'lives'])).toBe(false);
   });
+});
 
-  it('leaves out a transaction with no coins once a filter is set', () => {
-    expect(ids(applyDirectionAndAmount(items, 'all', OPEN_AMOUNT_RANGE))).toEqual(
-      expect.arrayContaining(['items-lonely', 'lives-l1']),
+describe('applyTypes', () => {
+  it('never lets a chest in through another type picked beside a purchase', () => {
+    const transactions = joinStaffTransactions(
+      toStaffMovements([
+        coinsRow({ id: 'buy', movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
+        coinsRow({ id: 'chest', movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-2' }),
+        lifeRow,
+      ]),
     );
-    for (const shown of [
-      applyDirectionAndAmount(items, 'all', { min: 0, max: null }),
-      applyDirectionAndAmount(items, 'debit', OPEN_AMOUNT_RANGE),
-    ]) {
-      expect(ids(shown)).not.toContain('items-lonely');
-      expect(ids(shown)).not.toContain('lives-l1');
-    }
+
+    expect(ids(applyTypes(transactions, ['purchase', 'lives'], new Set(['o-2']))).sort()).toEqual([
+      'coins-buy',
+      'lives-l1',
+    ]);
+  });
+});
+
+describe('coinsParams', () => {
+  it('sends only what is set, a 0 included', () => {
+    expect(coinsParams('all', OPEN_AMOUNT_RANGE)).toEqual({});
+    expect(coinsParams('debit', { min: 0, max: 50 })).toEqual({
+      direction: 'debit',
+      min_amount: 0,
+      max_amount: 50,
+    });
   });
 
-  it('shows the coins a purchase cost under "Ítems", so its amount filters apply', () => {
-    const shown = applyFilter(
-      joinStaffTransactions(
-        toStaffMovements([
-          coinsRow({
-            movementType: 'DIRECT_PURCHASE_DEBIT',
-            amount: -50,
-            sourceReferenceId: 'o-1',
-          }),
-          itemRow('i1', 'o-1'),
-        ]),
-      ),
-      'items',
-      new Set(),
-    );
-    expect(shown.length).toBe(1);
-    expect(coinsAmountOf(shown[0])).toBe(-50);
-
-    expect(applyDirectionAndAmount(shown, 'all', OPEN_AMOUNT_RANGE)).toEqual(shown);
-    expect(applyDirectionAndAmount(shown, 'debit', OPEN_AMOUNT_RANGE)).toEqual(shown);
-    expect(applyDirectionAndAmount(shown, 'credit', OPEN_AMOUNT_RANGE)).toEqual([]);
-    expect(applyDirectionAndAmount(shown, 'all', { min: 10, max: null })).toEqual(shown);
+  it('caps a bound at the most Accounting takes, instead of asking for a 400', () => {
+    expect(coinsParams('all', { min: 99_999_999_999, max: null })).toEqual({
+      min_amount: 9_999_999_999.99,
+    });
   });
 });
 

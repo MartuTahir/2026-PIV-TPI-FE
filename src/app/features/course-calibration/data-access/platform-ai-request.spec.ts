@@ -107,14 +107,14 @@ describe('PlatformAiRequest', () => {
     request.setPrompt('  Armá una rúbrica de listas  ');
     request.send();
     await vi.runAllTimersAsync();
-    expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
+    expect(api['requestPreflight'].mock.calls[0][0]).toEqual({
       user_prompt: 'Armá una rúbrica de listas',
       dimensions: [{ key: 'claridad', ...criteria[0] }],
       case_count: 3,
     });
-    expect(
-      (api['requestProposal'].mock.calls[0] as [string, RubricAssistInput])[1].preflight_id,
-    ).toBe('j1');
+    expect((api['requestProposal'].mock.calls[0] as [RubricAssistInput])[0].preflight_id).toBe(
+      'j1',
+    );
     expect(request.phase()).toBe('ready');
     expect(request.proposal()?.schema_version).toBe(1);
   });
@@ -190,14 +190,14 @@ describe('PlatformAiRequest', () => {
     );
     request.open(input);
     request.send();
-    const firstKey = api['requestPreflight'].mock.calls[0][2] as string;
+    const firstKey = api['requestPreflight'].mock.calls[0][1] as string;
     expect(readPendingJob('c1', storage)).toMatchObject({
       kind: 'preflight',
       idempotencyKey: firstKey,
     });
     request.resume('c1');
     await vi.runAllTimersAsync();
-    expect(api['requestPreflight'].mock.calls[1][2]).toBe(firstKey);
+    expect(api['requestPreflight'].mock.calls[1][1]).toBe(firstKey);
     expect(request.phase()).toBe('ready');
   });
 
@@ -208,7 +208,7 @@ describe('PlatformAiRequest', () => {
     request.open(input);
     request.send();
     await vi.runAllTimersAsync();
-    const firstKey = api['requestProposal'].mock.calls[0][2] as string;
+    const firstKey = api['requestProposal'].mock.calls[0][1] as string;
     expect(readPendingJob('c1', storage)).toMatchObject({
       kind: 'proposal',
       idempotencyKey: firstKey,
@@ -216,7 +216,7 @@ describe('PlatformAiRequest', () => {
     });
     request.resume('c1');
     await vi.runAllTimersAsync();
-    expect(api['requestProposal'].mock.calls[1][2]).toBe(firstKey);
+    expect(api['requestProposal'].mock.calls[1][1]).toBe(firstKey);
     expect(request.phase()).toBe('ready');
   });
 
@@ -328,7 +328,7 @@ describe('PlatformAiRequest', () => {
     expect(pending?.rubricName).toBe('TP2');
     expect(request.phase()).toBe('proposing');
     await vi.runAllTimersAsync();
-    expect(api['proposal']).toHaveBeenCalledWith('c1', 'p9');
+    expect(api['proposal']).toHaveBeenCalledWith('p9');
     expect(request.phase()).toBe('ready');
     request.finish();
     expect(request.resume('c1')).toBeNull();
@@ -363,7 +363,7 @@ describe('PlatformAiRequest', () => {
       request.setPrompt(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
       request.send();
       await vi.runAllTimersAsync();
-      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      const body = api['requestPreflight'].mock.calls[0][0] as RubricAssistInput;
       expect(body.user_prompt).toBe(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
       expect(body.dimensions.map(item => item.weight)).toEqual([60, 40]);
     });
@@ -380,7 +380,7 @@ describe('PlatformAiRequest', () => {
       request.send(true);
       await vi.runAllTimersAsync();
       expect(request.weightsWarning()).toBeNull();
-      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      const body = api['requestPreflight'].mock.calls[0][0] as RubricAssistInput;
       expect(body.user_prompt).toContain('peso 60 %');
       expect(body.dimensions.map(item => item.weight)).toEqual([30, 70]);
     });

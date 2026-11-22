@@ -279,11 +279,15 @@ export class PodiumScene {
     this.notifyDanceState();
   }
 
-  playStepDance(tier: RankingPodiumStageStep['tier'], clip: THREE.AnimationClip): void {
+  playStepDance(
+    tier: RankingPodiumStageStep['tier'],
+    clip: THREE.AnimationClip,
+    repeat = false,
+  ): void {
     if (this.disposed || this.reducedMotion) return;
     const avatar = this.avatars.get(tier);
     if (!avatar) return;
-    avatar.playDance(clip);
+    avatar.playDance(clip, repeat);
     this.notifyDanceState();
     this.schedule();
   }
@@ -308,6 +312,7 @@ export class PodiumScene {
     this.skipPresentation();
     this.inspecting = tier !== null;
     if (!tier) {
+      for (const avatar of this.avatars.values()) avatar.setDancing(false);
       this.resetCamera();
       return;
     }

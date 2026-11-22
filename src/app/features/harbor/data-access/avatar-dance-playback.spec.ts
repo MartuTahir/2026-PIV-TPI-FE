@@ -25,8 +25,9 @@ function clip(name: string, angle: number, duration = 2): AnimationClip {
 describe('personal celebrations', () => {
   it('accepts known saved ids and migrates missing or unknown ids safely', () => {
     expect(sanitizeModularConfig({ danceId: 'thriller' }).danceId).toBe('thriller');
-    expect(sanitizeModularConfig(null).danceId).toBe('samba');
-    expect(sanitizeModularConfig({ danceId: '../../unknown' }).danceId).toBe('samba');
+    expect(sanitizeModularConfig(null).danceId).toBe('thriller');
+    expect(sanitizeModularConfig({ danceId: 'six-seven' }).danceId).toBe('thriller');
+    expect(sanitizeModularConfig({ danceId: '../../unknown' }).danceId).toBe('thriller');
   });
 
   it('switches dances on the same avatar and returns to its own settled pose', () => {
@@ -49,6 +50,16 @@ describe('personal celebrations', () => {
     playback.update(0.5, false);
     expect(playback.playing).toBe(false);
     expect(chest.rotation.z).toBeCloseTo(0.2);
+  });
+
+  it('keeps a selected preview moving until it is stopped', () => {
+    const { playback, chest } = rig();
+    playback.play(clip('preview', 0.8, 1), true);
+    playback.update(2.5);
+    expect(playback.playing).toBe(true);
+    expect(chest.rotation.z).toBeCloseTo(0.8);
+    playback.stop(true);
+    expect(playback.playing).toBe(false);
   });
 
   it('keeps the last movement of an emote before blending back to its pose', () => {

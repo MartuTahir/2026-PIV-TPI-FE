@@ -102,8 +102,6 @@ export interface QuizQuestionRow {
   locked: boolean;
   /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
   pointsHidden?: boolean;
-  /** Question pool: an open question, which the draw cannot hold. */
-  excludedFromDraw?: boolean;
   /** A bank question edited here: saving writes the edit to the bank as a new version. */
   pendingBankWrite: boolean;
   /**

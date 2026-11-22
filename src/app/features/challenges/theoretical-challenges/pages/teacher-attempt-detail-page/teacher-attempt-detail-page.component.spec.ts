@@ -1337,13 +1337,22 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       submittedAt: null,
     });
     const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const pendingQuery = {
+      cohortId: 'cohort-1',
+      page: 0,
+      size: 20,
+      sort: 'submitted_at_asc' as const,
+      challengeIds: [],
+      studentIds: [],
+      matchAny: false,
+    };
     const bar = (): Element | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
 
     /** The bar re-reads the pending list; answer it from memory so no request leaves the test. */
     const stubPendingRead = (): void => {
-      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'load').mockReturnValue(
-        of({ items: [pending('att-1'), pending('att-2')], failedChallenges: 0 }),
+      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'page').mockReturnValue(
+        of({ items: [pending('att-1'), pending('att-2')], total: 2 }),
       );
     };
 
@@ -1357,7 +1366,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-1'), pending('att-2')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-1'), pending('att-2')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()?.textContent).toContain('Pendiente 1 de 2');
@@ -1367,7 +1381,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-8'), pending('att-9')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-8'), pending('att-9')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()).toBeNull();

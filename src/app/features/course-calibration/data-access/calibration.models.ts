@@ -31,9 +31,9 @@ export function isDimension(value: unknown): value is Dimension {
 export const MAX_FINAL_MAE = 5;
 export const MAX_INDIVIDUAL_ERROR = 10;
 
-/** A Golden Set is published with 3 to 5 cases. */
+/** A Golden Set is published with 3 to 12 cases (llm-service `RubricBundle.MAX_CASES`). */
 export const MIN_CASES = 3;
-export const MAX_CASES = 5;
+export const MAX_CASES = 12;
 
 export type VersionState = 'DRAFT' | 'PUBLISHED' | 'SUPERSEDED';
 
@@ -100,15 +100,6 @@ export interface GoldenSetVersion {
   prepared_dimension_keys?: string[] | null;
 }
 
-/** `GET /golden-sets/base-versions` items: a published platform version a course can copy. */
-export interface BaseGoldenSetVersion {
-  id: string;
-  family_id: string;
-  name: string;
-  version: number;
-  case_count: number;
-}
-
 export type TranscriptRole = 'STUDENT' | 'TUTOR';
 
 export interface TranscriptMessage {
@@ -155,6 +146,20 @@ export interface GoldenSetDetail {
   prepared_for_rubric_version_id?: string | null;
   /** The pack's dimension keys when it was derived: its cases are scored on these. */
   prepared_dimension_keys?: string[] | null;
+  /** Levels per criterion (decision 13); absent on sets saved before it. */
+  level_coverage?: LevelCoverage | null;
+}
+
+/** Cases still missing for one criterion, per level. */
+export interface LevelCoverageGap {
+  criterion: string;
+  missing: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>>;
+}
+
+/** `UNKNOWN` means the set has no rubric yet, so the levels cannot be read. */
+export interface LevelCoverage {
+  status: 'COMPLETE' | 'INCOMPLETE' | 'MISSING' | 'UNKNOWN';
+  criteria: LevelCoverageGap[];
 }
 
 /**
@@ -198,7 +203,11 @@ export interface CalibrationRun {
   finished_at?: string;
   failure_code?: string;
   failure_detail?: string;
+  /** The text of the verdict when the run did not pass. */
+  reason?: string;
   expiration_reason?: string;
+  /** Only present (true) on the run that governs the course when its skills changed since. */
+  skills_outdated?: boolean;
 }
 
 /** `GET /calibration-history` items: the run of the course list, without the course id. */
@@ -217,7 +226,9 @@ export const RUN_FAILURE_CODES: readonly string[] = [
   'MALFORMED_MODEL_RESPONSE',
   'PROVIDER_RATE_LIMIT',
   'PROVIDER_UNAVAILABLE',
+  'PROVIDER_TIMEOUT',
   'PROVIDER_CONNECTION_FAILED',
+  'CALIBRATION_TIME_BUDGET_EXCEEDED',
   'CALIBRATION_EXECUTION_FAILED',
   'QUOTA_EXCEEDED',
   'EVALUATOR_UNAVAILABLE',
@@ -313,24 +324,6 @@ export function planCaseUpdates(
   });
 }
 
-/** `GET /challenge-calibration-assignments` items: the run that grades each challenge. */
-export interface ChallengeAssignment {
-  challenge_id: string;
-  calibration_run_id: string;
-  locked_at?: string | null;
-}
-
-/** `GET /pending-evaluations` items: an attempt waiting for a calibration to be graded. */
-export interface PendingEvaluation {
-  id: string;
-  attempt_id: string;
-  assignment_id?: string | null;
-  calibration_run_id?: string | null;
-  state: string;
-  reason?: string | null;
-  queued_at: string;
-}
-
 /** `POST /golden-set-imports` and `/validate`: READY can be committed, FAILED cannot. */
 export interface ImportBatch {
   id: string;
@@ -342,16 +335,6 @@ export interface ImportBatch {
 
 export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
 
-/** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */
-export interface StabilityGroup {
-  id: string;
-  state: StabilityState;
-  mae_spread?: number;
-  created_at?: string;
-  finished_at?: string;
-  runs: CalibrationRun[];
-}
-
 /** `GET /calibrations/{runId}/metrics`: one row per case (and subcriterion). */
 export interface RunMetric {
   run_id: string;
@@ -362,18 +345,87 @@ export interface RunMetric {
   model_score: number;
   absolute_error: number;
   threshold: number;
+  /** Only on the per-dimension rows of a global rubric: the model's repetitions disagreed too much. */
+  unstable?: boolean;
+  /** Only when the run used the evaluation team: what A, B and the arbiter chose in this criterion. */
+  team?: TeamDimension | null;
 }
 
 export interface RunMetrics {
   run_id: string;
   metrics: RunMetric[];
+  /** Only when the run used the evaluation team. */
+  team?: RunTeam | null;
+  /** Only when the run measured what the teacher's package does (with and without it). */
+  effect?: RunEffect | null;
 }
 
-/** `POST /calibrations/{runId}/activate-preview`. The token is never shown. */
-export interface ActivationPreview {
-  preview_token: string;
-  migrable_challenge_ids: string[];
-  locked_challenge_ids: string[];
+/** Which way the package moved the evaluator from the teacher's reference. */
+export type EffectVerdict = 'ACERCA' | 'SIN_EFECTO' | 'ALEJA';
+
+/** One measurement against the teacher's reference. */
+export interface EffectMeasurement {
+  /** The mean error of the final score against the reference, in points. */
+  distance: number;
+  /** The share (0 to 1) of scores at the level of the reference; absent without anchors. */
+  level_agreement?: number | null;
+}
+
+/** The same cases evaluated with and without the package (skills, instructions and rules). */
+export interface RunEffect {
+  with: EffectMeasurement;
+  without: EffectMeasurement;
+  /** Distance with the package minus distance without it: negative when it gets closer. */
+  difference: number;
+  verdict: EffectVerdict;
+}
+
+/** The level of an anchor of the rubric. */
+export type TeamLevel = 'low' | 'medium' | 'high';
+
+/** How the team settled a criterion: both agreed, the arbiter sided with one, or it stayed in doubt. */
+export type TeamResolution = 'AGREED' | 'ARBITER_A' | 'ARBITER_B' | 'DOUBT';
+
+/** What one evaluator chose in a criterion, with the student's turn that backs it. */
+export interface TeamReading {
+  level: TeamLevel;
+  score: number;
+  turn?: number;
+  citation?: string;
+}
+
+/** The arbiter's decision when A and B differed: a side with the rule it cites, or doubt. */
+export interface TeamArbiter {
+  decision: 'CHOSEN' | 'DOUBT';
+  side?: 'A' | 'B';
+  rule?: string;
+  reason?: string;
+}
+
+/** The team's reading of one criterion of one case (`dimension` rows of the metrics). */
+export interface TeamDimension {
+  resolution: TeamResolution;
+  /** The level of the teacher's score. */
+  reference_level?: TeamLevel | null;
+  /** The level the team settled on; absent in doubt. */
+  level?: TeamLevel | null;
+  score?: number | null;
+  a?: TeamReading | null;
+  b?: TeamReading | null;
+  arbiter?: TeamArbiter | null;
+}
+
+/** The team of a run: who certified it and whether it was complete. */
+export interface RunTeam {
+  complete: boolean;
+  /** The functions without a model (`EVALUATOR_B`, `EVALUATOR_ARBITER`). */
+  missing: string[];
+  doubtful_cases: number;
+  members?: {
+    a?: { model_id: string } | null;
+    b?: { model_id: string } | null;
+    arbiter?: { model_id: string } | null;
+  } | null;
 }
 
 /** `GET /active-calibration` (404 when the course has none). */
@@ -381,26 +433,11 @@ export interface ActiveCalibration {
   course_id: string;
   calibration_run_id: string;
   activated_at: string;
-}
-
-export type GoverningSource = 'CHALLENGE' | 'COURSE' | 'NONE';
-
-/** `GET /challenge-calibrations/{challengeId}/governing`. */
-export interface GoverningCalibration {
-  source: GoverningSource;
-  calibration_run_id?: string;
-}
-
-/** A challenge's own calibration draft. This resource answers in camelCase. */
-export interface ChallengeOverlay {
-  id: string;
-  courseId: string;
-  challengeId: string;
-  baselineId: string;
-  state: string;
-  revision: number;
-  goldenSetMode?: 'INHERITED' | 'REPLACED' | 'DERIVED';
-  goldenSetVersionId?: string | null;
+  /**
+   * Only present (true) when the course's skills are no longer the ones the calibration ran with:
+   * the grader keeps using the calibrated ones until the course is calibrated again.
+   */
+  skills_outdated?: boolean;
 }
 
 /** Stable `code` values the screens decide on (OpenAPI 3.21.0), never the `detail` text. */
@@ -417,6 +454,8 @@ const CALIBRATION_ERROR_CODES = [
   'CALIBRATION_CHALLENGE_LOCKED',
   'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED',
   'CALIBRATION_GOLDEN_SET_INCOMPLETE',
+  /** 409: the chosen model has no certified context window or tokenizer (admin loads them). */
+  'PROVIDER_LIMITS_UNAVAILABLE',
 ] as const;
 export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
 

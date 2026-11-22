@@ -112,6 +112,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'viewAiCalibration',
       },
       {
+        id: 'base-guide',
+        labelKey: `${NAV}.baseGuide`,
+        route: '/admin/llm/base-guide',
+        capability: 'viewAiCalibration',
+      },
+      {
         id: 'student-keys',
         labelKey: `${NAV}.studentKeys`,
         route: '/admin/llm/student-keys',
@@ -266,14 +272,24 @@ export const SUB_SCREENS: readonly {
     labelKey: 'calibrationFlow.routes.create',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'new-cases'],
-    sectionId: 'calibration',
-    labelKey: 'calibrationFlow.newCases.title',
-  },
-  {
     segments: ['admin', 'llm', 'golden-set', 'launch'],
     sectionId: 'calibration',
     labelKey: 'calibrationFlow.launch.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'review', ':rubricId'],
+    sectionId: 'calibration',
+    labelKey: 'calibrationFlow.routes.review',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'history'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationHistory.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'runs', ':runId'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationRun.title',
   },
   {
     segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],

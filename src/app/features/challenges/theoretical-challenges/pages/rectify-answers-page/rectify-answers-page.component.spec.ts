@@ -87,6 +87,8 @@ const suggestion = (suggestedPoints: number | null): CorrectionSuggestion => ({
   justification: 'Cumple la rúbrica',
 });
 
+/** The filter row, in order: four for the settled answers and the status one. */
+const FILTER_LABELS = ['Versión', 'Pregunta', 'Resultado', 'Quién puso la nota', 'Estado'];
 describe('RectifyAnswersPageComponent', () => {
   const routeParams = new Subject<ParamMap>();
   const queryParams = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-1' }));
@@ -241,13 +243,7 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .filter(element => !(element.nativeElement as HTMLElement).closest('generic-pagination'))
       .map(element => element.componentInstance as GenericSelect);
-    expect(selects.map(select => select.label())).toEqual([
-      'Versión',
-      'Pregunta',
-      'Resultado',
-      'Quién puso la nota',
-      'Estado',
-    ]);
+    expect(selects.map(select => select.label())).toEqual(FILTER_LABELS);
     expect(selects.map(select => select.value())).toEqual(['content-1', '7', 'partial', 'AI', '']);
     expect(selects[4].options().map(option => option.label)).toEqual([
       'Sin apelación',
@@ -347,10 +343,12 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.querySelectorAll('[data-appeal]').length).toBe(1);
     expect(host.querySelector('[data-appeal="ap-here"]')).not.toBeNull();
     expect(host.querySelector('[data-correction]')).toBeNull();
-    const labels = fixture.debugElement
+    // Every filter stays in the row; only the status one applies to the appeals.
+    const filters = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
-      .map(element => (element.componentInstance as GenericSelect).label());
-    expect(labels).toEqual(['Estado']);
+      .map(element => element.componentInstance as GenericSelect);
+    expect(filters.map(select => select.label())).toEqual(FILTER_LABELS);
+    expect(filters.map(select => select.disabled())).toEqual([true, true, true, true, false]);
     expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
@@ -375,22 +373,23 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'Este desafío todavía no tiene intentos realizados en este curso.',
     );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect);
-    expect(selects.map(select => select.label())).toEqual(['Estado']);
+    expect(selects.map(select => select.label())).toEqual(FILTER_LABELS);
+    expect(selects.map(select => select.disabled())).toEqual([true, true, true, true, false]);
 
-    selects[0].value.set('appealed');
+    selects[4].value.set('appealed');
     expect(navigate.mock.lastCall?.[1]?.queryParams).toMatchObject({ status: 'appealed' });
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
     fixture.detectChanges();
 
     expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
     expect(host.textContent).not.toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'Este desafío todavía no tiene intentos realizados en este curso.',
     );
   });
 
@@ -450,7 +449,7 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.contentId()).toBeUndefined();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'Este desafío todavía no tiene intentos realizados en este curso.',
     );
   });
 
@@ -482,32 +481,12 @@ describe('RectifyAnswersPageComponent', () => {
     contentLoading.set(false);
   });
 
-  it('recarga al volver a la pestaña, sin temporizador, salvo cargando o rectificando una', () => {
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-    try {
-      const fixture = render();
-      const back = (): void => {
-        document.dispatchEvent(new Event('visibilitychange'));
-      };
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Actualizar estado');
-      reload.mockClear();
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      hidden.mockReturnValue(true);
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      hidden.mockReturnValue(false);
-      loading.set(true);
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      loading.set(false);
-      fixture.componentInstance.selected.set(answer());
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-    } finally {
-      loading.set(false);
-      vi.restoreAllMocks();
-    }
+  it('solo lee las respuestas al abrirse: sin botón de actualizar ni recarga al volver a la pestaña', () => {
+    const fixture = render();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Actualizar estado');
+    reload.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('muestra carga y error del contenido con un reintento propio', () => {

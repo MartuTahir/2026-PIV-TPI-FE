@@ -31,6 +31,7 @@ import {
   goalActionsFor,
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { itemIconOf } from '../../data-access/item-icon';
 import { resolveGoalBenefit } from '../../data-access/market-benefit';
@@ -242,8 +243,8 @@ export class GoalCardComponent {
   );
 
   readonly rewardKind = computed<ItemKind | null>(() => {
-    // Same art as the list view (GOAL_BENEFIT_ART): an external benefit is a trophy, not a chest.
-    if (this.goal().benefitType !== 'ITEM') return 'trophy';
+    // Same art as the list view (goalBenefitArt): an external benefit draws its icon, not a chest.
+    if (this.goal().benefitType !== 'ITEM') return goalBenefitArt(this.goal()).kind;
     const type = this.rewardItem()?.itemType;
     switch (type) {
       case 'SHIELD':

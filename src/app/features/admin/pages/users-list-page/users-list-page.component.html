@@ -46,8 +46,8 @@
   <p class="visually-hidden" role="status" aria-live="polite">
     @if (users.hasValue()) {
       {{
-        (filtered().length === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
-          | t: { count: filtered().length }
+        (totalElements() === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
+          | t: { count: totalElements() }
       }}
     } @else if (!users.error()) {
       {{ 'admin.usersList.loading' | t }}
@@ -67,11 +67,11 @@
         <generic-skeleton variant="text" [lines]="1" />
       }
     </div>
-  } @else if (users.value().length === 0) {
+  } @else if (totalElements() === 0 && !hasActiveFilters()) {
     <div class="users-layout">
       <generic-empty-state class="layout-main" [title]="'admin.usersList.empty' | t" />
     </div>
-  } @else if (filtered().length === 0) {
+  } @else if (totalElements() === 0) {
     <div class="users-layout">
       <generic-empty-state
         class="layout-main"
@@ -166,7 +166,7 @@
             [pageSizeLabel]="'common.pagination.pageSize' | t"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
-            [total]="filtered().length"
+            [total]="totalElements()"
             (pageChange)="setPage($event)"
             (pageSizeChange)="setPageSize($event)"
           />

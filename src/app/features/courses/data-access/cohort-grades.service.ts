@@ -490,7 +490,7 @@ export class CohortGradesService {
    * Cached roadmap columns for the paged gradebook only (TTL 60 s, 404 is never cached).
    * Cleared by resetGradebookCaches().
    */
-  private pagedRoadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
+  pagedRoadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
     const cached = this.roadmapCache.get(cohortId);
     if (cached && cached.expiresAt > Date.now()) {
       return of(cached.columns);

@@ -88,9 +88,7 @@ describe('InventorySuitcaseComponent', () => {
 
   it('draws the design of the full screen: the panel title, the name of each row and the 72px slots', () => {
     expect(host.querySelector('.panel-title h2')?.textContent?.trim()).toBe('Ítems equipados');
-    expect(host.querySelector('.pack-meta .pack-title')?.textContent?.trim()).toBe(
-      'Mochila del curso',
-    );
+    expect(host.querySelector('.pack-title')).toBeNull();
     expect(host.querySelector('.comp-name')).not.toBeNull();
     expect(host.querySelector('.compartment generic-badge')).toBeNull();
     // The kit tile, drawn larger by a class of the draggable so the copy that floats while it is
@@ -99,6 +97,9 @@ describe('InventorySuitcaseComponent', () => {
       host.querySelector('.drag.large-tile app-accounting-item-slot generic-item-tile'),
     ).not.toBeNull();
     expect(host.querySelector('app-accounting-item-slot button.card')).toBeNull();
+    const equipped = host.querySelector<HTMLElement>('.compartment .drag');
+    expect(equipped?.classList).toContain('glow');
+    expect(equipped?.dataset['glow']).toBe('practice');
   });
 
   it('keeps the look it had in the map menu: the title with its help beside the meter, badges for the rows and the kit tile', () => {

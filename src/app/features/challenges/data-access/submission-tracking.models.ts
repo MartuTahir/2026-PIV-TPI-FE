@@ -1,6 +1,4 @@
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
-import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
-import { RosterStudent } from '../../courses/data-access/roster.models';
 import { ChallengeVariant } from '../practical-challenges/data-access/challenge-variants.models';
 import { ChallengeType } from '../types/challenge-response';
 
@@ -15,6 +13,13 @@ export interface TrackingChallenge {
 export interface TrackingContext {
   challengeId: string;
   cohortId: string;
+}
+
+/** Header metadata of a tracking screen, loaded once per `(challengeId, cohortId)`. */
+export interface TrackingHeader {
+  context: TrackingContext;
+  challenge: TrackingChallenge;
+  cohort: CourseCohortDetail;
 }
 
 /** Wire fields after the application's snake_case interceptor. */
@@ -56,6 +61,14 @@ export function isVariantAttempt(
 export const courseAttemptsEndpoint = (cohortId: string, challengeId: string): string =>
   `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
 
+/** Server-paged latest attempt per student of a challenge in a course. */
+export const studentLatestAttemptsEndpoint = (cohortId: string, challengeId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/students/latest-attempts`;
+
+/** Server-aggregated summary counts of students by latest attempt status. */
+export const trackingSummaryEndpoint = (cohortId: string, challengeId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/challenges/${encodeURIComponent(challengeId)}/attempts/summary`;
+
 /** An item of that list; what Motor does not send is absent. */
 export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'status'> &
   Partial<
@@ -75,28 +88,80 @@ export type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' 
     >
   >;
 
-export interface TrackingSnapshot {
-  context: TrackingContext;
-  challenge: TrackingChallenge;
-  cohort: CourseCohortDetail;
-  attempts: TrackingAttempt[];
-  enrollments: EnrollmentResponse[];
-  roster: RosterStudent[];
-  /** The official roster failed, so names are unavailable but attempts remain valid. */
-  rosterUnavailable: boolean;
-  /**
-   * Full name of each student of the cohort by user id, from the participants list. The roster is
-   * keyed by legajo, which enrollments often lack (email-only imports), so this is the primary source.
-   * Empty when the list failed or the professor may not read it.
-   */
-  names: ReadonlyMap<string, string>;
-  /**
-   * Pool rows of the tracked base, read only when an attempt ran on a variant. Null when no
-   * attempt needs it or the pool could not be read: the variant is then named by its id.
-   */
-  variantPool?: readonly ChallengeVariant[] | null;
+/** One entry of `GET .../students/latest-attempts` (post snake_case converter). */
+export interface StudentLatestAttemptItem {
+  studentId: string;
+  attemptCount: number;
+  latestAttempt: CourseAttemptItem;
 }
 
+/** Wire body of `GET .../attempts/summary` (post snake_case converter). */
+export interface EngineTrackingSummary {
+  studentsWithAttempts: number;
+  solving: number;
+  pending: number;
+  finished: number;
+}
+
+/** Summary card counts: engine buckets joined with the cohort's validated enrollment total. */
+export interface TrackingSummary {
+  total: number;
+  solving: number;
+  pending: number;
+  finished: number;
+  notStarted: number;
+  other: number;
+}
+
+export const EMPTY_TRACKING_SUMMARY: TrackingSummary = {
+  total: 0,
+  solving: 0,
+  pending: 0,
+  finished: 0,
+  notStarted: 0,
+  other: 0,
+};
+
+/** Combines Motor's per-student attempt summary with the cohort's validated student count. */
+export function combineTrackingSummary(
+  engine: EngineTrackingSummary,
+  enrolled: number,
+): TrackingSummary {
+  const safeEnrolled = Math.max(0, enrolled);
+  const notStarted = Math.max(0, safeEnrolled - engine.studentsWithAttempts);
+  const counted = engine.solving + engine.pending + engine.finished;
+  const other = Math.max(0, engine.studentsWithAttempts - counted);
+  return {
+    total: safeEnrolled,
+    solving: engine.solving,
+    pending: engine.pending,
+    finished: engine.finished,
+    notStarted,
+    other,
+  };
+}
+
+/** Server sort keys accepted by Motor's `students/latest-attempts` endpoint. */
+export type TrackingEngineSort = 'started_at_desc' | 'status' | 'score_desc' | 'score_asc';
+
+/** Sort choices of the tracking table: `'name'` pages by Courses roster, the rest by Motor. */
+export type TrackingSort = 'name' | TrackingEngineSort;
+
+/** Query driving one server page of the submission tracking table. */
+export interface TrackingPageQuery {
+  readonly context: TrackingContext;
+  /** Zero-based page index. */
+  readonly page: number;
+  readonly size: number;
+  readonly search: string;
+  readonly sort: TrackingSort;
+  /** When true, omits students without attempts by paging directly on Motor. */
+  readonly hideNotStarted: boolean;
+  /** Optional latest-attempt statuses to keep; non-empty switches to the attempts view. */
+  readonly statuses?: readonly string[];
+}
+
+/** One row of the tracking table: always one student with their latest attempt and total count. */
 export interface TrackingRow {
   id: string;
   studentId: string;
@@ -104,6 +169,51 @@ export interface TrackingRow {
   studentNumber: string | null;
   enrolled: boolean;
   attempt: TrackingAttempt | null;
+  attemptCount: number;
+}
+
+/** One server page of the tracking table. */
+export interface TrackingPage {
+  readonly rows: TrackingRow[];
+  readonly total: number;
+  /** Pool rows of the tracked base, read only when a row's latest attempt ran on a variant. */
+  readonly variantPool: readonly ChallengeVariant[] | null;
+  /** True when a search in the attempts view matched more than 100 students and must be refined. */
+  readonly tooBroad?: boolean;
+}
+
+/**
+ * Whether the query is paged on Motor (`students/latest-attempts`) instead of Courses participants:
+ * any non-name sort, hiding not-started students, or filtering by attempt status requires Motor.
+ */
+export function usesAttemptsView(
+  query: Pick<TrackingPageQuery, 'sort' | 'hideNotStarted' | 'statuses'>,
+): boolean {
+  return query.sort !== 'name' || query.hideNotStarted || (query.statuses?.length ?? 0) > 0;
+}
+
+/** Normalizes a wire `CourseAttemptItem` into a full `TrackingAttempt` for the tracked context. */
+export function toTrackingAttempt(
+  context: TrackingContext,
+  item: CourseAttemptItem,
+): TrackingAttempt {
+  return {
+    attemptId: item.attemptId,
+    challengeId: item.challengeId ?? context.challengeId,
+    courseId: context.cohortId,
+    studentId: item.studentId,
+    attemptNumber: item.attemptNumber ?? null,
+    status: item.status,
+    startedAt: item.startedAt ?? null,
+    submittedAt: item.submittedAt ?? null,
+    completedAt: item.completedAt ?? null,
+    score: item.score ?? null,
+    effectiveScore: item.effectiveScore ?? null,
+    verdict: item.verdict ?? null,
+    closureReason: item.closureReason ?? null,
+    late: item.late ?? false,
+    variantId: item.variantId,
+  };
 }
 
 export type TrackingState =
@@ -183,122 +293,4 @@ export function canAnnulAttempt(attempt: { status: string } | null): boolean {
       attempt.status,
     )
   );
-}
-
-/** Students that may own attempts in the cohort: every enrollment that was ever validated. */
-export function trackingStudentIds(enrollments: EnrollmentResponse[], cohortId: string): string[] {
-  return [
-    ...new Set(
-      enrollments
-        .filter(item => item.courseCohortId === cohortId && item.status === 'VALIDATED')
-        .map(item => item.studentId),
-    ),
-  ];
-}
-
-/** One row per attempt; validated active students without attempts also remain visible. */
-export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
-  const students = new Map<string, EnrollmentResponse>();
-  for (const enrollment of snapshot.enrollments) {
-    if (enrollment.courseCohortId !== snapshot.context.cohortId) continue;
-    const previous = students.get(enrollment.studentId);
-    if (!previous || enrollment.createdAt > previous.createdAt) {
-      students.set(enrollment.studentId, enrollment);
-    }
-  }
-  // Legajo is nullable (email-only imports have no student number yet), so
-  // null entries are skipped instead of collapsing into one `null` key.
-  const roster = new Map<string, RosterStudent>();
-  for (const student of snapshot.roster) {
-    if (student.studentNumber) {
-      roster.set(student.studentNumber, student);
-    }
-  }
-  const rows: TrackingRow[] = [];
-  const attempted = new Set<string>();
-  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt'> => {
-    const enrollment = students.get(studentId);
-    const studentNumber = enrollment?.studentNumber ?? null;
-    const student = studentNumber ? roster.get(studentNumber) : undefined;
-    const rosterName = [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim();
-    const name = snapshot.names.get(studentId) ?? rosterName;
-    return {
-      studentId,
-      name: name || null,
-      studentNumber,
-      enrolled: enrollment?.active === true && enrollment.status === 'VALIDATED',
-    };
-  };
-  for (const attempt of snapshot.attempts) {
-    if (
-      attempt.challengeId !== snapshot.context.challengeId ||
-      attempt.courseId !== snapshot.context.cohortId
-    )
-      continue;
-    attempted.add(attempt.studentId);
-    rows.push({
-      id: attempt.attemptId,
-      ...identity(attempt.studentId),
-      attempt,
-    });
-  }
-  for (const [studentId, enrollment] of students) {
-    if (attempted.has(studentId)) continue;
-    if (enrollment.active && enrollment.status === 'VALIDATED') {
-      rows.push({
-        id: 'student-' + studentId,
-        ...identity(studentId),
-        attempt: null,
-      });
-    }
-  }
-  return rows;
-}
-
-/** Summary counts people, never attempts. Null sequence numbers must not sort recovery attempts last. */
-export function trackingSummary(rows: TrackingRow[]): {
-  total: number;
-  solving: number;
-  finished: number;
-  notStarted: number;
-  pending: number;
-  other: number;
-} {
-  const latest = new Map<string, TrackingRow>();
-  const timestamp = (item: TrackingRow): string =>
-    item.attempt?.startedAt ?? item.attempt?.submittedAt ?? item.attempt?.completedAt ?? '';
-  const preparing = (item: TrackingRow): boolean =>
-    item.attempt?.status === 'PROVISIONING' && !item.attempt.startedAt;
-  // Motor numbers attempts in order, so the number wins over timestamps when both carry one.
-  // An undated provisioning attempt only counts as the newest when numbers cannot tell.
-  const newer = (row: TrackingRow, previous: TrackingRow): boolean => {
-    const number = row.attempt?.attemptNumber ?? null;
-    const previousNumber = previous.attempt?.attemptNumber ?? null;
-    if (number !== null && previousNumber !== null && number !== previousNumber) {
-      return number > previousNumber;
-    }
-    if (preparing(row) !== preparing(previous)) return preparing(row);
-    return timestamp(row) > timestamp(previous);
-  };
-  for (const row of rows) {
-    const previous = latest.get(row.studentId);
-    if (!previous || newer(row, previous)) latest.set(row.studentId, row);
-  }
-  const result = {
-    total: latest.size,
-    solving: 0,
-    finished: 0,
-    notStarted: 0,
-    pending: 0,
-    other: 0,
-  };
-  for (const row of latest.values()) {
-    if (!row.attempt) result.notStarted++;
-    else if (['PROVISIONING', 'STARTED'].includes(row.attempt.status)) result.solving++;
-    else if (['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(row.attempt.status))
-      result.pending++;
-    else if (['COMPLETED', 'FAILED'].includes(row.attempt.status)) result.finished++;
-    else result.other++;
-  }
-  return result;
 }
