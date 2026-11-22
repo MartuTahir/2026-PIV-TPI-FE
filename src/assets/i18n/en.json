@@ -9048,6 +9048,7 @@
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
         "priceSpecialCharacters": "Special characters are not allowed",
         "priceOverLimit": "999,999 max",
+        "valueOverLimit": "{{ max }} max",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",

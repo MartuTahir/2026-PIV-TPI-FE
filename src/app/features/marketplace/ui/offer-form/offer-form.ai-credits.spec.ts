@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AiCreditsPoolView } from '../../data-access/ai-credits-reserve';
@@ -130,7 +131,7 @@ describe('OfferFormComponent with AI credits', () => {
       )
         .find(el => el.textContent?.includes('Cantidad de paquetes'))
         ?.querySelector('input');
-      expect(input).toBeDefined();
+      expect(input).not.toBeNull();
 
       const event = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true });
       input!.dispatchEvent(event);
@@ -138,9 +139,33 @@ describe('OfferFormComponent with AI credits', () => {
       expect(event.defaultPrevented).toBe(true);
       expect(component.packagesRejectionCause()).toBe('priceSpecialCharacters');
       expect(component.packagesError()).toContain('No están permitidos caracteres especiales');
+    });
+
+    it('does not keep "Siguiente" blocked by a refused keystroke while the packages are valid', () => {
+      component.goToStep('pricing');
+      fixture.detectChanges();
+      component.packagesField.rejectionCause.set('priceSpecialCharacters');
 
       component.onNext(new Event('submit'));
-      expect(component.activeStepId()).toBe('pricing');
+
+      expect(component.activeStepId()).not.toBe('pricing');
+    });
+
+    it('tells its own maximum, not the coin price one, when typing past the digit limit', () => {
+      component.goToStep('pricing');
+      fixture.detectChanges();
+      const input = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input'),
+      )
+        .find(el => el.textContent?.includes('Cantidad de paquetes'))
+        ?.querySelector('input');
+      input!.value = '100000';
+
+      input!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }),
+      );
+
+      expect(component.packagesRejection()).toBe('100.000 Max');
     });
 
     it('takes the place of the stock on the price step and hides the active switch', () => {
@@ -332,7 +357,7 @@ describe('OfferFormComponent with AI credits', () => {
       )
         .find(el => el.textContent?.includes('Créditos de IA por paquete'))
         ?.querySelector('input');
-      expect(input).toBeDefined();
+      expect(input).not.toBeNull();
 
       const event = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true });
       input!.dispatchEvent(event);
@@ -342,9 +367,37 @@ describe('OfferFormComponent with AI credits', () => {
       expect(component.creditsQuantityError()).toContain(
         'No están permitidos caracteres especiales',
       );
+    });
+
+    it('does not keep "Siguiente" blocked by a refused keystroke while the credits are valid', () => {
+      withPool({ distributable: 500000, salesEnabled: true });
+      component.creditsQuantity.set('50');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+      component.creditsQuantityField.rejectionCause.set('priceSpecialCharacters');
+      const published = vi.fn();
+      component.aiCreditsPublish.subscribe(published);
 
       component.onNext(new Event('submit'));
-      expect(component.activeStepId()).toBe('mechanics');
+
+      expect(published).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells its own maximum, not the coin price one, when typing past the digit limit', () => {
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+      const input = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input'),
+      )
+        .find(el => el.textContent?.includes('Créditos de IA por paquete'))
+        ?.querySelector('input');
+      input!.value = '10000';
+
+      input!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }),
+      );
+
+      expect(component.creditsQuantityRejection()).toBe('10.000 Max');
     });
   });
 
@@ -357,7 +410,7 @@ describe('OfferFormComponent with AI credits', () => {
       const el = (fixture.nativeElement as HTMLElement).querySelector(
         'fieldset.has-aside > p[role="status"]',
       );
-      expect(el).toBeDefined();
+      expect(el).not.toBeNull();
       expect(el?.classList.contains('tpi-sr-only')).toBe(true);
       expect(el?.classList.contains('sr-only')).toBe(true);
       expect(el?.textContent).toContain('Llegaste al máximo de 50 caracteres');
@@ -369,9 +422,9 @@ describe('OfferFormComponent with AI credits', () => {
       component.goToStep('general');
       fixture.detectChanges();
       const textarea = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea');
-      expect(textarea).toBeDefined();
+      expect(textarea).not.toBeNull();
       const countEl = textarea?.querySelector('.count');
-      expect(countEl).toBeDefined();
+      expect(countEl).not.toBeNull();
       const visualCounter = countEl?.querySelector('span[aria-hidden="true"]');
       expect(visualCounter?.textContent?.trim()).toBe('0/500');
       expect(countEl?.textContent).not.toContain('0/5000');

@@ -9048,6 +9048,7 @@
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
         "priceSpecialCharacters": "No están permitidos caracteres especiales",
         "priceOverLimit": "999.999 Max",
+        "valueOverLimit": "{{ max }} Max",
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",

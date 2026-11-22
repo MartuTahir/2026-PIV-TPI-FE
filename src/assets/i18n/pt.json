@@ -9048,6 +9048,7 @@
         "priceRange": "Insira um número inteiro entre 1 e 999.999 moedas, com até 6 dígitos e sem pontos, vírgulas ou espaços.",
         "priceSpecialCharacters": "Caracteres especiais não são permitidos",
         "priceOverLimit": "999.999 Máx.",
+        "valueOverLimit": "{{ max }} Máx.",
         "priceInvalid": "O preço deve ser um número inteiro positivo.",
         "stockInvalid": "O estoque deve ser um número inteiro positivo.",
         "stockBelowSold": "O estoque não poderá ser inferior às {{ sold }} unidades já vendidas.",

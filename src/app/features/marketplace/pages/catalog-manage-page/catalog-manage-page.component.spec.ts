@@ -1262,12 +1262,29 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Terminar de publicar')).toBeUndefined();
     });
 
-    it('routes Activar on an AI credits offer through the resume flow instead of a direct patch', async () => {
+    it('activates an AI credits offer that already has its pool with a plain patch, without asking LLM', async () => {
+      await renderOffers([
+        aiOffer({ id: 202, name: 'Con cupo', capacityPoolId: 'p-1', packagesAvailable: 3 }),
+      ]);
+
+      fixture.componentInstance.toggleOffer(202);
+      fixture.detectChanges();
+
+      http.expectNone(isPoolsList);
+      const activation = http.expectOne(`${CATALOG_URL}/202`);
+      expect(activation.request.method).toBe('PATCH');
+      expect((activation.request.body as { active: boolean }).active).toBe(true);
+      activation.flush({});
+    });
+
+    it('routes Activar on an AI credits offer without a pool through the resume flow', async () => {
       await renderOffers([aiOffer({ id: 202, name: 'Sin campo', capacityPoolId: undefined })]);
 
       fixture.componentInstance.toggleOffer(202);
       fixture.detectChanges();
 
+      // The pools lookup comes first: nothing is patched until LLM answers.
+      http.expectNone(`${CATALOG_URL}/202`);
       http.expectOne(isPoolsList).flush({
         items: [{ capacityPoolId: 'p-1', offerId: '202' }],
         total: 1,

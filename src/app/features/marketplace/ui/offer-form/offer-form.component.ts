@@ -1267,6 +1267,8 @@ export class OfferFormComponent {
     touch: (field: string): void => this.touch(field),
     visibleError: (field: string, raw: string): string => this.visibleError(field, raw),
     i18n: this.i18n,
+    overLimitMessage: (): string =>
+      this.i18n.t('marketplace.offerForm.error.valueOverLimit', { max: this.maxPackagesText }),
   });
   readonly packagesRejectionCause = this.packagesField.rejectionCause;
   readonly packagesRejection = this.packagesField.rejection;
@@ -1449,6 +1451,10 @@ export class OfferFormComponent {
     touch: (field: string): void => this.touch(field),
     visibleError: (field: string, raw: string): string => this.visibleError(field, raw),
     i18n: this.i18n,
+    overLimitMessage: (): string =>
+      this.i18n.t('marketplace.offerForm.error.valueOverLimit', {
+        max: this.format.number(MAX_AI_CREDITS_PACKAGE),
+      }),
   });
   readonly creditsQuantityRejectionCause = this.creditsQuantityField.rejectionCause;
   readonly creditsQuantityRejection = this.creditsQuantityField.rejection;
@@ -2501,17 +2507,11 @@ export class OfferFormComponent {
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
-    // A refused keystroke left the field with a value the professor did not type: moving on
-    // would carry that silent replacement into the offer, so say what was rejected first.
-    if (
-      (step === 'pricing' || this.single()) &&
-      (this.coinPriceRejectionCause() || this.packagesRejectionCause())
-    ) {
+    // A refused coin price keystroke can leave a legacy price the professor did not type: moving
+    // on would carry it into the offer, so say what was rejected first. Packages and credits
+    // have no such gate: `invalidFields` already validates their value.
+    if ((step === 'pricing' || this.single()) && this.coinPriceRejectionCause()) {
       this.reveal(this.single() ? 'pricing' : step);
-      return;
-    }
-    if ((step === 'mechanics' || this.single()) && this.creditsQuantityRejectionCause()) {
-      this.reveal(this.single() ? 'mechanics' : step);
       return;
     }
     if (this.invalidFields(step).length) {

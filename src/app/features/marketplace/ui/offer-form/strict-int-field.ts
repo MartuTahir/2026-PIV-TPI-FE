@@ -16,6 +16,8 @@ export interface StrictIntFieldOptions {
   readonly i18n: I18nPort;
   readonly isAllowedSpecial?: (value: string) => boolean;
   readonly extraGuidance?: (rejection: string) => string;
+  /** Message for a refused over-the-limit keystroke; defaults to the coin price ceiling. */
+  readonly overLimitMessage?: () => string;
 }
 
 /**
@@ -36,6 +38,7 @@ export class StrictIntField {
     this.rejection = computed(() => {
       options.i18n.lang();
       const cause = this.rejectionCause();
+      if (cause === 'priceOverLimit' && options.overLimitMessage) return options.overLimitMessage();
       return cause ? options.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
     });
 
