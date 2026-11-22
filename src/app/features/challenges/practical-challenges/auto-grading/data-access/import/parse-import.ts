@@ -129,10 +129,12 @@ function jsonError(err: unknown, text: string): ImportMessage {
   }
   const place = /line (\d+) column (\d+)/.exec(detail);
   if (place) {
-    const skippedLines = source.slice(0, skipped).split(/\r?\n/).length - 1;
+    const skippedParts = source.slice(0, skipped).split(/\r?\n/);
+    const skippedLines = skippedParts.length - 1;
+    const skippedCol = Number(place[1]) === 1 ? skippedParts[skippedParts.length - 1].length : 0;
     return message('jsonInvalid', {
       line: Number(place[1]) + skippedLines,
-      column: Number(place[2]),
+      column: Number(place[2]) + skippedCol,
     });
   }
   return message('jsonInvalidNoPosition');

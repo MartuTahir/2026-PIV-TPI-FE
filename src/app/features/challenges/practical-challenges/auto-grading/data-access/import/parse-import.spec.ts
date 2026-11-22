@@ -133,6 +133,22 @@ describe('parseImportText', () => {
     });
   });
 
+  it('adjusts column correctly in Firefox regex when line 1 has leading spaces', () => {
+    const parse = vi.spyOn(JSON, 'parse').mockImplementation(() => {
+      throw new Error(
+        'JSON.parse: unexpected non-whitespace character after JSON data at line 1 column 6 of the JSON data',
+      );
+    });
+
+    const result = parseImportText('    { oops', MOCK_CLASSES, []);
+    parse.mockRestore();
+
+    expect(result.parseError).toEqual({
+      key: 'autoGrading.listTools.importErrors.jsonInvalid',
+      params: { line: 1, column: 10 },
+    });
+  });
+
   it('never passes the message of the browser to the person when the position is unknown', () => {
     const parse = vi.spyOn(JSON, 'parse').mockImplementation(() => {
       throw new Error('Unexpected token in the browser language');
