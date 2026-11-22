@@ -44678,6 +44678,8 @@
       "title": "Reglas del desafío",
       "description": "Ya vienen con valores por defecto. Cambiá solo lo que necesites.",
       "resetDefaults": "Volver a los valores por defecto",
+      "resetToast": "Se restauraron los valores por defecto de las reglas.",
+      "undoReset": "Deshacer",
       "difficultyLabel": "Dificultad",
       "difficulty": {
         "BASIC": "Fácil",

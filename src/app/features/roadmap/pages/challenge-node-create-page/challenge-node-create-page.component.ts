@@ -56,7 +56,6 @@ import {
   GenericItemIcon,
   GenericStat,
   type ItemKind,
-  ToastService as UiToastService,
 } from '@2026-p4-fe/ui';
 
 import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
@@ -348,6 +347,8 @@ interface NewDraftSnapshot {
 const RESUME_CONTENT = 'content';
 /** Deduplication key for the restored-draft toast so reloads/re-inits never stack duplicates. */
 const RESTORED_DRAFT_TOAST_KEY = 'challenge-node-create-draft-restored';
+/** Deduplication key for the rules-reset undo toast so repeated resets refresh in place. */
+const RULES_RESET_TOAST_KEY = 'challenge-rules-reset';
 
 /** Order of the technologies in «Contenido»: what runs on the server first, then the browser. */
 const TECHNOLOGY_KIND_ORDER: readonly TechnologyKind[] = [
@@ -409,10 +410,37 @@ const TIME_LIMIT_MAX = 24 * 60;
  */
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 
+type ResettableRuleSettings = Pick<
+  ChallengeSettings,
+  | 'scoreRounding'
+  | 'gradingMode'
+  | 'itemsAllowed'
+  | 'allowedItemEffects'
+  | 'maxItemsPerAttempt'
+  | 'timeLimitMinutes'
+  | 'onTimeLimit'
+  | 'cooldownMinutes'
+  | 'retryPenaltyPercent'
+  | 'countedAttempt'
+  | 'llmAllowed'
+  | 'tutorMode'
+>;
+
+/** Rules state captured before resetting to defaults so the undo toast can restore it. */
+interface RulesSnapshot {
+  readonly difficulty: ChallengeDifficulty;
+  readonly approvalThreshold: string;
+  readonly retries: string;
+  readonly aiEvaluator: boolean;
+  readonly livesMode: LivesMode;
+  readonly lastItemEffects: readonly string[];
+  readonly settings: ResettableRuleSettings;
+}
+
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
   readonly label: string;
-  readonly value: number;
+  readonly value: string | number;
   readonly of?: string;
   /**
    * A line icon of the kit: what passing, a retry and XP look like. It keeps the kit's colour: the
@@ -577,7 +605,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  private readonly uiToast = inject(UiToastService);
   private readonly regional = inject(RegionalFormatService);
   private readonly authoring = inject(AuthoringParametersService);
 
@@ -1261,14 +1288,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Puts back the values a new challenge starts with, for the fields of the «Reglas» step only. */
   resetRules(): void {
+    const settings = this.form.settings();
+    const previous: RulesSnapshot = {
+      difficulty: this.form.difficulty(),
+      approvalThreshold: this.form.approvalThreshold(),
+      retries: this.form.retries(),
+      aiEvaluator: this.form.aiEvaluator(),
+      livesMode: this.livesMode(),
+      lastItemEffects: [...this.lastItemEffects],
+      settings: {
+        scoreRounding: settings.scoreRounding,
+        gradingMode: settings.gradingMode,
+        itemsAllowed: settings.itemsAllowed,
+        allowedItemEffects: [...settings.allowedItemEffects],
+        maxItemsPerAttempt: settings.maxItemsPerAttempt,
+        timeLimitMinutes: settings.timeLimitMinutes,
+        onTimeLimit: settings.onTimeLimit,
+        cooldownMinutes: settings.cooldownMinutes,
+        retryPenaltyPercent: settings.retryPenaltyPercent,
+        countedAttempt: settings.countedAttempt,
+        llmAllowed: settings.llmAllowed,
+        tutorMode: settings.tutorMode,
+      },
+    };
     this.form.difficulty.set(NEW_CHALLENGE_DEFAULTS.difficulty);
     this.form.approvalThreshold.set(NEW_CHALLENGE_DEFAULTS.approvalThreshold);
     this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
     this.form.aiEvaluator.set(false);
     this.livesMode.set('STANDARD');
     this.lastItemEffects = [];
-    this.form.settings.update(settings => ({
-      ...settings,
+    this.form.settings.update(current => ({
+      ...current,
       scoreRounding: CREATE_SETTINGS.scoreRounding,
       gradingMode: CREATE_SETTINGS.gradingMode,
       itemsAllowed: CREATE_SETTINGS.itemsAllowed,
@@ -1282,6 +1332,49 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       llmAllowed: CREATE_SETTINGS.llmAllowed,
       tutorMode: CREATE_SETTINGS.tutorMode,
     }));
+    this.rulesResetToastId = this.toast.show(
+      'neutral',
+      this.i18n.t('challengeNodeCreate.rulesStep.resetToast'),
+      undefined,
+      {
+        dedupeKey: RULES_RESET_TOAST_KEY,
+        action: {
+          label: this.i18n.t('challengeNodeCreate.rulesStep.undoReset'),
+          handler: (): void => this.restoreRulesSnapshot(previous),
+        },
+      },
+    );
+  }
+
+  private restoreRulesSnapshot(snapshot: RulesSnapshot): void {
+    this.dismissRulesResetToast();
+    this.form.difficulty.set(snapshot.difficulty);
+    this.form.approvalThreshold.set(snapshot.approvalThreshold);
+    this.form.retries.set(snapshot.retries);
+    this.form.aiEvaluator.set(snapshot.aiEvaluator);
+    this.livesMode.set(snapshot.livesMode);
+    this.lastItemEffects = [...snapshot.lastItemEffects];
+    this.form.settings.update(current => ({
+      ...current,
+      scoreRounding: snapshot.settings.scoreRounding,
+      gradingMode: snapshot.settings.gradingMode,
+      itemsAllowed: snapshot.settings.itemsAllowed,
+      allowedItemEffects: [...snapshot.settings.allowedItemEffects],
+      maxItemsPerAttempt: snapshot.settings.maxItemsPerAttempt,
+      timeLimitMinutes: snapshot.settings.timeLimitMinutes,
+      onTimeLimit: snapshot.settings.onTimeLimit,
+      cooldownMinutes: snapshot.settings.cooldownMinutes,
+      retryPenaltyPercent: snapshot.settings.retryPenaltyPercent,
+      countedAttempt: snapshot.settings.countedAttempt,
+      llmAllowed: snapshot.settings.llmAllowed,
+      tutorMode: snapshot.settings.tutorMode,
+    }));
+  }
+
+  private dismissRulesResetToast(): void {
+    if (!this.rulesResetToastId) return;
+    this.toast.dismiss(this.rulesResetToastId);
+    this.rulesResetToastId = null;
   }
 
   /** Resolves the course base XP for a pool challenge difficulty, or null when unknown. */
@@ -2328,6 +2421,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const settings = this.form.settings();
+    const rawRetries = this.form.retries().trim();
+    const retries = Number(rawRetries);
+    const retriesValue =
+      rawRetries !== '' && retries === 0 ? t('challengeNodeCreate.rulesStep.retriesNone') : retries;
     return [
       {
         label: t('challengeNodeCreate.review.statThreshold'),
@@ -2335,11 +2432,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         of: `/ ${settings.maxScore}`,
         icon: 'check',
       },
-      {
-        label: t('challengeNodeCreate.review.retries'),
-        value: Number(this.form.retries()),
-        icon: 'heart',
-      },
+      ...(this.livesShown() !== 'NONE'
+        ? [
+            {
+              label: t('challengeNodeCreate.review.retries'),
+              value: retriesValue,
+              icon: 'heart' as const,
+            },
+          ]
+        : []),
       {
         label: t('challengeNodeCreate.review.statXp'),
         value: settings.xp ?? this.defaultXp(),
@@ -2575,6 +2676,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { label: s('icon'), value: this.iconLabel() },
       { label: s('statement'), value: statement || s('noStatement') },
     ];
+    const rawRetries = this.form.retries().trim();
+    const retriesValue =
+      rawRetries !== '' && Number(rawRetries) === 0
+        ? t('challengeNodeCreate.rulesStep.retriesNone')
+        : this.form.retries();
     const rules: GenericDataItem[] = [
       {
         label: r('difficulty'),
@@ -2588,7 +2694,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         value: s('thresholdOf', { value: this.form.approvalThreshold(), max: settings.maxScore }),
       },
       { label: s('lives'), value: this.livesLabel() },
-      { label: r('retries'), value: this.form.retries() },
+      ...(this.livesShown() !== 'NONE' ? [{ label: r('retries'), value: retriesValue }] : []),
       { label: r('timeLimit'), value: reviewTimeLimit(settings, t) },
       // A course without AI has no AI rule to review (as «Reglas» does not show it).
       ...(this.aiHidden()
@@ -2792,6 +2898,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly draftHydrated = signal(false);
   /** Toast id of the restored-draft notice, dismissed on discard, clear or page destroy. */
   private restoredToastId: string | null = null;
+  /** Toast id of the rules-reset undo notice, dismissed on undo, clear or page destroy. */
+  private rulesResetToastId: string | null = null;
 
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
@@ -2998,7 +3106,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.next();
       });
     });
-    this.destroyRef.onDestroy(() => this.dismissRestoredToast());
+    this.destroyRef.onDestroy(() => {
+      this.dismissRestoredToast();
+      this.dismissRulesResetToast();
+    });
     // Persist the new-challenge wizard automatically so reloading steps 1–3 never loses work.
     effect(() => {
       if (
@@ -3291,6 +3402,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   private clearDraft(): void {
     this.dismissRestoredToast();
+    this.dismissRulesResetToast();
     try {
       sessionStorage.removeItem(this.draftKey());
     } catch {
@@ -3361,10 +3473,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Shows a neutral toast letting the teacher keep the restored draft or start over. */
   private showRestoredDraftNotice(): void {
     this.dismissRestoredToast();
-    this.restoredToastId = this.uiToast.show(
+    this.restoredToastId = this.toast.show(
+      'neutral',
       this.i18n.t('challengeNodeCreate.draftRestored.message'),
+      undefined,
       {
-        tone: 'neutral',
         action: {
           label: this.i18n.t('challengeNodeCreate.draftRestored.discard'),
           handler: (): void => this.discardRestoredDraft(),
@@ -3376,7 +3489,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   private dismissRestoredToast(): void {
     if (!this.restoredToastId) return;
-    this.uiToast.dismiss(this.restoredToastId);
+    this.toast.dismiss(this.restoredToastId);
     this.restoredToastId = null;
   }
 

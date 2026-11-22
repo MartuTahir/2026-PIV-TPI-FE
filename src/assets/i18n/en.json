@@ -44678,6 +44678,8 @@
       "title": "Challenge rules",
       "description": "They come with default values. Change only what you need.",
       "resetDefaults": "Reset to default values",
+      "resetToast": "Rule defaults were restored.",
+      "undoReset": "Undo",
       "difficultyLabel": "Difficulty",
       "difficulty": {
         "BASIC": "Easy",

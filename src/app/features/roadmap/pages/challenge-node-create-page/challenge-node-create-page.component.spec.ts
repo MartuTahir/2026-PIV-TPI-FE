@@ -498,7 +498,6 @@ async function createPage(
           templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
         },
       },
-      { provide: ToastService, useValue: { success, warning } },
       {
         provide: RegionalFormatService,
         useValue: { dateTime: (value: string): string => value },
@@ -515,6 +514,19 @@ async function createPage(
       },
     ],
   }).compileComponents();
+
+  const appToast = TestBed.inject(ToastService);
+  appToast.clear();
+  const originalSuccess = appToast.success.bind(appToast);
+  const originalWarning = appToast.warning.bind(appToast);
+  vi.spyOn(appToast, 'success').mockImplementation((...args) => {
+    success(...args);
+    return originalSuccess(...args);
+  });
+  vi.spyOn(appToast, 'warning').mockImplementation((...args) => {
+    warning(...args);
+    return originalWarning(...args);
+  });
 
   fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
   fixture.componentRef.setInput('cohortId', COHORT_ID);
@@ -1907,6 +1919,90 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(settings.onTimeLimit).toBeNull();
       expect(settings.itemsAllowed).toBe(true);
       expect(settings.allowedItemEffects.length).toBeGreaterThan(0);
+
+      const toasts = TestBed.inject(UiToastService).toasts();
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0]).toMatchObject({
+        tone: 'neutral',
+        duration: 0,
+        message: 'Se restauraron los valores por defecto de las reglas.',
+        dedupeKey: 'challenge-rules-reset',
+        action: { label: 'Deshacer' },
+      });
+    });
+
+    it('restores the previous rules without confirmation modal when activating «Deshacer» after reset', () => {
+      page.setItemEffects(['ABSORB_FAILURE']);
+      page.setItemsAllowed('off');
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('80');
+      page.form.retries.set('3');
+      page.form.aiEvaluator.set(true);
+      page.form.settings.update(settings => ({
+        ...settings,
+        scoreRounding: 'DOWN',
+        gradingMode: 'MANUAL',
+        maxItemsPerAttempt: 2,
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        cooldownMinutes: 15,
+        retryPenaltyPercent: 25,
+        countedAttempt: 'LAST',
+        llmAllowed: false,
+        tutorMode: 'AGENT',
+      }));
+
+      page.resetRules();
+
+      const uiToast = TestBed.inject(UiToastService);
+      expect(uiToast.toasts()).toHaveLength(1);
+      expect(page.form.difficulty()).toBe('MEDIUM');
+      expect(page.form.settings().itemsAllowed).toBe(true);
+
+      uiToast.toasts()[0]?.action?.handler();
+
+      expect(page.form.difficulty()).toBe('ADVANCED');
+      expect(page.form.approvalThreshold()).toBe('80');
+      expect(page.form.retries()).toBe('3');
+      expect(page.form.aiEvaluator()).toBe(true);
+      expect(page.livesMode()).toBe('STANDARD');
+      expect(page.form.settings()).toMatchObject({
+        scoreRounding: 'DOWN',
+        gradingMode: 'MANUAL',
+        itemsAllowed: false,
+        allowedItemEffects: [],
+        maxItemsPerAttempt: 2,
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        cooldownMinutes: 15,
+        retryPenaltyPercent: 25,
+        countedAttempt: 'LAST',
+        llmAllowed: false,
+        tutorMode: 'AGENT',
+      });
+      // Turning items back on proves `lastItemEffects` was restored as part of the snapshot.
+      page.setItemsAllowed('on');
+      expect(page.form.settings().allowedItemEffects).toEqual(['SHIELD']);
+      expect(uiToast.toasts()).toEqual([]);
+    });
+
+    it('refreshes the undo snapshot in place without stacking toasts and restores livesMode on undo', () => {
+      page.form.difficulty.set('BASIC');
+      page.resetRules();
+
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('90');
+      page.setLivesMode('NONE');
+      page.resetRules();
+
+      expect(page.livesMode()).toBe('STANDARD');
+      const uiToast = TestBed.inject(UiToastService);
+      expect(uiToast.toasts()).toHaveLength(1);
+      uiToast.toasts()[0]?.action?.handler();
+
+      expect(page.form.difficulty()).toBe('ADVANCED');
+      expect(page.form.approvalThreshold()).toBe('90');
+      expect(page.livesMode()).toBe('NONE');
     });
 
     it('words an out-of-range approval threshold as «La nota va de 0 a 100.»', () => {
@@ -2834,6 +2930,38 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     page.form.settings.update(settings => ({ ...settings, itemsAllowed: false }));
     expect(page.reviewItems()).toEqual([]);
+  });
+
+  it('hides retries in review when no lives are consumed or exam mode is on, and shows «Ninguno» for 0', () => {
+    const retriesLabel = 'Intentos que no consumen vidas';
+    const rulesRows = (): { label: string; value: unknown }[] =>
+      page.reviewBlocks().find(block => block.step === 'rules')?.rows ?? [];
+
+    // Standard lives with 0 retries: shows «Ninguno» (same text as step 2), never «0».
+    page.setLivesMode('STANDARD');
+    page.setExamMode(false);
+    page.form.retries.set('0');
+    expect(page.reviewStats().find(stat => stat.label === retriesLabel)?.value).toBe('Ninguno');
+    expect(rulesRows().find(row => row.label === retriesLabel)?.value).toBe('Ninguno');
+
+    // Standard lives with 2 retries: shows 2.
+    page.form.retries.set('2');
+    expect(page.reviewStats().find(stat => stat.label === retriesLabel)?.value).toBe(2);
+    expect(rulesRows().find(row => row.label === retriesLabel)?.value).toBe('2');
+
+    // No lives consumed: omits the retries stat and row.
+    page.setLivesMode('NONE');
+    expect(page.reviewStats().some(stat => stat.label === retriesLabel)).toBe(false);
+    expect(rulesRows().some(row => row.label === retriesLabel)).toBe(false);
+
+    // Exam mode with STANDARD underlying livesMode: also omits retries and keeps isMandatory untouched.
+    page.setLivesMode('STANDARD');
+    page.form.retries.set('2');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+    expect(page.isMandatory()).toBe(false);
+    expect(page.reviewStats().some(stat => stat.label === retriesLabel)).toBe(false);
+    expect(rulesRows().some(row => row.label === retriesLabel)).toBe(false);
   });
 
   it('names a new node once, in the page title, and not again in the review banner', () => {
@@ -4994,6 +5122,27 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     rules?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
     expect(page.step()).toBe('rules');
+  });
+
+  it('renders «Ninguno» for 0 retries and omits the retries row when lives are not consumed', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+
+    const rulesRows = (): { label?: string; value?: string }[] =>
+      [...(host().querySelectorAll('[data-testid="review-rules"] .cn-rv-row') ?? [])].map(row => ({
+        label: row.querySelector('dt')?.textContent?.trim(),
+        value: row.querySelector('dd')?.textContent?.trim(),
+      }));
+
+    expect(rulesRows()).toContainEqual({
+      label: 'Intentos que no consumen vidas',
+      value: 'Ninguno',
+    });
+
+    page.setLivesMode('NONE');
+    fixture.detectChanges();
+    expect(rulesRows().some(row => row.label === 'Intentos que no consumen vidas')).toBe(false);
   });
 
   it('switches publishing from the review banner, with the save button worded to match (Figma 2.9a/b)', () => {

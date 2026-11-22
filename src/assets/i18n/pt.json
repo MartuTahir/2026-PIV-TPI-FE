@@ -44266,6 +44266,8 @@
       "title": "Regras do desafio",
       "description": "Já vêm com valores padrão. Mude só o que precisar.",
       "resetDefaults": "Voltar aos valores padrão",
+      "resetToast": "Os valores padrão das regras foram restaurados.",
+      "undoReset": "Desfazer",
       "difficultyLabel": "Dificuldade",
       "difficulty": {
         "BASIC": "Fácil",
