@@ -395,8 +395,13 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
-      /* Avoid duplicate back links when the active page already renders its own. */
-      .content:has(router-outlet ~ * app-back-link, router-outlet ~ * generic-back-link)
+      /* Avoid duplicate back links when the active page already renders its own: app-page and
+         the standalone links draw a back-link element, generic-page-header draws an anchor. */
+      .content:has(
+          router-outlet ~ * app-back-link,
+          router-outlet ~ * generic-back-link,
+          router-outlet ~ * generic-page-header a.back
+        )
         .shell-back-link {
         display: none;
       }
