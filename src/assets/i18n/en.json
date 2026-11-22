@@ -44298,6 +44298,7 @@
       "modeAny": "Any of them",
       "prerequisitesHint": "Choose the challenge or unit that unlocks this node.",
       "recoveryNoPrerequisites": "A life-recovery challenge has no prerequisites: it opens as soon as the student runs out of lives.",
+      "recoveryRemovePrerequisites": "A life-recovery challenge cannot have prerequisites: take out the ones it still has to save it.",
       "examMode": "Exam mode",
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",

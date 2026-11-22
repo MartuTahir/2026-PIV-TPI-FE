@@ -44298,6 +44298,7 @@
       "modeAny": "Alguno",
       "prerequisitesHint": "Seleccioná el desafío o unidad que desbloquea este nodo.",
       "recoveryNoPrerequisites": "Un desafío de recuperación de vida no tiene prerrequisitos: se ofrece apenas el alumno se queda sin vidas.",
+      "recoveryRemovePrerequisites": "Un desafío de recuperación de vida no puede tener prerrequisitos: quitá los que todavía tiene para poder guardarlo.",
       "examMode": "Modo examen",
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",

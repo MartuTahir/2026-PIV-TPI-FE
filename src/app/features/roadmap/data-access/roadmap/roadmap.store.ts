@@ -50,6 +50,7 @@ import {
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
+import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
 import { spendsLives } from '../../domain/lives-recovery';
 import {
@@ -1534,9 +1535,26 @@ export class RoadmapStore {
         });
       else this.updateAvailability(id, true, saveRules, onError);
     };
-    this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
-      inlineError: options.inlineError,
-    });
+    const saveNode = (): void =>
+      this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+        inlineError: options.inlineError,
+      });
+    // A recovery node requires nothing, so its rules are never saved after it. When the teacher
+    // took out the prerequisites it still had saved, they are cleared first: the roadmap refuses to
+    // turn a node that still requires something into a recovery one.
+    const saved = savedNodeRuleOf(current, this.connections());
+    const clearsSavedRule =
+      dto.livesPolicy === 'RECOVERY' &&
+      changes.ruleIds?.length === 0 &&
+      (saved.operands.length > 0 || saved.minXp !== undefined);
+    if (!clearsSavedRule) return saveNode();
+    this.saveRules(
+      id,
+      { mode: changes.ruleMode ?? 'AND', prerequisiteIds: [] },
+      saveNode,
+      options.onInlineError ?? onError,
+      { inlineError: options.inlineError },
+    );
   }
 
   /**

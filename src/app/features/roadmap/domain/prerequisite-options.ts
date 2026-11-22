@@ -151,6 +151,25 @@ function sectionChainTo(sections: readonly Section[], targetId: string): Set<str
   return chain;
 }
 
+/**
+ * The picker of a node that may only take prerequisites out (a life-recovery node that still has
+ * some): only the selected elements stay, inside the sections that hold them. A section kept only
+ * to hold a selected node is blocked, so nothing new can be picked.
+ */
+export function onlySelectedPrerequisites(
+  sections: readonly PrerequisiteSection[],
+  selected: ReadonlySet<string>,
+): PrerequisiteSection[] {
+  return sections.flatMap(section => {
+    const nodes = section.nodes.filter(node => selected.has(node.id));
+    const children = onlySelectedPrerequisites(section.sections, selected);
+    const own = selected.has(section.element.id);
+    if (!own && nodes.length === 0 && children.length === 0) return [];
+    const element = own ? section.element : { ...section.element, blocked: true };
+    return [{ element, nodes, sections: children }];
+  });
+}
+
 /** Name of the given element among the offered ones, or its id when the roadmap no longer has it. */
 export function optionNameOf(options: PrerequisiteOptions, elementId: string): string {
   return options.elements.find(element => element.id === elementId)?.name ?? elementId;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
 import {
+  onlySelectedPrerequisites,
   optionIdsOf,
   optionNameOf,
   prerequisiteOptionsForNewNode,
@@ -55,6 +56,26 @@ const SECTIONS: Section[] = [
   ),
   section('u2', [node('d'), node('e')], { order: 2 }),
 ];
+
+describe('onlySelectedPrerequisites', () => {
+  it('keeps only the selected elements, blocking a section kept just to hold one of them', () => {
+    const tree = onlySelectedPrerequisites(
+      prerequisiteOptionsOf(SECTIONS, [], '').sections,
+      new Set(['c', 'u2']),
+    );
+
+    expect(tree.map(section => [section.element.id, section.element.blocked])).toEqual([
+      ['u1', true],
+      ['u2', false],
+    ]);
+    expect(tree[0].nodes).toEqual([]);
+    expect(tree[0].sections.map(section => section.nodes.map(node => node.id))).toEqual([['c']]);
+    expect(tree[1].nodes).toEqual([]);
+    expect(
+      onlySelectedPrerequisites(prerequisiteOptionsOf(SECTIONS, [], 'd').sections, new Set()),
+    ).toEqual([]);
+  });
+});
 
 describe('prerequisiteOptionsForNewNode', () => {
   it('offers the same nodes as for a saved node, since the new one has nothing to exclude', () => {

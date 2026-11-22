@@ -205,6 +205,7 @@ import type { CourseContent } from '../../../courses/data-access/course-content.
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
+  onlySelectedPrerequisites,
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
 } from '../../domain/prerequisite-options';
@@ -1527,6 +1528,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * out of lives, so the prerequisites picker is not even offered (the roadmap rejects it too).
    */
   readonly prerequisitesAllowed = computed(() => this.livesPolicy() !== 'RECOVERY');
+  /**
+   * A saved node that is (or is turning into) a recovery one but still has prerequisites: the
+   * picker stays to take them out, and only them. The roadmap refuses the node until it has none.
+   */
+  readonly prerequisitesRemovable = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.prerequisiteIds().length > 0,
+  );
+  /** Whether the prerequisites editor shows at all: to pick them, or only to take them out. */
+  readonly prerequisitesShown = computed(
+    () => this.prerequisitesAllowed() || this.prerequisitesRemovable(),
+  );
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -1612,8 +1624,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
-  readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
+  /**
+   * The tree the finder offers: units and their nodes, the same for a challenge and an exam. A
+   * recovery node is offered only what it still requires, to take it out.
+   */
+  readonly prerequisiteTree = computed(() =>
+    this.prerequisitesAllowed()
+      ? this.prerequisiteOptions().sections
+      : onlySelectedPrerequisites(
+          this.prerequisiteOptions().sections,
+          new Set(this.prerequisiteIds()),
+        ),
+  );
   /** What the student has to finish first, in the order it was chosen. */
   /** Existing links are disclosed without changing duplicate or retry behavior. */
   readonly existingLinkedNode = computed(() => {
@@ -3407,6 +3429,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.ruleMarked.set([]);
   }
   togglePrerequisite(id: string): void {
+    // A recovery node may only take out what it still requires, never pick something new.
+    if (!this.prerequisitesAllowed() && !this.prerequisiteIds().includes(id)) return;
     if (this.nodeId()) {
       this.ruleDraft.update(draft =>
         draftLeafIds(draft).includes(id) ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id),

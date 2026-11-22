@@ -178,6 +178,41 @@ describe('RoadmapStore', () => {
       expect(rules).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledOnce();
     });
+
+    it('clears the prerequisites a node still had before saving it as a recovery node', () => {
+      const order: string[] = [];
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        rule: { op: 'AND', operands: [{ elementId: 'prerequisite', elementType: 'NODE' }] },
+      };
+      const dto: NewActivity = {
+        name: 'Original',
+        type: 'practical-challenge',
+        isMandatory: true,
+        livesPolicy: 'RECOVERY',
+      };
+      const rules = vi.spyOn(store, 'saveRules').mockImplementation((_id, _rules, ok) => {
+        order.push('rules');
+        ok?.();
+      });
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => {
+        order.push('node');
+        ok?.();
+      });
+      const done = vi.fn();
+
+      store.saveNodeEdit('unit', current, dto, { ruleIds: [] }, done, vi.fn());
+
+      // The roadmap refuses a recovery node that still requires something: rules go first.
+      expect(order).toEqual(['rules', 'node']);
+      expect(rules.mock.calls[0][1]).toEqual({ mode: 'AND', prerequisiteIds: [] });
+      expect(done).toHaveBeenCalledOnce();
+    });
   });
 
   it('starts with courseCohortId as null, and mutations do not call the port when no course is open', () => {
