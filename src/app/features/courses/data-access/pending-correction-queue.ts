@@ -98,9 +98,10 @@ export class PendingCorrectionQueue {
     const query = this.query();
     if (!scope || !query) return;
     this.refreshing?.unsubscribe();
+    // error-toast-exempt: a silent refresh; the bar keeps its last known list.
     this.refreshing = this.service.page(query, scope).subscribe({
       next: result => this.apply(result),
-      error: () => undefined, // error-toast-exempt: the bar keeps its last known list
+      error: () => undefined,
     });
   }
 

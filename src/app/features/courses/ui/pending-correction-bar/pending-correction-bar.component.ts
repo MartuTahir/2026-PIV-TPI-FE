@@ -134,12 +134,13 @@ export class PendingCorrectionBarComponent {
     if (neighbour) {
       this.open(neighbour);
     } else if (this.queue.hasPreviousPage()) {
+      // error-toast-exempt: a failed page read leaves the bar where it was; the button stays usable.
       this.queue
         .previous()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: item => this.open(item),
-          error: () => undefined, // error-toast-exempt: the bar stays where it was
+          error: () => undefined,
         });
     }
   }
@@ -150,12 +151,13 @@ export class PendingCorrectionBarComponent {
     if (neighbour) {
       this.open(neighbour);
     } else if (this.queue.hasNextPage()) {
+      // error-toast-exempt: a failed page read leaves the bar where it was; the button stays usable.
       this.queue
         .next()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: item => this.open(item),
-          error: () => undefined, // error-toast-exempt: the bar stays where it was
+          error: () => undefined,
         });
     }
   }
