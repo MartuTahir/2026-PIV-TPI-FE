@@ -14,6 +14,7 @@ import {
   DeleteUserRequest,
   ReviewWhitelistRequest,
   UserDirectoryPage,
+  UsersListQuery,
   WhitelistListQuery,
   WhitelistPageResponse,
   WhitelistRequest,
@@ -38,6 +39,31 @@ export class AdminUsersService {
         context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
       }),
     );
+  }
+
+  /**
+   * Server-paginated, filtered and sorted user directory — `GET /api/users/paged`.
+   * @param query pagination, search, role/status filters and sort parameters
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  listUsersPage(
+    query: UsersListQuery,
+    options: { quiet?: boolean } = {},
+  ): Observable<SpringPage<AdminUser>> {
+    const params: Record<string, string | number> = {
+      page: query.page,
+      size: query.size,
+      sort: query.sort,
+      direction: query.direction,
+    };
+    const q = query.q?.trim();
+    if (q) params['q'] = q;
+    if (query.roles?.length) params['role'] = query.roles.join(',');
+    if (query.statuses?.length) params['status'] = query.statuses.join(',');
+    return this.http.get<SpringPage<AdminUser>>(API.usersPaged, {
+      params,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**
