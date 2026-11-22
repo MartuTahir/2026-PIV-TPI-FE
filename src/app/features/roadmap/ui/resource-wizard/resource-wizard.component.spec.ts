@@ -591,51 +591,41 @@ describe('ResourceWizardComponent', () => {
       fixture.detectChanges();
     }
 
-    it('moves every checked resource to the option picked on a checked row, whichever it is', async () => {
+    it('moves only the row whose option is picked, even when other rows are checked', async () => {
       const fixture = await batchOnStep(2);
       const wizard = fixture.componentInstance;
       const [first, second, third] = wizard.batch.items();
       check(fixture, 1);
       check(fixture, 2);
-      first.state.setAvailability({ kind: 'range' });
 
       pickRowOption(fixture, 2, 'resourceWizard.availability.from');
 
-      expect(second.state.availability().kind).toBe('from');
       expect(third.state.availability().kind).toBe('from');
-      expect(first.state.availability().kind).toBe('range');
-      expect(wizard.batch.active().id).toBe(third.id);
-    });
-
-    it('moves only that resource when the option is picked on an unchecked row', async () => {
-      const fixture = await batchOnStep(2);
-      const [first, second, third] = fixture.componentInstance.batch.items();
-      check(fixture, 1);
-
-      pickRowOption(fixture, 0, 'resourceWizard.availability.from');
-
-      expect(first.state.availability().kind).toBe('from');
       expect(second.state.availability().kind).toBe('always');
-      expect(third.state.availability().kind).toBe('always');
+      expect(first.state.availability().kind).toBe('always');
+      expect(wizard.batch.active().id).toBe(third.id);
+      // The panel keeps the other checked resource as it was: no «Desde» without a date.
+      expect(newRowsText(fixture)[1]).toContain('roadmapNodes.availability.always');
     });
 
-    it('moves every resource in «Todos», each one keeping its own dates', async () => {
+    it('moves only that row in «Todos» too, until the settings are applied', async () => {
       const fixture = await batchOnStep(2);
       const [first, second, third] = fixture.componentInstance.batch.items();
-      second.state.setAvailability({ from: '2026-12-01' });
       pickBulkScope(fixture, 'resourceWizard.bulk.all');
 
       pickRowOption(fixture, 0, 'resourceWizard.availability.from');
+      first.state.setAvailability({ from: '2026-12-01' });
+      fixture.detectChanges();
+      expect(second.state.availability().kind).toBe('always');
 
-      expect([first, second, third].map(entry => entry.state.availability().kind)).toEqual([
-        'from',
-        'from',
-        'from',
-      ]);
-      expect(second.state.availability().from).toBe('2026-12-01');
+      applyButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(second.state.availability()).toEqual(first.state.availability());
+      expect(third.state.availability()).toEqual(first.state.availability());
     });
 
-    it('moves every checked resource to the requirement picked on a checked row', async () => {
+    it('moves only the row whose requirement is picked, even when other rows are checked', async () => {
       const fixture = await batchOnStep(3);
       const [first, second, third] = fixture.componentInstance.batch.items();
       check(fixture, 0);
@@ -644,7 +634,7 @@ describe('ResourceWizardComponent', () => {
       pickRowOption(fixture, 0, 'resourceWizard.requirements.none');
 
       expect(first.state.requirement().kind).toBe('none');
-      expect(third.state.requirement().kind).toBe('none');
+      expect(third.state.requirement().kind).toBe('order');
       expect(second.state.requirement().kind).toBe('order');
     });
 

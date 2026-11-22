@@ -797,31 +797,23 @@ export class ResourceWizardComponent {
   }
 
   /**
-   * An option picked on a row. On a checked row (or any row in «Todos») every resource in the scope
-   * moves to that option, each one keeping its own dates; on an unchecked row only that one does.
-   * The row becomes the one in the editor either way.
+   * An option picked on a row changes only that resource, which becomes the one in the editor. The
+   * other checked resources keep their settings until «Aplicar a los seleccionados» copies this
+   * one's, dates included: moving them at once would leave them with a kind and no dates.
    */
   protected pickRowAvailability(id: number, value: string): void {
     const kind = this.availabilityChoices().find(choice => choice.value === value)?.value;
     if (!kind) return;
     this.selectResource(id);
-    for (const entry of this.rowScope(id)) entry.state.setAvailability({ kind });
+    this.state.setAvailability({ kind });
   }
 
-  /** Same as `pickRowAvailability`, for the requirement; each resource keeps its own picks. */
+  /** Same as `pickRowAvailability`, for the requirement. */
   protected pickRowRequirement(id: number, value: string): void {
     const kind = this.requirementChoices().find(choice => choice.value === value)?.value;
     if (!kind) return;
     this.selectResource(id);
-    for (const entry of this.rowScope(id)) entry.state.setRequirementKind(kind);
-  }
-
-  /** The resources a row's option reaches: the bulk scope when the row is in it, else the row. */
-  private rowScope(id: number): BatchEntry[] {
-    const items = this.batch.items();
-    if (!this.isBulkTarget(id)) return items.filter(entry => entry.id === id);
-    const targets = this.bulkTargets();
-    return items.filter(entry => targets.has(entry.id));
+    this.state.setRequirementKind(kind);
   }
 
   protected toggleBulkSelection(id: number, checked: boolean): void {
