@@ -120,6 +120,9 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
   return tabs.filter(tab => !hiddenTabs.includes(tab.id));
 }
 
+/** How far the mouse moves with the button down before a press on the tabs becomes a drag. */
+const DRAG_THRESHOLD_PX = 5;
+
 /**
  * Presentational navigation bar for the professor and student cohort layout.
  * Keyboard accessible, with semantic navigation links and active route highlighting.
@@ -130,7 +133,34 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
   imports: [RouterLink, RouterLinkActive, GenericButton, GenericIcon, TPipe],
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
-      <div class="nav-container" #scrollBox (scroll)="updateScrollState()">
+      <!-- The arrows sit at the ends of the bar, in the row of the tabs, so they add no height and the course
+           content never moves. They only show while the tabs overflow: hiding them gives the tabs
+           their room back and showing them takes it, so neither state flips the other. -->
+      <generic-button
+        #startArrow
+        class="scroll-arrow scroll-arrow-start"
+        [class.scroll-arrow-hidden]="!overflowing()"
+        variant="quiet"
+        size="sm"
+        iconOnly
+        [disabled]="!canScrollStart()"
+        [ariaLabel]="'courses.nav.scrollStart' | t"
+        (click)="scrollTabs(-1)"
+      >
+        <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
+      </generic-button>
+      <div
+        class="nav-container"
+        #scrollBox
+        [class.dragging]="dragging()"
+        (scroll)="updateScrollState()"
+        (wheel)="scrollWithWheel($event)"
+        (pointerdown)="startDrag($event)"
+        (pointermove)="drag($event)"
+        (pointerup)="endDrag($event)"
+        (pointercancel)="endDrag($event)"
+        (dragstart)="$event.preventDefault()"
+      >
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li
@@ -177,23 +207,10 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
           }
         </ul>
       </div>
-    </nav>
-    <!-- Outside the bar, under its bottom line, so the arrows never take room from the tabs. The row
-         is always laid out (only hidden) so the course content does not jump when it shows up. -->
-    <div class="scroll-controls" [class.scroll-controls-hidden]="!overflowing()">
-      <generic-button
-        #startArrow
-        variant="quiet"
-        size="sm"
-        iconOnly
-        [disabled]="!canScrollStart()"
-        [ariaLabel]="'courses.nav.scrollStart' | t"
-        (click)="scrollTabs(-1)"
-      >
-        <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
-      </generic-button>
       <generic-button
         #endArrow
+        class="scroll-arrow scroll-arrow-end"
+        [class.scroll-arrow-hidden]="!overflowing()"
         variant="quiet"
         size="sm"
         iconOnly
@@ -203,7 +220,7 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
       >
         <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
       </generic-button>
-    </div>
+    </nav>
   `,
   styles: `
     :host {
@@ -211,31 +228,41 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
     }
 
     .cohort-nav {
+      display: flex;
+      align-items: center;
+      --bar-padding: 2rem;
       width: 100%;
       max-width: 100%;
       margin: 0;
-      padding: 0 2rem;
+      padding: 0 var(--bar-padding);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
     }
 
-    .scroll-controls {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0;
-      padding: 0.125rem 2rem 0;
+    /* The arrows sit in the side padding of the bar, against its edges: the tabs start where they
+       would without arrows, so they do not move when the arrows show up. */
+    .scroll-arrow {
+      flex: none;
     }
 
-    /* Hidden, not removed: it keeps its height and leaves the tab order and the a11y tree. */
-    .scroll-controls-hidden {
-      visibility: hidden;
+    .scroll-arrow-start {
+      margin-inline-start: calc(-1 * var(--bar-padding));
     }
 
-    /* Touch screens (phones, tablets) swipe the bar, so the arrows and their room go away there.
-       A laptop with a touchscreen keeps them: its primary pointer is still the mouse/trackpad. */
+    .scroll-arrow-end {
+      margin-inline-end: calc(-1 * var(--bar-padding));
+    }
+
+    /* Out of the layout, the tab order and the a11y tree while every tab fits. */
+    .scroll-arrow-hidden {
+      display: none;
+    }
+
+    /* Touch screens (phones, tablets) swipe the bar, so the arrows go away there. A laptop with a
+       touchscreen keeps them: its primary pointer is still the mouse/trackpad. */
     @media (hover: none) and (pointer: coarse) {
-      .scroll-controls {
+      .scroll-arrow {
         display: none;
       }
     }
@@ -243,12 +270,23 @@ export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly strin
     /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
        underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
+      flex: 1 1 auto;
       min-width: 0;
       display: flex;
       align-items: center;
       padding-bottom: 2px;
       overflow-x: auto;
       scrollbar-width: none;
+    }
+
+    /* While the mouse drags the bar, no tab reacts as hovered and no label gets selected. */
+    .nav-container.dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .nav-container.dragging .nav-link {
+      pointer-events: none;
     }
 
     .nav-container::-webkit-scrollbar {
@@ -353,6 +391,12 @@ export class CohortProfessorNavComponent {
   protected readonly canScrollStart = signal(false);
   protected readonly canScrollEnd = signal(false);
   protected readonly overflowing = computed(() => this.canScrollStart() || this.canScrollEnd());
+  /** Whether the mouse is dragging the bar (it moved past the threshold with the button down). */
+  protected readonly dragging = signal(false);
+  /** The press that may become a drag: where it started and where the bar was. */
+  private press: { pointerId: number; x: number; scrollLeft: number } | null = null;
+  /** Set when a drag ends, so the click the release fires does not open the tab under it. */
+  private swallowClick = false;
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
@@ -382,6 +426,82 @@ export class CohortProfessorNavComponent {
       });
       inject(DestroyRef).onDestroy(() => observer.disconnect());
     }
+    // The tab links handle their own click, so the click after a drag is stopped before them, on
+    // its way down (capture), which a template listener cannot do.
+    afterNextRender(() => {
+      this.scrollBox().nativeElement.addEventListener(
+        'click',
+        event => {
+          if (this.swallowClick) {
+            this.swallowClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        },
+        { capture: true },
+      );
+    });
+  }
+
+  /**
+   * A vertical mouse wheel over the bar moves it sideways. At an end of the bar, or when the wheel
+   * already scrolls sideways (trackpads), the page keeps the wheel.
+   */
+  protected scrollWithWheel(event: WheelEvent): void {
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+      return;
+    }
+    const canMove = event.deltaY < 0 ? this.canScrollStart() : this.canScrollEnd();
+    if (!canMove) {
+      return;
+    }
+    event.preventDefault();
+    this.scrollBox().nativeElement.scrollBy({ left: event.deltaY });
+  }
+
+  /** A mouse press on the bar may start a drag; touch and pen already swipe it natively. */
+  protected startDrag(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !this.overflowing()) {
+      return;
+    }
+    this.press = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      scrollLeft: this.scrollBox().nativeElement.scrollLeft,
+    };
+  }
+
+  /** Moves the bar with the mouse once it went past a few pixels, so a plain click stays a click. */
+  protected drag(event: PointerEvent): void {
+    const press = this.press;
+    if (press?.pointerId !== event.pointerId) {
+      return;
+    }
+    const box = this.scrollBox().nativeElement;
+    const distance = event.clientX - press.x;
+    if (!this.dragging()) {
+      if (Math.abs(distance) < DRAG_THRESHOLD_PX) {
+        return;
+      }
+      this.dragging.set(true);
+      box.setPointerCapture?.(event.pointerId);
+    }
+    box.scrollLeft = press.scrollLeft - distance;
+  }
+
+  protected endDrag(event: PointerEvent): void {
+    if (this.press?.pointerId !== event.pointerId) {
+      return;
+    }
+    this.press = null;
+    if (this.dragging()) {
+      this.dragging.set(false);
+      this.swallowClick = event.type === 'pointerup';
+      const box = this.scrollBox().nativeElement;
+      if (box.hasPointerCapture?.(event.pointerId)) {
+        box.releasePointerCapture(event.pointerId);
+      }
+    }
   }
 
   /** Recomputes which arrows are needed from the current scroll position of the bar. */
@@ -393,17 +513,30 @@ export class CohortProfessorNavComponent {
     // A disabled button drops its focus to <body>: hand it to the other arrow once the render has
     // enabled that one (a disabled button cannot take the focus).
     const focused = box.ownerDocument.activeElement;
-    const next =
-      !canEnd && canStart && this.endArrowHost().nativeElement.contains(focused)
-        ? this.startArrow()
-        : !canStart && canEnd && this.startArrowHost().nativeElement.contains(focused)
-          ? this.endArrow()
-          : null;
+    const onStart = this.startArrowHost().nativeElement.contains(focused);
+    const onEnd = this.endArrowHost().nativeElement.contains(focused);
+    // When every tab fits both arrows hide, so the focus goes to the tab of the current page.
+    const next: { focus(): void } | null =
+      !canStart && !canEnd && (onStart || onEnd)
+        ? this.currentTabLink(box)
+        : !canEnd && canStart && onEnd
+          ? this.startArrow()
+          : !canStart && canEnd && onStart
+            ? this.endArrow()
+            : null;
     this.canScrollStart.set(canStart);
     this.canScrollEnd.set(canEnd);
     if (next) {
       afterNextRender(() => next.focus(), { injector: this.injector });
     }
+  }
+
+  /** The link of the active tab, or the first one when no tab matches the page. */
+  private currentTabLink(box: HTMLElement): HTMLElement | null {
+    return (
+      box.querySelector<HTMLElement>('a.nav-link.active') ??
+      box.querySelector<HTMLElement>('a.nav-link')
+    );
   }
 
   /** Moves the bar most of its visible width towards the start (-1) or the end (1). */

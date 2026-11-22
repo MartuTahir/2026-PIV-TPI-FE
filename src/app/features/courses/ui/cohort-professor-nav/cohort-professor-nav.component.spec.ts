@@ -446,8 +446,10 @@ describe('CohortProfessorNavComponent scroll arrows', () => {
   };
   const startArrow = (): HTMLButtonElement => arrow('Ver pestañas anteriores');
   const endArrow = (): HTMLButtonElement => arrow('Ver más pestañas');
+  const arrowHosts = (): HTMLElement[] =>
+    Array.from(host.querySelectorAll<HTMLElement>('.cohort-nav > .scroll-arrow'));
   const controlsHidden = (): boolean =>
-    host.querySelector('.scroll-controls')?.classList.contains('scroll-controls-hidden') ?? false;
+    arrowHosts().every(arrowHost => arrowHost.classList.contains('scroll-arrow-hidden'));
 
   /** Moves the bar to `scrollLeft` and lets the component react as it would to a real scroll. */
   const scrollTo = (scrollLeft: number): void => {
@@ -473,7 +475,11 @@ describe('CohortProfessorNavComponent scroll arrows', () => {
     host = fixture.nativeElement as HTMLElement;
     box = host.querySelector<HTMLElement>('.nav-container')!;
     Object.defineProperties(box, {
-      scrollLeft: { configurable: true, get: () => layout.scrollLeft },
+      scrollLeft: {
+        configurable: true,
+        get: () => layout.scrollLeft,
+        set: (value: number) => (layout.scrollLeft = value),
+      },
       clientWidth: { configurable: true, get: () => layout.clientWidth },
       scrollWidth: { configurable: true, get: () => layout.scrollWidth },
     });
@@ -504,13 +510,33 @@ describe('CohortProfessorNavComponent scroll arrows', () => {
     expect(endArrow().disabled).toBe(true);
   });
 
-  it('keeps the row laid out but hidden when every tab fits', () => {
+  it('puts the arrows at both ends of the bar, inside it, so they add no row', () => {
+    const nav = host.querySelector('nav.cohort-nav')!;
+    const [first, , last] = Array.from(nav.children);
+
+    expect(first.contains(startArrow())).toBe(true);
+    expect(nav.children[1]).toBe(box);
+    expect(last.contains(endArrow())).toBe(true);
+    expect(host.children.length).toBe(1);
+  });
+
+  it('hides both arrows when every tab fits', () => {
     layout.scrollWidth = 300;
     FakeResizeObserver.latest?.report();
     fixture.detectChanges();
 
+    expect(arrowHosts().length).toBe(2);
     expect(controlsHidden()).toBe(true);
-    expect(host.querySelector('.scroll-controls')).not.toBeNull();
+  });
+
+  it('hands the focus to a tab when the arrows hide under the focus', () => {
+    endArrow().focus();
+
+    layout.scrollWidth = 300;
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(box.querySelector('a.nav-link'));
   });
 
   it('scrolls most of the visible width in the direction of the arrow', () => {
@@ -534,6 +560,80 @@ describe('CohortProfessorNavComponent scroll arrows', () => {
     FakeResizeObserver.latest?.report();
     fixture.detectChanges();
     expect(controlsHidden()).toBe(false);
+  });
+
+  /** A pointer event as jsdom lacks PointerEvent: a mouse event with the pointer fields. */
+  const pointer = (
+    target: EventTarget,
+    type: string,
+    clientX: number,
+    pointerType = 'mouse',
+  ): void => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, button: 0 });
+    Object.assign(event, { pointerId: 1, pointerType });
+    target.dispatchEvent(event);
+    fixture.detectChanges();
+  };
+
+  const wheel = (deltaY: number, deltaX = 0): WheelEvent => {
+    const event = new WheelEvent('wheel', { deltaY, deltaX, bubbles: true, cancelable: true });
+    box.dispatchEvent(event);
+    return event;
+  };
+
+  it('drags the bar with the mouse and does not open the tab where the drag ends', () => {
+    const link = box.querySelector<HTMLAnchorElement>('a.nav-link')!;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    layout.scrollLeft = 200;
+
+    pointer(link, 'pointerdown', 400);
+    pointer(link, 'pointermove', 300);
+    expect(layout.scrollLeft).toBe(300);
+    expect(box.classList.contains('dragging')).toBe(true);
+
+    pointer(link, 'pointerup', 300);
+    link.click();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(box.classList.contains('dragging')).toBe(false);
+
+    // The next plain click opens the tab again.
+    link.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a press that barely moves as a click on the tab', () => {
+    const link = box.querySelector<HTMLAnchorElement>('a.nav-link')!;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    pointer(link, 'pointerdown', 400);
+    pointer(link, 'pointermove', 397);
+    pointer(link, 'pointerup', 397);
+    link.click();
+
+    expect(layout.scrollLeft).toBe(0);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves touch to the native swipe', () => {
+    pointer(box, 'pointerdown', 400, 'touch');
+    pointer(box, 'pointermove', 200, 'touch');
+
+    expect(layout.scrollLeft).toBe(0);
+  });
+
+  it('moves the bar sideways with a vertical wheel, and gives the wheel back at an end', () => {
+    const towardsEnd = wheel(100);
+    expect(towardsEnd.defaultPrevented).toBe(true);
+    expect(scrollBy.mock.calls.at(-1)?.[0].left).toBe(100);
+
+    // At the start there is nothing before: the page scrolls.
+    scrollBy.mockClear();
+    const towardsStart = wheel(-100);
+    expect(towardsStart.defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // A sideways wheel (trackpad) already scrolls the bar on its own.
+    expect(wheel(10, 80).defaultPrevented).toBe(false);
   });
 
   it('hands the focus to the other arrow when the focused one gets disabled', () => {
