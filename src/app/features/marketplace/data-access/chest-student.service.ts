@@ -7,6 +7,7 @@ import {
   catchError,
   concatMap,
   defer,
+  exhaustMap,
   filter,
   map,
   merge,
@@ -127,8 +128,10 @@ export class ChestStudentService {
 
   /**
    * Polls `getOrder` until a final status is reached, mapping each read to `ChestOrderStatusEvent`.
-   * Reads on every `firstReads$` emission (right away by default) and every `intervalMs` after the
-   * start. Emits the progress events and terminates immediately after emitting the final event.
+   * Reads on every `intervalMs` after the start, plus on every `firstReads$` emission (right away by
+   * default). Only the interval reads count towards `maxAttempts` and fail the poll: a failed early
+   * read is ignored. A trigger arriving while a read is in flight is dropped. Emits the progress
+   * events and terminates immediately after emitting the final event.
    */
   pollOrder(
     orderId: string | number,
@@ -139,8 +142,12 @@ export class ChestStudentService {
     const id = String(orderId);
     let attempts = 0;
 
-    return merge(firstReads$, timer(intervalMs, intervalMs)).pipe(
-      concatMap(() => {
+    return merge(
+      firstReads$.pipe(map(() => false)),
+      timer(intervalMs, intervalMs).pipe(map(() => true)),
+    ).pipe(
+      exhaustMap(counted => {
+        if (!counted) return this.getOrder(id).pipe(catchError(() => EMPTY));
         attempts++;
         return this.getOrder(id);
       }),
@@ -234,7 +241,11 @@ export class ChestStudentService {
           return EMPTY;
         }),
       );
-      const firstReads$ = merge(...ORDER_FAST_READS_MS.map(ms => timer(ms)), streamFailed$);
+      // An early read at or after the first interval tick would only duplicate it.
+      const firstReads$ = merge(
+        ...ORDER_FAST_READS_MS.filter(ms => ms < pollIntervalMs).map(ms => timer(ms)),
+        streamFailed$,
+      );
       const pollFinal$ = this.pollOrder(id, pollIntervalMs, maxPollAttempts, firstReads$).pipe(
         filter(event => isFinalOrderStatus(event.status)),
       );

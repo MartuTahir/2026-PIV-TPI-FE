@@ -404,6 +404,80 @@ describe('ChestStudentService', () => {
       }
     });
 
+    describe('early reads', () => {
+      const processing = {
+        order_id: 42,
+        course_id: 'COURSE_1',
+        coin_price: 100,
+        status: 'PROCESSING',
+        created_at: '2026-10-26T12:00:00Z',
+        chest_id: 10,
+        order_kind: 'CHEST',
+      };
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('ignores a failed early read and keeps tracking', () => {
+        const events: ChestOrderStatusEvent[] = [];
+        const errors: unknown[] = [];
+        sub = service.trackOrder('42', { pollIntervalMs: 1000 }).subscribe({
+          next: ev => events.push(ev),
+          error: err => errors.push(err),
+        });
+
+        vi.advanceTimersByTime(250);
+        http
+          .expectOne('/api/market/orders/42')
+          .flush(null, { status: 502, statusText: 'Bad Gateway' });
+        expect(errors).toEqual([]);
+
+        vi.advanceTimersByTime(250);
+        http.expectOne('/api/market/orders/42').flush({ ...processing, status: 'REJECTED' });
+        expect(events.map(e => e.status)).toEqual(['REJECTED']);
+      });
+
+      it('does not spend maxPollAttempts on early reads', () => {
+        const errors: unknown[] = [];
+        sub = service
+          .trackOrder('42', { pollIntervalMs: 3000, maxPollAttempts: 1 })
+          .subscribe({ error: err => errors.push(err) });
+
+        for (const ms of [250, 250, 500]) {
+          vi.advanceTimersByTime(ms);
+          http.expectOne('/api/market/orders/42').flush(processing);
+        }
+        expect(errors).toEqual([]);
+
+        // The first interval read is the only counted one, so it hits the limit.
+        vi.advanceTimersByTime(2000);
+        http.expectOne('/api/market/orders/42').flush(processing);
+        expect(errors.length).toBe(1);
+      });
+
+      it('skips early reads that coincide with the interval tick', () => {
+        sub = service.trackOrder('42', { pollIntervalMs: 1000 }).subscribe();
+
+        for (const ms of [250, 250]) {
+          vi.advanceTimersByTime(ms);
+          http.expectOne('/api/market/orders/42').flush(processing);
+        }
+        // The 1000 ms early read is left out: only the interval tick reads here.
+        vi.advanceTimersByTime(500);
+        http.expectOne('/api/market/orders/42').flush(processing);
+        http.expectNone('/api/market/orders/42');
+      });
+
+      it('drops a trigger while a read is still in flight', () => {
+        sub = service.trackOrder('42', { pollIntervalMs: 500 }).subscribe();
+
+        vi.advanceTimersByTime(250);
+        // Left pending: the 500 ms tick must not queue a second GET behind it.
+        vi.advanceTimersByTime(250);
+        http.expectOne('/api/market/orders/42').flush(processing);
+      });
+    });
+
     it('retries fetching order detail with bounded backoff when initial detail fetch fails', () => {
       const events: ChestOrderStatusEvent[] = [];
       let completed = false;

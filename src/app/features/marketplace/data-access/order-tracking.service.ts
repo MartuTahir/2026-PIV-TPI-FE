@@ -34,6 +34,8 @@ export class OrderTrackingService {
   private stream?: Subscription;
   private stopPolling?: () => void;
   private fastReads: ReturnType<typeof setTimeout>[] = [];
+  private fastReadSkippedHidden = false;
+  private stopVisibilityCatchUp?: () => void;
   private attempts = 0;
   readonly event = signal<OrderStatusEvent | null>(null);
   readonly interrupted = signal(false);
@@ -75,12 +77,28 @@ export class OrderTrackingService {
         error: () => this.detail.reload(),
       });
     if (isSettledOrder(this.event() ?? initial)) return;
-    this.fastReads = ORDER_FAST_READS_MS.map(ms =>
-      setTimeout(() => {
-        if (this.document.visibilityState !== 'hidden' && !this.detail.isLoading())
-          this.detail.reload();
-      }, ms),
-    );
+    // A fast read skipped while the tab is hidden runs when it is shown again (pollEvery only
+    // catches up on its own ticks); one skipped while a read is pending is retried once.
+    const onVisible = (): void => {
+      if (this.document.visibilityState === 'visible' && this.fastReadSkippedHidden) {
+        this.fastReadSkippedHidden = false;
+        if (!this.detail.isLoading()) this.detail.reload();
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisible);
+    this.stopVisibilityCatchUp = (): void =>
+      this.document.removeEventListener('visibilitychange', onVisible);
+    const fastRead = (canRetry: boolean): void => {
+      if (this.document.visibilityState === 'hidden') {
+        this.fastReadSkippedHidden = true;
+      } else if (this.detail.isLoading()) {
+        if (canRetry)
+          this.fastReads.push(setTimeout(() => fastRead(false), ORDER_FAST_READS_MS[0]));
+      } else {
+        this.detail.reload();
+      }
+    };
+    this.fastReads = ORDER_FAST_READS_MS.map(ms => setTimeout(() => fastRead(true), ms));
     // Paused while the tab is hidden, and a tick is skipped while the previous read is pending,
     // so only reads that actually ran count towards the limit.
     this.stopPolling = pollEvery(
@@ -129,6 +147,9 @@ export class OrderTrackingService {
     this.stopPolling = undefined;
     this.fastReads.forEach(clearTimeout);
     this.fastReads = [];
+    this.stopVisibilityCatchUp?.();
+    this.stopVisibilityCatchUp = undefined;
+    this.fastReadSkippedHidden = false;
     this.orderId.set(undefined);
     this.attempts = 0;
   }

@@ -118,6 +118,27 @@ describe('OrderTrackingService', () => {
     expect(tracker.interrupted()).toBe(false);
     visibility.mockRestore();
   });
+  it('runs a fast read skipped while the tab was hidden once the tab is shown again', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
+    expect(reload).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+  });
+  it('retries once the last fast read when it was skipped while a read was pending', () => {
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[1]);
+    expect(reload).toHaveBeenCalledTimes(2);
+    loading.set(true);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[2] - ORDER_FAST_READS_MS[1]);
+    expect(reload).toHaveBeenCalledTimes(2);
+    loading.set(false);
+    vi.advanceTimersByTime(ORDER_FAST_READS_MS[0]);
+    expect(reload).toHaveBeenCalledTimes(3);
+  });
   it('follows an AI credits order past CONFIRMED until LLM delivered the credits', () => {
     tracker.start({ ...initial, awaitsAiCredits: true });
     const order: StudentOrderDetail = {
