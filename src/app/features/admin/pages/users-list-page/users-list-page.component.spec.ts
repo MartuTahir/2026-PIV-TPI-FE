@@ -277,6 +277,12 @@ describe('UsersListPageComponent', () => {
     expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
   });
 
+  it('renders user avatar and status with generic-status-label', async () => {
+    await load(buildUsers(3));
+    expect(rows()[0].querySelector('generic-avatar')).not.toBeNull();
+    expect(rows()[0].querySelector('generic-status-label')).not.toBeNull();
+  });
+
   describe('profile photos', () => {
     /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
     class FakeImage {
@@ -339,10 +345,8 @@ describe('UsersListPageComponent', () => {
       await settle();
       expect(hasInitials(rows()[0])).toBe(true);
 
-      // A reload (a role change, a deletion) brings a fresh presigned url for the same account.
       (fixture.componentInstance as unknown as { users: { reload(): boolean } }).users.reload();
       TestBed.tick();
-      // The service answers with a new list, not the same array: only then does the page see it.
       users[24] = { ...users[24], avatarUrl: 'https://storage/fresh.png' };
       await load([...users]);
       await settle();
@@ -554,19 +558,23 @@ describe('UsersListPageComponent', () => {
   });
 
   describe('sorting', () => {
-    const sortSelect = (): HTMLSelectElement =>
-      host().querySelector<HTMLSelectElement>('.toolbar-sort select')!;
-    const selectedSortLabel = (): string =>
-      sortSelect().selectedOptions[0]?.textContent?.trim() ?? '';
-
-    it('lists the newest accounts first by default and says so in the sort control', async () => {
+    it('lists the newest accounts first by default and exposes native table header sorting without external select', async () => {
       await load(buildUsers(25));
       expect(firstCells()[0]).toContain('Nombre24');
-      expect(sortSelect().value).toBe('createdAt:desc');
-      expect(selectedSortLabel()).toBe('Alta: más recientes primero');
-      // The headers only get the page on screen, so none of them claims to sort the list.
-      expect(host().querySelectorAll('th[aria-sort]').length).toBe(0);
-      expect(host().querySelectorAll('thead th button').length).toBe(0);
+      expect(host().querySelector('.toolbar-sort')).toBeNull();
+      expect(host().querySelectorAll('thead th button').length).toBeGreaterThan(0);
+    });
+
+    it('triggers global URL-backed sort across pages when clicking a sortable table header', async () => {
+      await load(buildUsers(25));
+      const nameHeaderButton = host().querySelector<HTMLButtonElement>('thead th button')!;
+      nameHeaderButton.click();
+      await fixture.whenStable();
+
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      const [url, patch] = routerNavigateSpy.mock.calls[0];
+      expect(url).toEqual([]);
+      expect(patch?.queryParams).toEqual({ sort: 'name', dir: null, page: null });
     });
 
     it('sorts by name when the route asks for it', async () => {
@@ -575,63 +583,6 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('dir', 'asc');
       await fixture.whenStable();
       expect(firstCells()[0]).toContain('Nombre0');
-      expect(sortSelect().value).toBe('name:asc');
-      expect(selectedSortLabel()).toBe('Usuario: de la A a la Z');
-    });
-
-    it('offers every column in both directions', async () => {
-      await load(buildUsers(3));
-      expect(Array.from(sortSelect().options).map(option => option.value)).toEqual([
-        'createdAt:desc',
-        'createdAt:asc',
-        'name:asc',
-        'name:desc',
-        'email:asc',
-        'email:desc',
-        'role:asc',
-        'role:desc',
-        'status:asc',
-        'status:desc',
-      ]);
-    });
-
-    it('writes the picked order to the URL and returns to the first page', async () => {
-      await load(buildUsers(25));
-      const select = sortSelect();
-
-      select.value = 'email:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
-      const [url, patch] = routerNavigateSpy.mock.calls[0];
-      expect(url).toEqual([]);
-      expect(patch?.queryParams).toEqual({ sort: 'email', dir: 'desc', page: null });
-    });
-
-    it('omits the defaults from the URL when the ADMIN goes back to the default order', async () => {
-      await load(buildUsers(25));
-      fixture.componentRef.setInput('sort', 'name');
-      await fixture.whenStable();
-      const select = sortSelect();
-
-      select.value = 'createdAt:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      const [, patch] = routerNavigateSpy.mock.calls[0];
-      expect(patch?.queryParams).toEqual({ sort: null, dir: null, page: null });
-    });
-
-    it('does not navigate when the picked order is already in effect', async () => {
-      await load(buildUsers(25));
-      const select = sortSelect();
-
-      select.value = 'createdAt:desc';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
 
     it('puts the accounts without a creation date last in both directions', async () => {
@@ -665,8 +616,6 @@ describe('UsersListPageComponent', () => {
   describe('search field', () => {
     const searchInput = (): HTMLInputElement =>
       host().querySelector<HTMLInputElement>('generic-search-field input')!;
-    const clearButton = (): HTMLButtonElement =>
-      host().querySelector<HTMLButtonElement>('.toolbar-clear button')!;
     const pageRows = (): number => rows().length;
 
     /** Types a value into the search box as the ADMIN would, field event included. */
@@ -755,28 +704,6 @@ describe('UsersListPageComponent', () => {
 
       expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
       expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
-      expect(pageRows()).toBe(10);
-    });
-
-    it('drops the pending search when the ADMIN clears the filters before the debounce', async () => {
-      await load(buildUsers(25));
-      vi.useFakeTimers();
-
-      // WHEN: the ADMIN types and clears the filters before the 350 ms pass
-      type('abc');
-      clearButton().click();
-      fixture.detectChanges();
-      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
-
-      // THEN: the pending search never fires; only the clear navigation happens
-      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
-      expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({
-        q: null,
-        role: null,
-        status: null,
-        page: null,
-      });
-      expect(searchInput().value).toBe('');
       expect(pageRows()).toBe(10);
     });
 

@@ -182,7 +182,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(myKeys.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the Modelos LLM section when the removal of a key in use asks for it', () => {
+  it('opens the Funciones section when the removal of a key in use asks for it', () => {
     render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });
     TestBed.tick();

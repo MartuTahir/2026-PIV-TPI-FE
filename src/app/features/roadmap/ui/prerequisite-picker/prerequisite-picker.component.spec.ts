@@ -339,6 +339,82 @@ describe('PrerequisitePickerComponent', () => {
     expect(toggled).toEqual([]);
   });
 
+  it('stacks the name and tag pill, the parent location, and the blocked reason inside .row-text', () => {
+    create([
+      {
+        element: {
+          id: 'u1',
+          kind: 'section',
+          name: 'Unidad 1',
+          path: '',
+          blocked: true,
+          reason: 'Es esta misma sección.',
+          self: true,
+        },
+        nodes: [],
+        sections: [
+          {
+            element: {
+              id: 'z1',
+              kind: 'section',
+              name: '1.1 Documentos BSON',
+              path: 'Unidad 1: Introducción a NoSQL',
+              blocked: true,
+              reason: 'No se puede elegir: contiene a esta sección o está dentro de ella.',
+            },
+            nodes: [],
+            sections: [],
+          },
+        ],
+      },
+      {
+        element: {
+          id: 'u2',
+          kind: 'section',
+          name: 'Unidad 2',
+          path: '',
+          blocked: false,
+        },
+        nodes: [],
+        sections: [
+          {
+            element: {
+              id: 'z2',
+              kind: 'section',
+              name: '2.1 Consultas',
+              path: 'Unidad 2',
+              blocked: true,
+              reason: 'No se puede elegir: contiene a esta sección o está dentro de ella.',
+            },
+            nodes: [],
+            sections: [],
+          },
+        ],
+      },
+    ]);
+
+    const selfRow = rowOf('Unidad 1');
+    expect(selfRow.classList.contains('blocked')).toBe(true);
+    expect(selfRow.getAttribute('data-depth')).toBe('0');
+    expect(selfRow.querySelector('.row-reason')?.textContent).toContain('Es esta misma sección.');
+
+    const subRow = rowOf('2.1 Consultas');
+    expect(subRow.classList.contains('blocked')).toBe(true);
+    expect(subRow.classList.contains('nested')).toBe(true);
+    expect(subRow.getAttribute('data-depth')).toBe('1');
+    expect(subRow.style.getPropertyValue('--row-depth')).toBe('1');
+    const text = subRow.querySelector('.row-text');
+    expect(text).not.toBeNull();
+    expect(text?.querySelector('.row-head .row-name')?.textContent?.trim()).toBe('2.1 Consultas');
+    expect(text?.querySelector('.row-head generic-badge.row-tag')?.textContent?.trim()).toBe(
+      'Subsección',
+    );
+    expect(text?.querySelector('.row-path')?.textContent?.trim()).toBe('Unidad 2');
+    expect(text?.querySelector('.row-reason')?.textContent?.trim()).toBe(
+      'No se puede elegir: contiene a esta sección o está dentro de ella.',
+    );
+  });
+
   describe('cards layout (Figma 2.7b–d)', () => {
     function cards(selected: string[] = [], sections: PrerequisiteSection[] = SECTIONS): void {
       fixture = TestBed.createComponent(PrerequisitePickerComponent);

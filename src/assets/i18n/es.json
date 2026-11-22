@@ -14569,7 +14569,7 @@
     },
     "usersList": {
       "title": "Usuarios",
-      "newUser": "+ Nuevo usuario",
+      "newUser": "Crear usuario",
       "empty": "Todavía no hay usuarios.",
       "noun": "usuarios",
       "countOne": "{{ count }} usuario",
@@ -14596,7 +14596,7 @@
         "ACTIVE": "Activo",
         "PENDING_EMAIL": "Pendiente de email",
         "PENDING_COURSE": "Pendiente de curso",
-        "DEACTIVATED": "Desactivado"
+        "DEACTIVATED": "Inactivo"
       },
       "menu": {
         "profile": "Ver perfil",
@@ -16187,15 +16187,16 @@
         "ai": "IA",
         "aiUsage": "Consumo de IA",
         "monitoring": "Monitoreo",
-        "reports": "Reportes y auditoría"
+        "reports": "Reportes y auditoría",
+        "aiTitle": "Inteligencia Artificial"
       },
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros",
         "legalTerms": "Términos y Condiciones",
-        "providers": "Proveedores LLM",
-        "models": "Modelos LLM",
+        "providers": "Proveedores",
+        "models": "Funciones",
         "calibration": "Calibración",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
@@ -17574,8 +17575,8 @@
       },
       "providers": {
         "reorderHint": "El orden es solo visual y se guarda en este navegador; no define la prioridad de uso.",
-        "title": "Proveedores LLM",
-        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
+        "title": "Proveedores",
+        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Funciones.",
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
@@ -17606,7 +17607,7 @@
         "help": {
           "global": {
             "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa tu organización, como OpenAI, Anthropic o Groq.",
-            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
+            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Funciones, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
             "step3": "Lo que configurás acá vale para toda tu organización, y ninguna otra la ve ni la usa. Cada curso puede cargar sus propias claves desde su configuración.",
             "staff": "Empresa que ofrece los modelos de IA (OpenAI, Anthropic, Groq). Se conecta con su clave y vale para toda tu organización; cada curso puede tener las suyas."
           },
@@ -17734,8 +17735,8 @@
           "title": "Quitar {{ name }}",
           "body": "Ninguna función lo usa. Se borra la clave del vault y el proveedor deja de aparecer en las listas de modelos.",
           "inUseTitle": "Todavía lo usa: {{ usages }}",
-          "inUseBody": "Elegí otro modelo para esas funciones en Modelos LLM y después volvé a quitarlo.",
-          "goToModels": "Ir a Modelos LLM",
+          "inUseBody": "Elegí otro modelo para esas funciones en Funciones y después volvé a quitarlo.",
+          "goToModels": "Ir a Funciones",
           "removing": "Quitando…"
         },
         "errors": {
@@ -17760,7 +17761,7 @@
         },
         "toast": {
           "added": "{{ name }} agregado",
-          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Modelos LLM.",
+          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Funciones.",
           "edited": "Cambios guardados",
           "editedBody": "{{ name }} actualizado.",
           "rotated": "Clave de {{ name }} rotada",
@@ -17897,8 +17898,8 @@
           "readOnly": "Tu cuenta puede ver estos modelos pero no cambiarlos: falta el permiso de edición del catálogo de modelos (llm.catalog.write). Pedile a un administrador que lo habilite.",
           "empty": {
             "title": "Todavía no hay modelos para ofrecer a los alumnos",
-            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores LLM y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
-            "action": "Ir a Proveedores LLM"
+            "body": "Para ofrecer BYOK (que los alumnos usen su propia key) hace falta un modelo de chat habilitado de un proveedor admitido. Cargá la credencial del proveedor y un modelo de chat habilitado en Proveedores y volvé a esta pantalla: el modelo va a aparecer acá para marcarlo como Tutor socrático o Ask/Agent. Mientras no haya ninguno, los docentes no pueden elegir modelos para las keys de alumnos.",
+            "action": "Ir a Proveedores"
           },
           "retentionHelp": "La retención dice si el proveedor puede guardar lo que recibe y quién puede verlo. Si no está documentado que no se guarda ni se muestra al dueño de la key, el modelo solo atiende al tutor socrático hasta que lo aceptes para Asistido y Agente.",
           "saveInvalid": "Algún valor no es válido (retención, modo de prueba o un modelo que ya no está disponible). Actualizá la pantalla y probá de nuevo.",
@@ -18083,7 +18084,7 @@
           "evaluatorGone": "Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.",
           "evaluatorChanged": "El evaluador cambió mientras elegías. Actualizamos la pantalla: revisá cuál está en uso y volvé a intentar."
         },
-        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen para elegir. Revisá la key en Proveedores LLM, probala o cargala de nuevo.",
+        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen para elegir. Revisá la key en Proveedores, probala o cargala de nuevo.",
         "noAi": {
           "title": "Tu organización no tiene IA configurada",
           "body": "Cada organización usa solo sus propias claves. Hasta que cargues la de un proveedor, el tutor, la evaluación y las demás funciones de tu organización no usan IA.",
@@ -19699,7 +19700,7 @@
       "noRubrics": "Todavía no hay plantillas publicadas",
       "noCases": "Todavía no hay casos de prueba publicados",
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
-      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
+      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Funciones.",
       "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
       "launchReadOnly": "Tu rol puede ver las calibraciones de tu organización, pero no lanzarlas.",
       "relaunchTitle": "¿Volver a lanzar esta calibración?",
@@ -20757,7 +20758,9 @@
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
-      "levelMax": "Nivel {{ level }} · nivel máximo"
+      "levelMax": "Nivel {{ level }} · nivel máximo",
+      "aiCredits": "Créditos de IA",
+      "aiCreditsDetail": "Ver mis créditos"
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponibles",
@@ -20965,6 +20968,7 @@
         }
       },
       "kinds": {
+        "aiCredits": "Compra de créditos de IA",
         "chest": "Cofre de la tienda",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
@@ -22869,6 +22873,8 @@
     "nav": {
       "reviewQueue": "Entregas a revisar",
       "aria": "Navegación del curso",
+      "scrollStart": "Ver pestañas anteriores",
+      "scrollEnd": "Ver más pestañas",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
       "summary": "Resumen",
@@ -25380,7 +25386,7 @@
         "reopened": "Tu key volvió a funcionar",
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
-        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen en la lista. Revisá la key en Proveedores LLM, probala o cargala de nuevo.",
+        "keyRejected": "El proveedor rechazó {{ keys }}: sus modelos no aparecen en la lista. Revisá la key en Proveedores, probala o cargala de nuevo.",
         "activated": "Tu key quedó activada",
         "stopped": "Volvió a la IA de la organización",
         "modelsLoading": "Cargando los modelos de tus keys…",
@@ -26909,8 +26915,8 @@
       "kind": "HTML interactivo"
     },
     "aiSections": {
-      "providers": "Proveedores LLM",
-      "models": "Modelos LLM",
+      "providers": "Proveedores",
+      "models": "Funciones",
       "calibration": "Calibración",
       "label": "Secciones de IA del curso",
       "consumption": "Consumo",
@@ -29228,7 +29234,7 @@
       "matched": "Encontrados:",
       "missing": "Faltan:",
       "private": "Solo la ves vos: el alumno no ve esta sugerencia.",
-      "requested": "La sugerencia de la IA todavía se está preparando.",
+      "requested": "La sugerencia todavía se está preparando.",
       "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
       "aiFailedTerms": "La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.",
       "noMaterial": "Sin material para sugerir: corregila a mano.",
@@ -29338,20 +29344,26 @@
     "keyTerms": {
       "open": "Ajustar términos clave",
       "loading": "Cargando los términos clave…",
+      "recalculating": "Calculando la sugerencia…",
       "ownHint": "Son los términos que guardaste para esta pregunta. Valen para todas sus entregas y quedan en el banco.",
       "suggestedHint": "Son los términos que usó la corrección. Quitá los que no importan, agregá los que faltan y sus sinónimos: valen para todas las entregas de esta pregunta.",
       "empty": "No hay términos. Agregá los que tiene que nombrar la respuesta.",
       "listLabel": "Términos clave",
-      "synonymsLabel": "Sinónimos de {{ term }}",
-      "remove": "Quitar",
       "removeTermLabel": "Quitar el término {{ term }}",
       "removeSynonymLabel": "Quitar el sinónimo {{ synonym }} de {{ term }}",
       "synonymLabel": "Sinónimo de {{ term }}",
       "synonymPlaceholder": "Otra palabra que cuenta igual",
-      "addSynonym": "Agregar sinónimo",
+      "plusHint": "Con + le sumás un sinónimo a un término.",
+      "foundLabel": "Encontrados",
+      "missingLabel": "Faltan",
+      "uncheckedLabel": "Sin revisar",
+      "addSynonymLabel": "Agregar un sinónimo a {{ term }}",
       "termLabel": "Nuevo término",
       "termPlaceholder": "Ej.: interceptor",
-      "addTerm": "Agregar término",
+      "addTerm": "Nuevo término",
+      "addTermLabel": "Agregar el término",
+      "confirmAdd": "Agregar",
+      "stopAdding": "Dejar de agregar",
       "limit": "Llegaste al máximo de 50 términos.",
       "errorTitle": "No se pudieron guardar los términos",
       "apply": "Aplicar a todas las entregas",
@@ -37915,6 +37927,7 @@
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
       "joinConversation": "Sumate a la conversación",
+      "revealMissing": "Este contenido ya no está disponible.",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
       "submitAnswer": "Publicar respuesta",
       "submitting": "Publicando...",
@@ -40114,7 +40127,7 @@
     },
     "period": {
       "title": "Período de actividad",
-      "description": "Sin fechas: todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "description": "Las fechas incluyen ambos días y se aplican en UTC.",
       "granularity": "Agrupar evolución por",
       "day": "Día",
       "week": "Semana",
@@ -40158,6 +40171,7 @@
       "available": "Disponibles",
       "noRecords": "Sin cuenta de créditos",
       "noRecordsValue": "—",
+      "inactive": "Inactivo",
       "noStudents": "Cuando haya alumnos activos en el curso, vas a ver acá sus créditos.",
       "status": {
         "overspent": "Gastó más de lo asignado"
@@ -40189,6 +40203,7 @@
       "movementsTab": "Movimientos"
     },
     "activity": {
+      "emptyPeriod": "No hay movimientos en este período",
       "show": "Ver",
       "movements": "Movimientos de créditos",
       "reservations": "Reservas de créditos",
@@ -40257,7 +40272,10 @@
       "moreSelected": "y {{ count }} más",
       "remove": "Quitar a {{ name }}",
       "incrementHint": "Se suma la misma cantidad a lo que ya tiene cada alumno elegido. Elegir a todos incluye a todo el curso, sin importar la búsqueda o la página.",
-      "confirmIncrement": "{{ count }} alumno(s) × {{ credits }} créditos = {{ total }} créditos. Motivo: {{ reason }}",
+      "searchAllSelected": "Ya elegiste a todos los alumnos activos. Quitá la selección para buscar.",
+      "confirmAll": "Todos los alumnos activos ({{ count }})",
+      "confirmMore": "{{ names }} y {{ count }} más",
+      "confirmIncrement": "{{ recipients }}. {{ count }} × {{ credits }} créditos = {{ total }} créditos. Se registrará el motivo «{{ reason }}».",
       "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
       "retryOperation": "Revisar y reintentar la misma recarga",
       "unit": "créditos",
@@ -40271,7 +40289,7 @@
     },
     "refresh": "Actualizar datos",
     "pool": {
-      "title": "Créditos del curso",
+      "title": "Distribución de créditos",
       "total": "Total",
       "distributable": "Disponible",
       "unconfigured": "Pedile a un administrador que le asigne créditos al curso para poder repartirlos.",
@@ -40295,7 +40313,7 @@
   },
   "myAiCredits": {
     "title": "Mis créditos de IA",
-    "description": "Los créditos que tenés para usar el Tutor y el Agente de código en este curso.",
+    "description": "Los créditos del curso se usan en el Tutor, el Agente de código y Mi cuaderno. El asistente flotante del curso no usa créditos.",
     "balanceTitle": "Tus créditos",
     "available": "Tenés",
     "allocated": "Recibiste",
@@ -44060,14 +44078,14 @@
       "loading": "Buscando los modelos disponibles…",
       "loadFailed": "No se pudieron leer los modelos disponibles.",
       "noneTitle": "No hay un modelo para calibrar",
-      "none": "Asigná un modelo evaluador en Modelos LLM del curso.",
+      "none": "Asigná un modelo evaluador en Funciones del curso.",
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       },
-      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Modelos LLM.",
-      "goToModels": "Ir a Modelos LLM",
+      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Funciones.",
+      "goToModels": "Ir a Funciones",
       "defaultMissingTitle": "El modelo del curso no está disponible para calibrar todavía.",
       "defaultMissing": "No elegimos otro por vos: elegí uno de la lista.",
       "source": {
@@ -45807,9 +45825,9 @@
         }
       },
       "llm-providers": {
-        "title": "Proveedores LLM",
+        "title": "Proveedores",
         "goal": "conectar las empresas que ofrecen los modelos de IA que usa tu organización, como OpenAI, Anthropic o Groq.",
-        "location": "Backoffice › IA › Proveedores LLM",
+        "location": "Backoffice › IA › Proveedores",
         "tip": "Las claves se guardan en un depósito seguro y se cargan una sola vez: después solo se ve una parte. Si el depósito no responde, podés ver los proveedores, pero no agregar ni cambiar claves.",
         "areas": {
           "0": {
@@ -45832,14 +45850,14 @@
           },
           "2": {
             "title": "Asigná los modelos",
-            "body": "Qué modelo usa cada función se elige en Modelos LLM."
+            "body": "Qué modelo usa cada función se elige en Funciones."
           }
         }
       },
       "llm-models": {
-        "title": "Modelos LLM",
+        "title": "Funciones",
         "goal": "elegir qué modelo usa cada función de IA de la plataforma.",
-        "location": "Backoffice › IA › Modelos LLM",
+        "location": "Backoffice › IA › Funciones",
         "tip": "Los cambios se usan desde la próxima respuesta, sin reiniciar nada. Un proveedor puede tener hasta 3 modelos registrados.",
         "areas": {
           "0": {
@@ -47539,7 +47557,7 @@
           "admin": "Sin él no hay modalidad Asistido: las keys de alumnos se apagaron y no se pueden volver a activar ni modificar hasta que prendas el Agente de código. Los proveedores y modelos configurados se conservan.",
           "teacher": "Sin él no hay modalidad Asistido, así que no hay keys de alumnos. Lo prende el administrador de la organización."
         },
-        "link": "Ir a Modelos LLM"
+        "link": "Ir a Funciones"
       },
       "orgOff": {
         "title": "La organización tiene apagadas las keys de alumnos",
@@ -47600,6 +47618,7 @@
       "hint": {
         "admin": "Modelos que salen de las credenciales de {{ provider }} de la organización.",
         "adminCodex": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano.",
+        "adminCatalog": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano y quedan habilitados.",
         "teacher": "Tus alumnos salen con el primer modelo habilitado; si su key no puede usarlo, prueban con el siguiente. Cambiá el orden con las flechas."
       },
       "providerState": {
@@ -47620,7 +47639,7 @@
         "label": "Buscar modelo",
         "placeholder": "Buscar en {{ provider }}"
       },
-      "addFromProviders": "Agregar modelos en Proveedores LLM",
+      "addFromProviders": "Agregar modelos en Proveedores",
       "add": "Agregar modelo",
       "count": "{{ count }} modelos",
       "columns": {
@@ -47697,11 +47716,47 @@
     "catalog": {
       "addTitle": "Agregar modelo de Codex",
       "addSubtitle": "Catálogo de la organización",
+      "addSubtitleCourse": "Catálogo del curso",
+      "modelCount": "Modelos: {{ count }}",
+      "error": {
+        "providerUrl": "La URL no se acepta: tiene que ser https pública y compatible con OpenAI, sin IP privada, credenciales, parámetros ni hosts reservados.",
+        "providerHost": "Ese host ya está cargado con otra URL.",
+        "providerLabel": "El nombre no es válido: escribí hasta 80 caracteres.",
+        "providerKnown": "Ese proveedor conocido no es válido.",
+        "limit": "Se alcanzó el límite de {{ max }} del catálogo.",
+        "modelDuplicate": "Ese modelo ya está en el catálogo de ese proveedor.",
+        "modelRetention": "Tenés que aceptar la retención para agregar este modelo.",
+        "modelProvider": "El proveedor elegido no es válido."
+      },
       "idLabel": "Id del modelo de Codex",
-      "idHint": "Letras, números y . _ : - (hasta 160). Arranca deshabilitado.",
-      "idInvalid": "El id no es válido: usá letras, números y . _ : - (hasta 160).",
+      "idHint": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final.",
+      "idHintCodex": "Letras, números y . _ : - / (hasta 160). Empieza con letra o número, sin // ni / al final. Arranca deshabilitado.",
+      "idInvalid": "El id no es válido: empieza con letra o número, usá letras, números y . _ : - / (hasta 160), sin // ni / al final.",
       "duplicate": "{{ model }} ya está en el catálogo de la organización.",
       "addSubmit": "Agregar al catálogo",
+      "addProvider": "Agregar proveedor",
+      "otherProvider": "Otro proveedor (compatible con OpenAI)",
+      "openAiOnly": "Solo se aceptan endpoints compatibles con OpenAI, por https.",
+      "label": "Nombre",
+      "baseUrl": "URL base",
+      "addModel": "Agregar modelo",
+      "modelId": "Id del modelo",
+      "acceptRetention": "Acepto la retención y habilito el modelo",
+      "teachersCanAdd": "Los profesores pueden agregar proveedores y modelos",
+      "teachersOff": "La organización no permite que los profesores agreguen proveedores ni modelos.",
+      "title": "Proveedores y modelos del catálogo",
+      "providerPick": "Proveedor",
+      "providerRequired": "Elegí un proveedor.",
+      "labelInvalid": "Escribí un nombre de hasta 80 caracteres.",
+      "urlInvalid": "La URL debe empezar con https://.",
+      "hint": {
+        "admin": "Proveedores compatibles con OpenAI que no necesitan una credencial de la organización.",
+        "teacher": "Proveedores y modelos del catálogo de la organización y de tu curso."
+      },
+      "removeProviderConfirm": {
+        "title": "¿Quitar {{ provider }} del catálogo?",
+        "message": "Sus modelos también se quitan. Los cursos que los usan los van a ver como no válidos. Las keys de los alumnos no se borran."
+      },
       "remove": "Quitar del catálogo",
       "removeConfirm": {
         "title": "¿Quitar {{ model }} del catálogo?",
@@ -47714,7 +47769,10 @@
       "mainOff": "Keys de alumnos apagadas.",
       "saved": "Cambios guardados.",
       "added": "{{ model }} agregado al catálogo. Aceptá la retención en Detalles para habilitarlo.",
-      "removed": "{{ model }} quitado del catálogo."
+      "removed": "{{ model }} quitado del catálogo.",
+      "providerAdded": "Proveedor agregado",
+      "providerRemoved": "Proveedor quitado",
+      "modelAdded": "Modelo agregado"
     },
     "introMore": {
       "admin": "Cada profesor decide después qué proveedores y modelos usa su curso.",

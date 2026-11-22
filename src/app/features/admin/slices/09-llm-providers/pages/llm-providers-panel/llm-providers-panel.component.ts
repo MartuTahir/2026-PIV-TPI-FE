@@ -219,7 +219,7 @@ export class LlmProvidersPanelComponent {
    * have it: the card then leads with it, and the detail shows it as its first block.
    */
   readonly spentByKey = input<Readonly<Record<string, string>>>({});
-  /** "Ir a Modelos LLM" from the remove confirmation. */
+  /** "Ir a Funciones" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
   readonly changed = output<void>();

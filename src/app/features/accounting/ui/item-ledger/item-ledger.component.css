@@ -46,9 +46,7 @@
 .name,
 .meta {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .name {
@@ -82,9 +80,9 @@
   font-size: var(--fs-small);
 }
 
-/* Beside the equipment the card is as tall as the suitcase, whatever it lists. It shows the
-   latest ten movements in ten slots of the same height, so it neither scrolls nor grows, and a
-   row sits in the same place with one movement or with ten. */
+/* Beside the equipment the card can fill the suitcase height, but rows keep enough room for the
+   item name and date. If ten long entries need more room, they flow past the card instead of
+   overlapping or being clipped. */
 @media (width >= 1200px) {
   :host,
   .ledger {
@@ -112,14 +110,13 @@
 
   .list {
     display: grid;
-    flex: 1 1 0;
-    grid-template-rows: repeat(10, minmax(0, 1fr));
-    min-height: 0;
-    overflow: hidden;
+    flex: 1 0 auto;
+    grid-template-rows: repeat(10, minmax(min-content, 1fr));
+    overflow: visible;
   }
 
   .row {
-    min-height: 0;
-    padding: 0;
+    min-height: min-content;
+    padding: var(--space-2) 0;
   }
 }

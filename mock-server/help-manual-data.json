@@ -189,7 +189,7 @@
       "location": [
         "Administración",
         "grupo «IA»",
-        "pestaña «Modelos LLM»",
+        "pestaña «Funciones»",
         "tarjetas «Generador teóricos» y «Evaluador Teórico» (dentro de «Modelos por función»)"
       ],
       "blocks": [
@@ -204,7 +204,7 @@
             },
             {
               "label": "Condiciones Previas",
-              "text": "Tenés que ser administrador. Antes, tiene que estar cargado al menos un proveedor de IA con modelos, en Administración → IA → «Proveedores LLM» (ver 12.17). Los modelos que podés elegir salen de esos proveedores.",
+              "text": "Tenés que ser administrador. Antes, tiene que estar cargado al menos un proveedor de IA con modelos, en Administración → IA → «Proveedores» (ver 12.17). Los modelos que podés elegir salen de esos proveedores.",
               "children": []
             },
             {
@@ -225,7 +225,7 @@
           [
             {
               "label": "Ruta de Navegación Exacta",
-              "text": "Administración → grupo «IA» → pestaña «Modelos LLM» → tarjetas «Generador teóricos» y «Evaluador Teórico» (dentro de «Modelos por función»).",
+              "text": "Administración → grupo «IA» → pestaña «Funciones» → tarjetas «Generador teóricos» y «Evaluador Teórico» (dentro de «Modelos por función»).",
               "children": []
             }
           ]
@@ -241,7 +241,7 @@
             },
             {
               "label": null,
-              "text": "Elegí la pestaña «Modelos LLM».",
+              "text": "Elegí la pestaña «Funciones».",
               "children": []
             },
             {
@@ -2621,9 +2621,9 @@
     "12.17": {
       "title": "Conectar los proveedores de inteligencia artificial y administrar sus claves",
       "group": 12,
-      "purpose": "Los «Proveedores LLM» son las empresas que ofrecen los modelos de inteligencia artificial que usa la plataforma, como OpenAI, Anthropic o Groq. Para usarlos, cargás la clave de acceso que te da cada proveedor.",
+      "purpose": "Los «Proveedores» son las empresas que ofrecen los modelos de inteligencia artificial que usa la plataforma, como OpenAI, Anthropic o Groq. Para usarlos, cargás la clave de acceso que te da cada proveedor.",
       "route": null,
-      "location": ["Menú lateral", "«IA»", "pestaña «Proveedores LLM»"],
+      "location": ["Menú lateral", "«IA»", "pestaña «Proveedores»"],
       "blocks": [
         [
           "LOGICA",
@@ -2631,7 +2631,7 @@
           [
             {
               "label": "Propósito y Concepto",
-              "text": "Los «Proveedores LLM» son las empresas que ofrecen los modelos de inteligencia artificial que usa la plataforma, como OpenAI, Anthropic o Groq. Para usarlos, cargás la clave de acceso que te da cada proveedor.",
+              "text": "Los «Proveedores» son las empresas que ofrecen los modelos de inteligencia artificial que usa la plataforma, como OpenAI, Anthropic o Groq. Para usarlos, cargás la clave de acceso que te da cada proveedor.",
               "children": []
             },
             {
@@ -2660,7 +2660,7 @@
           [
             {
               "label": "Ruta de Navegación Exacta",
-              "text": "Menú lateral › «IA» › pestaña «Proveedores LLM».",
+              "text": "Menú lateral › «IA» › pestaña «Proveedores».",
               "children": []
             }
           ]
@@ -2754,9 +2754,9 @@
     "12.18": {
       "title": "Asignar el modelo de inteligencia artificial que usa cada función de la plataforma",
       "group": 12,
-      "purpose": "En «Modelos LLM» elegís qué modelo usa cada función de IA. Por ejemplo: el Tutor, los evaluadores, el clasificador, el Agente, la búsqueda de material y los generadores de desafíos.",
+      "purpose": "En «Funciones» elegís qué modelo usa cada función de IA. Por ejemplo: el Tutor, los evaluadores, el clasificador, el Agente, la búsqueda de material y los generadores de desafíos.",
       "route": null,
-      "location": ["Menú lateral", "«IA»", "pestaña «Modelos LLM»"],
+      "location": ["Menú lateral", "«IA»", "pestaña «Funciones»"],
       "blocks": [
         [
           "LOGICA",
@@ -2764,7 +2764,7 @@
           [
             {
               "label": "Propósito y Concepto",
-              "text": "En «Modelos LLM» elegís qué modelo usa cada función de IA. Por ejemplo: el Tutor, los evaluadores, el clasificador, el Agente, la búsqueda de material y los generadores de desafíos.",
+              "text": "En «Funciones» elegís qué modelo usa cada función de IA. Por ejemplo: el Tutor, los evaluadores, el clasificador, el Agente, la búsqueda de material y los generadores de desafíos.",
               "children": []
             },
             {
@@ -2794,7 +2794,7 @@
           [
             {
               "label": "Ruta de Navegación Exacta",
-              "text": "Menú lateral › «IA» › pestaña «Modelos LLM».",
+              "text": "Menú lateral › «IA» › pestaña «Funciones».",
               "children": []
             }
           ]

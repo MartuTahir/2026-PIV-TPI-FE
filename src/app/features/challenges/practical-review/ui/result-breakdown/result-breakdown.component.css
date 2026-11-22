@@ -209,6 +209,12 @@
   text-align: left;
 }
 
+.sort-button:focus-visible,
+.row-toggle:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
 /* No animation: the detail opens in place, as everywhere else in the app. */
 .chev {
   color: var(--tpi-text-secondary);
@@ -334,7 +340,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.preview-text {
+.preview-text,
+.preview-aside {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -372,12 +379,6 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 600;
-}
-
-.preview-aside {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
 }
 
 .preview-student-toggle {

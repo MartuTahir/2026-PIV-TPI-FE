@@ -13,7 +13,7 @@ import {
 } from '../../../core/http';
 import { retentionClassOf, RetentionClass } from '../../../core/models/llm-retention.model';
 import { CoursesService } from '../../courses/data-access/courses.service';
-import { AssistantKeyService } from './assistant-key.service';
+import { ASSISTANT_KEY_COURSES_CHUNK, AssistantKeyService } from './assistant-key.service';
 import {
   ASSISTANT_KEY_ERROR_REASONS,
   ASSISTANT_KEY_FIELD_CODES,
@@ -89,6 +89,16 @@ export class AssistantKeyFacade {
   private readonly courseView = signal<AssistantKeyCourseView | null>(null);
   private readonly courseNames = signal<Readonly<Record<string, string>>>({});
   private courseIds: readonly string[] = [];
+  /**
+   * Courses a save or test sends: the chunk (at most 30, the server's limit per request) that
+   * admits the provider; the first chunk when the overview did not tie it to one.
+   */
+  private scopeOf(provider: string): readonly string[] {
+    return (
+      this.overview()?.courseScopes?.[provider] ??
+      this.courseIds.slice(0, ASSISTANT_KEY_COURSES_CHUNK)
+    );
+  }
   /** Quiet reads started by the operation in flight: busy ends only after all of them settle. */
   private pendingRefreshes = 0;
   private operationFinished = false;
@@ -184,7 +194,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load()
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),
@@ -208,7 +218,12 @@ export class AssistantKeyFacade {
       .getMyCohorts('ACTIVE', 100, { quiet: true })
       .pipe(
         switchMap(cohorts => {
+          const known = this.courseIds.join();
           this.courseIds = cohorts.map(cohort => cohort.id);
+          // The overview was asked before the courses were known, so it lacks their catalog providers.
+          if (this.hasLoaded && this.courseIds.length > 0 && this.courseIds.join() !== known) {
+            this.refreshOverview();
+          }
           this.courseNames.set(
             Object.fromEntries(cohorts.map(cohort => [cohort.id, cohort.courseBaseName])),
           );
@@ -246,7 +261,7 @@ export class AssistantKeyFacade {
     const rotating = this.keyOf(provider) !== undefined;
     this.run(
       'save',
-      this.service.save(provider, apiKey, overview.consentVersion),
+      this.service.save(provider, apiKey, overview.consentVersion, this.scopeOf(provider)),
       item => {
         this.replaceKey(item);
         this.feedback.set({
@@ -269,7 +284,7 @@ export class AssistantKeyFacade {
     const typed = apiKey.trim() ? apiKey : undefined;
     this.run(
       'test',
-      this.service.test(provider, typed),
+      this.service.test(provider, typed, this.scopeOf(provider)),
       result => {
         this.feedback.set({
           tone: 'success',
@@ -402,7 +417,7 @@ export class AssistantKeyFacade {
     this.refreshFailed.set(false);
     this.overviewReads$.next();
     this.service
-      .load()
+      .load(this.courseIds)
       .pipe(
         takeUntil(this.sessionReset$),
         takeUntil(this.overviewReads$),
