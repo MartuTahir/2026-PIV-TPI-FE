@@ -401,8 +401,8 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   </generic-button>
                 </li>
               </ul>
-              @if (importWaitsForCourse()) {
-                <!-- The course could not be read: its open questions would go without AI. -->
+              @if (courseAiUnconfirmedForOpen()) {
+                <!-- The course could not be read: its open questions go by key terms only. -->
                 <generic-callout
                   tone="warning"
                   density="compact"
@@ -422,12 +422,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 <div class="button-with-help">
                   <generic-button
                     variant="primary"
-                    [disabled]="
-                      importing() ||
-                      courseLoading() ||
-                      importWaitsForCourse() ||
-                      importable().length === 0
-                    "
+                    [disabled]="importing() || courseLoading() || importable().length === 0"
                     (click)="confirming.set('import')"
                   >
                     {{
@@ -711,11 +706,11 @@ export class DraftReviewPageComponent {
 
   /**
    * Whether the course was read but it is not known if it has AI (the read failed, or came back
-   * without saying it) while open questions wait to be imported: imported now, they would go without
-   * the AI correction for good, even in a course with AI. The import waits, and the page offers to
-   * read the course again. Without open questions nothing depends on it.
+   * without saying it) while open questions wait to be imported. The import is never blocked: they go
+   * with the AI correction off and are corrected by key terms. The page says so and offers to read
+   * the course again. Without open questions nothing depends on it.
    */
-  protected readonly importWaitsForCourse = computed(
+  protected readonly courseAiUnconfirmedForOpen = computed(
     () =>
       cohortContextAiUnreadable(this.cohortId(), this.course) &&
       this.importable().some(question => question.type === 'OPEN_ANSWER'),
@@ -1532,12 +1527,7 @@ export class DraftReviewPageComponent {
     // HU123: only a course known to have AI asks the AI correction. Otherwise the field says `false`
     // outright: left out, the backend would turn it on for generated questions, even without AI.
     const courseHasAi = this.courseHasAi();
-    if (
-      questions.length === 0 ||
-      this.importing() ||
-      this.courseLoading() ||
-      this.importWaitsForCourse()
-    ) {
+    if (questions.length === 0 || this.importing() || this.courseLoading()) {
       return;
     }
     this.importing.set(true);

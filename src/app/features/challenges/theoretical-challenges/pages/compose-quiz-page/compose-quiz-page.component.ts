@@ -904,12 +904,8 @@ export class ComposeQuizPageComponent {
     const state = this.editor();
     const form = this.editorForm();
     if (state?.staged && state.type && form?.dirty()) {
-      if (!form.isComplete() || this.newOpenWaitsForCourse()) {
-        this.editorProblems.set(
-          this.newOpenWaitsForCourse()
-            ? [this.i18n.t('theoryForm.problem.courseAiUnconfirmed')]
-            : form.problems(),
-        );
+      if (!form.isComplete()) {
+        this.editorProblems.set(form.problems());
         // The problems are told under the form, in «Escribir».
         this.addTab.set('write');
         return;
@@ -1098,8 +1094,8 @@ export class ComposeQuizPageComponent {
   );
   /**
    * Whether the course was read but it is not known if it has AI (the read failed, or came back
-   * without saying it). The form says so where the AI switch goes; a new open question is not added
-   * meanwhile, or it would never be corrected with AI. A question already in the bank keeps its
+   * without saying it). The form says so where the AI switch goes: added now, an open question is
+   * corrected by key terms only. It is never blocked; a question already in the bank keeps its
    * saved value.
    */
   readonly editorCourseAiUnconfirmed = computed(() =>
@@ -1109,10 +1105,6 @@ export class ComposeQuizPageComponent {
       value: this.editorCourse.hasValue() ? this.editorCourse.value() : undefined,
     }),
   );
-  private readonly newOpenWaitsForCourse = computed(() => {
-    const state = this.editor();
-    return state?.key === null && state.type === 'OPEN_ANSWER' && this.editorCourseAiUnconfirmed();
-  });
 
   /** Reads the course of the editor again, to know whether it has AI. */
   retryEditorCourseAi(): void {
@@ -2317,10 +2309,6 @@ export class ComposeQuizPageComponent {
     if (!form.onLastStep()) return;
     if (!form.isComplete()) {
       this.editorProblems.set(form.problems());
-      return;
-    }
-    if (this.newOpenWaitsForCourse()) {
-      this.editorProblems.set([this.i18n.t('theoryForm.problem.courseAiUnconfirmed')]);
       return;
     }
     const current = state.key

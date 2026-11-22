@@ -2827,26 +2827,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().courseHasAi()).toBe(false);
     });
 
-    it('says it could not confirm the AI of a course read without it, and does not create the question', () => {
+    it('says the AI is not confirmed but still creates the question, by key terms only', () => {
       withCohort({ id: 'course-1' });
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
 
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]')
-          ?.textContent,
-      ).toContain('No pudimos confirmar si este curso tiene IA');
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-course-ai-unconfirmed]',
+      )?.textContent;
+      expect(notice).toContain('No pudimos confirmar si este curso tiene IA');
+      expect(notice).toContain('se corrige por términos clave');
       submitForm();
-      fixture.detectChanges();
 
-      expect(createItem).not.toHaveBeenCalled();
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('.alert-container')?.textContent,
-      ).toContain('Reintentá antes de guardar la pregunta abierta');
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).not.toHaveProperty('aiCorrection');
     });
 
-    it('creates the question without the notice when no course is loaded yet', () => {
+    it('shows no notice when no course is loaded yet', () => {
       withCohort(null);
       render();
       chooseType('OPEN_ANSWER');
