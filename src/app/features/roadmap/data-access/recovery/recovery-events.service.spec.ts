@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   RECOVERY_EVENT_SOURCE_FACTORY,
   RecoveryEventsService,
@@ -9,7 +9,7 @@ import {
 } from './recovery-events.service';
 
 class FakeEventSource {
-  static last: FakeEventSource | null = null;
+  static instances: FakeEventSource[] = [];
   readonly listeners = new Map<string, (event: Event) => void>();
   readonly close = vi.fn<() => void>();
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
@@ -18,7 +18,7 @@ class FakeEventSource {
     readonly url: string,
     readonly options?: EventSourceInit,
   ) {
-    FakeEventSource.last = this;
+    FakeEventSource.instances.push(this);
   }
 
   addEventListener(type: string, listener: EventListenerOrEventListenerObject): void {
@@ -33,15 +33,20 @@ class FakeEventSource {
 
 describe('RecoveryEventsService', () => {
   let service: RecoveryEventsService;
-  let sessionRole: string;
+  let canEditRoadmap: boolean;
 
   beforeEach(() => {
-    FakeEventSource.last = null;
-    sessionRole = 'teacher';
+    FakeEventSource.instances = [];
+    canEditRoadmap = true;
     TestBed.configureTestingModule({
       providers: [
         RecoveryEventsService,
-        { provide: AuthService, useValue: { roles: (): string => sessionRole } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'editRoadmap' && canEditRoadmap,
+          },
+        },
         {
           provide: RECOVERY_EVENT_SOURCE_FACTORY,
           useValue: (url: string, withCredentials: boolean): EventSource =>
@@ -52,37 +57,34 @@ describe('RecoveryEventsService', () => {
     service = TestBed.inject(RecoveryEventsService);
   });
 
-  it('opens the course stream with credentials and forwards each event payload', () => {
+  it('opens the staff stream with credentials and forwards each event payload', () => {
     const received: { type: RecoveryStreamEvent; payload: unknown }[] = [];
-    service.connect('course 1', (type, payload) => received.push({ type, payload }));
+    service.subscribe('course 1', (type, payload) => received.push({ type, payload }));
+    const source = FakeEventSource.instances[0];
 
-    expect(FakeEventSource.last?.url).toBe('/api/roadmap/courses/course%201/events');
-    expect(FakeEventSource.last?.options?.withCredentials).toBe(true);
-
-    FakeEventSource.last?.emit('recovery_retry_exhausted', { job_id: 'j-1' });
+    expect(source.url).toBe('/api/roadmap/courses/course%201/events');
+    expect(source.options?.withCredentials).toBe(true);
+    source.emit('recovery_retry_exhausted', { job_id: 'j-1' });
 
     expect(received).toEqual([{ type: 'recovery_retry_exhausted', payload: { job_id: 'j-1' } }]);
   });
 
-  it.each(['teacher', 'admin', 'gestor'])('opens the staff stream for a %s session', role => {
-    sessionRole = role;
-
-    service.connect('c-1', () => undefined);
-
-    expect(FakeEventSource.last?.url).toBe('/api/roadmap/courses/c-1/events');
+  it('chooses the staff stream by the graph-write capability, including for a GESTOR', () => {
+    canEditRoadmap = true;
+    service.subscribe('c-1', () => undefined);
+    expect(FakeEventSource.instances[0].url).toBe('/api/roadmap/courses/c-1/events');
   });
 
-  it('opens the student stream for a student session, which cannot open the staff one', () => {
-    sessionRole = 'student';
+  it('chooses the student stream when the session lacks graph-write capability', () => {
+    canEditRoadmap = false;
     const received: { type: RecoveryStreamEvent; payload: unknown }[] = [];
+    service.subscribe('course 1', (type, payload) => received.push({ type, payload }));
+    const source = FakeEventSource.instances[0];
 
-    service.connect('course 1', (type, payload) => received.push({ type, payload }));
-
-    expect(FakeEventSource.last?.url).toBe('/api/roadmap/courses/course%201/students/me/events');
-    expect(FakeEventSource.last?.options?.withCredentials).toBe(true);
-
-    FakeEventSource.last?.emit('ranking_changed', {});
-    FakeEventSource.last?.emit('badges_changed', { change: 'awarded' });
+    expect(source.url).toBe('/api/roadmap/courses/course%201/students/me/events');
+    expect(source.options?.withCredentials).toBe(true);
+    source.emit('ranking_changed', {});
+    source.emit('badges_changed', { change: 'awarded' });
 
     expect(received).toEqual([
       { type: 'ranking_changed', payload: {} },
@@ -90,52 +92,37 @@ describe('RecoveryEventsService', () => {
     ]);
   });
 
-  it('forwards roadmap, badge and ranking invalidation events', () => {
-    const received: RecoveryStreamEvent[] = [];
-    service.connect('c-1', type => received.push(type));
+  it('keeps separate connections when the same cohort is observed through different streams', () => {
+    canEditRoadmap = true;
+    const staffUnsubscribe = service.subscribe('c-1', () => undefined);
+    const staff = FakeEventSource.instances[0];
+    canEditRoadmap = false;
+    const studentUnsubscribe = service.subscribe('c-1', () => undefined);
+    const student = FakeEventSource.instances[1];
 
-    FakeEventSource.last?.emit('roadmaps_changed', { change: 'updated' });
-    FakeEventSource.last?.emit('badges_changed', { change: 'awarded', student_id: 's-1' });
-    FakeEventSource.last?.emit('ranking_changed', { change: 'recalculated' });
-
-    expect(received).toEqual(['roadmaps_changed', 'badges_changed', 'ranking_changed']);
-  });
-
-  it('opens independent course streams for their consumers', () => {
-    service.connect('c-1', () => undefined);
-    const first = FakeEventSource.last;
-    service.connect('c-2', () => undefined);
-
-    expect(first?.close).not.toHaveBeenCalled();
-    expect(FakeEventSource.last?.url).toContain('/courses/c-2/events');
-    service.disconnect('c-1');
-    expect(first?.close).toHaveBeenCalledOnce();
+    expect(staff.url).toBe('/api/roadmap/courses/c-1/events');
+    expect(student.url).toBe('/api/roadmap/courses/c-1/students/me/events');
+    staffUnsubscribe();
+    expect(staff.close).toHaveBeenCalledOnce();
+    expect(student.close).not.toHaveBeenCalled();
+    studentUnsubscribe();
   });
 
   it('shares one course stream until its last consumer unsubscribes', () => {
     const first = vi.fn();
     const second = vi.fn();
     const unsubscribeFirst = service.subscribe('c-1', first);
-    const source = FakeEventSource.last;
+    const source = FakeEventSource.instances[0];
     const unsubscribeSecond = service.subscribe('c-1', second);
 
-    expect(FakeEventSource.last).toBe(source);
-    FakeEventSource.last?.emit('ranking_changed', {});
+    expect(FakeEventSource.instances).toHaveLength(1);
+    source.emit('ranking_changed', {});
     expect(first).toHaveBeenCalledWith('ranking_changed', {});
     expect(second).toHaveBeenCalledWith('ranking_changed', {});
 
     unsubscribeFirst();
-    expect(source?.close).not.toHaveBeenCalled();
+    expect(source.close).not.toHaveBeenCalled();
     unsubscribeSecond();
-    expect(source?.close).toHaveBeenCalledOnce();
-  });
-
-  it('disconnects the active stream', () => {
-    service.connect('c-1', () => undefined);
-    const source = FakeEventSource.last;
-
-    service.disconnect('c-1');
-
-    expect(source?.close).toHaveBeenCalled();
+    expect(source.close).toHaveBeenCalledOnce();
   });
 });

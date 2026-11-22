@@ -1,6 +1,6 @@
 import { InjectionToken, Injectable, inject } from '@angular/core';
 
-import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 /** Opens the course event stream; tests replace the browser EventSource. */
 export type RecoveryEventSourceFactory = (url: string, withCredentials: boolean) => EventSource;
@@ -45,81 +45,69 @@ const EVENTS: readonly RecoveryStreamEvent[] = [
 @Injectable({ providedIn: 'root' })
 export class RecoveryEventsService {
   private readonly createEventSource = inject(RECOVERY_EVENT_SOURCE_FACTORY);
-  private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
   private readonly subscribers = new Map<
     string,
     Set<(type: RecoveryStreamEvent, payload: unknown) => void>
   >();
   private readonly sources = new Map<string, EventSource>();
-  private readonly legacyUnsubscribers = new Map<string, () => void>();
 
   /** Adds a consumer and returns the teardown callback for its course stream subscription. */
   subscribe(
     courseCohortId: string,
     onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
   ): () => void {
-    let listeners = this.subscribers.get(courseCohortId);
+    const stream = this.streamForSession();
+    const key = this.connectionKey(courseCohortId, stream);
+    let listeners = this.subscribers.get(key);
     if (!listeners) {
       listeners = new Set();
-      this.subscribers.set(courseCohortId, listeners);
+      this.subscribers.set(key, listeners);
     }
     listeners.add(onEvent);
-    if (!this.sources.has(courseCohortId)) this.open(courseCohortId);
-    return () => this.unsubscribe(courseCohortId, onEvent);
+    if (!this.sources.has(key)) this.open(courseCohortId, stream, key);
+    return () => this.unsubscribe(key, onEvent);
   }
 
-  /** Backwards-compatible registration used by RecoveryStore. */
-  connect(
-    courseCohortId: string,
-    onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
-  ): void {
-    this.disconnect(courseCohortId);
-    this.legacyUnsubscribers.set(courseCohortId, this.subscribe(courseCohortId, onEvent));
+  private streamForSession(): 'events' | 'students/me/events' {
+    return this.permissions.can('editRoadmap') ? 'events' : 'students/me/events';
   }
 
-  /** Removes the RecoveryStore consumer without closing other consumers' course stream. */
-  disconnect(courseCohortId: string): void {
-    const unsubscribe = this.legacyUnsubscribers.get(courseCohortId);
-    if (!unsubscribe) return;
-    this.legacyUnsubscribers.delete(courseCohortId);
-    unsubscribe();
+  private connectionKey(courseCohortId: string, stream: 'events' | 'students/me/events'): string {
+    return `${courseCohortId}:${stream}`;
   }
 
-  private open(courseCohortId: string): void {
+  private open(courseCohortId: string, stream: 'events' | 'students/me/events', key: string): void {
     try {
-      // Students cannot open the staff stream (403): they have their own, with only what concerns them.
-      const stream = this.auth.roles() === 'student' ? 'students/me/events' : 'events';
       const source = this.createEventSource(
         `/api/roadmap/courses/${encodeURIComponent(courseCohortId)}/${stream}`,
         true,
       );
       for (const type of EVENTS) {
-        source.addEventListener(type, (event: Event) =>
-          this.dispatch(courseCohortId, type, payloadOf(event)),
-        );
+        source.addEventListener(type, (event: Event) => this.dispatch(key, type, payloadOf(event)));
       }
       source.onmessage = (event: MessageEvent<string>): void =>
-        this.dispatch(courseCohortId, 'recovery_job_updated', parse(event.data));
-      this.sources.set(courseCohortId, source);
+        this.dispatch(key, 'recovery_job_updated', parse(event.data));
+      this.sources.set(key, source);
     } catch {
-      this.sources.delete(courseCohortId);
+      this.sources.delete(key);
     }
   }
 
-  private dispatch(courseCohortId: string, type: RecoveryStreamEvent, payload: unknown): void {
-    for (const listener of this.subscribers.get(courseCohortId) ?? []) listener(type, payload);
+  private dispatch(key: string, type: RecoveryStreamEvent, payload: unknown): void {
+    for (const listener of this.subscribers.get(key) ?? []) listener(type, payload);
   }
 
   private unsubscribe(
-    courseCohortId: string,
+    key: string,
     onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
   ): void {
-    const listeners = this.subscribers.get(courseCohortId);
+    const listeners = this.subscribers.get(key);
     listeners?.delete(onEvent);
     if (listeners?.size) return;
-    this.subscribers.delete(courseCohortId);
-    this.sources.get(courseCohortId)?.close();
-    this.sources.delete(courseCohortId);
+    this.subscribers.delete(key);
+    this.sources.get(key)?.close();
+    this.sources.delete(key);
   }
 }
 

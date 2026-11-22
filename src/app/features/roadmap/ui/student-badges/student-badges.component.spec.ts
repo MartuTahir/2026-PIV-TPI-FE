@@ -10,6 +10,10 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import type { StudentBadges } from '../../data-access/badges/badges.models';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../data-access/recovery/recovery-events.service';
 import { StudentBadgesComponent } from './student-badges.component';
 
 const BADGES: StudentBadges = {
@@ -49,13 +53,31 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     fixture: ComponentFixture<StudentBadgesComponent>;
     el: HTMLElement;
     getStudentBadges: ReturnType<typeof vi.fn>;
+    emitEvent: (type: RecoveryStreamEvent, payload: unknown) => void;
+    unsubscribe: ReturnType<typeof vi.fn>;
   }> {
     const getStudentBadges = vi.fn(answer);
+    let emitEvent: (type: RecoveryStreamEvent, payload: unknown) => void = () => undefined;
+    const unsubscribe = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: { getStudentBadges } },
+        {
+          provide: RecoveryEventsService,
+          useValue: {
+            subscribe: vi.fn(
+              (
+                _courseId: string,
+                listener: (type: RecoveryStreamEvent, payload: unknown) => void,
+              ) => {
+                emitEvent = listener;
+                return unsubscribe;
+              },
+            ),
+          },
+        },
         {
           provide: AuthService,
           useValue: { currentUser: signal(userId ? { id: userId } : null) },
@@ -70,12 +92,52 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     // The celebration opens from an effect that runs after the badges arrive: one more pass shows it.
     await fixture.whenStable();
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, getStudentBadges };
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      getStudentBadges,
+      emitEvent,
+      unsubscribe,
+    };
   }
 
   it('asks for the signed-in student’s badges of the course', async () => {
     const { getStudentBadges } = await render();
     expect(getStudentBadges).toHaveBeenCalledWith('course-1', 'student-1');
+  });
+
+  it('ignores a badge award for another student', async () => {
+    const { fixture, getStudentBadges, emitEvent } = await render();
+    emitEvent('badges_changed', { change: 'awarded', student_id: 'student-2' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getStudentBadges).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads when the badge event belongs to the signed-in student', async () => {
+    const { fixture, getStudentBadges, emitEvent } = await render();
+    emitEvent('badges_changed', { change: 'awarded', student_id: 'student-1' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getStudentBadges).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads an award from the personal student stream when it has no student id', async () => {
+    const { fixture, getStudentBadges, emitEvent } = await render();
+    emitEvent('badges_changed', { change: 'awarded' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getStudentBadges).toHaveBeenCalledTimes(2);
+  });
+
+  it('unsubscribes from the course stream when destroyed', async () => {
+    const { fixture, unsubscribe } = await render();
+    fixture.destroy();
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('shows the earned ones with why and when, and the pending ones with what earns them', async () => {
