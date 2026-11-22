@@ -63,6 +63,23 @@
   text-decoration: line-through;
 }
 
+:host ::ng-deep .worktree-risk {
+  flex: none;
+  margin-inline-start: var(--space-1);
+
+  /* Sits inline in the 24px-tall name: its own line box keeps it centred on the text, not on the baseline. */
+  line-height: 1;
+  vertical-align: middle;
+}
+
+:host ::ng-deep .worktree-risk-critical {
+  color: var(--tpi-danger);
+}
+
+:host ::ng-deep .worktree-risk-caution {
+  color: var(--tpi-warning);
+}
+
 :host ::ng-deep .worktree-status {
   flex: none;
   margin-inline-start: var(--space-1);
