@@ -11,6 +11,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 import { RiskLevel } from '../../../admin/data-access/reports.models';
 import { RiskTrend } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
@@ -27,6 +28,7 @@ type RiskTone = 'success' | 'gold' | 'danger';
 @Component({
   selector: 'app-student-staff-risk',
   imports: [
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,

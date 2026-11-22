@@ -23,6 +23,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
@@ -37,6 +38,7 @@ import { AttendanceStatusChipComponent } from '../attendance/attendance-status-c
 @Component({
   selector: 'app-student-staff-attendance',
   imports: [
+    ErrorStateComponent,
     AnnouncePaginationDirective,
     AttendanceStatusChipComponent,
     GenericButton,
