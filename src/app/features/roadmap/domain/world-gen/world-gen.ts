@@ -68,6 +68,7 @@ import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
 import { LAVA_KIT } from './lava-kit';
 import { PIRATE_KIT } from './pirate-kit';
+import { CEMETERY_KIT } from './cemetery-kit';
 import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
@@ -218,6 +219,8 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       parts: [`${CEMETERY_DIR}/crypt_small_roof.glb`],
     },
     annexes: cemeteryModels('crypt_a', 'crypt_b', 'altar_stone'),
+    castle: CEMETERY_KIT.castle,
+    castleScale: 1,
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */

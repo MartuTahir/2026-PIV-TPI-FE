@@ -235,7 +235,12 @@ takes `CEMETERY_DEFAULT_SCALE`).
 the walls by origin as the moon pieces do, so the engine seats it on top of the walls, measured
 from the model (`addParts`, `CEMETERY_ROOFS`). Annexes rotate between two tombs (`crypt_a`,
 `crypt_b`) and a stone altar (`altar_stone`); none of them is scattered as decor, so a chest is
-told apart from scenery. Castle, market, flag and Biblioteca keep the medieval pack.
+told apart from scenery. The final castle uses the project-supplied
+`necropolis_cementerio.glb` (see `decoration/cemetery/PROVIDED_BUILDINGS.md`),
+normalized to a 4.48-unit footprint by `cemetery-buildings.ts`. It retains its
+spectral green emission and violet stained glass, uses the shared static-building
+cache and has a measured solid collider. The portal faces the existing approach
+path. Market, flag and Biblioteca keep their existing models.
 
 **Terrain and decor** (`world-gen.ts`): gravestones, crosses, autumn pines and rocks on free
 tiles; crypt, obelisk, fence, lamps and pumpkins on the peninsulas; a coffin and urns next to the

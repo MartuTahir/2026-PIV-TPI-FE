@@ -61,6 +61,7 @@ import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import { fitPirateBuilding, isPirateBuilding } from './pirate-buildings';
+import { fitCemeteryBuilding, isCemeteryBuilding } from './cemetery-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
@@ -1394,7 +1395,12 @@ export class World3dService {
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
-    if (isLavaBuilding(model) || isSnowBuilding(model) || isPirateBuilding(model))
+    if (
+      isLavaBuilding(model) ||
+      isSnowBuilding(model) ||
+      isPirateBuilding(model) ||
+      isCemeteryBuilding(model)
+    )
       return this.assets.loadStaticBuilding(model);
     if (this.layout?.city && isJapanProp(model) && model !== JAPAN_KIT.panda)
       return this.assets.loadStaticBuilding(model);
@@ -2966,6 +2972,7 @@ export class World3dService {
       fitLavaBuilding(m, model, this.tileTop);
       fitSnowBuilding(m, model, this.tileTop);
       fitPirateBuilding(m, model, this.tileTop);
+      fitCemeteryBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
