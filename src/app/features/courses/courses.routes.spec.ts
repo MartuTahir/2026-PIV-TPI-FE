@@ -19,6 +19,7 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { retiredAiAuthoringGuard } from '../course-calibration/data-access/retired-ai-authoring.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
@@ -191,6 +192,14 @@ describe('COURSES_ROUTES', () => {
     const old = children.find(child => child.path === 'integrity');
     expect(old?.redirectTo).toBe('review-queue');
     expect(old?.pathMatch).toBe('full');
+  });
+
+  it('sends the old grades submissions address to the Entregas tab', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'grades/submissions');
+    expect(old?.redirectTo).toBe('submissions');
+    expect(old?.pathMatch).toBe('full');
+    expect(children.find(child => child.path === 'submissions')?.loadComponent).toBeDefined();
   });
 
   it('guards the content tabs with the content permission instead of the membership alone', () => {
@@ -799,26 +808,30 @@ describe('COURSES_ROUTES', () => {
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
+      'review/:draftId',
+      'assistant',
       'launch',
-      'cases',
       'history',
-      'assignments',
-      'skills',
-      'challenges/:challengeId/rubric-overlay',
-      'shadow-runs',
-      'new',
       'runs/:runId',
-      'rubrics/:versionId',
-      'golden-sets/:versionId',
     ]);
   });
 
-  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+  it('guards the copilot with the rubric capability, and leaves without asking (the progress is on the server)', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const assistant = calibration.children![0].children!.find(route => route.path === 'assistant');
+    expect(assistant?.canActivate?.length).toBe(1);
+    expect(assistant?.canDeactivate).toBeUndefined();
+    expect(assistant?.loadComponent).toBeDefined();
+  });
+
+  it('gives the hub, the copilot and the launch the course calibration scope, shared with the admin', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
     )!;
     const routes = calibration.children![0].children!;
-    for (const path of ['', 'launch']) {
+    for (const path of ['', 'assistant', 'launch']) {
       const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
         provide?: unknown;
       }[];
@@ -834,21 +847,10 @@ describe('COURSES_ROUTES', () => {
     const cases: [string[], string][] = [
       [[''], 'CalibrationHubPageComponent'],
       [['create'], 'AuthoringFlowPageComponent'],
+      [['assistant'], 'CalibrationCopilotPageComponent'],
       [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
-      [['assignments'], 'CalibrationAssignmentsPageComponent'],
-      [['skills'], 'SkillCatalogPageComponent'],
-      [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
-      [
-        ['challenges/:challengeId/rubric-overlay', ':versionId'],
-        'ChallengeRubricOverlayEditorPageComponent',
-      ],
-      [['shadow-runs'], 'ShadowRunsPageComponent'],
-      [['new'], 'CalibrationWizardPageComponent'],
       [['runs/:runId'], 'CalibrationRunPageComponent'],
-      [['rubrics/:versionId'], 'RubricEditorPageComponent'],
-      [['golden-sets/:versionId', ''], 'GoldenSetEditorPageComponent'],
-      [['golden-sets/:versionId', 'cases/:caseId'], 'GoldenSetCasePageComponent'],
     ];
     for (const [path, name] of cases) {
       let siblings = routes;
@@ -872,27 +874,19 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
-    // scores modified in the run drawer and not launched yet.
+    // scores modified in the run drawer and not launched yet; the follow-up of a run holds none.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('create')?.canActivate?.length).toBe(1);
+    // `create` sends the retired organization-AI mode to the assistant, then checks the capability.
+    expect(at('create')?.canActivate?.length).toBe(2);
+    expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The follow-up keeps score corrections locally until the teacher applies or discards them.
+    expect(at('runs/:runId')?.loadComponent).toBeDefined();
     expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();
-    const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
-    const overlayList = overlays.find(child => child.path === '');
-    expect(overlayList?.loadComponent).toBeDefined();
-    expect(overlayList?.canDeactivate).toBeUndefined();
-    expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
-    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
   });
 
   // Screens whose last crumb is a name only the page has loaded (a section of the course): the page

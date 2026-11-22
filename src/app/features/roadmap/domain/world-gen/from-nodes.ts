@@ -38,26 +38,71 @@ export function worldZoneOf(
     ...worldSectionOf({ ...zone, biome: zone.biome ?? unit.biome }, input),
     parentId: parent.id,
     parentTitle: ancestors.map(section => section.name).join(' › '),
-    portals: [{ id: parent.id, title: parent.name, back: true }, ...zonePortalsOf(zone)],
+    portals: [
+      { id: parent.id, title: parent.name, back: true },
+      ...zonePortalsOf(zone, input.hideUnavailable),
+    ],
   };
 }
 
-/** Portals of a section's island to its own zones (HU-58), in their order. */
-export function zonePortalsOf(section: Section): { id: string; title: string }[] {
-  return zonesOf(section).map(zone => ({ id: zone.id, title: zone.name }));
+/**
+ * Whether the section is hidden from the student (mirror of Courses). The student's roadmap
+ * already comes without them; this keeps the world from drawing one if a stale copy slips in.
+ */
+export function isSectionHidden(section: Section): boolean {
+  return section.visible === false;
+}
+
+/** Zones of a section the world draws: for the student, without the hidden ones. */
+function drawnZonesOf(section: Section, hideUnavailable = false): Section[] {
+  const zones = zonesOf(section);
+  return hideUnavailable ? zones.filter(zone => !isSectionHidden(zone)) : zones;
+}
+
+/**
+ * Portals of a section's island to its own zones (HU-58), in their order. With `hideUnavailable`
+ * (the student), a hidden zone gets no portal.
+ */
+export function zonePortalsOf(
+  section: Section,
+  hideUnavailable = false,
+): { id: string; title: string }[] {
+  return drawnZonesOf(section, hideUnavailable).map(zone => ({ id: zone.id, title: zone.name }));
+}
+
+/** The island's portals without those leading to a hidden zone of `zone`; the way back stays. */
+function withoutHiddenZonePortals(island: WorldSection, zone: Section): WorldSection['portals'] {
+  const hidden = new Set(
+    zonesOf(zone)
+      .filter(isSectionHidden)
+      .map(inner => inner.id),
+  );
+  return island.portals?.filter(portal => portal.back === true || !hidden.has(portal.id));
 }
 
 /**
  * Every island of the archipelago (HU-58): one per unit, with how many zones it has, and then one
  * small island per zone of a unit, next to its unit's. Deeper zones are reached only through the
- * portals of the zone that holds them, so the sea does not fill up with islets.
+ * portals of the zone that holds them, so the sea does not fill up with islets. With
+ * `hideUnavailable` (the student), hidden units and zones get no island.
  */
-export function archipelagoSectionsOf(sections: readonly Section[]): WorldSection[] {
-  const units = sections.map(unit => {
-    const zoneCount = zonesOf(unit).length;
+export function archipelagoSectionsOf(
+  sections: readonly Section[],
+  input: Pick<WorldSectionInput, 'hideUnavailable'> = {},
+): WorldSection[] {
+  const hide = input.hideUnavailable ?? false;
+  const shown = hide ? sections.filter(unit => !isSectionHidden(unit)) : sections;
+  const units = shown.map(unit => {
+    const zoneCount = drawnZonesOf(unit, hide).length;
     return { ...worldSectionOf(unit), ...(zoneCount > 0 ? { zoneCount } : {}) };
   });
-  const zones = sections.flatMap(unit => zonesOf(unit).map(zone => worldZoneOf(zone, [unit])));
+  const zones = shown.flatMap(unit =>
+    drawnZonesOf(unit, hide).map(zone => {
+      const island = worldZoneOf(zone, [unit]);
+      // Only the portals follow `hide` here: the archipelago draws every node, as before.
+      return hide ? { ...island, portals: withoutHiddenZonePortals(island, zone) } : island;
+    }),
+  );
   return [...units, ...zones];
 }
 

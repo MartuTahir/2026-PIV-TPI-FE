@@ -409,13 +409,6 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
    */
   readonly canAnnulAttempts = computed(() => this.cohortAllowsEdits('annulAttempts'));
 
-  readonly submissionsLink = computed(() => {
-    const cohortId = this.cohortId();
-    return cohortId && this.permissions.can('authorChallenges')
-      ? '/courses/' + encodeURIComponent(cohortId) + '/grades/submissions'
-      : null;
-  });
-
   readonly recalculationLink = computed(() => {
     const challengeId = this.challengeFilter();
     const column = this.columns().find(candidate => candidate.challengeId === challengeId);

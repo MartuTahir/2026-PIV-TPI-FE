@@ -89,6 +89,7 @@ import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   drawableConnections,
   isContentStretch,
+  isSectionHidden,
   worldSectionOf,
   worldZoneOf,
   zonePortalsOf,
@@ -3499,6 +3500,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // From the unit down to the section asked: a zone may be inside another zone
       const path = sectionPath(exact.sections, sectionId);
       const section = path[path.length - 1];
+      // A hidden zone (or one inside a hidden section) is not there for the student, even through
+      // a link straight to it: opening it would show what the list of the course does not.
+      if (this.isStudentSession() && path.some(isSectionHidden)) return null;
       return {
         courseCohortId: exact.courseCohortId,
         roadmap: exact,
@@ -3521,7 +3525,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * with a portal to each of its zones (HU-58).
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    const portals = zonePortalsOf(section);
+    const portals = zonePortalsOf(section, this.isStudentSession());
     const world = worldSectionOf(section, {
       connections,
       hideUnavailable: this.isStudentSession(),

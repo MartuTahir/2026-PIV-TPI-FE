@@ -380,6 +380,17 @@
                   </generic-section-card>
                 }
               }
+              @if (!recoveryIsGuided() && examAvailable()) {
+                <div class="cn-exam-row">
+                  <generic-switch
+                    class="cn-exam-switch"
+                    [label]="'challengeNodeCreate.course.examMode' | t"
+                    [checked]="examOn()"
+                    [disabled]="saving()"
+                    (checkedChange)="setExamMode($event)"
+                  />
+                </div>
+              }
             }
 
             @case ('rules') {
@@ -432,6 +443,8 @@
                   [retriesError]="form.retriesError()"
                   [timeLimitMax]="timeLimitMax"
                   [livesLabel]="livesLabel()"
+                  [retriesShown]="livesShown() !== 'NONE'"
+                  [itemsLocked]="examOn()"
                   [aiShown]="!aiHidden()"
                   [disabled]="saving() || challengeLocked()"
                   (itemsAllowedChange)="setItemsAllowed($event ? 'on' : 'off')"
@@ -777,17 +790,6 @@
                           </div>
                         </generic-disclosure>
                       </div>
-                      <!-- Outside the box: an exam needs no prerequisite, so «Sin prerrequisitos»
-                           must not lock it. -->
-                      <div class="cn-exam-row">
-                        <generic-switch
-                          class="cn-exam-switch"
-                          [label]="'challengeNodeCreate.course.examMode' | t"
-                          [checked]="examOn()"
-                          [disabled]="saving() || !examAvailable()"
-                          (checkedChange)="setExamMode($event)"
-                        />
-                      </div>
                     }
                   </div>
                 </generic-section-card>
@@ -949,13 +951,6 @@
                             [options]="modeOptions()"
                             [value]="prerequisiteMode()"
                             (valueChange)="setPrerequisiteMode($event)"
-                          />
-                          <generic-switch
-                            class="cn-exam-switch"
-                            [label]="'challengeNodeCreate.course.examMode' | t"
-                            [checked]="examOn()"
-                            [disabled]="!examAvailable()"
-                            (checkedChange)="setExamMode($event)"
                           />
                         </div>
                       </div>

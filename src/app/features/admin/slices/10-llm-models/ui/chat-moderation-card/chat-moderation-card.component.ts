@@ -74,8 +74,6 @@ export class ChatModerationCardComponent {
   readonly failed = input(false);
   /** Every model of the platform; the card keeps the moderation classifiers. */
   readonly choices = input<readonly ModelChoice[]>([]);
-  /** Providers that already hold 3 registered models: their unregistered models are disabled. */
-  readonly fullProviders = input<readonly string[]>([]);
   /** What is assigned today: the principal and, at most, one backup. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
@@ -301,20 +299,16 @@ export class ChatModerationCardComponent {
    * @returns the options of one selector
    */
   private optionsFor(picked: string | null): GenericSelectOption[] {
-    const full = new Set(this.fullProviders());
     const recommended = this.i18n.t('admin.llm.functions.recommended');
     const fits = (choice: ModelChoice): boolean =>
       choice.recommendedFor.includes('SOCIAL_MODERATION');
     return [...this.classifiers()]
       .sort((a, b) => Number(fits(b)) - Number(fits(a)))
       .map(choice => {
-        const blocked = choice.deploymentId === null && full.has(choice.credentialId);
         return {
           value: choice.ref,
-          label:
-            `${choice.providerName} · ${choice.modelId}` +
-            (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
-          disabled: blocked,
+          label: `${choice.providerName} · ${choice.modelId}`,
+          disabled: false,
           // A text badge with its own accessible name, not only a color or the star.
           ...(fits(choice) && choice.ref !== picked
             ? {

@@ -96,24 +96,30 @@ describe('CatalogOfferComponent', () => {
   });
 
   describe('price', () => {
-    // TODO(ui-kit): GenericOfferCard prints the price as a bare number, so the professor's card
-    // loses the thousands grouping the shop row keeps. It needs a formatted-price input.
+    // TODO(ui-kit): GenericOfferCard prints the price as a bare number, so the professor's list
+    // row loses the thousands grouping the shop card keeps. It needs a formatted-price input.
     it('shows the price in the cards and the list view', () => {
-      expect(renderPriced(350, 'cards').querySelector('.tpi-offer-price')?.textContent).toContain(
+      expect(renderPriced(350, 'cards').querySelector('.price .tpi-num')?.textContent).toContain(
         '350',
       );
       expect(renderPriced(350, 'list').querySelector('.tpi-offer-price')?.textContent).toContain(
         '350',
       );
     });
+
+    it('groups the cards price by thousands, like the student card', () => {
+      expect(renderPriced(2000000, 'cards').querySelector('.price .tpi-num')?.textContent).toBe(
+        '2.000.000',
+      );
+    });
   });
 
   describe('cards view (professor)', () => {
-    it('draws the kit offer card with the offer facts', () => {
+    it('draws the student shop card in manage mode with the offer facts', () => {
       const root = render();
 
-      expect(root.querySelector('generic-offer-card')).not.toBeNull();
-      expect(root.querySelector('app-shop-card')).toBeNull();
+      expect(root.querySelector('app-shop-card')).not.toBeNull();
+      expect(root.querySelector('generic-offer-card')).toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');
       expect(text).toContain('Escudo');
@@ -129,14 +135,14 @@ describe('CatalogOfferComponent', () => {
       const bought: number[] = [];
       fixture.componentInstance.buy.subscribe(id => bought.push(id));
 
-      root.querySelector<HTMLElement>('generic-offer-card')?.click();
+      root.querySelector<HTMLElement>('app-shop-card')?.click();
 
       expect(button(root, 'Comprar')).toBeUndefined();
       expect(bought).toEqual([]);
     });
 
-    it('puts the actions together in the footer: edit and the ⋮ menu', () => {
-      const cta = render().querySelector('.tpi-offer-cta');
+    it('projects the actions into the card footer: edit and the ⋮ menu', () => {
+      const cta = render().querySelector('app-shop-card .cta');
 
       expect(cta?.textContent).toContain('Editar');
       expect(cta?.querySelector('generic-dropdown')).not.toBeNull();
@@ -152,7 +158,7 @@ describe('CatalogOfferComponent', () => {
 
       fixture.detectChanges();
 
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.tpi-offer-name');
+      const title = (fixture.nativeElement as HTMLElement).querySelector('.name');
       expect(title?.tagName).toBe('H3');
       expect(title?.textContent?.trim()).toBe(name);
     });
@@ -163,15 +169,15 @@ describe('CatalogOfferComponent', () => {
         ['INACTIVE', 'Pausada'],
         ['EXPIRED', 'Vencida'],
       ] as const) {
-        const status = render(state).querySelector('.tpi-offer-state');
+        const status = render(state).querySelector('.state');
 
         expect(status?.textContent?.trim()).toBe(label);
       }
     });
 
     it('greys the card of an offer that is not on sale', () => {
-      expect(render('ACTIVE').querySelector('.tpi-is-paused')).toBeNull();
-      expect(render('INACTIVE').querySelector('.tpi-is-paused')).not.toBeNull();
+      expect(render('ACTIVE').querySelector('app-shop-card.is-off')).toBeNull();
+      expect(render('INACTIVE').querySelector('app-shop-card.is-off')).not.toBeNull();
     });
   });
 
@@ -180,6 +186,8 @@ describe('CatalogOfferComponent', () => {
       const root = render('ACTIVE', { view: 'list' });
 
       expect(root.querySelector('app-market-item-card')).toBeNull();
+      expect(root.querySelector('app-shop-card')).toBeNull();
+      expect(root.querySelector('generic-offer-card')).not.toBeNull();
       expect(root.querySelector('.tpi-offer-list')).not.toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');

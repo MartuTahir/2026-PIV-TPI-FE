@@ -77,7 +77,6 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
-  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
@@ -199,7 +198,6 @@ import {
   adjacentFittingCount,
   clampDrawCount,
   nearestFittingCount,
-  excludedPositions,
   poolPointsFit,
   poolRules,
   poolShareCents,
@@ -401,7 +399,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericStepper,
     GenericTitle,
     GenericTextarea,
-    GenericTooltip,
     GenericViewToggle,
     NgTemplateOutlet,
     RouterLink,
@@ -959,8 +956,38 @@ export class ComposeQuizPageComponent {
   );
   /** The categories chosen for the question being written into the bank; none is fine. */
   readonly bankCategoryIds = signal<number[]>([]);
+  /** The category the panel's question went into: a subcategory chosen shows its parent above. */
+  private readonly stagedPick = computed(() =>
+    this.courseCategories().find(category => category.id === this.bankCategoryIds()[0]),
+  );
   /** The category of the question written in the «Agregar preguntas» panel: one, or none. */
-  readonly stagedCategory = computed(() => String(this.bankCategoryIds()[0] ?? ''));
+  readonly stagedCategory = computed(() => {
+    const pick = this.stagedPick();
+    if (pick && hasParent(pick)) return String(pick.parentId);
+    return String(this.bankCategoryIds()[0] ?? '');
+  });
+  /** The subcategory chosen under that category, or none. */
+  readonly stagedSubcategory = computed(() => {
+    const pick = this.stagedPick();
+    return pick && hasParent(pick) ? String(pick.id) : '';
+  });
+  /** «Sin subcategoría» and the subcategories of the category chosen; none if it has none. */
+  readonly stagedSubcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.stagedCategory();
+    const children = this.courseCategories()
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: '', label: this.i18n.t('myQuiz.wizard.panel.noSubcategory') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+  /** A subcategory of the panel's select, or back to its category alone (an empty value). */
+  setStagedSubcategory(value: string): void {
+    this.setStagedCategory(value || this.stagedCategory());
+  }
   readonly stagedCategoryOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -1202,12 +1229,6 @@ export class ComposeQuizPageComponent {
   /** What each question is worth while the draw is on. */
   readonly drawShareLabel = computed(() =>
     formatCents(poolShareCents(this.fullScore(), this.drawAmount()), this.i18n.locale()),
-  );
-  /** Positions of the open questions, which the draw cannot hold; empty while it is off. */
-  readonly drawExcluded = computed(() =>
-    this.randomDraw()
-      ? excludedPositions(this.selected().map(selection => this.typeOf(selection)))
-      : [],
   );
   /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
@@ -1467,7 +1488,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
-      excludedFromDraw: this.drawExcluded().includes(index + 1),
       pendingBankWrite: selection.kind === 'bank' && !!selection.request,
       categories:
         selection.kind === 'bank' ? (selection.item.categories ?? []).map(({ name }) => name) : [],
@@ -1572,20 +1592,10 @@ export class ComposeQuizPageComponent {
   });
 
   /**
-   * What is wrong with a quiz where each student gets some of the questions: an open one, which the
-   * professor grades and the draw cannot hold, or an amount whose equal split does not add up to the
-   * full score. Same messages as the backend (`content.draw_rule.*`, `points_total_mismatch`).
+   * What is wrong with a quiz where each student gets some of the questions: an amount whose equal
+   * split does not add up to the full score.
    */
   private drawProblem(): { text: string; position: number | null } | null {
-    const [firstOpen] = this.drawExcluded();
-    if (firstOpen !== undefined) {
-      return {
-        text: this.i18n.t('myQuiz.draw.openNotAllowed', {
-          positions: this.drawExcluded().join(', '),
-        }),
-        position: firstOpen,
-      };
-    }
     if (!poolPointsFit(this.drawAmount(), this.fullScore(), this.gradeScale())) {
       return {
         text: this.i18n.t('myQuiz.draw.splitDoesNotFit', { count: this.drawAmount() }),
@@ -2167,13 +2177,6 @@ export class ComposeQuizPageComponent {
     if (next !== null) this.onDrawCountChange(next);
   }
 
-  /** Takes the open questions out of the quiz: the draw cannot hold them. */
-  removeOpenQuestions(): void {
-    this.updateSelections(list =>
-      list.filter(selection => this.typeOf(selection) !== 'OPEN_ANSWER'),
-    );
-    this.drawCount.set(this.drawAmount());
-  }
   // ── Editor drawer ───────────────────────────────────────────────────
 
   /** Opens the editor for a new question; the professor picks its type first. */

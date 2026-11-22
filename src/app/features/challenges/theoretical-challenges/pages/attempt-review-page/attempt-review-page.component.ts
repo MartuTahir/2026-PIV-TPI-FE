@@ -30,6 +30,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
+import { marksKey } from '../../ui/theory-question-answer/theory-question-answer.models';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
@@ -350,7 +351,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                             'theoretical.attempt.review.question' | t: { number: question.position }
                           }}
                         </h2>
-                        @if (!showsChoiceView(question, current.correctionVisible)) {
+                        @if (!showsAnswerView(question, current.correctionVisible)) {
                           <app-statement-view class="statement" [statement]="question.statement" />
                         }
 
@@ -388,7 +389,10 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         }
                       </header>
 
-                      @if (question.variables.length > 0) {
+                      @if (
+                        question.variables.length > 0 &&
+                        !showsAnswerView(question, current.correctionVisible)
+                      ) {
                         <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
                         <ul class="variables">
                           @for (variable of question.variables; track variable.name) {
@@ -399,9 +403,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         </ul>
                       }
 
-                      @if (showsChoiceView(question, current.correctionVisible)) {
-                        <!-- The whole question with its options as the arcade shows it: the key marked
-                             once it travels, or only the student's pick, neutral, while it is withheld. -->
+                      @if (showsAnswerView(question, current.correctionVisible)) {
+                        <!-- The student's own answer, read-only, drawn as the question is: the key marked once
+                             revealed, or only the student's pick, neutral, while the correction is withheld. -->
+                        @if (!question.answered) {
+                          <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                        }
                         <app-theory-question-answer
                           [itemVersionId]="question.itemVersionId"
                           [index]="question.position"
@@ -412,7 +419,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                           [gradeScale]="current.scale === 10 ? 10 : 100"
                           [disabled]="true"
                           [toggleSelected]="true"
-                          [reveal]="question.answerKey"
+                          [reveal]="revealOf(question)"
                           [response]="question.response"
                         />
                       } @else {
@@ -700,19 +707,29 @@ export class AttemptReviewPageComponent {
   }
 
   /**
-   * Whether a question is shown as the whole question with its options. Only for the types the
-   * answer component draws whole: with the key marked once it is known, or neutral, with only the
-   * student's pick, while the correction is withheld.
+   * Whether the answer is drawn with the answer component instead of as text: every answerable type
+   * but an open answer (its payload is null), once the student answered it. An unanswered question is
+   * drawn only for a choice type (the ones whose key the component marks), and only when its key is
+   * marked or the correction is withheld: the options then show under "Sin responder", while an
+   * unanswered ordering or matching never shows a starting layout as if it were an answer.
    * @param question the question of the review
    * @param correctionVisible whether the correction of the attempt travels
-   * @returns true when the choice view replaces the "Tu respuesta" block
+   * @returns true when the drawn answer replaces the "Tu respuesta" block
    */
-  showsChoiceView(question: ReviewQuestion, correctionVisible: boolean): boolean {
-    return (
-      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') &&
-      question.payload !== null &&
-      (question.answerKey !== undefined || !correctionVisible)
-    );
+  showsAnswerView(question: ReviewQuestion, correctionVisible: boolean): boolean {
+    if (question.payload === null) return false;
+    if (question.answered) return true;
+    return marksKey(question.type) && (this.revealOf(question) !== undefined || !correctionVisible);
+  }
+
+  /**
+   * The key the answer component marks: only for the types it marks, and only once the review
+   * reveals it. Any other question gets no key, so nothing else is marked.
+   * @param question the question of the review
+   * @returns the key, or undefined
+   */
+  revealOf(question: ReviewQuestion): unknown {
+    return marksKey(question.type) ? question.answerKey : undefined;
   }
 
   /**

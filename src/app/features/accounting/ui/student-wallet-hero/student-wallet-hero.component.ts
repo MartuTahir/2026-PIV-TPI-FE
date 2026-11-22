@@ -10,9 +10,8 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Highlighted card with the coins of the student in one course: the ones available, and the
- * reserved ones (held by auction bids or purchases in progress) when there are any. It leads to
- * the movements of coins and, next to the reserved coins, to the auctions that hold them. It only
- * draws what the page gives it.
+ * reserved ones (held by auction bids or purchases in progress). It leads to the movements of
+ * coins. It only draws what the page gives it.
  *
  * ui-review: GenericWallet is an inline chip of the size of its text, and this card needs the
  * balance as the largest figure of the screen, so the amount is drawn here with the kit's coin
@@ -36,8 +35,8 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
         <p class="note">{{ 'accounting.wallet.onlyHere' | t: { course: courseName() } }}</p>
       </div>
 
-      @if (reservedCoins() > 0) {
-        <div class="reserved">
+      <div class="reserved">
+        <div class="reserved-content">
           <span class="reserved-ico" aria-hidden="true">
             <generic-icon name="lock" [size]="22" />
           </span>
@@ -47,24 +46,21 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
               <app-help-hint [topic]="help.auctionCoins" />
             </div>
             <p class="num reserved-num">{{ reservedText() }}</p>
-            <a genericButton variant="ghost" size="sm" [routerLink]="auctionsLink()">
-              {{ 'accounting.stats.myAuctions' | t }}
-            </a>
           </div>
         </div>
-      }
 
-      <a
-        genericButton
-        class="see"
-        variant="primary"
-        size="sm"
-        [routerLink]="movementsLink()"
-        [queryParams]="movementsParams()"
-      >
-        {{ 'accounting.wallet.seeMovements' | t }}
-        <generic-icon name="arrow-right" [size]="16" />
-      </a>
+        <a
+          genericButton
+          class="see"
+          variant="primary"
+          size="sm"
+          [routerLink]="movementsLink()"
+          [queryParams]="movementsParams()"
+        >
+          {{ 'accounting.wallet.seeMovements' | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </a>
+      </div>
     </section>
   `,
   styleUrl: './student-wallet-hero.component.css',
@@ -75,14 +71,12 @@ export class StudentWalletHeroComponent {
   readonly courseName = input.required<string>();
   /** Coins the student can spend. */
   readonly coins = input.required<number>();
-  /** Coins held by auction bids or purchases in progress; the block is left out at zero. */
+  /** Coins held by auction bids or purchases in progress. */
   readonly reservedCoins = input(0);
   /** Route of the movements of coins. */
   readonly movementsLink = input.required<string>();
   /** Query params of the movements of coins, with the course and the filter by coins. */
   readonly movementsParams = input<Params>({});
-  /** Route of the auctions of the course, where the reserved coins are held. */
-  readonly auctionsLink = input.required<readonly string[]>();
 
   /** Help of the available and the reserved coins, the same texts as the strip of resources. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;

@@ -3491,6 +3491,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setLivesMode(value: string): void {
     if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
+    if (value === 'NONE') this.clearRetries();
   }
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
@@ -3585,6 +3586,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
+    // An exam takes no life and allows no items; with no life there are no free attempts either.
+    if (on) {
+      this.setItemsAllowed('off');
+      this.clearRetries();
+    }
+  }
+
+  /** «No consume vida» has no attempts without losing one: the value goes back to none. */
+  private clearRetries(): void {
+    this.form.retries.set('0');
+    this.form.settings.update(s => ({
+      ...s,
+      cooldownMinutes: 0,
+      retryPenaltyPercent: 0,
+      countedAttempt: 'BEST',
+    }));
   }
 
   /** «Sin» sends no prerequisite but keeps what was marked; «Con» gives it back and unfolds. */

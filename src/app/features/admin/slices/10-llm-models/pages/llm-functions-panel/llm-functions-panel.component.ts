@@ -93,12 +93,13 @@ import {
   FUNCTIONS,
   FunctionPolicy,
   FunctionSpec,
+  hasSameFamilyWarning,
   LlmFunction,
-  MAX_MODELS_PER_PROVIDER,
   ModelChoice,
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
+import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
 import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
@@ -187,6 +188,7 @@ interface OpenFunctionChat {
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
+    EvaluationTeamSectionComponent,
     PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
@@ -310,6 +312,8 @@ export class LlmFunctionsPanelComponent {
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
   /** The models admitted for practical grading are chosen on the general global page only. */
   readonly showsPracticalGraderModels = computed(() => this.isOverview());
+  /** The team of the organization is only edited from the platform overview. */
+  readonly showsEvaluationTeam = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
@@ -467,12 +471,6 @@ export class LlmFunctionsPanelComponent {
     this.isCourse()
       ? courseChoicesOf(this.cardList(), this.discovered(), this.deploymentList())
       : choicesOf(this.cardList(), this.discovered(), 'platform'),
-  );
-
-  readonly fullProviders = computed(() =>
-    this.cardList()
-      .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
-      .map(card => card.id),
   );
 
   readonly loading = computed(() =>
@@ -1063,10 +1061,16 @@ export class LlmFunctionsPanelComponent {
           switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
         );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: result => {
         this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
         this.setBusy(fn, false);
         this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+        if (hasSameFamilyWarning(result)) {
+          this.toast.warning(
+            this.i18n.t('admin.llm.functions.toast.sameFamilyTitle'),
+            this.i18n.t('admin.llm.functions.toast.sameFamilyBody'),
+          );
+        }
         this.reload(fn);
       },
       error: (failure: unknown) => {

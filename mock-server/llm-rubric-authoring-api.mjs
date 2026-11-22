@@ -271,10 +271,11 @@ export function registerRubricAuthoringMock(
     req.params.courseId = 'platform';
     next();
   };
+  const platformOnly = /\/rubric-authoring\/(preflights|proposals|lock)/;
   const twice =
     method =>
     (path, ...handlers) => {
-      server[method](path, ...handlers);
+      if (!platformOnly.test(path)) server[method](path, ...handlers);
       if (path.startsWith(base) && !path.endsWith('/confirmations'))
         server[method](path.replace(base, adminBase), asPlatform, ...handlers);
     };
@@ -560,13 +561,6 @@ export function registerRubricAuthoringMock(
         return problem(res, 422, 'validation_error', 'rubric_name');
       if (origin !== 'MANUAL' && !String(prompt ?? '').trim())
         return problem(res, 422, 'validation_error', 'user_prompt');
-      if (
-        !baseVersion &&
-        (state.packs ?? []).some(
-          item => item.name.toLowerCase() === String(name).trim().toLowerCase(),
-        )
-      )
-        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
       if (origin === 'AI_ASSISTED' && authoringOf(state, actor).blockedUntil > Date.now())
         return problem(res, 429, 'EVALUATION_AUTHORING_BLOCKED', 'Bloqueado.', {
           retry_after: 60,
@@ -590,6 +584,14 @@ export function registerRubricAuthoringMock(
           'AUTHORING_CALIBRATION_UNAVAILABLE',
           'No hay un modelo listo para calibrar.',
         );
+      // Like llm-service: the bundle and the model are checked before the name is looked up.
+      if (
+        !baseVersion &&
+        (state.packs ?? []).some(
+          item => item.name.toLowerCase() === String(name).trim().toLowerCase(),
+        )
+      )
+        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
       const packs = (state.packs ??= []);
       const pack = {
         id: randomUUID(),
@@ -662,59 +664,6 @@ export function registerRubricAuthoringMock(
         calibration_run_id: run.id,
         state: run.state,
         links: { calibration_run: `/api/llm/courses/${state.id}/calibrations/${run.id}` },
-      };
-      remember(req, 201, body);
-      return send(res, 201, body);
-    }),
-  );
-
-  // New test cases by hand for a published rubric (OpenAPI after PR 380): they are published
-  // prepared for the pack and the calibration starts.
-  app.post(
-    '/api/llm/courses/:courseId/rubric-packs/:versionId/golden-set-confirmations',
-    on((req, res, state) => {
-      if (replay(req, res)) return;
-      if (!req.get('Idempotency-Key'))
-        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
-      const pack = (state.packs ?? []).find(item => item.id === req.params.versionId);
-      if (!pack) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La rúbrica no existe.');
-      const { origin, name, golden_cases: cases } = req.body ?? {};
-      if (origin !== 'MANUAL') return problem(res, 422, 'validation_error', 'origin');
-      if (!String(name ?? '').trim()) return problem(res, 422, 'validation_error', 'name');
-      if (!Array.isArray(cases) || cases.length < 3 || cases.length > 5)
-        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'Entre 3 y 5 casos.', {
-          errors: [{ path: 'golden_cases', code: 'CASE_COUNT', message: 'Entre 3 y 5 casos.' }],
-        });
-      if (state.goldenSets.some(item => item.name === String(name).trim()))
-        return problem(res, 409, 'LLM_GOLDEN_SET_NAME_TAKEN', 'Ya hay casos con ese nombre.');
-      const goldenSet = {
-        id: randomUUID(),
-        family_id: randomUUID(),
-        name: String(name).trim(),
-        version: 1,
-        state: 'PUBLISHED',
-        based_on_version_id: null,
-        prepared_for_rubric_version_id: pack.id,
-        prepared_dimension_keys: pack.dimensions.map(item => item.key),
-        created_at: new Date().toISOString(),
-        cases: cases.map((item, order) => ({
-          id: randomUUID(),
-          order,
-          transcript: item.transcript.map((message, position) => ({ ...message, position })),
-          reference_scores: item.reference_scores,
-          score_justifications: item.score_justifications,
-          challengeContext: null,
-          metadata: { level_hint: item.level_hint },
-          author: 'docente',
-          review_state: 'REVIEWED',
-        })),
-      };
-      state.goldenSets.push(goldenSet);
-      const run = startCalibration(state, pack.id, goldenSet.id, req.body?.deployment_id ?? null);
-      const body = {
-        golden_set_version_id: goldenSet.id,
-        calibration_run_id: run.id,
-        state: run.state,
       };
       remember(req, 201, body);
       return send(res, 201, body);

@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewList } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
@@ -12,6 +13,8 @@ describe('IntegrityReviewPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewPageComponent>;
   /** The active course of the context: the last one the professor opened (null when none). */
   const activeCourse = signal<{ id: string } | null>(null);
+  /** Whether the reader may open the Entregas tab; GESTOR and ADMIN readers may not. */
+  let canAuthor = true;
   const result = signal<IntegrityReviewList | undefined>({
     items: [
       {
@@ -53,6 +56,7 @@ describe('IntegrityReviewPageComponent', () => {
   };
   beforeEach(() => {
     activeCourse.set({ id: 'cohort-1' });
+    canAuthor = true;
     TestBed.configureTestingModule({
       imports: [IntegrityReviewPageComponent],
       providers: [
@@ -60,6 +64,12 @@ describe('IntegrityReviewPageComponent', () => {
         provideRouter([]),
         { provide: IntegrityReviewService, useValue: service },
         { provide: CohortContextFacade, useValue: { cohort: activeCourse } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability !== 'authorChallenges' || canAuthor,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(IntegrityReviewPageComponent);
@@ -133,13 +143,22 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.querySelector('.challenge-context')?.textContent).toContain('Desafío:');
     expect(challengeId()).toBe('challenge-2');
   });
-  it('goes back to the gradebook of the course when it has no challenge of origin', async () => {
+  it('goes back to the Entregas tab of the course when it has no challenge of origin', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');
+    fixture.detectChanges();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-9/submissions');
+    expect(back?.textContent).toContain('Entregas');
+  });
+  it('goes back to the gradebook when the reader cannot open the Entregas tab', async () => {
+    canAuthor = false;
+    fixture = TestBed.createComponent(IntegrityReviewPageComponent);
     await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');
     fixture.detectChanges();
 
     const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
     expect(back?.getAttribute('href')).toBe('/courses/cohort-9/grades');
-    expect(back?.textContent).toContain('Calificaciones');
   });
   it('shows the global tabs and asks for no course when opened on its own', () => {
     activeCourse.set(null);
