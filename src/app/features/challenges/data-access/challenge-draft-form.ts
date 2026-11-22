@@ -51,6 +51,13 @@ export const CREATE_SETTINGS: ChallengeSettings = {
 export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
+/**
+ * Whether a string contains HTML-like tags (`<tag>` or `</tag>`). Loose comparison symbols such
+ * as `Complejidad O(n) < O(n²)` or `x < 10` are not treated as tags.
+ */
+export const hasHtmlTags = (value: string): boolean =>
+  /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?>/i.test(value);
+
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
 /** Language and frontend of a form where nothing has been picked yet. */
@@ -257,6 +264,7 @@ export function createChallengeDraftForm() {
     const value = title().trim();
     if (!value) return i18n.t('challengeCreate.ui.validation.titleRequired');
     if (value.length > 100) return i18n.t('challengeForm.validation.titleTooLong');
+    if (hasHtmlTags(value)) return i18n.t('challengeForm.validation.titleNoHtml');
     return refusal('title', title());
   });
 
@@ -327,6 +335,7 @@ export function createChallengeDraftForm() {
     return (
       !!value &&
       value.length <= 100 &&
+      !hasHtmlTags(value) &&
       description().trim().length <= DESCRIPTION_HTML_MAX_LENGTH &&
       (type() === 'PRACTICAL' || type() === 'THEORETICAL') &&
       DIFFICULTIES.includes(difficulty())
