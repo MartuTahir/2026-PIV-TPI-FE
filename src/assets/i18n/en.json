@@ -159,7 +159,7 @@
     },
     "scope": {
       "one": "This setting applies to the resource you are adding.",
-      "many": "This setting applies to the {{ count }} resources you are adding."
+      "many": "Each of the {{ count }} resources you are adding has its own setting."
     },
     "availability": {
       "question": "When can they see it?",

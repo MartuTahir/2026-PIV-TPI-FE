@@ -159,7 +159,7 @@
     },
     "scope": {
       "one": "Esta configuração será aplicada ao recurso que você está adicionando.",
-      "many": "Esta configuração será aplicada aos {{ count }} recursos que você está adicionando."
+      "many": "Cada um dos {{ count }} recursos que você está adicionando tem sua própria configuração."
     },
     "availability": {
       "question": "Quando eles podem vê-lo?",

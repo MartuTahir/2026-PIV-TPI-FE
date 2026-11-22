@@ -127,10 +127,10 @@ interface ItemStatus {
 
 /**
  * Wizard that adds a batch of resources (up to eight) to a unit: a fixed-height screen with a list
- * on the left, the editor of the resource on the right and a three-step stepper. The steps, the
- * availability and the requirement are common to the batch. The parent gives it the unit (its rows
- * and the resources a requirement can pick), the upload port of the files, and listens to
- * `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
+ * on the left, the editor of the resource on the right and a three-step stepper. The steps are
+ * common to the batch; each resource keeps its availability and requirement. The parent gives it
+ * the unit (its rows and the resources a requirement can pick), the upload port of the files, and
+ * listens to `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
  */
 @Component({
   selector: 'app-resource-wizard',
@@ -200,7 +200,7 @@ export class ResourceWizardComponent {
   readonly editSeed = input<ResourceEditSeed | null>(null);
   readonly allowInteractiveHtml = input(false);
 
-  /** The wizard's output: the resources of the batch, all valid, with their common settings. */
+  /** The wizard's output: the resources of the batch, all valid, each with its own settings. */
   readonly submitted = output<readonly BatchItemSubmission[]>();
   readonly cancelled = output<void>();
   /** Edit mode: «Eliminar recurso» was pressed; the parent asks and removes it. */
@@ -301,7 +301,7 @@ export class ResourceWizardComponent {
   protected readonly maxResources = MAX_BATCH_RESOURCES;
   protected readonly descriptionMax = RESOURCE_DESCRIPTION_MAX_LENGTH;
 
-  /** The resource in the editor. Its steps and common settings are the batch's. */
+  /** The resource in the editor. Its steps are the batch's; its settings are its own. */
   get state(): ResourceWizardState {
     return this.batch.state;
   }
@@ -493,8 +493,6 @@ export class ResourceWizardComponent {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     const untitled = t('resourceWizard.panel.untitled');
-    const availability = this.state.availability();
-    const requirement = this.state.requirement();
     const entries = this.batch.items();
     return entries.map((entry, index) => {
       const draft = entry.state.draft();
@@ -506,9 +504,10 @@ export class ResourceWizardComponent {
         id: String(entry.id),
         title: draft.title.trim() || untitled,
         icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
-        availability: availabilityLabel(availability, t),
+        // Each resource keeps its own settings: the row never reads the one in the editor.
+        availability: availabilityLabel(entry.state.availability(), t),
         requirement: requirementLabel(
-          requirement,
+          entry.state.requirement(),
           previous ? { title: previous } : null,
           id => this.titleOfPicked(id),
           t,
@@ -520,7 +519,7 @@ export class ResourceWizardComponent {
   /** Upload of the file of the resource in the editor. */
   protected readonly activeUpload = computed<UploadStatus>(() => this.batch.active().upload());
 
-  /** The scope note: how many resources the common settings apply to. */
+  /** The scope note: whose settings these are. In a batch, each resource has its own. */
   protected readonly scopeText = computed(() => {
     this.i18n.lang();
     if (this.editing()) {
