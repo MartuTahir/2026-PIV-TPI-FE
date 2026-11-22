@@ -98,6 +98,15 @@ describe('weightsSumError', () => {
     });
   });
 
+  it('rejects sums whose gap exceeds WEIGHT_TOLERANCE with 5 decimals: 50 + 49.98501', () => {
+    const cards = [card({ points: 50 }), card({ points: 49.98501 })];
+    expect(weightsSumError(cards)).toEqual({
+      kind: 'missing',
+      total: 99.99,
+      amount: 0.01499,
+    });
+  });
+
   it('shows the total of a 99.99999 split as 100 and accepts weights with 5 decimals', () => {
     const three = [33.33333, 33.33333, 33.33333].map(points => card({ points }));
     expect(computeTotals(three).points).toBe(100);

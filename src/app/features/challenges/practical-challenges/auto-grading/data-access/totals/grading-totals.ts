@@ -109,12 +109,17 @@ export function weightsSumError(cards: readonly TestCard[]): WeightsSumError | n
     return null;
   }
 
-  const { points: total } = computeTotals(cards);
-  const gap = Math.round((total - WEIGHT_TOTAL) * 100) / 100;
+  const factor = 10 ** WEIGHT_DECIMALS;
+  const rawSum = cards.reduce((sum, card) => {
+    const p = card.points;
+    return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
+  }, 0);
+  const gap = Math.round((rawSum - WEIGHT_TOTAL) * factor) / factor;
   if (Math.abs(gap) <= WEIGHT_TOLERANCE) {
     return null;
   }
 
+  const { points: total } = computeTotals(cards);
   return { kind: gap > 0 ? 'over' : 'missing', total, amount: Math.abs(gap) };
 }
 

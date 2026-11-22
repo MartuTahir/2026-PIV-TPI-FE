@@ -333,15 +333,16 @@ describe('TestTotalsComponent', () => {
     expect(host.querySelector('[data-testid="validation-status"]')).toBeNull();
   });
 
-  it('filters out POINTS_SUM error under totals-server-errors to avoid redundancy', () => {
+  it('filters out POINTS_SUM error under totals-server-errors only when local weightsError is present', () => {
     renderValidation({
       status: 'invalid',
       errorCardCount: 1,
+      cards: [card(1, 60), card(2, 35)], // local weightsError is missing 5 %
       serverErrors: [
         {
           field: 'suites',
           rule: 'POINTS_SUM',
-          params: { expected: 100, actual: 90 },
+          params: { expected: 100, actual: 95 },
           target: { kind: 'totals' },
         },
       ],
@@ -349,6 +350,25 @@ describe('TestTotalsComponent', () => {
 
     const errors = host.querySelector('[data-testid="totals-server-errors"]');
     expect(errors?.textContent?.trim()).toBe('');
+
+    // When local weightsError is null, POINTS_SUM is kept as defense in depth
+    renderValidation({
+      status: 'invalid',
+      errorCardCount: 1,
+      cards: [card(1, 100)],
+      serverErrors: [
+        {
+          field: 'suites',
+          rule: 'POINTS_SUM',
+          params: { expected: 100, actual: 99.98 },
+          target: { kind: 'totals' },
+        },
+      ],
+    });
+
+    expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).toContain(
+      'Los puntos suman 99.98 y tienen que sumar 100.',
+    );
   });
 
   it.each([
