@@ -125,72 +125,8 @@
   right: 0;
 }
 
-/*
- * Draggable slot around each widget. The slot is the grid item now, so it takes the spans the kit
- * gives a widget: 1, 2 or 4 columns, and the full row once the grid drops to one column.
- */
-.slot {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  min-width: 0;
-  grid-column: span 1;
-  cursor: grab;
-}
-
-.slot[data-size='medium'] {
-  grid-column: span 2;
-}
-
-.slot[data-size='large'] {
-  grid-column: 1 / -1;
-}
-
-@container (width <= 45rem) {
-  .slot {
-    grid-column: 1 / -1;
-  }
-}
-
-/*
- * Mouse and touch drag the whole widget; the grip is for the keyboard only. It stays in the tab
- * order but is invisible until it has keyboard focus, on the top edge clear of the title and menu.
- */
-.grip {
-  position: absolute;
-  top: var(--space-1);
-  left: 50%;
-  z-index: 1;
-  translate: -50% 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.grip:focus-visible {
-  opacity: 1;
-}
-
-.slot.cdk-drag-preview {
-  box-shadow: var(--shadow-card);
-  cursor: grabbing;
-}
-
-.slot.cdk-drag-placeholder {
-  opacity: 0.35;
-}
-
-.slot.cdk-drag-animating,
-.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
-  transition: transform var(--duration-base) var(--ease-out);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .arrow,
-  .grip,
-  .slot.cdk-drag-animating,
-  .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+  .arrow {
     transition: none;
   }
 }
