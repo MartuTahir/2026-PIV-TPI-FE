@@ -38,6 +38,7 @@ describe('AssetCacheService', () => {
       expect(disposed).toHaveBeenCalledOnce();
     },
   );
+
   it('preloads models side by side and lets later loads join the same request', async () => {
     const pending = new Map<string, (gltf: GLTF) => void>();
     const loadAsync = vi

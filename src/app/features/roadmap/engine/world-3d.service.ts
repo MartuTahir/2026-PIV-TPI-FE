@@ -2669,9 +2669,7 @@ export class World3dService {
 
     // Ask for every model of the island at once: the build below still awaits them in order,
     // but each one is then already downloading instead of starting when the previous one ends.
-    // The zombie field lays grass where the other biomes lay water.
-    const groundTiles = this.biome === 'zombie' ? [TILE_GRASS] : [TILE_GRASS, TILE_WATER];
-    this.assets.preload(worldModelUrls(layout, groundTiles));
+    this.assets.preload(worldModelUrls(layout, this.engineModelUrls(layout)));
 
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
@@ -4145,6 +4143,19 @@ export class World3dService {
   }
 
   /** Space: theoretical challenges are characters, not towers. */
+  /**
+   * Models the build picks itself rather than reading them from the layout: the ground tiles
+   * (the probe tile is always grass), the planets of space and the tumbleweeds of the desert.
+   */
+  private engineModelUrls(layout: WorldLayout): string[] {
+    // The zombie field lays grass where water would be, and a flat city lays no tiles at all.
+    const water = this.biome !== 'zombie' && (!layout.city || !!layout.terrain);
+    const urls = water ? [TILE_GRASS, TILE_WATER] : [TILE_GRASS];
+    if (this.biome === 'space') urls.push(...SPACE_PLANETS.map(p => p.model));
+    if (this.biome === 'desert') urls.push(TUMBLEWEED);
+    return urls;
+  }
+
   private isNpcChallenge(m: ModulePlaced): boolean {
     return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
   }

@@ -51,6 +51,39 @@ describe('worldModelUrls', () => {
     expect(urls.some(url => url.startsWith('proc:'))).toBe(false);
   });
 
+  it('leaves out the road pieces of a flat city, which draws its own pavement', () => {
+    const layout = genSectionWorld(section('meadow'), 'course');
+    const roads = [{ q: 0, r: 0, ox: 0, oz: 0, rotY: 0, model: '/road-only.gltf' }];
+
+    expect(worldModelUrls({ ...layout, roads, city: true, terrain: undefined })).not.toContain(
+      '/road-only.gltf',
+    );
+    expect(worldModelUrls({ ...layout, roads, city: false })).toContain('/road-only.gltf');
+  });
+
+  it('keeps the road pieces of a city on hex terrain, which lays them itself', () => {
+    const layout = genSectionWorld(section('meadow'), 'course');
+    const roads = [{ q: 0, r: 0, ox: 0, oz: 0, rotY: 0, model: '/road-only.gltf' }];
+    const terrain = { cells: [] } as unknown as NonNullable<typeof layout.terrain>;
+
+    expect(worldModelUrls({ ...layout, roads, city: true, terrain })).toContain('/road-only.gltf');
+  });
+
+  it('swaps the towers of keeper-handed challenges for the scenery of their annexes', () => {
+    const layout = genSectionWorld(section('meadow'), 'course');
+    const module = { ...layout.modules[0], challenge: 'theoretical' as const, model: '/tower.glb' };
+    const attachment = { ...layout.attachments[0], model: '/annex-prop.glb' };
+    const base = { ...layout, modules: [module], attachments: [attachment] };
+
+    const byNpc = worldModelUrls({ ...base, annexesByNpc: true });
+    expect(byNpc).not.toContain('/tower.glb');
+    expect(byNpc).toContain('/annex-prop.glb');
+
+    const byChest = worldModelUrls({ ...base, annexesByNpc: false });
+    expect(byChest).toContain('/tower.glb');
+    expect(byChest).not.toContain('/annex-prop.glb');
+  });
+
   it('skips the librarian, whose look comes from the avatar kit', () => {
     const layout = genSectionWorld(section('meadow'), 'course');
     const librarian = layout.npcs.find(spot => spot.role === 'librarian');
