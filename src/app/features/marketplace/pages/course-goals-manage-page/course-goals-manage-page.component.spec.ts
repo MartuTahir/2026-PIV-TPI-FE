@@ -22,6 +22,7 @@ import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
@@ -1478,5 +1479,32 @@ describe('CourseGoalsManagePageComponent', () => {
       await settle();
       expect(document.activeElement).toBe(element().querySelector('.goals-results'));
     });
+  });
+
+  it('renders the editor drawer with a return link to the goals list and reloads on close', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    const drawer = fixture.debugElement.query(By.directive(ManageEditorDrawerComponent));
+    expect(drawer).not.toBeNull();
+    const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
+    expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'goals']);
+    expect(drawerComponent.showKindChips()).toBe(false);
+
+    fixture.componentInstance.onDrawerClosed();
+    fixture.detectChanges();
+
+    const reload = http.expectOne(r => isGoalsPageRequest(r));
+    reload.flush({
+      content: sampleGoals,
+      page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+    });
+    await settle();
   });
 });
