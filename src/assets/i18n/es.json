@@ -16231,7 +16231,8 @@
         "catalog": {
           "search": {
             "label": "Buscar parámetro",
-            "placeholder": "Buscar por clave, nombre o descripción"
+            "placeholder": "Buscar por clave, nombre o descripción",
+            "tooShort": "Escribí al menos 2 letras para buscar."
           },
           "filter": {
             "statusLabel": "Estado del parámetro",

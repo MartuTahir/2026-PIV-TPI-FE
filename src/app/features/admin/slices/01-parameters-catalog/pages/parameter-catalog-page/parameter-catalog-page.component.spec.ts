@@ -26,8 +26,17 @@ import {
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
-import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
-import { ParametersService } from '../../data-access/parameters.service';
+import {
+  GlobalParameter,
+  ParameterClassification,
+  isSystemParameter,
+  parameterDisplayName,
+} from '../../data-access/global-parameter.model';
+import {
+  ParameterCatalogPage,
+  ParameterCatalogQuery,
+  ParametersService,
+} from '../../data-access/parameters.service';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
@@ -36,7 +45,7 @@ import {
   ParameterDefinitionRequest,
   ParameterDefinitionResponse,
 } from '../../data-access/parameter-definition-creation.models';
-import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
+import { ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -91,6 +100,60 @@ function stubResource<T>(state: {
   return fake;
 }
 
+/**
+ * What the Backoffice answers for one page of the catalog (`ParameterCatalogFilter`): the tab, the
+ * status and the search over the whole registry, then the order, then the slice.
+ */
+function catalogPageOf(all: GlobalParameter[], query: ParameterCatalogQuery): ParameterCatalogPage {
+  const search = query.search?.toLowerCase();
+  const matching = all
+    .filter(param => isSystemParameter(param) === (query.type === 'SYSTEM'))
+    .filter(
+      param =>
+        query.status === undefined ||
+        (param.status === 'DEPRECATED') === (query.status === 'INACTIVE'),
+    )
+    .filter(
+      param =>
+        !search ||
+        [param.key, param.name, param.description].some(
+          text => text?.toLowerCase().includes(search) ?? false,
+        ),
+    );
+  const sorted = [...matching].sort((a, b) =>
+    query.sort?.column === 'name'
+      ? parameterDisplayName(a).localeCompare(parameterDisplayName(b)) || a.key.localeCompare(b.key)
+      : a.key.localeCompare(b.key),
+  );
+  if (query.sort?.direction === 'desc') {
+    sorted.reverse();
+  }
+  const start = query.page * query.size;
+  return { items: sorted.slice(start, start + query.size), total: matching.length };
+}
+
+/**
+ * The page resource over a stubbed registry: each read answers the current query, as the
+ * Backoffice would, and loading, errors and reloads are the registry's own.
+ */
+function pagedOver(
+  registry: FakeResource<GlobalParameter[]>,
+  query: () => ParameterCatalogQuery,
+): HttpResourceRef<ParameterCatalogPage | undefined> {
+  const page = {
+    value: (): ParameterCatalogPage | undefined => {
+      const all = registry.value();
+      return all === undefined ? undefined : catalogPageOf(all, query());
+    },
+    isLoading: (): boolean => registry.isLoading(),
+    status: (): string => registry.status(),
+    error: (): unknown => registry.error(),
+    reload: (): boolean => registry.reload(),
+    hasValue: (): boolean => registry.hasValue(),
+  };
+  return page as unknown as HttpResourceRef<ParameterCatalogPage | undefined>;
+}
+
 const apiParameters: GlobalParameter[] = [
   {
     key: 'PAR-01',
@@ -129,15 +192,6 @@ const historyEntries: ParameterHistoryEntry[] = [
   },
 ];
 
-describe('matchesQuery', () => {
-  it('should not fail when the parameter has no name nor description', () => {
-    const bare: GlobalParameter = { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' };
-
-    expect(matchesQuery(bare, 'intentos')).toBe(false);
-    expect(matchesQuery(bare, 'par-19')).toBe(true);
-  });
-});
-
 describe('ParameterCatalogPageComponent', () => {
   let fixture: ComponentFixture<ParameterCatalogPageComponent>;
   let resource: FakeResource<GlobalParameter[]>;
@@ -163,6 +217,11 @@ describe('ParameterCatalogPageComponent', () => {
   };
   let downloadCalls: { type: string; format: string }[];
   let downloadResult: Observable<Blob>;
+  /** What the page asks the Backoffice for, read at the moment of the assertion. */
+  let catalogQuery: () => ParameterCatalogQuery;
+  let catalogTabCalls: ParameterClassification[];
+  /** Answer of the whole-tab read; unset, it is the registry's parameters of that tab. */
+  let catalogTabResult: Observable<GlobalParameter[]> | undefined;
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -194,8 +253,23 @@ describe('ParameterCatalogPageComponent', () => {
         {
           provide: ParametersService,
           useValue: {
-            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
-              resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            catalogPageResource: (
+              query: () => ParameterCatalogQuery,
+            ): HttpResourceRef<ParameterCatalogPage | undefined> => {
+              catalogQuery = query;
+              return pagedOver(resource, query);
+            },
+            catalogTab: (type: ParameterClassification): Observable<GlobalParameter[]> => {
+              catalogTabCalls.push(type);
+              return (
+                catalogTabResult ??
+                of(
+                  (resource.value() ?? []).filter(
+                    param => isSystemParameter(param) === (type === 'SYSTEM'),
+                  ),
+                )
+              );
+            },
             capabilitiesResource: (
               ownerMicroservice: () => string | undefined,
             ): HttpResourceRef<MicroserviceCapabilitiesResponse | undefined> => {
@@ -280,6 +354,8 @@ describe('ParameterCatalogPageComponent', () => {
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn(), saveBlob: vi.fn() };
     downloadCalls = [];
     downloadResult = of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    catalogTabCalls = [];
+    catalogTabResult = undefined;
   });
 
   function element(): HTMLElement {
@@ -523,13 +599,104 @@ describe('ParameterCatalogPageComponent', () => {
     expect(pageText).not.toContain('network unavailable');
   });
 
-  it('should merge the registry with the 5 external parameters sorted by key', async () => {
+  it('parameterCatalog_firstLoad_showsThePageTheBackofficeAnsweredWithoutStaticFallbacks', async () => {
+    // GIVEN / WHEN
     await createFixture();
 
-    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
-    expect(rowKeys()[0]).toBe('PAR-01');
-    expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
-    expect(rowKeys()).not.toContain('PAR-21');
+    // THEN: the registry holds every parameter, so nothing is merged in from the browser
+    expect(rowKeys()).toEqual(['PAR-01', 'PAR-19']);
+    expect(fixture.componentInstance.total()).toBe(2);
+    expect(catalogQuery()).toEqual({ type: 'COURSE', status: 'ACTIVE', page: 0, size: 10 });
+  });
+
+  it('parameterCatalog_filtersAndOrder_areAskedOfTheBackofficeAndStartOverFromTheFirstPage', async () => {
+    // GIVEN: the admin is on the second page of the system tab
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.selectTab('system');
+    page.onPageChange(1);
+    expect(catalogQuery().page).toBe(1);
+
+    // WHEN: every filter and an order change
+    page.setStatusFilter('ALL');
+    page.searchQuery.set('  tope ');
+    page.setSort({ key: 'name', direction: 'desc' });
+
+    // THEN: one query carries them all, back on the first page
+    expect(catalogQuery()).toEqual({
+      type: 'SYSTEM',
+      search: 'tope',
+      sort: { column: 'name', direction: 'desc' },
+      page: 0,
+      size: 10,
+    });
+  });
+
+  it('parameterCatalog_codeHeaderSort_asksTheBackofficeToSortByKey', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fixture.componentInstance.setSort({ key: 'code', direction: 'asc' });
+
+    // THEN
+    expect(catalogQuery().sort).toEqual({ column: 'key', direction: 'asc' });
+  });
+
+  it('parameterCatalog_oneLetterTyped_searchesNothingAndSaysWhy', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fixture.componentInstance.searchQuery.set('i');
+    fixture.detectChanges();
+
+    // THEN: one letter would match nearly every row, so it is not sent
+    expect(catalogQuery().search).toBeUndefined();
+    expect(rowKeys()).toEqual(['PAR-01', 'PAR-19']);
+    expect(element().querySelector('.search-note')?.textContent?.trim()).toBe(
+      'Escribí al menos 2 letras para buscar.',
+    );
+
+    // WHEN: a second letter
+    fixture.componentInstance.searchQuery.set('in');
+    fixture.detectChanges();
+
+    // THEN
+    expect(catalogQuery().search).toBe('in');
+    expect(element().querySelector('.search-note')).toBeNull();
+  });
+
+  it('parameterCatalog_pager_countsEveryMatchingParameterAndShowsOnlyThePageAnswered', async () => {
+    // GIVEN: twelve course parameters, ten per page
+    const many: GlobalParameter[] = Array.from({ length: 12 }, (_, index) => ({
+      key: `PAR-${String(index + 30).padStart(2, '0')}`,
+      value: index,
+      version: 1,
+      status: 'CONFIRMED',
+      parameterType: 'COURSE',
+    }));
+    await createFixture({ value: many });
+    expect(rowKeys()).toHaveLength(10);
+    expect(fixture.componentInstance.total()).toBe(12);
+
+    // WHEN
+    fixture.componentInstance.onPageChange(1);
+    fixture.detectChanges();
+
+    // THEN
+    expect(rowKeys()).toEqual(['PAR-40', 'PAR-41']);
+  });
+
+  it('parameterCatalog_value_isNotSortable_becauseItIsFreeJson', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN
+    const sortable = (columns: { key: string; sortable?: boolean }[]): string[] =>
+      columns.filter(column => column.sortable).map(column => column.key);
+    expect(sortable(fixture.componentInstance.courseColumns())).toEqual(['code', 'name']);
+    expect(sortable(fixture.componentInstance.systemColumns())).toEqual(['name']);
   });
 
   it('should flag a dynamic parameter with no declared capability as not connected yet', async () => {
@@ -648,8 +815,10 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     });
 
-    expect(fixture.componentInstance.allParameters().map(param => param.key)).toContain('PAR-27');
-    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 6);
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    expect(rowKeys()).toContain('PAR-27');
   });
 
   it('should keep PAR-27 in the download of the system tab too', async () => {
@@ -657,40 +826,16 @@ describe('ParameterCatalogPageComponent', () => {
       value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
     });
 
-    expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual([
-      'PAR-01',
-      'PAR-19',
-    ]);
-    fixture.componentInstance.activeTab.set('system');
-    expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual(['PAR-27']);
-  });
-
-  it('should keep PAR-26 out of the table and CSV/JSON exports while retaining other parameters', async () => {
-    await createFixture({
-      value: [
-        ...apiParameters,
-        {
-          key: 'PAR-26',
-          name: 'Institutional email domains',
-          value: ['utn.edu.ar'],
-          version: 1,
-          status: 'CONFIRMED',
-        },
-      ],
-    });
-
-    expect(rowKeys()).not.toContain('PAR-26');
-    expect(rowKeys()).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
-
     fixture.componentInstance.exportCatalog('json');
-    fixture.componentInstance.exportCatalog('csv');
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+    fixture.componentInstance.exportCatalog('json');
 
-    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
-    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
-    expect(jsonRows.map(row => row.key)).not.toContain('PAR-26');
-    expect(jsonRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
-    expect(csvRows.map(row => row.key)).not.toContain('PAR-26');
-    expect(csvRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+    expect(catalogTabCalls).toEqual(['COURSE', 'SYSTEM']);
+    const keysOf = (call: number): string[] =>
+      (exportService.exportToJson.mock.calls[call]?.[0] as { key: string }[]).map(row => row.key);
+    expect(keysOf(0)).toEqual(['PAR-01', 'PAR-19']);
+    expect(keysOf(1)).toEqual(['PAR-27']);
   });
 
   it('should show the key as title when the backend sends no name', async () => {
@@ -811,8 +956,19 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  it('should show the value of external parameters that are enabled', async () => {
-    await createFixture();
+  it('should show the value of a parameter whose value has several parts', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 'PAR-03',
+          name: 'Monedas por desafío',
+          value: { mandatory: 100, optional: 50 },
+          version: 1,
+          status: 'CONFIRMED',
+          parameterType: 'COURSE',
+        },
+      ],
+    });
 
     const value = rowOf('PAR-03')?.querySelector('app-parameter-value');
     expect(
@@ -1052,16 +1208,6 @@ describe('ParameterCatalogPageComponent', () => {
       isDynamic: true,
       valueType: 'BOOLEAN',
     });
-  });
-
-  it('should open the modal for an enabled parameter that was previously external', async () => {
-    await createFixture();
-
-    fixture.componentInstance.openEditModal(EXTERNAL_PARAMETERS[0]);
-    fixture.detectChanges();
-
-    expect(modal()).not.toBeNull();
-    expect(modal()?.parameter().key).toBe(EXTERNAL_PARAMETERS[0].key);
   });
 
   it('should close the modal when it emits cancelled', async () => {
@@ -1714,6 +1860,54 @@ describe('ParameterCatalogPageComponent', () => {
         expect(rows.map(row => row.key)).toEqual(['PAR-01', 'PAR-19']);
       });
 
+      it('exportCatalog_tabReadFails_tellsTheAdminAndSavesNothing', async () => {
+        // GIVEN
+        await createFixture();
+        catalogTabResult = throwError(() => new HttpErrorResponse({ status: 503 }));
+
+        // WHEN
+        fixture.componentInstance.exportCatalog('csv');
+
+        // THEN
+        expect(exportService.exportToCsv).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al descargar',
+          'No se pudo descargar el archivo. Probá de nuevo en unos minutos.',
+        );
+        expect(fixture.componentInstance.isBuildingFile()).toBe(false);
+      });
+
+      it('exportCatalog_tabStillReading_doesNotReadItTwiceAndKeepsPdfAvailable', async () => {
+        // GIVEN
+        await createFixture();
+        const pending = new Subject<GlobalParameter[]>();
+        catalogTabResult = pending;
+
+        // WHEN
+        fixture.componentInstance.exportCatalog('json');
+        fixture.componentInstance.exportCatalog('csv');
+        fixture.detectChanges();
+
+        // THEN
+        expect(catalogTabCalls).toEqual(['COURSE']);
+        expect(element().querySelector('.page-head generic-dropdown')?.textContent).toContain(
+          'Descargando…',
+        );
+        const disabled = Object.fromEntries(
+          fixture.componentInstance.exportFormats().map(item => [item.id, item.disabled]),
+        );
+        expect(disabled).toEqual({ json: true, csv: true, pdf: false, xlsx: false });
+
+        // WHEN: the tab arrives
+        pending.next(apiParameters);
+        pending.complete();
+
+        // THEN
+        expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+        expect(exportService.exportToCsv).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.isBuildingFile()).toBe(false);
+      });
+
       it('shows nothing to export in a tab the registry has no parameters for', async () => {
         await createFixture();
         fixture.componentInstance.selectTab('system');
@@ -1839,8 +2033,8 @@ describe('ParameterCatalogPageComponent', () => {
           fixture.componentInstance.exportFormats().map(item => [item.id, item.disabled]),
         );
         expect(disabled).toEqual({
-          json: undefined,
-          csv: undefined,
+          json: false,
+          csv: false,
           pdf: true,
           xlsx: true,
         });
@@ -2190,6 +2384,16 @@ describe('ParameterCatalogPageComponent', () => {
   });
 
   describe('parameter deletion', () => {
+    // The registry holds every parameter: PAR-06 is a system one the Backoffice lists.
+    const par06: GlobalParameter = {
+      key: 'PAR-06',
+      name: 'Precio de una vida',
+      value: 300,
+      version: 1,
+      parameterType: 'SYSTEM',
+      status: 'CONFIRMED',
+    };
+
     it('opens confirm modal with parameter key when picking delete action on system tab', async () => {
       // GIVEN
       await createFixture({
@@ -2225,7 +2429,7 @@ describe('ParameterCatalogPageComponent', () => {
 
     it('cancels delete and closes confirm modal without calling mutation service', async () => {
       // GIVEN
-      await createFixture();
+      await createFixture({ value: [...apiParameters, par06] });
       fixture.componentInstance.selectTab('system');
       fixture.detectChanges();
       pickAction('PAR-06', 'Eliminar');
@@ -2241,7 +2445,7 @@ describe('ParameterCatalogPageComponent', () => {
 
     it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
       // GIVEN
-      await createFixture();
+      await createFixture({ value: [...apiParameters, par06] });
       fixture.componentInstance.selectTab('system');
       fixture.detectChanges();
       pickAction('PAR-06', 'Eliminar');
@@ -2263,7 +2467,7 @@ describe('ParameterCatalogPageComponent', () => {
       deleteResult = throwError(
         () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
       );
-      await createFixture();
+      await createFixture({ value: [...apiParameters, par06] });
       fixture.componentInstance.selectTab('system');
       fixture.detectChanges();
       pickAction('PAR-06', 'Eliminar');
@@ -2294,7 +2498,7 @@ describe('ParameterCatalogPageComponent', () => {
       deleteResult = throwError(
         () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
       );
-      await createFixture();
+      await createFixture({ value: [...apiParameters, par06] });
       fixture.componentInstance.selectTab('system');
       fixture.detectChanges();
       pickAction('PAR-06', 'Eliminar');
@@ -2362,7 +2566,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyItem?.disabled).toBeFalsy();
 
       // Attempting to open edit or delete modal directly returns false
-      const par06Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-06');
+      const par06Param = fixture.componentInstance.pageParameters().find(p => p.key === 'PAR-06');
       expect(fixture.componentInstance.openEditModal(par06Param!)).toBe(false);
       expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
     });
@@ -2388,7 +2592,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       const par06Matches = fixture.componentInstance
-        .allParameters()
+        .pageParameters()
         .filter(p => p.key === 'PAR-06');
       expect(par06Matches.length).toBe(1);
       expect(par06Matches[0].status).toBe('DEPRECATED');
@@ -2412,16 +2616,25 @@ describe('ParameterCatalogPageComponent', () => {
       // THEN
       expect(comp.activeTab()).toBe('course');
       expect(comp.columns().map(c => c.key)).toEqual(['code', 'name', 'value', 'actions']);
-      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
-      // All filtered parameters in course tab are not system parameters
-      expect(
-        comp.filteredParameters().every(p => !['PAR-06', 'PAR-07', 'PAR-24'].includes(p.key)),
-      ).toBe(true);
+      expect(catalogQuery().type).toBe('COURSE');
+      expect(rowKeys()).toEqual(['PAR-01', 'PAR-19']);
     });
 
     it('switches to system tab and renders system parameters without key column', async () => {
       // GIVEN
-      await createFixture();
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+          },
+        ],
+      });
       const comp = fixture.componentInstance;
 
       // WHEN
@@ -2431,9 +2644,8 @@ describe('ParameterCatalogPageComponent', () => {
       // THEN
       expect(comp.activeTab()).toBe('system');
       expect(comp.columns().map(c => c.key)).toEqual(['name', 'value', 'actions']);
-      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
-      expect(comp.filteredParameters().some(p => p.key === 'PAR-06')).toBe(true);
-      expect(comp.filteredParameters().every(p => p.key !== 'PAR-01')).toBe(true);
+      expect(catalogQuery().type).toBe('SYSTEM');
+      expect(comp.pageParameters().map(p => p.key)).toEqual(['PAR-06']);
     });
 
     it('resets page to 0 when tab changes or search query changes', async () => {
