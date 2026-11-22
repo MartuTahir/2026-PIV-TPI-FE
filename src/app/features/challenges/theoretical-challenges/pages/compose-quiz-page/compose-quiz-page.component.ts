@@ -77,7 +77,6 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
-  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
@@ -402,7 +401,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericStepper,
     GenericTitle,
     GenericTextarea,
-    GenericTooltip,
     GenericViewToggle,
     NgTemplateOutlet,
     RouterLink,
