@@ -75,6 +75,7 @@ import {
   CourseFunctionStatus,
 } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
 /** Every use has its key controls in the drawer of the card of its function. */
 const USES = PERSONAL_KEY_USES;
@@ -187,6 +188,7 @@ export class CourseAiPanelComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly cohortContext = inject(CohortContextFacade);
 
   readonly courseId = input.required<string>();
   /** A use was turned on or off: whoever shows the course AI refreshes it. */
@@ -218,6 +220,16 @@ export class CourseAiPanelComponent {
   /** How each function stands in the course today, and what is scheduled. */
   readonly aiFunctions = this.models.courseAiFunctionsResource(() => this.courseId());
   readonly aiFunctionsFailed = computed(() => !!this.aiFunctions.error());
+  /**
+   * The "IA del curso" switches of this course, saved next to the panel: the status of every
+   * function depends on them, but the request above only knows the course.
+   */
+  private readonly courseAiSwitches = computed(() => {
+    const cohort = this.cohortContext.cohort();
+    return cohort?.id === this.courseId()
+      ? `${cohort.aiEnabled}|${cohort.authoringEnabled}`
+      : undefined;
+  });
   readonly statusViews = computed<AiFunctionStatusView[]>(() =>
     this.aiFunctionsFailed() ? [] : this.aiFunctions.value().map(item => this.viewOf(item)),
   );
@@ -404,6 +416,14 @@ export class CourseAiPanelComponent {
   });
 
   constructor() {
+    let seenSwitches: string | undefined;
+    effect(() => {
+      const switches = this.courseAiSwitches();
+      if (switches !== undefined && seenSwitches !== undefined && switches !== seenSwitches) {
+        untracked(() => this.aiFunctions.reload());
+      }
+      seenSwitches = switches ?? seenSwitches;
+    });
     effect(() => {
       // A disabled key cannot be tested (404): it only offers what it already registered.
       for (const card of this.chatCards().filter(item => item.state === 'ACTIVE')) {
@@ -599,6 +619,8 @@ export class CourseAiPanelComponent {
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
+          // The card still said "suspendida".
+          this.aiFunctions.reload();
           this.changed.emit();
         },
         error: (failure: unknown) => this.fail(use, failure),
@@ -871,9 +893,15 @@ export class CourseAiPanelComponent {
       if (code === PERSONAL_KEY_TERMS_REQUIRED) {
         this.termsResource.reload();
       }
+      // Another teacher may have turned a key on or off meanwhile: show the use as it is now.
+      this.reloadUses();
       return;
     }
     const problem = toProviderProblem(failure);
+    if (problem.status === 404 || problem.status === 409) {
+      // The activation is gone or changed under us (another teacher): read it again.
+      this.reloadUses();
+    }
     // A refusal (4xx) keeps its own reason (its code, or its agreed type); only a failure of the
     // service itself gets the "not available" text.
     this.toast.error(
@@ -883,6 +911,11 @@ export class CourseAiPanelComponent {
         : userErrorMessage(failure, this.i18n, this.i18n.t('admin.llm.common.unexpected')),
     );
     this.cards.reload();
+  }
+
+  private reloadUses(): void {
+    this.activations.reload();
+    this.aiFunctions.reload();
   }
 
   private setErrorCode(use: PersonalKeyUse, code: string | undefined): void {
