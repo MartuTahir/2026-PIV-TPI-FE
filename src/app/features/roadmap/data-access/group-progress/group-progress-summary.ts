@@ -35,6 +35,22 @@ export function summarizeGroupProgress(progress: GroupProgress): GroupProgressSu
   const students = progress.students;
   const totalStudents = progress.totalStudents ?? students.length;
 
+  // These values are computed over the entire group by Roadmap, independently of the page.
+  // Older versions omit them, so keep the full-roster fallback for compatibility.
+  if (
+    progress.averageProgress !== undefined &&
+    progress.averageXp !== undefined &&
+    progress.studentsWithoutProgress !== undefined
+  ) {
+    return {
+      group: progress.group,
+      totalStudents,
+      averageProgress: progress.averageProgress,
+      averageXp: progress.averageXp,
+      studentsWithoutProgress: progress.studentsWithoutProgress,
+    };
+  }
+
   const eligibleForProgress = students.filter(student => student.totalNodes > 0);
   const averageProgress =
     eligibleForProgress.length > 0

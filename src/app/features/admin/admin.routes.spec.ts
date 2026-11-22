@@ -19,6 +19,7 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
@@ -66,6 +67,7 @@ const REAL_ROUTE_PATHS = [
   'alerts',
   'llm/providers',
   'llm/models',
+  'llm/base-guide',
   'llm/student-keys',
   'llm/golden-set',
   'llm/golden-set/launch',
@@ -272,6 +274,7 @@ describe('ADMIN_ROUTES', () => {
       'parameters/:key/history',
       'llm/providers',
       'llm/models',
+      'llm/base-guide',
       'llm/student-keys',
       'llm/golden-set',
       'llm/golden-set/launch',
@@ -688,6 +691,7 @@ const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'parameters', capability: 'readParameters' },
   { path: 'parameters/:key/history', capability: 'readParameters' },
   { path: 'llm/providers', capability: 'viewAiProviders' },
+  { path: 'llm/base-guide', capability: 'viewAiCalibration' },
 ];
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
@@ -738,8 +742,19 @@ describe('admin route guards (05-N3)', () => {
     });
   }
 
+  // The review and run of a calibration and the base guide hold pending edits: leaving them asks first.
+  for (const path of [
+    'llm/golden-set/review/:rubricId',
+    'llm/golden-set/runs/:runId',
+    'llm/base-guide',
+  ]) {
+    it(`holds back leaving "${path}" with the unsaved-changes guard`, () => {
+      expect(findAnyRoute(path).canDeactivate).toContain(unsavedChangesGuard);
+    });
+  }
+
   // Confirming a rubric or new cases also starts the calibration: both capabilities are needed.
-  for (const path of ['llm/golden-set/create', 'llm/golden-set/new-cases']) {
+  for (const path of ['llm/golden-set/create']) {
     it(`guards "${path}" with the authoring and the launch capabilities`, () => {
       expect(findAnyRoute(path).canMatch?.length).toBe(2);
     });

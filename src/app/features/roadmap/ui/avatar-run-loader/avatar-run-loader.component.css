@@ -14,6 +14,14 @@
   transition: background-color 700ms ease;
 }
 
+/* No card: the loader sits straight on the overlay of the page that hosts it. */
+:host(.is-bare) {
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
 :host([data-accent='primary']) {
   --loader-accent: var(--tpi-primary);
 }

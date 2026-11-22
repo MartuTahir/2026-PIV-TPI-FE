@@ -11,6 +11,7 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { fakeCourseKpiPageBackend } from '../../testing/fake-course-kpi-page.testing';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 /**
@@ -63,6 +64,7 @@ async function mount(i18n: Provider, platform: CsatKpi, courses: CsatKpi[]): Pro
       {
         provide: KpiDashboardService,
         useValue: {
+          coursePageResource: fakeCourseKpiPageBackend(() => courseKpis()).coursePageResource,
           kpi,
           courseKpis,
           platformKpis: {

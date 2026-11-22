@@ -91,6 +91,27 @@ describe('DirectConversationViewComponent', () => {
     expect(writes).toContain(480);
   });
 
+  it('keeps the reader where they are when a message changes in place, like a voice note loading', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const feed = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="log"]')!;
+    const writes: number[] = [];
+    Object.defineProperty(feed, 'scrollHeight', { value: 480, configurable: true });
+    Object.defineProperty(feed, 'scrollTop', {
+      get: () => 0,
+      set: (value: number) => writes.push(value),
+      configurable: true,
+    });
+
+    fixture.componentRef.setInput('messages', [
+      { ...teacherMessage, audioSource: { status: 'loading' } },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(writes).toEqual([]);
+  });
+
   it('forwards report output when a message is reported', () => {
     fixture.detectChanges();
     const reported = vi.fn();

@@ -14,38 +14,11 @@
   opacity: 0.8;
 }
 
-.podium-cinema::before,
-.podium-cinema::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  height: clamp(2.75rem, 7vh, 4rem);
-  background: var(--bg-app);
-}
-
-.podium-cinema::before {
-  top: 0;
-}
-
-.podium-cinema::after {
-  bottom: 0;
-}
-
 .podium-cinema-skip {
   position: absolute;
-  inset-inline-end: var(--space-4);
-  top: calc(clamp(2.75rem, 7vh, 4rem) / 2);
-  pointer-events: auto;
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
-.podium-cinema-sound {
-  position: absolute;
   inset-inline-start: var(--space-4);
-  top: calc(clamp(2.75rem, 7vh, 4rem) / 2);
+  inset-block-start: var(--space-3);
   pointer-events: auto;
-  transform: translateY(-50%);
   z-index: 1;
 }
 

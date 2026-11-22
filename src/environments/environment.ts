@@ -2,6 +2,8 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
   // Off until the endpoints are deployed; `npm run dev:help-mock` turns it on against `npm run mock:auth`.
   helpFromManual: false,
@@ -35,4 +37,7 @@ export const environment = {
   // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
   // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
   notebookKeyChoiceEnabled: false,
+  // Virtual peer code review (VPCR): the student review attempt, the authoring workbench and the
+  // teacher submission view. Off in production until the screens are visually validated.
+  vpcrEnabled: true,
 };

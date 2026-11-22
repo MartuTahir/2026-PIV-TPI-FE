@@ -524,11 +524,11 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('links back to the grades of the cohort it came from, inside the app', () => {
+  it('links back to the Entregas tab of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
 
-    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/submissions');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));
@@ -701,7 +701,7 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(crumbs).toEqual([
         { label: 'Mis cursos', path: '/courses' },
         { label: 'Course', path: '/courses/cohort-1/general' },
-        { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
+        { label: 'Entregas', path: '/courses/cohort-1/submissions' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });

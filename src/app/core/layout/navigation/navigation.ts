@@ -20,7 +20,6 @@ export type NavIconName =
   | 'bag'
   | 'store'
   | 'backpack'
-  | 'dice'
   | 'map'
   | 'bot'
   | 'survey'
@@ -128,7 +127,9 @@ const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.cour
  */
 const studentCourses: NavItem = {
   ...courses,
-  // Mis cursos is the student's home (the courses and the summary widgets): it leads to the
+  labelKey: 'navbar.items.dashboard',
+  icon: 'home',
+  // Inicio is the student's home (the courses and the summary widgets): it leads to the
   // dashboard and stays lit on the course list and inside every course.
   path: '/dashboard',
   namedHome: true,
@@ -145,12 +146,6 @@ const market: NavItem = {
   courseSection: 'market',
   match: ['/marketplace'],
 };
-/** The game rooms of a course (Sala de Juegos): a global page that picks the course. */
-const gameRooms: NavItem = {
-  path: '/game-rooms',
-  labelKey: 'navbar.items.gameRooms',
-  icon: 'dice',
-};
 /**
  * The stores of the courses the staff manages (Tienda): the course picker whose title the
  * breadcrumb repeats. The market of each course stays a tab of the course.
@@ -160,10 +155,6 @@ const staffMarket: NavItem = {
   labelKey: 'navbar.items.marketplace',
   icon: 'store',
 };
-/** The staff economy shortcuts (Tienda, Sala de Juegos), for whoever manages course catalogs. */
-function staffEconomyItems(can: (capability: Capability) => boolean): NavItem[] {
-  return can('manageCourseCatalog') ? [staffMarket, gameRooms] : [];
-}
 /** The inventory of the student (Mochila): a section of the global wallet with its own item. */
 const backpack: NavItem = {
   path: '/accounting/inventory',
@@ -215,8 +206,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
   const ordered = [
     overview,
     ...(groups.length > 0 ? [groups[0]] : []),
-    courses,
-    ...staffEconomyItems(can),
+    adminCourses,
     ...groups.slice(1),
     ...(settings ? [settings] : []),
   ];
@@ -326,8 +316,8 @@ function managerNavigation(navigation: RoleNavigation): RoleNavigation {
  * course (progress, ranking, community, grades, AI...) is a tab of the course, not a rail item.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  STUDENT: { primary: [studentCourses, market, gameRooms, wallet, backpack], secondary: [] },
-  PROFESSOR: { primary: [dashboard, courses, staffMarket, gameRooms], secondary: [] },
+  STUDENT: { primary: [studentCourses, market, wallet, backpack], secondary: [] },
+  PROFESSOR: { primary: [dashboard, courses, staffMarket], secondary: [] },
   GESTOR: managerNavigation(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
 };
@@ -349,8 +339,8 @@ export function navigationForRole(
     const granted = hasOrganizationGit ? backofficeGroupItems(can) : [];
     const navigation =
       granted.length > 0
-        ? { primary: [dashboard, ...granted], secondary: [courses] }
-        : { primary: [dashboard, courses], secondary: [] };
+        ? { primary: [dashboard, ...granted], secondary: [adminCourses] }
+        : { primary: [dashboard, adminCourses], secondary: [] };
     return role === 'GESTOR' ? managerNavigation(navigation) : navigation;
   }
   // A PROFESSOR reads the teacher panel from the course tab, so it gets no rail item of its own.

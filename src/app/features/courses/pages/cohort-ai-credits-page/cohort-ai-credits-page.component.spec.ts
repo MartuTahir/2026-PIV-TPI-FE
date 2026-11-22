@@ -59,7 +59,12 @@ describe('CohortAiCreditsPageComponent', () => {
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
   /** Route snapshot, so a test can open the page as it is reached from a student detail. */
   let snapshot: { paramMap: ParamMap; queryParamMap: ParamMap };
+  /** Reads of the course pool and of the Market pools answered so far. */
+  let poolReads = 0;
+  let marketReads = 0;
   beforeEach(async () => {
+    poolReads = 0;
+    marketReads = 0;
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
@@ -136,6 +141,7 @@ describe('CohortAiCreditsPageComponent', () => {
   });
   function flushPool(): void {
     for (const req of http.match(request => request.url.endsWith('/ai-budget/credits'))) {
+      poolReads++;
       req.flush({
         course_cohort_id: cohort().id,
         unit: 'CREDITS',
@@ -156,6 +162,7 @@ describe('CohortAiCreditsPageComponent', () => {
   function flushPools(): void {
     for (const req of http.match(request => request.url.endsWith('/market/pools'))) {
       if (req.cancelled) continue;
+      marketReads++;
       if (pools === null) {
         req.flush({ code: 'ROUTE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
         continue;
@@ -222,7 +229,10 @@ describe('CohortAiCreditsPageComponent', () => {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(6);
+    const activeTab = host.querySelector('app-course-ai-section-nav a[aria-current="page"]');
+    expect(activeTab?.getAttribute('href')).toBe(
+      '/courses/' + cohort().id + '/ai-consumption/credits',
+    );
     expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);
@@ -330,6 +340,28 @@ describe('CohortAiCreditsPageComponent', () => {
     await settle();
     http.expectNone(() => true);
     expect(page.allLoaded()).toBe(true);
+  });
+  it('reads the summary again after a write even when a poll was already reading it', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    // The poll left before the write: Angular ignores a reload while it is on its way.
+    const beforeWrite = request(BASE);
+    page.refreshAfterWrite();
+    await pending();
+    beforeWrite.flush(summary);
+    await pending();
+
+    const afterWrite = http.match(req => req.url === BASE);
+    expect(afterWrite).toHaveLength(1);
+    afterWrite[0].flush(summaryWithConsumed('5000.000'));
+    for (let round = 0; round < 4; round++) {
+      await pending();
+      for (const req of http.match(r => r.url === BASE + '/students')) req.flush(students);
+    }
+    await settle();
+    expect(page.summary.value()?.financial.balance.consumed.exactCredits).toBe('5000.000');
   });
   it('tells the professor why credits cannot be distributed in a course without budget', async () => {
     canWrite.set(true);
@@ -662,6 +694,40 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(roster.reload).not.toHaveBeenCalled();
     expect(page.allLoaded()).toBe(true);
   });
+  it('retries an unavailable student table on the next poll even with an unchanged summary', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    const page = fixture.componentInstance;
+    expect(page.allLoaded()).toBe(false);
+
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush(students);
+    await settle();
+
+    expect(page.allLoaded()).toBe(true);
+    expect(text()).toContain('Ana Pérez');
+  });
+
+  it('labels an inactive roster member whose credit figures are unavailable', async () => {
+    const current = roster.value();
+    if (!current) throw new Error('Missing test roster');
+    roster.value.set({
+      ...current,
+      students: current.students.map(member =>
+        member.userId === 'student-without-records' ? { ...member, status: 'WITHDRAWN' } : member,
+      ),
+    });
+    await load();
+    const labels = (fixture.nativeElement as HTMLElement).querySelectorAll('.student-status');
+    expect(labels).toHaveLength(1);
+    expect(labels[0].textContent?.trim()).toBe('Inactivo');
+    expect(labels[0].closest('td')?.textContent).toContain('Bruno Díaz');
+  });
+
   it('reads the student pages again only when the course balance changed', async () => {
     await load();
     const page = fixture.componentInstance;
@@ -683,6 +749,43 @@ describe('CohortAiCreditsPageComponent', () => {
     await settle();
     expect(roster.reload).not.toHaveBeenCalled();
     expect(page.allLoaded()).toBe(true);
+  });
+  it('reads the course pool and the Market pools again when the polled balance changed', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    const [pool, market] = [poolReads, marketReads];
+
+    // The same balance again: nothing else is read.
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    await settle();
+    expect([poolReads, marketReads]).toEqual([pool, market]);
+
+    // Another teacher or an admin moved credits.
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summaryWithConsumed('424242.000'));
+    await pending();
+    request(BASE + '/students').flush(students);
+    await settle();
+
+    expect(poolReads).toBeGreaterThan(pool);
+    expect(marketReads).toBeGreaterThan(market);
+  });
+  it('reads the course pool and the Market pools again when a top-up fails', async () => {
+    canWrite.set(true);
+    await load();
+    const [pool, market] = [poolReads, marketReads];
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+
+    administration.failed.emit();
+    await settle();
+
+    expect(poolReads).toBeGreaterThan(pool);
+    expect(marketReads).toBeGreaterThan(market);
   });
   it('ends loading with an error when the backend repeats a student cursor', async () => {
     tick();
@@ -735,7 +838,13 @@ describe('CohortAiCreditsPageComponent', () => {
       ];
       await load();
       const figures = header();
-      for (const label of ['Créditos del curso', 'Total', 'Repartido', 'En Mercado', 'Disponible'])
+      for (const label of [
+        'Distribución de créditos',
+        'Total',
+        'Repartido',
+        'En Mercado',
+        'Disponible',
+      ])
         expect(figures).toContain(label);
       // En Mercado = 14 × 50 000 + 9 000 over every page; Disponible is distributable_credits as sent.
       expect(figures).toContain('709.000');

@@ -17,6 +17,11 @@ const INPUT_WINDOW_MS = 2000;
 export class IntegrityCaptureDirective implements OnDestroy {
   readonly integrityItemVersionId = input.required<number>();
   readonly integritySnapshot = input<unknown>();
+  /**
+   * Off for a read-only question (the review of a submitted attempt): nothing done there is an answer,
+   * so no event is recorded at all (copy, paste, keystrokes, input deltas or answer snapshots).
+   */
+  readonly integrityEnabled = input(true);
   private readonly telemetry = inject(IntegrityTelemetryService);
   private readonly injector = inject(Injector);
   private readonly fields = new WeakMap<Element, FieldStats>();
@@ -25,6 +30,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
 
   @HostListener('copy')
   onCopy(): void {
+    if (!this.integrityEnabled()) return;
     const selected = window.getSelection();
     const selection = selected?.toString() ?? '';
     if (!selection) return;
@@ -40,6 +46,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
 
   @HostListener('paste', ['$event'])
   onPaste(event: ClipboardEvent): void {
+    if (!this.integrityEnabled()) return;
     const target = event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
     const text = event.clipboardData?.getData('text/plain') ?? '';
@@ -52,6 +59,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
 
   @HostListener('keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (!this.integrityEnabled()) return;
     const target = this.textField(event.target);
     if (!target) return;
     const stats = this.stats(target);
@@ -62,6 +70,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
 
   @HostListener('input', ['$event'])
   onInput(event: Event): void {
+    if (!this.integrityEnabled()) return;
     const target = this.textField(event.target);
     if (!target) return;
     const stats = this.stats(target);

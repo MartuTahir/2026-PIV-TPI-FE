@@ -78,7 +78,7 @@
   max-width: calc(100% - 2 * var(--space-4));
 }
 
-/* Over the left edge of the scene; the dial places itself and clips at the edge. */
+/* The wheel sits over the left edge of the scene. */
 .podium3d-emotes {
   position: absolute;
   z-index: 5;
@@ -87,11 +87,15 @@
   pointer-events: none;
 }
 
-.podium3d-equip {
+.podium3d-equip-actions {
   position: absolute;
   z-index: 6;
   inset-block-end: var(--space-5);
   inset-inline-start: var(--space-5);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-inline-size: min(20rem, calc(100% - 2 * var(--space-5)));
 }
 
 .podium3d-steps {
@@ -241,17 +245,21 @@
 
 .podium3d.immersed .podium3d-controls {
   bottom: var(--space-4);
+  inset-inline: var(--space-4) auto;
 }
 
 .podium3d-dance-status {
-  position: absolute;
-  z-index: 5;
-  inset-block-end: var(--space-4);
-  inset-inline-start: var(--space-4);
   margin: 0;
   padding: var(--space-2);
   color: var(--tpi-text);
   background: var(--tpi-surface);
   border-radius: var(--radius-control);
   font-size: var(--fs-small);
+}
+
+.podium3d > .podium3d-dance-status {
+  position: absolute;
+  z-index: 5;
+  inset-block-end: calc(var(--space-5) + 8.5rem);
+  inset-inline-start: var(--space-4);
 }

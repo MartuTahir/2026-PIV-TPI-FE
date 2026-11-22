@@ -137,7 +137,7 @@ describe('CourseAiModelsComponent', () => {
     ]);
     fixture.detectChanges();
     const text = host().querySelector('[data-item="AGENT"]')?.textContent ?? '';
-    expect(text).toContain('el agente del curso está apagado');
+    expect(text).toContain('el asistente del cuaderno está apagado');
   });
 
   it('theCodeAgentWithoutAnyModel_saysItIsDisabledInsteadOfTheOrganizationModel', () => {

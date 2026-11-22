@@ -309,9 +309,6 @@ export class CohortContextFacade {
             ...(updated.authoringEnabled !== undefined
               ? { authoringEnabled: updated.authoringEnabled }
               : {}),
-            ...(updated.casinoEnabled !== undefined
-              ? { casinoEnabled: updated.casinoEnabled }
-              : {}),
           }
         : current,
     );

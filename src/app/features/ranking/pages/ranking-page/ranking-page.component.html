@@ -1,5 +1,5 @@
 <section class="ranking-page" [class.immersive]="fullScreen()">
-  <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
+  <!-- Keep the cover only while the 3D world loads; characters can appear progressively. -->
   @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
       <!-- three.js comes with the loader: deferred, so the preloaded ranking route does not carry it. -->
@@ -212,11 +212,18 @@
               class="export-btn"
               variant="secondary"
               size="sm"
-              [disabled]="lines().length === 0"
+              [disabled]="lines().length === 0 || exportingCsv()"
               (click)="exportCsv()"
             >
-              {{ 'ranking.page.export.csv' | t }}
+              {{
+                (exportingCsv() ? 'ranking.page.export.exporting' : 'ranking.page.export.csv') | t
+              }}
             </generic-button>
+            @if (exportFailed()) {
+              <generic-callout tone="warning" role="status">
+                {{ 'ranking.page.export.failed' | t }}
+              </generic-callout>
+            }
           }
         </div>
       </div>
@@ -309,6 +316,9 @@
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
+              [manualSort]="true"
+              [sortKey]="tableSortKey()"
+              [sortDir]="tableSortDirection()"
               [rowTone]="staffRowTone"
               [rowToneLabels]="rowToneLabels()"
               [separatorRow]="isCutRow"
@@ -410,36 +420,45 @@
                 }
               </ng-template>
               <ng-template genericTableCell="pos" let-row>
-                <app-ranking-place
-                  [position]="row['pos']"
-                  [shared]="!!row['shared']"
-                  [tiebreakKey]="row['tiebreak'] ?? null"
-                />
+                @if (!row['omitPosition']) {
+                  <app-ranking-place
+                    [position]="row['pos']"
+                    [shared]="!!row['shared']"
+                    [tiebreakKey]="row['tiebreak'] ?? null"
+                  />
+                }
               </ng-template>
               <ng-template genericTableCell="name" let-row>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
-                @if (row['hidden'] || studentFieldHidden(row, 'name')) {
+                @if (row['hidden']) {
                   <span class="blurred" aria-hidden="true">
                     {{ 'ranking.page.hidden.student' | t }}
                   </span>
                   <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
                 } @else {
                   @let line = lineOf(row);
+                  @let hideName = !line.isMe && hidePeerIdentity();
+                  @let label = hideName ? ('ranking.page.hidden.student' | t) : line.label;
                   <span class="who">
-                    <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
+                    @if (!hideName) {
+                      <generic-avatar size="sm" [src]="photoOf(line)" [name]="label" />
+                    }
                     <span class="who-text">
-                      <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for a
-                       student, except the own. -->
                       <button
                         type="button"
                         genericButton
                         variant="link"
                         class="who-open"
                         [attr.id]="line.isMe ? 'ranking-my-row' : null"
-                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                        [attr.aria-label]="'ranking.detail.open' | t: { name: label }"
                         (click)="openDetail(line)"
                       >
-                        {{ line.label }}
+                        <span
+                          [class.blurred]="hideName"
+                          [attr.aria-hidden]="hideName ? true : null"
+                        >
+                          {{ label }}
+                        </span>
                       </button>
                       @if (line.isMe) {
                         <generic-badge tone="primary" size="sm">
@@ -515,7 +534,7 @@
                 <generic-pagination
                   appAnnouncePagination
                   [(page)]="page"
-                  [total]="filteredLines().length"
+                  [total]="pageTotal()"
                   [(pageSize)]="pageSize"
                   (pageSizeChange)="page.set(0)"
                   [pageSizeOptions]="pageSizeOptions"
@@ -605,6 +624,7 @@
       >
         <app-ranking-detail
           [row]="sel"
+          [rules]="view()?.rules"
           [hiddenFields]="configuredStudentView()?.hiddenFields ?? []"
           [courseId]="courseId()"
           [total]="total()"

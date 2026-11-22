@@ -5,12 +5,10 @@ import { AvatarDancePlayback } from '../../harbor/data-access/avatar-dance-playb
 import type { AvatarBuild } from './avatar-modular.service';
 import type { View } from './camera-controller';
 import type { Avatar } from '../domain/world-gen/world-gen';
+import { insideAny, pushOutside, type GroundCircle } from '../domain/world-gen/stand-spot';
+import { GroundPetFollower } from './ground-pet-follower';
 
-export interface Collider {
-  x: number;
-  z: number;
-  r: number;
-}
+export type Collider = GroundCircle;
 
 export interface FogFrontier {
   x: number;
@@ -27,6 +25,8 @@ const VEL_TURN = 2.6;
 const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 
 export class CharacterController {
+  /** Shared ground sampler; flat legacy layouts retain their previous behaviour. */
+  terrainHeight: (x: number, z: number) => number = () => 0;
   public char: THREE.Group | null = null;
   public mixer: THREE.AnimationMixer | null = null;
 
@@ -46,6 +46,9 @@ export class CharacterController {
   /** Modular avatar effects (RGB + pets): advanced by the world loop. */
   private fxTick: ((t: number, dt: number) => void) | null = null;
   private groundPet: THREE.Object3D | null = null;
+  private readonly groundPetFollower: GroundPetFollower;
+  private petWalkable: Set<string> | null = null;
+  private petColliders: readonly Collider[] = [];
   private avatarBuild: AvatarBuild | null = null;
   private stepElapsed = 0;
   private inputBlocked = false;
@@ -57,7 +60,16 @@ export class CharacterController {
     private sx: number,
     private sz: number,
     private readonly onFootstep?: (running: boolean) => void,
-  ) {}
+  ) {
+    this.groundPetFollower = new GroundPetFollower(
+      sx * 0.5,
+      sx * SPEED_BASE,
+      (x, z) => this.terrainHeight(x, z),
+      (x, z) =>
+        (this.petWalkable?.has(this.hexAt(x, z)) ?? true) &&
+        !insideAny({ x, z }, this.petColliders, this.sx * 0.12),
+    );
+  }
 
   bindInput(canvas?: HTMLCanvasElement): void {
     const kd = (e: KeyboardEvent): void => {
@@ -151,6 +163,11 @@ export class CharacterController {
     return this.target !== null;
   }
 
+  /** Read-only navigation preview; the minimap never changes movement state. */
+  remainingRoute(): readonly { x: number; z: number }[] {
+    return this.target ? [this.target, ...this.route] : [];
+  }
+
   async loadAnimations(): Promise<void> {
     try {
       const [mclips, gclips] = await Promise.all([
@@ -171,6 +188,7 @@ export class CharacterController {
   }
 
   async setAvatar(avatar: Avatar | AvatarBuild, scene: THREE.Scene): Promise<void> {
+    this.groundPetFollower.reset();
     const prevPos = this.char?.position ? this.char.position.clone() : null;
     const prevRot = this.char?.rotation.y ?? 0;
 
@@ -211,7 +229,9 @@ export class CharacterController {
         this.groundPet = avatar.groundPet;
         scene.add(avatar.groundPet);
       }
-      this.fxTick = (t, dt): void => avatar.tick(t, dt);
+      const motion = (pet: THREE.Group, _time: number, dt: number): boolean =>
+        this.groundPetFollower.update(pet, g, dt);
+      this.fxTick = (t, dt): void => avatar.tick(t, dt, motion);
     }
     const scale = (this.sx / h) * 0.5625;
     g.scale.setScalar(scale);
@@ -298,6 +318,8 @@ export class CharacterController {
   ): void {
     const char = this.char;
     if (!char) return;
+    this.petWalkable = walkableHexes;
+    this.petColliders = colliders;
     isLocked ||= this.inputBlocked;
 
     const f = new THREE.Vector2(-Math.sin(camYaw), -Math.cos(camYaw));
@@ -366,17 +388,7 @@ export class CharacterController {
       if (!this.mixer) char.position.y = 0;
     }
 
-    // Circular obstacle collisions
-    for (const c of colliders) {
-      const dx = char.position.x - c.x;
-      const dz = char.position.z - c.z;
-      const d = Math.hypot(dx, dz);
-      const min = c.r + this.sx * 0.25;
-      if (d > 0.001 && d < min) {
-        char.position.x = c.x + (dx / d) * min;
-        char.position.z = c.z + (dz / d) * min;
-      }
-    }
+    for (const c of colliders) pushOutside(char.position, c, this.sx * 0.25);
 
     // Island boundary clamp
     const dc = Math.hypot(char.position.x, char.position.z);
@@ -421,6 +433,15 @@ export class CharacterController {
       this.stuckFrames = 0;
     }
 
+    if (
+      Math.abs(
+        this.terrainHeight(char.position.x, char.position.z) - this.terrainHeight(px0, pz0),
+      ) >
+      this.sx * 0.3 + 1e-6
+    ) {
+      char.position.x = px0;
+      char.position.z = pz0;
+    }
     const advanced = Math.hypot(char.position.x - px0, char.position.z - pz0) > 0.0005;
     if (moving && advanced && !isLocked) {
       this.stepElapsed += dt;
@@ -433,6 +454,12 @@ export class CharacterController {
     }
     if (emoting && this.emote) this.emote.update(dt);
     else this.mixer?.update(dt);
+    if (!emoting)
+      char.position.y =
+        this.terrainHeight(char.position.x, char.position.z) +
+        (!this.mixer && moving && advanced
+          ? Math.abs(Math.sin(t * (running ? 14 : 10))) * 0.08
+          : 0);
   }
 
   /** Advances RGB and pets of the modular avatar (no-op with a legacy body). */
@@ -446,6 +473,9 @@ export class CharacterController {
   }
 
   dispose(): void {
+    this.groundPetFollower.reset();
+    this.petWalkable = null;
+    this.petColliders = [];
     this.stopMovement();
     this.disposers.forEach(d => d());
     this.disposers = [];

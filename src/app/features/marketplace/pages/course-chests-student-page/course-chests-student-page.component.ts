@@ -29,8 +29,10 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import {
   ChestStudentPrize,
   ChestStudentView,
@@ -172,27 +174,25 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             (prizeRetried)="retryLoadPrize()"
             (stopped)="onRouletteStopped($event)"
           >
-            @if (totalChests() > pageSizeOptions[0]) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  [page]="page()"
-                  [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
-                  allowCustomPageSize
-                  [total]="totalChests()"
-                  [noun]="'marketplace.chests.student.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  (pageChange)="onPageChange($event)"
-                  (pageSizeChange)="setPageSize($event)"
-                />
-              </div>
-            }
+            <div class="pagination-wrapper">
+              <generic-pagination
+                [page]="page()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                [total]="totalChests()"
+                [noun]="'marketplace.chests.student.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
           </app-chests-view>
         }
       </ng-template>
@@ -309,6 +309,19 @@ export class CourseChestsStudentPageComponent {
       const id = this.chestInAddress();
       untracked(() => this.followAddress(id));
     });
+
+    // Chests reload silently in the background so newly created chests or state changes
+    // appear without pressing F5. Polling is paused while a purchase, roulette or order
+    // is in progress.
+    pollEvery(
+      () => {
+        this.chestsResource.reload();
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () => this.chestsResource.isLoading() || this.isBusy(),
+      },
+    );
   }
 
   protected readonly isBusy = computed(

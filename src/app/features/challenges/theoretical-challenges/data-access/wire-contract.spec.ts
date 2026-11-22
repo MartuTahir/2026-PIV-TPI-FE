@@ -164,7 +164,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       navigation: 'FREE',
       level_kind: 'WALKWAY',
       shuffle_questions: false,
-      show_correction: true,
     });
     req.flush({
       content_id: 'c-1',
@@ -646,41 +645,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(teacherView.content.value()?.shuffleQuestions).toBe(true);
   });
 
-  it('reads show_correction of the teacher view as showCorrection, false when the correction is hidden', async () => {
-    const teacherView = TestBed.inject(TeacherContentViewService);
-    teacherView.view('c-1');
-    TestBed.tick();
-
-    controller.expectOne('/api/theoretical-challenge/contents/c-1/teacher-view').flush({
-      content_id: 'c-1',
-      grade_scale: 100,
-      quiz_mode: 'STANDARD',
-      show_correction: false,
-      questions: [],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(teacherView.content.value()?.showCorrection).toBe(false);
-  });
-
-  it('leaves showCorrection absent when the teacher view does not send show_correction', async () => {
-    const teacherView = TestBed.inject(TeacherContentViewService);
-    teacherView.view('c-2');
-    TestBed.tick();
-
-    controller.expectOne('/api/theoretical-challenge/contents/c-2/teacher-view').flush({
-      content_id: 'c-2',
-      grade_scale: 100,
-      quiz_mode: 'STANDARD',
-      questions: [],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    // Absent means the correction is on: the composer reads it that way (`showCorrection ?? true`).
-    expect(teacherView.content.value()).toBeDefined();
-    expect(teacherView.content.value()?.showCorrection).toBeUndefined();
-  });
-
   it('reads the 409 of FORWARD_ONLY by its field and key (HU74)', () => {
     let error: unknown;
     TestBed.inject(StudentAttemptService)
@@ -1021,6 +985,10 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
 
   it('reads the total-grade conflicts by their snake_case keys, with no student field', async () => {
     const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() => service.totalGradesFor(() => ''));
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => ''),
+    );
     TestBed.tick();
 
     controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([
@@ -1037,7 +1005,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
       .flush([]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(service.totalGrades.value()).toEqual([
+    expect(totalGrades.value()).toEqual([
       {
         attemptId: 'att-1',
         contentId: 'c-1',
@@ -1046,10 +1014,15 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
         gradeScale: 10,
       },
     ]);
+    expect(pointsConflicts.value()).toEqual([]);
   });
 
   it('reads the score conflicts by their snake_case keys, the correction id included', async () => {
     const service = TestBed.inject(RecalculationConflictsService);
+    const totalGrades = TestBed.runInInjectionContext(() => service.totalGradesFor(() => ''));
+    const pointsConflicts = TestBed.runInInjectionContext(() =>
+      service.pointsConflictsFor(() => ''),
+    );
     TestBed.tick();
 
     controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([]);
@@ -1066,7 +1039,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
     ]);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(service.pointsConflicts.value()).toEqual([
+    expect(pointsConflicts.value()).toEqual([
       {
         correctionId: 'corr-1',
         contentId: 'c-1',
@@ -1077,6 +1050,7 @@ describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () =
         gradeScale: 10,
       },
     ]);
+    expect(totalGrades.value()).toEqual([]);
   });
 
   it('reads the grade in force after a decision as camelCase, with a null audit when nothing changed', () => {

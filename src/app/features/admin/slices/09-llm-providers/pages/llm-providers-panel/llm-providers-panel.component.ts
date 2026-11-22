@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, switchMap } from 'rxjs';
+import { filter, Observable, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -50,6 +50,7 @@ import {
   needsKey,
   NewProvider,
   ProviderCard,
+  ProviderModel,
   ProviderProblem,
   ProviderProtocol,
   ProviderTestState,
@@ -62,6 +63,10 @@ import {
   hostOf,
   platformHostOf,
 } from '../../data-access/llm-provider-presets';
+import {
+  CapabilityLimitsInput,
+  limitsFailureKey,
+} from '../../data-access/capability-limits.models';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
@@ -75,6 +80,7 @@ import {
   ProviderDrawerMode,
 } from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
 import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-drawer/llm-provider-detail-drawer.component';
+import { LlmCapabilityLimitsModalComponent } from '../../ui/llm-capability-limits-modal/llm-capability-limits-modal.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
@@ -98,7 +104,13 @@ const FAILURE_KEYS: Readonly<Record<ProviderAction, string>> = {
 type Overlay =
   | { readonly kind: 'detail'; readonly id: string }
   | { readonly kind: ProviderDrawerMode; readonly card: ProviderCard | null }
-  | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
+  | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] }
+  | {
+      readonly kind: 'limits';
+      readonly card: ProviderCard;
+      readonly model: ProviderModel;
+      readonly clear: boolean;
+    };
 
 const VIEW_KEY = 'tpi.view.admin.llmProviders';
 
@@ -197,6 +209,7 @@ const ONNX_PROTOCOL = 'onnx-local';
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
     LlmProviderDrawerComponent,
+    LlmCapabilityLimitsModalComponent,
     LlmRemoveProviderModalComponent,
     TPipe,
   ],
@@ -219,7 +232,7 @@ export class LlmProvidersPanelComponent {
    * have it: the card then leads with it, and the detail shows it as its first block.
    */
   readonly spentByKey = input<Readonly<Record<string, string>>>({});
-  /** "Ir a Modelos LLM" from the remove confirmation. */
+  /** "Ir a Funciones" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
   readonly changed = output<void>();
@@ -669,6 +682,81 @@ export class LlmProvidersPanelComponent {
           }
         },
       });
+  }
+
+  /** Platform administrators load and remove the limits; teachers only see their state. */
+  readonly canManageLimits = computed(
+    () => this.scope().kind === 'global' && this.permissions.can('manageAiProviders'),
+  );
+
+  /** Reason of the last failed save or removal of limits, shown inside their modal. */
+  readonly limitsError = signal<string | null>(null);
+
+  /**
+   * @param model the chat model to certify by hand
+   * @param clear whether the modal asks to remove the manual limits instead of loading them
+   */
+  openLimits(model: ProviderModel, clear: boolean): void {
+    const card = this.overlayCard();
+    if (!card) {
+      return;
+    }
+    this.limitsError.set(null);
+    this.openOverlay({ kind: 'limits', card, model, clear });
+  }
+
+  /** Closes the limits modal and goes back to the provider's detail. */
+  closeLimits(): void {
+    const card = this.overlayCard();
+    this.limitsError.set(null);
+    this.busy.set(false);
+    this.overlay.set(card ? { kind: 'detail', id: card.id } : null);
+  }
+
+  /** @param limits what the administrator typed */
+  saveLimits(limits: CapabilityLimitsInput): void {
+    const overlay = this.overlay();
+    if (overlay?.kind !== 'limits') {
+      return;
+    }
+    this.runLimits(
+      this.service.setCapabilityLimits(overlay.card.id, overlay.model.id, limits),
+      overlay.model,
+      'admin.llm.providers.limits.toast.saved',
+    );
+  }
+
+  /** Confirmed "Quitar límites cargados a mano". */
+  clearLimits(): void {
+    const overlay = this.overlay();
+    if (overlay?.kind !== 'limits') {
+      return;
+    }
+    this.runLimits(
+      this.service.clearCapabilityLimits(overlay.card.id, overlay.model.id),
+      overlay.model,
+      'admin.llm.providers.limits.toast.cleared',
+    );
+  }
+
+  private runLimits(call: Observable<unknown>, model: ProviderModel, toastKey: string): void {
+    this.busy.set(true);
+    this.limitsError.set(null);
+    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.toast.success(this.i18n.t(toastKey, { model: model.modelId }));
+        this.closeLimits();
+        this.refresh();
+      },
+      error: (failure: unknown) => {
+        this.busy.set(false);
+        const problem = toProviderProblem(failure);
+        this.limitsError.set(this.i18n.t(limitsFailureKey(problem.status)));
+        if (problem.status === 404 || problem.status === 409) {
+          this.refresh();
+        }
+      },
+    });
   }
 
   onGoToModels(): void {

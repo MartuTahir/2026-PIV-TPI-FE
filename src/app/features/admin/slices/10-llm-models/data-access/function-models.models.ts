@@ -115,9 +115,6 @@ function statusOf(error: unknown): number | null {
 /** The Tutor and the Code agent take a principal and up to this many backups. */
 export const MAX_BACKUPS = 2;
 
-/** A provider holds at most this many registered models (409 `model_limit` otherwise). */
-export const MAX_MODELS_PER_PROVIDER = 3;
-
 /**
  * A model the selectors offer, registered or only discovered. `ref` identifies it before it has a
  * deployment id: `credentialId|modelId`.
@@ -332,11 +329,31 @@ export type ChatModerationChain = TutorChain;
 /** The chat moderation takes a principal that decides and at most one backup (OpenAPI 4.6.0). */
 export const MAX_CHAT_MODERATION_BACKUPS = 1;
 
+/**
+ * A warning that comes with a valid assignment without blocking it. The code is stable so the screen
+ * picks its own text; it is never shown as it is.
+ */
+export interface AssignmentWarning {
+  readonly code: 'EVALUATOR_B_SAME_FAMILY' | (string & {});
+  readonly message?: string;
+}
+
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string | null;
   /** Retained by the service for compatibility. */
   readonly inheritedFrom?: null;
+  /** Present only when the assignment is valid but deserves a notice. */
+  readonly warning?: AssignmentWarning | null;
+}
+
+/**
+ * @param saved the answer of an assignment
+ * @returns whether the second evaluator was assigned from the same model family as the principal
+ */
+export function hasSameFamilyWarning(saved: unknown): boolean {
+  const warning = (saved as { warning?: AssignmentWarning | null } | null)?.warning;
+  return warning?.code === 'EVALUATOR_B_SAME_FAMILY';
 }
 
 /** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
@@ -399,6 +416,8 @@ export interface CourseAssignment {
   readonly assignedByUserId?: string | null;
   /** When (ISO-8601). */
   readonly assignedAt?: string | null;
+  /** Present only when the assignment is valid but deserves a notice. */
+  readonly warning?: AssignmentWarning | null;
 }
 
 /** Why the platform cut a personal key: no balance left at the provider, or repeated failures. */

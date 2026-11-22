@@ -50,7 +50,7 @@ import {
 import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
-import { describeBundleError } from '../../data-access/bundle-errors';
+import { describeBundleErrors } from '../../data-access/bundle-errors';
 import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
@@ -68,12 +68,6 @@ import {
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
 } from '../../data-access/rubric-authoring.models';
-import {
-  InstitutionalOffer,
-  InstitutionalOfferService,
-  isStaleOffer,
-  OfferDecision,
-} from '../../data-access/institutional-offer-api';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
 import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
@@ -155,7 +149,6 @@ export class AuthoringFlowPageComponent {
   readonly store = inject(AuthoringFlowStore);
   readonly request = inject(PlatformAiRequest);
   private readonly api = inject(RubricAuthoringService);
-  private readonly offers = inject(InstitutionalOfferService);
   /** The course, or the platform for the admin: same screens, other endpoints. */
   readonly scope = inject(AUTHORING_SCOPE);
   private readonly router = inject(Router);
@@ -316,15 +309,12 @@ export class AuthoringFlowPageComponent {
       this.loadBase(courseId, base.id);
       return;
     }
-    this.finishBegin(!base && !pending);
+    this.finishBegin();
   }
 
-  private finishBegin(offerProposal: boolean): void {
+  private finishBegin(): void {
     this.initialSignature = this.snapshot();
     this.ready.set(true);
-    // Only a new rubric from scratch is offered the institutional template, and only once.
-    const courseId = this.courseId();
-    if (offerProposal && courseId && !this.scope.platform) this.loadOffer(courseId);
   }
 
   /**
@@ -343,7 +333,7 @@ export class AuthoringFlowPageComponent {
       this.store.loadBaseDraft(levels, cases);
       this.baseCasesMissing.set(!cases?.length);
       this.beginning = false;
-      this.finishBegin(false);
+      this.finishBegin();
     };
     // "Ajustar puntajes" names the cases of the run (`cases=`): those are the ones it calibrated,
     // whatever the newest set prepared for the rubric is. Without it the newest one is used.
@@ -406,100 +396,6 @@ export class AuthoringFlowPageComponent {
     if (!this.openWhenSaved) return;
     this.openWhenSaved = false;
     this.openRequest();
-  }
-
-  // ---- Platform template proposal --------------------------------------------------------
-
-  /** What the server says the course decided about the current template; null until read. */
-  readonly offer = signal<InstitutionalOffer | null>(null);
-
-  /**
-   * The template the admin offers and the teacher has not answered yet. It is the one the offer
-   * names, which may not be the latest of the catalog; without it in the catalog there is nothing
-   * to load, so nothing is asked.
-   */
-  readonly proposal = computed(() => {
-    const offer = this.offer();
-    if (offer?.status !== 'PENDING' || !offer.rubric_version_id) return null;
-    return (
-      (this.templates?.value()?.items ?? []).find(item => item.id === offer.rubric_version_id) ??
-      null
-    );
-  });
-  readonly proposalOpen = signal(false);
-  /** A decision on its way: a second click must not send it twice. */
-  readonly deciding = signal(false);
-
-  /** Reads the offer and asks the teacher only when it is pending; a failed read asks nothing. */
-  private loadOffer(courseId: string): void {
-    // error-toast-exempt: a background read; if it fails nothing is proposed and the flow starts as usual.
-    this.offers.offer(courseId).subscribe({
-      next: offer => {
-        this.offer.set(offer);
-        if (this.proposal()) this.proposalOpen.set(true);
-      },
-      error: () => this.offer.set(null),
-    });
-  }
-
-  /** Saves that the course uses the proposal, then loads it to use as it is or to change it. */
-  acceptProposal(): void {
-    const proposal = this.proposal();
-    // The dialog stays open, its buttons disabled, until the decision is saved.
-    if (!proposal) {
-      this.proposalOpen.set(false);
-      return;
-    }
-    this.decide('ACCEPTED', proposal.id, () => {
-      this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
-      this.initialSignature = this.snapshot();
-    });
-  }
-
-  /** Saves that the course declines the proposal: the flow starts blank and it is not asked again. */
-  declineProposal(): void {
-    // A decision on its way is not overridden: the dialog closes when it is saved.
-    if (this.deciding()) return;
-    const proposal = this.proposal();
-    this.proposalOpen.set(false);
-    if (proposal) this.decide('REJECTED', proposal.id, () => undefined);
-  }
-
-  /**
-   * One decision at a time. A stale answer means the admin published another template meanwhile:
-   * the offer is read again and asked anew. Any other failure keeps what the teacher chose for
-   * this session and says it was not saved, so it will be asked again next time.
-   */
-  private decide(decision: OfferDecision, versionId: string, apply: () => void): void {
-    const courseId = this.courseId();
-    if (this.deciding()) return;
-    if (!courseId) {
-      // Nothing can be saved without the course: the dialog is not left open with no effect.
-      this.proposalOpen.set(false);
-      return;
-    }
-    this.deciding.set(true);
-    this.offers
-      .decide(courseId, decision, versionId)
-      .pipe(finalize(() => this.deciding.set(false)))
-      .subscribe({
-        next: offer => {
-          this.proposalOpen.set(false);
-          this.offer.set(offer);
-          apply();
-        },
-        error: (failure: unknown) => {
-          // Closed first: a stale offer is read again and may ask about the new template.
-          this.proposalOpen.set(false);
-          if (isStaleOffer(failure)) {
-            this.toast.info(this.i18n.t('calibrationFlow.proposal.stale'));
-            this.loadOffer(courseId);
-            return;
-          }
-          apply();
-          this.toast.warning(this.i18n.t('calibrationFlow.proposal.notSaved'));
-        },
-      });
   }
 
   private snapshot(): string {
@@ -906,8 +802,8 @@ export class AuthoringFlowPageComponent {
           }
           this.pasteCheck.set({
             valid: false,
-            problems: result.errors.map(error =>
-              this.problemText(describeBundleError(error, criteria)),
+            problems: result.errors.flatMap(error =>
+              describeBundleErrors(error, criteria).map(problem => this.problemText(problem)),
             ),
           });
         },
@@ -1074,7 +970,7 @@ export class AuthoringFlowPageComponent {
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
       const criteria = this.store.criteria();
-      this.store.serverProblems.set(errors.map(error => describeBundleError(error, criteria)));
+      this.store.serverProblems.set(errors.flatMap(error => describeBundleErrors(error, criteria)));
       this.confirmError.set(this.i18n.t('calibrationFlow.confirm.invalid'));
       return;
     }

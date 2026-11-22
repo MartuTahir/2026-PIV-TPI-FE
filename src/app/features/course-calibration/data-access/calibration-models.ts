@@ -57,7 +57,7 @@ export interface CalibrationModelChoice {
    * candidates): nothing is preselected and the picker says why.
    */
   readonly defaultMissing: Signal<boolean>;
-  /** Where the models of the scope are assigned ("Modelos LLM"); null when there is no such screen. */
+  /** Where the models of the scope are assigned ("Funciones"); null when there is no such screen. */
   readonly manageLink: Signal<string[] | null>;
   reload(): void;
 }

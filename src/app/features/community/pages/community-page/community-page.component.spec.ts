@@ -1946,9 +1946,10 @@ describe('CommunityPageComponent', () => {
       expect(vote).toHaveBeenCalledWith('p1', -1);
     });
 
-    it('features a question with the reason written in a modal, then reloads the feed', () => {
+    it('features a question with the reason written in a modal, then reloads the feed and the side column', () => {
       communityService.moderate.mockReturnValue(of({}));
       const reload = vi.spyOn(component.feed, 'reload').mockImplementation(() => undefined);
+      const sideReload = vi.spyOn(component.side, 'reload').mockImplementation(() => undefined);
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
 
       feedCmp().featureRequested.emit(feedCard());
@@ -1969,6 +1970,7 @@ describe('CommunityPageComponent', () => {
         tone: 'success',
       });
       expect(reload).toHaveBeenCalled();
+      expect(sideReload).toHaveBeenCalledTimes(1);
       expect(panel()).toBeUndefined();
     });
 
@@ -2076,8 +2078,9 @@ describe('CommunityPageComponent', () => {
       expect(communityService.deletePost).not.toHaveBeenCalled();
     });
 
-    it('deletes on confirm, drops the post from both stores and toasts, without reloading', () => {
+    it('deletes on confirm, drops the post from both stores, refreshes the side column and toasts, without reloading the lists', () => {
       communityService.deletePost.mockReturnValue(of(undefined));
+      const sideReload = vi.spyOn(component.side, 'reload').mockImplementation(() => undefined);
       const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
       const discoveryRemove = vi
         .spyOn(component.discovery, 'removePost')
@@ -2096,6 +2099,7 @@ describe('CommunityPageComponent', () => {
       expect(discoveryRemove).toHaveBeenCalledWith('p1');
       expect(feedReload).not.toHaveBeenCalled();
       expect(discoveryReload).not.toHaveBeenCalled();
+      expect(sideReload).toHaveBeenCalledTimes(1);
       expect(toast).toHaveBeenCalledWith('community.thread.deleteConfirm.successPost', {
         tone: 'success',
       });
@@ -2118,10 +2122,12 @@ describe('CommunityPageComponent', () => {
     it.each([
       [failure(409), 'community.thread.errors.locked'],
       [failure(409, 'https://x/errors/community-read-only'), 'community.thread.errors.readOnly'],
+      [failure(409, 'https://x/errors/forum-archived'), 'errors.byCode.COMMUNITY_FORUM_ARCHIVED'],
       [failure(403), 'community.thread.errors.accessDenied'],
       [failure(500), 'community.thread.deleteConfirm.error'],
     ])('keeps the post and says why when the delete fails (%#)', (error, key) => {
       communityService.deletePost.mockReturnValue(throwError(() => error));
+      const sideReload = vi.spyOn(component.side, 'reload').mockImplementation(() => undefined);
       const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
       const discoveryRemove = vi
         .spyOn(component.discovery, 'removePost')
@@ -2135,6 +2141,7 @@ describe('CommunityPageComponent', () => {
 
       expect(feedRemove).not.toHaveBeenCalled();
       expect(discoveryRemove).not.toHaveBeenCalled();
+      expect(sideReload).not.toHaveBeenCalled();
       expect(toast).toHaveBeenCalledWith(key, { tone: 'danger' });
       expect(deleteModal()?.open()).toBe(false);
     });
@@ -2194,6 +2201,18 @@ describe('CommunityPageComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
       expect(router.url).toBe(url);
     });
+
+    it.each(['/?foro=f-1', '/?tab=recent&browse=1&foro=f1'])(
+      'refreshes the side column after publishing with %s',
+      async url => {
+        await open(url);
+        const sideReload = vi.spyOn(component.side, 'reload').mockImplementation(() => undefined);
+
+        component.onQuestionPublished();
+
+        expect(sideReload).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(
       'swaps the discovery sections for the results with %s',

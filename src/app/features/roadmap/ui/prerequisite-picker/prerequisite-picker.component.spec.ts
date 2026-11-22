@@ -253,6 +253,54 @@ describe('PrerequisitePickerComponent', () => {
     expect(rowOf('Unidad 1').textContent).not.toContain('3 elementos');
   });
 
+  it('says a closed section with one element hides "1 elemento", not "1 elementos"', () => {
+    open();
+
+    pointerClick(foldOf('Unidad 2'));
+    fixture!.detectChanges();
+
+    expect(rowOf('Unidad 2').textContent).toContain('1 elemento');
+    expect(rowOf('Unidad 2').textContent).not.toContain('1 elementos');
+  });
+
+  it('keeps a section the teacher opened when the host rebuilds the tree', () => {
+    create(SECTIONS);
+    fixture!.componentRef.setInput('startCollapsed', true);
+    fixture!.detectChanges();
+    pointerClick(foldOf('Unidad 1'));
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+
+    // A store update hands a new array with the same content: the fold must not reset.
+    fixture!.componentRef.setInput('sections', structuredClone(SECTIONS));
+    fixture!.detectChanges();
+
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+    expect(rows().some(row => row.textContent?.includes('Nodo A'))).toBe(true);
+    expect(foldOf('Unidad 2').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps a section open while a search narrows the tree and widens it again', () => {
+    create(SECTIONS);
+    fixture!.componentRef.setInput('startCollapsed', true);
+    fixture!.detectChanges();
+    pointerClick(foldOf('Unidad 1'));
+    fixture!.detectChanges();
+
+    // The finder filters on every keystroke: only Unidad 1 with Nodo B is left.
+    const narrowed: PrerequisiteSection[] = [
+      { ...SECTIONS[0], nodes: [SECTIONS[0].nodes[1]], sections: [] },
+    ];
+    fixture!.componentRef.setInput('sections', narrowed);
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+    expect(rows().some(row => row.textContent?.includes('Nodo B'))).toBe(true);
+
+    fixture!.componentRef.setInput('sections', SECTIONS);
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('drops the pick on Esc', () => {
     open(['a']);
     let cleared = 0;
@@ -337,6 +385,82 @@ describe('PrerequisitePickerComponent', () => {
 
     expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
     expect(toggled).toEqual([]);
+  });
+
+  it('stacks the name and tag pill, the parent location, and the blocked reason inside .row-text', () => {
+    create([
+      {
+        element: {
+          id: 'u1',
+          kind: 'section',
+          name: 'Unidad 1',
+          path: '',
+          blocked: true,
+          reason: 'Es esta misma sección.',
+          self: true,
+        },
+        nodes: [],
+        sections: [
+          {
+            element: {
+              id: 'z1',
+              kind: 'section',
+              name: '1.1 Documentos BSON',
+              path: 'Unidad 1: Introducción a NoSQL',
+              blocked: true,
+              reason: 'No se puede elegir: contiene a esta sección o está dentro de ella.',
+            },
+            nodes: [],
+            sections: [],
+          },
+        ],
+      },
+      {
+        element: {
+          id: 'u2',
+          kind: 'section',
+          name: 'Unidad 2',
+          path: '',
+          blocked: false,
+        },
+        nodes: [],
+        sections: [
+          {
+            element: {
+              id: 'z2',
+              kind: 'section',
+              name: '2.1 Consultas',
+              path: 'Unidad 2',
+              blocked: true,
+              reason: 'No se puede elegir: contiene a esta sección o está dentro de ella.',
+            },
+            nodes: [],
+            sections: [],
+          },
+        ],
+      },
+    ]);
+
+    const selfRow = rowOf('Unidad 1');
+    expect(selfRow.classList.contains('blocked')).toBe(true);
+    expect(selfRow.getAttribute('data-depth')).toBe('0');
+    expect(selfRow.querySelector('.row-reason')?.textContent).toContain('Es esta misma sección.');
+
+    const subRow = rowOf('2.1 Consultas');
+    expect(subRow.classList.contains('blocked')).toBe(true);
+    expect(subRow.classList.contains('nested')).toBe(true);
+    expect(subRow.getAttribute('data-depth')).toBe('1');
+    expect(subRow.style.getPropertyValue('--row-depth')).toBe('1');
+    const text = subRow.querySelector('.row-text');
+    expect(text).not.toBeNull();
+    expect(text?.querySelector('.row-head .row-name')?.textContent?.trim()).toBe('2.1 Consultas');
+    expect(text?.querySelector('.row-head generic-badge.row-tag')?.textContent?.trim()).toBe(
+      'Subsección',
+    );
+    expect(text?.querySelector('.row-path')?.textContent?.trim()).toBe('Unidad 2');
+    expect(text?.querySelector('.row-reason')?.textContent?.trim()).toBe(
+      'No se puede elegir: contiene a esta sección o está dentro de ella.',
+    );
   });
 
   describe('cards layout (Figma 2.7b–d)', () => {

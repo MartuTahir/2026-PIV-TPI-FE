@@ -539,12 +539,16 @@ const NOTHING_SAVED: Progress = {
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
   // `.create-page`): the same look on both screens without a copy. This page's own sheet goes last.
+  // Order matters: the node wizard sheets are consecutive source slices and must stay in sequence.
   styleUrls: [
     '../../../challenges/pages/challenge-create-page/challenge-create-page.component.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.layout.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.cards.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.overrides.css',
     './challenge-node-create-page.component.css',
+    './challenge-node-create-page.component.practical.css',
+    './challenge-node-create-page.component.review.css',
+    './challenge-node-create-page.component.review-detail.css',
   ],
   encapsulation: ViewEncapsulation.None,
   // One task in the whole window: the course header and tabs step aside and the page fits the
@@ -1798,17 +1802,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       tone: questionTypeTone(type),
     }));
   });
-  /** How the student moves through the quiz and whether the correction is shown at the end. */
+  /** How the student moves through the quiz and when the correction is shown. */
   readonly reviewQuizMode = computed(() => {
     this.i18n.lang();
     const composer = this.composer();
     if (!composer) return [];
     const key = 'challengeNodeCreate.review.quiz.';
+    const release = this.form.settings().correctionRelease ?? 'ON_PASS';
     return [
       this.i18n.t(
         key + (composer.navigation() === 'FREE' ? 'navigationFree' : 'navigationForward'),
       ),
-      this.i18n.t(key + (composer.showCorrection() ? 'correctionShown' : 'correctionHidden')),
+      this.i18n.t(`challengeCreate.rules.correctionRelease.${release}`),
     ];
   });
 
@@ -2627,9 +2632,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ),
           },
           {
-            label: answer('correction.label'),
-            value: answer(
-              composer?.showCorrection() === false ? 'correction.never' : 'correction.end',
+            label: t('challengeCreate.rules.correctionReleaseLabel'),
+            value: t(
+              `challengeCreate.rules.correctionRelease.${settings.correctionRelease ?? 'ON_PASS'}`,
             ),
           },
         ];
@@ -3486,6 +3491,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setLivesMode(value: string): void {
     if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
+    if (value === 'NONE') this.clearRetries();
   }
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */
@@ -3580,6 +3586,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setExamMode(on: boolean): void {
     if (on && !this.examAvailable()) return;
     this.examMode.set(on);
+    // An exam takes no life and allows no items; with no life there are no free attempts either.
+    if (on) {
+      this.setItemsAllowed('off');
+      this.clearRetries();
+    }
+  }
+
+  /** «No consume vida» has no attempts without losing one: the value goes back to none. */
+  private clearRetries(): void {
+    this.form.retries.set('0');
+    this.form.settings.update(s => ({
+      ...s,
+      cooldownMinutes: 0,
+      retryPenaltyPercent: 0,
+      countedAttempt: 'BEST',
+    }));
   }
 
   /** «Sin» sends no prerequisite but keeps what was marked; «Con» gives it back and unfolds. */

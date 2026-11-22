@@ -156,8 +156,8 @@ describe('AuthoringFlowStore', () => {
 
     store.setDraft(bundle(['claridad', 'correccion']), 'prompt');
     expect(store.confirmKey()).not.toBe(key);
-    store.setCaseCount(9);
-    expect(store.caseCount()).toBe(5);
+    store.setCaseCount(20);
+    expect(store.caseCount()).toBe(12);
     expect(store.draftReady()).toBe(false);
   });
 

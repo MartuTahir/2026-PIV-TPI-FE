@@ -56,13 +56,6 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
     align: 'start',
     courses: false,
   },
-  {
-    id: 'summary',
-    page: 'home',
-    element: 'app-student-home [aria-labelledby="student-summary-title"]',
-    side: 'top',
-    align: 'start',
-  },
   { id: 'inbox', page: 'home', element: 'app-topbar .inbox', side: 'bottom', align: 'end' },
   {
     id: 'account',

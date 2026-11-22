@@ -18,28 +18,30 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericAvatar,
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
+  GenericFilter,
   GenericFilterChips,
+  GenericFilterGroup,
+  GenericFilterSelection,
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
+  GenericStatusLabel,
+  GenericStatusTone,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
-  Tone,
 } from '@2026-p4-fe/ui';
 
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
+import { SpringPage } from '../../../../core/pagination/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -51,7 +53,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
-import { AdminUser } from '../../data-access/admin-users.model';
+import { AdminUser, UsersListQuery, UsersListSortKey } from '../../data-access/admin-users.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
@@ -66,7 +68,7 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
 
-type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
+type SortKey = UsersListSortKey;
 type SortDir = 'asc' | 'desc';
 
 /** Newest accounts first; textual columns read naturally from A to Z. */
@@ -98,38 +100,32 @@ function sortOptionValue(key: SortKey, dir: SortDir): string {
   return `${key}:${dir}`;
 }
 
-/** Canonical filter order makes the ascending sort match the options a user sees. */
-const ROLE_RANK: Record<Role, number> = { STUDENT: 0, PROFESSOR: 1, GESTOR: 2, ADMIN: 3 };
 const STATUS_ORDER: readonly AccountStatus[] = [
   'ACTIVE',
+  'DEACTIVATED',
   'PENDING_EMAIL',
   'PENDING_COURSE',
-  'DEACTIVATED',
 ];
 
 interface StatusMeta {
   label: string;
-  tone: Tone;
-  appearance: 'soft' | 'outline';
+  tone: GenericStatusTone | 'neutral';
 }
 
 /** Only the states that need attention carry warm colour; the normal state is green. */
 const STATUS_META: Record<string, StatusMeta> = {
-  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success', appearance: 'soft' },
+  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success' },
   PENDING_EMAIL: {
     label: 'admin.usersList.status.PENDING_EMAIL',
-    tone: 'gold',
-    appearance: 'soft',
+    tone: 'warning',
   },
   PENDING_COURSE: {
     label: 'admin.usersList.status.PENDING_COURSE',
-    tone: 'gold',
-    appearance: 'soft',
+    tone: 'warning',
   },
   DEACTIVATED: {
     label: 'admin.usersList.status.DEACTIVATED',
     tone: 'neutral',
-    appearance: 'outline',
   },
 };
 
@@ -172,7 +168,6 @@ function statusValues(raw: string | undefined): string[] {
     RoleLabelPipe,
     RouterLink,
     GenericAvatar,
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -181,11 +176,12 @@ function statusValues(raw: string | undefined): string[] {
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
+    GenericFilter,
     GenericFilterChips,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
+    GenericStatusLabel,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -217,8 +213,17 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   /** The page explains a failed read in its own callout, so it raises no global toast. */
-  protected readonly users = rxResource<AdminUser[], undefined>({
-    stream: () => this.adminUsers.listUsers({ quiet: true }),
+  protected readonly users = rxResource<SpringPage<AdminUser>, UsersListQuery>({
+    params: () => ({
+      page: this.pageIndex(),
+      size: this.pageSize(),
+      q: this.debouncedQuery() || undefined,
+      roles: this.roleFilter(),
+      statuses: this.statusFilter(),
+      sort: this.sortKey(),
+      direction: this.sortDir(),
+    }),
+    stream: ({ params }) => this.adminUsers.listUsersPage(params, { quiet: true }),
   });
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
@@ -254,6 +259,21 @@ export class UsersListPageComponent {
     }));
   });
 
+  protected readonly statusFilterGroups = computed<readonly GenericFilterGroup[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'status',
+        label: this.i18n.t('admin.usersList.columns.status'),
+        options: this.statusOptions(),
+      },
+    ];
+  });
+
+  protected readonly statusFilterSelection = computed<GenericFilterSelection>(() => ({
+    status: this.statusFilter(),
+  }));
+
   /**
    * Constant arrays per language: a new one per change detection pass would re-render the
    * dropdown every time.
@@ -287,6 +307,8 @@ export class UsersListPageComponent {
    * mid-typing (that was the lost-caret bug).
    */
   protected readonly searchText = signal('');
+  /** Debounced query sent to `GET /api/users/paged` so typing does not fire a request per key. */
+  private readonly debouncedQuery = signal('');
   /** Last query written to the URL, so a stale navigation cannot overwrite what is being typed. */
   private appliedQuery = '';
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
@@ -298,9 +320,6 @@ export class UsersListPageComponent {
     ),
   );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
-  protected readonly hasFilters = computed(
-    () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
-  );
 
   protected readonly sortKey = computed<SortKey>(() => {
     const requested = this.sort();
@@ -317,109 +336,53 @@ export class UsersListPageComponent {
     return dir === 'asc' || dir === 'desc' ? dir : DEFAULT_DIR[this.sortKey()];
   });
 
-  protected readonly sortOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return SORT_OPTIONS.map(option => ({
-      value: sortOptionValue(option.key, option.dir),
-      label: this.i18n.t(option.label),
-    }));
-  });
-
   /** The order in effect, so the select always says how the list is sorted. */
   protected readonly sortValue = computed(() => sortOptionValue(this.sortKey(), this.sortDir()));
 
   /**
-   * Columns of the table. None is `sortable`: the table only gets the page on screen, so its own
-   * sort would order those rows alone; the order comes from the select and covers every account.
+   * Columns of the table. Sortable headers emit `sortChange` under `[manualSort]="true"` so
+   * `sorted()` orders the full filtered list before pagination and keeps the URL in sync.
    */
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`admin.usersList.columns.${column}`);
     return [
-      { key: 'name', header: header('user') },
-      { key: 'role', header: header('role'), priority: 'secondary', width: '1%' },
-      { key: 'status', header: header('status'), width: '1%' },
-      { key: 'createdAt', header: header('createdAt'), priority: 'secondary', width: '1%' },
+      { key: 'name', header: header('user'), sortable: true },
+      { key: 'role', header: header('role'), priority: 'secondary', width: '1%', sortable: true },
+      { key: 'status', header: header('status'), width: '1%', sortable: true },
+      {
+        key: 'createdAt',
+        header: header('createdAt'),
+        priority: 'secondary',
+        width: '1%',
+        sortable: true,
+      },
       { key: 'actions', header: header('actions'), align: 'right', width: '1%' },
     ];
-  });
-
-  protected readonly filtered = computed<AdminUser[]>(() => {
-    const list = this.users.value() ?? [];
-    const q = this.searchText().trim().toLowerCase();
-    const roles = this.roleFilter();
-    const statuses = this.statusFilter();
-    return list.filter(
-      u =>
-        (roles.length === 0 || roles.includes(u.role)) &&
-        (statuses.length === 0 || statuses.includes(u.accountStatus)) &&
-        (!q || `${u.firstNames} ${u.lastNames} ${u.email}`.toLowerCase().includes(q)),
-    );
-  });
-
-  /** A sorted copy; a missing value goes last in both directions. */
-  protected readonly sorted = computed<AdminUser[]>(() => {
-    const factor = this.sortDir() === 'asc' ? 1 : -1;
-    const key = this.sortKey();
-
-    const byName = (a: AdminUser, b: AdminUser): number =>
-      factor *
-      `${a.firstNames} ${a.lastNames}`.localeCompare(`${b.firstNames} ${b.lastNames}`, 'es', {
-        sensitivity: 'base',
-      });
-
-    const byEmail = (a: AdminUser, b: AdminUser): number =>
-      factor * a.email.localeCompare(b.email, 'es', { sensitivity: 'base' });
-
-    const byTime = (a: AdminUser, b: AdminUser): number => {
-      const time = (u: AdminUser): number => (u.createdAt ? Date.parse(u.createdAt) : NaN);
-      const ta = time(a);
-      const tb = time(b);
-      if (Number.isNaN(ta) || Number.isNaN(tb)) {
-        return Number.isNaN(ta) === Number.isNaN(tb) ? 0 : Number.isNaN(ta) ? 1 : -1;
-      }
-      return factor * (ta - tb);
-    };
-
-    const byRole = (a: AdminUser, b: AdminUser): number =>
-      factor *
-      ((ROLE_RANK[a.role] ?? Number.MAX_SAFE_INTEGER) -
-        (ROLE_RANK[b.role] ?? Number.MAX_SAFE_INTEGER));
-
-    const byStatus = (a: AdminUser, b: AdminUser): number => {
-      const rank = (u: AdminUser): number => {
-        const index = STATUS_ORDER.indexOf(u.accountStatus);
-        return index === -1 ? Number.MAX_SAFE_INTEGER : index;
-      };
-      return factor * (rank(a) - rank(b));
-    };
-
-    const comparators: Record<SortKey, (a: AdminUser, b: AdminUser) => number> = {
-      name: byName,
-      email: byEmail,
-      createdAt: byTime,
-      role: byRole,
-      status: byStatus,
-    };
-    return [...this.filtered()].sort(comparators[key]);
   });
 
   /** Zero-based page from the URL; writable so a new search returns to the first page at once. */
   protected readonly pageIndex = linkedSignal(() => Math.max(0, (Number(this.page()) || 1) - 1));
 
+  protected readonly pageRows = computed<AdminUser[]>(() => this.users.value()?.content ?? []);
+
+  protected readonly totalElements = computed(() => this.users.value()?.totalElements ?? 0);
+
+  protected readonly totalPages = computed(() => this.users.value()?.totalPages ?? 0);
+
   /** The page actually shown, clamped so a stale `?page=` never lands past the last page. */
   protected readonly visiblePageIndex = computed(() => {
-    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
+    const last = Math.max(0, this.totalPages() - 1);
     return Math.min(this.pageIndex(), last);
   });
 
-  protected readonly pageRows = computed(() => {
-    const size = this.pageSize();
-    const start = this.visiblePageIndex() * size;
-    return this.sorted().slice(start, start + size);
-  });
+  protected readonly hasActiveFilters = computed(
+    () =>
+      this.debouncedQuery().length > 0 ||
+      this.roleFilter().length > 0 ||
+      this.statusFilter().length > 0,
+  );
 
-  /** The page on screen as table rows; the cells render the account itself, found by its id. */
   /**
    * Rows of the current page. Every cell renders from its template through `userOf`, so a row only
    * carries the id (and the email, the one cell read straight from the row).
@@ -436,7 +399,7 @@ export class UsersListPageComponent {
   private readonly photos = new PhotoLoadState();
 
   /** The pagination, with its "x of y" summary, shows whenever there are results. */
-  protected readonly showPager = computed(() => this.filtered().length > 0);
+  protected readonly showPager = computed(() => this.totalElements() > 0);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());
@@ -448,6 +411,7 @@ export class UsersListPageComponent {
       if (urlQuery !== this.appliedQuery) {
         this.appliedQuery = urlQuery;
         this.searchText.set(urlQuery);
+        this.debouncedQuery.set(urlQuery.trim());
       }
     });
     // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
@@ -470,9 +434,7 @@ export class UsersListPageComponent {
   protected statusMeta(status: AccountStatus): StatusMeta {
     const meta = STATUS_META[status] as StatusMeta | undefined;
     // An unknown status the backend adds later shows as typed instead of a missing key.
-    return meta
-      ? { ...meta, label: this.i18n.t(meta.label) }
-      : { label: status, tone: 'neutral', appearance: 'outline' };
+    return meta ? { ...meta, label: this.i18n.t(meta.label) } : { label: status, tone: 'neutral' };
   }
 
   /** Each account action appears only when the current permission allows that specific change. */
@@ -501,6 +463,11 @@ export class UsersListPageComponent {
     });
   }
 
+  /** Connects GenericTable header clicks to the global URL-backed sort before pagination. */
+  protected onTableSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.setSort(sortOptionValue(event.key as SortKey, event.direction));
+  }
+
   protected setQuery(q: string): void {
     this.searchText.set(q);
     this.pageIndex.set(0);
@@ -516,6 +483,10 @@ export class UsersListPageComponent {
     this.updateParams({ status: statuses.length ? statuses.join(',') : null, page: null });
   }
 
+  protected onStatusFilterChange(selection: GenericFilterSelection): void {
+    this.setStatus([...(selection['status'] ?? [])]);
+  }
+
   protected setPage(index: number): void {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
   }
@@ -525,14 +496,6 @@ export class UsersListPageComponent {
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
     this.updateParams({ size: size === PAGE_SIZE.list ? null : String(size), page: null });
-  }
-
-  protected clearFilters(): void {
-    this.cancelPendingSearch();
-    this.searchText.set('');
-    this.appliedQuery = '';
-    this.pageIndex.set(0);
-    this.updateParams({ q: null, role: null, status: null, page: null });
   }
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
@@ -618,6 +581,7 @@ export class UsersListPageComponent {
       return;
     }
     this.appliedQuery = query;
+    this.debouncedQuery.set(query);
     this.updateParams({ q: query || null, page: null });
   }
 

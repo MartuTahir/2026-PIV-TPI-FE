@@ -39,6 +39,12 @@ describe('standSpot', () => {
 describe('insideAny', () => {
   const tower = { x: 0, z: 0, r: 0.84 };
 
+  it('reserves the full rectangular building footprint without blocking distant corners', () => {
+    const building = { ...tower, bounds: { minX: -2, maxX: 2, minZ: -0.5, maxZ: 0.5 } };
+    expect(insideAny({ x: 1.8, z: 0 }, [building], 0.5)).toBe(true);
+    expect(insideAny({ x: 0, z: 1.2 }, [building], 0.5)).toBe(false);
+  });
+
   it('counts the character radius as part of the obstacle', () => {
     // Tower collider 0.84 + character 0.5 = 1.34: the old tower spot at 1.14 was inside
     expect(insideAny({ x: 1.14, z: 0 }, [tower], 0.5)).toBe(true);

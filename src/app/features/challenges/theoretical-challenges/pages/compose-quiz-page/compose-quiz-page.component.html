@@ -1,4 +1,9 @@
-<section class="quiz-page" [class.is-embedded]="embedded()" [attr.aria-busy]="submitting()">
+<section
+  class="quiz-page"
+  [class.is-embedded]="embedded()"
+  [class.is-adding]="wizard() && addOpen()"
+  [attr.aria-busy]="submitting()"
+>
   <!-- Embedded, the page that holds the composer has the heading, the steps and the review. -->
   @if (!embedded()) {
     <header class="page-header">
@@ -236,7 +241,6 @@
           [navigation]="navigation()"
           [randomOrder]="randomOrder()"
           [randomOrderHint]="randomOrderHint()"
-          [showCorrection]="showCorrection()"
           [drawMode]="randomDraw()"
           [drawAvailable]="drawBlocked() !== 'wizard'"
           [drawDisabled]="drawBlocked() !== null"
@@ -257,7 +261,6 @@
           (drawModeChange)="onRandomDrawChange($event)"
           (navigationChange)="onNavigationChange($event)"
           (randomOrderChange)="onRandomOrderChange($event)"
-          (showCorrectionChange)="onShowCorrectionChange($event)"
           (review)="goToStep(1)"
           (jump)="jumpToQuestion($event)"
           (exit)="leaveEdit()"
@@ -350,29 +353,6 @@
               </div>
             }
           </header>
-          @if (drawExcluded().length > 0) {
-            <generic-callout tone="warning" class="draw-open-notice">
-              <p>
-                {{ 'myQuiz.draw.openNotice' | t: { count: drawExcluded().length } }}
-                <generic-tooltip [text]="'myQuiz.draw.openHelp' | t" position="bottom">
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    iconOnly
-                    type="button"
-                    class="help-dot"
-                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                  >
-                    ?
-                  </button>
-                </generic-tooltip>
-              </p>
-              <generic-button variant="ghost" size="sm" (click)="removeOpenQuestions()">
-                {{ 'myQuiz.draw.removeOpen' | t }}
-              </generic-button>
-            </generic-callout>
-          }
           <div class="quiz-list-frame">
             <!-- In the wizard the AI drafts are reviewed in the «Agregar preguntas» panel. -->
             @if (selected().length === 0 && (wizard() || !aiDraft())) {
@@ -533,7 +513,6 @@
           [rows]="questionRows()"
           [navigationLabel]="navigationLabel()"
           [randomOrderLabel]="randomOrderLabel()"
-          [showCorrectionLabel]="showCorrectionLabel()"
           [scoreLabel]="
             'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
           "
@@ -587,6 +566,16 @@
                 [value]="stagedCategory()"
                 (valueChange)="setStagedCategory($event)"
               />
+              <!-- The subcategories of the category chosen, beside it; only when it has some. -->
+              @if (stagedSubcategoryOptions().length > 0) {
+                <generic-select
+                  class="add-category-select"
+                  [label]="'myQuiz.wizard.panel.subcategory' | t"
+                  [options]="stagedSubcategoryOptions()"
+                  [value]="stagedSubcategory()"
+                  (valueChange)="setStagedSubcategory($event)"
+                />
+              }
               <generic-button variant="secondary" size="sm" (click)="categoriesOpen.set(true)">
                 {{ 'myQuiz.bank.createCategory' | t }}
               </generic-button>

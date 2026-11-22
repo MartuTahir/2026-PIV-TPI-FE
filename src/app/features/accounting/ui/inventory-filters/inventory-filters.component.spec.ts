@@ -24,6 +24,18 @@ const KINDS: FilterMenu = {
   options: [{ value: 'SHIELD', label: 'Escudos', count: 3 }],
 };
 
+/**
+ * The styles the component put in the document, as text and without the attributes of its view
+ * encapsulation and the `::ng-deep` marks, in one line: for the rules a test environment cannot
+ * compute, like a media query.
+ */
+const css = (): string =>
+  Array.from(document.querySelectorAll('style'))
+    .map(style => style.textContent ?? '')
+    .join('\n')
+    .replace(/\[_ng(?:content|host)-[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ');
+
 describe('InventoryFiltersComponent', () => {
   let fixture: ComponentFixture<InventoryFiltersComponent>;
   let host: HTMLElement;
@@ -132,16 +144,28 @@ describe('InventoryFiltersComponent', () => {
     expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 resultado');
   });
 
-  it('offers the order in a select with a visible label and reports the pick', () => {
+  it('offers the order in a select that says it inside, with no label above, and reports the pick', () => {
     const select = fixture.debugElement.query(By.directive(GenericSelect));
     const component = select.componentInstance as GenericSelect;
 
-    expect(component.label()).toBe('Ordenar por');
-    expect(component.labelHidden()).toBe(false);
+    expect(component.label()).toBe('');
+    expect(component.ariaLabel()).toBe('Ordenar por');
+    expect(component.options().map(option => option.label)).toEqual([
+      'Ordenar por: Nombre',
+      'Ordenar por: Más unidades',
+    ]);
     expect(component.options().map(option => option.value)).toEqual(['name', 'units']);
 
     select.triggerEventHandler('valueChange', 'units');
 
     expect(sorts).toEqual(['units']);
+  });
+
+  it('hangs the menu of the order from the right edge of its button on a narrow screen', () => {
+    // The button fills the row there, so a menu wider than it would run past the edge of the screen.
+    const rule =
+      /@media \(width < 30rem\) \{.*?\.tpi-select-listbox \{([^}]*)\}/.exec(css())?.[1] ?? '';
+
+    expect(rule).toContain('inset-inline: auto 0');
   });
 });

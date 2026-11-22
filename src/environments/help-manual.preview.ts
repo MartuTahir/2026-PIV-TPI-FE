@@ -2,6 +2,8 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Local preview ONLY (`npm run dev:help-mock`): environment.ts with the manual-driven Help Center on,
   // served by `npm run mock:auth`.
   helpFromManual: true,
@@ -32,4 +34,6 @@ export const environment = {
   // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,
+  // Virtual peer code review (VPCR). On in previews, as in environment.ts.
+  vpcrEnabled: true,
 };

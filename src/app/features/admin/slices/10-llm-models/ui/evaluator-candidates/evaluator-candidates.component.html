@@ -45,6 +45,18 @@
               }
             }
           </span>
+          @if (slot.role === 'candidate') {
+            <span class="scope">
+              @let inUse = courses()[slot.id] ?? 0;
+              @if (inUse === 0) {
+                {{ 'admin.llm.functions.places.candidateScope' | t }}
+              } @else if (inUse === 1) {
+                {{ 'admin.llm.functions.places.candidateInUseOne' | t: { n: inUse } }}
+              } @else {
+                {{ 'admin.llm.functions.places.candidateInUseMany' | t: { n: inUse } }}
+              }
+            </span>
+          }
         </div>
         @if (!readOnly() && slot.role === 'candidate') {
           <generic-button

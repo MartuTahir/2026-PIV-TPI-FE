@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { chatFeedKey } from '../../data-access/chat-feed-scroll.logic';
 import { chatMessageDays, indexOfDayOnTop } from '../../data-access/chat-message-days.logic';
 import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
 import { ChatTypingIndicatorComponent } from '../chat-typing-indicator/chat-typing-indicator.component';
@@ -825,6 +826,8 @@ export class CourseChannelViewComponent {
   private readonly regional = inject(RegionalFormatService);
   /** The feed split by the day each message was sent. */
   protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
+  /** Changes only when a message is added, removed or replaced: see {@link chatFeedKey}. */
+  private readonly feedKey = computed(() => chatFeedKey(this.messages()));
 
   private readonly dayOnTopIndex = signal(0);
 
@@ -1111,11 +1114,12 @@ export class CourseChannelViewComponent {
     });
 
     // A chat opens on its newest message and follows new ones: the feed scrolls on its own
-    // inside the panel, so after every change of the messages it is moved to its end.
+    // inside the panel, so when a message is added or replaced it is moved to its end. A change
+    // inside a message (a voice note downloading, a vote) keeps the person where they are.
     // Opened on a mentioned message instead, it centres that message once and moves the focus
     // there, so a screen reader reads it; the older window does not jump to the end afterwards.
     effect(() => {
-      this.messages();
+      this.feedKey();
       const feed = this.feed();
       const highlighted = this.highlightedId();
       const older = this.showingOlder();

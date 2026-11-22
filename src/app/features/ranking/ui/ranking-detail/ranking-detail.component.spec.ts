@@ -198,6 +198,30 @@ describe('RankingDetailComponent', () => {
     expect(closing()?.textContent).toContain('Candidato a promoción');
   });
 
+  it('marks both configured thresholds as met at their exact limits', () => {
+    fixture.componentRef.setInput('rules', { maxLostLives: 1, promotionPct: 50, riskPct: 20 });
+    fixture.componentRef.setInput('row', {
+      ...MOCK_ROW,
+      zone: 'p90',
+      rankingState: 'candidate',
+      lostLives: 1,
+      mandatoryPassed: 1,
+      mandatoryTotal: 2,
+      mandatoryPassedPct: 50,
+    });
+    fixture.detectChanges();
+
+    const closing = (fixture.nativeElement as HTMLElement).querySelector('.rk-detail-closing');
+    expect(closing?.textContent).toContain('ocupa un puesto P90');
+    expect(closing?.textContent).toContain('máximo 1');
+    expect(closing?.textContent).toContain('mínimo 50 %');
+    expect(
+      [...(closing?.querySelectorAll('.rk-detail-checklist generic-badge') ?? [])].map(badge =>
+        badge.textContent?.trim(),
+      ),
+    ).toEqual(['Cumplido', 'Cumplido']);
+  });
+
   it('renders the streak HUD with the current and best streak handed down by the page, on the own row', () => {
     const ownFixture = TestBed.createComponent(RankingDetailComponent);
     ownFixture.componentRef.setInput('row', MOCK_ROW);

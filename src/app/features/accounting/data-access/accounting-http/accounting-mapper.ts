@@ -56,7 +56,7 @@ export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string
   return [...new Set(unknown)];
 }
 
-/** Owned items of a course split by state. Consumed instances are left out. */
+/** Owned items of a course split by state. */
 export interface ItemsByStatus {
   available: AccountingItem[];
   equipped: AccountingItem[];
@@ -134,7 +134,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
   return [...grouped.values()];
 }
 
-/** Splits the inventory by state; `CONSUMED` instances belong to the history, not here. */
+/** Splits the owned instances by state: `ownedItemsResource` asks for no `CONSUMED` one. */
 export function itemsByStatus(items: OwnedInstance[]): ItemsByStatus {
   const of = (status: BackendItemStatus): AccountingItem[] =>
     backendItemsToAccountingItems(items.filter(item => item.status === status));

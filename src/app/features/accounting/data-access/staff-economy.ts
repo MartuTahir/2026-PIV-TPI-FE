@@ -99,6 +99,12 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
+/** Query params one option of the "Tipo" filter sends. */
+export interface MovementFilterParams {
+  resource?: readonly string[];
+  movement_type?: readonly string[];
+}
+
 /**
  * Query params of each option of the "Tipo" filter. The movements are read by transaction
  * (`group=transaction`), and a transaction comes whole when any of its parts matches: a filter of
@@ -217,6 +223,7 @@ const CHIPS = {
   item: { label: 'item', tone: 'secondary' },
   coins: { label: 'coins', tone: 'gold' },
   manual: { label: 'manual', tone: 'primary' },
+  // Legacy: casino feature removed; historical movements only.
   casino: { label: 'casino', tone: 'secondary' },
 } as const satisfies Record<string, MovementChip>;
 
@@ -239,6 +246,7 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
 };
 
 /**
+ * Legacy: casino feature removed; historical movements only.
  * A game room session joined into one row (its buy-in and its payout share the order): named as
  * the session, since the row shows both the coins that went in and the ones that came back.
  */

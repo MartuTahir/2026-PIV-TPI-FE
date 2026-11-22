@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SuggestionView } from './correction-suggestion.rules';
 import { KeyTermsResponse } from './corrector-inputs.models';
 import { CorrectorInputsService } from './corrector-inputs.service';
-import { KeyTermsAdjustment, usesKeyTerms } from './key-terms-adjustment';
+import { KeyTermsAdjustment } from './key-terms-adjustment';
 
 describe('KeyTermsAdjustment', () => {
   const byTerms = (): SuggestionView => ({
@@ -52,15 +52,6 @@ describe('KeyTermsAdjustment', () => {
         savedCalls++;
       });
     adjustment = TestBed.runInInjectionContext(create);
-  });
-
-  it('knows which suggestions come from key terms', () => {
-    expect(usesKeyTerms(byTerms())).toBe(true);
-    expect(usesKeyTerms({ kind: 'noMaterial' })).toBe(true);
-    expect(usesKeyTerms({ kind: 'requested' })).toBe(true);
-    expect(usesKeyTerms({ kind: 'none' })).toBe(false);
-    expect(usesKeyTerms({ kind: 'unavailable' })).toBe(false);
-    expect(usesKeyTerms({ kind: 'review' })).toBe(false);
   });
 
   it('reads the terms only for the answer whose editor is open', () => {

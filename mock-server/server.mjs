@@ -54,8 +54,6 @@ import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
-import { registerCasinoSavedPlaysMock } from './casino-saved-plays-api.mjs';
-import { registerCasinoStudentMock } from './casino-student-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
 import { registerHelpManualMock } from './help-manual-api.mjs';
@@ -254,14 +252,11 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/(golden-set-confirmations|detailed-prompt))|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/detailed-prompt)|rubric-templates|evaluator-skills|evaluator-skill-catalog|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|evaluator-skill-attachments|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits|calibration-copilot|calibration\/challenges))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
 const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
-// Casino student & saved-plays routes speak true snake_case like tpi-market; Angular's
-// caseConverterInterceptor converts both directions (keeping `dealer_hits_soft_17` -> `dealerHitsSoft_17`).
-const CASINO_WIRE = /^\/api\/market\/courses\/[^/]+\/casino(\/|$)/;
 app.use((req, res, next) => {
   if (
     process.env.PRACTICAL_REVIEW_MOCK === '1' &&
@@ -273,7 +268,6 @@ app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
-  if (CASINO_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -1215,8 +1209,6 @@ registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
 registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
-registerCasinoSavedPlaysMock(app, { requireSession });
-registerCasinoStudentMock(app, { requireSession });
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });

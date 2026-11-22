@@ -12,6 +12,10 @@
       (probeChanged)="facade.probeChanged($event)"
       (catalogAdd)="facade.catalogAdd($event)"
       (catalogRemove)="facade.catalogRemove($event)"
+      (catalogProviderAdded)="facade.providerAdded($event)"
+      (catalogProviderRemoved)="facade.providerRemoved($event)"
+      (catalogModelAdded)="facade.modelAdded($event)"
+      (teachersCanAddChanged)="facade.teachersCanAddChanged($event)"
       (retry)="facade.retry()"
     />
   } @else if (facade.error()) {

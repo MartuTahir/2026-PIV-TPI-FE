@@ -1453,11 +1453,14 @@
               <generic-button variant="ghost" size="sm" (click)="clearPrerequisiteFilters()">
                 {{ 'entityEditor.prerequisites.clearFilters' | t }}
               </generic-button>
-            } @else {
-              <!--
-                Sections and subsections are picked as elements of their own, besides the nodes.
-                Their arrow only folds them; a click on the line picks.
-              -->
+            }
+            <!--
+              Sections and subsections are picked as elements of their own, besides the nodes.
+              Their arrow only folds them; a click on the line picks. The picker stays mounted
+              while a search matches nothing (its host is display: block, so the wrapper hides
+              it), and the sections the teacher opened are still open once the filter is cleared.
+            -->
+            <div [hidden]="visiblePrerequisiteCount() === 0">
               <app-prerequisite-picker
                 [label]="'entityEditor.rulesPicker.unitsLabel' | t"
                 [sections]="filteredPrerequisiteSections()"
@@ -1467,7 +1470,7 @@
                 (toggled)="toggleRuleLeaf($event)"
                 (cleared)="cancelRuleSelection()"
               />
-            }
+            </div>
           </section>
 
           <section class="node-card" aria-labelledby="prerequisites-summary-title">
