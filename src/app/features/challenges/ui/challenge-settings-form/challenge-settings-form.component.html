@@ -74,5 +74,17 @@
       />
       <app-field-help class="field-help-slot" field="scoreRounding" />
     </div>
+    @if (type() === 'THEORETICAL') {
+      <div class="field-with-help" data-settings-field="correctionRelease">
+        <generic-select
+          [label]="'challengeCreate.rules.correctionReleaseLabel' | t"
+          [options]="options().correctionRelease"
+          [value]="settings().correctionRelease ?? 'ON_PASS'"
+          (valueChange)="setCorrectionRelease($event)"
+          [disabled]="disabled()"
+        />
+        <app-field-help class="field-help-slot" field="correctionRelease" />
+      </div>
+    }
   </div>
 </generic-card>

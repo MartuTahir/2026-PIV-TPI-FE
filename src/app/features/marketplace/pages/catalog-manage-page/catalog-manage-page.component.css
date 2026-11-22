@@ -74,9 +74,3 @@
   padding: 0;
   list-style: none;
 }
-
-/* The panel's type chips sit between its header and the form. */
-.kind-chips {
-  display: block;
-  margin-bottom: var(--space-1);
-}

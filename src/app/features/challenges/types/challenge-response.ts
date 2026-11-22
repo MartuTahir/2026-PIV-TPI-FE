@@ -96,10 +96,6 @@ export interface Challenge {
   contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
-  /** Active marketplace publication (G09-HU46); `null` while the challenge is not shared. */
-  sharingId?: string | null;
-  /** ISO-8601 instant of the active marketplace publication, or `null`. */
-  sharedAt?: string | null;
   /**
    * Origen del desafío cuando el motor lo informa: `RECOVERY` para los generados por la
    * recuperación de vida. La biblioteca genérica no los muestra.
@@ -203,41 +199,46 @@ export interface ChallengeOpening {
   opensAt: string | null;
 }
 
-export type ChallengeFieldChange =
-  | 'TITLE'
-  | 'DESCRIPTION'
-  | 'DIFFICULTY'
-  | 'MANDATORY'
-  | 'RETRIES'
-  | 'APPROVAL_THRESHOLD'
-  | 'DUE_DATE'
-  | 'CONTENT_REFERENCE'
-  | 'OPENS_AT'
-  | 'CLOSES_AT'
-  | 'LATE_POLICY'
-  | 'LATE_PENALTY_PERCENT'
-  | 'TIME_LIMIT_MINUTES'
-  | 'ON_TIME_LIMIT'
-  | 'COOLDOWN_MINUTES'
-  | 'GRADING_MODE'
-  | 'MAX_SCORE'
-  | 'THRESHOLD_INCLUSIVE'
-  | 'SCORE_ROUNDING'
-  | 'COUNTED_ATTEMPT'
-  | 'RETRY_PENALTY_PERCENT'
-  | 'COINS'
-  | 'XP_MULTIPLIER'
-  | 'QUALITY_VARIATION_ENABLED'
-  | 'AI_ADJUSTMENT_ENABLED'
-  | 'ITEMS_ALLOWED'
-  | 'ALLOWED_ITEM_EFFECTS'
-  | 'MAX_ITEMS_PER_ATTEMPT'
-  | 'LIFE_AT_STAKE_POLICY'
-  | 'RECOVERY_ALLOWED'
-  | 'LLM_ALLOWED'
-  | 'LLM_COMPLEXITY'
-  | 'VISIBLE_BEFORE_OPEN'
-  | 'RESULTS_VISIBILITY';
+/** Every field the engine reports in `changedFields`; each one has a `challengeHistory.fields` label. */
+export const CHALLENGE_FIELD_CHANGES = [
+  'TITLE',
+  'DESCRIPTION',
+  'DIFFICULTY',
+  'MANDATORY',
+  'RETRIES',
+  'APPROVAL_THRESHOLD',
+  'DUE_DATE',
+  'CONTENT_REFERENCE',
+  'OPENS_AT',
+  'CLOSES_AT',
+  'LATE_POLICY',
+  'LATE_PENALTY_PERCENT',
+  'TIME_LIMIT_MINUTES',
+  'ON_TIME_LIMIT',
+  'COOLDOWN_MINUTES',
+  'GRADING_MODE',
+  'MAX_SCORE',
+  'THRESHOLD_INCLUSIVE',
+  'SCORE_ROUNDING',
+  'COUNTED_ATTEMPT',
+  'RETRY_PENALTY_PERCENT',
+  'COINS',
+  'XP_MULTIPLIER',
+  'QUALITY_VARIATION_ENABLED',
+  'AI_ADJUSTMENT_ENABLED',
+  'ITEMS_ALLOWED',
+  'ALLOWED_ITEM_EFFECTS',
+  'MAX_ITEMS_PER_ATTEMPT',
+  'LIFE_AT_STAKE_POLICY',
+  'RECOVERY_ALLOWED',
+  'LLM_ALLOWED',
+  'LLM_COMPLEXITY',
+  'VISIBLE_BEFORE_OPEN',
+  'RESULTS_VISIBILITY',
+  'CORRECTION_RELEASE',
+] as const;
+
+export type ChallengeFieldChange = (typeof CHALLENGE_FIELD_CHANGES)[number];
 
 /**
  * Historical version entry of a challenge returned by GET /challenges/{id}/versiones.

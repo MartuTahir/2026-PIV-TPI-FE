@@ -23,6 +23,7 @@
 
 /* Center the text-only label across the full width of the stretched rail column. */
 button.hud-rail-tab {
+  white-space: nowrap;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -86,8 +87,8 @@ button.hud-rail-tab:focus-visible {
 }
 
 .hud-rail.inline .hud-rail-tab {
-  flex: 1 1 4.5rem;
-  min-width: 0;
+  flex: 1 0 0;
+  min-width: max-content;
   min-height: calc(var(--space-3) * 2);
   width: auto;
   justify-content: center;

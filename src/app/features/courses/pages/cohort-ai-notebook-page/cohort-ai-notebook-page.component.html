@@ -120,6 +120,9 @@
                 <div class="txt">
                   <p class="name">{{ 'courseNotebookSettings.questions.dayAndTime' | t }}</p>
                   <p class="desc">{{ 'courseNotebookSettings.questions.timezone' | t }}</p>
+                  @if (timeError()) {
+                    <p class="desc time-error" role="alert">{{ timeError() }}</p>
+                  }
                 </div>
                 <div class="ctl">
                   @if (d.period !== 'DAILY') {
@@ -149,9 +152,10 @@
                     align="center"
                     labelHidden
                     [label]="'courseNotebookSettings.questions.hour' | t"
+                    [appCyclicNumber]="23"
                     [value]="d.hour"
                     [disabled]="!ownKey()"
-                    [error]="fieldError('hour')"
+                    [invalid]="!!fieldError('hour')"
                     (valueChange)="update('hour', $event)"
                   />
                   <span class="colon" aria-hidden="true">:</span>
@@ -162,9 +166,11 @@
                     align="center"
                     labelHidden
                     [label]="'courseNotebookSettings.questions.minute' | t"
+                    [appCyclicNumber]="59"
+                    [cyclicPad]="2"
                     [value]="d.minute"
                     [disabled]="!ownKey()"
-                    [error]="fieldError('minute')"
+                    [invalid]="!!fieldError('minute')"
                     (valueChange)="update('minute', $event)"
                   />
                   <span class="sep">{{ 'courseNotebookSettings.questions.hs' | t }}</span>
@@ -243,6 +249,28 @@
                   (valueChange)="update('mb', $event)"
                 />
               </div>
+              <div class="set">
+                <div class="txt">
+                  <p class="name">{{ 'courseNotebookSettings.files.links' | t }}</p>
+                  <p class="desc">
+                    {{ 'courseNotebookSettings.files.linksHint' | t }}
+                    @if (hint('links')) {
+                      · {{ hint('links') }}
+                    }
+                  </p>
+                </div>
+                <generic-input
+                  class="num"
+                  type="number"
+                  [stepper]="false"
+                  labelHidden
+                  [label]="'courseNotebookSettings.files.links' | t"
+                  [value]="d.links"
+                  [disabled]="!ownKey()"
+                  [error]="fieldError('links')"
+                  (valueChange)="update('links', $event)"
+                />
+              </div>
             </generic-section-card>
 
             @if (ownKey()) {
@@ -295,6 +323,10 @@
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.files' | t }}</dt>
                   <dd>{{ d.files }}</dd>
+                </div>
+                <div class="ph">
+                  <dt>{{ 'courseNotebookSettings.preview.links' | t }}</dt>
+                  <dd>{{ d.links }}</dd>
                 </div>
                 <div class="ph">
                   <dt>{{ 'courseNotebookSettings.preview.size' | t }}</dt>

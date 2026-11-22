@@ -24,11 +24,6 @@ const preserveCohortParameterKeys = {
     'sectionIds',
     'material_ids',
     'materialIds',
-    // Roulette maps of a casino room, keyed by the bet type enum: `RED` must not travel as `_r_e_d`.
-    'max_bet_by_type',
-    'maxBetByType',
-    'payout_by_type',
-    'payoutByType',
   ],
 } as const;
 

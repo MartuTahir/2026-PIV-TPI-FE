@@ -59,6 +59,18 @@
         />
       </div>
 
+      @if (type() === 'THEORETICAL') {
+        <div class="field">
+          <generic-select
+            [label]="'challengeCreate.rules.correctionReleaseLabel' | t"
+            [options]="correctionReleaseOptions()"
+            [value]="settings().correctionRelease ?? 'ON_PASS'"
+            [disabled]="disabled()"
+            (valueChange)="setCorrectionRelease($event)"
+          />
+        </div>
+      }
+
       @if (type() === 'PRACTICAL') {
         <div class="field">
           <generic-select

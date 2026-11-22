@@ -56,6 +56,23 @@
         />
       </div>
 
+      @if (type() === 'THEORETICAL') {
+        <div class="field field-correction">
+          <div class="lbl">
+            {{ 'challengeCreate.rules.correctionReleaseLabel' | t }}
+            <app-field-help placement="right" field="correctionRelease" />
+          </div>
+          <generic-select
+            [label]="'challengeCreate.rules.correctionReleaseLabel' | t"
+            [labelHidden]="true"
+            [options]="options().correctionRelease"
+            [value]="settings().correctionRelease ?? 'ON_PASS'"
+            [disabled]="generalFieldDisabled()"
+            (valueChange)="updateCorrectionRelease($event)"
+          />
+        </div>
+      }
+
       <div class="field field-threshold">
         <div class="lbl">
           {{ 'challengeCreate.rules.approvalThresholdLabel' | t }}

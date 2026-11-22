@@ -2,6 +2,8 @@
   <!-- The student sees the design and the color the professor picked for the unit. -->
   <div
     class="student-section"
+    [class.is-expanded]="sectionExpanded()"
+    [class.is-locked]="isLocked(section())"
     [attr.data-section-title]="section().title"
     tabindex="-1"
     [class.compact]="displayStyle() === 'COMPACT'"
@@ -10,26 +12,24 @@
     [class.has-accent]="!!accentColor()"
     [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
+    <!-- ui-kit#551: Add appearance="section" once @2026-p4-fe/ui releases PR #556. -->
     <generic-disclosure
       class="student-section-disclosure"
-      flush
+      chevron="start"
       [accent]="accentColor() ? (accentColor() | visionColor) : null"
       [accentHeader]="displayStyle() === 'BANNER'"
       [density]="displayStyle() === 'COMPACT' ? 'compact' : 'comfortable'"
       [title]="section().title"
-      [order]="section().isCompleted || isLocked(section()) ? undefined : position() + 1"
       [open]="sectionExpanded()"
       (openChange)="setSectionExpanded($event)"
     >
-      @if (section().isCompleted) {
-        <generic-icon disclosureLead name="check" [size]="16" />
-      } @else if (isLocked(section())) {
-        <generic-icon disclosureLead name="lock" [size]="16" />
-      }
       @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
         <generic-badge disclosureBadges tone="gold" appearance="outline" size="sm">
           {{ 'courses.sectionCard.outOfIndex' | t }}
         </generic-badge>
+      }
+      @if (isLocked(section())) {
+        <generic-icon disclosureStats name="lock" [size]="16" />
       }
       @if (studentStatus(); as status) {
         <generic-status-label disclosureStats [label]="status.label" [tone]="status.tone" />

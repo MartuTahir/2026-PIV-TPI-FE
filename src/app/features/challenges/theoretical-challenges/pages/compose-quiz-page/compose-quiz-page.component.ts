@@ -271,8 +271,6 @@ interface PendingSave {
   navigation: NavigationMode;
   levelKind: LevelKind;
   randomOrder: boolean;
-  /** Whether the student sees the correction when finished. */
-  showCorrection: boolean;
   /** Question pool: how many questions each student gets, or null when every question is fixed. */
   drawCount: number | null;
   writes: BankWrite[];
@@ -1170,8 +1168,6 @@ export class ComposeQuizPageComponent {
   readonly navigation = signal<NavigationMode>('FREE');
   /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */
   readonly randomOrder = signal(false);
-  /** Whether the student sees the correction when finished; on keeps the composer's default. */
-  readonly showCorrection = signal(true);
   /**
    * Question pool: whether each student gets only some of the questions, drawn for them. While it is on
    * the points are not typed (every question is worth the same) and the order is random by itself.
@@ -1262,14 +1258,6 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     return this.i18n.t(
       this.randomOrder() ? 'myQuiz.mode.randomOrderOnHint' : 'myQuiz.mode.randomOrderOffHint',
-    );
-  });
-
-  /** Whether the correction shows at the end, under its switch and in the review. */
-  readonly showCorrectionLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.showCorrection() ? 'myQuiz.mode.showCorrectionOn' : 'myQuiz.mode.showCorrectionOff',
     );
   });
 
@@ -1775,7 +1763,6 @@ export class ComposeQuizPageComponent {
         this.selected.set(seed.selections);
         this.navigation.set(seed.navigation);
         this.randomOrder.set(seed.randomOrder);
-        this.showCorrection.set(seed.showCorrection);
         this.randomDraw.set(seed.drawCount !== null);
         this.drawCount.set(seed.drawCount ?? DEFAULT_DRAW_COUNT);
         this.drawBlocked.set(this.drawBlockOf(seed));
@@ -2140,11 +2127,6 @@ export class ComposeQuizPageComponent {
   /** Turns the random question order on or off (HU100). */
   onRandomOrderChange(value: boolean): void {
     this.randomOrder.set(value);
-  }
-
-  /** Turns the correction shown at the end on or off. */
-  onShowCorrectionChange(value: boolean): void {
-    this.showCorrection.set(value);
   }
 
   /**
@@ -2592,7 +2574,6 @@ export class ComposeQuizPageComponent {
       !sameQuestions ||
       this.navigation() !== seed.navigation ||
       this.randomOrder() !== seed.randomOrder ||
-      this.showCorrection() !== seed.showCorrection ||
       this.randomDraw() !== (seed.drawCount !== null) ||
       (this.randomDraw() && this.drawAmount() !== seed.drawCount)
     );
@@ -2639,7 +2620,6 @@ export class ComposeQuizPageComponent {
     const navigation = this.navigation();
     const levelKind = this.levelKind();
     const randomOrder = this.randomOrder();
-    const showCorrection = this.showCorrection();
     // Question pool: read with the rest, so the request matches what the professor saw.
     const drawCount = this.randomDraw() ? this.drawAmount() : null;
 
@@ -2690,7 +2670,6 @@ export class ComposeQuizPageComponent {
       ) &&
       navigation === edit.navigation &&
       randomOrder === edit.randomOrder &&
-      showCorrection === edit.showCorrection &&
       // The backend refuses loose points on a quiz with a pool: it is composed again instead.
       drawCount === null &&
       edit.drawCount === null &&
@@ -2779,7 +2758,6 @@ export class ComposeQuizPageComponent {
             navigation,
             levelKind,
             randomOrder,
-            showCorrection,
             drawCount,
             writes,
             confirmedKeys: new Set(recalculating.map(preview => preview.key)),
@@ -3027,7 +3005,6 @@ export class ComposeQuizPageComponent {
       navigation,
       levelKind,
       randomOrder,
-      showCorrection,
       drawCount,
       writes,
       confirmedKeys,
@@ -3090,7 +3067,6 @@ export class ComposeQuizPageComponent {
                     navigation,
                     // With the draw on every student gets their own order: it is not a choice any more.
                     randomOrder: randomOrder || drawCount !== null,
-                    showCorrection,
                     drawCount,
                     courseCohortId:
                       this.editCohortId === undefined
@@ -3114,7 +3090,6 @@ export class ComposeQuizPageComponent {
                 // HU51: the course of the authoring context, only when the page was opened from one.
                 context.courseCohortId,
                 drawCount === null ? undefined : poolRules(drawCount),
-                showCorrection,
               );
             }),
           );
@@ -3379,7 +3354,6 @@ export class ComposeQuizPageComponent {
     options: {
       navigation: NavigationMode;
       randomOrder: boolean;
-      showCorrection: boolean;
       drawCount: number | null;
       courseCohortId?: string;
     },
@@ -3400,7 +3374,6 @@ export class ComposeQuizPageComponent {
       navigation: options.navigation,
       levelKind,
       shuffleQuestions: options.randomOrder,
-      showCorrection: options.showCorrection,
       ...(gradeScale === undefined ? {} : { gradeScale }),
       ...(quizMode === undefined ? {} : { quizMode }),
       ...(keptRules?.length ? { drawRules: keptRules } : {}),
@@ -3501,7 +3474,6 @@ export class ComposeQuizPageComponent {
     this.submitError.set(null);
     this.navigation.set('FREE');
     this.randomOrder.set(false);
-    this.showCorrection.set(true);
     this.randomDraw.set(false);
     this.drawCount.set(DEFAULT_DRAW_COUNT);
     this.drawBlocked.set(null);

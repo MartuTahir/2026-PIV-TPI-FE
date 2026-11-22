@@ -27,7 +27,6 @@ const sectionTitle =
       | 'ranking'
       | 'wallet'
       | 'marketplace'
-      | 'gameRooms'
       | 'challenges'
       | 'chat'
       | 'notifications'
@@ -208,12 +207,6 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           title: sectionTitle('marketplace'),
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
-        },
-        {
-          path: 'game-rooms',
-          title: sectionTitle('gameRooms'),
-          loadChildren: () =>
-            import('../../features/casino/casino.routes').then(m => m.CASINO_ROUTES),
         },
         {
           path: 'roadmap',

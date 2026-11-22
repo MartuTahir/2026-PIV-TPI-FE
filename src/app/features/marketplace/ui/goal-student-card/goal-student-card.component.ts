@@ -100,7 +100,11 @@ const STUDENT = 'marketplace.goals.student';
           <h3 class="name" [id]="titleId()" [title]="goal().title">{{ goal().title }}</h3>
           @if (benefit(); as b) {
             <div class="benefit-box">
-              <app-market-benefit [benefit]="b" [layout]="layout() === 'row' ? 'inline' : 'card'" />
+              <app-market-benefit
+                [benefit]="b"
+                [layout]="layout() === 'row' ? 'inline' : 'card'"
+                [showArt]="false"
+              />
             </div>
             @if (rewardText(); as reward) {
               <p class="reward visually-hidden">{{ reward }}</p>

@@ -13,43 +13,56 @@
   color: var(--tpi-text-secondary);
 }
 
-.terms,
-.synonyms {
+.group {
   display: flex;
   flex-direction: column;
+  gap: var(--tpi-space-2, 0.5rem);
+}
+
+.group-label {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The terms flow in one wrapping line. */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--tpi-space-2, 0.5rem);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.term {
+/* One term with its synonyms and its "+": they wrap together, so the list keeps its meaning. */
+.item {
   display: flex;
-  flex-direction: column;
-  gap: var(--tpi-space-2, 0.5rem);
-  padding-block-end: var(--tpi-space-3, 0.75rem);
-  border-block-end: 1px solid var(--tpi-border);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tpi-space-1, 0.25rem);
 }
 
-.term-head,
-.synonym,
-.add-row,
+/* A term or synonym and its remove button stay together when the line wraps. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tpi-space-1, 0.25rem);
+}
+
+.adding,
+.add-term,
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--tpi-space-2, 0.5rem);
-}
-
-.term-head,
-.synonym {
   align-items: center;
+  gap: var(--tpi-space-1, 0.25rem);
 }
 
-.synonyms {
-  flex-flow: row wrap;
-}
-
-.add-row generic-input {
-  flex: 1 1 14rem;
+.add-term,
+.actions {
+  gap: var(--tpi-space-2, 0.5rem);
 }

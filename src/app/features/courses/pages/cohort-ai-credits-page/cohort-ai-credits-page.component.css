@@ -63,6 +63,12 @@ p {
   min-width: 0;
 }
 
+.student-status {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .student-link {
   color: inherit;
   font-weight: 600;

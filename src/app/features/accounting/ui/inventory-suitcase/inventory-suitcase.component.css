@@ -208,7 +208,7 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size; here the slots are drawn a fifth
+  /* TODO(ui-kit#589): generic-item-slot has a fixed 72px size; here the slots are drawn a fifth
      smaller, as a whole like the list tiles, so the three rows and a larger backpack fit the
      screen without a scroll. */
   .drop {
@@ -221,41 +221,11 @@
    that height goes to the three rows and the status line. The map menu lays its suitcase out in
    its own grid, so it keeps the block above as it is. */
 @media (width >= 900px) and (height < 900px) {
-  .suitcase-body:not(.horizontal) {
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .suitcase-body:not(.horizontal) .pack-head {
-    flex-direction: row;
-    justify-content: center;
-    gap: var(--space-2);
-  }
-
-  /* The title and the meter keep their width: the backpack is the one that gives way, down to
-     its readable floor (the 3D viewer has no content width of its own to stop it). */
-  .suitcase-body:not(.horizontal) .pack-meta {
-    flex-shrink: 0;
-    align-items: flex-start;
-  }
-
+  /* The backpack gives way down to its readable floor: the 3D viewer has no content width of its
+     own to stop it. The gaps and paddings are the ones of the full screen rules below. */
   .suitcase-body:not(.horizontal) .pack-art {
     min-width: 10rem;
     width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
-  }
-
-  /* Beside the backpack, the count needs no room under it. */
-  .suitcase-body:not(.horizontal) .meta {
-    margin-bottom: 0;
-  }
-
-  .suitcase-body:not(.horizontal) .compartment {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a fifth smaller as above. */
-  .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.8;
   }
 }
 
@@ -306,4 +276,218 @@
   border: 0;
   border-radius: 0;
   padding: 0;
+}
+
+/* Full screen: the equipped items panel of the Figma design, a flat column instead of a card. It
+   comes last and is scoped to what is not the map menu, so the menu keeps every rule above. */
+.panel-heading {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.suitcase-body:not(.horizontal) {
+  gap: var(--space-5);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The backpack in 3D on the left, its name, the meter and the slots in use on its right. */
+.suitcase-body:not(.horizontal) .pack-head {
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.suitcase-body:not(.horizontal) .pack-meta {
+  flex: 1 1 10rem;
+  flex-shrink: 1;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.suitcase-body:not(.horizontal) .pack-title {
+  color: var(--tpi-text);
+  font-size: var(--fs-lead);
+  font-weight: 700;
+}
+
+/* The 3D backpack keeps the size the rules above give it (as in develop) but never goes over 16rem,
+   so its name, the meter and the slots in use fit on its right, as in the design, instead of
+   wrapping under it. */
+.suitcase-body:not(.horizontal) .pack-art {
+  max-width: 16rem;
+}
+
+.suitcase-body:not(.horizontal) .slot-meter {
+  gap: var(--space-1);
+}
+
+.suitcase-body:not(.horizontal) .slot-meter i {
+  background: var(--tpi-border);
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.suitcase-body:not(.horizontal) .slot-meter i.on {
+  background: var(--tpi-primary);
+}
+
+.suitcase-body:not(.horizontal) .title-row {
+  gap: var(--space-2);
+}
+
+.suitcase-body:not(.horizontal) .meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+/* One row per kind of challenge: its name and what it takes, then the slots under it. */
+.suitcase-body:not(.horizontal) .compartments {
+  gap: var(--space-5);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.suitcase-body:not(.horizontal) .compartment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 0;
+  border-top: 0;
+}
+
+.suitcase-body:not(.horizontal) .comp-label {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.comp-name {
+  margin: 0;
+  color: var(--tpi-text);
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 700;
+}
+
+.suitcase-body:not(.horizontal) .comp-label small {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.suitcase-body:not(.horizontal) .slots {
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+
+/* The slots are the 72px squares of the design, not the kit slot drawn smaller. */
+.suitcase-body:not(.horizontal) .drop {
+  zoom: 1;
+}
+
+/* TODO(ui-kit#589): the kit slot is 60px and the design draws 72px squares with a 12px radius and a 2px
+   dashed border. The free slot (the kit's) and the box of an equipped item (ours, with the kit
+   classes) are sized to the design; the kit button needs a deep selector. */
+
+/* ui-review: fixed in the kit (ui-kit#589), pending release */
+.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot,
+.suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-width: 2px;
+  border-radius: var(--radius-card);
+}
+
+.suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
+  background: none;
+  border-color: transparent;
+}
+
+/* TODO(ui-kit#589): generic-item-tile has a fixed 52px size; in a slot it is drawn a quarter larger,
+   as the tiles of the list, as a whole so the icon, the scope marker and the units badge keep
+   their proportions. It sits in the middle of the 72px box of the slot, which draws no frame. It
+   goes by a class of the draggable, which also reaches the copy that floats while it is dragged
+   from the body. */
+.drag.large-tile app-accounting-item-slot {
+  zoom: var(--tile-zoom);
+}
+
+/* The chosen slot of the design: a solid primary border and a tint of it, not a ring around it. */
+.suitcase-body:not(.horizontal) .drop.chosen {
+  /* ui-review: the wrapper draws no ring; the chosen state is the border of the slot button below */
+  outline: 0;
+}
+
+/* ui-review: fixed in the kit (ui-kit#589), pending release */
+.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot {
+  background: color-mix(in srgb, var(--accent-primary-fill) 15%, transparent);
+  border-color: var(--tpi-primary);
+  border-style: solid;
+}
+
+/* TODO(ui-kit#595): the browser draws the dashed border of a free slot with long dashes and wide gaps;
+   the design has dashes of 6px with gaps of 6px, centred on each side. The border is drawn instead
+   by a mask of that pattern in the colour of the border, so a slot ready to receive an item (the
+   kit colours its border) keeps its colour. It also draws the read-only slots of a backpack with
+   nothing to equip, which are not buttons. */
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
+.suitcase-body:not(.horizontal) .drop:not(.chosen) ::ng-deep .tpi-slot:not(.tpi-filled) {
+  border-color: transparent;
+}
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
+.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
+  position: absolute;
+  inset: -2px;
+  background: var(--tpi-border);
+  border-radius: inherit;
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='70' height='70' rx='11' fill='none' stroke='black' stroke-width='2' stroke-dasharray='6 6' stroke-dashoffset='3' pathLength='264'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  content: '';
+}
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
+.suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
+  background: var(--border-highlight);
+}
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
+.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot:not(.tpi-filled)::before {
+  display: none;
+}
+
+/* The dashed border is a background cut by a mask, which forced colours repaint as the page
+   background; with the colours of the system it stays visible. */
+@media (forced-colors: active) {
+  /* ui-review: fixed in the kit (ui-kit#595), pending release */
+  .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* ui-review: fixed in the kit (ui-kit#595), pending release */
+  .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
+    background: Highlight;
+  }
+}
+
+/* TODO(ui-kit#595): the free slot is a button that picks it as the target, but the kit leaves it with
+   the arrow cursor; it shows the hand like any other control. */
+
+/* ui-review: fixed in the kit (ui-kit#595), pending release */
+.suitcase-body .drop ::ng-deep button.tpi-slot:not(:disabled) {
+  cursor: pointer;
 }

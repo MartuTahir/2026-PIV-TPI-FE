@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  EMPTY_ORDER_INDEX,
   MovementItemService,
+  aiCreditOrderNames,
   chestOrderRefs,
   orderReadFailed,
   toMovementItem,
@@ -18,6 +20,13 @@ describe('toMovementItem', () => {
     expect(toMovementItem({ customName: 'Escudo', itemType: 'SHIELD' })).toEqual({
       name: 'Escudo',
       kind: 'shield',
+    });
+  });
+
+  it('draws the AI token for a pack of AI credits', () => {
+    expect(toMovementItem({ customName: 'Paquete 5.000', itemType: 'AI_CREDITS' })).toEqual({
+      name: 'Paquete 5.000',
+      kind: 'ai-token',
     });
   });
 
@@ -111,6 +120,57 @@ describe('MovementItemService', () => {
 
     expect(resource.hasValue()).toBe(false);
     expect(resource.error()).toBeTruthy();
+  });
+
+  it('indexes the chests and the AI credits packs of the own orders, from the snake_case wire', async () => {
+    const { service, http, stable } = setup();
+    const resource = TestBed.runInInjectionContext(() => service.marketOrdersResource(() => 'c1'));
+    TestBed.tick();
+
+    const request = http.expectOne(r => r.url.endsWith('/market/orders'));
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      content: [
+        { order_ref: 'CH-1', offer_id: null, item_type: 'SHIELD' },
+        { order_ref: 'AI-1', offer_id: 9, custom_name: 'Paquete chico', item_type: 'AI_CREDITS' },
+        { order_ref: 'sh-1', offer_id: 3, custom_name: 'Escudo', item_type: 'SHIELD' },
+      ],
+      page: { total_pages: 1 },
+    });
+    await stable();
+
+    expect([...(resource.value()?.chests ?? [])]).toEqual(['ch-1']);
+    expect([...(resource.value()?.aiCredits ?? [])]).toEqual([['ai-1', 'Paquete chico']]);
+  });
+
+  it('answers an empty index when Mercado fails, so the purchases read as before', async () => {
+    const { service, http, stable } = setup();
+    const resource = TestBed.runInInjectionContext(() => service.marketOrdersResource(() => 'c1'));
+    TestBed.tick();
+
+    http
+      .expectOne(r => r.url.endsWith('/market/orders'))
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    await stable();
+
+    expect(resource.value()).toBe(EMPTY_ORDER_INDEX);
+  });
+});
+
+describe('aiCreditOrderNames', () => {
+  it('keeps the store orders of AI credits, with the name of their pack', () => {
+    expect([
+      ...aiCreditOrderNames([
+        { orderRef: 'O-1', offerId: 4, customName: ' Paquete 5.000 ', itemType: 'AI_CREDITS' },
+        { orderRef: 'o-2', offerId: 5, customName: ' ', itemType: 'AI_CREDITS' },
+        { orderRef: 'o-3', offerId: 6, customName: 'Escudo', itemType: 'SHIELD' },
+        // A chest that gave credits stays a chest.
+        { orderRef: 'o-4', offerId: null, customName: null, itemType: 'AI_CREDITS' },
+      ]),
+    ]).toEqual([
+      ['o-1', 'Paquete 5.000'],
+      ['o-2', null],
+    ]);
   });
 });
 

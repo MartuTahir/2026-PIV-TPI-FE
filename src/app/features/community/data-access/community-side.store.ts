@@ -33,8 +33,8 @@ const PREVIEW_SIZE = 3;
 /**
  * Community-wide blocks of the side column: popular tags, unanswered posts and featured posts.
  * Each one comes from its own resource keyed by the cohort; a failure only affects its block, the
- * feed never waits for them. They are not reloaded after a publish, a vote or a feature: they are a
- * starting point, not a live view. Provided by the community page.
+ * feed never waits for them. The page calls `reload` after a publish, a delete or a feature, the
+ * actions that change their numbers; a vote does not reload them. Provided by the community page.
  */
 @Injectable()
 export class CommunitySideStore {
@@ -52,6 +52,14 @@ export class CommunitySideStore {
     this.preview('unanswered', 'students'),
   );
   private readonly featuredResource = this.service.postsPreview(() => this.preview('featured'));
+
+  /** Asks again for every block; each one keeps showing its last value until the new one arrives. */
+  reload(): void {
+    this.tagsResource.reload();
+    this.statsResource.reload();
+    this.unansweredResource.reload();
+    this.featuredResource.reload();
+  }
 
   readonly tags = computed(() =>
     (valueOf(this.tagsResource) ?? []).slice(0, MAX_TAGS).map(tag => tag.name),
