@@ -41,6 +41,11 @@ const HOLD_KEY = 'b';
 const SPIN_GAP_MS = 140;
 /** Less than this between press and release is a click on the button, not a drag. */
 const DRAG_THRESHOLD_PX = 8;
+
+/** A right or middle mouse button; touch and pen have no such thing. */
+function isSecondaryButton(event: PointerEvent): boolean {
+  return event.pointerType === 'mouse' && event.button !== 0;
+}
 const BLOCKING_TARGETS =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const OVERLAYS = '[role="dialog"], [aria-modal="true"]';
@@ -170,7 +175,7 @@ export class AvatarEmotesComponent {
   }
 
   protected pressToggle(event: PointerEvent): void {
-    if (this.open()) return;
+    if (this.open() || isSecondaryButton(event)) return;
     this.show(false);
     if (!this.open()) return;
     this.pointerHold = true;
@@ -310,8 +315,27 @@ export class AvatarEmotesComponent {
   /** While the wheel stays open, a press belongs to it and never reaches the island. */
   private onPointerDown(event: PointerEvent): void {
     if (!this.open() || !this.sticky()) return;
+    if (this.blockedByOverlay()) {
+      // The island got busy or a dialog opened: this press is theirs.
+      this.cancel();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
+  }
+
+  private blockedByOverlay(): boolean {
+    return this.suspended() || document.querySelector(OVERLAYS) !== null;
+  }
+
+  private isInsideWheel(event: PointerEvent): boolean {
+    const wheel = this.host.nativeElement.querySelector<HTMLElement>('.wheel');
+    if (!wheel) return false;
+    const box = wheel.getBoundingClientRect();
+    const radius = box.width / 2;
+    return (
+      Math.hypot(event.clientX - (box.left + radius), event.clientY - (box.top + radius)) <= radius
+    );
   }
 
   private onPointerMove(event: PointerEvent): void {
@@ -356,9 +380,14 @@ export class AvatarEmotesComponent {
       return;
     }
     if (!this.sticky()) return;
+    if (this.blockedByOverlay()) {
+      this.cancel();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
-    if (event.target instanceof Element && event.target.closest('.emotes-toggle')) {
+    // Only a primary click inside the wheel picks; anything else just closes it.
+    if (isSecondaryButton(event) || !this.isInsideWheel(event)) {
       this.cancel();
       return;
     }
