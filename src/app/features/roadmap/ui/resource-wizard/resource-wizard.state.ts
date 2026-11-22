@@ -66,9 +66,12 @@ export interface ContentIssue {
   readonly reason: 'missing' | 'invalid' | 'length' | 'duplicate';
 }
 
-/** A title as the roadmap compares names: without the outer spaces and ignoring case. */
+/**
+ * A title as the roadmap compares names: without the outer spaces and ignoring case. `toLowerCase`
+ * and not `toLocaleLowerCase`, so the comparison does not depend on the browser's language.
+ */
 export function comparableTitle(title: string): string {
-  return title.trim().toLocaleLowerCase();
+  return title.trim().toLowerCase();
 }
 
 /** The draft fields a roadmap refusal can point to; changing one of them clears that refusal. */

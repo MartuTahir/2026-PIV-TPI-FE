@@ -264,13 +264,23 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     handle(fixture).onSubmitted([editedItem({ title: 'Guía repetida' })]);
     fixture.detectChanges();
 
-    expect(handle(fixture).errorMessage()).toBe('resourceWizard.errors.titleDuplicate');
+    // Told once, under the title: the footer does not repeat it.
+    expect(handle(fixture).errorMessage()).toBe('');
     const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
       .componentInstance as ResourceWizardComponent;
     expect(wizard.state.serverError()).toEqual({
       field: 'title',
       message: 'resourceWizard.errors.titleDuplicate',
     });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text.split('resourceWizard.errors.titleDuplicate')).toHaveLength(2);
+
+    // A new title clears it, so nothing is left saying the name is taken.
+    wizard.state.patch({ title: 'Guía sin repetir' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'resourceWizard.errors.titleDuplicate',
+    );
   });
 
   it('keeps the wizard open with the typed text when someone saved first (412)', () => {

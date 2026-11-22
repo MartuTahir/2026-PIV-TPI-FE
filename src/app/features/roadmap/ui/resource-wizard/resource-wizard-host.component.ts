@@ -427,11 +427,17 @@ export class ResourceWizardHostComponent implements OnInit {
       .subscribe({
         complete: () => this.finished.emit(),
         error: (error: unknown) => {
-          this.errorMessage.set(this.editMessageOf(error));
           if (persisted) this.progressed.emit();
           const field = this.serverFieldOf(error, item.draft);
           const wizard = this.wizard();
-          if (field && wizard) wizard.showServerError(wizard.batch.active().id, field);
+          if (field && wizard) {
+            // The refusal is told once, under its field: it goes away when the field changes,
+            // while a copy in the footer would stay until the next save.
+            this.errorMessage.set('');
+            wizard.showServerError(wizard.batch.active().id, field);
+            return;
+          }
+          this.errorMessage.set(this.editMessageOf(error));
         },
       });
   }
