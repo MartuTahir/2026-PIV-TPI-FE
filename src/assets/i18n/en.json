@@ -44871,8 +44871,7 @@
       "noClose": "No closing date",
       "prerequisites": "Prerequisites",
       "questions": "Questions",
-      "create": "Create challenge",
-      "saveDraft": "Save draft"
+      "create": "Create challenge"
     },
     "review": {
       "name": "Name",
@@ -45002,6 +45001,7 @@
       "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
+      "hideFailed": "The challenge was published, but its node could not be hidden. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
@@ -45031,7 +45031,7 @@
         "title": "How the practical challenge is built",
         "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
         "technologyMissing": "Choose at least one technology.",
-        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
       "publishRequiredTitle": "Content required",
@@ -45059,7 +45059,7 @@
         "runsPending": "Confirmed once the technologies are verified",
         "noTechnologies": "You have not chosen any technologies yet.",
         "starts": "Stays",
-        "startsDraft": "As a draft, with its node hidden",
+        "startsDraft": "As a draft until creation is finished",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
           "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",

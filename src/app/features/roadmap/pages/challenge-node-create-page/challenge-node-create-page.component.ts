@@ -430,6 +430,8 @@ interface Progress {
   readonly challenge: SavedChallenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
+  /** Last confirmed `available` state of the created node, so retries can reconcile changes. */
+  readonly nodeAvailable?: boolean;
   /**
    * The content of the «Contenido» step is saved for the challenge: the quiz, or the practical
    * editor handing the challenge back with its content saved.
@@ -1762,12 +1764,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const composer = this.composer();
       return !composer?.hasUnsavedComposition() || composer.contentProblem() === null;
     }
-    if (this.mustPublish()) return this.contentReady();
-    return (
-      this.contentState() !== 'invalid' &&
-      this.contentState() !== 'notGenerated' &&
-      this.contentState() !== 'unsaved'
-    );
+    return this.contentReady();
   });
   /**
    * What the review says about the content: its state and the figures of a configured quiz. A quiz
@@ -2243,7 +2240,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   /**
    * What to fix on the wizard's theoretical «Contenido», beside «Siguiente», once the teacher tried
-   * (Figma 2.8d and 2.8f). Same rule as before: an empty quiz only stops a challenge to publish.
+   * (Figma 2.8d and 2.8f): an empty quiz always stops a newly authored challenge, even when hidden.
    */
   readonly quizMissingHint = computed(() => {
     this.i18n.lang();
@@ -3568,7 +3565,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return this.form.selection.options().find(option => option.id === id)?.name ?? id;
   }
 
-  /** The checkbox publishes a new challenge and makes the node available: content is no longer optional. */
+  /** Controls whether the course node is visible to students; new challenges always publish. */
   setPublishVisible(value: boolean): void {
     this.publishVisible.set(value);
   }
@@ -4211,7 +4208,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // reusing it keeps the flow going instead of failing with a duplicate name.
     const existing = this.existingNodeOf(unitId, dto);
     if (existing) {
-      this.progress.update(progress => ({ ...progress, nodeId: existing.id }));
+      this.progress.update(progress => ({
+        ...progress,
+        nodeId: existing.id,
+        nodeAvailable: existing.available,
+      }));
       this.writeDraft();
       this.saveContent();
       return;
@@ -4221,7 +4222,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
         return;
       }
-      this.progress.update(progress => ({ ...progress, nodeId: node.id }));
+      this.progress.update(progress => ({
+        ...progress,
+        nodeId: node.id,
+        nodeAvailable: node.available ?? dto.available,
+      }));
       this.writeDraft();
       this.saveContent();
     };
@@ -4248,7 +4253,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
             return;
           }
-          this.progress.update(progress => ({ ...progress, nodeId: stored.id }));
+          this.progress.update(progress => ({
+            ...progress,
+            nodeId: stored.id,
+            nodeAvailable: stored.available,
+          }));
           this.writeDraft();
           this.saveContent();
         },
@@ -4439,10 +4448,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.publishAndLeave(challengeId);
       return;
     }
-    // A new challenge is born not startable: the teacher asked for it, so it is enabled here
-    // instead of depending on the course's hand-back.
-    if (this.source() === 'new' && this.publishVisible()) {
-      this.enableNodeAndLeave(challengeId);
+    // Reconcile the node's course visibility with the teacher's latest choice before leaving.
+    if (this.source() === 'new') {
+      this.syncNodeVisibilityAndLeave(challengeId);
       return;
     }
     this.leaveWithChallenge(challengeId);
@@ -4747,9 +4755,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * Publishes the challenge just created; its node is enabled by the course once this succeeds.
-   * The engine may have published it already when its content was confirmed, so the state is read
-   * first and the request is only sent when it is still needed.
+   * Publishes the challenge just created; its node is only enabled afterwards when visibility was
+   * requested. The engine may have published it already when its content was confirmed, so the
+   * state is read first and the request is only sent when it is still needed.
    */
   private publishAndLeave(challengeId: string): void {
     this.leaveConfirmed = false;
@@ -4801,7 +4809,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private markPublishedAndLeave(challengeId: string): void {
     this.progress.update(progress => ({ ...progress, published: true }));
     this.writeDraft();
-    this.enableNodeAndLeave(challengeId);
+    this.syncNodeVisibilityAndLeave(challengeId);
   }
 
   /**
@@ -4828,21 +4836,33 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * Enables the node before leaving when the teacher asked for it. The course repeats this on the
-   * hand-back, but the page does not depend on that: a failed publish retry or a reload could leave
-   * the node blocked even though its challenge is published and it has no prerequisites.
+   * Aligns the node's course visibility before leaving. When visible was requested, enables the
+   * node explicitly instead of relying on the course hand-back. When hidden was requested after
+   * a previous attempt already created the node as available, hides it before leaving.
    */
-  private enableNodeAndLeave(challengeId: string): void {
-    const nodeId = this.progress().nodeId;
-    if (!nodeId || !this.publishVisible()) {
+  private syncNodeVisibilityAndLeave(challengeId: string): void {
+    const { nodeId, nodeAvailable } = this.progress();
+    const visible = this.publishVisible();
+    if (!nodeId || (!visible && nodeAvailable !== true)) {
       this.leaveWithChallenge(challengeId);
       return;
     }
     this.store.updateAvailability(
       nodeId,
-      true,
-      () => this.leaveWithChallenge(challengeId),
-      () => this.fail(this.i18n.t('challengeNodeCreate.errors.enableFailed')),
+      visible,
+      () => {
+        this.progress.update(progress => ({ ...progress, nodeAvailable: visible }));
+        this.writeDraft();
+        this.leaveWithChallenge(challengeId);
+      },
+      () =>
+        this.fail(
+          this.i18n.t(
+            visible
+              ? 'challengeNodeCreate.errors.enableFailed'
+              : 'challengeNodeCreate.errors.hideFailed',
+          ),
+        ),
       { silent: true },
     );
   }
