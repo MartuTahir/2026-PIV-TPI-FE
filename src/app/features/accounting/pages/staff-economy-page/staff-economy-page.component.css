@@ -1,6 +1,7 @@
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .economy {
@@ -91,8 +92,10 @@ app-staff-economy-summary {
 }
 
 /* Under this width the table needs the whole row, and the cards follow it: beside the cards the
-   table column drops under the 640px where the kit pager stacks its parts vertically. */
-@media (width <= 72rem) {
+   table column drops under the 640px where the kit pager stacks its parts vertically. It follows the
+   width the page gets, not the window's (the shell rail and padding take part of it): 60rem is the
+   72rem viewport the media query used, minus the 96px rail and the 2 x 48px content padding. */
+@container (width <= 60rem) {
   .head-row,
   .grid {
     grid-template-columns: minmax(0, 1fr);

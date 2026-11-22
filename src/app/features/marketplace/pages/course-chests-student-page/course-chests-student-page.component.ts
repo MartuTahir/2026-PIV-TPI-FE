@@ -174,27 +174,25 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             (prizeRetried)="retryLoadPrize()"
             (stopped)="onRouletteStopped($event)"
           >
-            @if (totalChests() > 0) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  [page]="page()"
-                  [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
-                  allowCustomPageSize
-                  [total]="totalChests()"
-                  [noun]="'marketplace.chests.student.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  (pageChange)="onPageChange($event)"
-                  (pageSizeChange)="setPageSize($event)"
-                />
-              </div>
-            }
+            <div class="pagination-wrapper">
+              <generic-pagination
+                [page]="page()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                [total]="totalChests()"
+                [noun]="'marketplace.chests.student.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
           </app-chests-view>
         }
       </ng-template>

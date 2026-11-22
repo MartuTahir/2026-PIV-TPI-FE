@@ -165,10 +165,18 @@
 
           @if (totalElements() > 0) {
             <generic-pagination
+              appAnnouncePagination
+              [noun]="'marketplace.chests.student.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions()"
               allowCustomPageSize
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
               [pageSizeLabel]="'common.pagination.pageSize' | t"
               [total]="totalElements()"
               (pageChange)="onPageChange($event)"

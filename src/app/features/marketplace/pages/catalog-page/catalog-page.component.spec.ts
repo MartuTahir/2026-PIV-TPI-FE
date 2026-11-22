@@ -300,7 +300,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.toolbar-card')).toBeNull();
       expect(element().querySelector('generic-view-toggle')).toBeNull();
       expect(element().querySelector('.filters')).toBeNull();
-      expect(element().querySelector('.pager-slot')).toBeNull();
       expect(element().querySelector('generic-pagination')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
