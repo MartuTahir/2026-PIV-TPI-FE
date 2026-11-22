@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from './cohort-context.facade';
@@ -47,6 +48,8 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   const router = inject(Router);
   const logger = inject(LoggerService);
   const permissions = inject(PermissionsService);
+  // Optional: the guard is also run in isolation, where nobody provides the session.
+  const auth = inject(AuthService, { optional: true });
 
   const cohortId = route.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
@@ -64,7 +67,12 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   }
 
   const childPath = route.firstChild?.routeConfig?.path ?? '';
+  // A GESTOR is not global for content: the authoring pages need the teaching assignment, so their
+  // membership is resolved even though they hold `roadmap.graph.write` (F-09). A PROFESSOR or an
+  // ADMIN keeps the fast path: the membership read answers 403 to an ADMIN outside the roster.
+  const gestor = auth?.roles() === 'gestor';
   if (
+    !gestor &&
     /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
       childPath,
     ) &&

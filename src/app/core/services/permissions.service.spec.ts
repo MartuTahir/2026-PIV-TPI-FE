@@ -180,6 +180,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'useHelpChat',
     'readTheoreticalBank',
     'editRoadmap',
+    'authorChallenges',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -487,6 +488,18 @@ describe('PermissionsService · resource-level rules', () => {
         'authorChallenges',
       ),
     ).toBe(false);
+  });
+
+  it('lets a GESTOR author challenges with the practical write code (F-09)', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'authorChallenges',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the GESTOR authoring fallback while the snapshot is loading', () => {
+    expect(permissionsFor('GESTOR', 'loading').can('authorChallenges')).toBe(true);
   });
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {

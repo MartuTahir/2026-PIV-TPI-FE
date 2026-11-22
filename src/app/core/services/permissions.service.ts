@@ -36,10 +36,12 @@ const RULES = {
    */
   manageStudentKeyPolicy: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
-   * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
+   * Practical authoring and its catalogue: PROFESSOR and GESTOR (F-09). A GESTOR is not global for
+   * content: the screen still asks Courses for an active teaching assignment in the cohort, and the
+   * Motor refuses a copy without one. The course question bank uses `readTheoreticalBank`,
+   * independently of the practical payload service's authoring rule.
    */
-  authorChallenges: ['PROFESSOR'],
+  authorChallenges: ['PROFESSOR', 'GESTOR'],
   /**
    * The course question bank (theoretical-challenge#204): `item.read`, PROFESSOR or GESTOR.
    * Courses and the theoretical backend still check membership and write access per operation.
@@ -64,7 +66,8 @@ const RULES = {
   manageAgentAccess: ['PROFESSOR'],
   /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
-   * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
+   * the same write code as `authorChallenges`). It stays PROFESSOR on this change: F-09 only opens
+   * challenge authoring to a GESTOR with an active teaching assignment.
    */
   manageChallengeVariants: ['PROFESSOR'],
   /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */

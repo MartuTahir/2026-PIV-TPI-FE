@@ -11,6 +11,7 @@ import { Observable, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../core/auth/auth.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
@@ -46,11 +47,13 @@ function routeSnapshotWith(
 describe('cohortMembershipGuard', () => {
   let membershipService: CohortMembershipServiceStub;
   let canEditRoadmap: boolean;
+  let authRole: string | null;
   let hasMembershipErrorFor: ReturnType<typeof vi.fn>;
   let setMembershipFailure: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     canEditRoadmap = false;
+    authRole = 'teacher';
     membershipService = new CohortMembershipServiceStub();
     hasMembershipErrorFor = vi.fn(() => false);
     setMembershipFailure = vi.fn();
@@ -69,6 +72,7 @@ describe('cohortMembershipGuard', () => {
           },
         },
         { provide: PermissionsService, useValue: { can: (): boolean => canEditRoadmap } },
+        { provide: AuthService, useValue: { roles: (): string | null => authRole } },
       ],
     });
   });
@@ -169,6 +173,34 @@ describe('cohortMembershipGuard', () => {
         expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
       });
     }
+
+    it('resolves the teaching assignment of a GESTOR on an authoring page (F-09)', async () => {
+      canEditRoadmap = true;
+      authRole = 'gestor';
+      membershipService.nextResponse = of({
+        courseCohortId: 'cohort-1',
+        role: 'GESTOR',
+        canRead: true,
+        canWrite: true,
+      });
+
+      expect(
+        await runGuard({ cohortId: 'cohort-1' }, 'general/sections/:sectionId/challenge/new'),
+      ).toBe(true);
+    });
+
+    it('still denies the authoring page to a GESTOR without a membership', async () => {
+      canEditRoadmap = true;
+      authRole = 'gestor';
+      membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
+
+      const result = await runGuard(
+        { cohortId: 'cohort-1' },
+        'general/sections/:sectionId/challenge/new',
+      );
+
+      expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
+    });
 
     it('does not bypass membership on other cohort routes', async () => {
       canEditRoadmap = true;
