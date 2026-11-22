@@ -247,7 +247,7 @@ export class LlmProvidersService {
   }
 
   /**
-   * Registers a model of the provider so a function can use it (up to 3; 409 `model_limit`).
+   * Registers a model of the provider so a function can use it.
    *
    * @param scope platform or course
    * @param id provider
