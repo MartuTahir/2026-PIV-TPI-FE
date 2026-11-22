@@ -367,6 +367,21 @@ describe('CalibrationRunPageComponent corrections', () => {
     expect(page.isEditing('k2')).toBe(false);
   });
 
+  it('warns before unloading only when score edits are pending or invalid', () => {
+    render();
+    const clean = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+    page.typeScore('k2', 'claridad', '60');
+    const changed = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(changed);
+    expect(changed.defaultPrevented).toBe(true);
+    page.typeScore('k2', 'claridad', 'invalid');
+    const invalid = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(invalid);
+    expect(invalid.defaultPrevented).toBe(true);
+  });
+
   it('cancelling the editor of one case forgets only what was typed in that case', () => {
     render();
     page.typeScore('k1', 'claridad', '90');

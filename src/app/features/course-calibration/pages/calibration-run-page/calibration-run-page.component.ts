@@ -119,6 +119,7 @@ type PassedStatus = 'platform' | 'active' | 'challenge' | 'pending' | 'unknown' 
   ],
   templateUrl: './calibration-run-page.component.html',
   styleUrl: './calibration-run-page.component.css',
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationRunPageComponent implements LeaveConfirmable {
@@ -391,6 +392,13 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       this.leaveResolver = resolve;
     });
     return this.leaveDecision;
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.edits().changed > 0 || this.edits().invalid > 0) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   resolveLeave(leave: boolean): void {
