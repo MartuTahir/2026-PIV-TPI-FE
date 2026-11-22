@@ -133,13 +133,13 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.querySelector('.challenge-context')?.textContent).toContain('Desafío:');
     expect(challengeId()).toBe('challenge-2');
   });
-  it('goes back to the gradebook of the course when it has no challenge of origin', async () => {
+  it('goes back to the Entregas tab of the course when it has no challenge of origin', async () => {
     await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');
     fixture.detectChanges();
 
     const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
-    expect(back?.getAttribute('href')).toBe('/courses/cohort-9/grades');
-    expect(back?.textContent).toContain('Calificaciones');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-9/submissions');
+    expect(back?.textContent).toContain('Entregas');
   });
   it('shows the global tabs and asks for no course when opened on its own', () => {
     activeCourse.set(null);
