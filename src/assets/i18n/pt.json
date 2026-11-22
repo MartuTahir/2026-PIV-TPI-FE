@@ -42183,12 +42183,6 @@
           "hint": "Falta o logo ou o nome exibido no login.",
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspensas",
-          "hint": "Seus integrantes não podem entrar até que você as reative.",
-          "action": "Reativar",
-          "actionFor": "Reativar {{ name }}"
         }
       }
     },
