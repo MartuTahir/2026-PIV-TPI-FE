@@ -132,15 +132,13 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
                 class="harbor-music-btn"
                 variant="secondary"
                 size="sm"
+                [icon]="audio.musicMuted() ? 'volume-off' : 'volume'"
                 (click)="audio.toggleMusic()"
               >
-                <span aria-hidden="true">{{ audio.musicMuted() ? '🔇' : '🔊' }}</span>
-                <span>
-                  {{
-                    (audio.musicMuted() ? 'courses.harbor.unmuteMusic' : 'courses.harbor.muteMusic')
-                      | t
-                  }}
-                </span>
+                {{
+                  (audio.musicMuted() ? 'courses.harbor.unmuteMusic' : 'courses.harbor.muteMusic')
+                    | t
+                }}
               </generic-button>
             }
           </div>

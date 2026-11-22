@@ -35,6 +35,17 @@ describe('WorldAudioPreferences', () => {
     expect(restored.musicMuted()).toBe(false);
   });
 
+  it('brings back a volume saved before the audible volume was remembered', () => {
+    localStorage.setItem('world_music_volume', '70');
+    const preferences = new WorldAudioPreferences();
+
+    preferences.toggleMusic();
+    expect(preferences.music()).toBe(0);
+    preferences.toggleMusic();
+
+    expect(preferences.music()).toBe(70);
+  });
+
   it('brings the music back at the default volume when it was never audible', () => {
     localStorage.setItem('world_music_volume', '0');
     localStorage.setItem('world_music_audible_volume', '0');

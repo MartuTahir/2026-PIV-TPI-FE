@@ -7,7 +7,11 @@ export class WorldAudioPreferences {
   private readonly musicValue = signal(this.read('world_music_volume', DEFAULT_MUSIC_VOLUME));
   private readonly effectsValue = signal(this.read('world_effects_volume', 50));
   /** The last audible music volume: turning the sound back on returns to it. */
-  private audibleMusic = this.read('world_music_audible_volume', DEFAULT_MUSIC_VOLUME);
+  private audibleMusic = this.read(
+    'world_music_audible_volume',
+    // A volume saved before this key existed is the one to come back to.
+    this.musicValue() > 0 ? this.musicValue() : DEFAULT_MUSIC_VOLUME,
+  );
   readonly music = this.musicValue.asReadonly();
   readonly effects = this.effectsValue.asReadonly();
   readonly musicMuted = computed(() => this.music() === 0);
