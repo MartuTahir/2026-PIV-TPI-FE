@@ -515,6 +515,8 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "O XP mínimo não pode ser negativo. Corrija e salve novamente.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "As novas tentativas excedem o limite permitido. Verifique o valor em Editar e salve novamente.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Esse nó ainda é pré-requisito de outro nó: remova essa dependência antes de torná-lo um nó de recuperação.",
+      "ROADMAP_NODE_RECOVERY_HAS_PREREQUISITES": "Um nó de recuperação de vida não pode ter pré-requisitos: ele abre assim que o aluno fica sem vidas.",
+      "ROADMAP_NODE_RECOVERY_NODE_HAS_PREREQUISITES": "Esse nó ainda tem pré-requisitos: remova-os antes de torná-lo um nó de recuperação.",
       "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "A plataforma cria o nó de recuperação de vida automaticamente: não é possível criar nem transformar um nó em recuperação pelo editor.",
       "ROADMAP_COURSE_ARCHIVED": "O curso está arquivado: seus roteiros são somente leitura.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "Para ordenar por notas, crie um roteiro principal ou selecione XP.",
@@ -41637,7 +41639,8 @@
       "boundary": "é um início ou fim de unidade montado pelo sistema",
       "containment": "contém este elemento ou está dentro dele",
       "cycle": "formaria um ciclo de pré-requisitos",
-      "recovery": "é um desafio de recuperação de vida e só é oferecido sem vidas"
+      "recovery": "é um desafio de recuperação de vida e só é oferecido sem vidas",
+      "recoveryOwner": "não pode ser exigido por um desafio de recuperação de vida: ele abre assim que o aluno fica sem vidas"
     },
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
@@ -44702,6 +44705,7 @@
       "modeAll": "Todos",
       "modeAny": "Algum",
       "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
+      "recoveryNoPrerequisites": "Um desafio de recuperação de vida não tem pré-requisitos: ele abre assim que o aluno fica sem vidas.",
       "examMode": "Modo prova",
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",

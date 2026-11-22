@@ -1522,6 +1522,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * made before is kept for when exam mode is switched off.
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
+  /**
+   * Whether the node may require anything: a life-recovery node opens as soon as the student runs
+   * out of lives, so the prerequisites picker is not even offered (the roadmap rejects it too).
+   */
+  readonly prerequisitesAllowed = computed(() => this.livesPolicy() !== 'RECOVERY');
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

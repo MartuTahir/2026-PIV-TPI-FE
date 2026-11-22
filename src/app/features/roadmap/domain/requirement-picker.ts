@@ -1,4 +1,5 @@
 import type {
+  Activity,
   Connection,
   PrerequisiteMode,
   RuleGroup,
@@ -7,6 +8,7 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
 import {
+  canHavePrerequisites,
   prerequisitePolicy,
   type PrerequisiteRejection,
   type PrerequisiteVerdict,
@@ -70,12 +72,18 @@ export interface RequirementCanvas {
  */
 const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
 
+/** A node the canvas offers as a target: editable and not a life-recovery node. */
+function isTarget(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
 /**
  * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
  * included, once each); both owners see editable nodes and units as targets.
  * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
- * Returns null when the owner is not in the roadmap, or when a node owner is a boundary or untyped
- * node.
+ * Life-recovery nodes are left out as targets: they never block anything, so they are not offered.
+ * Returns null when the owner is not in the roadmap, or when a node owner is a boundary, untyped or
+ * life-recovery node (a recovery node requires nothing).
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
@@ -105,7 +113,7 @@ export function requirementCanvasOf(
           eligible: verdict.allowed,
           reasons: verdict.reasons,
           nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-          items: section.activities.filter(isEditableActivity).map(node => {
+          items: section.activities.filter(isTarget).map(node => {
             const nodeVerdict = validate(
               { kind: 'section', id: ownerId },
               { kind: 'node', id: node.id },
@@ -126,6 +134,7 @@ export function requirementCanvasOf(
   const ownerUnit = all.find(section => section.activities.some(node => node.id === ownerId));
   const ownerNode = ownerUnit?.activities.find(node => node.id === ownerId);
   if (!ownerUnit || !ownerNode || !isEditableActivity(ownerNode)) return null;
+  if (!canHavePrerequisites(ownerNode)) return null;
   // Counts across units so every item has one course-wide index, the order draftToRule sorts by.
   let position = 0;
   return {
@@ -141,20 +150,22 @@ export function requirementCanvasOf(
         eligible: verdict.allowed,
         reasons: verdict.reasons,
         nodeNames: nodes.map(node => node.name),
-        items: nodes.map(node => {
-          const self = node.id === ownerId;
-          const verdict = self
-            ? SELF
-            : validate({ kind: 'node', id: ownerId }, { kind: 'node', id: node.id });
-          return {
-            id: node.id,
-            name: node.name,
-            eligible: verdict.allowed,
-            self,
-            index: position++,
-            reasons: verdict.reasons,
-          };
-        }),
+        items: nodes
+          .filter(node => node.id === ownerId || isTarget(node))
+          .map(node => {
+            const self = node.id === ownerId;
+            const verdict = self
+              ? SELF
+              : validate({ kind: 'node', id: ownerId }, { kind: 'node', id: node.id });
+            return {
+              id: node.id,
+              name: node.name,
+              eligible: verdict.allowed,
+              self,
+              index: position++,
+              reasons: verdict.reasons,
+            };
+          }),
       };
     }),
   };

@@ -1,7 +1,7 @@
 import type { Connection, Section } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
+import { withSubsections } from '../data-access/roadmap/roadmap.models';
 import { ruleLeavesTyped } from './rule-tree';
-import { prerequisitePolicy } from './prerequisite-policy';
+import { canBePrerequisite, canHavePrerequisites, prerequisitePolicy } from './prerequisite-policy';
 import { connectionsWithoutBoundary, prerequisitesOf } from './unlock-rules';
 
 /** What an element of the picker is: a node or a whole section (unit or subsection). */
@@ -49,7 +49,9 @@ export const NO_PREREQUISITE_OPTIONS: PrerequisiteOptions = { sections: [], elem
  * node of the course but the node itself, plus every unit and subsection as an element of its own.
  *
  * Excluded: boundary nodes (a start/end is system bookkeeping), optional nodes (the student is not
- * asked for them) and the node the rule belongs to. A candidate that would close a `requires`
+ * asked for them), life-recovery nodes (only offered with no lives, they never block anything) and
+ * the node the rule belongs to. A life-recovery owner requires nothing, so it is offered nothing
+ * but what it already has saved, to take it out. A candidate that would close a `requires`
  * cycle comes `blocked`, except a prerequisite saved before, which is always offered so it can be
  * taken out of the rule. A section that holds the node is blocked too: requiring it would ask the
  * node to be completed before itself.
@@ -62,9 +64,11 @@ export function prerequisiteOptionsOf(
   const saved = savedElementsOf(sections, connections, ownerNodeId);
   const elements: PrerequisiteOption[] = [];
   const policy = prerequisitePolicy(sections, connections);
-  const hasOwner = withSubsections(sections).some(section =>
-    section.activities.some(node => node.id === ownerNodeId),
-  );
+  const owner = withSubsections(sections)
+    .flatMap(section => section.activities)
+    .find(node => node.id === ownerNodeId);
+  const hasOwner = owner !== undefined;
+  if (owner && !canHavePrerequisites(owner)) return savedOnlyOptions(sections, saved);
   const savedKey = (kind: PrerequisiteOptionKind, id: string): string => `${kind}:${id}`;
   const blockedFor = (kind: PrerequisiteOptionKind, id: string): boolean => {
     const wouldReject = hasOwner
@@ -87,8 +91,7 @@ export function prerequisiteOptionsOf(
         .filter(
           activity =>
             activity.id !== ownerNodeId &&
-            ((isEditableActivity(activity) && activity.isMandatory) ||
-              saved.has(savedKey('node', activity.id))),
+            (canBePrerequisite(activity) || saved.has(savedKey('node', activity.id))),
         )
         .map((activity): PrerequisiteOption => ({
           id: activity.id,
@@ -195,6 +198,42 @@ function savedElementsOf(
       id => `node:${id}`,
     ),
   );
+}
+
+/**
+ * The offer of an owner that may require nothing (a life-recovery node): only what it has saved,
+ * blocked, so an old prerequisite can still be named and taken out but nothing new is picked.
+ */
+function savedOnlyOptions(
+  sections: readonly Section[],
+  saved: ReadonlySet<string>,
+): PrerequisiteOptions {
+  const elements: PrerequisiteOption[] = [];
+  const build = (list: readonly Section[], parentPath: string): PrerequisiteSection[] =>
+    list.flatMap(section => {
+      const nodes = section.activities
+        .filter(activity => saved.has(`node:${activity.id}`))
+        .map((activity): PrerequisiteOption => ({
+          id: activity.id,
+          kind: 'node',
+          name: activity.name,
+          path: '',
+          blocked: false,
+        }));
+      const children = build(section.subsections ?? [], joinPath(parentPath, section.name));
+      const own = saved.has(`section:${section.id}`);
+      if (!own && nodes.length === 0 && children.length === 0) return [];
+      const element: PrerequisiteOption = {
+        id: section.id,
+        kind: 'section',
+        name: section.name,
+        path: parentPath,
+        blocked: !own,
+      };
+      elements.push(element, ...nodes);
+      return [{ element, nodes, sections: children }];
+    });
+  return { sections: build(sections, ''), elements };
 }
 
 function joinPath(parent: string, name: string): string {

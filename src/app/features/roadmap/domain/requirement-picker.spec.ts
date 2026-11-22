@@ -157,6 +157,27 @@ describe('requirementCanvasOf', () => {
     expect(requirementCanvasOf(sections, 'node', 'missing')).toBeNull();
     expect(requirementCanvasOf(sections, 'section', 'missing')).toBeNull();
   });
+
+  it('never offers a life-recovery node, to a node or to a unit', () => {
+    const withRecovery = [
+      unit('u1', [node('a'), node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' })]),
+      unit('u2', [node('c')]),
+    ];
+
+    const forNode = requirementCanvasOf(withRecovery, 'node', 'c');
+    const forUnit = requirementCanvasOf(withRecovery, 'section', 'u2');
+
+    expect(requirementItemsOf(forNode!).map(item => item.id)).toEqual(['a', 'c']);
+    expect(requirementItemsOf(forUnit!).map(item => item.id)).toEqual(['a', 'c']);
+  });
+
+  it('has no canvas for a life-recovery node: it requires nothing', () => {
+    const withRecovery = [
+      unit('u1', [node('a'), node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' })]),
+    ];
+
+    expect(requirementCanvasOf(withRecovery, 'node', 'r')).toBeNull();
+  });
 });
 
 describe('the draft of the rule', () => {
