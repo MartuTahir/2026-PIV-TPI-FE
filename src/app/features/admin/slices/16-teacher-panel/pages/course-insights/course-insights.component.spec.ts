@@ -258,6 +258,48 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     await settle();
   });
 
+  it('insights_hardestChallenges_asksTheBackofficeForTheRankedTopOnly', async () => {
+    // GIVEN / WHEN
+    openCourse('CURS-1');
+    const { challenges, weekly } = openRuns();
+
+    // THEN: one page of ten, ranked over every challenge by the rules of the block
+    const body = bodyOf(challenges);
+    expect(body.page).toBe(0);
+    expect(body.size).toBe(10);
+    expect(body.exclude).toEqual([{ dimension: 'CHALLENGE', values: ['UNKNOWN'] }]);
+    expect(body.ranges).toEqual([
+      { metric: 'FAILURE_RATE', min: 0, minExclusive: true },
+      { metric: 'ACTIVE_STUDENTS', min: 5 },
+    ]);
+    expect(body.sort).toEqual([
+      'FAILURE_RATE,desc',
+      'ACTIVE_STUDENTS,desc',
+      'APPROVAL_RATE,asc',
+      'AVG_RESOLUTION_TIME,desc',
+      'CHALLENGE,asc',
+    ]);
+    // The weekly series is read whole: the chart draws every week.
+    expect(bodyOf(weekly).sort).toBeUndefined();
+
+    challenges.flush(answerWith([]));
+    weekly.flush(answerWith([]));
+    await settle();
+  });
+
+  it('insights_noChallengePassesTheRanking_saysNoneStandsOutWhenTheCourseHasChallenges', async () => {
+    // GIVEN: the Backoffice computed three challenges and none passed the ranking
+    const ranked = { ...answerWith([]), unfilteredElements: 3 };
+
+    // WHEN
+    await answerBoth(ranked, answerWith([]));
+
+    // THEN
+    const shown = textOf(challengesBlock());
+    expect(shown).toContain('Ningún desafío se destaca por su dificultad');
+    expect(shown).not.toContain('Todavía no hay datos');
+  });
+
   it('insights_runsInFlight_showBothBlocksLoading', () => {
     // GIVEN / WHEN
     openCourse();

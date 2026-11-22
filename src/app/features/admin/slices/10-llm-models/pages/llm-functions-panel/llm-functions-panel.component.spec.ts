@@ -43,8 +43,10 @@ import {
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
+import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
+import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 /** What the interceptor throws for a ProblemDetail with that status. */
@@ -77,7 +79,11 @@ describe('LlmFunctionsPanelComponent', () => {
   let panel: LlmFunctionsPanelComponent;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
-  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let toast: {
+    success: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+  };
   let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeHttpResource<unknown>>;
   let canWriteCatalog = true;
@@ -198,7 +204,7 @@ describe('LlmFunctionsPanelComponent', () => {
         ),
       ),
     };
-    toast = { success: vi.fn(), error: vi.fn() };
+    toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     logger = { warn: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
@@ -211,6 +217,13 @@ describe('LlmFunctionsPanelComponent', () => {
         {
           provide: AdminCourseCatalogService,
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
+        },
+        {
+          provide: EvaluationTeamService,
+          useValue: {
+            resource: () => fakeHttpResource<unknown>(undefined),
+            assign: vi.fn(() => of({})),
+          },
         },
         {
           provide: PracticalGraderModelsService,
@@ -907,6 +920,28 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(keys).not.toContain('PRACTICAL_GRADER');
     });
 
+    it('savingWithTheSameFamilyWarning_showsReadableNoticeWithoutTheCode', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+      models['saveForCourse'].mockReturnValueOnce(
+        of({ warning: { code: 'EVALUATOR_B_SAME_FAMILY', message: 'x' } }),
+      );
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(toast.warning).toHaveBeenCalledTimes(1);
+      const [title, body] = (toast.warning.mock.calls[0] ?? []) as string[];
+      expect(title).toBe('El segundo evaluador es de la misma familia de modelos');
+      expect(`${title} ${body}`).not.toContain('EVALUATOR_B_SAME_FAMILY');
+    });
+
+    it('savingWithoutWarning_showsNoWarningNotice', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(toast.warning).not.toHaveBeenCalled();
+    });
+
     it('savingAuthoring_goesThroughTheCourseEndpointWithoutBackups', () => {
       render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
 
@@ -1061,6 +1096,22 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
+  });
+
+  it('aModelRegisteredHereShowsUpInThePracticalGraderList', () => {
+    render();
+    fixture.detectChanges();
+    const section = fixture.debugElement.query(By.directive(PracticalGraderModelsSectionComponent))
+      .componentInstance as PracticalGraderModelsSectionComponent;
+    const reloadCards = vi.spyOn(section, 'reloadCards');
+
+    // Already registered: nothing new for the list.
+    panel.save('TUTOR', { principal: 'p2|claude-haiku-5-5', backups: [] });
+    expect(reloadCards).not.toHaveBeenCalled();
+
+    panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+    expect(providers['registerModel']).toHaveBeenCalled();
+    expect(reloadCards).toHaveBeenCalledTimes(1);
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {
@@ -1477,6 +1528,38 @@ describe('LlmFunctionsPanelComponent', () => {
       'Candidato guardado',
       'Calibralo para que empiece a evaluar.',
     );
+  });
+
+  it('savingACandidateReadsThePlacesAgain_becauseItMayTakeANewOne', () => {
+    render();
+    resources['places'].reload.mockClear();
+
+    panel.save('EVALUATOR', { principal: 'p2|claude-haiku-5-5', backups: [] });
+
+    expect(resources['candidate'].reload).toHaveBeenCalled();
+    expect(resources['places'].reload).toHaveBeenCalled();
+  });
+
+  it('droppingTheCandidateSavedInThisVisit_leavesTheCardUnsaved', () => {
+    render();
+    const draft = { principal: 'p2|claude-haiku-5-5', backups: [] };
+    panel.save('EVALUATOR', draft);
+    expect(panel.savedDrafts().EVALUATOR).toEqual(draft);
+
+    panel.dropCandidate('d3');
+
+    expect(panel.savedDrafts().EVALUATOR).toEqual({ principal: null, backups: [] });
+  });
+
+  it('anEvaluatorThatMovedUnderTheScreen_dropsTheCandidateSavedInThisVisit', () => {
+    render();
+    const draft = { principal: 'p2|claude-haiku-5-5', backups: [] };
+    panel.save('EVALUATOR', draft);
+    models['dropEvaluatorCandidate'].mockReturnValue(throwError(() => problem(404)));
+
+    panel.dropCandidate('d3');
+
+    expect(panel.savedDrafts().EVALUATOR).toEqual({ principal: null, backups: [] });
   });
 
   it('theProposedEvaluatorCandidateIsWhatIsSaved_soItsCardIsNotLeftUnsaved', () => {

@@ -12,7 +12,7 @@ import {
 } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import {
   MAX_ORGANIZATION_LOGO_BYTES,
@@ -61,7 +61,10 @@ import {
   TrustedDevicesSettingsService,
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
-import { persistDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import {
+  DEFAULT_VIEW_MODE_STORAGE_KEY,
+  persistDefaultViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/pagination';
 
 /** A collapsible group by its key. */
@@ -334,6 +337,13 @@ describe('SystemSettingsPageComponent', () => {
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    // The default view and page size are global preferences of the browser: left in the
+    // localStorage the whole test process shares, they change what every later spec starts on.
+    localStorage.removeItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
   });
 
   it('shows the current brand name and the default favicon in empty previews', () => {

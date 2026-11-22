@@ -74,7 +74,9 @@ describe('WalletInventoryPanelComponent', () => {
   it('shows only the equipped items, without the available ones nor a detail line', () => {
     expect(host.textContent).not.toContain('Disponibles');
     expect(host.textContent).not.toContain('Tocá un ítem');
-    expect(host.querySelectorAll('.compartment generic-item-icon').length).toBe(3);
+    expect(
+      host.querySelectorAll('.compartment app-item-icon-3d, .compartment generic-item-icon').length,
+    ).toBe(3);
   });
 
   it('only shows the backpack: no slot is a button, has a "+" or a hover tile', () => {

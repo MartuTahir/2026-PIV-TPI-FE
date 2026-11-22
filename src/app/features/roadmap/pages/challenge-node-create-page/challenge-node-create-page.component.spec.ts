@@ -1,5 +1,5 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { GenericCheckbox, GenericConfirmModal, GenericTooltip } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
@@ -1800,8 +1800,7 @@ describe('ChallengeNodeCreatePageComponent — route context and authoring permi
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
-    // Most suites here are about the node, not about publishing: leaving the content optional keeps
-    // their flow short. The publishing suite turns the checkbox back on.
+    // Node-focused suites create a complete challenge with its course node hidden.
     page.publishVisible.set(false);
   });
 
@@ -1814,9 +1813,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   /** Fills the challenge step with a valid theoretical challenge. */
-  function fillTheoretical(): void {
+  function fillTheoretical(withQuiz = true): void {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
+    if (withQuiz) fakeComposer(null, () => page.onContentSaved());
   }
 
   /** Walks every step forward up to the review. */
@@ -2317,7 +2317,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
     expect(page.hasWindow()).toBe(true);
     expect(page.availableFrom()).toBe(page.openedAt());
-    expect(page.availableUntil() > page.availableFrom()).toBe(true);
+    // Without a closing date by default: the node stays open after it is created.
+    expect(page.availableUntil()).toBe('');
     fillTheoretical();
     reachReview();
 
@@ -2348,9 +2349,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto.allowedRetries).toBeUndefined();
     expect(dto.timeLimitMinutes).toBeUndefined();
     expect(dto.allowedItemEffects).toBeUndefined();
-    // New challenge nodes share the editor's seven-day availability window by default.
+    // New challenge nodes open at creation and have no closing date unless the teacher sets one.
     expect(dto.availableFrom).toBeTruthy();
-    expect(dto.availableUntil).toBeTruthy();
+    expect(dto.availableUntil).toBeUndefined();
     // The node is born not startable in the create itself: nothing turns it off afterwards.
     expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
@@ -2893,12 +2894,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const labels = (): string[] => page.reviewNode().map(item => item.label);
 
     expect(labels()).toContain('Se desbloquea');
-    // New challenge nodes start with the editor's seven-day window; it can be disabled explicitly.
+    // New challenge nodes start open from creation (no closing date); the window can be disabled.
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
     page.hasWindow.set(false);
     expect(labels()).toContain('Disponible');
     page.hasWindow.set(true);
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+    // Without a closing date the review says so in the «Cierra» row.
+    const course = page.reviewBlocks().find(block => block.step === 'course')?.rows ?? [];
+    expect(course.find(row => row.label === 'Cierra')?.value).toBe('Sin fecha de cierre');
 
     page.prerequisiteIds.set(['node-a', 'node-b', 'unit-c']);
     expect(labels()).toEqual(
@@ -3082,6 +3086,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       selected: signal([{}]),
       contentProblem: signal(problem),
       totalLabel: signal('100'),
+      hasUnsavedComposition: () => false,
       save: vi.fn(onSave),
     };
     Object.defineProperty(page, 'composer', { value: signal(composer) });
@@ -3249,7 +3254,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   describe('publishing the new challenge', () => {
     it('requires the content before adding a challenge that will be published', () => {
-      fillTheoretical();
+      fillTheoretical(false);
       page.setPublishVisible(true);
       page.next();
       page.next();
@@ -3264,33 +3269,51 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.step()).toBe('content');
     });
 
-    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
-      fillTheoretical();
+    it('requires complete content even when hidden from students', () => {
+      fillTheoretical(false);
       page.setPublishVisible(false);
       page.next();
       page.next();
       page.next();
 
-      expect(page.step()).toBe('content');
-      expect(page.contentState()).toBe('empty');
-      expect(page.mustPublish()).toBe(false);
-      expect(page.contentStepValid()).toBe(true);
-
-      page.next();
-      expect(page.step()).toBe('review');
-
-      page.back();
-      page.setPublishVisible(true);
-
       expect(page.mustPublish()).toBe(true);
       expect(page.contentStepValid()).toBe(false);
       page.next();
       expect(page.step()).toBe('content');
     });
 
+    it('publishes a hidden challenge without enabling its course node', async () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(
+        CREATED.id,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        'THEORETICAL',
+      );
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
+      expect(store.updateAvailability).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
+        state: {
+          [CREATED_CHALLENGE_STATE_KEY]: {
+            nodeUnitId: UNIT_ID,
+            challengeId: CREATED.id,
+            nodeId: 'node-1',
+            publishVisible: false,
+          },
+        },
+      });
+    });
+
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3311,7 +3334,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3333,7 +3355,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3373,21 +3394,90 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
-    it('keeps the challenge a draft when the teacher unchecks the box', async () => {
+    it('hides the already-created node on retry when the teacher switches visibility off after a publish failure', async () => {
       fillTheoretical();
+      page.setPublishVisible(true);
       reachReview();
+      publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
 
       page.submit();
       await settle();
 
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: true });
+      expect(page.errorMessage()).not.toBe('');
+
+      page.setPublishVisible(false);
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+      expect(store.updateAvailability).toHaveBeenCalledWith(
+        'node-1',
+        false,
+        expect.any(Function),
+        expect.any(Function),
+        { silent: true },
+      );
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
+        state: {
+          [CREATED_CHALLENGE_STATE_KEY]: {
+            nodeUnitId: UNIT_ID,
+            challengeId: CREATED.id,
+            nodeId: 'node-1',
+            publishVisible: false,
+          },
+        },
+      });
+    });
+
+    it('publishes a returned practical challenge, once confirmed, without enabling its course node when hidden', async () => {
+      const hiddenDraft = JSON.stringify({
+        ...JSON.parse(handedBackDraft()),
+        publishVisible: false,
+      });
+      sessionStorage.setItem(DRAFT_KEY, hiddenDraft);
+      editorHandBack(true);
+      getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
+      fixture.componentRef.setInput('resume', 'content');
+
+      page.ngOnInit();
+      await answerCourse();
+      await settle();
+
+      // Handed back saved, the page waits on «Revisión» for the teacher instead of publishing.
+      expect(page.step()).toBe('review');
       expect(publishChallenge).not.toHaveBeenCalled();
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(
+        CREATED.id,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        'PRACTICAL',
+      );
       expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
-      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
+      expect(store.updateAvailability).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
+        state: {
+          [CREATED_CHALLENGE_STATE_KEY]: {
+            nodeUnitId: UNIT_ID,
+            challengeId: CREATED.id,
+            nodeId: 'node-1',
+            publishVisible: false,
+          },
+        },
+      });
     });
 
     it('shows the refusal and retries the publication without creating anything twice', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
@@ -3409,9 +3499,144 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
     });
 
-    it('publishes with the type kept from its creation when its state cannot be read (#2431)', async () => {
+    it('names the grading plan that blocks the publication and writes the mode it needs', async () => {
       fillTheoretical();
       fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+
+      // Not the generic conflict: the teacher is told which of the two settings to move.
+      expect(page.gradingPlanModeConflict()).toBe(true);
+      expect(page.errorMessage()).toContain('plan de corrección');
+
+      page.automaticGradingAndPublish();
+      await settle();
+
+      expect(updateChallenge).toHaveBeenCalledOnce();
+      const sent = updateChallenge.mock.calls[0][1];
+      expect(sent.baseVersion).toBe(1);
+      expect(sent.settings?.gradingMode).toBe('AUTOMATIC');
+      // The wizard creates the challenge with neither date, so the edit carries none back.
+      expect(sent.dueDate).toBeNull();
+      expect(sent.opensAt).toBeNull();
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+      expect(page.gradingPlanModeConflict()).toBe(false);
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('fixes the challenge the refusal named, even when the page does not hold it in progress', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      // `finish()` can publish a challenge the node carries and `progress` does not: the action
+      // must write the one the refusal named, not the one this page happens to remember.
+      (
+        page as unknown as {
+          progress: { update(change: (progress: object) => object): void };
+        }
+      ).progress.update(progress => ({ ...progress, challenge: null }));
+
+      page.automaticGradingAndPublish();
+      await settle();
+
+      expect(updateChallenge).toHaveBeenCalledOnce();
+      expect(updateChallenge.mock.calls[0][0]).toBe(CREATED.id);
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the reason and the action when writing the mode fails', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      updateChallenge.mockReturnValueOnce(throwError(() => new Error('write failed')));
+      page.automaticGradingAndPublish();
+      await settle();
+
+      // The mode did not move, so the plan still blocks the publication: say so and keep the exit.
+      expect(page.gradingPlanModeConflict()).toBe(true);
+      expect(page.errorMessage()).not.toBe('');
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the grading plan action when another reason takes the message', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+      publishChallenge.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+            }),
+        ),
+      );
+
+      page.submit();
+      await settle();
+      expect(page.gradingPlanModeConflict()).toBe(true);
+
+      // The unit the node goes into is gone: the message changes to that reason, and with it the
+      // action the other one offered. `submit` writes this message outside `fail`.
+      store.sections.set([]);
+
+      page.submit();
+      await settle();
+
+      expect(page.gradingPlanModeConflict()).toBe(false);
+      expect(page.errorMessage()).not.toContain('plan de corrección');
+    });
+
+    it('publishes with the type kept from its creation when its state cannot be read (#2431)', async () => {
+      fillTheoretical();
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(throwError(() => new Error('offline')));
@@ -3430,7 +3655,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('skips the publish request when the challenge is already published', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
@@ -3446,7 +3670,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('goes on when the challenge was already published by an earlier attempt', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValue(
@@ -3468,7 +3691,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the page and the draft when the node could not be enabled', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       // The state read before publishing sees a draft, so the publication is requested.
@@ -3499,7 +3721,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('ignores a publication that answers after the page is gone', async () => {
       const pending = new Subject<Challenge>();
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3518,7 +3739,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('ignores the enable answer after the page is gone', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
       let pendingOk: (() => void) | undefined;
@@ -5081,14 +5301,14 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(hint?.textContent?.trim()).toBe('Falta agregar al menos una pregunta.');
   });
 
-  it('lets an empty quiz that stays a draft go on, as before', () => {
+  it('blocks an empty quiz even when hidden from students', () => {
     page.publishVisible.set(false);
     reachQuizContent();
 
     page.next();
 
-    expect(page.step()).toBe('review');
-    expect(page.quizMissingHint()).toBe('');
+    expect(page.step()).toBe('content');
+    expect(page.quizMissingHint()).not.toBe('');
   });
 
   it('says beside «Siguiente» that a quiz that does not add up has to be checked (Figma 2.8f)', () => {
@@ -5189,7 +5409,7 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(rulesRows().some(row => row.label === 'Intentos que no consumen vidas')).toBe(false);
   });
 
-  it('switches publishing from the review banner, with the save button worded to match (Figma 2.9a/b)', () => {
+  it('switches course visibility from the review banner without changing challenge creation (Figma 2.9a/b)', () => {
     reachQuizContent();
     page.step.set('review');
     fixture.detectChanges();
@@ -5197,15 +5417,15 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     const save = (): string | undefined =>
       [...host().querySelectorAll('footer.cn-actions generic-button')].at(-1)?.textContent?.trim();
 
-    expect(banner()?.getAttribute('title')).toBe('Se publica al guardar');
+    expect(banner()?.getAttribute('title')).toBe('Visible para los alumnos');
     expect(save()).toBe('Crear desafío');
 
     banner()?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
     expect(page.publishVisible()).toBe(false);
-    expect(banner()?.getAttribute('title')).toBe('Queda en borrador');
-    expect(save()).toBe('Guardar borrador');
+    expect(banner()?.getAttribute('title')).toBe('Oculto para los alumnos');
+    expect(save()).toBe('Crear desafío');
   });
 
   it('tells a failed save inside the review, once, with «Reintentar» (Figma 2.9d)', () => {
@@ -5252,6 +5472,32 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     waitingBaseline.set(null);
     fixture.detectChanges();
     expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+  });
+
+  it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.errorMessage.set('Este práctico tiene un plan de corrección.');
+    page.gradingPlanModeConflict.set(true);
+    fixture.detectChanges();
+
+    const error = host().querySelector('[data-testid="review-save-error"]');
+    expect(
+      [...(error?.querySelectorAll('generic-button') ?? [])].map(button =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual(['Cambiar a corrección automática y publicar', 'Reintentar']);
+
+    const fix = vi.spyOn(page, 'automaticGradingAndPublish').mockImplementation(() => undefined);
+    error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
+    expect(fix).toHaveBeenCalled();
+
+    page.gradingPlanModeConflict.set(false);
+    fixture.detectChanges();
+    expect(
+      host().querySelector('[data-testid="review-save-error"]')?.querySelectorAll('generic-button')
+        .length,
+    ).toBe(1);
   });
 });
 
@@ -5423,7 +5669,7 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(page.practicalInWizard()).toBe(true);
     expect(host().querySelector('.cn-grid-practical')).toBeNull();
     expect(host().querySelector('.cn-tech-cards')).not.toBeNull();
-    expect(host().textContent).toContain('Queda en borrador, con su nodo oculto');
+    expect(host().textContent).toContain('se crea el borrador y se abre en su editor');
 
     // «ya armado» stays as it was: the two cards with the generation state.
     page.practicalGeneration.set('ready');

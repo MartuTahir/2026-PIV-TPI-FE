@@ -210,6 +210,25 @@
   }
 }
 
+/* On medium/laptop displays, the suitcase column stays compact so the catalog has ample space
+   to keep the search, filters and sort controls on a single line. */
+@media (width >= 900px) and (width < 1400px) {
+  .inventory {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+  }
+}
+
+/* On short desktop displays, gaps tighten so the layout fits comfortably without vertical scroll. */
+@media (width >= 900px) and (height < 920px) {
+  .inventory {
+    gap: var(--space-3);
+  }
+
+  .catalog {
+    gap: var(--space-3);
+  }
+}
+
 /* Under 900px the panel goes under the list, across the whole width and without the rule. */
 @media (width < 900px) {
   .inventory {

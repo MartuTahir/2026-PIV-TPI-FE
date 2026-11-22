@@ -89,6 +89,7 @@ import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   drawableConnections,
   isContentStretch,
+  isSectionHidden,
   worldSectionOf,
   worldZoneOf,
   zonePortalsOf,
@@ -1506,12 +1507,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
-  /** Overlays and the emote wheel hold the character still. */
+  /**
+   * Overlays and the emote wheel hold the character still. The unit's node list does not: it is a
+   * side panel, and the student keeps walking and turning the camera while it stays open.
+   */
   private readonly emoteWheelOpen = signal(false);
   private readonly controlsLocked = computed(
     () =>
       this.settingsOpen() ||
-      this.contentsOpen() ||
       this.nodeMenuDetail() !== null ||
       this.emoteWheelOpen() ||
       this.chestCourseId() !== null,
@@ -2039,7 +2042,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    if (this.contentsOpen() && e.key === 'Escape') {
+    // The node list stays open beside a talk: Escape ends the talk first (focus is in its box), and
+    // inside the list the popover takes Escape itself.
+    if (this.contentsOpen() && e.key === 'Escape' && !this.dialogue()) {
       e.preventDefault();
       this.closeContents();
       return;
@@ -3499,6 +3504,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // From the unit down to the section asked: a zone may be inside another zone
       const path = sectionPath(exact.sections, sectionId);
       const section = path[path.length - 1];
+      // A hidden zone (or one inside a hidden section) is not there for the student, even through
+      // a link straight to it: opening it would show what the list of the course does not.
+      if (this.isStudentSession() && path.some(isSectionHidden)) return null;
       return {
         courseCohortId: exact.courseCohortId,
         roadmap: exact,
@@ -3521,7 +3529,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * with a portal to each of its zones (HU-58).
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    const portals = zonePortalsOf(section);
+    const portals = zonePortalsOf(section, this.isStudentSession());
     const world = worldSectionOf(section, {
       connections,
       hideUnavailable: this.isStudentSession(),

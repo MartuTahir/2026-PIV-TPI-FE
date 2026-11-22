@@ -5,15 +5,13 @@ import {
   Observable,
   Subject,
   catchError,
-  concat,
   concatMap,
   defer,
+  exhaustMap,
   filter,
-  interval,
   map,
   merge,
   of,
-  race,
   switchMap,
   retry,
   take,
@@ -36,7 +34,11 @@ import {
 } from './chest.models';
 import { OrderStatusStreamService } from './order-status-stream.service';
 import { isFinalOrderStatus } from './order-status.models';
-import { ORDER_POLL_INTERVAL_MS, ORDER_POLL_LIMIT } from './order-tracking.service';
+import {
+  ORDER_FAST_READS_MS,
+  ORDER_POLL_INTERVAL_MS,
+  ORDER_POLL_LIMIT,
+} from './order-tracking.service';
 import { PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
 export const CHEST_DETAIL_RETRY_LIMIT = 3;
@@ -126,18 +128,26 @@ export class ChestStudentService {
 
   /**
    * Polls `getOrder` until a final status is reached, mapping each read to `ChestOrderStatusEvent`.
-   * Emits the progress events and terminates immediately after emitting the final event.
+   * Reads on every `intervalMs` after the start, plus on every `firstReads$` emission (right away by
+   * default). Only the interval reads count towards `maxAttempts` and fail the poll: a failed early
+   * read is ignored. A trigger arriving while a read is in flight is dropped. Emits the progress
+   * events and terminates immediately after emitting the final event.
    */
   pollOrder(
     orderId: string | number,
     intervalMs = ORDER_POLL_INTERVAL_MS,
     maxAttempts = ORDER_POLL_LIMIT,
+    firstReads$: Observable<unknown> = of(0),
   ): Observable<ChestOrderStatusEvent> {
     const id = String(orderId);
     let attempts = 0;
 
-    return concat(of(0), interval(intervalMs)).pipe(
-      concatMap(() => {
+    return merge(
+      firstReads$.pipe(map(() => false)),
+      timer(intervalMs, intervalMs).pipe(map(() => true)),
+    ).pipe(
+      exhaustMap(counted => {
+        if (!counted) return this.getOrder(id).pipe(catchError(() => EMPTY));
         attempts++;
         return this.getOrder(id);
       }),
@@ -219,7 +229,8 @@ export class ChestStudentService {
     };
 
     // The stream may go quiet or reconnect forever, so bounded polling always runs alongside it:
-    // it starts one interval in, or right away when the stream fails.
+    // a few early reads (most orders settle in under 1 s), one right away when the stream fails,
+    // then every interval.
     return defer(() => {
       const streamFailed$ = new Subject<void>();
       const streamFinal$ = this.orderStream.watch(id).pipe(
@@ -230,9 +241,12 @@ export class ChestStudentService {
           return EMPTY;
         }),
       );
-      const pollFinal$ = race(timer(pollIntervalMs), streamFailed$).pipe(
-        take(1),
-        switchMap(() => this.pollOrder(id, pollIntervalMs, maxPollAttempts)),
+      // An early read at or after the first interval tick would only duplicate it.
+      const firstReads$ = merge(
+        ...ORDER_FAST_READS_MS.filter(ms => ms < pollIntervalMs).map(ms => timer(ms)),
+        streamFailed$,
+      );
+      const pollFinal$ = this.pollOrder(id, pollIntervalMs, maxPollAttempts, firstReads$).pipe(
         filter(event => isFinalOrderStatus(event.status)),
       );
 

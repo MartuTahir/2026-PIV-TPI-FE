@@ -5,7 +5,7 @@ import type { ItemIcon, ItemIconColor } from './item-icon';
  * `AI_CREDITS` sells a fixed package of AI credits that LLM delivers (tpi-market B8);
  * Mercado only lists its template while `market.ai-credits.enabled` is on.
  */
-export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS' | 'ROBOT_SKIN';
 
 /** Challenge scope a Shield or Boost offer applies to. */
 export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
@@ -57,9 +57,18 @@ export interface AiCreditsConfiguration {
   creditsQuantity: number;
 }
 
+/** Configuration shape for a ROBOT_SKIN offer: it has no parameters, the template is the skin. */
+export interface RobotSkinConfiguration {
+  itemType: 'ROBOT_SKIN';
+}
+
 /** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
 export type CatalogOfferConfiguration =
-  ShieldConfiguration | BoostConfiguration | LifeConfiguration | AiCreditsConfiguration;
+  | ShieldConfiguration
+  | BoostConfiguration
+  | LifeConfiguration
+  | AiCreditsConfiguration
+  | RobotSkinConfiguration;
 
 /** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
 export interface CatalogOfferPublishRequest {
@@ -128,6 +137,8 @@ export interface CourseCatalogManageOffer {
   courseId: string;
   templateId: string;
   itemType: ItemType;
+  /** ROBOT_SKIN only: the skin the offer sells (`robot_skin_id`); undefined for every other type. */
+  robotSkinId?: string;
   customName: string;
   customDescription?: string;
   coinPrice: number;

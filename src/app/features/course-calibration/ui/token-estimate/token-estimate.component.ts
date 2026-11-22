@@ -71,10 +71,10 @@ export class TokenEstimateComponent {
     if (key.startsWith(SKILL_COMPONENT_PREFIX)) {
       const skillKey = key.slice(SKILL_COMPONENT_PREFIX.length);
       return this.i18n.t('courses.calibration.context.estimate.skill', {
-        name: this.skillNames()[skillKey] ?? skillKey,
+        name: this.skillNames()[skillKey] ?? this.i18n.t('common.unknownValue'),
       });
     }
-    return key;
+    return this.i18n.t('common.unknownValue');
   }
 
   private format(value: number): string {

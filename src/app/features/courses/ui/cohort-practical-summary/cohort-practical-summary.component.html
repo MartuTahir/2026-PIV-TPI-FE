@@ -89,7 +89,9 @@
               [columns]="challengeColumns()"
               [rows]="challengeRows()"
               [searchable]="false"
-              [pageSize]="challengeRows().length"
+              [(pageSize)]="challengesPageSize"
+              [pageSizeOptions]="challengesPageSizeOptions"
+              [paginationLabels]="challengesPagination()"
               rowKey="id"
             />
           </section>

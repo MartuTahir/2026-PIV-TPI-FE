@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastService } from '@2026-p4-fe/ui';
@@ -337,5 +337,66 @@ describe('SubsectionCreatePageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
     expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+  });
+
+  it('ignores a second click while the section is being created', () => {
+    mount();
+    createSection.mockReturnValue(new Subject());
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button disabled while the roadmap saves the rule of the new section', () => {
+    mount();
+    const pending = new Subject<{ id: string; title: string }>();
+    createSection.mockReturnValue(pending);
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    // The rule is still being saved: the creation has not finished yet.
+    saveUnitRules.mockImplementation(() => undefined);
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+    pending.next({ id: 'new-1', title: 'Listas' });
+    pending.complete();
+
+    expect(fixture.componentInstance.creating()).toBe(true);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    // The teacher clicks again while the rule is being saved: no second section.
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not create the section twice when the course cannot be opened again', async () => {
+    mount();
+    navigateByUrl.mockResolvedValue(false);
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(fixture.componentInstance.creating()).toBe(false);
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('no se pudo volver al curso'),
+      expect.objectContaining({ tone: 'warning' }),
+    );
   });
 });

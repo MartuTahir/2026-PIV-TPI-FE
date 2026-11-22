@@ -8,6 +8,7 @@ import { GenericModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGoldenSetImportsService } from '../../data-access/course-calibration-api';
+import { MAX_CASES } from '../../data-access/calibration.models';
 import { csvTemplate } from '../../data-access/golden-set-import';
 import { GoldenSetImportModalComponent } from './golden-set-import-modal.component';
 
@@ -176,7 +177,8 @@ describe('GoldenSetImportModalComponent', () => {
   });
 
   it('refuses rows with problems or more cases than the draft can hold', () => {
-    render(4);
+    // With the draft one case short of full, the template row plus this one do not fit.
+    render(MAX_CASES - 1);
     modal.setText(csvTemplate() + 'Ana,Enunciado,"STUDENT: hola",80,70,75,90,60\n');
     modal.check();
     expect(modal.tooMany()).toBe(true);

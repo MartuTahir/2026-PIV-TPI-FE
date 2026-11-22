@@ -1,3 +1,4 @@
+import { errorStatus } from '../../../core/http/user-error-message';
 import { BlockState, RequestLike, blockStateOf } from '../../../core/utils/block-state';
 
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -31,8 +32,11 @@ import {
 export type StudentProgressBlock =
   'roadmap' | 'level' | 'account' | 'grade' | 'attendance' | 'ranking';
 
-/** State of one section: the shared request states plus "the request answered nothing". */
-export type ProgressBlockState = BlockState | 'empty';
+/**
+ * State of one section: the shared request states plus "the request answered nothing" and "the
+ * reader may not read it".
+ */
+export type ProgressBlockState = BlockState | 'empty' | 'forbidden';
 
 /** XP, streak and map completion of one student in one course. */
 export interface RoadmapProgress {
@@ -134,14 +138,21 @@ export interface StudentProgressSources {
 /**
  * State of a section from its request and whether it brought content.
  *
+ * A 403 is not a failure: it says the reader may not read this section, so it gets its own state
+ * and the screen says so instead of offering a retry that would answer 403 again.
+ *
  * @param request resource behind the section; absent when the user cannot read it.
  * @param hasContent whether the resource answered something to draw.
- * @returns the request state, or `empty` when it is ready without content.
+ * @returns the request state, `forbidden` when the request was refused, or `empty` when it is ready
+ *   without content.
  */
 export function progressBlockStateOf(
   request: RequestLike | undefined,
   hasContent: boolean,
 ): ProgressBlockState {
+  if (request?.error() && errorStatus(request.error()) === 403) {
+    return 'forbidden';
+  }
   const state = blockStateOf(request);
   return state === 'ready' && !hasContent ? 'empty' : state;
 }

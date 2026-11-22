@@ -75,6 +75,17 @@
         @if (errorMessage() && !(rulesInWizard() && step() === 'review')) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ errorMessage() }}</p>
+            @if (gradingPlanModeConflict()) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                [disabled]="saving()"
+                (click)="automaticGradingAndPublish()"
+              >
+                {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+              </generic-button>
+            }
           </generic-callout>
         }
 
@@ -1695,6 +1706,17 @@
                         [title]="'challengeNodeCreate.reviewStep.errorTitle' | t"
                       >
                         <p>{{ message }}</p>
+                        @if (gradingPlanModeConflict()) {
+                          <generic-button
+                            action
+                            variant="primary"
+                            size="sm"
+                            [disabled]="saving()"
+                            (click)="automaticGradingAndPublish()"
+                          >
+                            {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+                          </generic-button>
+                        }
                         <generic-button
                           action
                           variant="secondary"

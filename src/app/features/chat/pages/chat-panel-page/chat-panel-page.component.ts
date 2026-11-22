@@ -658,8 +658,11 @@ export class ChatPanelPageComponent {
     this.destroyRef.onDestroy(() => {
       this.releaseOverlays();
       const dialog = this.expandedDialog()?.nativeElement;
-      if (!dialog?.open || typeof dialog.close !== 'function') return;
-      dialog.close();
+      if (!dialog) return;
+      if (dialog.open && typeof dialog.close === 'function') dialog.close();
+      // The full screen moved the dialog to document.body; Angular only removes it from where
+      // it was rendered, so without this every visit leaves an orphan dialog with old messages.
+      dialog.remove();
     });
   }
 

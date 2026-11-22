@@ -2746,7 +2746,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
       expect(
         element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
-      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden cambiar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -2867,7 +2867,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 3 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
       expect(createItem).not.toHaveBeenCalled();
@@ -3212,7 +3212,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden bajar.',
+        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden cambiar.',
       );
       const questions = Array.from(dialog()!.querySelectorAll('.impact-question')).map(item =>
         item.textContent?.replace(/\s+/g, ' ').trim(),
@@ -3734,6 +3734,28 @@ describe('ComposeQuizPageComponent', () => {
     beforeEach(() => courseCategories.set([sql, theory, java]));
     afterEach(() => courseCategories.set([]));
 
+    it('offers the subcategories of the category picked in the panel and keeps the parent shown', async () => {
+      await start();
+
+      page.setStagedCategory('9');
+      expect(page.stagedSubcategoryOptions()).toEqual([]);
+
+      page.setStagedCategory('7');
+      expect(page.stagedSubcategoryOptions().map(option => option.label)).toEqual([
+        'Sin subcategoría',
+        'Teoría',
+      ]);
+
+      page.setStagedSubcategory('8');
+      expect(page.bankCategoryIds()).toEqual([8]);
+      expect(page.stagedCategory()).toBe('7');
+      expect(page.stagedSubcategory()).toBe('8');
+
+      page.setStagedSubcategory('');
+      expect(page.bankCategoryIds()).toEqual([7]);
+      expect(page.stagedSubcategory()).toBe('');
+    });
+
     it("asks the bank for the course with the category: the categories are the course's", async () => {
       await start();
 
@@ -3979,7 +4001,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['50,00', '50,00', '50,00']);
     });
 
-    it('does not let an open question into the draw and offers to take it out', async () => {
+    it('lets an open question into the draw, with the same rule and points as the rest', async () => {
       await start();
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
@@ -3987,17 +4009,25 @@ describe('ComposeQuizPageComponent', () => {
       page.onRandomDrawChange(true);
       fixture.detectChanges();
 
-      expect(page.drawExcluded()).toEqual([2]);
-      expect(page.canSave()).toBe(false);
-      expect(page.contentProblem()?.text).toContain('abiertas');
-      expect(page.contentProblem()?.position).toBe(2);
-      expect(element.textContent).toContain('Quitala para poder sortear');
-
-      page.removeOpenQuestions();
-
-      expect(page.selected()).toHaveLength(1);
-      expect(page.drawExcluded()).toEqual([]);
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(page.contentProblem()).toBeNull();
       expect(page.canSave()).toBe(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          expect.objectContaining({ itemVersionId: 10, order: 1, points: 50, drawRule: 1 }),
+          expect.objectContaining({ order: 2, points: 50, drawRule: 1 }),
+        ],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        courseCohortId,
+        [{ rule: 1, drawCount: 2 }],
+        true,
+      );
     });
 
     it('accepts an open question while the draw is off', async () => {
@@ -4005,7 +4035,6 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       await createOpenAnswer('Explicá con un ejemplo.');
 
-      expect(page.drawExcluded()).toEqual([]);
       expect(page.canSave()).toBe(true);
     });
 
@@ -4485,7 +4514,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
-    it('tells a weighting change in the side panel, also when the backend counts none but the quiz has deliveries', async () => {
+    it('saves a weighting change without asking when the backend counts no delivery it reaches (QA H-01)', async () => {
       loadForEdit.mockReturnValue(loaded(0, 2));
       await startEditing();
       const catalog = TestBed.inject(ContentCatalogService);
@@ -4501,11 +4530,8 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
       fixture.detectChanges();
 
-      expect(updatePoints).not.toHaveBeenCalled();
-      expect(page.pointsImpactCount()).toBe(2);
-      const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
-      expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
-      expect(panel?.querySelector('textarea')).toBeNull();
+      expect(page.pointsImpactCount()).toBeNull();
+      expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
     it('drops the confirmation of a weighting change when the page moves to another challenge', async () => {

@@ -147,9 +147,11 @@
         >
           {{ 'autoGrading.listTools.emptyInitial.add' | t }}
         </generic-button>
-        <generic-button variant="secondary" (click)="importOpen.set(true)">
-          {{ 'autoGrading.listTools.emptyInitial.import' | t }}
-        </generic-button>
+        @if (treeStatus() === 'tree') {
+          <generic-button variant="secondary" (click)="importOpen.set(true)">
+            {{ 'autoGrading.listTools.emptyInitial.import' | t }}
+          </generic-button>
+        }
       </div>
     </div>
   } @else if (store.cards().length > 0 && visibleCards().length === 0) {
@@ -219,7 +221,7 @@
     [methodNounPlural]="methodNounPlural()"
     (created)="onByClassCreated($event)"
   />
-  <app-import-drawer
+  <app-import-modal
     [(open)]="importOpen"
     [availableClasses]="classMethods()"
     [existingCards]="store.cards()"

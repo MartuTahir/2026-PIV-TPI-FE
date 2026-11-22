@@ -4,37 +4,48 @@
   display: block;
 }
 
+/*
+ * A grid that takes its host's columns when the host lays them out (the profile page does, so the
+ * palettes and the picker share the modes row's width while the actions reach the card's edge).
+ * Anywhere else it is one column: the blocks stack, the actions under them.
+ */
 .picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-4);
 }
 
 /*
- * Palettes, the free colour and the preview share one row when there is room, as in the design,
- * and wrap under each other when narrow. The palettes take what the other two leave and wrap
- * among themselves; the picker and the preview keep their own width. Plain flex wrapping (no
- * container query) so the picker never depends on the width of whatever holds it.
+ * Left: the recommended palettes with the preview under them. Right: the free colour picker at its
+ * own width, against the right edge (the profile page sizes this block so that edge lines up with
+ * the dyslexia switch). When there is no room for the picker beside them it wraps under them.
+ * Plain flex wrapping (no container query) so the picker never depends on the width of whatever
+ * holds it. Width 0 with a full minimum: it fills its column without ever widening it.
  */
 .cols {
+  grid-column: 1;
+  width: 0;
+  min-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-4) var(--space-7);
+  gap: var(--space-5) var(--space-7);
 }
 
-.palettes-col {
-  flex: 1 1 18rem;
+.main-col {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
 }
 
+/* Wide enough to pick comfortably; the code field and the spectrum fill it. */
 .free-col {
-  flex: 0 0 15rem;
+  flex: 0 0 20rem;
   max-width: 100%;
-}
-
-.preview-col {
-  flex: 0 0 auto;
-  max-width: 100%;
+  margin-inline-start: auto;
 }
 
 .col {
@@ -91,9 +102,9 @@
   border-radius: 999px;
 }
 
-/* The swatch and the code field together stay as narrow as drawn in the design. */
+/* The swatch and the code field take the width of the picker column. */
 .color-field {
-  max-width: 13rem;
+  width: 100%;
 }
 
 /*
@@ -124,14 +135,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: 240px;
-  max-width: 100%;
+  width: 100%;
 }
 
 /* Saturation left to right (white to the hue) and value top to bottom (to black). */
 .spectrum {
   position: relative;
-  height: 120px;
+  height: 140px;
   border-radius: var(--radius-control);
   background-image:
     linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
@@ -250,6 +260,7 @@
 }
 
 .actions {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: flex-end;

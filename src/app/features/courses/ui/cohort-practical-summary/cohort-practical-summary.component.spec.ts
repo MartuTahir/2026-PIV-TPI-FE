@@ -162,6 +162,23 @@ describe('CohortPracticalSummaryComponent', () => {
     expect(rows[1]).toContain('Sin datos');
   });
 
+  it('challenges_showTenPerPageSoTheSectionKeepsItsHeight', () => {
+    const challenges = Array.from({ length: 23 }, (_, index) => ({
+      challengeId: `ch-${index + 1}`,
+      title: `Practical ${index + 1}`,
+      submitted: 1,
+      late: 0,
+      averageScore: 50,
+    }));
+    show({ state: 'ready', summary: summary({ challenges }) });
+
+    const table = root().querySelector('generic-table');
+    const rows = Array.from(table?.querySelectorAll('tbody tr') ?? []);
+    expect(rows.length).toBe(10);
+    expect(rows[0].textContent).toContain('Practical 1');
+    expect(table?.querySelector('generic-pagination, nav')).not.toBeNull();
+  });
+
   it('challenges_nobodyNamedThem_areNumberedNeverShownAsRawIds', () => {
     show({ state: 'ready', summary: summary() });
 

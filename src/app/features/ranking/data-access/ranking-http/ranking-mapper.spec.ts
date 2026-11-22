@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_AVATAR_DANCE } from '../../../harbor/data-access/avatar-dances';
 import { defaultAvatar } from '../../../roadmap/data-access/avatar/avatar.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { placeholderAvatar } from '../placeholder-avatar';
@@ -35,7 +36,10 @@ describe('public podium celebration', () => {
       studentView({ list: [row(1), row(2, { celebrationDance: '../other' })] }),
       SELF,
     ) as StudentRankingView;
-    expect(mapped.list.map(item => item.celebrationDance)).toEqual(['samba', 'samba']);
+    expect(mapped.list.map(item => item.celebrationDance)).toEqual([
+      DEFAULT_AVATAR_DANCE,
+      DEFAULT_AVATAR_DANCE,
+    ]);
   });
 });
 
@@ -181,17 +185,20 @@ describe('toRankingView — student view', () => {
       expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
     });
 
-    it('keeps a row of somebody else anonymous with FULL visibility', () => {
+    it('maps the public peer profile with FULL visibility', () => {
       const view = toRankingView(
         studentView({ visibility: 'FULL', list: [leaked(1), own(2), row(3)] }),
         SELF,
       ) as StudentRankingView;
 
       const other = view.list[0];
-      expect(other).toHaveProperty('pseudonym');
-      expect(other).not.toHaveProperty('studentId');
-      expect(other).not.toHaveProperty('name');
-      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+      expect(other).toMatchObject({
+        studentId: OTHER,
+        name: 'Mateo',
+        lastName: 'Delgado',
+        photoUrl: 'https://cdn.example/mateo.png',
+        fileNumber: '',
+      });
     });
 
     it('still identifies the own row of the same list', () => {

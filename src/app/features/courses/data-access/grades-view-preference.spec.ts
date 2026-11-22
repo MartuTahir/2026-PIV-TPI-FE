@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../core/utils/persisted-view-mode.util';
 import { DEFAULT_GRADES_VIEW, readGradesView, storeGradesView } from './grades-view-preference';
@@ -9,6 +9,12 @@ describe('grades-view-preference', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    // What these tests save in the storage the whole test process shares is not left for the next spec.
+    vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   describe('readGradesView', () => {

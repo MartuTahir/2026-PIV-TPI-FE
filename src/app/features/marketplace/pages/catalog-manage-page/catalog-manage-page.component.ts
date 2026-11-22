@@ -29,6 +29,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -92,7 +93,15 @@ function lastWeek(today: Date): { from: string; to: string } {
 }
 const VIEW_KEY = 'tpi.view.marketplace.store';
 
-const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
+const CATEGORY_IDS = [
+  'all',
+  'SHIELD',
+  'BOOST_XP',
+  'BOOST_COINS',
+  'LIFE',
+  'AI_CREDITS',
+  'ROBOT_SKIN',
+] as const;
 
 /** Status filter values: `ALL` or a publication state. */
 const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
@@ -120,7 +129,8 @@ function itemTypeOf(category: string): ItemType | undefined {
     category === 'BOOST_XP' ||
     category === 'BOOST_COINS' ||
     category === 'LIFE' ||
-    category === 'AI_CREDITS'
+    category === 'AI_CREDITS' ||
+    category === 'ROBOT_SKIN'
     ? category
     : undefined;
 }
@@ -362,7 +372,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -414,6 +424,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
 })
 export class CatalogManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly manageService = inject(CatalogManageService);
   private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly router = inject(Router);
@@ -608,7 +619,8 @@ export class CatalogManagePageComponent {
     return CATEGORY_IDS.flatMap((value, index) => {
       const total = this.typeTotals[index];
       const count = total.hasValue() ? total.value().page.totalElements : 0;
-      if (value === 'AI_CREDITS' && count === 0 && this.selectedCategory() !== value) return [];
+      const sellsOnDemand = value === 'AI_CREDITS' || value === 'ROBOT_SKIN';
+      if (sellsOnDemand && count === 0 && this.selectedCategory() !== value) return [];
       return [{ value, label: this.i18n.t(`marketplace.professor.store.type.${value}`), count }];
     });
   });
@@ -704,7 +716,10 @@ export class CatalogManagePageComponent {
 
   readonly pageOffers = computed(() => {
     this.i18n.lang();
-    return this.offers().map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
+    const expiry = { format: this.regionalFormat, now: this.now() };
+    return this.offers().map(offer =>
+      toCatalogOfferView(this.i18n, offer, this.stateOf(offer), expiry),
+    );
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */
@@ -749,10 +764,15 @@ export class CatalogManagePageComponent {
   }
 
   editOffer(offerId: number): void {
-    if (this.readOnly()) {
+    if (this.readOnly() || this.isFixedOffer(offerId)) {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'edit', offerId));
+  }
+
+  /** A robot skin is set by the platform: the professor cannot edit, reprice or pause it. */
+  private isFixedOffer(offerId: number): boolean {
+    return this.offers().find(candidate => candidate.id === offerId)?.itemType === 'ROBOT_SKIN';
   }
 
   /** The offer waiting for the pause confirmation, with the name the dialog shows. */
@@ -764,11 +784,17 @@ export class CatalogManagePageComponent {
    */
   toggleOffer(offerId: number): void {
     const offer = this.offers().find(candidate => candidate.id === offerId);
-    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+    if (!offer || this.readOnly() || this.isFixedOffer(offerId) || this.toggling().has(offerId)) {
       return;
     }
     if (offer.active) {
       this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
+      return;
+    }
+    // Only an offer with no linked quota needs the resume flow (pools lookup, maybe a new
+    // reserve); one that already has its pool is a plain toggle, as before.
+    if (offer.configuration.itemType === 'AI_CREDITS' && !offer.capacityPoolId) {
+      this.finishPublish(offerId);
       return;
     }
     this.applyToggle(offerId);

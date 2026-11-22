@@ -5,6 +5,7 @@ import { normalizeRankingSettings, sameRankingSettings } from './ranking-setting
 
 describe('ranking settings HTTP contract', () => {
   const requested = {
+    rules: { maxLostLives: 1, promotionPct: 80, riskPct: 40 },
     visibility: 'FULL' as const,
     order: 'XP' as const,
     compactHiddenFields: ['NAME' as const],
@@ -14,6 +15,7 @@ describe('ranking settings HTTP contract', () => {
   it('uses the global interceptor to send snake_case and receive camelCase', () => {
     const wire = transformKeys(requested, camelToSnake);
     expect(wire).toEqual({
+      rules: { max_lost_lives: 1, promotion_pct: 80, risk_pct: 40 },
       visibility: 'FULL',
       order: 'XP',
       compact_hidden_fields: ['NAME'],

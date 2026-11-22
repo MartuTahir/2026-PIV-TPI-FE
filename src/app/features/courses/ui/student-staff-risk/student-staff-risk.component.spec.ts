@@ -151,4 +151,16 @@ describe('StudentStaffRiskComponent', () => {
     expect(root.textContent).toContain('dashboard.studentProgress.errorTitle');
     expect(retries).toBe(1);
   });
+
+  it('says the reader may not see it and offers no retry', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
+    const root = render('forbidden', null);
+
+    // A 403 is a permission answer, not a failure: it says so and asks for no retry.
+    expect(root.querySelector('app-error-state')).not.toBeNull();
+    expect(root.textContent).toContain('dashboard.studentProgress.forbidden.title');
+    expect(root.querySelector('app-error-state button')).toBeNull();
+    expect(retries).toBe(0);
+  });
 });
