@@ -19,6 +19,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
+import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -124,6 +125,22 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
                 (click)="settingsOpen.set(true)"
               >
                 {{ 'worldMenu.title' | t }}
+              </generic-button>
+            } @else {
+              <!-- The options menu is hidden while editing, but the music keeps playing. -->
+              <generic-button
+                class="harbor-music-btn"
+                variant="secondary"
+                size="sm"
+                (click)="audio.toggleMusic()"
+              >
+                <span aria-hidden="true">{{ audio.musicMuted() ? '🔇' : '🔊' }}</span>
+                <span>
+                  {{
+                    (audio.musicMuted() ? 'courses.harbor.unmuteMusic' : 'courses.harbor.muteMusic')
+                      | t
+                  }}
+                </span>
               </generic-button>
             }
           </div>
@@ -332,6 +349,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
 export class HarborPageComponent implements AfterViewInit, OnDestroy {
   private musicPageDestroyed = false;
   private readonly stageMusic = inject(StageMusicService);
+  protected readonly audio = inject(WorldAudioPreferences);
   /** Optional cohort id bound from route param `:cohortId`. */
   readonly cohortId = input<string | undefined>(undefined);
 

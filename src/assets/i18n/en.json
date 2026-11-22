@@ -24919,6 +24919,8 @@
       "title": "Archipelago harbor",
       "subtitle": "Pick a section to see its materials or enter the course.",
       "editAvatar": "Edit character",
+      "muteMusic": "Mute music",
+      "unmuteMusic": "Turn music on",
       "close": "Close",
       "ready": "Done",
       "todAria": "Time of day at the harbor",
