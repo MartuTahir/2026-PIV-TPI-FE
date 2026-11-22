@@ -90,6 +90,8 @@ export function toShopOffer(
       stock,
       sold: '',
       publicationExpiry: expiry,
+      aiCreditsQuotaUnknown:
+        offer.itemType === 'AI_CREDITS' && offer.configuration?.packagesAvailable == null,
     },
   };
 }

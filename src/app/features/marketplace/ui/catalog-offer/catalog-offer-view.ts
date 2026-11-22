@@ -44,6 +44,8 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly sold: string;
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
+  /** AI credits can still be purchased when LLM's package quota is unknown, but must not look in stock. */
+  readonly aiCreditsQuotaUnknown?: boolean;
   /**
    * An AI credits offer that is paused because its LLM quota was never reserved: it needs
    * "Terminar de publicar", not the plain activation (which the backend would refuse).
