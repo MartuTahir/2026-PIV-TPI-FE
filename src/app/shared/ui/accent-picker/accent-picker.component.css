@@ -11,9 +11,9 @@
 }
 
 /*
- * The palettes on the left and the free colour picker on the right, then the preview under both
- * across the whole width. When there is no room for the picker beside the palettes it wraps under
- * them. Plain flex wrapping (no container query) so the picker never depends on the width of
+ * Left: the recommended palettes with the preview under them, taking the free width. Right: the
+ * free colour picker at its own width. When there is no room for the picker beside them it wraps
+ * under them. Plain flex wrapping (no container query) so the picker never depends on the width of
  * whatever holds it.
  */
 .cols {
@@ -23,18 +23,17 @@
   gap: var(--space-5) var(--space-7);
 }
 
-.palettes-col {
+.main-col {
+  display: flex;
   flex: 1 1 18rem;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
 }
 
 .free-col {
   flex: 0 0 15rem;
   max-width: 100%;
-}
-
-/* A full basis puts the preview on its own row, under the palettes and the picker. */
-.preview-col {
-  flex: 1 1 100%;
 }
 
 .col {
@@ -185,11 +184,10 @@
   cursor: pointer;
 }
 
-/* Four tiles, each showing where the colour lands: button, sidebar item, focus, the code. They
-   share the full width in equal parts and wrap two by two (then one by one) when there is no room. */
+/* Four small tiles, each showing where the colour lands: button, sidebar item, focus, the code. */
 .zones {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -199,6 +197,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-width: 7.5rem;
   padding: var(--space-3);
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
