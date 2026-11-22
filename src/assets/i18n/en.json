@@ -12502,9 +12502,20 @@
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
       "engineWait": {
-        "timeoutTitle": "The result has not arrived yet",
-        "timeoutText": "The time is up and the system is still closing your attempt. Try again in a while: what you saved before the deadline is kept.",
         "retry": "Check again"
+      },
+      "deadlineClosure": {
+        "closingTitle": "Time is up",
+        "closingSubmit": "We are submitting the answers you saved before the deadline.",
+        "closingClose": "We are closing your attempt without a submission.",
+        "confirmingTitle": "We are still confirming the closing of your attempt.",
+        "deliveredTitle": "Your attempt was submitted",
+        "underReview": "Your result is still being graded.",
+        "closedTitle": "The attempt was closed without a submission",
+        "closedText": "You started this attempt and time ran out before you submitted it. It was closed without a submission: your answers will not be graded and there is no grade.",
+        "viewResult": "View result",
+        "backCourse": "Back to the course",
+        "backAttempts": "Back to my attempts"
       }
     },
     "arcade": {
@@ -32795,7 +32806,7 @@
       },
       "CLOSED_BY_ENGINE": {
         "title": "The attempt was closed",
-        "message": "The time ran out and this challenge closes without a submission, so there is no grade."
+        "message": "Time ran out and the attempt was closed without a submission. Your answers will not be graded and the attempt has no grade."
       },
       "LATE_REJECTED": {
         "title": "Late submission rejected",
@@ -32867,6 +32878,7 @@
       "items": {
         "heading": "Items consumed",
         "none": "No items were consumed in this attempt.",
+        "noneEntered": "You entered this attempt without items.",
         "unavailable": "We could not read the items used. Try again later.",
         "consumed": "The item was consumed.",
         "charge": "A charge was consumed: {{ left }}/{{ max }} left.",

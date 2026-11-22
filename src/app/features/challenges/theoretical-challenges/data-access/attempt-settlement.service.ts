@@ -1043,7 +1043,12 @@ export class AttemptSettlementService {
           maxCharges: owned?.maxCharges ?? null,
         };
       });
-    const legacyItems: AttemptItemsView = { consumed: legacyConsumed, pending: false };
+    // Only an explicit list from Motor says which items were used (an empty one: none). Without
+    // `reservedItems` the items are unknown, not none, so the summary must not say the student
+    // entered without items.
+    const legacyItems: AttemptItemsView | undefined = current.reservedItems
+      ? { consumed: legacyConsumed, pending: false }
+      : undefined;
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({

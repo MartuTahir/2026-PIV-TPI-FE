@@ -12502,9 +12502,20 @@
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       },
       "engineWait": {
-        "timeoutTitle": "Todavía no llegó el resultado",
-        "timeoutText": "El tiempo terminó y el sistema todavía está cerrando tu intento. Probá de nuevo en un rato: lo que guardaste antes del plazo no se pierde.",
         "retry": "Volver a consultar"
+      },
+      "deadlineClosure": {
+        "closingTitle": "Se terminó el tiempo",
+        "closingSubmit": "Estamos entregando las respuestas que guardaste antes del plazo.",
+        "closingClose": "Estamos cerrando tu intento sin entrega.",
+        "confirmingTitle": "Todavía estamos confirmando el cierre de tu intento.",
+        "deliveredTitle": "Tu intento se entregó",
+        "underReview": "Tu resultado todavía está en corrección.",
+        "closedTitle": "El intento se cerró sin entrega",
+        "closedText": "Empezaste este intento y se terminó el tiempo antes de entregarlo. Quedó cerrado sin entrega: tus respuestas no se corrigen y el intento no tiene nota.",
+        "viewResult": "Ver resultado",
+        "backCourse": "Volver al curso",
+        "backAttempts": "Volver a mis intentos"
       }
     },
     "arcade": {
@@ -32795,7 +32806,7 @@
       },
       "CLOSED_BY_ENGINE": {
         "title": "El intento se cerró",
-        "message": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota."
+        "message": "Se terminó el tiempo y el intento se cerró sin entrega. Tus respuestas no se corrigen y el intento no tiene nota."
       },
       "LATE_REJECTED": {
         "title": "Entrega tardía rechazada",
@@ -32867,6 +32878,7 @@
       "items": {
         "heading": "Ítems consumidos",
         "none": "No se consumieron ítems en este intento.",
+        "noneEntered": "Entraste sin ítems en este intento.",
         "unavailable": "No pudimos leer los ítems usados. Probá de nuevo más tarde.",
         "consumed": "Se consumió el ítem.",
         "charge": "Se consumió una carga: quedan {{ left }}/{{ max }}.",
