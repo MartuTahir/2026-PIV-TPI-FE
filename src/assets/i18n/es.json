@@ -4866,6 +4866,7 @@
     },
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
+      "gradingPlanModeConflict": "Este práctico tiene un plan de corrección, que solo se aplica cuando las pruebas ponen la nota final. Cambiá la corrección a automático o quitá el plan de corrección, y volvé a publicar.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
       "baselineNotReady": "La corrida base del contenido todavía está en curso: esperá unos segundos y volvé a intentar publicar.",
       "validating": "Validando el desafío contra el código original antes de publicarlo. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
@@ -44334,6 +44335,7 @@
       "errorTitle": "No pudimos crear el desafío",
       "baselineWaitTitle": "Validando el desafío",
       "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
+      "automaticGrading": "Cambiar a corrección automática y publicar",
       "mapLine": "Aprueba {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Cambiar {{ step }}",
       "icon": "Ícono",
