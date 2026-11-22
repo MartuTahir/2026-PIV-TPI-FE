@@ -179,6 +179,24 @@ describe('MainLayoutComponent', () => {
     expect(document.activeElement).toBe(main());
   });
 
+  it('leaves the focus in the field when the navigation only changes the query', async () => {
+    create();
+    await router.navigateByUrl('/one');
+    fixture.detectChanges();
+
+    // The user is typing in the search of the screen: the query it writes goes to the URL.
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+
+    await router.navigateByUrl('/one?q=search');
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('builds the navigation of the primary role of the user', () => {
     create('PROFESSOR');
 
