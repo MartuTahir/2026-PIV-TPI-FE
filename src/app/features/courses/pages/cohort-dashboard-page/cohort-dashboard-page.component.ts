@@ -14,6 +14,7 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
 import { TPipe } from '../../../../core/i18n';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
@@ -52,7 +53,7 @@ const FORBIDDEN = 403;
 /** Status Community answers while the community of the cohort is not provisioned yet. */
 const NOT_FOUND = 404;
 
-/** How often the summaries of a cohort are read again while a teacher keeps the tab open. */
+/** How often the practical summary is read again while a teacher keeps the tab open. */
 const DASHBOARD_REFRESH_MS = 60_000;
 
 /** What a block of the tab needs from its request to be drawn. */
@@ -267,9 +268,8 @@ export class CohortDashboardPageComponent {
   protected readonly surveyComments = createCohortSurveyComments(this.surveyCommentsCohort);
 
   /**
-   * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),
-   * added up in the browser until Motor answers `grades/summary` (E1), which serves up to 200
-   * students. Only this service changes then: the page keeps reading the same model.
+   * Approval, scores and difficulty of the challenges: Motor's `grades/summary` aggregate, which adds
+   * up the whole cohort on the server (`grade-roster.read`).
    */
   protected readonly canReadGrades = computed(() =>
     this.permissions.can('readCohortGradesSummary'),
@@ -301,12 +301,25 @@ export class CohortDashboardPageComponent {
   );
 
   /**
-   * Corrections keep arriving while a teacher looks at the dashboard. Both summaries are read again
-   * in the background, keeping what is on screen, and at once when the tab comes back.
+   * Corrections keep arriving while a teacher looks at the dashboard. The grades are read again,
+   * keeping what is on screen, when Motor says the attempts of the course changed.
    */
-  private readonly keepFresh = pollEvery(
+  private readonly watchGrades = inject(ResourceInvalidationService).watch(
+    'course-attempts',
     () => {
-      if (this.canReadGrades()) this.grades.reload();
+      const courseId = this.gradesCohort();
+      return courseId ? { courseId } : null;
+    },
+    () => this.grades.reload(),
+  );
+
+  /**
+   * The practical summary comes from Prácticos, not from Motor, so no event tells it to change: it
+   * keeps its timer (the only poll left in the tab), in the background and at once when the tab
+   * comes back.
+   */
+  private readonly keepPracticalFresh = pollEvery(
+    () => {
       if (this.canReadPractical()) this.practical.reload();
     },
     { intervalMs: DASHBOARD_REFRESH_MS },

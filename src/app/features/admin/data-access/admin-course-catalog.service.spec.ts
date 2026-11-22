@@ -284,6 +284,39 @@ describe('AdminCourseCatalogService', () => {
     expect(service.entries().map(entry => entry.id)).toEqual(['c1']);
   });
 
+  it('reload_withTheCoursesRead_keepsThemOnScreenUntilTheNewListArrives', () => {
+    get.mockReturnValue(of(page([cohort({ id: 'c1' })])));
+    const service = create();
+    service.ensureLoaded();
+    TestBed.tick();
+    const answer = new Subject<CourseCohortPageResponse>();
+    get.mockReturnValue(answer);
+
+    service.reload();
+    TestBed.tick();
+    expect(service.state()).toBe('ready');
+    expect(service.entries().map(entry => entry.id)).toEqual(['c1']);
+
+    answer.next(page([cohort({ id: 'c1' }), cohort({ id: 'c2' })]));
+    answer.complete();
+    expect(service.entries().map(entry => entry.id)).toEqual(['c1', 'c2']);
+  });
+
+  it('reload_thatFails_keepsTheCoursesAlreadyRead_withoutANotice', () => {
+    get.mockReturnValue(of(page([cohort({ id: 'c1' })])));
+    const service = create();
+    service.ensureLoaded();
+    TestBed.tick();
+    get.mockReturnValue(throwError(() => new Error('Http failure response for /course: 503')));
+
+    service.reload();
+    TestBed.tick();
+
+    expect(service.state()).toBe('ready');
+    expect(service.entries().map(entry => entry.id)).toEqual(['c1']);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it('success_raisesNoNotice', () => {
     get.mockReturnValue(of(page([cohort({ id: 'c1' })])));
     const service = create();

@@ -33,6 +33,7 @@ import {
   ImportParseResult,
   ImportRow,
   MAX_IMPORT_SIZE_BYTES,
+  freeMethodsByClass,
   generateSampleCsv,
   generateSampleJson,
   parseImportText,
@@ -47,7 +48,7 @@ type TemplateKind = 'json' | 'csv';
  * preview reads in the language of the app. The page applies the rows as one undoable step.
  */
 @Component({
-  selector: 'app-import-drawer',
+  selector: 'app-import-modal',
   standalone: true,
   imports: [
     GenericButton,
@@ -61,10 +62,10 @@ type TemplateKind = 'json' | 'csv';
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './import-drawer.component.html',
-  styleUrl: './import-drawer.component.css',
+  templateUrl: './import-modal.component.html',
+  styleUrl: './import-modal.component.css',
 })
-export class ImportDrawerComponent {
+export class ImportModalComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly open = model<boolean>(false);
@@ -88,6 +89,8 @@ export class ImportDrawerComponent {
   protected readonly fileError = signal<ImportMessage | null>(null);
   protected readonly dragging = signal(false);
   private submitted = false;
+  /** Counts the reads: one that finishes after a newer one, or after the dialog reopened, is dropped. */
+  private readSeq = 0;
 
   protected readonly acceptedTypes = '.json,.csv,application/json,text/csv';
 
@@ -97,6 +100,12 @@ export class ImportDrawerComponent {
     const error = this.fileError() ?? this.result()?.parseError ?? null;
     return error === null ? '' : this.translate(error);
   });
+
+  /** Whether every method of the repo is already in a test: the template is only a format example. */
+  protected readonly noFreeMethods = computed(
+    () =>
+      Object.keys(freeMethodsByClass(this.availableClasses(), this.existingCards())).length === 0,
+  );
 
   protected readonly validRows = computed(() =>
     (this.result()?.rows ?? []).filter(item => item.errors.length === 0),
@@ -112,7 +121,7 @@ export class ImportDrawerComponent {
     if (result === null || this.errorText() !== '' || result.rows.length === 0) {
       return '';
     }
-    const ready = this.i18n.t('autoGrading.listTools.importDrawer.summaryReady', {
+    const ready = this.i18n.t('autoGrading.listTools.importModal.summaryReady', {
       count: result.validCount,
       testLabel: this.testLabel(result.validCount),
       added: result.newCount,
@@ -120,7 +129,7 @@ export class ImportDrawerComponent {
     });
     const omitted =
       result.errorCount > 0
-        ? this.i18n.t('autoGrading.listTools.importDrawer.summaryOmitted', {
+        ? this.i18n.t('autoGrading.listTools.importModal.summaryOmitted', {
             count: result.errorCount,
           })
         : '';
@@ -133,12 +142,12 @@ export class ImportDrawerComponent {
     if (this.errorText() !== '' || updates === 0) {
       return '';
     }
-    return this.i18n.t('autoGrading.listTools.importDrawer.replaceWarning', {
+    return this.i18n.t('autoGrading.listTools.importModal.replaceWarning', {
       count: updates,
       testLabel: this.i18n.t(
         updates === 1
-          ? 'autoGrading.listTools.importDrawer.existingSingular'
-          : 'autoGrading.listTools.importDrawer.existingPlural',
+          ? 'autoGrading.listTools.importModal.existingSingular'
+          : 'autoGrading.listTools.importModal.existingPlural',
       ),
     });
   });
@@ -147,8 +156,8 @@ export class ImportDrawerComponent {
     this.i18n.lang();
     const count = this.validRows().length;
     return count === 0 || !this.canImport()
-      ? this.i18n.t('autoGrading.listTools.importDrawer.okButtonEmpty')
-      : this.i18n.t('autoGrading.listTools.importDrawer.okButton', {
+      ? this.i18n.t('autoGrading.listTools.importModal.okButtonEmpty')
+      : this.i18n.t('autoGrading.listTools.importModal.okButton', {
           count,
           testLabel: this.testLabel(count),
         });
@@ -156,7 +165,7 @@ export class ImportDrawerComponent {
 
   protected readonly helpText = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('autoGrading.listTools.importDrawer.help');
+    return this.i18n.t('autoGrading.listTools.importModal.help');
   });
 
   /** The details of the file (fields per row, no ID needed, re-import) live in this help hint. */
@@ -172,8 +181,7 @@ export class ImportDrawerComponent {
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t('autoGrading.listTools.importDrawer.' + key);
+    const header = (key: string): string => this.i18n.t('autoGrading.listTools.importModal.' + key);
     return [
       { key: 'number', header: header('tableNumber'), width: '3rem' },
       { key: 'name', header: header('tableName') },
@@ -205,6 +213,7 @@ export class ImportDrawerComponent {
           this.fileError.set(null);
           this.dragging.set(false);
           this.submitted = false;
+          this.readSeq++;
         });
       }
     });
@@ -215,14 +224,22 @@ export class ImportDrawerComponent {
    * @param file picked or dropped file
    */
   async readFile(file: File): Promise<void> {
+    const seq = ++this.readSeq;
     this.result.set(null);
     this.fileError.set(null);
+    if (!/\.(json|csv)$/i.test(file.name)) {
+      this.fileError.set(this.message('badExtension'));
+      return;
+    }
     if (file.size > MAX_IMPORT_SIZE_BYTES) {
       this.fileError.set(this.message('tooLarge'));
       return;
     }
     try {
       const content = await this.readText(file);
+      if (seq !== this.readSeq) {
+        return;
+      }
       if (content.includes('\u0000')) {
         this.fileError.set(this.message('notText'));
         return;
@@ -231,7 +248,9 @@ export class ImportDrawerComponent {
         parseImportText(content, this.availableClasses(), this.existingCards(), this.classLabel()),
       );
     } catch {
-      this.fileError.set(this.message('unreadable'));
+      if (seq === this.readSeq) {
+        this.fileError.set(this.message('unreadable'));
+      }
     }
   }
 
@@ -258,8 +277,13 @@ export class ImportDrawerComponent {
   protected onDrop(event: Event): void {
     event.preventDefault();
     this.dragging.set(false);
-    const files = (event as DragEvent).dataTransfer?.files;
-    if (files && files.length > 0) {
+    const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
+    if (files.length === 0) {
+      return;
+    }
+    if (files.length > 1) {
+      this.refuseDrop('multipleFiles');
+    } else {
       void this.readFile(files[0]);
     }
   }
@@ -270,7 +294,11 @@ export class ImportDrawerComponent {
    */
   downloadTemplate(kind: TemplateKind): void {
     const classes = this.availableClasses();
-    const content = kind === 'json' ? generateSampleJson(classes) : generateSampleCsv(classes);
+    const existing = this.existingCards();
+    const content =
+      kind === 'json'
+        ? generateSampleJson(classes, existing)
+        : generateSampleCsv(classes, existing);
     const type = kind === 'json' ? 'application/json' : 'text/csv';
     const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
@@ -291,6 +319,13 @@ export class ImportDrawerComponent {
 
   protected onCancel(): void {
     this.open.set(false);
+  }
+
+  /** Shows why a dropped file was not read, and drops what an earlier read was about to show. */
+  private refuseDrop(name: string): void {
+    this.readSeq++;
+    this.result.set(null);
+    this.fileError.set(this.message(name));
   }
 
   private readText(file: File): Promise<string> {
@@ -320,7 +355,7 @@ export class ImportDrawerComponent {
 
   /** What happens to a row, as words (never only a color): new, update, or its errors. */
   private statusText(item: ImportRow): string {
-    const prefix = 'autoGrading.listTools.importDrawer.';
+    const prefix = 'autoGrading.listTools.importModal.';
     if (item.errors.length > 0) {
       return `${this.i18n.t(prefix + 'badgeError')}: ${item.errors
         .map(error => this.translate(error))

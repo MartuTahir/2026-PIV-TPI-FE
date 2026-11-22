@@ -11,6 +11,7 @@ import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -346,6 +347,10 @@ describe('CohortDashboardPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        {
+          provide: ResourceInvalidationService,
+          useValue: { watch: (): (() => void) => () => undefined },
+        },
         provideRouter([]),
         {
           provide: RecoveryEventsService,

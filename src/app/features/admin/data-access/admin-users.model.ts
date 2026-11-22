@@ -106,6 +106,20 @@ export interface UserDirectoryPage {
   totalPages: number;
 }
 
+/** Sortable columns accepted by `GET /api/users/paged`. */
+export type UsersListSortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
+
+/** Query parameters accepted by `GET /api/users/paged`. */
+export interface UsersListQuery {
+  page: number;
+  size: number;
+  q?: string;
+  roles?: readonly string[];
+  statuses?: readonly string[];
+  sort: UsersListSortKey;
+  direction: 'asc' | 'desc';
+}
+
 /** One server-side page of active whitelist entries. */
 export interface WhitelistPageResponse {
   content: WhitelistEntry[];

@@ -56,17 +56,21 @@ export function introFacts(
   formatDate: (value: string) => string,
 ): IntroFact[] {
   const facts: IntroFact[] = [];
-  facts.push({
-    key: 'attempts',
-    label: t(
-      rules.livesPolicy === 'RECOVERY'
-        ? 'facts.lives'
-        : rules.isExam
-          ? 'facts.attempts'
-          : 'facts.freeAttempts',
-    ),
-    value: introAttemptsValue(rules, t),
-  });
+  // A challenge that puts no life at stake (`LLM`) has no "attempts without losing a life": the
+  // number would only confuse next to "Este desafío no usa vidas".
+  if (rules.isExam || rules.livesPolicy !== 'LLM') {
+    facts.push({
+      key: 'attempts',
+      label: t(
+        rules.livesPolicy === 'RECOVERY'
+          ? 'facts.lives'
+          : rules.isExam
+            ? 'facts.attempts'
+            : 'facts.freeAttempts',
+      ),
+      value: introAttemptsValue(rules, t),
+    });
+  }
   facts.push({
     key: 'time',
     label: t('facts.time'),

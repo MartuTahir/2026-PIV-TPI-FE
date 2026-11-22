@@ -211,6 +211,11 @@ app-shop-card {
   }
 }
 
+.fixed-note {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
 /* Edit and the ⋮ menu sit side by side at the end of the kit list row's footer. */
 .manage-actions {
   display: flex;
