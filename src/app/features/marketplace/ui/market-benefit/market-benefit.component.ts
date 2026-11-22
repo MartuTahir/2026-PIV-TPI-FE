@@ -87,6 +87,7 @@ export class MarketBenefitComponent {
   readonly benefit = input<MarketBenefit | null | undefined>();
   /** `inline` is one line (no art, no description) for dense list rows. */
   readonly layout = input<'card' | 'row' | 'detail' | 'inline'>('card');
+  /** false hides the art when the host already shows the reward icon. */
   readonly showArt = input(true);
   readonly use3d = input(false);
   readonly iconSize = input<number | undefined>(undefined);
