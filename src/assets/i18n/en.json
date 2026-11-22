@@ -159,7 +159,7 @@
     },
     "scope": {
       "one": "This setting applies to the resource you are adding.",
-      "many": "This setting applies to the {{ count }} resources you are adding."
+      "many": "Each of the {{ count }} resources you are adding has its own setting."
     },
     "availability": {
       "question": "When can they see it?",
@@ -11280,12 +11280,14 @@
           "coins": {
             "title": "Coins",
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
-            "add": "Add coins"
+            "add": "Add coins",
+            "addedListTitle": "Loaded coin prizes"
           },
           "xp": {
             "title": "XP",
             "description": "Adds experience to the student's progress, with no catalog offer. It does not unlock nodes nor count for the streak.",
-            "add": "Add XP"
+            "add": "Add XP",
+            "addedListTitle": "Loaded XP prizes"
           },
           "pausedReason": "Paused offer: activate it to add it as a prize."
         },
@@ -27108,7 +27110,8 @@
       "tokenLabel": "GitHub token",
       "tokenConfirm": "Update",
       "retry": "Retry",
-      "refreshErrorBody": "We couldn't update the repository. Try again in a few minutes."
+      "refreshErrorBody": "We couldn't update the repository. Try again in a few minutes.",
+      "reindexing": "Retrying to index the repository."
     },
     "repositorySelection": {
       "routeTitle": "GitHub repository",
@@ -28068,6 +28071,11 @@
         "empty": "There is no text read from this source yet.",
         "failed": "We could not open the text of the source. Try again.",
         "close": "Close"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "This material is not available to the AI tutor yet."
       }
     }
   },
@@ -29878,6 +29886,25 @@
     "xpBonus": "+{{ xp }} XP from the boost",
     "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
+  "worldMinimap": {
+    "open": "Open minimap",
+    "close": "Close minimap",
+    "title": "Minimap",
+    "label": "Nearby map and points of interest",
+    "help": "The white arrow shows your position and heading. The yellow line shows the route to your objective. Drag or use the arrow keys to explore, + and - to zoom, and Home to recenter. Use the node list to travel to points of interest.",
+    "zoomIn": "Zoom in on minimap",
+    "zoomOut": "Zoom out on minimap",
+    "center": "Center on my character",
+    "npc": "NPC",
+    "market": "Shop",
+    "challenge": "Challenges",
+    "portal": "Portals",
+    "content": "Annexes",
+    "castle": "Castle",
+    "reward": "Chest",
+    "locked": "Locked location",
+    "completed": "Completed"
+  },
   "hexWorld": {
     "emotes": {
       "title": "Dances",
@@ -31410,7 +31437,28 @@
     "editHtml": "Edit code",
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
-    "editDetails": "Edit details"
+    "editDetails": "Edit details",
+    "indexing": {
+      "title": "The AI tutor won't be able to use this material.",
+      "editSelection": "Edit selection",
+      "action": {
+        "changeLink": "Change the link.",
+        "changeRepositorySelection": "Try changing the file selection or refreshing the repository.",
+        "contactSupport": "Contact support.",
+        "generic": "Try changing it or contact support."
+      },
+      "reason": {
+        "invalidFile": "The file could not be read: it may be damaged or password-protected. Replace it with another version.",
+        "hashMismatch": "The file is damaged or was not fully uploaded. Upload it again.",
+        "unsupportedMediaType": "The AI tutor does not support this format. Replace it with another one.",
+        "sizeLimitExceeded": "It exceeds {{ maxMb }} MB. Make it smaller or split it.",
+        "qualityCheckFailed": "No text could be read from the file. Replace it with a readable version.",
+        "objectNotFound": "The file was never saved. Upload it again.",
+        "objectAccessDenied": "There was a system problem.",
+        "embeddingUnavailable": "There was a system problem.",
+        "unknown": "This material could not be prepared."
+      }
+    }
   },
   "islandCard": {
     "review": "Review island",
@@ -41936,7 +41984,7 @@
         },
         "file": {
           "label": "PDF or ZIP file",
-          "dropzone": "Drag a PDF or a Google Docs ZIP here, or click to choose one",
+          "dropzone": "Drag it here or click to choose it",
           "format": "Format: PDF, or Google Docs ZIP («Web page (.zip)»)",
           "limit": "Limit: 25 MB.",
           "ready": "Ready to upload",
@@ -42582,11 +42630,6 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
-    "visibility": {
-      "title": "Relations for the student",
-      "hide": "Hide",
-      "requiresNote": "Hiding \"requires\" only changes the drawing, not the unlock."
-    },
     "batch": {
       "start": "Connect multiple sources",
       "close": "Close connect prerequisites",
@@ -46879,8 +46922,8 @@
       "own": "My key",
       "institutionDesc": "The institution pays: what the administrator sets rules.",
       "ownDesc": "You pay for the models: set the notebook as you like. The institution values stay as a reference.",
-      "activateInModels": "For the notebook to answer with your key, turn it on for the Notebook assistant in Models.",
-      "goToModels": "Go to Models",
+      "activateInModels": "For the notebook to answer with your key, turn it on for the Notebook assistant in Functions.",
+      "goToModels": "Go to Functions",
       "confirmTitle": "Go back to the institution key?",
       "confirmMessage": "The notebook assistant stops using your key. Everything the administrator sets rules again.",
       "confirm": "Use the institution's",

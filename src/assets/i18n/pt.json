@@ -159,7 +159,7 @@
     },
     "scope": {
       "one": "Esta configuração será aplicada ao recurso que você está adicionando.",
-      "many": "Esta configuração será aplicada aos {{ count }} recursos que você está adicionando."
+      "many": "Cada um dos {{ count }} recursos que você está adicionando tem sua própria configuração."
     },
     "availability": {
       "question": "Quando eles podem vê-lo?",
@@ -11280,12 +11280,14 @@
           "coins": {
             "title": "Moedas",
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
-            "add": "Adicionar moedas"
+            "add": "Adicionar moedas",
+            "addedListTitle": "Prêmios de moedas carregados"
           },
           "xp": {
             "title": "XP",
             "description": "Soma experiência ao progresso do aluno, sem oferta do catálogo. Não desbloqueia nós nem conta para a sequência.",
-            "add": "Adicionar XP"
+            "add": "Adicionar XP",
+            "addedListTitle": "Prêmios de XP carregados"
           },
           "pausedReason": "Oferta pausada: ative-a para adicioná-la como prêmio."
         },
@@ -27108,7 +27110,8 @@
       "tokenLabel": "Token do GitHub",
       "tokenConfirm": "Atualizar",
       "retry": "Tentar novamente",
-      "refreshErrorBody": "Não foi possível atualizar o repositório. Tente novamente em alguns minutos."
+      "refreshErrorBody": "Não foi possível atualizar o repositório. Tente novamente em alguns minutos.",
+      "reindexing": "Tentando indexar o repositório novamente."
     },
     "repositorySelection": {
       "routeTitle": "Repositório do GitHub",
@@ -28068,6 +28071,11 @@
         "empty": "Ainda não há texto lido desta fonte.",
         "failed": "Não conseguimos abrir o texto da fonte. Tente de novo.",
         "close": "Fechar"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "Este material ainda não está disponível para o tutor de IA."
       }
     }
   },
@@ -31410,7 +31418,28 @@
     "editHtml": "Editar código",
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
     "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
-    "editDetails": "Editar dados"
+    "editDetails": "Editar dados",
+    "indexing": {
+      "title": "O tutor de IA não poderá usar este material.",
+      "editSelection": "Editar seleção",
+      "action": {
+        "changeLink": "Altere o link.",
+        "changeRepositorySelection": "Tente alterar a seleção de arquivos ou atualizar o repositório.",
+        "contactSupport": "Avise o suporte.",
+        "generic": "Tente alterá-lo ou avise o suporte."
+      },
+      "reason": {
+        "invalidFile": "Não foi possível ler o arquivo: ele pode estar corrompido ou protegido por senha. Substitua por outra versão.",
+        "hashMismatch": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
+        "unsupportedMediaType": "O tutor de IA não aceita este formato. Substitua por outro.",
+        "sizeLimitExceeded": "Ultrapassa {{ maxMb }} MB. Reduza ou divida o arquivo.",
+        "qualityCheckFailed": "Não foi possível ler texto do arquivo. Substitua por uma versão legível.",
+        "objectNotFound": "O arquivo não chegou a ser salvo. Envie novamente.",
+        "objectAccessDenied": "Houve um problema no sistema.",
+        "embeddingUnavailable": "Houve um problema no sistema.",
+        "unknown": "Não foi possível preparar este material."
+      }
+    }
   },
   "islandCard": {
     "zoneOf": "Zona {{ name }}",
@@ -41609,11 +41638,6 @@
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
   "graphEditor": {
-    "visibility": {
-      "title": "Relações para o aluno",
-      "hide": "Ocultar",
-      "requiresNote": "Ocultar «requer» só muda o desenho, não o desbloqueio."
-    },
     "batch": {
       "start": "Conectar várias fontes",
       "close": "Fechar conexão de requisitos",
@@ -42908,7 +42932,7 @@
         },
         "file": {
           "label": "Arquivo PDF ou ZIP",
-          "dropzone": "Arraste um PDF ou um ZIP do Google Docs aqui, ou clique para escolher",
+          "dropzone": "Arraste aqui ou clique para escolhê-lo",
           "format": "Formato: PDF, ou ZIP do Google Docs («Página da Web (.zip)»)",
           "limit": "Limite: 25 MB.",
           "ready": "Pronto para enviar",
@@ -43175,6 +43199,25 @@
     "dismiss": "Entendido",
     "withDeadline": "A partir de {{ date }}, você terá que aceitar os novos termos.",
     "actionFailed": "Não foi possível processar a ação. Tente novamente."
+  },
+  "worldMinimap": {
+    "open": "Abrir minimapa",
+    "close": "Fechar minimapa",
+    "title": "Minimapa",
+    "label": "Mapa dos arredores e pontos de interesse",
+    "help": "A seta branca indica sua posição e orientação. A linha amarela mostra o caminho até o objetivo. Arraste para explorar, use as setas do teclado para mover a visão, + e - para alterar o zoom e Início para centralizar novamente. Você pode ir aos pontos pela lista de nós.",
+    "zoomIn": "Ampliar minimapa",
+    "zoomOut": "Reduzir minimapa",
+    "center": "Centralizar no meu personagem",
+    "npc": "NPC",
+    "market": "Loja",
+    "challenge": "Desafios",
+    "portal": "Portais",
+    "content": "Anexos",
+    "castle": "Castelo",
+    "reward": "Baú",
+    "locked": "Ponto bloqueado",
+    "completed": "Concluído"
   },
   "worldSettings": {
     "title": "Opções",
@@ -46879,8 +46922,8 @@
       "own": "Minha key",
       "institutionDesc": "A instituição paga: vale o que o administrador define.",
       "ownDesc": "Você paga os modelos: configure o caderno como quiser. Os valores da instituição ficam como referência.",
-      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Assistente do caderno em Modelos.",
-      "goToModels": "Ir para Modelos",
+      "activateInModels": "Para o caderno responder com a sua key, ative-a para o Assistente do caderno em Funções.",
+      "goToModels": "Ir para Funções",
       "confirmTitle": "Voltar para a key da instituição?",
       "confirmMessage": "O assistente do caderno deixa de usar a sua key. Volta a valer tudo o que o administrador define.",
       "confirm": "Usar a da instituição",

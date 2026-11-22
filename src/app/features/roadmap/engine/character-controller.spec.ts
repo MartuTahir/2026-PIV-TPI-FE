@@ -18,6 +18,54 @@ const step = (c: CharacterController, frames: number, view: View = 'free'): void
 };
 
 describe('character-controller click-to-move', () => {
+  it.each(['click', 'keyboard'] as const)(
+    'cannot cross the full building footprint using %s',
+    mode => {
+      const c = ctrl();
+      c.char = new THREE.Group();
+      c.char.position.set(-4, 0, 0);
+      const building = { x: 0, z: 0, r: 0.84, bounds: { minX: -2, maxX: 2, minZ: -1, maxZ: 1 } };
+      if (mode === 'click') c.setTarget(4, 0);
+      else {
+        c.bindInput();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+      }
+      try {
+        for (let i = 0; i < 90; i++) {
+          c.update(0.05, i * 0.05, -Math.PI / 2, false, [building], wideWalk(), 1000, null);
+          expect(c.char.position.x).toBeLessThanOrEqual(-2.49);
+        }
+      } finally {
+        c.dispose();
+      }
+    },
+  );
+
+  it('stands and walks at terrain height rather than falling to the base plane', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.terrainHeight = (x, z) => 3 + x * 0.1 + z * 0.05;
+    step(c, 1);
+    expect(c.char.position.y).toBeCloseTo(3);
+    c.setTarget(5, 0);
+    step(c, 5);
+    expect(c.char.position.y).toBeGreaterThanOrEqual(
+      c.terrainHeight(c.char.position.x, c.char.position.z),
+    );
+  });
+  it('rejects climbing an unconnected cliff but allows a gradual ramp', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.terrainHeight = x => (x > 0.1 ? 3 : 0);
+    c.setTarget(5, 0);
+    step(c, 3);
+    expect(c.char.position.x).toBeLessThanOrEqual(0.1);
+    c.terrainHeight = x => x * 0.1;
+    c.setTarget(5, 0);
+    step(c, 10);
+    expect(c.char.position.x).toBeGreaterThan(1);
+  });
   it.each(['blur', 'hidden', 'outside', 'dispose'])(
     'stops a click route on %s and does not resume it on return',
     reason => {
