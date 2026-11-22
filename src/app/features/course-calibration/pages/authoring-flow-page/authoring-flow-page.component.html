@@ -407,20 +407,4 @@
     (confirmed)="acceptChanges()"
     (cancelled)="changesOpen.set(false)"
   />
-
-  <generic-confirm-modal
-    [(open)]="proposalOpen"
-    [title]="'calibrationFlow.proposal.title' | t"
-    [message]="
-      'calibrationFlow.proposal.message'
-        | t: { name: proposal()?.name ?? '', n: proposal()?.dimensions?.length ?? 0 }
-    "
-    [confirmLabel]="'calibrationFlow.proposal.accept' | t"
-    [cancelLabel]="'calibrationFlow.proposal.decline' | t"
-    [closeOnConfirm]="false"
-    [confirmDisabled]="deciding()"
-    [cancelDisabled]="deciding()"
-    (confirmed)="acceptProposal()"
-    (cancelled)="declineProposal()"
-  />
 </app-page>

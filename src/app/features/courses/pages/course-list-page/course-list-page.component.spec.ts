@@ -576,7 +576,7 @@ describe('CourseListPageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
     const backofficeLink = (root: HTMLElement): HTMLAnchorElement | undefined =>
-      Array.from(root.querySelectorAll<HTMLAnchorElement>('.page-header a[genericButton]')).find(
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('.back-to-home a[genericButton]')).find(
         link => link.textContent?.trim() === 'Volver al inicio',
       );
 
@@ -584,7 +584,7 @@ describe('CourseListPageComponent', () => {
       const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
 
       expect(link?.getAttribute('href')).toBe('/admin');
-      expect(link?.closest('.header-actions')).not.toBeNull();
+      expect(link?.closest('.back-to-home')).not.toBeNull();
     });
 
     it('keeps the organization of the current URL in the destination', () => {

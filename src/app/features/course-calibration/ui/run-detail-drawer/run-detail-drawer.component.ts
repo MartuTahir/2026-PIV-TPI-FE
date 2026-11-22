@@ -31,6 +31,8 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { EffectView } from '../../data-access/calibration-effect-view';
+import { TeamAttemptView } from '../../data-access/calibration-team-view';
 import {
   CriterionDifference,
   RUN_STATUS_TONE,
@@ -43,7 +45,9 @@ import {
 } from '../../data-access/calibration.models';
 import { acceptedChanges, ScoreEditRow, toCorrections } from '../../data-access/score-edits';
 import { CALIBRATION_HELP } from '../../help-topics';
+import { EffectSummaryComponent } from '../effect-summary/effect-summary.component';
 import { ScoreEditorComponent } from '../score-editor/score-editor.component';
+import { TeamCasesComponent } from '../team-cases/team-cases.component';
 
 /** What the drawer shows of one run, already resolved by the page. */
 export interface RunDetail {
@@ -70,6 +74,10 @@ export interface RunAttempt {
   byCriterion: (CriterionDifference & { name: string })[];
   /** Case by case and criterion by criterion: the teacher's score, the AI's and the gap. */
   rows: AttemptRow[];
+  /** What A, B and the arbiter chose case by case; absent when the run did not use the team. */
+  team?: TeamAttemptView | null;
+  /** What the package did to the evaluator (with and without it); absent when not measured. */
+  effect?: EffectView | null;
 }
 
 /** One score of one case in one criterion, as a run of the detail lists it. */
@@ -103,6 +111,7 @@ export interface ScoreEditsFailure {
 @Component({
   selector: 'app-run-detail-drawer',
   imports: [
+    EffectSummaryComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -116,6 +125,7 @@ export interface ScoreEditsFailure {
     HelpHintComponent,
     OverlayFocusDirective,
     ScoreEditorComponent,
+    TeamCasesComponent,
     TPipe,
   ],
   templateUrl: './run-detail-drawer.component.html',
@@ -129,9 +139,7 @@ export class RunDetailDrawerComponent {
   readonly detail = input<RunDetail | null>(null);
   readonly canRelaunch = input(false);
   readonly relaunching = input(false);
-  /** Whether a passed run can be made the course's calibration now. */
-  readonly canActivate = input(false);
-  /** Why a passed run cannot be activated yet, in words; empty to say nothing. */
+  /** What a passed platform run did to the model (the platform promotes it); empty to say nothing. */
   readonly activateNote = input('');
   /** The case by case numbers could not be read. */
   readonly metricsError = input(false);
@@ -155,7 +163,6 @@ export class RunDetailDrawerComponent {
   /** Whether the editor holds a draft that differs from what it opened with. */
   readonly dirtyChange = output<boolean>();
   readonly relaunch = output<void>();
-  readonly activate = output<void>();
   readonly retryMetrics = output<void>();
 
   protected readonly editing = signal(false);

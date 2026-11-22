@@ -2,7 +2,7 @@ import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angu
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { EMPTY, of, throwError } from 'rxjs';
+import { EMPTY, type Observable, of, throwError } from 'rxjs';
 
 import { GenericChatMessage, GenericDrawer, GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -88,6 +88,7 @@ describe('LlmFunctionCardComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             removeCoursePolicy,
+            calibratedCourses: (): Observable<number> => of(0),
             coursePoliciesResource: (): {
               value: () => readonly CourseFunctionPolicy[];
               hasValue: () => boolean;

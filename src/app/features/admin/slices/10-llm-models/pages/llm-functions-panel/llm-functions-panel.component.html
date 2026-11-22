@@ -152,6 +152,14 @@
         }
       }
     </div>
+
+    @if (showsEvaluationTeam()) {
+      <app-evaluation-team-section />
+    }
+
+    @if (showsPracticalGraderModels()) {
+      <app-practical-grader-models-section />
+    }
   }
 </section>
 

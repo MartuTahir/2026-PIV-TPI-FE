@@ -1112,7 +1112,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       ? raw.map(String)
       : (this.removeIds() ?? this.applyIds() ?? this.selected());
     return ids
-      .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
+      .map(
+        id =>
+          this.catalog.entries().find(course => course.id === id)?.name ??
+          this.i18n.t('admin.llm.functionPage.unnamedCourse'),
+      )
       .join(', ');
   }
   /** A cohort as a single line: its name and, when the catalog knows it, when it runs. */

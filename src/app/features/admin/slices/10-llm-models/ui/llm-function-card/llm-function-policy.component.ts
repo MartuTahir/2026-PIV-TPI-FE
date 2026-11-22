@@ -43,7 +43,7 @@ import {
   errorStatus,
   userErrorMessage,
 } from '../../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TOrPipe, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   DEFAULT_AI_HOLD_HOURS,
@@ -112,6 +112,7 @@ function localInputValue(date: Date): string {
     GenericStatusIcon,
     GenericSwitch,
     GenericTextarea,
+    TOrPipe,
     TPipe,
   ],
   templateUrl: './llm-function-policy.component.html',

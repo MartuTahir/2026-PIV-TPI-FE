@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { FakeResizeObserver } from '../../../../../../core/testing/fake-resize-observer';
 import { EvidenceWorkProfileComponent } from './evidence-work-profile.component';
 
 const url = '/api/practical-challenge/assessment/attempts/a1/evidence/timeline';
@@ -29,6 +31,10 @@ describe('EvidenceWorkProfileComponent', () => {
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
+    // The chart watches its size with a ResizeObserver once its engine has loaded, which jsdom
+    // does not have. When an earlier file of the process already loaded the engine, that happens
+    // while this spec still runs and throws "ResizeObserver is not defined" as an unhandled error.
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideSpanishI18n()],
     });
@@ -42,6 +48,7 @@ describe('EvidenceWorkProfileComponent', () => {
     } finally {
       fixture.destroy();
       TestBed.resetTestingModule();
+      vi.unstubAllGlobals();
     }
   });
 

@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
@@ -35,6 +35,7 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
 import { PracticalReviewPageComponent, authorFullName } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
@@ -306,6 +307,8 @@ describe('PracticalReviewPageComponent', () => {
               of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
           },
         },
+        // The card of a held AI grade reads llm, which these screens do not exercise.
+        { provide: AiGradeReviewService, useValue: { evaluation: (): Observable<never> => NEVER } },
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor, problemJsonInterceptor])),
         provideHttpClientTesting(),

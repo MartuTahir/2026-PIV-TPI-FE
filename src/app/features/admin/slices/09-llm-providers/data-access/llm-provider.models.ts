@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ModelLimitsFields } from './capability-limits.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { KeyFunds } from '../../17-ai-consumption/data-access/ai-consumption.models';
 
@@ -42,7 +43,7 @@ export interface ProviderProtocol {
 export type ModelKind = 'chat' | 'embedding' | 'moderation';
 
 /** A model registered for a provider (up to 3 per provider). */
-export interface ProviderModel {
+export interface ProviderModel extends ModelLimitsFields {
   readonly id: string;
   readonly modelId: string;
   readonly kind: ModelKind;
@@ -197,12 +198,13 @@ export function hasBaseUrl(protocol: ProviderProtocol): boolean {
 /**
  * @param fn function code as llm-service sends it ("TUTOR", "EVALUATOR")
  * @param i18n translation port
- * @returns its translated name ("Tutor"), or the code when there is no translation
+ * @returns its translated name ("Tutor"), or a generic name when there is no translation: the code
+ *   is an identifier and is never shown
  */
 export function functionName(fn: string, i18n: Pick<Translator, 't'>): string {
   const key = `admin.llm.functions.${fn}.name`;
   const name = i18n.t(key);
-  return name === key ? fn : name;
+  return name === key ? i18n.t('admin.llm.functions.unknownName') : name;
 }
 
 /**
