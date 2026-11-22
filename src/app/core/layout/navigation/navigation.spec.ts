@@ -89,8 +89,6 @@ describe('shell navigation', () => {
       '/admin',
       '/admin/users',
       '/courses',
-      '/marketplace',
-      '/game-rooms',
       '/admin/llm/providers',
       '/admin/ai-consumption',
       '/admin/alerts',
@@ -98,15 +96,15 @@ describe('shell navigation', () => {
       '/admin/parameters',
     ]);
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([]);
+    expect(NAVIGATION_BY_ROLE.ADMIN.primary.find(item => item.path === '/courses')?.labelKey).toBe(
+      'admin.backoffice.nav.courses',
+    );
   });
 
-  it('gives an admin the Tienda and Sala de Juegos items only with the course catalog capability', () => {
-    const paths = (can: (capability: string) => boolean): string[] =>
-      navigationForRole('ADMIN', can).primary.map(item => item.path);
-    expect(paths(() => true)).toEqual(expect.arrayContaining(['/marketplace', '/game-rooms']));
-    const noCatalog = paths(capability => capability !== 'manageCourseCatalog');
-    expect(noCatalog).not.toContain('/marketplace');
-    expect(noCatalog).not.toContain('/game-rooms');
+  it('never adds Tienda or Sala de Juegos to the admin sidebar', () => {
+    const paths = navigationForRole('ADMIN', () => true).primary.map(item => item.path);
+    expect(paths).not.toContain('/marketplace');
+    expect(paths).not.toContain('/game-rooms');
   });
 
   it('gives managers only the home, the users and the courses', () => {

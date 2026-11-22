@@ -50,18 +50,37 @@ describe('KeyTermsPanelComponent', () => {
     fixture.componentInstance.saved.subscribe(terms => saved.push(terms));
   });
 
-  it('offers nothing for a suggestion that does not come from key terms', () => {
-    for (const kind of ['none', 'unavailable', 'review'] as const) {
-      show({ view: { kind } });
-      expect(openButton(), kind).toBeNull();
+  it('always offers the key terms, whatever the suggestion', () => {
+    for (const view of [
+      byTerms(),
+      { kind: 'noMaterial' },
+      { kind: 'none' },
+      { kind: 'unavailable' },
+      { kind: 'review' },
+    ] as const) {
+      show({ view });
+      expect(openButton()?.textContent, view.kind).toContain('Ajustar términos clave');
+      expect(openButton()?.disabled, view.kind).toBe(false);
     }
   });
 
-  it('offers the key terms for a suggestion by terms, without material or on its way', () => {
-    for (const view of [byTerms(), { kind: 'noMaterial' }, { kind: 'requested' }] as const) {
-      show({ view });
-      expect(openButton()?.textContent, view.kind).toContain('Ajustar términos clave');
-    }
+  it('waits, with a spinner beside the button, while the suggestion is on its way', () => {
+    show({ view: { kind: 'requested' } });
+
+    expect(openButton()?.disabled).toBe(true);
+    expect(host().querySelector('.open-row generic-spinner')).not.toBeNull();
+
+    show({ view: byTerms() });
+
+    expect(openButton()?.disabled).toBe(false);
+    expect(host().querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('stops waiting when the screen says the wait ended', () => {
+    show({ view: { kind: 'requested' }, waitEnded: true });
+
+    expect(openButton()?.disabled).toBe(false);
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('asks the screen to open the editor', () => {

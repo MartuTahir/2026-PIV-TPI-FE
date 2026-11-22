@@ -1,15 +1,18 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
+import { Observable, map, of, switchMap } from 'rxjs';
+
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
 import { EvidenceDrilldown, EvidenceTutorPage } from './data-access/evidence-drilldown';
-import { isErasedPayloadMarker } from './evidence-event-detail.state';
+import { isErasedPayloadMarker, toEventDetail } from './evidence-event-detail.state';
 import {
   ConfidenceLabel,
   ErasureAuditPayload,
   EvidenceSummary,
+  TimelineItem,
   TimelinePage,
 } from './evidence-panel.models';
 
@@ -30,6 +33,9 @@ export const EVIDENCE_MAX_LIMIT = 500;
 
 /** The default page size. */
 export const EVIDENCE_DEFAULT_LIMIT = 100;
+
+/** The widest range the backend takes for a drilldown read. */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A page request: cursor, limit and the two filters of CON-502. */
 export interface EvidenceTimelineQuery extends Omit<EvidenceDrilldown, 'type'> {
@@ -317,6 +323,72 @@ export class EvidencePanelService {
   clearTimelineQuery(): void {
     this.timelineQuery.set(undefined);
   }
+
+  /**
+   * Reads one event of the timeline by its id, leaving the timeline query alone: a link of a detail
+   * opens its event beside the list the professor is on, whatever that list filters.
+   * @param attemptId the attempt of the event
+   * @param eventId the event to read
+   * @returns the event, or undefined when the attempt has no such event
+   */
+  readEvent(attemptId: string, eventId: string): Observable<TimelineItem | undefined> {
+    return this.http
+      .get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
+        params: timelineParams({ eventId, limit: 1 }),
+        context: skipErrorToast(),
+      })
+      .pipe(map(page => page.items.find(item => item.eventId === eventId)));
+  }
+
+  /**
+   * Reads the first output chunk recorded from a command on, where "Ver la salida" lands. The chunk is
+   * kept only when its payload names that command: a command that printed nothing must not show the
+   * output of the next one. The backend only takes `from_ts` with a `to_ts`, a UTC range of at most a
+   * day, so the read looks one day ahead of the command.
+   * @param attemptId the attempt of the command
+   * @param command the `PTY_COMMAND` event
+   * @returns the chunk, or undefined when the command printed nothing that was recorded
+   */
+  readCommandOutput(
+    attemptId: string,
+    command: TimelineItem,
+  ): Observable<TimelineItem | undefined> {
+    const from = Date.parse(command.serverTs);
+    if (!Number.isFinite(from)) return of(undefined);
+    return this.http
+      .get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
+        params: timelineParams({
+          types: ['PTY_OUTPUT'],
+          fromTs: new Date(from).toISOString(),
+          toTs: new Date(from + DAY_MS).toISOString(),
+          limit: 1,
+        }),
+        context: skipErrorToast(),
+      })
+      .pipe(
+        map(page => page.items.find(item => item.type === 'PTY_OUTPUT')),
+        switchMap(chunk =>
+          chunk
+            ? this.http
+                .get<unknown>(evidencePayloadEndpoint(attemptId, chunk.eventId), {
+                  context: skipErrorToast(),
+                })
+                .pipe(map(payload => (ownsChunk(payload, command.eventId) ? chunk : undefined)))
+            : of(undefined),
+        ),
+      );
+  }
+}
+
+/**
+ * Whether an output chunk belongs to a command, by the command its payload names.
+ * @param payload the stored payload of the chunk
+ * @param commandEventId the command
+ * @returns true when the chunk is part of that command's output
+ */
+function ownsChunk(payload: unknown, commandEventId: string): boolean {
+  const detail = toEventDetail('PTY_OUTPUT', payload);
+  return detail.kind === 'terminal-output' && detail.commandEventId === commandEventId;
 }
 
 /**

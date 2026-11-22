@@ -13,7 +13,7 @@ import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
@@ -202,12 +202,7 @@ describe('MainLayoutComponent', () => {
     create('ADMIN');
 
     // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
-    // This ADMIN holds no course catalog grant, so the Tienda and Sala de Juegos items stay out.
-    expect(railLinks()).toEqual(
-      backofficeNavigation(capability => capability !== 'manageCourseCatalog').primary.map(
-        item => item.path,
-      ),
-    );
+    expect(railLinks()).toEqual(NAVIGATION_BY_ROLE.ADMIN.primary.map(item => item.path));
   });
 
   it('keeps the rail for every role, the student included, in the order of the menu', () => {

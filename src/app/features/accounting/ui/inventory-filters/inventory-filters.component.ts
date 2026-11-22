@@ -72,6 +72,14 @@ export class InventoryFiltersComponent {
       })),
     }));
   });
+  /** The order says what it is inside the selector ("Ordenar por: Nombre"), with no label above it. */
+  protected readonly sortChoices = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return this.sortOptions().map(option => ({
+      ...option,
+      label: this.i18n.t('accounting.inventory.filters.sortOption', { label: option.label }),
+    }));
+  });
   /** What the filter button shows as picked, keyed by group. */
   protected readonly selection = computed((): GenericFilterSelection => ({
     scopes: this.filters().scopes,

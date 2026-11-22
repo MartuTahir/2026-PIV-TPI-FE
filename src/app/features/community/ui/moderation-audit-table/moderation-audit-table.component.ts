@@ -205,6 +205,20 @@ export class ModerationAuditTableComponent {
     return ['/courses', cohort, 'community', 'posts', postId];
   }
 
+  /**
+   * Fragment of the link to an answer or a comment: the id the thread gives to that content, so
+   * the thread page scrolls to it and highlights it. A question has none, since its thread opens
+   * at the top.
+   *
+   * @param item Entry of the audit log.
+   * @returns `answer-<id>` or `comment-<id>`, or `undefined` for any other target.
+   */
+  targetFragment(item: ModerationAuditItem): string | undefined {
+    if (item.targetType === 'ANSWER') return `answer-${item.targetId}`;
+    if (item.targetType === 'COMMENT') return `comment-${item.targetId}`;
+    return undefined;
+  }
+
   targetLabel(item: ModerationAuditItem): string {
     if (item.targetExcerpt && item.targetExcerpt.trim() !== '') {
       const trimmed = item.targetExcerpt.trim();

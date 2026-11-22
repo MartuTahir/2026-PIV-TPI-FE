@@ -61,6 +61,9 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
         </a>
       </div>
     }
+    @if (groupTitleKey(); as titleKey) {
+      <p class="shell-page-title" aria-hidden="true">{{ titleKey | t }}</p>
+    }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
         <generic-nav-tabs
@@ -108,6 +111,13 @@ export class BackofficeShellComponent {
       !(this.onDetail() && this.activeId() === 'models'),
   );
   readonly homeLink = computed(() => this.scopeRoute('/admin'));
+  readonly groupTitleKey = computed<string | null>(() => {
+    const group = this.activeGroup();
+    if (!group || this.isHome() || this.onDetail()) {
+      return null;
+    }
+    return group.titleKey ?? group.labelKey;
+  });
 
   private scopeRoute(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);
