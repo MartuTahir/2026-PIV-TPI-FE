@@ -1,5 +1,12 @@
 import { I18nPort } from '../../../core/i18n';
 
+/** Localized availability and quota state for an AI credits offer. */
+export interface AiCreditsStock {
+  readonly text: string;
+  readonly urgent: boolean;
+  readonly quotaUnknown: boolean;
+}
+
 /**
  * Availability line for an AI credits offer, based on the quota held by LLM.
  * @param i18n translation port, read in the active language
@@ -9,20 +16,25 @@ import { I18nPort } from '../../../core/i18n';
 export function aiCreditsStock(
   i18n: I18nPort,
   packages: number | null | undefined,
-): { text: string; urgent: boolean } {
+): AiCreditsStock {
   if (packages == null) {
-    return { text: i18n.t('marketplace.shop.stockQuotaUnknown'), urgent: false };
+    return {
+      text: i18n.t('marketplace.shop.stockQuotaUnknown'),
+      urgent: false,
+      quotaUnknown: true,
+    };
   }
   if (packages <= 0) {
-    return { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true };
+    return { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true, quotaUnknown: false };
   }
   return {
     text: i18n.t(
       packages === 1
         ? 'marketplace.shop.aiCreditsPackageLeftOne'
         : 'marketplace.shop.aiCreditsPackagesLeft',
-      { n: packages },
+      { n: new Intl.NumberFormat(i18n.locale()).format(packages) },
     ),
     urgent: false,
+    quotaUnknown: false,
   };
 }

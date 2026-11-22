@@ -77,7 +77,8 @@ function stockOf(
   // An AI credits offer has unlimited stock in Mercado: what it can sell is what LLM still has in
   // its quota, and the card tells that (unknown while LLM did not answer).
   if (offer.itemType === 'AI_CREDITS') {
-    return aiCreditsStock(i18n, offer.packagesAvailable);
+    const { text, urgent } = aiCreditsStock(i18n, offer.packagesAvailable);
+    return { text, urgent };
   }
   if (offer.totalStock === undefined) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };

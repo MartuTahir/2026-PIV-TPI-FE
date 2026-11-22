@@ -22,19 +22,24 @@ describe('AI credits quota translations', () => {
     expect(aiCreditsStock(i18n, 2).text).toBe('Quedan 2 paquetes');
     expect(aiCreditsStock(i18n, 1).text).toBe('Queda 1 paquete');
     expect(aiCreditsStock(i18n, 0).text).toBe('Agotado');
-    expect(aiCreditsStock(i18n, undefined).text).toBe('Cupo de paquetes no disponible');
+    expect(aiCreditsStock(i18n, undefined).text).toBe('Cupo de paquetes sin informar');
+    expect(aiCreditsStock(i18n, 1500).text).toBe('Quedan 1.500 paquetes');
+    expect(aiCreditsStock(i18n, undefined).quotaUnknown).toBe(true);
+    expect(aiCreditsStock(i18n, 2).quotaUnknown).toBe(false);
 
     const english = englishI18n();
     expect(aiCreditsStock(english, 2).text).toBe('2 packages left');
     expect(aiCreditsStock(english, 1).text).toBe('1 package left');
     expect(aiCreditsStock(english, 0).text).toBe('Sold out');
-    expect(aiCreditsStock(english, undefined).text).toBe('Package quota unavailable');
+    expect(aiCreditsStock(english, undefined).text).toBe('Package count unknown');
+    expect(aiCreditsStock(english, 1500).text).toBe('1,500 packages left');
 
     const portuguese = portugueseI18n();
     expect(aiCreditsStock(portuguese, 2).text).toBe('Restam 2 pacotes');
     expect(aiCreditsStock(portuguese, 1).text).toBe('Resta 1 pacote');
     expect(aiCreditsStock(portuguese, 0).text).toBe('Esgotado');
-    expect(aiCreditsStock(portuguese, undefined).text).toBe('Cota de pacotes indisponível');
+    expect(aiCreditsStock(portuguese, undefined).text).toBe('Quantidade de pacotes não informada');
+    expect(aiCreditsStock(portuguese, 1500).text).toBe('Restam 1.500 pacotes');
   });
 });
 
@@ -101,7 +106,8 @@ describe('AI credits in the Market (tpi-market B8)', () => {
 
       const shop = toShopOffer(i18n, unknown, 1000);
 
-      expect(shop.view.stock).toEqual({ text: 'Cupo de paquetes no disponible', urgent: false });
+      expect(shop.view.stock).toEqual({ text: 'Cupo de paquetes sin informar', urgent: false });
+      expect(shop.view.aiCreditsQuotaUnknown).toBe(true);
       expect(shop.soldOut).toBe(false);
       expect(shop.unavailable).toBe(false);
     });
@@ -179,7 +185,7 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       const offer: CourseCatalogManageOffer = mapOffer({ ...raw, packagesAvailable: null });
 
       expect(toCatalogOfferView(i18n, offer, 'ACTIVE').stock).toEqual({
-        text: 'Cupo de paquetes no disponible',
+        text: 'Cupo de paquetes sin informar',
         urgent: false,
       });
     });

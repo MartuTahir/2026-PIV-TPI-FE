@@ -262,10 +262,11 @@ describe('offer effect texts', () => {
         });
 
       expect(describeStock(i18n, credits(5))).toBe('Quedan 5 paquetes');
+      expect(describeStock(i18n, credits(1500))).toBe('Quedan 1.500 paquetes');
       expect(describeStock(i18n, credits(1))).toBe('Queda 1 paquete');
       expect(describeStock(i18n, credits(0))).toBe('Agotado');
-      expect(describeStock(i18n, credits(undefined))).toBe('Cupo de paquetes no disponible');
-      expect(describeStock(i18n, credits(null))).toBe('Cupo de paquetes no disponible');
+      expect(describeStock(i18n, credits(undefined))).toBe('Cupo de paquetes sin informar');
+      expect(describeStock(i18n, credits(null))).toBe('Cupo de paquetes sin informar');
     });
   });
 

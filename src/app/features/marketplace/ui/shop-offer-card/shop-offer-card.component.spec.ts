@@ -387,7 +387,7 @@ describe('ShopOfferCardComponent', () => {
       const root = render({ view: 'list' }, AI_CREDITS_UNKNOWN);
       const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
 
-      expect(state).toContain('Cupo de paquetes no disponible');
+      expect(state).toContain('Cupo de paquetes sin informar');
       expect(root.querySelector('.row-status generic-badge')).toBeNull();
       expect(buyButton(root).disabled).toBe(false);
     });
