@@ -31241,6 +31241,8 @@
     "notFound": "Archipiélago no encontrado",
     "deniedTitle": "No estás inscripto en este curso",
     "deniedBody": "Este archipiélago es de un curso en el que no figurás como alumno. Si creés que es un error, consultá con tu docente.",
+    "forbiddenTitle": "No tenés acceso a este archipiélago",
+    "forbiddenBody": "No podés ver este mapa con tu cuenta o con la comisión elegida. Volvé a Mis cursos y entrá desde ahí; si el problema sigue, consultá con tu docente.",
     "backToClasses": "Volver a Mis cursos",
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "ENTRAR A LA ISLA",

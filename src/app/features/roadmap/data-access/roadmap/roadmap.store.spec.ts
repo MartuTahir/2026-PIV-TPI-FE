@@ -508,7 +508,7 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
-  it('flags a refused course (403) while keeping the error status the other screens read', () => {
+  it('flags a student who is not enrolled (403) while keeping the error status the other screens read', () => {
     vi.spyOn(port, 'getRoadmap').mockReturnValue(
       throwError(() => ({ status: 403, code: 'ROADMAP_STUDENT_NOT_ENROLLED' })),
     );
@@ -516,25 +516,36 @@ describe('RoadmapStore', () => {
     store.open(OTHER_COURSE);
 
     expect(store.roadmapStatus()).toBe('error');
-    expect(store.roadmapDenied()).toBe(true);
+    expect(store.roadmapDenied()).toBe('not-enrolled');
     expect(store.roadmapMissing()).toBe(false);
+  });
+
+  it("does not call a commission that is not the student's (403 group.not-member) «not enrolled»", () => {
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(
+      throwError(() => ({ status: 403, code: 'ROADMAP_GROUP_NOT_MEMBER' })),
+    );
+
+    store.open(OTHER_COURSE);
+
+    expect(store.roadmapStatus()).toBe('error');
+    expect(store.roadmapDenied()).toBe('other');
   });
 
   it('drops the refusal once another course reads fine, and never flags a 503 as refused', () => {
     const getRoadmap = vi.spyOn(port, 'getRoadmap');
     getRoadmap.mockReturnValueOnce(throwError(() => ({ status: 403 })));
     store.open(OTHER_COURSE);
-    expect(store.roadmapDenied()).toBe(true);
+    expect(store.roadmapDenied()).toBe('other');
 
     getRoadmap.mockRestore();
     store.open(COURSE_SEED_ID);
     expect(store.roadmapStatus()).toBe('ready');
-    expect(store.roadmapDenied()).toBe(false);
+    expect(store.roadmapDenied()).toBeNull();
 
     vi.spyOn(port, 'getRoadmap').mockReturnValue(throwError(() => ({ status: 503 })));
     store.open(OTHER_COURSE);
     expect(store.roadmapStatus()).toBe('error');
-    expect(store.roadmapDenied()).toBe(false);
+    expect(store.roadmapDenied()).toBeNull();
   });
 
   describe('addActivityAfterPrevious() (a new node starts without prerequisites)', () => {
