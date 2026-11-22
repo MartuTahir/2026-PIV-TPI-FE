@@ -190,6 +190,7 @@ const activationRetryMs = (error: unknown): number => {
       <app-attempt-entry
         [attemptId]="realAttemptId()"
         [attemptResource]="attemptResource"
+        [challengeResource]="challengeResource"
         [starting]="starting()"
         [keepLaunch]="launchJourney()"
       />
@@ -382,7 +383,10 @@ export class PracticalAttemptPageComponent {
     this.attemptDetail()?.resolutionMode ? undefined : this.openingChallengeId(),
   );
 
-  /** The challenge of an attempt that Practical already registered. */
+  /**
+   * The challenge of an attempt that Practical already registered. Read once here and handed
+   * to the attempt entry, which used to ask for the same challenge on its own.
+   */
   readonly challengeResource = this.challenges.challengeContextResource(
     () => this.attemptDetail()?.practicalChallengeId,
   );
