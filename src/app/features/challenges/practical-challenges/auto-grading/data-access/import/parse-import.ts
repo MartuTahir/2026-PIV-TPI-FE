@@ -487,11 +487,14 @@ export function generateSampleJson(
   existingCards: readonly TestCard[] = [],
 ): string {
   const [first, second] = sampleRows(availableClasses, existingCards);
+  const refCollision = existingCards.some(
+    card => card.ref === 'suma-basica' || card.id === 'suma-basica',
+  );
   return JSON.stringify(
     {
       pruebas: [
         {
-          ref: 'suma-basica',
+          ...(refCollision ? {} : { ref: 'suma-basica' }),
           nombre: 'Suma básica',
           clase: first.className,
           metodos: first.methods,
@@ -530,9 +533,13 @@ export function generateSampleCsv(
   existingCards: readonly TestCard[] = [],
 ): string {
   const [first, second] = sampleRows(availableClasses, existingCards);
+  const refCollision = existingCards.some(
+    card => card.ref === 'suma-basica' || card.id === 'suma-basica',
+  );
+  const sampleRef = refCollision ? '' : 'suma-basica';
   return [
     'ref,nombre,clase,metodos,puntos,puntaje,visibilidad',
-    `suma-basica,Suma básica,${first.className},${first.methods.join(';')},25,proporcional,detalle`,
+    `${sampleRef},Suma básica,${first.className},${first.methods.join(';')},25,proporcional,detalle`,
     ...(second
       ? [`,Otra prueba,${second.className},${second.methods.join(';')},25,todo_o_nada,estado`]
       : []),

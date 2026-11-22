@@ -491,6 +491,28 @@ describe('parseImportText', () => {
     expect(csvTpl).toContain('ref,nombre,clase,metodos,puntos,puntaje,visibilidad');
   });
 
+  it('omits ref suma-basica in template if an existing card already uses ref or id suma-basica', () => {
+    const existingWithRef = [createExistingCard({ ref: 'suma-basica', id: 'otra-cosa' })];
+    const jsonWithRef = JSON.parse(generateSampleJson(MOCK_CLASSES, existingWithRef)) as {
+      pruebas: { ref?: string }[];
+    };
+    expect(jsonWithRef.pruebas[0].ref).toBeUndefined();
+
+    const csvWithRef = generateSampleCsv(MOCK_CLASSES, existingWithRef);
+    expect(csvWithRef).not.toContain('suma-basica,Suma básica');
+    expect(csvWithRef).toContain(',Suma básica');
+
+    const existingWithId = [createExistingCard({ ref: undefined, id: 'suma-basica' })];
+    const jsonWithId = JSON.parse(generateSampleJson(MOCK_CLASSES, existingWithId)) as {
+      pruebas: { ref?: string }[];
+    };
+    expect(jsonWithId.pruebas[0].ref).toBeUndefined();
+
+    const csvWithId = generateSampleCsv(MOCK_CLASSES, existingWithId);
+    expect(csvWithId).not.toContain('suma-basica,Suma básica');
+    expect(csvWithId).toContain(',Suma básica');
+  });
+
   it('fills the templates with methods that no test uses yet, so they import without errors', () => {
     const existing = [
       createExistingCard({
