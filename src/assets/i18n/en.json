@@ -11572,7 +11572,8 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation."
+      "openError": "Could not open the support conversation.",
+      "searchHint": "Type at least 2 characters to search."
     },
     "panel": {
       "partial": {
@@ -31378,7 +31379,8 @@
       "locked": "🔒 LOCKED",
       "completed": "★ ★ ★ COMPLETED",
       "inProgress": "⚔️ IN PROGRESS"
-    }
+    },
+    "zonesAria": "Zones"
   },
   "unlockCelebration": {
     "nodeTitle": "Node unlocked",
@@ -35010,7 +35012,8 @@
       "nextMonth": "Next month",
       "invalid": "Type a real date in the dd/mm/yyyy format.",
       "outOfRange": "Pick a date inside the allowed range."
-    }
+    },
+    "close": "Close"
   },
   "groupProgress": {
     "title": "Progress by group",
@@ -47864,6 +47867,7 @@
     "errorLoadingTitle": "Error loading content",
     "errorLoadingMessage": "Could not load the virtual peer code review content.",
     "untitled": "Untitled",
+    "pullRequest": "Pull request",
     "prTitle": "Title",
     "prDescription": "Description",
     "prAuthor": "Author",
@@ -47953,7 +47957,14 @@
       "conflict": "Someone else saved changes while you were editing. Review the current version.",
       "validation": "Check the marked fields and try again.",
       "submit": "Could not submit the review. Try again in a few seconds.",
-      "invalidComment": "Check the comment before adding it."
+      "invalidComment": "Check the comment before adding it.",
+      "submissionReadTitle": "Could not read your submission",
+      "submissionUnavailable": "We could not check whether you already submitted this review. Your local draft keeps being saved, and you can try again.",
+      "conflictIncoming": "Version {{ version }} arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictIncomingUnknown": "A newer version arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictTakeIncoming": "Take the incoming version",
+      "conflictResolved": "The incoming version is on screen now.",
+      "submissionConflict": "There is a more recent version of your submission. Please review the changes."
     },
     "teacher": {
       "noSubmissionTitle": "No review yet",
@@ -48002,7 +48013,8 @@
       "prNumberInvalid": "The pull request number must be a positive whole number.",
       "titleRequired": "Add a title for the challenge.",
       "statementRequired": "Write the challenge statement.",
-      "findingIncomplete": "Every finding needs a title, a file and at least one anchor."
+      "findingIncomplete": "Every finding needs a title, a file and at least one anchor.",
+      "submission": "The review is not ready to be sent"
     },
     "authoring": {
       "title": "Create Virtual Peer Code Review",
@@ -48055,7 +48067,14 @@
       "exampleFinding1Explanation": "The minimum is inclusive, but this comparison omits a subtotal of exactly 100.00.",
       "exampleFinding2Title": "Tests do not cover the inclusive minimum limit",
       "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value.",
-      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again."
+      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again.",
+      "warningNoFinalNewlineOriginal": "The original file has no final newline: the diff shows the last line as changed.",
+      "warningNoFinalNewlineModified": "The modified file has no final newline: the diff shows the last line as changed.",
+      "warningNoChanges": "This file has no changes: the diff shows nothing to review.",
+      "warningUnknown": "The preview reported a condition this screen cannot explain yet.",
+      "removeFile": "Remove the file {{ path }}",
+      "removeFinding": "Remove the finding {{ title }}",
+      "pullRequest": "Pull Request"
     },
     "diffLineAdded": "Added",
     "diffLineRemoved": "Removed",

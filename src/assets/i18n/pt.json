@@ -11568,7 +11568,8 @@
       "reasonPlaceholder": "Ex.: verificar um incidente com sua entrega",
       "reasonHint": "Até 100 caracteres. Necessário para abrir o suporte.",
       "openSupport": "Abrir suporte",
-      "openError": "Não foi possível abrir a conversa de suporte."
+      "openError": "Não foi possível abrir a conversa de suporte.",
+      "searchHint": "Digite pelo menos 2 caracteres para pesquisar."
     },
     "panel": {
       "partial": {
@@ -31378,7 +31379,8 @@
       "locked": "🔒 BLOQUEADA",
       "completed": "★ ★ ★ SUPERADO",
       "inProgress": "⚔️ EM ANDAMENTO"
-    }
+    },
+    "zonesAria": "Zonas"
   },
   "unlockCelebration": {
     "nodeTitle": "Nó desbloqueado",
@@ -35147,7 +35149,8 @@
       "nextMonth": "Mês seguinte",
       "invalid": "Digite uma data real no formato dd/mm/aaaa.",
       "outOfRange": "Escolha uma data dentro do intervalo permitido."
-    }
+    },
+    "close": "Fechar"
   },
   "groupProgress": {
     "title": "Progresso por comissão",
@@ -47864,6 +47867,7 @@
     "errorLoadingTitle": "Erro ao carregar o conteúdo",
     "errorLoadingMessage": "Não foi possível carregar o conteúdo da revisão de código por pares.",
     "untitled": "Sem título",
+    "pullRequest": "Pull request",
     "prTitle": "Título",
     "prDescription": "Descrição",
     "prAuthor": "Autor",
@@ -47953,7 +47957,14 @@
       "conflict": "Outra pessoa salvou alterações enquanto você editava. Confira a versão vigente.",
       "validation": "Verifique os campos marcados e tente de novo.",
       "submit": "Não foi possível enviar a revisão. Tente de novo em alguns segundos.",
-      "invalidComment": "Confira o comentário antes de adicioná-lo."
+      "invalidComment": "Confira o comentário antes de adicioná-lo.",
+      "submissionReadTitle": "Não foi possível ler a sua entrega",
+      "submissionUnavailable": "Não foi possível verificar se você já enviou esta revisão. O seu rascunho local continua sendo salvo e você pode tentar de novo.",
+      "conflictIncoming": "A versão {{ version }} chegou enquanto você editava. As suas alterações ficam no rascunho local até você pegá-la.",
+      "conflictIncomingUnknown": "Chegou uma versão mais nova enquanto você editava. As suas alterações ficam no rascunho local até você pegá-la.",
+      "conflictTakeIncoming": "Pegar a versão recebida",
+      "conflictResolved": "A versão recebida já está na tela.",
+      "submissionConflict": "Existe uma versão mais recente da sua submissão. Por favor, revise as alterações."
     },
     "teacher": {
       "noSubmissionTitle": "Ainda não há revisão",
@@ -48002,7 +48013,8 @@
       "prNumberInvalid": "O número do pull request precisa ser um número inteiro positivo.",
       "titleRequired": "Defina um título para o desafio.",
       "statementRequired": "Escreva o enunciado do desafio.",
-      "findingIncomplete": "Cada achado precisa de título, arquivo e pelo menos uma âncora."
+      "findingIncomplete": "Cada achado precisa de título, arquivo e pelo menos uma âncora.",
+      "submission": "A revisão ainda não pode ser enviada"
     },
     "authoring": {
       "title": "Criar revisão de código por pares",
@@ -48055,7 +48067,14 @@
       "exampleFinding2Title": "Os testes não cobrem o limite inclusivo do mínimo",
       "exampleFinding2Explanation": "Os testes cobrem valores abaixo e acima do mínimo, mas não o valor exato.",
       "fixProblems": "Corrija os pontos indicados e tente de novo.",
-      "readyAfterSave": "O rascunho foi salvo, mas há alterações novas não salvas. Confira-as e marque como pronto novamente."
+      "readyAfterSave": "O rascunho foi salvo, mas há alterações novas não salvas. Confira-as e marque como pronto novamente.",
+      "warningNoFinalNewlineOriginal": "O arquivo original não tem quebra de linha final: o diff mostra a última linha como alterada.",
+      "warningNoFinalNewlineModified": "O arquivo modificado não tem quebra de linha final: o diff mostra a última linha como alterada.",
+      "warningNoChanges": "Este arquivo não tem alterações: o diff não mostra nada para revisar.",
+      "warningUnknown": "A prévia informou uma condição que esta tela ainda não consegue explicar.",
+      "removeFile": "Remover o arquivo {{ path }}",
+      "removeFinding": "Remover a constatação {{ title }}",
+      "pullRequest": "Requisição de pull"
     },
     "diffLineAdded": "Adicionada",
     "diffLineRemoved": "Removida",

@@ -160,7 +160,7 @@ describe('ReviewAttemptPageComponent', () => {
     call('addComment');
 
     expect(component.comments()).toHaveLength(0);
-    expect(component.problems()).toContain('vpcr.validation.commentBodyRequired');
+    expect(component.commentProblems()).toContain('vpcr.validation.commentBodyRequired');
   });
 
   it('adds a FILE comment with the selected line and severity', () => {
@@ -270,7 +270,7 @@ describe('ReviewAttemptPageComponent', () => {
     call('submit');
 
     expect(service.submitReview).not.toHaveBeenCalled();
-    expect(component.problems()).toContain('vpcr.validation.summaryLimit');
+    expect(component.submitProblems()).toContain('vpcr.validation.summaryLimit');
   });
 
   it('reopens an already submitted review read-only', () => {

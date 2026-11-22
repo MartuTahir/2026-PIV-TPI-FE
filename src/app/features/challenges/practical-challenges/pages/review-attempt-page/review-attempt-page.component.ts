@@ -121,7 +121,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     } @else if (submittedReview(); as review) {
       <app-review-submission-summary [submission]="review" (back)="back()" />
     } @else if (content(); as current) {
-      <main class="page">
+      <section class="page">
         <header class="page-header">
           <div>
             <h1>{{ current.title || ('vpcr.untitled' | t) }}</h1>
@@ -155,6 +155,14 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
         @if (localDraftMessage(); as message) {
           <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
             {{ message | t }}
+          </generic-callout>
+        }
+        @if (submissionError(); as message) {
+          <generic-callout tone="danger" [title]="'vpcr.errors.submissionReadTitle' | t">
+            <p>{{ message }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="reloadSubmission()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
         @if (localDraftState() === 'saving') {
@@ -211,7 +219,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <div class="grid three">
             <generic-select
               [label]="'vpcr.targetType' | t"
-              [options]="targetOptions"
+              [options]="targetOptions()"
               [value]="targetType()"
               (valueChange)="setTargetType($event)"
             />
@@ -234,7 +242,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             <div class="grid three">
               <generic-select
                 [label]="'vpcr.side' | t"
-                [options]="sideOptions"
+                [options]="sideOptions()"
                 [value]="side()"
                 (valueChange)="setSide($event)"
               />
@@ -255,14 +263,14 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             <div class="grid two">
               <generic-select
                 [label]="'vpcr.prPart' | t"
-                [options]="prPartOptions"
+                [options]="prPartOptions()"
                 [value]="prPart()"
                 (valueChange)="setPrPart($event)"
               />
               @if (prPart() === 'BRANCH') {
                 <generic-select
                   [label]="'vpcr.branchRole' | t"
-                  [options]="branchRoleOptions"
+                  [options]="branchRoleOptions()"
                   [value]="branchRole() ?? ''"
                   (valueChange)="setBranchRole($event)"
                 />
@@ -303,10 +311,10 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           >
             {{ 'vpcr.addComment' | t }}
           </generic-button>
-          @if (problems().length) {
+          @if (commentProblems().length) {
             <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
               <ul>
-                @for (problem of problems(); track problem) {
+                @for (problem of commentProblems(); track problem) {
                   <li>{{ problem | t }}</li>
                 }
               </ul>
@@ -351,7 +359,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <h2>{{ 'vpcr.submitReview' | t }}</h2>
           <generic-select
             [label]="'vpcr.decision' | t"
-            [options]="decisionOptions"
+            [options]="decisionOptions()"
             [value]="decision()"
             (valueChange)="setDecision($event)"
           />
@@ -369,16 +377,26 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
               {{ message }}
             </generic-callout>
           }
+          @if (submitProblems().length) {
+            <generic-callout tone="danger" [title]="'vpcr.validation.submission' | t">
+              <ul>
+                @for (problem of submitProblems(); track problem) {
+                  <li>{{ problem | t }}</li>
+                }
+              </ul>
+            </generic-callout>
+          }
           <generic-button
             variant="primary"
             size="md"
             (click)="submit()"
-            [disabled]="submitting() || !comments().length"
+            [busy]="submitting()"
+            [disabled]="!comments().length"
           >
             {{ 'vpcr.submitReview' | t }}
           </generic-button>
         </section>
-      </main>
+      </section>
     }
   `,
   styles: `
@@ -495,6 +513,15 @@ export class ReviewAttemptPageComponent {
       ? this.i18n.t('vpcr.errors.forbidden')
       : this.i18n.t('vpcr.errorLoadingMessage');
   });
+  /**
+   * The read of the own submission failed. The screen says it: the draft keeps being saved
+   * and the student can try again, instead of the failure going unnoticed.
+   */
+  readonly submissionError = computed(() => {
+    const error = this.submissionResource.error();
+    if (!error || httpStatusOf(error) === 404) return null;
+    return this.i18n.t('vpcr.errors.submissionUnavailable');
+  });
   readonly limits = computed(() => this.content()?.limits ?? DEFAULT_LIMITS);
 
   readonly targetType = signal<VpcrTargetType>('FILE');
@@ -510,9 +537,30 @@ export class ReviewAttemptPageComponent {
   readonly comments = signal<readonly VpcrCommentDraft[]>([]);
   readonly decision = signal<VpcrDecision>('COMMENT_ONLY');
   readonly summary = signal('');
-  readonly problems = signal<readonly string[]>([]);
+  /**
+   * The problems of the comment being written. They follow the draft as it is typed, so a
+   * message does not disappear while the student is fixing it.
+   */
+  readonly commentProblems = computed(() => {
+    const problems = [...vpcrCommentProblems(this.draft(), this.limits())];
+    if (this.comments().length >= this.limits().maxComments) {
+      problems.push('vpcr.validation.commentsLimit');
+    }
+    return problems;
+  });
+  /** The problems that keep the review from being sent. They belong to the submit action. */
+  readonly submitProblems = computed<readonly string[]>(() => {
+    const problems: string[] = [];
+    if (!this.comments().length) problems.push('vpcr.validation.commentsRequired');
+    if (this.summary().length > this.limits().maxSummaryChars) {
+      problems.push('vpcr.validation.summaryLimit');
+    }
+    return problems;
+  });
   readonly submitMessage = signal<string | null>(null);
   readonly submitTone = signal<'info' | 'success' | 'warning' | 'danger'>('danger');
+  /** True while a 409 waits for the reload that brings the existing submission. */
+  readonly conflictPending = signal(false);
   readonly submitting = signal(false);
   readonly selection = signal<VpcrDiffSelection | null>(null);
   readonly pendingLocalDraft = signal<VpcrStudentDraft | null>(null);
@@ -528,28 +576,32 @@ export class ReviewAttemptPageComponent {
     return attemptId && contentVersionId ? vpcrStudentDraftKey(attemptId, contentVersionId) : null;
   });
 
-  protected readonly targetOptions: GenericSelectOption[] = [
+  protected readonly targetOptions = computed<GenericSelectOption[]>(() => [
     { value: 'FILE', label: this.i18n.t('vpcr.targetTypeFile') },
     { value: 'PR_MESSAGE', label: this.i18n.t('vpcr.targetTypePrMessage') },
-  ];
+  ]);
   protected readonly studentSides: readonly VpcrSide[] = VPCR_SIDES;
-  protected readonly sideOptions: GenericSelectOption[] = [
+  protected readonly sideOptions = computed<GenericSelectOption[]>(() => [
     { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
     { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
-  ];
-  protected readonly prPartOptions: GenericSelectOption[] = VPCR_PR_PARTS.map(part => ({
-    value: part,
-    label: this.i18n.t(`vpcr.prPart${this.capitalize(part)}`),
-  }));
-  protected readonly branchRoleOptions: GenericSelectOption[] = VPCR_BRANCH_ROLES.map(role => ({
-    value: role,
-    label: this.i18n.t(`vpcr.branchRole${this.capitalize(role)}`),
-  }));
-  protected readonly decisionOptions: GenericSelectOption[] = [
+  ]);
+  protected readonly prPartOptions = computed<GenericSelectOption[]>(() =>
+    VPCR_PR_PARTS.map(part => ({
+      value: part,
+      label: this.i18n.t(`vpcr.prPart${this.capitalize(part)}`),
+    })),
+  );
+  protected readonly branchRoleOptions = computed<GenericSelectOption[]>(() =>
+    VPCR_BRANCH_ROLES.map(role => ({
+      value: role,
+      label: this.i18n.t(`vpcr.branchRole${this.capitalize(role)}`),
+    })),
+  );
+  protected readonly decisionOptions = computed<GenericSelectOption[]>(() => [
     { value: 'APPROVE', label: this.i18n.t('vpcr.decisionApprove') },
     { value: 'REQUEST_CHANGES', label: this.i18n.t('vpcr.decisionRequestChanges') },
     { value: 'COMMENT_ONLY', label: this.i18n.t('vpcr.decisionCommentOnly') },
-  ];
+  ]);
   protected readonly severityOptions = computed<GenericSelectOption[]>(() =>
     (this.content()?.severityScale ?? VPCR_SEVERITIES).map(severity => ({
       value: severity,
@@ -570,6 +622,17 @@ export class ReviewAttemptPageComponent {
       if (submission) this.comments.set([]);
     });
     effect(() => {
+      if (!this.conflictPending()) return;
+      const submission = this.submissionResource.value();
+      if (!submission) return;
+      this.conflictPending.set(false);
+      if (submission.submittedAt) {
+        this.submitMessage.set(
+          `${this.i18n.t('vpcr.errors.submissionConflict')} (${submission.submittedAt})`,
+        );
+      }
+    });
+    effect(() => {
       const content = this.content();
       if (content && !content.contentVersionId) {
         this.localDraftMessage.set('vpcr.localDraft.versionUnavailable');
@@ -579,10 +642,13 @@ export class ReviewAttemptPageComponent {
       if (!key || this.checkedDraftKey() === key) return;
 
       const status = this.submissionResource.status();
-      if (status !== 'resolved' && status !== 'error') return;
-      if (status === 'error' && httpStatusOf(this.submissionResource.error()) !== 404) return;
+      const readFailed =
+        status === 'error' && httpStatusOf(this.submissionResource.error()) !== 404;
+      if (status !== 'resolved' && !readFailed) return;
 
-      if (this.submittedReview()) {
+      // A failed read of the own submission does not stop the draft: the work keeps
+      // being saved and the failure is told on screen (submissionError).
+      if (!readFailed && this.submittedReview()) {
         if (!clearVpcrStudentDraft(key)) {
           this.localDraftMessage.set('vpcr.localDraft.storageError');
         }
@@ -636,7 +702,6 @@ export class ReviewAttemptPageComponent {
   protected setTargetType(value: string): void {
     if (isVpcrTargetType(value)) {
       this.targetType.set(value);
-      this.problems.set([]);
       this.invalidateKey();
     }
   }
@@ -735,17 +800,9 @@ export class ReviewAttemptPageComponent {
 
   protected addComment(): void {
     const draft = this.draft();
-    const validation = vpcrCommentProblems(draft, this.limits());
-    if (validation.length) {
-      this.problems.set(validation);
-      return;
-    }
-    if (this.comments().length >= this.limits().maxComments) {
-      this.problems.set(['vpcr.validation.commentsLimit']);
-      return;
-    }
+    // The problems are on screen already: they follow the draft as it is typed.
+    if (this.commentProblems().length) return;
     this.comments.update(comments => [...comments, draft]);
-    this.problems.set([]);
     this.body.set('');
     this.suggestedFix.set('');
     this.selection.set(null);
@@ -773,6 +830,18 @@ export class ReviewAttemptPageComponent {
     this.decision.set(draft.decision);
     this.summary.set(draft.summary);
     this.filePath.set(draft.activeFile);
+    if (draft.pendingComment) {
+      this.targetType.set(draft.pendingComment.targetType);
+      this.filePath.set(draft.pendingComment.filePath);
+      this.side.set(draft.pendingComment.side);
+      this.startLine.set(String(draft.pendingComment.startLine));
+      this.endLine.set(String(draft.pendingComment.endLine));
+      this.prPart.set(draft.pendingComment.prPart);
+      this.branchRole.set(draft.pendingComment.branchRole);
+      this.severity.set(draft.pendingComment.severity);
+      this.body.set(draft.pendingComment.body);
+      this.suggestedFix.set(draft.pendingComment.suggestedFix);
+    }
     this.pendingLocalDraft.set(null);
     this.draftTouched.set(true);
     this.localDraftState.set('saving');
@@ -791,17 +860,10 @@ export class ReviewAttemptPageComponent {
 
   protected submit(): void {
     if (this.submitting()) return;
-    if (!this.comments().length) {
-      this.problems.set(['vpcr.validation.commentsRequired']);
-      return;
-    }
-    if (this.summary().length > this.limits().maxSummaryChars) {
-      this.problems.set(['vpcr.validation.summaryLimit']);
-      return;
-    }
+    // The submit problems are on screen, next to the button that sends the review.
+    if (this.submitProblems().length) return;
     this.idempotencyKey ??= generateUuidV4();
     this.submitting.set(true);
-    this.problems.set([]);
     this.submitMessage.set(null);
     this.submissionService
       .submitReview(
@@ -835,6 +897,7 @@ export class ReviewAttemptPageComponent {
             this.submissionResource.reload();
             this.submitTone.set('warning');
             this.submitMessage.set(this.i18n.t('vpcr.submissionAlreadySubmitted'));
+            this.conflictPending.set(true);
             return;
           }
           this.submitTone.set('danger');
@@ -851,6 +914,11 @@ export class ReviewAttemptPageComponent {
 
   protected reloadContent(): void {
     this.contentResource.reload();
+    this.submissionResource.reload();
+  }
+
+  /** Reads the own submission again, after its read failed. */
+  protected reloadSubmission(): void {
     this.submissionResource.reload();
   }
 
@@ -917,7 +985,6 @@ export class ReviewAttemptPageComponent {
 
   private invalidateKey(): void {
     this.idempotencyKey = null;
-    this.problems.set([]);
     this.draftTouched.set(true);
     this.localDraftState.set('saving');
   }
@@ -929,6 +996,9 @@ export class ReviewAttemptPageComponent {
       schemaVersion: 1,
       contentVersionId,
       comments: this.comments(),
+      // The comment being written travels with the draft: the text is not lost
+      // when the tab is reloaded.
+      pendingComment: this.draft(),
       decision: this.decision(),
       summary: this.summary(),
       activeFile: this.filePath(),

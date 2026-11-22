@@ -21,6 +21,8 @@ export interface VpcrStudentDraft {
   readonly schemaVersion: 1;
   readonly contentVersionId: string;
   readonly comments: readonly VpcrCommentDraft[];
+  /** The comment being written, so the text is not lost when the tab is reloaded. */
+  readonly pendingComment?: VpcrCommentDraft | null;
   readonly decision: VpcrDecision;
   readonly summary: string;
   readonly activeFile: string;
@@ -165,6 +167,9 @@ function isStudentDraft(value: unknown): value is VpcrStudentDraft {
     isNonEmptyString(value['contentVersionId']) &&
     Array.isArray(value['comments']) &&
     value['comments'].every(isStudentComment) &&
+    (value['pendingComment'] === undefined ||
+      value['pendingComment'] === null ||
+      isStudentComment(value['pendingComment'])) &&
     isVpcrDecision(value['decision']) &&
     isString(value['summary']) &&
     isString(value['activeFile']) &&

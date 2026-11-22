@@ -17,7 +17,7 @@ import {
   standalone: true,
   imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, TPipe],
   template: `
-    <main class="page">
+    <section class="page">
       <header class="page-header">
         <h1>{{ 'vpcr.submittedReview' | t }}</h1>
         <div class="actions">
@@ -77,7 +77,7 @@ import {
       <generic-button variant="secondary" size="sm" (click)="back.emit()">
         {{ 'vpcr.backToCourse' | t }}
       </generic-button>
-    </main>
+    </section>
   `,
   styles: `
     .page {

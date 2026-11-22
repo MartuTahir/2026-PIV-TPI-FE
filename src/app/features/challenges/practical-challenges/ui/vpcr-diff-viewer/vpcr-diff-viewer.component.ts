@@ -177,6 +177,9 @@ export interface VpcrDiffSelection {
       font-size: var(--fs-sm);
       text-align: left;
       white-space: pre;
+      /* A row of code, not a button: the kit metrics would draw it 32px tall and bold. */
+      height: auto;
+      font-weight: 400;
     }
     .line:not(:disabled):hover {
       background: var(--bg-surface-alt);

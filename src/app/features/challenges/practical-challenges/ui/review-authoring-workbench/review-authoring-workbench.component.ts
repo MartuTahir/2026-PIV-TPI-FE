@@ -64,6 +64,16 @@ import {
 
 type VpcrSampleFiles = readonly [VpcrFileInput, VpcrFileInput, VpcrFileInput];
 
+/**
+ * The conditions the backend reports in the preview, each with the key that tells the author
+ * about it. A condition this screen does not know about falls back to a generic message.
+ */
+const PREVIEW_WARNING_KEYS: Readonly<Record<string, string>> = {
+  original_has_no_final_newline: 'vpcr.authoring.warningNoFinalNewlineOriginal',
+  modified_has_no_final_newline: 'vpcr.authoring.warningNoFinalNewlineModified',
+  'file has no changes': 'vpcr.authoring.warningNoChanges',
+};
+
 const SAMPLE_FILES_BY_LANGUAGE: Record<VpcrLanguage, VpcrSampleFiles> = {
   JAVA: [
     {
@@ -344,7 +354,7 @@ public sealed class DiscountServiceTests
     @if (loading()) {
       <generic-page-loading [title]="'vpcr.loadingContent' | t" [loading]="true" />
     } @else {
-      <main class="page">
+      <section class="page">
         <header class="page-header">
           <div>
             <h1>{{ 'vpcr.authoring.title' | t }}</h1>
@@ -420,6 +430,14 @@ public sealed class DiscountServiceTests
             {{ text }}
           </generic-callout>
         }
+        @if (conflictOpen()) {
+          <generic-callout tone="danger" [title]="'vpcr.errors.conflict' | t">
+            <p>{{ conflictMessage() }}</p>
+            <generic-button action variant="secondary" size="sm" (click)="takeIncomingVersion()">
+              {{ 'vpcr.errors.conflictTakeIncoming' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (pendingLocalDraft()) {
           <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
             <p>{{ 'vpcr.localDraft.authoringRestoreMessage' | t }}</p>
@@ -474,7 +492,7 @@ public sealed class DiscountServiceTests
             />
             <generic-select
               [label]="'vpcr.authoring.languageLabel' | t"
-              [options]="languageOptions"
+              [options]="languageOptions()"
               [value]="language()"
               (valueChange)="setLanguage($event)"
               [disabled]="!canSelectLanguage()"
@@ -508,7 +526,7 @@ public sealed class DiscountServiceTests
             />
             <generic-select
               [label]="'vpcr.prStateLabel' | t"
-              [options]="prStateOptions"
+              [options]="prStateOptions()"
               [value]="prState()"
               (valueChange)="setPrState($event)"
               [disabled]="!canWrite()"
@@ -579,6 +597,7 @@ public sealed class DiscountServiceTests
                   size="sm"
                   (click)="removeFile(index)"
                   [disabled]="!canWrite()"
+                  [ariaLabel]="removeFileLabel(file.path)"
                 >
                   {{ 'common.actions.delete' | t }}
                 </generic-button>
@@ -625,8 +644,8 @@ public sealed class DiscountServiceTests
           @if (previewWarnings().length) {
             <generic-callout tone="warning" [title]="'vpcr.authoring.warnings' | t">
               <ul>
-                @for (warning of previewWarnings(); track warning) {
-                  <li>{{ warning }}</li>
+                @for (warning of previewWarningKeys(); track warning) {
+                  <li>{{ warning | t }}</li>
                 }
               </ul>
             </generic-callout>
@@ -635,6 +654,7 @@ public sealed class DiscountServiceTests
             <app-vpcr-diff-viewer
               [files]="previewFiles()"
               [interactive]="canWrite()"
+              [allowedSides]="[anchorSide()]"
               [selection]="anchorSelection()"
               (linePicked)="pickLine($event)"
             />
@@ -650,7 +670,7 @@ public sealed class DiscountServiceTests
                   />
                   <generic-select
                     [label]="'vpcr.side' | t"
-                    [options]="sideOptions"
+                    [options]="sideOptions()"
                     [value]="anchorSide()"
                     (valueChange)="setAnchorSide($event)"
                   />
@@ -703,6 +723,7 @@ public sealed class DiscountServiceTests
                   size="sm"
                   (click)="removeFinding(index)"
                   [disabled]="!canWrite()"
+                  [ariaLabel]="removeFindingLabel(finding.title)"
                 >
                   {{ 'common.actions.delete' | t }}
                 </generic-button>
@@ -716,7 +737,7 @@ public sealed class DiscountServiceTests
                 />
                 <generic-select
                   [label]="'vpcr.severity' | t"
-                  [options]="severityOptions"
+                  [options]="severityOptions()"
                   [value]="finding.severity"
                   (valueChange)="updateFindingSeverity(index, $event)"
                   [disabled]="!canWrite()"
@@ -754,7 +775,7 @@ public sealed class DiscountServiceTests
             </generic-callout>
           }
         </section>
-      </main>
+      </section>
     }
   `,
   styles: `
@@ -904,6 +925,19 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly messageTone = signal<'info' | 'success' | 'warning' | 'danger'>('info');
   readonly problemKeys = signal<readonly string[]>([]);
   readonly dirty = signal(false);
+  /** True while the author decides what to do with the version that arrived while editing. */
+  readonly conflictOpen = signal(false);
+  /** The version that arrived while the author was editing. */
+  readonly incomingVersion = computed(() =>
+    this.conflictOpen() ? (this.authoring.value()?.versionNumber ?? null) : null,
+  );
+  /** What the conflict says: the version that arrived, or that it is on its way. */
+  readonly conflictMessage = computed(() => {
+    const version = this.incomingVersion();
+    return version === null
+      ? this.i18n.t('vpcr.errors.conflictIncomingUnknown')
+      : this.i18n.t('vpcr.errors.conflictIncoming', { version });
+  });
   /**
    * Bumped by every edit. A save only clears `dirty` when nothing changed while the request was
    * in flight, so typing during a save never ends up marked as persisted.
@@ -915,8 +949,10 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly unsupportedLanguage = signal<string | null>(null);
   private readonly checkedDraftKey = signal<string | null>(null);
   private loadedDraftKey: string | null = null;
-  /** True once the first authoring response filled the form; later reloads keep the local edits. */
-  private initialAdopted = false;
+  /** The challenge whose content the form holds: another one starts from its own content. */
+  private formChallengeId: string | null = null;
+  /** True while the form still has to be filled with the response of the current challenge. */
+  private pendingAdoption = false;
   private readonly authoringDraftKey = computed(() =>
     vpcrAuthoringDraftKey(
       this.challengeId(),
@@ -956,35 +992,63 @@ export class ReviewAuthoringWorkbenchComponent {
   });
   readonly canWrite = computed(() => !this.loading() && this.loadError() === null);
 
-  readonly languageOptions: GenericSelectOption[] = VPCR_LANGUAGES.map(lang => ({
-    value: lang,
-    label: this.i18n.t(`vpcr.programmingLanguage.${lang.toLowerCase()}`),
-  }));
-  readonly prStateOptions: GenericSelectOption[] = VPCR_PR_STATES.map(state => ({
-    value: state,
-    label: this.i18n.t(`vpcr.prState.${state}`),
-  }));
-  readonly severityOptions: GenericSelectOption[] = VPCR_SEVERITIES.map(severity => ({
-    value: severity,
-    label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
-  }));
-  readonly sideOptions: GenericSelectOption[] = [
+  readonly languageOptions = computed<GenericSelectOption[]>(() =>
+    VPCR_LANGUAGES.map(lang => ({
+      value: lang,
+      label: this.i18n.t(`vpcr.programmingLanguage.${lang.toLowerCase()}`),
+    })),
+  );
+  readonly prStateOptions = computed<GenericSelectOption[]>(() =>
+    VPCR_PR_STATES.map(state => ({
+      value: state,
+      label: this.i18n.t(`vpcr.prState.${state}`),
+    })),
+  );
+  readonly severityOptions = computed<GenericSelectOption[]>(() =>
+    VPCR_SEVERITIES.map(severity => ({
+      value: severity,
+      label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
+    })),
+  );
+  readonly sideOptions = computed<GenericSelectOption[]>(() => [
     { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
     { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
-  ];
+  ]);
   readonly fileOptions = computed<GenericSelectOption[]>(() =>
     this.files().map(file => ({ value: file.path, label: file.path })),
   );
   readonly findingOptions = computed<GenericSelectOption[]>(() =>
     this.findings().map(finding => ({ value: finding.id, label: finding.title })),
   );
+  /**
+   * The warnings of the preview as translation keys. The backend reports conditions, not text
+   * to show: the screen never renders what the backend wrote.
+   */
+  readonly previewWarningKeys = computed(() =>
+    this.previewWarnings().map(
+      warning => PREVIEW_WARNING_KEYS[warning] ?? 'vpcr.authoring.warningUnknown',
+    ),
+  );
 
   constructor() {
     effect(() => {
+      const challengeId = this.challengeId();
       const response = this.authoring.value();
-      if (!response) return;
-      if (!this.initialAdopted) {
-        this.initialAdopted = true;
+      if (this.formChallengeId !== challengeId) {
+        // Another challenge: the edits on screen belong to the previous one, so the
+        // form starts empty and takes the content of the challenge now opened.
+        this.formChallengeId = challengeId;
+        this.pendingAdoption = true;
+        this.resetForm();
+      }
+      if (!response || this.authoring.isLoading()) return;
+      if (this.conflictOpen()) {
+        // The conflict waits for the author: the stale version stays, so a save cannot
+        // overwrite the other author's work without the author asking for it.
+        return;
+      }
+      if (this.pendingAdoption) {
+        this.pendingAdoption = false;
         this.adopt(response, true);
         return;
       }
@@ -1067,6 +1131,8 @@ export class ReviewAuthoringWorkbenchComponent {
   protected setLanguage(value: string): void {
     if (isVpcrLanguage(value)) {
       this.language.set(value);
+      // The language is available now: the unsupported one is forgotten.
+      this.unsupportedLanguage.set(null);
       this.touch();
       // The extensions of the files belong to the language they were written for.
       this.reportFileProblems();
@@ -1074,7 +1140,9 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected canSelectLanguage(): boolean {
-    return this.canWrite() && this.unsupportedLanguage() === null;
+    // The select stays enabled: the teacher picks one of the available languages and the
+    // unsupported one is forgotten.
+    return this.canWrite();
   }
 
   protected setConventions(value: string): void {
@@ -1172,6 +1240,18 @@ export class ReviewAuthoringWorkbenchComponent {
   protected removeFile(index: number): void {
     this.files.update(files => files.filter((_, i) => i !== index));
     this.touch();
+  }
+
+  /** The name the screen reader reads for the button that removes a file. */
+  protected removeFileLabel(path: string): string {
+    return this.i18n.t('vpcr.authoring.removeFile', { path: path || this.i18n.t('vpcr.untitled') });
+  }
+
+  /** The name the screen reader reads for the button that removes a finding. */
+  protected removeFindingLabel(title: string): string {
+    return this.i18n.t('vpcr.authoring.removeFinding', {
+      title: title || this.i18n.t('vpcr.untitled'),
+    });
   }
 
   protected fileWarning(file: VpcrFileInput): string | null {
@@ -1435,6 +1515,10 @@ export class ReviewAuthoringWorkbenchComponent {
         },
         error: (error: unknown) => {
           if (httpStatusOf(error) === 409) {
+            // The version that arrived is shown before anything is overwritten: the local
+            // edits keep the stale version, so a save cannot overwrite the other author's
+            // work without the author asking for it.
+            this.conflictOpen.set(true);
             this.authoring.reload();
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
@@ -1505,6 +1589,10 @@ export class ReviewAuthoringWorkbenchComponent {
         },
         error: (error: unknown) => {
           if (httpStatusOf(error) === 409) {
+            // The version that arrived is shown before anything is overwritten: the local
+            // edits keep the stale version, so a save cannot overwrite the other author's
+            // work without the author asking for it.
+            this.conflictOpen.set(true);
             this.authoring.reload();
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
@@ -1677,6 +1765,45 @@ export class ReviewAuthoringWorkbenchComponent {
       anchorSelection: selection,
       updatedAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Takes the version that arrived while the author was editing: the local edits give way
+   * to it, and nothing was overwritten without the author asking for it.
+   */
+  protected takeIncomingVersion(): void {
+    const response = this.authoring.value();
+    if (!response) return;
+    this.adopt(response, true);
+    this.conflictOpen.set(false);
+    this.showMessage('vpcr.errors.conflictResolved', 'info');
+  }
+
+  /**
+   * Clears everything that belonged to the challenge that was open before: its edits, its
+   * preview, its local draft and its messages. The content of the new challenge arrives with
+   * the next response, adopted over this empty form.
+   */
+  private resetForm(): void {
+    this.files.set([]);
+    this.findings.set([]);
+    this.previewFiles.set([]);
+    this.previewWarnings.set([]);
+    this.previewStale.set(false);
+    this.hasCurrentPreview.set(false);
+    this.anchorSelection.set(null);
+    this.anchorFindingId.set('');
+    this.anchorSide.set('NEW');
+    this.problemKeys.set([]);
+    this.message.set(null);
+    this.messageTone.set('info');
+    this.dirty.set(false);
+    this.editRevision = 0;
+    this.pendingLocalDraft.set(null);
+    this.localDraftMessage.set(null);
+    this.localDraftState.set('idle');
+    this.loadedDraftKey = null;
+    this.checkedDraftKey.set(null);
   }
 
   private adopt(response: VpcrReviewChallengeAuthoringResponse, overwrite: boolean): void {
