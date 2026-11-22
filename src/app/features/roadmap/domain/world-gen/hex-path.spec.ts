@@ -8,6 +8,16 @@ const keys = (tiles: TileRef[]): Set<string> => new Set(tiles.map(t => key(t.q, 
 const row = (n: number): TileRef[] => Array.from({ length: n }, (_, q) => ({ q, r: 0 }));
 
 describe('hexPath', () => {
+  it('does not cross a cliff edge even when both tiles are walkable', () => {
+    const road = keys(row(3));
+    expect(
+      hexPath(
+        { q: 0, r: 0 },
+        { q: 2, r: 0 },
+        { walkable: road, road, canStep: (a, b) => !(a.q === 0 && b.q === 1) },
+      ),
+    ).toBeNull();
+  });
   it('walks a straight road tile by tile, ending at the goal', () => {
     const road = keys(row(4));
     expect(hexPath({ q: 0, r: 0 }, { q: 3, r: 0 }, { walkable: road, road })).toEqual([

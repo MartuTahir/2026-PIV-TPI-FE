@@ -29886,6 +29886,25 @@
     "xpBonus": "+{{ xp }} XP from the boost",
     "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
+  "worldMinimap": {
+    "open": "Open minimap",
+    "close": "Close minimap",
+    "title": "Minimap",
+    "label": "Nearby map and points of interest",
+    "help": "The white arrow shows your position and heading. The yellow line shows the route to your objective. Drag or use the arrow keys to explore, + and - to zoom, and Home to recenter. Use the node list to travel to points of interest.",
+    "zoomIn": "Zoom in on minimap",
+    "zoomOut": "Zoom out on minimap",
+    "center": "Center on my character",
+    "npc": "NPC",
+    "market": "Shop",
+    "challenge": "Challenges",
+    "portal": "Portals",
+    "content": "Annexes",
+    "castle": "Castle",
+    "reward": "Chest",
+    "locked": "Locked location",
+    "completed": "Completed"
+  },
   "hexWorld": {
     "emotes": {
       "title": "Dances",

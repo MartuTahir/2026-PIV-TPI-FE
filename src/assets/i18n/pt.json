@@ -43200,6 +43200,25 @@
     "withDeadline": "A partir de {{ date }}, você terá que aceitar os novos termos.",
     "actionFailed": "Não foi possível processar a ação. Tente novamente."
   },
+  "worldMinimap": {
+    "open": "Abrir minimapa",
+    "close": "Fechar minimapa",
+    "title": "Minimapa",
+    "label": "Mapa dos arredores e pontos de interesse",
+    "help": "A seta branca indica sua posição e orientação. A linha amarela mostra o caminho até o objetivo. Arraste para explorar, use as setas do teclado para mover a visão, + e - para alterar o zoom e Início para centralizar novamente. Você pode ir aos pontos pela lista de nós.",
+    "zoomIn": "Ampliar minimapa",
+    "zoomOut": "Reduzir minimapa",
+    "center": "Centralizar no meu personagem",
+    "npc": "NPC",
+    "market": "Loja",
+    "challenge": "Desafios",
+    "portal": "Portais",
+    "content": "Anexos",
+    "castle": "Castelo",
+    "reward": "Baú",
+    "locked": "Ponto bloqueado",
+    "completed": "Concluído"
+  },
   "worldSettings": {
     "title": "Opções",
     "subtitle": "Personalize sua experiência",

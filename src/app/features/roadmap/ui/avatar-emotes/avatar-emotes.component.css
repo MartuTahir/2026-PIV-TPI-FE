@@ -1,10 +1,10 @@
 /* Covers the stage; only the toggle takes clicks, the wheel is driven by the pointer's direction. */
 :host {
-  --wheel-radius: 6rem;
-  --wheel-ring: 4.4rem;
-  --wheel-hub: 5.25rem;
-  --wheel-slice: 2.6rem;
-  --emote-text: calc(var(--fs-small) * 0.85);
+  --wheel-radius: 9rem;
+  --wheel-ring: 6.6rem;
+  --wheel-hub: 7.875rem;
+  --wheel-slice: 3.9rem;
+  --emote-text: calc(var(--fs-small) * 1.275);
 
   position: absolute;
   z-index: 5;
@@ -16,10 +16,10 @@
 .emotes-toggle {
   position: absolute;
   inset-block-end: var(--space-4);
-  inset-inline-start: var(--space-4);
+  inset-inline-end: var(--assistant-chat-reserve);
   z-index: 1;
-  inline-size: 3rem;
-  block-size: 3rem;
+  inline-size: var(--world-hud-button-size, 3.5rem);
+  block-size: var(--world-hud-button-size, 3.5rem);
   border: var(--border-width) solid var(--tpi-border);
   border-radius: 50%;
   background: color-mix(in srgb, var(--tpi-surface) 82%, transparent);
@@ -116,7 +116,7 @@
 }
 
 .slice-icon {
-  font-size: var(--fs-h2);
+  font-size: calc(var(--fs-h2) * 1.5);
   line-height: 1;
 }
 
@@ -140,7 +140,7 @@
 }
 
 .hub-icon {
-  font-size: var(--fs-h1);
+  font-size: calc(var(--fs-h1) * 1.5);
   line-height: 1;
 }
 
@@ -166,8 +166,8 @@
 
 .emotes-help {
   position: absolute;
-  inset-block-end: calc(var(--space-4) + 2.75rem);
-  inset-inline-start: var(--space-4);
+  inset-block-end: calc(var(--space-4) + var(--world-hud-button-size, 3.5rem) + var(--space-2));
+  inset-inline-end: var(--assistant-chat-reserve);
   margin: 0;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-md, 0.5rem);
@@ -178,8 +178,8 @@
 
 .emotes-status {
   position: absolute;
-  inset-block-end: calc(var(--space-4) + 2.75rem);
-  inset-inline-start: var(--space-4);
+  inset-block-end: calc(var(--space-4) + var(--world-hud-button-size, 3.5rem) + var(--space-2));
+  inset-inline-end: var(--assistant-chat-reserve);
   margin: 0;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-md, 0.5rem);

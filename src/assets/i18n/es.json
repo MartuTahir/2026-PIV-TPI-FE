@@ -29886,6 +29886,25 @@
     "xpBonus": "+{{ xp }} XP por el boost",
     "coinsBoostApplied": "El boost se aplicó a las monedas que ganaste."
   },
+  "worldMinimap": {
+    "open": "Abrir minimapa",
+    "close": "Cerrar minimapa",
+    "title": "Minimapa",
+    "label": "Mapa de los alrededores y puntos de interés",
+    "help": "La flecha blanca indica tu posición y orientación. La línea amarilla muestra la ruta al objetivo. Arrastrá para explorar, usá las flechas del teclado para desplazar la vista, + y - para cambiar el zoom e Inicio para volver a centrar. Podés ir a los puntos desde la lista de nodos.",
+    "zoomIn": "Acercar minimapa",
+    "zoomOut": "Alejar minimapa",
+    "center": "Centrar en mi personaje",
+    "npc": "NPC",
+    "market": "Tienda",
+    "challenge": "Desafíos",
+    "portal": "Portales",
+    "content": "Anexos",
+    "castle": "Castillo",
+    "reward": "Cofre",
+    "locked": "Punto bloqueado",
+    "completed": "Completado"
+  },
   "hexWorld": {
     "emotes": {
       "title": "Bailes",
