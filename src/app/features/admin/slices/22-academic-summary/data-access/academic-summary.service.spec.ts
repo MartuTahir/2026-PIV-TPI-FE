@@ -14,6 +14,7 @@ import {
 import { AcademicSummaryService } from './academic-summary.service';
 
 describe('AcademicSummaryService', () => {
+  const PAGE = { page: 0, size: 20 };
   let service: AcademicSummaryService;
   let httpGenericServiceMock: {
     get: ReturnType<typeof vi.fn>;
@@ -90,11 +91,19 @@ describe('AcademicSummaryService', () => {
     );
   });
 
-  it('runs the report with course grouping and requested metrics', () => {
-    service.fetchReport('2026-10-01', '2026-10-31').subscribe(res => {
-      expect(res).toEqual(mockReport);
-    });
+  it('runs one page with course grouping, the requested metrics, the order and the filters', () => {
+    service
+      .fetchReportPage('2026-10-01', '2026-10-31', {
+        page: 2,
+        size: 20,
+        sort: ['APPROVAL_RATE,desc'],
+        include: [{ dimension: 'COURSE', values: ['uuid-course-1'] }],
+      })
+      .subscribe(res => {
+        expect(res).toEqual(mockReport);
+      });
 
+    expect(httpGenericServiceMock.post).toHaveBeenCalledTimes(1);
     expect(httpGenericServiceMock.post).toHaveBeenCalledWith(
       REPORT_RUN_ENDPOINT,
       expect.objectContaining({
@@ -104,53 +113,46 @@ describe('AcademicSummaryService', () => {
           from: '2026-10-01',
           to: '2026-10-31',
         }) as unknown,
+        page: 2,
+        size: 20,
+        sort: ['APPROVAL_RATE,desc'],
+        include: [{ dimension: 'COURSE', values: ['uuid-course-1'] }],
       }) as unknown,
       expect.objectContaining({ context: expect.anything() as unknown }) as unknown,
     );
   });
 
-  it('fetches all pages and concatenates rows when totalElements exceeds 100', () => {
-    const page0Rows = Array.from({ length: 100 }, (_, i) => ({
-      dimensions: { COURSE: `uuid-course-${i}` },
-      values: { ACTIVE_STUDENTS: 20, APPROVAL_RATE: 80 },
-    }));
-    const page1Rows = Array.from({ length: 50 }, (_, i) => ({
-      dimensions: { COURSE: `uuid-course-${100 + i}` },
-      values: { ACTIVE_STUDENTS: 25, APPROVAL_RATE: 85 },
-    }));
+  it('leaves out the order, the sort and the filters when the page asks for none', () => {
+    service.fetchReportPage('2026-10-01', '2026-10-31', { page: 0, size: 20 }).subscribe();
 
-    httpGenericServiceMock.post.mockImplementation((_url, body: { page: number }) => {
-      if (body.page === 0) {
-        return of({
-          ...mockReport,
-          page: 0,
-          totalElements: 150,
-          rows: page0Rows,
-        });
-      }
-      if (body.page === 1) {
-        return of({
-          ...mockReport,
-          page: 1,
-          totalElements: 150,
-          rows: page1Rows,
-        });
-      }
-      return of(null);
-    });
+    const body = httpGenericServiceMock.post.mock.calls[0][1] as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['config', 'page', 'size', 'templateId']);
+  });
 
-    service.fetchReport('2026-10-01', '2026-10-31').subscribe(res => {
-      expect(res).not.toBeNull();
-      expect(res?.rows.length).toBe(150);
-      expect(res?.rows[0].dimensions.COURSE).toBe('uuid-course-0');
-      expect(res?.rows[149].dimensions.COURSE).toBe('uuid-course-149');
-    });
+  it('clearCourses shows no course and no error', () => {
+    service.courses.set([
+      {
+        courseId: 'c',
+        courseName: 'C',
+        activeStudents: 1,
+        approvalRate: null,
+        failureRate: null,
+        promotionRate: null,
+        dropoutRate: null,
+        lateSubmissions: null,
+      },
+    ]);
+    service.error.set('LOAD_FAILED');
 
-    expect(httpGenericServiceMock.post).toHaveBeenCalledTimes(2);
+    service.clearCourses();
+
+    expect(service.courses()).toEqual([]);
+    expect(service.error()).toBeNull();
+    expect(service.totalElements()).toBe(0);
   });
 
   it('load populates signals and asks courseLookup for course names', () => {
-    service.load('2026-10-01', '2026-10-31').subscribe(success => {
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe(success => {
       expect(success).toBe(true);
       expect(service.overview()).toEqual(mockOverview);
       expect(service.report()).toEqual(mockReport);
@@ -169,7 +171,7 @@ describe('AcademicSummaryService', () => {
       return of(mockOverview);
     });
 
-    service.load('2026-10-01', '2026-10-31').subscribe();
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe();
 
     expect(capturedLoadingDuringFlight).toBe(true);
     expect(service.isLoading()).toBe(false);
@@ -177,7 +179,7 @@ describe('AcademicSummaryService', () => {
 
   it('resets isLoading signal to false when in-flight load is unsubscribed', () => {
     httpGenericServiceMock.get.mockReturnValue(NEVER);
-    const sub = service.load('2026-10-01', '2026-10-31').subscribe();
+    const sub = service.load('2026-10-01', '2026-10-31', PAGE).subscribe();
 
     expect(service.isLoading()).toBe(true);
     sub.unsubscribe();
@@ -190,7 +192,7 @@ describe('AcademicSummaryService', () => {
     );
     httpGenericServiceMock.post.mockReturnValue(throwError(() => new Error('Report network fail')));
 
-    service.load('2026-10-01', '2026-10-31').subscribe(success => {
+    service.load('2026-10-01', '2026-10-31', PAGE).subscribe(success => {
       expect(success).toBe(false);
       expect(service.error()).toBe('LOAD_FAILED');
     });

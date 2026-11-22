@@ -87,7 +87,7 @@
       <generic-callout tone="danger" [title]="'admin.academicSummary.loadError.title' | t">
         <p>{{ 'admin.academicSummary.loadError.body' | t }}</p>
       </generic-callout>
-    } @else if (filteredCourses().length === 0) {
+    } @else if (paginatedCourses().length === 0) {
       <generic-empty-state
         [title]="'admin.academicSummary.table.empty' | t"
         [description]="'admin.academicSummary.table.noMatch' | t"
@@ -122,7 +122,7 @@
           [pageSizeOptions]="pageSizeOptions"
           allowCustomPageSize
           [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [total]="filteredCourses().length"
+          [total]="totalCourses()"
           [noun]="'admin.academicSummary.pagination.noun' | t"
           [showingLabel]="'admin.academicSummary.pagination.showing' | t"
         />

@@ -1,11 +1,15 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
-import { ReportRunRequest, ReportRunResponse } from '../../../data-access/reports.models';
+import {
+  ReportDimensionFilter,
+  ReportRunRequest,
+  ReportRunResponse,
+} from '../../../data-access/reports.models';
 import {
   ACADEMIC_SUMMARY_METRICS,
   AcademicCourseRow,
@@ -18,25 +22,44 @@ import {
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
+ * The page of courses the summary asks for. The Backoffice filters, sorts and pages every course
+ * before it answers, so the page and its total cover the whole platform.
+ */
+export interface AcademicSummaryQuery {
+  /** Zero-based page. */
+  page: number;
+  size: number;
+  /** Metric and direction, `KEY,asc|desc`; absent keeps the order of `order`, or the engine's. */
+  sort?: string[];
+  /**
+   * Courses in the order to show them without a sort, never a filter: the names live in Courses,
+   * so the screen sorts by name and sends the ids.
+   */
+  order?: ReportDimensionFilter;
+  /** Courses to list: the one picked, or the ones whose name matches the search. */
+  include?: ReportDimensionFilter[];
+}
+
+/**
  * Service providing platform-level and course-aggregated indicators for the
  * administrative academic summary. Periodically polls data and coordinates
  * course name resolutions.
  */
 @Injectable()
 export class AcademicSummaryService {
-  private static readonly MAX_PAGES = 10;
-
   private readonly httpService = inject(HttpGenericService);
   private readonly courseLookup = inject(CourseLookupService);
 
   readonly overview = signal<PlatformOverview | null>(null);
   readonly report = signal<ReportRunResponse | null>(null);
+  /** The courses of the page on screen. */
   readonly courses = signal<AcademicCourseRow[]>([]);
   readonly isLoading = signal(false);
   readonly error = signal<string | null>(null);
 
   readonly freshness = computed(() => this.report()?.freshness ?? null);
   readonly unavailableMetrics = computed(() => this.report()?.unavailableMetrics ?? []);
+  /** Courses that match the query, on every page. */
   readonly totalElements = computed(() => this.report()?.totalElements ?? this.courses().length);
 
   /**
@@ -49,9 +72,17 @@ export class AcademicSummaryService {
   }
 
   /**
-   * Runs the report engine for one specific page.
+   * Runs the report engine for one page of courses, filtered and sorted there.
+   *
+   * @param from first day of the period
+   * @param to last day of the period
+   * @param query page, size, order and courses asked for
    */
-  fetchReportPage(from: string, to: string, page: number): Observable<ReportRunResponse | null> {
+  fetchReportPage(
+    from: string,
+    to: string,
+    query: AcademicSummaryQuery,
+  ): Observable<ReportRunResponse | null> {
     const body: ReportRunRequest = {
       templateId: null,
       config: {
@@ -62,8 +93,11 @@ export class AcademicSummaryService {
         from,
         to,
       },
-      page,
-      size: 100,
+      page: query.page,
+      size: query.size,
+      ...(query.sort ? { sort: query.sort } : {}),
+      ...(query.order ? { order: query.order } : {}),
+      ...(query.include ? { include: query.include } : {}),
     };
 
     return this.httpService
@@ -71,55 +105,26 @@ export class AcademicSummaryService {
       .pipe(catchError(() => of(null)));
   }
 
-  /**
-   * Runs the report engine grouped by COURSE across all platform courses.
-   * If totalElements exceeds page size (100), loads all remaining pages and concatenates their rows.
-   */
-  fetchReport(from: string, to: string): Observable<ReportRunResponse | null> {
-    return this.fetchReportPage(from, to, 0).pipe(
-      switchMap(firstPage => {
-        if (!firstPage) return of(null);
-
-        const totalElements = firstPage.totalElements ?? firstPage.rows?.length ?? 0;
-        const totalPages = Math.ceil(totalElements / 100);
-
-        if (totalPages <= 1) {
-          return of(firstPage);
-        }
-
-        const pagesToFetch = Math.min(totalPages, AcademicSummaryService.MAX_PAGES);
-        const remainingPages$: Observable<ReportRunResponse | null>[] = [];
-        for (let p = 1; p < pagesToFetch; p++) {
-          remainingPages$.push(this.fetchReportPage(from, to, p));
-        }
-
-        return forkJoin(remainingPages$).pipe(
-          map(pages => {
-            const allRows = [...(firstPage.rows ?? [])];
-            for (const page of pages) {
-              if (page?.rows) {
-                allRows.push(...page.rows);
-              }
-            }
-            return {
-              ...firstPage,
-              rows: allRows,
-            };
-          }),
-        );
-      }),
-    );
+  /** Shows no course: the search matched none, so nothing is asked. */
+  clearCourses(): void {
+    this.report.set(null);
+    this.courses.set([]);
+    this.error.set(null);
   }
 
   /**
-   * Refreshes both platform overview and aggregated courses data in parallel.
+   * Refreshes both platform overview and the page of courses in parallel.
+   *
+   * @param from first day of the period
+   * @param to last day of the period
+   * @param query page, size, order and courses asked for
    */
-  load(from: string, to: string): Observable<boolean> {
+  load(from: string, to: string, query: AcademicSummaryQuery): Observable<boolean> {
     this.isLoading.set(true);
 
     return forkJoin({
       overview: this.fetchOverview(),
-      report: this.fetchReport(from, to),
+      report: this.fetchReportPage(from, to, query),
     }).pipe(
       tap(({ overview, report }) => {
         if (overview) {
