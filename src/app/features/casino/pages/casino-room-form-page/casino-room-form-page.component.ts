@@ -15,6 +15,7 @@ import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { bindCasinoCourseCrumb } from '../../data-access/casino-course-crumb';
 import { OfferEditorHeadComponent } from '../../../marketplace/ui/offer-editor-head/offer-editor-head.component';
 import {
   casinoErrorText,
@@ -190,6 +191,14 @@ export class CasinoRoomFormPageComponent {
     return room ? `${rooms}/rooms/${encodeURIComponent(room)}` : rooms;
   });
   protected readonly backLink = computed(() => [this.backUrl()]);
+
+  constructor() {
+    bindCasinoCourseCrumb(this.courseId, () => ({
+      label: this.editing()
+        ? this.i18n.t('casino.form.editTitle')
+        : this.i18n.t('casino.form.createTitle'),
+    }));
+  }
 
   protected retry(): void {
     this.roomResource.reload();

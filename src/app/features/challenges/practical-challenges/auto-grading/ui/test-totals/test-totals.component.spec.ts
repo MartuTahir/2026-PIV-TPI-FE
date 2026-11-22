@@ -392,6 +392,25 @@ describe('TestTotalsComponent', () => {
       expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
     });
   });
+
+  it('shows the counts as badges and colours the weight and the Sandbox by their state', () => {
+    fixture.componentRef.setInput('validationStatus', 'valid');
+    render([card(1, 50, ['a', 'b']), card(2, 50)]);
+    const badges = Array.from(host.querySelectorAll('generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+    expect(badges).toContain('2 pruebas');
+    expect(badges).toContain('3 métodos');
+    expect(fixture.componentInstance.sandboxTone()).toBe('success');
+
+    render([card(1, 50), card(2, 40)]);
+    expect(fixture.componentInstance.weightsError()).not.toBeNull();
+    expect(fixture.componentInstance.sandboxTone()).toBe('danger');
+
+    fixture.componentRef.setInput('validationStatus', 'validating');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sandboxTone()).toBe('neutral');
+  });
 });
 
 describe('TestTotalsComponent when the language changes', () => {

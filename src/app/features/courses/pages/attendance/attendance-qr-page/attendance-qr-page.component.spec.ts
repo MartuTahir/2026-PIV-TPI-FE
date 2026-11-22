@@ -15,8 +15,12 @@ import {
   AttendanceLive,
   AttendanceNetworkZone,
   AttendanceStatus,
+  ATTENDANCE_LIVE_POLL_SECONDS,
 } from '../../../data-access/attendance/attendance.models';
-import { AttendanceService } from '../../../data-access/attendance/attendance.service';
+import {
+  AttendanceService,
+  STATIC_QR_AVAILABLE,
+} from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceQrPageComponent } from './attendance-qr-page.component';
 
@@ -114,12 +118,13 @@ describe('AttendanceQrPageComponent', () => {
     ).find(element => element.textContent?.includes(label))!;
   }
 
-  function create(status: 'OPEN' | 'CLOSED' = 'OPEN'): void {
+  function create(status: 'OPEN' | 'CLOSED' = 'OPEN', staticQrAvailable = true): void {
     TestBed.configureTestingModule({
       imports: [AttendanceQrPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: STATIC_QR_AVAILABLE, useValue: staticQrAvailable },
         {
           provide: AttendanceSettingsStore,
           useValue: {
@@ -145,6 +150,7 @@ describe('AttendanceQrPageComponent', () => {
             reopenClass,
             saveRecords,
             qrToken,
+            setStaticQr: (): Observable<void> => of(undefined),
           },
         },
       ],
@@ -661,10 +667,7 @@ describe('AttendanceQrPageComponent', () => {
   it('tells the students to use the wifi of the university on the projector view', async () => {
     create();
     await advance(0);
-    (fixture.componentInstance as unknown as { activeTab: WritableSignal<string> }).activeTab.set(
-      'projector',
-    );
-    fixture.detectChanges();
+    clickButton('Proyectar QR');
 
     expect(text()).toContain('usá el wifi de la facultad');
   });
@@ -672,13 +675,129 @@ describe('AttendanceQrPageComponent', () => {
   it('does not show names or alerts on the projector view', async () => {
     create();
     await advance(0);
-    (fixture.componentInstance as unknown as { activeTab: WritableSignal<string> }).activeTab.set(
-      'projector',
-    );
-    fixture.detectChanges();
+    clickButton('Proyectar QR');
 
-    expect(text()).not.toContain('Ana Lopez');
-    expect(text()).not.toContain('Red externa');
-    expect(text()).toContain('presentes');
+    const projected = projector()?.textContent ?? '';
+    expect(projected).not.toContain('Ana Lopez');
+    expect(projected).not.toContain('Red externa');
+    expect(projected).toContain('Presentes');
   });
+
+  it('shows the projector over the page and leaves it with its own button', async () => {
+    create();
+    await advance(0);
+    clickButton('Proyectar QR');
+
+    expect(projector()).not.toBeNull();
+    clickButton('Salir de pantalla completa');
+    expect(projector()).toBeNull();
+  });
+
+  it('does not offer the projector for a closed class', async () => {
+    liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+    create('CLOSED');
+    await advance(0);
+
+    expect(buttonWith('Proyectar QR')).toBeUndefined();
+  });
+
+  it('only says the fixed QR is coming while the backend cannot keep it', async () => {
+    create('OPEN', false);
+    await advance(0);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    clickButton('Proyectar QR');
+    clickButton('Dejar QR fijo');
+
+    expect(text()).not.toContain('¿Dejar el QR fijo?');
+    expect(buttonWith('Dejar QR fijo')).toBeDefined();
+    expect(info.mock.calls[0]?.[0]).toBe('Disponible pronto');
+  });
+
+  it('asks before leaving the code fixed and can make it rotate again at once', async () => {
+    create();
+    await advance(0);
+    clickButton('Proyectar QR');
+    clickButton('Dejar QR fijo');
+
+    expect(text()).toContain('¿Dejar el QR fijo?');
+    clickButton('Dejar fijo');
+
+    expect(text()).toContain('QR fijo');
+    expect(buttonWith('Volver al QR que cambia')).toBeDefined();
+    clickButton('Volver al QR que cambia');
+    expect(buttonWith('Dejar QR fijo')).toBeDefined();
+  });
+
+  it('goes back to the rotating code once the class closes', async () => {
+    create();
+    await advance(0);
+    clickButton('Proyectar QR');
+    clickButton('Dejar QR fijo');
+    clickButton('Dejar fijo');
+    expect(text()).toContain('QR fijo');
+
+    liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+    await advance(ATTENDANCE_LIVE_POLL_SECONDS * 1000);
+    liveCall.mockReturnValue(of(live({ classStatus: 'OPEN' })));
+    await advance(ATTENDANCE_LIVE_POLL_SECONDS * 1000);
+
+    expect(text()).not.toContain('QR fijo');
+  });
+
+  it('leaves the browser full screen when the projector closed before it was granted', async () => {
+    let grant: () => void = () => undefined;
+    const root = document.documentElement;
+    const exitFullscreen = vi.fn(() => Promise.resolve());
+    let fullscreenElement: Element | null = null;
+    Object.defineProperty(root, 'requestFullscreen', {
+      configurable: true,
+      value: (): Promise<void> =>
+        new Promise<void>(resolve => {
+          grant = (): void => {
+            fullscreenElement = root;
+            resolve();
+          };
+        }),
+    });
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement,
+    });
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: exitFullscreen,
+    });
+    try {
+      create();
+      await advance(0);
+      clickButton('Proyectar QR');
+      clickButton('Salir de pantalla completa');
+
+      grant();
+      await advance(0);
+
+      expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (root as unknown as Record<string, unknown>)['requestFullscreen'];
+      delete (document as unknown as Record<string, unknown>)['fullscreenElement'];
+      delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
+    }
+  });
+
+  function projector(): Element | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('app-attendance-qr-projector');
+  }
+
+  function buttonWith(label: string): HTMLButtonElement | undefined {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.trim() === label,
+    );
+  }
+
+  function clickButton(label: string): void {
+    const button = buttonWith(label);
+    if (!button) throw new Error(`No button «${label}»`);
+    button.click();
+    fixture.detectChanges();
+  }
 });

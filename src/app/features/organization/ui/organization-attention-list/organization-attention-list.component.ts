@@ -1,17 +1,8 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericAvatar,
-  GenericButton,
   GenericButtonStyle,
   GenericDisclosure,
   GenericStatusIcon,
@@ -20,7 +11,6 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { AttentionGroup, AttentionKind } from '../../data-access/organization-attention';
 import {
-  PlatformOrganization,
   organizationBrandName,
   organizationLogoSrc,
 } from '../../data-access/platform-organizations.models';
@@ -30,7 +20,6 @@ import {
   selector: 'app-organization-attention-list',
   imports: [
     GenericAvatar,
-    GenericButton,
     GenericButtonStyle,
     GenericDisclosure,
     GenericStatusIcon,
@@ -45,14 +34,9 @@ export class OrganizationAttentionListComponent {
   readonly groups = input.required<readonly AttentionGroup[]>();
   /** Branding is written with the creation permission. */
   readonly canEditBrand = input(false);
-  readonly canSuspend = input(false);
-  /** Organization whose status is changing; every status action waits while one runs. */
-  readonly busyId = input<string | null>(null);
-  readonly reactivate = output<PlatformOrganization>();
 
   protected readonly brandName = organizationBrandName;
   protected readonly logoSrc = organizationLogoSrc;
-  private readonly disclosure = viewChild.required<GenericDisclosure>('disclosure');
   /** Closed by default: the count in the header says how many organizations wait for a look. */
   protected readonly open = signal(false);
   protected readonly total = computed(() =>
@@ -63,10 +47,5 @@ export class OrganizationAttentionListComponent {
   protected editsInPlace(kind: AttentionKind): boolean {
     if (kind === 'incompleteBranding') return this.canEditBrand();
     return false;
-  }
-
-  /** Lands keyboard focus on the list after the row that had it leaves. */
-  focusTitle(): void {
-    document.getElementById(this.disclosure().buttonId)?.focus();
   }
 }

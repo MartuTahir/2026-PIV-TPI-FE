@@ -14,10 +14,46 @@ import { itemArt } from './item-art';
 import { readAllPages } from './read-all-pages';
 
 /** One own order of the list (`GET /market/orders`), with the fields read here. */
-interface BackendOrderSummary {
+export interface BackendOrderSummary {
   orderRef?: string | null;
   /** Null or missing for a chest: only an order of the store names its offer. */
   offerId?: number | null;
+  /** Name the offer was published with. */
+  customName?: string | null;
+  /** Catalog type of what was bought, e.g. `AI_CREDITS`; null on old orders. */
+  itemType?: string | null;
+}
+
+/**
+ * What the own orders of a course tell the movements, by reference in lower case: which are
+ * chests (paid as a purchase) and which bought AI credits, with the name of their offer (null when
+ * Mercado has none). Accounting keeps neither: only Mercado knows what an order bought.
+ */
+export interface MarketOrderIndex {
+  chests: ReadonlySet<string>;
+  aiCredits: ReadonlyMap<string, string | null>;
+}
+
+/** An index that tells nothing: every purchase reads as a plain one. */
+export const EMPTY_ORDER_INDEX: MarketOrderIndex = { chests: new Set(), aiCredits: new Map() };
+
+/**
+ * The AI credits packs bought in the store, with the name of their offer. The credits are LLM's:
+ * the movement is only the coins they cost, named after the pack. A chest that gave credits stays
+ * a chest, so only an order with an offer counts.
+ */
+export function aiCreditOrderNames(
+  orders: readonly BackendOrderSummary[],
+): Map<string, string | null> {
+  const packs = new Map<string, string | null>();
+  for (const order of orders) {
+    if (!order.orderRef || (order.offerId ?? null) === null || order.itemType !== 'AI_CREDITS') {
+      continue;
+    }
+    const name = order.customName?.trim() ?? '';
+    packs.set(order.orderRef.toLowerCase(), name === '' ? null : name);
+  }
+  return packs;
 }
 
 interface BackendOrdersPage {
@@ -87,13 +123,13 @@ export class MovementItemService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * The own chest orders of a course, so a chest is not read as a plain purchase: Accounting pays
-   * it as one. A failure answers none, and the chests read as purchases, as before.
+   * The own chest and AI credits orders of a course, so neither reads as a plain purchase:
+   * Accounting pays both as one. A failure answers none, and they read as purchases, as before.
    * @param courseId course of the orders; undefined skips the call
    */
-  chestOrdersResource(
+  marketOrdersResource(
     courseId: () => string | undefined,
-  ): ResourceRef<ReadonlySet<string> | undefined> {
+  ): ResourceRef<MarketOrderIndex | undefined> {
     return rxResource({
       params: courseId,
       stream: ({ params: id }) =>
@@ -107,8 +143,11 @@ export class MovementItemService {
           first => first.page?.totalPages,
           (first, content) => ({ ...first, content }),
         ).pipe(
-          map((page): ReadonlySet<string> => chestOrderRefs(page.content)),
-          catchError(() => of<ReadonlySet<string>>(new Set())),
+          map((page): MarketOrderIndex => ({
+            chests: chestOrderRefs(page.content),
+            aiCredits: aiCreditOrderNames(page.content),
+          })),
+          catchError(() => of(EMPTY_ORDER_INDEX)),
         ),
     });
   }

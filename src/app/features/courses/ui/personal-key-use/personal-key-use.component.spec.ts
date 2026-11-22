@@ -202,7 +202,7 @@ describe('PersonalKeyUseComponent', () => {
 
     const notice = host.querySelector('[data-part="rejected-keys"]');
     expect(notice?.textContent).toContain('El proveedor rechazó Gemini Juli, Groq Juli');
-    expect(notice?.textContent).toContain('Proveedores LLM');
+    expect(notice?.textContent).toContain('Proveedores');
   });
 
   it('saysNothingAboutRefusedKeysWhenEveryKeyAnswers', () => {

@@ -475,7 +475,8 @@ describe('EvidencePanelPageComponent', () => {
     const summaryPanel = root.querySelector('#professor-review-panel-summary');
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
     expect(summaryPanel?.querySelector('generic-disclosure')).toBeNull();
-    expect(summaryPanel?.querySelector('app-evidence-telemetry')).not.toBeNull();
+    // The step-by-step view drops the summary chart: the trail and Origen y proceso already tell it.
+    expect(summaryPanel?.querySelector('app-evidence-telemetry')).toBeNull();
     // The trail lives with the overview, so the professor reads the process in one place.
     expect(summaryPanel?.querySelector('app-evidence-timeline')).toBe(timeline);
     expect(
@@ -524,7 +525,7 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const component = fixture.componentInstance;
-    for (const selector of ['app-evidence-similarity', 'app-evidence-provenance']) {
+    for (const selector of ['app-evidence-similarity', 'app-evidence-origin-overview']) {
       expect(root.querySelector(selector)).toBeNull();
     }
 
@@ -533,12 +534,12 @@ describe('EvidencePanelPageComponent', () => {
     expect(
       root.querySelector('#professor-review-panel-similarity app-evidence-similarity'),
     ).not.toBeNull();
-    expect(root.querySelector('app-evidence-provenance')).toBeNull();
+    expect(root.querySelector('app-evidence-origin-overview')).toBeNull();
 
     component.openTab('origin');
     fixture.detectChanges();
     expect(
-      root.querySelector('#professor-review-panel-origin app-evidence-provenance'),
+      root.querySelector('#professor-review-panel-origin app-evidence-origin-overview'),
     ).not.toBeNull();
   });
 

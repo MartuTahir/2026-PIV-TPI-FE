@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
@@ -59,6 +61,10 @@ describe('EvidenceEventDetailComponent', () => {
     fixture.detectChanges();
   };
 
+  /** Whether the conversation of an AI turn is on screen. */
+  const turnShown = (): boolean =>
+    !!(fixture.nativeElement as HTMLElement).querySelector('app-evidence-ai-turn');
+
   /** The first button whose visible text contains the label. */
   const buttonWithText = (label: string): HTMLButtonElement | undefined =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(button =>
@@ -68,7 +74,7 @@ describe('EvidenceEventDetailComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EvidenceEventDetailComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(EvidenceEventDetailComponent);
     component = fixture.componentInstance;
@@ -174,12 +180,17 @@ describe('EvidenceEventDetailComponent', () => {
     expect(selected).toEqual(['cmd-1']);
   });
 
-  it('offers no link to a command that is not in the loaded timeline', () => {
+  it('links to the command even when it is not in the loaded timeline: the page reads it', () => {
+    const selected: string[] = [];
+    component.eventSelected.subscribe(id => selected.push(id));
     render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
 
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="view-command"]'),
-    ).toBeNull();
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="view-command"]',
+    );
+    expect(link).not.toBeNull();
+    (link?.querySelector('button') ?? (link as HTMLElement)).click();
+    expect(selected).toEqual(['cmd-1']);
   });
 
   it('does not claim truncation when the output is not truncated', () => {
@@ -487,19 +498,31 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('no es actividad del alumno');
   });
 
-  it('offers the conversation of the turn only on the request that opened it, once the attempt is known', () => {
+  it('shows the conversation of the turn directly on the request that opened it', () => {
     render('ready', { message: 'levantalo', turnId: 't-1' }, null, { type: 'AI_REQUEST' });
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
 
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
-    expect(text()).toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(true);
+    expect(text()).toContain('Datos del pedido');
 
     render('ready', { message: 'hola' }, null, { type: 'AI_REQUEST' });
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
 
     render('ready', { turnId: 't-1', continuation: true }, null, { type: 'AI_REQUEST' });
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
+  });
+
+  it('shows only what a request carries when it is listed on its own, not as the row of its turn', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.componentRef.setInput('showTurn', false);
+    render('ready', { message: 'agregá una búsqueda binaria', turnId: 't-1' }, null, {
+      type: 'AI_REQUEST',
+    });
+
+    expect(turnShown()).toBe(false);
+    expect(text()).toContain('agregá una búsqueda binaria');
   });
 
   it('does not repeat the conversation on every other event of the turn', () => {
@@ -507,7 +530,7 @@ describe('EvidenceEventDetailComponent', () => {
     render('ready', { toolName: 'read_file', path: 'a.cs', turnId: 't-1' }, null, {
       type: 'AI_TOOL_CALL',
     });
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
   });
 
   it('badges a terminal command with who ran it', () => {
@@ -520,14 +543,14 @@ describe('EvidenceEventDetailComponent', () => {
     );
     expect(badge?.textContent).toContain('Agente');
     // The conversation is offered on the request of the turn, not on each of its commands.
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
 
     render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]')
         ?.textContent,
     ).toContain('Alumno');
-    expect(text()).not.toContain('Ver conversación del turno');
+    expect(turnShown()).toBe(false);
 
     render('ready', { command: 'ls' }, null, { type: 'PTY_COMMAND' });
     expect(

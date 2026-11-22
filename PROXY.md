@@ -93,7 +93,7 @@ Entrá con `admin@utn.edu.ar` / `admin123` (código 2FA `000000`) y abrí `/admi
 
 ### Proveedores y modelos LLM (ADR-027)
 
-El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores LLM** (`/admin/llm/providers`), **Modelos LLM** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
+El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores** (`/admin/llm/providers`), **Funciones** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
 
 - Una clave que empieza con `bad` la rechaza el "proveedor" (422) y no se guarda nada.
 - Nombre o URL repetidos dan 409 `credential_duplicated`; más de 3 modelos por proveedor, 409 `model_limit`; quitar algo en uso, 409 `credential_in_use`.

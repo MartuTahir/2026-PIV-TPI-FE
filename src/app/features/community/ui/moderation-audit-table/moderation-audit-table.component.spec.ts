@@ -339,6 +339,41 @@ describe('ModerationAuditTableComponent', () => {
     );
     expect(link).toEqual(['/courses', 'c-1', 'community', 'posts', 'p-1']);
   });
+
+  it('links an answer to its question at the answer itself', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'ANSWER', targetId: 'a-1', targetPostId: 'p-1', targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    const link = host.querySelector<HTMLAnchorElement>('table a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/posts/p-1#answer-a-1');
+  });
+
+  it('links a comment to its question at the comment itself', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'COMMENT', targetId: 'c-1', targetPostId: 'p-1', targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    const link = host.querySelector<HTMLAnchorElement>('table a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/posts/p-1#comment-c-1');
+  });
+
+  it('keeps an answer as plain text while its question is unknown', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'ANSWER', targetId: 'a-1', targetPostId: null, targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(host.querySelector('table a[genericButton]')).toBeNull();
+  });
 });
 
 describe('ModerationAuditTableComponent with a real backend page', () => {

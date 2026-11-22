@@ -53,3 +53,13 @@ export class AppNumberPipe implements PipeTransform {
     return this.format.number(value, digitsInfo);
   }
 }
+
+/** Compact number with K/M/B/T suffixes and up to 2 decimals: `{{ total | appCompactNumber }}`. */
+@Pipe({ name: 'appCompactNumber', standalone: true, pure: false })
+export class AppCompactNumberPipe implements PipeTransform {
+  private readonly format = inject(RegionalFormatService);
+
+  transform(value: NumberInput, maxFractionDigits = 2): string {
+    return this.format.compactNumber(value, maxFractionDigits);
+  }
+}

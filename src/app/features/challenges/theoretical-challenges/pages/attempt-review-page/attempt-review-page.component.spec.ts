@@ -1072,12 +1072,12 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
     expect(text()).toContain('Por ahora no se muestra la respuesta correcta.');
   });
 
-  it('hides the questions and says so when the professor did not enable the correction', () => {
-    render({ ...keys, correctionVisible: false });
+  it('hides the questions and says so when the challenge only shows the grade', () => {
+    render({ ...keys, correctionVisible: false, correctionRelease: 'NEVER' });
 
     expect(host().querySelector('ol.questions')).toBeNull();
     expect(text()).not.toContain('Java compila a bytecode');
-    expect(text()).toContain('El profesor no habilitó la corrección de este desafío.');
+    expect(text()).toContain('Este desafío solo muestra la nota.');
     expect(text()).not.toContain('Por ahora no se muestra la respuesta correcta.');
   });
 
@@ -1085,7 +1085,111 @@ describe('AttemptReviewPageComponent key view and hidden correction (S3)', () =>
     render({ answersRevealed: false, questions: [] });
 
     expect(host().querySelector('ol.questions')).not.toBeNull();
-    expect(text()).not.toContain('El profesor no habilitó la corrección');
+    expect(text()).not.toContain('Este desafío solo muestra la nota.');
+  });
+
+  describe('an attempt that did not pass (correction withheld)', () => {
+    const withheld = {
+      answersRevealed: false,
+      correctionVisible: false,
+      submittedAnswersVisible: true,
+      correctionRelease: 'ON_PASS',
+      questions: [{ itemVersionId: 1 }, { itemVersionId: 3 }],
+    };
+    const renderWithheld = (feedback: object = withheld): void => {
+      service.load.mockImplementation((id: string) =>
+        of({ view, result: { ...graded, attemptId: id, items: [] }, feedback }),
+      );
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+
+    it('shows every choice question whole with only the submitted pick and no key', () => {
+      renderWithheld();
+
+      const answers = fixture.debugElement
+        .queryAll(By.directive(TheoryQuestionAnswerComponent))
+        .map(each => each.componentInstance as TheoryQuestionAnswerComponent);
+      expect(answers.length).toBe(2);
+      expect(answers.map(each => each.reveal())).toEqual([undefined, undefined]);
+      expect(answers.map(each => each.response())).toEqual([
+        { value: true },
+        { selectedIndexes: [0, 1] },
+      ]);
+      // Every option stays, only the picks are checked, and none is marked right or wrong.
+      const checkboxes = questionAt(1).querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+      expect(checkboxes.length).toBe(3);
+      expect([...checkboxes].map(box => box.checked)).toEqual([true, true, false]);
+      const radios = questionAt(0).querySelectorAll<HTMLInputElement>('input[type="radio"]');
+      expect([...radios].filter(radio => radio.checked).length).toBe(1);
+      expect(host().querySelector('.correct, .incorrect')).toBeNull();
+      expect(text()).not.toMatch(/✓|✗/);
+    });
+
+    it('shows the grade and says the correction is withheld, without outcomes or points', () => {
+      renderWithheld();
+
+      expect(text()).toContain('Tu nota: 50,00 / 100');
+      expect(text()).toContain('La corrección solo se muestra en los intentos aprobados.');
+      expect(text()).not.toContain('correctas');
+      expect(text()).not.toContain('Pendiente');
+      expect(host().querySelector('.question .status')).toBeNull();
+      expect(host().querySelector('li.question[data-outcome]')).toBeNull();
+    });
+
+    it('reads the review again once Motor confirms, and shows the key when it now travels', () => {
+      service.load
+        .mockReturnValueOnce(
+          of({ view, result: { ...graded, attemptId: ATTEMPT, items: [] }, feedback: withheld }),
+        )
+        .mockReturnValue(of({ view, result: { ...graded, attemptId: ATTEMPT }, feedback: keys }));
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(service.load).toHaveBeenCalledTimes(2);
+      const answers = fixture.debugElement
+        .queryAll(By.directive(TheoryQuestionAnswerComponent))
+        .map(each => each.componentInstance as TheoryQuestionAnswerComponent);
+      expect(answers[0].reveal()).toEqual({ correctValue: true });
+      expect(host().querySelector('.question .status')).not.toBeNull();
+    });
+
+    it('says the correction waits for the close when the challenge releases it then', () => {
+      renderWithheld({ ...withheld, correctionRelease: 'AFTER_NODE_CLOSE' });
+
+      expect(text()).toContain('La corrección se muestra cuando cierre el desafío.');
+      expect(text()).not.toContain('intentos aprobados');
+    });
+
+    it('stays neutral when the back does not say which mode withholds the correction', () => {
+      renderWithheld({ ...withheld, correctionRelease: null });
+
+      expect(text()).toContain('La corrección todavía no está disponible.');
+      expect(text()).not.toContain('intentos aprobados');
+    });
+
+    it('shows only the grade on a NEVER challenge, and not when the review could not be read', () => {
+      renderWithheld({ ...withheld, submittedAnswersVisible: false, correctionRelease: 'NEVER' });
+      expect(text()).toContain('Este desafío solo muestra la nota.');
+      expect(host().querySelector('ol.questions')).toBeNull();
+
+      renderWithheld(null as unknown as object);
+      expect(host().querySelector('ol.questions')).toBeNull();
+      expect(text()).toContain('Por ahora no podemos mostrar tus respuestas.');
+    });
+
+    it('reads a withheld review only once again, not in a loop', () => {
+      renderWithheld();
+      TestBed.tick();
+
+      expect(service.load).toHaveBeenCalledTimes(2);
+    });
   });
 });
 
@@ -1194,9 +1298,25 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
       .queryAll(By.directive(TheoryQuestionAnswerComponent))
       .map(debug => debug.componentInstance as TheoryQuestionAnswerComponent);
 
+  /** What `/review` gives with the correction shown and the key not revealed yet. */
+  const unrevealed = { answersRevealed: false, questions: [] };
+  /** The result with the points of every question: the correction is known without `/review`. */
+  const corrected: AttemptResult = {
+    ...result,
+    items: view.questions.map(question => ({
+      itemVersionId: question.itemVersionId,
+      pointsObtained: 0,
+      pointsPossible: question.points,
+    })),
+  };
+
   /** Renders the review of the attempt; `feedback` is what `/review` gave, null when it failed. */
-  const render = (feedback: unknown, answers: StudentContent = view): void => {
-    service.load.mockReturnValue(of({ view: answers, result, feedback }));
+  const render = (
+    feedback: unknown,
+    answers: StudentContent = view,
+    graded: AttemptResult = result,
+  ): void => {
+    service.load.mockReturnValue(of({ view: answers, result: graded, feedback }));
     fixture = TestBed.createComponent(AttemptReviewPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -1236,7 +1356,7 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
   });
 
   it('draws the student answer of every answerable type, and keeps an open answer as text', () => {
-    render(null);
+    render(unrevealed);
 
     expect(drawn().length).toBe(9);
     for (let index = 0; index < 9; index++) {
@@ -1254,7 +1374,8 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
   });
 
   it('shows the answers without a key and without an error when /review failed', () => {
-    render(null);
+    // The result carries the points, so the correction is known to be shown even without /review.
+    render(null, view, corrected);
 
     expect(drawn().every(answer => answer.reveal() === undefined)).toBe(true);
     expect(host().querySelector('app-error-state')).toBeNull();
@@ -1281,7 +1402,7 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
   });
 
   it('keeps false and zero as the answers they are, not as unanswered', () => {
-    render(null);
+    render(unrevealed);
 
     expect(questionAt(1).textContent).not.toContain('Sin responder');
     expect(drawn()[1].response()).toEqual({ value: false });
@@ -1297,7 +1418,7 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
         answers: view.draft?.answers.filter(a => a.itemVersionId !== 5) ?? [],
       },
     };
-    render(null, left);
+    render(unrevealed, left);
 
     expect(questionAt(4).textContent).toContain('No respondiste esta pregunta.');
     expect(questionAt(4).querySelector('ol.ordering-list')).toBeNull();
@@ -1305,7 +1426,7 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
   });
 
   it('draws a partial cloze with the blank answered and the other one empty', () => {
-    render(null);
+    render(unrevealed);
 
     const inputs = questionAt(7).querySelectorAll<HTMLInputElement>('input');
     expect(inputs[0].value).toBe('0');
@@ -1331,5 +1452,36 @@ describe('AttemptReviewPageComponent answer view for every answerable type', () 
 
     expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
     expect(drawn()[0].reveal()).toEqual({ correctIndex: 1 });
+  });
+
+  it('draws every answer neutral while the correction is withheld, a missing choice included', () => {
+    const left = {
+      ...view,
+      draft: {
+        savedAt: 'x',
+        answers:
+          view.draft?.answers.filter(a => a.itemVersionId !== 1 && a.itemVersionId !== 5) ?? [],
+      },
+    };
+    render(
+      {
+        correctionVisible: false,
+        submittedAnswersVisible: true,
+        correctionRelease: 'ON_PASS',
+        answersRevealed: true,
+        questions: [{ itemVersionId: 1, correctAnswer: { correctIndex: 1 } }],
+      },
+      left,
+    );
+
+    // The unanswered choice keeps its options under "Sin responder", without the withheld key.
+    expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
+    expect(questionAt(0).querySelector('app-theory-question-answer')).not.toBeNull();
+    // An unanswered ordering is never drawn with its starting order.
+    expect(questionAt(4).querySelector('app-theory-question-answer')).toBeNull();
+    expect(questionAt(3).querySelector<HTMLInputElement>('input')?.value).toBe('0');
+    expect(drawn().every(answer => answer.reveal() === undefined)).toBe(true);
+    expect(host().querySelectorAll('.tpi-choice.correct, .tpi-choice.incorrect').length).toBe(0);
+    expect(host().querySelector('.status')).toBeNull();
   });
 });

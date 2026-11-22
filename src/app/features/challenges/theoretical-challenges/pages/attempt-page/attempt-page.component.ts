@@ -19,6 +19,7 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   defer,
   finalize,
@@ -444,6 +445,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
                 [animationActive]="outcomeTab() === 'reward'"
+                [questionCount]="view()?.questions?.length ?? 0"
+                [answersVisible]="submittedAnswersVisible() !== false"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
                 @if (local()) {
@@ -471,6 +474,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [reward]="confirmedReward()"
               [items]="attemptItems()"
               [canViewAnswers]="!practice()"
+              [questionCount]="view()?.questions?.length ?? 0"
               (viewAnswers)="openReview()"
             >
               @if (local()) {
@@ -656,6 +660,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
               [correctionVisible]="correctionVisible() === true"
+              [submittedAnswersVisible]="submittedAnswersVisible() === true"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
               [navigation]="view()?.navigation ?? 'FREE'"
@@ -1955,18 +1960,42 @@ export class AttemptPageComponent {
    */
   readonly correctionVisible = signal<boolean | null>(null);
 
-  /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
-  private loadAnswerKeys(): void {
+  /**
+   * Whether the student can read the submitted answers, as the review says it: true too for an
+   * attempt that did not pass, whose correction is withheld. Null until the review answers.
+   */
+  readonly submittedAnswersVisible = signal<boolean | null>(null);
+
+  /** The verdict state of the last review read, so a confirmation reads a withheld review again. */
+  private answerKeysReadConfirmed: boolean | null = null;
+
+  /** The review read in flight, so a newer verdict state replaces it instead of racing it. */
+  private answerKeysRequest: Subscription | null = null;
+
+  /**
+   * Reads what the review allows: whether the correction and the submitted answers show, and the
+   * keys the back reveals when the correction ends (the arcade marks the options with them). A read
+   * already made for the same verdict state is not repeated; a failed one may be tried again.
+   * @param confirmed whether Motor already confirmed the verdict of the attempt
+   */
+  private loadAnswerKeys(confirmed: boolean): void {
     // A local attempt has no review to read from the back.
     if (this.answerKeys() !== null || this.local()) return;
-    this.attempts
+    if (this.answerKeysReadConfirmed === confirmed) return;
+    this.answerKeysReadConfirmed = confirmed;
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = this.attempts
       .review(this.attemptId())
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
           this.correctionVisible.set(review.correctionVisible !== false);
-          // A professor who hid the correction gets no keys here either, even when revealed.
+          this.submittedAnswersVisible.set(
+            review.submittedAnswersVisible ?? review.correctionVisible !== false,
+          );
+          // A withheld or hidden correction gets no keys here either, even when revealed.
           if (!review.answersRevealed || review.correctionVisible === false) return;
+          this.reloadWithheldItems();
           const keys: Record<number, unknown> = {};
           for (const question of review.questions) {
             if (question.correctAnswer != null)
@@ -1974,7 +2003,30 @@ export class AttemptPageComponent {
           }
           this.answerKeys.set(keys);
         },
-        // Without the keys the review still opens, just without the marks.
+        // Without the keys the review still opens, just without the marks; the next verdict state
+        // reads it again.
+        error: () => {
+          this.answerKeysReadConfirmed = null;
+        },
+      });
+  }
+
+  /**
+   * The result read before Motor confirmed a pass came without its points per question; once the
+   * review sends the correction, the result is read again so the walkway gets its outcomes.
+   */
+  private reloadWithheldItems(): void {
+    const current = this.result();
+    if (!current || current.items.length > 0 || (this.view()?.questions.length ?? 0) === 0) return;
+    const attemptId = this.attemptId();
+    // error-toast-exempt: background refresh; the grade already shown stays.
+    this.attempts
+      .result(attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (attemptId === this.attemptId()) this.result.set(result);
+        },
         error: () => undefined,
       });
   }
@@ -2249,10 +2301,15 @@ export class AttemptPageComponent {
     });
     // Under review the arcade already shows what was corrected, so it needs the review's visibility
     // too; without it the score and the detail stay hidden even when the professor shows them.
+    // The back withholds the correction until Motor confirms a pass, so a read made before that
+    // is repeated once the verdict is confirmed (`feedbackConfirmed`).
+    // The classic summary needs it as well: it offers "Ver mis respuestas" only when the answers
+    // show, and reads the result again once the correction is released.
     effect(() => {
       const status = this.result()?.status;
-      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
-        untracked(() => this.loadAnswerKeys());
+      const confirmed = this.feedbackConfirmed();
+      if (status === 'GRADED' || status === 'UNDER_REVIEW') {
+        untracked(() => this.loadAnswerKeys(confirmed));
       }
     });
     // The picker opens with the focus on its marked option; the kit's modal puts it on the dialog
@@ -3004,7 +3061,11 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
+    this.answerKeysReadConfirmed = null;
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = null;
     this.correctionVisible.set(null);
+    this.submittedAnswersVisible.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);

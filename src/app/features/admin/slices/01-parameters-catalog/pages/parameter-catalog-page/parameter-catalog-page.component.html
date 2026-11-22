@@ -41,12 +41,6 @@
     </div>
 
     <div class="head-actions">
-      @if (!isReadOnly()) {
-        <generic-button variant="primary" icon="plus" (click)="openCreateDrawer()">
-          {{ 'admin.backoffice.parameters.create.button' | t }}
-        </generic-button>
-      }
-
       @if (exportableRows().length > 0) {
         <generic-dropdown
           align="right"
@@ -54,6 +48,12 @@
           [items]="exportFormats()"
           (itemSelect)="exportCatalog($event.id)"
         />
+      }
+
+      @if (!isReadOnly()) {
+        <generic-button variant="primary" icon="plus" (click)="openCreateDrawer()">
+          {{ 'admin.backoffice.parameters.create.button' | t }}
+        </generic-button>
       }
     </div>
   </header>

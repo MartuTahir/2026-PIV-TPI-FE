@@ -45,22 +45,20 @@ describe('attentionGroups', () => {
     expect(attentionGroups([active])).toEqual({ groups: [], pending: 0 });
   });
 
-  it('lists suspended organizations only under suspended, whatever else they lack', () => {
+  it('leaves suspended organizations out, whatever they lack', () => {
     const suspended = organization({
       id: 'a',
       status: 'SUSPENDED',
       logoUrl: null,
     });
-    expect(attentionGroups([suspended]).groups).toEqual([
-      { kind: 'suspended', organizations: [suspended] },
-    ]);
+    expect(attentionGroups([suspended])).toEqual({ groups: [], pending: 0 });
   });
 
-  it('orders groups branding then suspended', () => {
+  it('lists only the organizations missing branding when some are suspended', () => {
     const bare = organization({ id: 'a', logoUrl: undefined });
     const suspended = organization({ id: 'b', status: 'SUSPENDED' });
     const attention = attentionGroups([suspended, bare]);
-    expect(attention.groups.map(group => group.kind)).toEqual(['incompleteBranding', 'suspended']);
-    expect(attention.pending).toBe(2);
+    expect(attention.groups).toEqual([{ kind: 'incompleteBranding', organizations: [bare] }]);
+    expect(attention.pending).toBe(1);
   });
 });
