@@ -13,7 +13,10 @@ import {
   getParticipantDisplayName,
 } from '../../courses/data-access/cohort-participant.models';
 import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
-import type { BackendHistoryPage } from './accounting-http/backend-accounting.dto';
+import type {
+  BackendHistoryPage,
+  BackendStudentEconomySummary,
+} from './accounting-http/backend-accounting.dto';
 import {
   COURSE_BALANCES_PAGE_SIZE,
   type CoinGrantPolicy,
@@ -28,13 +31,19 @@ import {
   BackendStaffMovement,
   EconomyWindow,
   MAX_STUDENT_IDS,
-  MOVEMENT_FILTERS,
   MovementFilter,
   SalesWindow,
   StaffEconomySummary,
   StaffStudent,
   withoutIds,
 } from './staff-economy';
+import {
+  OPEN_AMOUNT_RANGE,
+  coinsParams,
+  typeParams,
+  type AmountRange,
+  type MovementDirection,
+} from './staff-filters';
 
 const ROSTER_PAGE_SIZE = 100;
 /** Profiles asked for at once while reading the legajos: never a burst on Users. */
@@ -43,8 +52,8 @@ const LEGAJO_READ_CONCURRENCY = 4;
 const MOVEMENTS_PAGE_SIZE = 100;
 /**
  * Most pages read for one whole list: 2000 transactions. Only a filter the server cannot apply
- * (the direction, the amount, several types, a purchase against a chest) and the export read
- * every page; a longer period is cut.
+ * (a purchase against a chest, which only Mercado tells apart) and the export read every page; a
+ * longer period is cut.
  */
 export const MAX_MOVEMENT_PAGES = 20;
 /** Pages in flight at once while reading them all: the list waits a little, the server is spared. */
@@ -55,7 +64,12 @@ const SALES_PAGE_SIZE = 100;
 export interface StaffMovementsQuery {
   courseId: string;
   window: EconomyWindow;
-  filter: MovementFilter;
+  /** Types picked, any of them; none is every type. */
+  types: readonly MovementFilter[];
+  /** Side of the net coins of a transaction; unset is both. */
+  direction?: MovementDirection;
+  /** Bounds of the absolute net coins of a transaction; unset is open. */
+  range?: AmountRange;
   /** Students found by the search; unset does not filter. */
   studentIds?: readonly string[];
   /**
@@ -130,7 +144,8 @@ export class StaffEconomyService {
             page,
             size,
             ...query.window,
-            ...MOVEMENT_FILTERS[query.filter],
+            ...typeParams(query.types),
+            ...coinsParams(query.direction ?? 'all', query.range ?? OPEN_AMOUNT_RANGE),
             ...(query.studentIds ? { student_id: query.studentIds } : {}),
           },
           context: skipErrorToast(),
@@ -160,6 +175,21 @@ export class StaffEconomyService {
         ? {
             url: `${economy(q.courseId)}/summary`,
             params: { ...q.window },
+            context: skipErrorToast(),
+          }
+        : undefined;
+    });
+  }
+
+  /** Balance and coins of one student in the whole course, for the panel of their history. */
+  studentSummaryResource(
+    query: () => { courseId: string; studentId: string } | undefined,
+  ): HttpResourceRef<BackendStudentEconomySummary | undefined> {
+    return this.http.resource<BackendStudentEconomySummary>(() => {
+      const q = query();
+      return q
+        ? {
+            url: ACCOUNTING_ENDPOINTS.studentEconomySummary(q.courseId, q.studentId),
             context: skipErrorToast(),
           }
         : undefined;

@@ -7,7 +7,6 @@ import {
   linkedSignal,
   model,
   output,
-  signal,
 } from '@angular/core';
 
 import {
@@ -23,6 +22,7 @@ import {
   GenericSegmented,
   GenericSelect,
   GenericSkeleton,
+  GenericSpinner,
   GenericStat,
 } from '@2026-p4-fe/ui';
 import type { GenericSegmentedOption, GenericSelectOption } from '@2026-p4-fe/ui';
@@ -38,8 +38,8 @@ import {
   isMovementResourceFilter,
   isUnchanged,
   movementParts,
-  summarizeMovements,
 } from '../../data-access/accounting-movements';
+import type { BackendStudentEconomySummary } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import type {
   CustomRangeProblem,
@@ -53,7 +53,7 @@ import type {
 import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -63,6 +63,12 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives', 'xp', 'items'] as const;
 
+/** The totals of the period the list shows, as Accounting sums them. */
+export type WalletTotals = Pick<
+  BackendStudentEconomySummary,
+  'coinsEarned' | 'coinsSpent' | 'livesLost'
+>;
+
 /** A day of the list with the net change of each resource in it. */
 interface DayView extends MovementDayGroup {
   net: string;
@@ -70,10 +76,11 @@ interface DayView extends MovementDayGroup {
 
 /**
  * Wallet movements of one course: filters (name, resource, period or a from/to range), the totals
- * of the whole period and the filtered movements grouped by day, one numbered page at a time. Each
+ * of the whole period and the movements grouped by day, one numbered page at a time: the page of
+ * the server (`serverPage`), or a slice of a list read whole, which it filters itself. Each
  * movement opens a detail with its full date and time, its amount, whether it was reverted and,
  * for a purchase, the item bought (its title already names its kind and origin); no id is ever shown. The resource, period and range
- * are models so the page can drive them (shortcuts of the stats strip, fetch window).
+ * are models so the page can drive them (shortcuts of the stats strip, what it asks the server).
  */
 @Component({
   selector: 'app-wallet-movements',
@@ -92,6 +99,7 @@ interface DayView extends MovementDayGroup {
     GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    GenericSpinner,
     GenericStat,
     HelpHintComponent,
     ResourceAmountComponent,
@@ -101,21 +109,32 @@ interface DayView extends MovementDayGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WalletMovementsComponent {
-  /** Movements of the selected period, newest first. */
+  /** Rows of the page open, or of the whole period without a `serverPage`; newest first. */
   readonly movements = input.required<readonly WalletMovement[]>();
   /** Which list this is (its course and scope): another one starts on its first page. */
   readonly listId = input('');
   readonly loading = input(false);
   readonly error = input(false);
-  /** True when the items could not be read: the coins and lives stay, with a notice. */
-  readonly itemsError = input(false);
-  /** Movements the page asked per ledger when it left some out, so the list says it is partial. */
+  /** Another page or filter is on its way: the rows shown stay, out of reach. */
+  readonly refreshing = input(false);
+  /** The page open and the transactions the server counts; null when the list was read whole. */
+  readonly serverPage = input<{ index: number; total: number } | null>(null);
+  /** False for a list that is not of every movement, whose totals nobody sums. */
+  readonly showTotals = input(true);
+  /** Totals of the period; null while they are not known, which reads as a dash and never as 0. */
+  readonly totals = input<WalletTotals | null>(null);
+  readonly totalsError = input(false);
+  /** XP of the period: Roadmap's, so it is not among the totals of Accounting. */
+  readonly xpNet = input(0);
+  /** Transactions read when the list read whole left some out, so it says it is partial. */
   readonly truncatedAt = input<number | null>(null);
+  /** XP movements read when the period has more. */
+  readonly xpTruncatedAt = input<number | null>(null);
   /** Coins the course holds today (auction bids, purchases in progress); null hides the figure. */
   readonly reservedCoins = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
-  /** Coins credits, coins debits or every movement (see `filterMovements`). */
+  /** Net coins in, net coins out or every movement; the server applies it. */
   readonly direction = model<MovementDirection>('all');
   /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
   readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
@@ -135,8 +154,10 @@ export class WalletMovementsComponent {
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
-  /** Emitted when "Reintentar" of the items notice is pressed. */
-  readonly itemsRetry = output<void>();
+  /** Emitted when "Reintentar" of the totals notice is pressed. */
+  readonly totalsRetry = output<void>();
+  /** Emitted with the zero-based page the student went to. */
+  readonly pageRequested = output<number>();
   /** Emitted with the movement whose detail the student opens, or null when they close it. */
   readonly opened = output<WalletMovement | null>();
 
@@ -146,8 +167,9 @@ export class WalletMovementsComponent {
   private readonly i18n = inject(I18nPort);
   private readonly formatService = inject(RegionalFormatService);
 
-  protected readonly query = signal('');
-  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  /** Search by title, which only a list read whole can apply. */
+  readonly query = model('');
+  readonly pageSize = model<number>(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
@@ -170,16 +192,18 @@ export class WalletMovementsComponent {
   protected readonly isFiltered = computed(
     () => this.resource() !== 'all' || this.direction() !== 'all' || this.query().trim() !== '',
   );
-  /** Only items were asked for and they failed: the notice says so, not "no movements". */
-  protected readonly itemsUnavailable = computed(
-    () => this.itemsError() && this.resource() === 'items',
-  );
-
+  /** The server filtered its page; a list read whole is searched and narrowed here. */
   protected readonly filtered = computed(() =>
-    filterMovements(this.movements(), this.resource(), this.query(), this.direction()),
+    this.serverPage()
+      ? this.movements()
+      : filterMovements(this.movements(), this.resource(), this.query()),
   );
+  /** What the pager counts: transactions of the server, or rows of the list read whole. */
+  protected readonly total = computed(() => this.serverPage()?.total ?? this.filtered().length);
   protected readonly countLabel = computed(() => {
-    const count = this.filtered().length;
+    const server = this.serverPage();
+    // A single page also lists the XP that moved nothing in Accounting, so its rows are the count.
+    const count = server && server.total > this.pageSize() ? server.total : this.filtered().length;
     this.i18n.lang();
     return count === 1
       ? this.i18n.t('accounting.movements.countOne')
@@ -208,12 +232,14 @@ export class WalletMovementsComponent {
   });
   /** The page shown: the one the student went to, or the last one if the list got shorter. */
   protected readonly page = computed(() => {
+    const last = Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1);
+    const server = this.serverPage();
+    if (server) return Math.min(server.index, last);
     const openedId = this.openId();
     const openedIndex = openedId
       ? this.filtered().findIndex(movement => movement.id === openedId)
       : -1;
     if (openedIndex >= 0) return Math.floor(openedIndex / this.pageSize());
-    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
     return Math.min(this.pickedPage(), last);
   });
   /** Movement the student opened; closed when a filter changes. */
@@ -227,15 +253,32 @@ export class WalletMovementsComponent {
     return id !== null && this.filtered().some(movement => movement.id === id) ? id : null;
   });
   private readonly pageMovements = computed(() => {
+    if (this.serverPage()) return this.filtered();
     const start = this.page() * this.pageSize();
     return this.filtered().slice(start, start + this.pageSize());
   });
-  /** The whole period, whatever the filters: the label says "En este período". */
-  protected readonly totals = computed(() => summarizeMovements(this.movements()));
-  protected readonly spentCoins = computed(() => Math.abs(this.totals().coinsSpent));
+  /** A reversal of an older period can leave a side below zero: it then reads with its sign. */
+  protected readonly credited = computed(() => {
+    const earned = this.totals()?.coinsEarned;
+    if (earned === undefined) return '—';
+    return `${earned < 0 ? '−' : '+'}${this.format(Math.abs(earned))}`;
+  });
+  protected readonly spent = computed(() => {
+    const spent = this.totals()?.coinsSpent;
+    if (spent === undefined) return '—';
+    return `${spent < 0 ? '+' : '−'}${this.format(Math.abs(spent))}`;
+  });
+  protected readonly spentTone = computed(() =>
+    (this.totals()?.coinsSpent ?? 0) > 0 ? 'danger' : 'neutral',
+  );
+  /** Lives lost in the period; undoing the loss of an older one is no loss of this one. */
+  protected readonly livesLost = computed(() => {
+    const lost = this.totals()?.livesLost;
+    return lost === undefined ? null : Math.max(lost, 0);
+  });
   protected readonly livesUnit = computed(() =>
     this.text(
-      `accounting.movements.units.${Math.abs(this.totals().livesNet) === 1 ? 'lifeOne' : 'lifeOther'}`,
+      `accounting.movements.units.${this.livesLost() === 1 ? 'lifeLostOne' : 'lifeLostOther'}`,
     ),
   );
   protected readonly groups = computed<DayView[]>(() =>
@@ -256,6 +299,7 @@ export class WalletMovementsComponent {
 
   protected goToPage(page: number): void {
     this.pickedPage.set(page);
+    this.pageRequested.emit(page);
     this.pickedOpenId.set(null);
     this.opened.emit(null);
   }

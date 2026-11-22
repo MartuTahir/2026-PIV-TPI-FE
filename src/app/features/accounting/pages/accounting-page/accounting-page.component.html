@@ -99,12 +99,18 @@
         />
       } @else if (isMovements()) {
         <app-wallet-movements
-          [movements]="listedMovements()"
+          [movements]="listView().rows"
           [listId]="listId()"
+          [serverPage]="serverPage()"
           [loading]="listLoading()"
-          [error]="movementsError()"
-          [itemsError]="!!itemMovements.error()"
+          [refreshing]="listRefreshing()"
+          [error]="listError()"
+          [showTotals]="showsTotals()"
+          [totals]="totals()"
+          [totalsError]="totalsError()"
+          [xpNet]="xpNet()"
           [truncatedAt]="truncatedAt()"
+          [xpTruncatedAt]="xpTruncatedAt()"
           [reservedCoins]="loaded.reservedCoins"
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
@@ -112,11 +118,15 @@
           [openItemFailed]="openItemFailed()"
           (opened)="onMovementOpened($event)"
           [(resource)]="resourceFilter"
+          [(direction)]="direction"
+          [(query)]="search"
+          [(pageSize)]="pageSize"
           [(period)]="period"
           [(rangeFrom)]="rangeFrom"
           [(rangeTo)]="rangeTo"
-          (retry)="reloadMovements()"
-          (itemsRetry)="itemMovements.reload()"
+          (pageRequested)="page.set($event)"
+          (retry)="reloadList()"
+          (totalsRetry)="reloadTotals()"
         />
       } @else {
         <!-- The coins have a card of their own; the strip under it keeps the lives and the XP,

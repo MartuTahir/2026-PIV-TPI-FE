@@ -20869,7 +20869,9 @@
       },
       "balanceAfter": "Saldo total {{ balance }}",
       "unchanged": "Sem alterações",
-      "truncated": "Mostramos apenas os {{ count }} movimentos mais recentes de cada tipo, portanto os totais e a lista podem estar incompletos. Escolha um período mais curto para ver os detalhes.",
+      "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes, então a lista pode estar incompleta. Escolha um período mais curto para ver o restante.",
+      "xpTruncated": "O Roadmap nos envia apenas suas {{ count }} movimentações de XP mais recentes, então o XP do período pode estar incompleto. Escolha um período mais curto.",
+      "totalsFailed": "Não foi possível carregar os totais do período",
       "loading": "Carregando movimentos...",
       "loadErrorTitle": "Não foi possível carregar seus movimentos",
       "loadErrorDescription": "Tente de novo em alguns segundos.",
@@ -20892,6 +20894,8 @@
         "coinOther": "moedas",
         "lifeOne": "vida",
         "lifeOther": "vidas",
+        "lifeLostOne": "vida perdida",
+        "lifeLostOther": "vidas perdidas",
         "xp": "XP"
       },
       "withChallenge": {
@@ -20943,9 +20947,7 @@
         "otherXp": "Outro movimento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "Não foi possível carregar as movimentações de itens",
-      "itemsErrorDescription": "Suas movimentações de moedas e vidas continuam disponíveis. Tente novamente em alguns minutos."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21061,7 +21063,6 @@
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
         "count": "Movimentos: {{ count }}",
-        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes: os totais saem delas e o saldo é o atual.",
         "emptyTitle": "Ainda não há movimentações",
         "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
       },

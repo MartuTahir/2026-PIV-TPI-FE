@@ -4,27 +4,31 @@ import {
 } from '../../../courses/data-access/course-access.util';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import { DebugElement, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES, COURSE_INVENTORY_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
-import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
+import type {
+  AccountingHistoryQuery,
+  OwnMovementsQuery,
+} from '../../data-access/accounting-http/accounting-api.service';
 import type {
   BackendCoinsMovement,
   BackendEquipSelection,
   BackendEquipSelectionItem,
   BackendHistoryPage,
-  BackendItemMovement,
   BackendLivesMovement,
+  BackendOwnMovement,
   BackendRejectedItem,
+  BackendStudentEconomySummary,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
@@ -152,7 +156,51 @@ const xpPage = (
 
 type CoinsPage = BackendHistoryPage<BackendCoinsMovement>;
 type LivesPage = BackendHistoryPage<BackendLivesMovement>;
-type ItemMovementsPage = BackendHistoryPage<BackendItemMovement>;
+type OwnPage = BackendHistoryPage<BackendOwnMovement>;
+
+/** What Accounting answers on `/me/movements`: it filters and pages; each row is a transaction. */
+function serveMovements(
+  rows: readonly BackendOwnMovement[],
+  { resources, types, direction, page = 0, size = 100 }: OwnMovementsQuery,
+): OwnPage {
+  const listed = rows.filter(({ resource, coins, lives, item }) => {
+    const amount = coins?.amount ?? 0;
+    const type = (coins ?? lives ?? item)?.movementType ?? '';
+    return (
+      (!resources || resources.includes(resource)) &&
+      (!types || types.includes(type)) &&
+      (direction !== 'credit' || amount > 0) &&
+      (direction !== 'debit' || amount < 0)
+    );
+  });
+  return {
+    content: listed.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    totalElements: listed.length,
+    totalPages: Math.ceil(listed.length / size),
+  };
+}
+
+const ownRows = (
+  coins: readonly BackendCoinsMovement[],
+  lives: readonly BackendLivesMovement[] = [],
+): BackendOwnMovement[] => [
+  ...coins.map(entry => ({
+    resource: 'COINS' as const,
+    coins: entry,
+    lives: null,
+    item: null,
+    transactionRef: null,
+  })),
+  ...lives.map(entry => ({
+    resource: 'LIVES' as const,
+    coins: null,
+    lives: entry,
+    item: null,
+    transactionRef: null,
+  })),
+];
 
 interface Options {
   coins?: CoinsPage;
@@ -169,11 +217,16 @@ interface Options {
   cohortsContent?: BackendMyCohort[];
   /** State of the picked course request. */
   accounting?: State;
-  /** State of the coins ledger request. */
-  coinsState?: State;
-  /** Ledgers whose answers the test drives, in place of the fixed ones. */
-  coinsLedger?: HttpResourceRef<CoinsPage | undefined>;
-  livesLedger?: HttpResourceRef<LivesPage | undefined>;
+  /** State of every request of the own movements. */
+  movementsState?: State;
+  /** Movements whose answer the test drives, in place of the fixed ones. */
+  driven?: HttpResourceRef<OwnPage | undefined>;
+  /** The real Accounting service, over `HttpTestingController`. */
+  realApi?: boolean;
+  /** Pages Accounting reports to a read of the whole list. */
+  wholePages?: number;
+  /** Totals Accounting answers; unknown when unset. */
+  summary?: BackendStudentEconomySummary;
   /** Answers the real HTTP calls (Motor's attempts) through `HttpTestingController`. */
   httpTesting?: boolean;
   courses?: CourseAccounting[];
@@ -199,9 +252,9 @@ interface FakeLogger {
 
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
 interface Asked {
-  coins: () => AccountingHistoryQuery | undefined;
-  lives: () => AccountingHistoryQuery | undefined;
-  items: () => AccountingHistoryQuery | undefined;
+  /** Every query of `/me/movements` in use, one page or whole. */
+  movements: () => OwnMovementsQuery[];
+  summary: () => AccountingHistoryQuery | undefined;
   /** The XP history takes no window: Roadmap cannot narrow it by date. */
   xp: () => XpHistoryQuery | undefined;
   /** Cohort whose AI credits the page asks LLM for, if any. */
@@ -214,8 +267,8 @@ interface Opened {
   harness: RouterTestingHarness;
   cohorts: HttpResourceRef<BackendMyCohortsPage | undefined>;
   accounting: CourseAccountingRef;
-  coins: HttpResourceRef<CoinsPage | undefined>;
-  lives: HttpResourceRef<LivesPage | undefined>;
+  /** The reloads of the reads in use. */
+  reloaded: ReturnType<typeof vi.fn<(query: OwnMovementsQuery) => void>>;
   /** The equipment saves the page sent. */
   equip: ReturnType<
     typeof vi.fn<(courseId: string, items: BackendEquipSelectionItem[]) => unknown>
@@ -251,9 +304,37 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     };
     return accounting;
   };
-  const coins =
-    options.coinsLedger ?? stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
-  const lives = options.livesLedger ?? stubResource(options.lives ?? movementsPage([], 0));
+  const rows = ownRows(options.coins?.content ?? [], options.lives?.content ?? []);
+  const reloaded = vi.fn<(query: OwnMovementsQuery) => void>();
+  const queries: (() => OwnMovementsQuery | undefined)[] = [];
+  asked.movements = (): OwnMovementsQuery[] => queries.flatMap(query => query() ?? []);
+  /** Like the real resource: idle without a query, and read again when the query changes. */
+  const movementsResource = (
+    query: () => OwnMovementsQuery | undefined,
+    answer: (value: OwnMovementsQuery) => OwnPage,
+  ): HttpResourceRef<OwnPage | undefined> => {
+    queries.push(query);
+    const state = options.movementsState ?? {};
+    const value = computed(() => {
+      const asking = query();
+      if (!asking) return undefined;
+      return options.driven ? options.driven.value() : answer(asking);
+    });
+    const failed = (): boolean => !!query() && !!state.error;
+    return {
+      value: () => {
+        if (failed()) throw new Error('Resource is currently in an error state');
+        return value();
+      },
+      hasValue: () => !failed() && value() !== undefined,
+      isLoading: () => !!query() && (options.driven?.isLoading() ?? state.loading ?? false),
+      error: () => (query() ? failureOf(state) : undefined),
+      reload: () => {
+        const asking = query();
+        if (asking) reloaded(asking);
+      },
+    } as unknown as HttpResourceRef<OwnPage | undefined>;
+  };
   const xp = stubResource(
     options.xpState?.error ? undefined : xpPage(options.xp ?? [], options.xpTotal),
     options.xpState,
@@ -265,7 +346,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
-      ...(options.httpTesting ? [provideHttpClient(), provideHttpClientTesting()] : []),
+      ...(options.httpTesting || options.realApi
+        ? [provideHttpClient(), provideHttpClientTesting()]
+        : []),
       // The page itself, without the redirect into the course (accounting.routes.spec).
       provideRouter(
         [
@@ -286,30 +369,33 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           courseAccounting,
         },
       },
-      {
-        provide: AccountingApiService,
-        useValue: {
-          myCoinsMovementsResource: (
-            query: Asked['coins'],
-          ): HttpResourceRef<CoinsPage | undefined> => {
-            asked.coins = query;
-            return coins;
-          },
-          myLivesMovementsResource: (
-            query: Asked['lives'],
-          ): HttpResourceRef<LivesPage | undefined> => {
-            asked.lives = query;
-            return lives;
-          },
-          myItemsMovementsResource: (
-            query: Asked['items'],
-          ): HttpResourceRef<ItemMovementsPage | undefined> => {
-            asked.items = query;
-            return stubResource(movementsPage<BackendItemMovement>([], 0));
-          },
-          replaceMyEquipment: equip,
-        },
-      },
+      ...(options.realApi
+        ? []
+        : [
+            {
+              provide: AccountingApiService,
+              useValue: {
+                myMovementsResource: (
+                  query: () => OwnMovementsQuery | undefined,
+                ): HttpResourceRef<OwnPage | undefined> =>
+                  movementsResource(query, value => serveMovements(rows, value)),
+                allMyMovementsResource: (
+                  query: () => OwnMovementsQuery | undefined,
+                ): HttpResourceRef<OwnPage | undefined> =>
+                  movementsResource(query, value => ({
+                    ...serveMovements(rows, { ...value, page: 0, size: 1000 }),
+                    totalPages: options.wholePages ?? 1,
+                  })),
+                myEconomySummaryResource: (
+                  query: Asked['summary'],
+                ): HttpResourceRef<BackendStudentEconomySummary | undefined> => {
+                  asked.summary = query;
+                  return stubResource(options.summary);
+                },
+                replaceMyEquipment: equip,
+              },
+            },
+          ]),
       {
         provide: RoadmapXpApiService,
         useValue: {
@@ -357,8 +443,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     harness,
     cohorts,
     accounting,
-    coins,
-    lives,
+    reloaded,
     equip,
     accountingAsks: () => accountingAsks,
     logger,
@@ -620,7 +705,7 @@ describe('AccountingPageComponent', () => {
     });
 
     it('keeps the page and what it loaded when the student switches tabs', async () => {
-      const { harness, accountingAsks, coins } = await open(
+      const { harness, accountingAsks, reloaded } = await open(
         `/accounting?course=${second.courseId}`,
       );
       const page = harness.routeDebugElement?.componentInstance as AccountingPageComponent;
@@ -630,7 +715,7 @@ describe('AccountingPageComponent', () => {
 
       expect(harness.routeDebugElement?.componentInstance).toBe(page);
       expect(accountingAsks()).toBe(1);
-      expect(coins.reload).not.toHaveBeenCalled();
+      expect(reloaded).not.toHaveBeenCalled();
     });
 
     it('opens the market of the picked course from the inventory panel', async () => {
@@ -686,7 +771,7 @@ describe('AccountingPageComponent', () => {
     it('does not warn about truncation while the movements are reloading', async () => {
       const { host } = await open('/accounting/movements', {
         coins: movementsPage([coin('a')], 350),
-        coinsState: { loading: true },
+        movementsState: { loading: true },
       });
 
       expect(host.querySelector('.notice')).toBeNull();
@@ -757,13 +842,10 @@ describe('AccountingPageComponent', () => {
   });
 
   describe('truncated movements', () => {
-    it('warns with the count of movements actually loaded when cut by the backend', async () => {
-      const items = Array.from({ length: 50 }, (_, i) => coin(String(i)));
-      const { host } = await open('/accounting/movements', {
-        coins: movementsPage(items, 350),
-      });
+    it('warns with the count read when a list read whole was cut at the cap', async () => {
+      const { host } = await open('/accounting/movements?resource=xp', { wholePages: 15 });
 
-      expect(host.querySelector('.notice')?.textContent).toContain('50');
+      expect(host.querySelector('.notice')?.textContent).toContain('1000');
     });
 
     it('stays quiet when every movement of the period was loaded', async () => {
@@ -781,6 +863,175 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.querySelector('.notice')?.textContent).toContain('30');
+    });
+  });
+
+  describe('pages of the server', () => {
+    /** Coins movements a minute apart, newest first, from 12:00 down. */
+    const minutesApart = (count: number): BackendCoinsMovement[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...coin(`c${index}`),
+        createdDatetime: new Date(Date.parse('2026-10-07T12:00:00') - index * 60_000).toISOString(),
+      }));
+    const minute = (index: number, seconds = 0): string =>
+      new Date(Date.parse('2026-10-07T12:00:00') - index * 60_000 + seconds * 1000).toISOString();
+    const list = (harness: RouterTestingHarness): DebugElement =>
+      harness.fixture.debugElement.query(By.css('app-wallet-movements'));
+    const change = async (
+      harness: RouterTestingHarness,
+      event: string,
+      value: unknown,
+    ): Promise<void> => {
+      list(harness).triggerEventHandler(event, value);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    const count = (host: HTMLElement): number =>
+      host.querySelectorAll('app-wallet-movements li.row').length;
+
+    it('asks one page at a time', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 0, size: 20 })]);
+      expect(count(host)).toBe(20);
+
+      await change(harness, 'pageRequested', 2);
+
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 2, size: 20 })]);
+      expect(count(host)).toBe(5);
+    });
+
+    it('lists each XP without a transaction on the page of its time, and only there', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+        xp: [
+          xpRow('first', { recordedAt: minute(5, 30) }),
+          xpRow('second', { recordedAt: minute(25, 30) }),
+          xpRow('last', { recordedAt: minute(60) }),
+        ],
+      });
+      expect(count(host)).toBe(21);
+
+      await change(harness, 'pageRequested', 1);
+      // The transaction before the page ends the stretch of time of its XP.
+      expect(asked.movements()).toContainEqual(expect.objectContaining({ page: 19, size: 1 }));
+      expect(count(host)).toBe(21);
+
+      await change(harness, 'pageRequested', 2);
+      expect(count(host)).toBe(6);
+    });
+
+    it('sends the resource and the direction, back on the first page', async () => {
+      const { asked, harness } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+      await change(harness, 'pageRequested', 1);
+
+      await change(harness, 'directionChange', 'debit');
+      await change(harness, 'resourceChange', 'coins');
+
+      expect(asked.movements()).toEqual([
+        expect.objectContaining({ resources: ['COINS'], direction: 'debit', page: 0, size: 20 }),
+      ]);
+    });
+
+    it('lists no XP alone under a direction: it moved no coins', async () => {
+      const { harness, host } = await open('/accounting/movements', { xp: [xpRow('a-1')] });
+      expect(count(host)).toBe(1);
+
+      await change(harness, 'directionChange', 'credit');
+
+      expect(count(host)).toBe(0);
+    });
+
+    it('reads the list whole only while a search or the XP needs it', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+
+      await change(harness, 'queryChange', 'desafio');
+      expect(asked.movements()).toHaveLength(1);
+      expect(asked.movements()[0].page).toBeUndefined();
+      expect(host.querySelector('.count')?.textContent).toContain('45');
+
+      await change(harness, 'queryChange', '');
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 0, size: 20 })]);
+    });
+
+    it('shows the totals Accounting sums, not those of the page', async () => {
+      const { host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+        summary: {
+          totalBalance: 700,
+          reservedBalance: 0,
+          availableBalance: 700,
+          coinsEarned: 987,
+          coinsSpent: 321,
+          livesLost: 2,
+          currentLives: 3,
+          active: true,
+        },
+      });
+
+      const period = host.querySelector('.period')?.textContent ?? '';
+      expect(period).toContain('+987');
+      expect(period).toContain('321');
+      expect(period).toContain('vidas perdidas');
+    });
+
+    it('asks no totals for the auctions, which are not every movement', async () => {
+      const { asked } = await open('/accounting/movements?scope=auctions');
+
+      expect(asked.summary()).toBeUndefined();
+      expect(asked.movements()[0].types).toEqual(['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT']);
+    });
+  });
+
+  describe('over the real resources', () => {
+    it('holds the page while the next one loads and goes back when the list got shorter', async () => {
+      const { harness, host } = await open('/accounting/movements', { realApi: true });
+      const http = TestBed.inject(HttpTestingController);
+      const settle = async (): Promise<void> => {
+        for (let round = 0; round < 3; round++) {
+          TestBed.tick();
+          await new Promise(resolve => setTimeout(resolve));
+          harness.detectChanges();
+        }
+      };
+      const answer = async (page: number, total: number, size: number): Promise<void> => {
+        const request = http.expectOne(r => r.url.endsWith('/me/movements'));
+        expect(request.request.params.get('page')).toBe(`${page}`);
+        request.flush({
+          content: ownRows(Array.from({ length: size }, (_, i) => coin(`p${page}-${i}`))),
+          page,
+          size: 20,
+          totalElements: total,
+          totalPages: Math.ceil(total / 20),
+        });
+        await settle();
+      };
+      const rows = (): number => host.querySelectorAll('app-wallet-movements li.row').length;
+      const goTo = async (page: number): Promise<void> => {
+        harness.fixture.debugElement
+          .query(By.css('app-wallet-movements'))
+          .triggerEventHandler('pageRequested', page);
+        await settle();
+      };
+      await settle();
+      await answer(0, 45, 20);
+      expect(rows()).toBe(20);
+
+      await goTo(2);
+      expect(rows()).toBe(20);
+      expect(host.querySelector<HTMLElement>('app-wallet-movements ul.list')?.inert).toBe(true);
+      expect(host.querySelector('generic-pagination')).not.toBeNull();
+      // Meanwhile the ledger shrank: the third page is past the end.
+      await answer(2, 25, 0);
+      await answer(1, 25, 5);
+
+      expect(rows()).toBe(5);
+      expect(host.querySelector<HTMLElement>('app-wallet-movements ul.list')?.inert).toBe(false);
     });
   });
 
@@ -1137,22 +1388,15 @@ describe('AccountingPageComponent', () => {
       ).toBe('lives');
     });
 
-    it('reads the whole item ledger only on the inventory', async () => {
+    it('reads the latest transactions with items only on the inventory, whatever the period', async () => {
       const { asked, harness } = await open('/accounting');
-      expect(asked.items()).toBeUndefined();
+      expect(asked.movements().some(query => query.resources?.includes('ITEMS'))).toBe(false);
 
       await harness.navigateByUrl('/accounting/inventory');
 
-      expect(asked.items()).toEqual({ courseId: first.courseId, size: 100 });
-    });
-
-    it('reads the item ledger of the picked period in the full list, not for the auctions', async () => {
-      const { asked, harness } = await open('/accounting/movements');
-      expect(asked.items()).toEqual(asked.coins());
-
-      await harness.navigateByUrl('/accounting/movements?scope=auctions');
-
-      expect(asked.items()).toBeUndefined();
+      expect(asked.movements()).toEqual([
+        { courseId: first.courseId, resources: ['ITEMS'], page: 0, size: 10 },
+      ]);
     });
 
     it('offers the way back to the challenge the student came from, in the inventory only', async () => {
@@ -1691,14 +1935,24 @@ describe('AccountingPageComponent', () => {
       expect(host.textContent).toContain('Sin cursos');
     });
 
-    it('asks the ledgers for the picked course over the default three months', async () => {
+    it('asks one page for each card of the wallet, over the default three months', async () => {
       const { asked } = await open('/accounting');
 
-      expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(asked.coins()?.size).toBe(100);
-      expect(asked.lives()?.courseId).toBe(first.courseId);
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+      const [recent, auctions] = asked.movements();
+      expect(asked.movements()).toHaveLength(2);
+      expect(recent).toMatchObject({
+        courseId: first.courseId,
+        resources: ['COINS', 'LIVES'],
+        page: 0,
+        size: 20,
+      });
+      expect(auctions).toMatchObject({
+        types: ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'],
+        page: 0,
+        size: 5,
+      });
+      expect(daysAgo(recent.from)).toBeGreaterThan(85);
+      expect(daysAgo(recent.from)).toBeLessThan(95);
     });
 
     it('moves the requested window when the period changes', async () => {
@@ -1709,8 +1963,8 @@ describe('AccountingPageComponent', () => {
         .triggerEventHandler('valueChange', '1');
       harness.detectChanges();
 
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(27);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeLessThan(32);
     });
 
     it('brings the wallet back to three months after another period in the full list', async () => {
@@ -1720,8 +1974,8 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
       await harness.navigateByUrl('/accounting');
 
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(85);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeLessThan(95);
     });
 
     it('brings the wallet back to three months after an unfinished custom range', async () => {
@@ -1729,11 +1983,11 @@ describe('AccountingPageComponent', () => {
 
       pickPeriod(host, 'custom');
       harness.detectChanges();
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       await harness.navigateByUrl('/accounting');
 
-      expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
+      expect(asked.movements()[0]?.courseId).toBe(first.courseId);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(85);
     });
 
     /** Picks a period through the native select of the movements list, as the student does. */
@@ -1762,14 +2016,14 @@ describe('AccountingPageComponent', () => {
         host.querySelectorAll<HTMLInputElement>('app-wallet-movements input[type="date"]'),
       ).map(input => input.value);
       expect(days).toEqual(['', todayDateValue()]);
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
 
       typeDay(host, 0, todayDateValue());
       harness.detectChanges();
       const tomorrow = new Date();
       tomorrow.setHours(0, 0, 0, 0);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      expect(asked.coins()?.to).toBe(tomorrow.toISOString());
+      expect(asked.movements()[0]?.to).toBe(tomorrow.toISOString());
       expect(notice(host)).toBe('');
     });
 
@@ -1790,26 +2044,26 @@ describe('AccountingPageComponent', () => {
       expect(to.value).toBe('2026-10-01');
     });
 
-    it('asks both ledgers for the custom range once both days are picked', async () => {
+    it('asks the list and the totals for the custom range once both days are picked', async () => {
       const { asked, harness, host } = await open('/accounting/movements');
 
       pickPeriod(host, 'custom');
       harness.detectChanges();
-      expect(asked.coins()).toBeUndefined();
-      expect(asked.lives()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
+      expect(asked.summary()).toBeUndefined();
       expect(notice(host)).toContain('Elegí las dos fechas');
 
       typeDay(host, 0, '2026-09-01');
       typeDay(host, 1, '2026-09-30');
       harness.detectChanges();
 
-      expect(asked.coins()).toEqual({
+      const range = {
         courseId: first.courseId,
-        size: 100,
         from: new Date(2026, 8, 1).toISOString(),
         to: new Date(2026, 9, 1).toISOString(),
-      });
-      expect(asked.lives()).toEqual(asked.coins());
+      };
+      expect(asked.movements()).toEqual([{ ...range, direction: 'all', page: 0, size: 20 }]);
+      expect(asked.summary()).toEqual(range);
       expect(notice(host)).toBe('');
     });
 
@@ -1822,7 +2076,7 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, '2026-10-01');
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('anterior o igual');
     });
 
@@ -1835,7 +2089,7 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, '2026-09-30');
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('Elegí las dos fechas');
     });
 
@@ -1856,21 +2110,20 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, day(tomorrow));
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('posterior a hoy');
     });
 
-    it('reloads both ledgers from the retry of a failed movements request', async () => {
-      const { host, coins, lives } = await open('/accounting/movements', {
-        coinsState: { error: true },
+    it('reloads the page open from the retry of a failed movements request', async () => {
+      const { host, reloaded } = await open('/accounting/movements', {
+        movementsState: { error: true },
       });
       const movements = host.querySelector<HTMLElement>('app-wallet-movements')!;
 
       expect(movements.textContent).toContain('No pudimos cargar tus movimientos');
       button(movements, 'Reintentar')?.click();
 
-      expect(coins.reload).toHaveBeenCalledTimes(1);
-      expect(lives.reload).toHaveBeenCalledTimes(1);
+      expect(reloaded).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1925,31 +2178,24 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
     };
 
-    it('asks Motor once, after both ledgers answered, and never cancels it while they reload', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+    it('asks Motor once the movements answered, and never cancels it while they reload', async () => {
+      const ledger = drivenLedger<OwnPage>();
       const { harness, host } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
-
-      // Coins answer first; lives are still loading, so it is not known yet.
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
       await settle(harness);
       http.expectNone(isAttempts);
 
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
       const request = http.expectOne(isAttempts);
 
-      // Another period: both ledgers clear and read again while the attempts are in flight.
-      coins.ask();
-      lives.ask();
+      // Another page or period: the movements clear and read again while the attempts are in flight.
+      ledger.ask();
       await settle(harness);
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
 
       expect(request.cancelled).toBe(false);
@@ -1963,17 +2209,14 @@ describe('AccountingPageComponent', () => {
     });
 
     it('asks Motor nothing when no movement comes from a challenge', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+      const ledger = drivenLedger<OwnPage>();
       const { harness } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
 
-      coins.answer(movementsPage([coin('m-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([coin('m-1')]), 1));
       await settle(harness);
 
       http.expectNone(isAttempts);
@@ -1981,16 +2224,13 @@ describe('AccountingPageComponent', () => {
     });
 
     it('asks Motor once again when the student leaves the page and comes back', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+      const ledger = drivenLedger<OwnPage>();
       const { harness } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
       http.expectOne(isAttempts).flush(attemptsPage('att-1', 'Quiz de SQL'));
       await settle(harness);
