@@ -114,8 +114,6 @@ export interface ComposeContentRequest {
    * `items`. Absent means false.
    */
   shuffleQuestions?: boolean;
-  /** Whether the student sees the correction when finished; absent means `true`. */
-  showCorrection?: boolean;
   /** HU78: absent means `STANDARD`. Editing sends back the mode the quiz had. */
   quizMode?: QuizMode;
   /** Question pool: the rules of the quiz. The composer does not author them; editing sends them back. */
@@ -171,8 +169,6 @@ export interface TeacherContent {
   gradeScale?: GradeScale;
   /** HU100: whether each attempt draws its own question order; absent means `false`. */
   shuffleQuestions?: boolean;
-  /** Whether the student sees the correction when finished; absent means `true`. */
-  showCorrection?: boolean;
   /** HU78: absent means `STANDARD`. */
   quizMode?: QuizMode;
   /** Question pool: absent when every question is fixed. */

@@ -3,20 +3,29 @@
     <div class="test-totals-title">
       <ng-content select="[heading]" />
       <p class="test-totals-subtitle" data-testid="totals-subtitle">
-        <span class="test-totals-counts" data-testid="totals-counts">
-          {{ countsText() }}
+        <span class="test-totals-counts">
+          <span class="tpi-sr-only" data-testid="totals-counts">{{ countsText() }}</span>
+          <generic-badge tone="neutral" size="sm" aria-hidden="true">
+            {{ testsText() }}
+          </generic-badge>
+          <generic-badge tone="neutral" size="sm" aria-hidden="true">
+            {{ methodsText() }}
+          </generic-badge>
         </span>
-        <span aria-hidden="true">·</span>
         <generic-tooltip position="top" [text]="'autoGrading.totals.weightsHint' | t">
-          <span class="test-totals-points" data-testid="totals-summary">
+          <generic-badge
+            class="test-totals-points"
+            data-testid="totals-summary"
+            size="sm"
+            [tone]="weightsError() ? 'danger' : 'success'"
+          >
             {{ weightsText() }}
-          </span>
+          </generic-badge>
         </generic-tooltip>
-        @if (sandboxText()) {
-          <span aria-hidden="true">·</span>
-        }
         <span class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
-          {{ sandboxText() }}
+          @if (sandboxText(); as sandbox) {
+            <generic-badge size="sm" [tone]="sandboxTone()">{{ sandbox }}</generic-badge>
+          }
         </span>
       </p>
     </div>

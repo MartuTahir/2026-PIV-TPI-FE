@@ -127,7 +127,9 @@ const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.cour
  */
 const studentCourses: NavItem = {
   ...courses,
-  // Mis cursos is the student's home (the courses and the summary widgets): it leads to the
+  labelKey: 'navbar.items.dashboard',
+  icon: 'home',
+  // Inicio is the student's home (the courses and the summary widgets): it leads to the
   // dashboard and stays lit on the course list and inside every course.
   path: '/dashboard',
   namedHome: true,
@@ -153,10 +155,6 @@ const staffMarket: NavItem = {
   labelKey: 'navbar.items.marketplace',
   icon: 'store',
 };
-/** The staff economy shortcuts (Tienda), for whoever manages course catalogs. */
-function staffEconomyItems(can: (capability: Capability) => boolean): NavItem[] {
-  return can('manageCourseCatalog') ? [staffMarket] : [];
-}
 /** The inventory of the student (Mochila): a section of the global wallet with its own item. */
 const backpack: NavItem = {
   path: '/accounting/inventory',
@@ -208,8 +206,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
   const ordered = [
     overview,
     ...(groups.length > 0 ? [groups[0]] : []),
-    courses,
-    ...staffEconomyItems(can),
+    adminCourses,
     ...groups.slice(1),
     ...(settings ? [settings] : []),
   ];
@@ -342,8 +339,8 @@ export function navigationForRole(
     const granted = hasOrganizationGit ? backofficeGroupItems(can) : [];
     const navigation =
       granted.length > 0
-        ? { primary: [dashboard, ...granted], secondary: [courses] }
-        : { primary: [dashboard, courses], secondary: [] };
+        ? { primary: [dashboard, ...granted], secondary: [adminCourses] }
+        : { primary: [dashboard, adminCourses], secondary: [] };
     return role === 'GESTOR' ? managerNavigation(navigation) : navigation;
   }
   // A PROFESSOR reads the teacher panel from the course tab, so it gets no rail item of its own.

@@ -191,11 +191,11 @@
  */
 .field-visibility {
   display: flex;
-  flex: 1 1 100%;
+  flex: 480 1 0;
   flex-wrap: wrap;
   align-items: center;
+  min-width: 16rem;
   gap: var(--space-1, 0.25rem) calc(var(--space-4, 1rem) + var(--space-1, 0.25rem));
-  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -224,4 +224,16 @@
 /* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
 .field-visibility ::ng-deep .field-with-help {
   padding-inline-end: var(--space-6, 1.5rem);
+}
+
+/* The weight of the test and its share of the grade, beside the actions of the header. */
+.test-card-weight {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+.test-card-weight-bar {
+  display: block;
+  width: 7.5rem;
 }

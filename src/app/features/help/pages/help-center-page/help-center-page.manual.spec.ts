@@ -82,6 +82,49 @@ describe('HelpCenterPageComponent reading the manual', () => {
     expect(host().textContent).toContain('Revisar las alertas');
   });
 
+  it('keeps a chapter closed during a search until the search changes', async () => {
+    fixture.detectChanges();
+    http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
+    await settle();
+    const page = fixture.componentInstance;
+    page.query.set('alertas');
+    const key = page.chapters()[0].key;
+
+    // The person closes the chapter while searching: it stays closed for that search only
+    page.toggleChapter({ key, open: false });
+    expect(page.openChapterKeys().has(key)).toBe(false);
+    page.query.set('lista');
+    expect(page.openChapterKeys().has(key)).toBe(true);
+    // Clearing the search goes back to the list as the person left it, which starts closed
+    page.query.set('');
+    expect(page.openChapterKeys().has(key)).toBe(false);
+  });
+
+  it('starts with every chapter closed, and the single button opens and closes them all', async () => {
+    fixture.detectChanges();
+    http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
+    await settle();
+    const page = fixture.componentInstance;
+    const keys = page.chapters().map(chapter => chapter.key);
+
+    // The list reads as an index, with no chapter open
+    expect(keys.length).toBeGreaterThan(0);
+    expect(page.openChapterKeys().size).toBe(0);
+    expect(page.allOpen()).toBe(false);
+
+    // Opening one keeps it open, and closing it leaves the list as it started
+    page.toggleChapter({ key: keys[0], open: true });
+    expect(page.openChapterKeys().has(keys[0])).toBe(true);
+    page.toggleChapter({ key: keys[0], open: false });
+    expect(page.openChapterKeys().size).toBe(0);
+
+    // The single button opens them all, then closes them all
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(keys.length);
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(0);
+  });
+
   it('says there is no manual yet when the audience has none', async () => {
     fixture.detectChanges();
     http

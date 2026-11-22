@@ -116,12 +116,6 @@
             <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
           </div>
         }
-        <generic-switch
-          class="show-correction-field"
-          [label]="'myQuiz.mode.showCorrection' | t"
-          [checked]="showCorrection()"
-          (checkedChange)="showCorrectionChange.emit($event)"
-        />
       </div>
       <div class="score-meter">
         <generic-progress

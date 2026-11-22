@@ -39,6 +39,7 @@ import {
   ChallengeTimeLimitAction,
   DEFAULT_TUTOR_MODE,
   INHERIT_TUTOR,
+  CHALLENGE_CORRECTION_RELEASE_OPTIONS,
   hidesResultsUntilClose,
   isAiTutorMode,
 } from '../../types/challenge-settings';
@@ -208,6 +209,10 @@ export class ChallengeRulesCardComponent {
         ['SUBMIT', 'CLOSE', 'MARK_LATE'],
         'challengeCreate.rules.timeLimitAction',
       ),
+      correctionRelease: this.optionsFor(
+        CHALLENGE_CORRECTION_RELEASE_OPTIONS,
+        'challengeCreate.rules.correctionRelease',
+      ),
     };
   });
   /** Mirrors the engine settings validation formerly owned by ChallengeSettingsFormComponent. */
@@ -306,6 +311,11 @@ export class ChallengeRulesCardComponent {
   updateRounding(value: string): void {
     if (!isOneOf(value, SCORE_ROUNDING_MODES)) return;
     this.updateSettings({ scoreRounding: value });
+  }
+
+  updateCorrectionRelease(value: string): void {
+    if (!isOneOf(value, CHALLENGE_CORRECTION_RELEASE_OPTIONS)) return;
+    this.updateSettings({ correctionRelease: value });
   }
 
   updateThreshold(value: string): void {

@@ -1,15 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -86,7 +75,6 @@ export class PlatformHomePageComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly organizations = inject(PlatformOrganizationsService);
-  private readonly injector = inject(Injector);
   protected readonly permissions = inject(PermissionsService);
 
   readonly pageSize = persistedPageSize(PAGE_SIZE.list);
@@ -143,10 +131,6 @@ export class PlatformHomePageComponent {
       ? organizations
       : this.i18n.t('organization.platform.summary.clear', { organizations });
   });
-  private readonly attentionList = viewChild(OrganizationAttentionListComponent);
-  private readonly searchField = viewChild(GenericSearchField, { read: ElementRef });
-  /** Set while a reactivation started from the review list waits for the refreshed directory. */
-  private focusAfterReactivation = false;
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
   protected readonly statusOptions = computed<GenericFilterChipOption[]>(() => [
@@ -207,27 +191,6 @@ export class PlatformHomePageComponent {
   protected readonly brandName = organizationBrandName;
   protected readonly logoSrc = organizationLogoSrc;
 
-  constructor() {
-    // The reactivated row leaves the review list: focus lands on the list, or on the search when the list is gone.
-    effect(() => {
-      this.attention();
-      if (!this.focusAfterReactivation) return;
-      this.focusAfterReactivation = false;
-      afterNextRender(
-        () => {
-          const list = this.attentionList();
-          if (list) {
-            list.focusTitle();
-            return;
-          }
-          const search = this.searchField()?.nativeElement as HTMLElement | undefined;
-          search?.querySelector('input')?.focus();
-        },
-        { injector: this.injector },
-      );
-    });
-  }
-
   protected menuItems(organization: PlatformOrganization): GenericMenuItem[] {
     const items: GenericMenuItem[] = [
       { id: 'view', label: this.i18n.t('organization.platform.viewDetails') },
@@ -261,11 +224,6 @@ export class PlatformHomePageComponent {
     void this.router.navigate(['/platform/organizations', organization.id], {
       queryParams: item.id === 'edit' ? { edit: '1' } : {},
     });
-  }
-
-  protected reactivateFromList(organization: PlatformOrganization): void {
-    this.focusAfterReactivation = true;
-    this.requestStatusChange(organization);
   }
 
   /** Suspending revokes every session of the organization, so it asks first. */
@@ -312,7 +270,6 @@ export class PlatformHomePageComponent {
       },
       error: (error: unknown) => {
         this.mutatingId.set(null);
-        this.focusAfterReactivation = false;
         this.toast.error(
           this.i18n.t(
             this.errorKind(error) === 'forbidden'
