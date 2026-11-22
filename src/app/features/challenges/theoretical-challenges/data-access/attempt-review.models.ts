@@ -48,12 +48,15 @@ export interface ReviewQuestion {
   points: number;
   /**
    * The question data as the student got it (options included), without the key; only for the
-   * types the page shows whole (MULTIPLE_CHOICE, TRUE_FALSE), null for the rest.
+   * types the page draws with the answer component, null for the rest (open answers).
    */
   payload: unknown;
   /** What the student answered, in the shape the backend corrector reads; undefined when nothing. */
   response: unknown;
-  /** The key of the question, only once the answers are revealed; undefined otherwise. */
+  /**
+   * The key of the question, only once the answers are revealed; undefined otherwise. A calculated
+   * choice carries the options of the draw too, so the component can mark them.
+   */
   answerKey: unknown;
 }
 
