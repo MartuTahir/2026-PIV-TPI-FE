@@ -1292,12 +1292,14 @@
             <div class="group-body single">
               <div class="group-field">
                 <app-allowed-items-picker
+                  [class.is-off]="isExam()"
+                  [attr.inert]="isExam() ? '' : null"
                   [offers]="itemOffers()"
                   [availableEffects]="availableItemEffects()"
                   [selected]="shownItemEffects()"
                   (selectedChange)="setItemEffects($event)"
                 />
-                @if (isGroupOwn('items')) {
+                @if (isGroupOwn('items') && !isExam()) {
                   <div class="group-reset">
                     <generic-button variant="ghost" size="sm" (click)="resetGroup('items')">
                       {{ 'entityEditor.overrides.reset' | t }}

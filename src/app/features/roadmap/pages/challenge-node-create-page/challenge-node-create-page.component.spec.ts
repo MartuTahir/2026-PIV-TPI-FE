@@ -951,6 +951,15 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
   });
 
+  it('saves zero retries on an existing node set to no lives', async () => {
+    page.setLivesMode('NONE');
+    expect(page.nodeRetries()).toBe('0');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit.mock.calls.at(-1)?.[2]).toMatchObject({ allowedRetries: 0 });
+  });
+
   it('unlocks every step and returns to the first invalid one on save', () => {
     expect(page.steps().every(step => !step.locked)).toBe(true);
     page.goTo(4);

@@ -3360,7 +3360,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * other rules are saved first, so trying would leave the node half changed.
    */
   inheritNodeRules(): void {
-    this.nodeRetries.set('');
+    this.nodeRetries.set(this.examOn() ? '0' : '');
     this.nodeTimeLimit.set('');
     if (!this.nodeAiLocked()) {
       this.nodeAi.set('inherit');
@@ -3369,9 +3369,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.nodeAiRoles.set(undefined);
       this.nodeAiRolesReset.set(true);
     }
-    this.nodeEffectsTouched.set(false);
-    this.nodeEffectsReset.set(true);
-    this.nodeEffectsInherited.set(true);
+    if (this.examOn()) {
+      this.nodeEffects.set([]);
+      this.nodeEffectsTouched.set(true);
+      this.nodeEffectsReset.set(false);
+      this.nodeEffectsInherited.set(false);
+    } else {
+      this.nodeEffectsTouched.set(false);
+      this.nodeEffectsReset.set(true);
+      this.nodeEffectsInherited.set(true);
+    }
   }
 
   toggleAiRole(role: AiRole): void {
@@ -3631,7 +3638,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** «No consume vida» has no attempts without losing one: the value goes back to none. */
   private clearRetries(): void {
     this.form.retries.set('0');
-    this.nodeRetries.set('');
+    this.nodeRetries.set(this.nodeId() ? '0' : '');
     this.form.settings.update(s => ({
       ...s,
       cooldownMinutes: 0,

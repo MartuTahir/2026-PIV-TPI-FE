@@ -3031,7 +3031,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (hasMandatoryChoice(this.nodeType())) {
       parts.push(
         this.i18n.t(
-          this.isMandatory()
+          this.isMandatory() || this.isExam()
             ? 'entityEditor.nodeOptions.summaryMandatory'
             : 'entityEditor.nodeOptions.summaryOptional',
         ),
@@ -3245,8 +3245,6 @@ export class EntityEditorDialogComponent implements OnInit {
    * are the two settings the backend ties to that flag.
    */
   setExam(isExam: boolean): void {
-    // An exam is mandatory by definition.
-    if (isExam) this.isMandatory.set(true);
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
     this.nodeType.set(target);
@@ -3393,7 +3391,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.retriesOrigin() === 'own') groups.push('retries');
     if (this.difficultyOrigin() === 'own') groups.push('difficulty');
     if (this.supportsAiConfig() && this.aiOrigin() === 'own') groups.push('ai');
-    if (!this.itemEffectsInherited()) groups.push('items');
+    if (!this.isExam() && !this.itemEffectsInherited()) groups.push('items');
     return groups;
   });
 
@@ -3601,7 +3599,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.setAiOrigin('inherit');
         break;
       case 'items':
-        this.itemEffects.set([...ITEM_EFFECTS]);
+        if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
         break;
       case 'lives':
         break;
@@ -3614,7 +3612,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.setRetriesOrigin('inherit');
     this.setDifficultyOrigin('inherit');
     this.setAiOrigin('inherit');
-    this.itemEffects.set([...ITEM_EFFECTS]);
+    if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
   }
 
   // ------------------------------------------------------------------ challenge selection

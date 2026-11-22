@@ -3678,12 +3678,55 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.isMandatory()).toBe(false);
 
     component.setExam(true);
-    expect(component.isMandatory()).toBe(true);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.nodeOptionsSummary()).toContain('Obligatorio');
+
+    component.setExam(false);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.dirty()).toBe(false);
+
+    component.setExam(true);
 
     component.setItemEffects([]);
     component.itemEffects.set([]);
     component.setItemEffects(['XP_MULTIPLIER']);
     expect(component.itemEffects()).toEqual([]);
+  });
+
+  it('keeps exam items empty through item reset actions and makes the picker inert', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    component.setExam(true);
+    component.itemEffects.set([]);
+    component.resetGroup('items');
+    component.inheritEverything();
+
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
+    expect(component.ownGroups()).not.toContain('items');
+
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const picker = root.querySelector('app-allowed-items-picker');
+    expect(picker?.hasAttribute('inert')).toBe(true);
+    expect(picker?.classList.contains('is-off')).toBe(true);
+    expect(root.querySelector('.group-reset')).toBeNull();
   });
 });
 
