@@ -376,13 +376,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--tpi-bg) 7000%, transparent);
+  background: color-mix(in srgb, var(--tpi-bg) 70%, transparent);
   color: var(--tpi-text);
 }
 
 .hex-overlay-error {
   gap: var(--space-3);
-  background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
+  background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
 }
 
 .hud-btn {

@@ -749,6 +749,8 @@ describe('PlayComponent', () => {
     expect(el.hasAttribute('data-worlds-header')).toBe(true);
     const loader = el.querySelector('.hex-overlay app-avatar-run-loader');
     expect(loader?.getAttribute('aria-busy')).toBe('true');
+    // The world is the backdrop: the loader floats over it without its own card.
+    expect(loader?.classList.contains('is-bare')).toBe(true);
     expect(loader?.querySelector('.message')?.textContent?.trim()).toBe('Cargando…');
     // jsdom has no WebGL context: the screen must still say something is happening.
     expect(loader?.querySelector('generic-spinner')).not.toBeNull();
