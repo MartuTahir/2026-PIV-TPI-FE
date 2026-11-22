@@ -8,7 +8,6 @@ import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   computeTotals,
   MAX_TESTS,
-  rescaleToTotal,
   splitEvenly,
   totalsLimitErrors,
   weightsSumError,
@@ -71,8 +70,6 @@ export class TestTotalsComponent {
 
   /** Weight of each card in order, computed by {@link splitEvenly}. */
   readonly split = output<number[]>();
-  /** Weight of each card in order, computed by {@link rescaleToTotal}. */
-  readonly adjust = output<number[]>();
 
   readonly displayedServerErrors = computed(() =>
     this.serverErrors().filter(
@@ -118,13 +115,6 @@ export class TestTotalsComponent {
   readonly weightsError = computed(() => weightsSumError(this.cards()));
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
-  /** The rescaled weights while the sum is wrong and every weight is above 0, otherwise `null`. */
-  readonly adjustedPoints = computed(() => {
-    if (!this.weightsError()) {
-      return null;
-    }
-    return rescaleToTotal(this.cards().map(card => card.points ?? 0));
-  });
 
   /** "2 pruebas": how many tests there are, flagged at the maximum. */
   readonly testsText = computed(() => {
@@ -208,14 +198,6 @@ export class TestTotalsComponent {
     }
     return count > MAX_TESTS ? this.i18n.t('autoGrading.totals.splitTooMany') : '';
   });
-
-  /** Emits the rescaled weights; does nothing while the adjustment is not offered. */
-  onAdjust(): void {
-    const points = this.adjustedPoints();
-    if (points !== null) {
-      this.adjust.emit(points);
-    }
-  }
 
   /** Emits the even split; does nothing while the split is not possible. */
   onSplit(): void {

@@ -440,7 +440,12 @@
                   {{ 'challengeNodeCreate.errors.contentFailed' | t }}
                 </generic-callout>
               }
-              @if (rulesInWizard()) {
+              @if (rulesInWizard() && form.ideTutorial()) {
+                <!-- The IDE tutorial uses none of these rules: no AI, attempts, pass mark or items. -->
+                <generic-callout tone="info" [live]="false" data-testid="tutorial-rules-notice">
+                  <p>{{ 'challengeCreate.ui.definition.ideTutorialRulesNotice' | t }}</p>
+                </generic-callout>
+              } @else if (rulesInWizard()) {
                 <!-- Figma 2.4a–c: one card, the items, attempts and AI in disclosures. -->
                 <app-challenge-rules-step
                   [type]="form.type() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL'"
@@ -1206,6 +1211,19 @@
 
                     <ng-container [ngTemplateOutlet]="technologyCallouts" />
 
+                    <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                    @if (offersIdeTutorial()) {
+                      <div class="field cn-ide-tutorial">
+                        <generic-switch
+                          [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                          [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                          [checked]="form.ideTutorialChosen()"
+                          (checkedChange)="form.chooseIdeTutorial($event)"
+                          [disabled]="saving()"
+                        />
+                      </div>
+                    }
+
                     <generic-callout tone="info" density="compact" [live]="false">
                       <p>{{ 'challengeNodeCreate.content.practicalWizard.draftNotice' | t }}</p>
                     </generic-callout>
@@ -1296,6 +1314,19 @@
                           }
                         </div>
                       </div>
+
+                      <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                      @if (offersIdeTutorial()) {
+                        <div class="field cn-ide-tutorial">
+                          <generic-switch
+                            [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                            [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                            [checked]="form.ideTutorialChosen()"
+                            (checkedChange)="form.chooseIdeTutorial($event)"
+                            [disabled]="saving()"
+                          />
+                        </div>
+                      }
 
                       <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
                         <div class="lbl cn-tech-head">
