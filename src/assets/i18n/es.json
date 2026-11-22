@@ -39335,7 +39335,8 @@
             "approval": "Aprobación",
             "attempts": "Intentos promedio",
             "pending": "A corregir",
-            "noData": "Sin datos"
+            "noData": "Sin datos",
+            "noun": "desafíos"
           },
           "heatmap": {
             "caption": "Mapa de notas por alumno y desafío",
@@ -39373,7 +39374,8 @@
             "score": "Nota promedio",
             "noData": "Sin datos",
             "untitled": "Práctico {{ number }}",
-            "ai": "Corrección con IA"
+            "ai": "Corrección con IA",
+            "noun": "prácticos"
           },
           "noData": {
             "title": "Todavía no hay entregas",
