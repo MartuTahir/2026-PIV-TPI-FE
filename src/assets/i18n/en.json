@@ -34616,9 +34616,9 @@
         "saving": "A save is still in progress."
       },
       "warning": {
-        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "files": "Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
-        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },

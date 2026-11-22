@@ -134,7 +134,7 @@ import {
   TEST_PRESET,
   validationOf,
 } from '../../data-access/rubric-document-testing';
-import { RubricDocument } from '../../data-access/rubric-document.models';
+import { IDLE_VALIDATION, RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
@@ -2047,6 +2047,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.saveError()).toBeTruthy();
+    });
+
+    it('translates the failure announcement again when the language changes', () => {
+      const i18n = TestBed.inject(I18nPort);
+      const spanish = i18n.t.bind(i18n);
+      const english = englishI18n();
+      vi.spyOn(i18n, 't').mockImplementation((key, params) =>
+        i18n.lang() === 'en' ? english.t(key, params) : spanish(key, params),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.componentInstance.saveHeader();
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
+      const spanishText = fixture.componentInstance.saveMessage();
+      expect(spanishText).not.toBe('');
+
+      void i18n.setLang('en');
+
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        english.t('practicalAuthoringV2.saveError'),
+      );
+      expect(fixture.componentInstance.saveMessage()).not.toBe(spanishText);
     });
 
     it('sends nothing when there is nothing it can save', () => {
@@ -4950,6 +4976,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
       });
 
+      it('keeps the blocked-save announcement fixed when the hint changes afterwards', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+        const announced = fixture.componentInstance.saveMessage();
+        expect(announced).toContain('Corregí los problemas de la rúbrica');
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        tab.validation.set(IDLE_VALIDATION);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.headerHint()).not.toBe(announced);
+        expect(fixture.componentInstance.saveMessage()).toBe(announced);
+      });
+
       it('saves the files and says the invalid rubric is still pending', () => {
         const host = openRubric();
         makeDirty();
@@ -5220,7 +5264,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(dialogButtons).toContain('Salir sin guardar');
         expect(text).toContain('cambios sin guardar en el desafío: 1');
         expect(text).toContain(
-          'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
+          'Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.',
         );
         expect(text).not.toContain('La rúbrica no se guarda sola');
       });

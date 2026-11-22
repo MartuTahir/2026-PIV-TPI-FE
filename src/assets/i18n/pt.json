@@ -34746,9 +34746,9 @@
         "saving": "Há um salvamento em andamento que ainda não foi concluído."
       },
       "warning": {
-        "files": "Os arquivos mantêm um rascunho local neste navegador, mas não são salvos no desafio.",
+        "files": "Suas alterações mantêm um rascunho local neste navegador, mas não são salvas no desafio.",
         "rubric": "A rubrica não é salva sozinha: se você sair agora, suas alterações são perdidas.",
-        "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Os arquivos mantêm um rascunho local neste navegador, mas não estão salvos no desafio.",
+        "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Suas alterações mantêm um rascunho local neste navegador, mas não estão salvas no desafio.",
         "budget": "O orçamento não é salvo sozinho: se você sair agora, a alteração é perdida.",
         "saving": "Se sair agora, o salvamento pode não ser concluído."
       },

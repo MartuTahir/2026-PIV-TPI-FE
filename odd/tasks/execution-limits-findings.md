@@ -25,3 +25,4 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 ## Log
 
 - L1 (2026-11-22, coordinator): do S2 and S3 in es/en/pt; S1 only if small and tested; do not invent rows; document N1 and N2 as not reproducible without claiming more than was verified.
+- L3 (PR #3087 review): `unsavedLeave.warning.files` / `both` now say "Tus cambios conservan un borrador local..." (es/en/pt) so the second paragraph also fits when the change was a limit.

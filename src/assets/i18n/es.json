@@ -34616,9 +34616,9 @@
         "saving": "Hay un guardado en curso que todavía no terminó."
       },
       "warning": {
-        "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "files": "Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
-        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "budget": "El presupuesto no se guarda solo: si salís ahora, se pierde el cambio.",
         "saving": "Si salís ahora, puede que el guardado no se complete."
       },

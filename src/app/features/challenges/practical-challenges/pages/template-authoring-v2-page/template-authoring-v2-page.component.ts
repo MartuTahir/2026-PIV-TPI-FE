@@ -387,15 +387,18 @@ function undoShortcut(): string {
 /** What an undo puts back: the snapshot without what only the merge knows. */
 type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
 
-/** A status text that is a function of the language: `set` takes a sentence or how to build it. */
-function liveMessage(): (() => string) & { set(value: string | (() => string)): void } {
-  const source = signal<string | (() => string)>('');
+/**
+ * A status text that is a function of the language: `set` takes `''` (clear) or how to build the
+ * sentence, never an already translated string, so a language switch always rewrites it.
+ */
+function liveMessage(): (() => string) & { set(value: '' | (() => string)): void } {
+  const source = signal<'' | (() => string)>('');
   const text = computed(() => {
     const value = source();
     return typeof value === 'string' ? value : value();
   });
   return Object.assign(() => text(), {
-    set: (value: string | (() => string)) => source.set(value),
+    set: (value: '' | (() => string)) => source.set(value),
   });
 }
 
@@ -5048,8 +5051,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
     } else if (this.headerHint()) {
-      // Nothing can be saved: announce why, since the button stays focusable.
-      this.saveMessage.set(() => this.headerHint() ?? '');
+      // Nothing can be saved: announce why, since the button stays focusable. The reason is fixed
+      // now, so later changes of the hint do not announce anything the teacher did not ask for.
+      const hint = this.headerHint() ?? '';
+      const key = this.saveBlockedKey()
+        ? this.saveBlockedKey()
+        : this.autoGradingSaveReason()
+          ? null
+          : 'practicalAuthoringV2.rubricSaveBlocked';
+      this.saveMessage.set(() => (key ? this.i18n.t(key) : hint));
     }
   }
 
@@ -7040,9 +7050,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     onSettled?: (saved: boolean) => void,
     params?: { component: string },
   ): void {
-    const error = this.i18n.t(key, params);
-    this.saveMessage.set(error);
-    this.saveError.set(error);
+    this.saveMessage.set(() => this.i18n.t(key, params));
+    this.saveError.set(this.i18n.t(key, params));
     this.settleSave(false, onSettled);
   }
 
