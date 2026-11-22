@@ -1,10 +1,18 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
+import {
+  CanActivateFn,
+  ResolveFn,
+  Router,
+  Routes,
+  UrlMatchResult,
+  UrlSegment,
+} from '@angular/router';
 
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../core/organization/organization-route.util';
+import { I18nPort } from '../../core/i18n';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
 const SECTION_PATHS = new Set(['movements', 'inventory']);
@@ -62,6 +70,18 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
   { matcher: courseInventoryMatcher, canActivate: [toGlobalInventory], children: [] },
 ];
 
+const accountingTitle: ResolveFn<string> = route => {
+  const i18n = inject(I18nPort);
+  switch (route.paramMap.get('view')) {
+    case 'movements':
+      return i18n.t('accounting.page.movements');
+    case 'inventory':
+      return i18n.t('accounting.page.inventory');
+    default:
+      return i18n.t('accounting.page.wallet');
+  }
+};
+
 /**
  * `/accounting` is the wallet of Economía, `/accounting/movements` the full list of its movements
  * (`?scope=auctions` for the auctions only) and `/accounting/inventory` its inventory.
@@ -69,6 +89,8 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
 export const ACCOUNTING_ROUTES: Routes = [
   {
     matcher: accountingViewMatcher,
+    title: accountingTitle,
+    data: { breadcrumbHidden: true },
     loadComponent: () =>
       import('./pages/accounting-page/accounting-page.component').then(
         m => m.AccountingPageComponent,

@@ -128,7 +128,9 @@ const adminCourses: NavItem = { ...courses, labelKey: 'admin.backoffice.nav.cour
  */
 const studentCourses: NavItem = {
   ...courses,
-  // Mis cursos is the student's home (the courses and the summary widgets): it leads to the
+  labelKey: 'navbar.items.dashboard',
+  icon: 'home',
+  // Inicio is the student's home (the courses and the summary widgets): it leads to the
   // dashboard and stays lit on the course list and inside every course.
   path: '/dashboard',
   namedHome: true,

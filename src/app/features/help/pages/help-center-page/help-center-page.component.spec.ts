@@ -182,7 +182,7 @@ describe('HelpCenterPageComponent', () => {
     expect(page.page()).toBe(0);
   });
 
-  it('opens a guide with a back button, a hero with its category and art, and flat steps', () => {
+  it('opens a guide with a hero with its category and art, and flat steps', () => {
     // GIVEN: a guide that has its own scheme
     grants.set(new Set(['readCourseContent']));
     params.next(convertToParamMap({ article: 'community-search-feed' }));
@@ -191,9 +191,8 @@ describe('HelpCenterPageComponent', () => {
     render();
 
     // THEN
-    const back = host().querySelector<HTMLAnchorElement>('.help-center > a');
-    expect(back?.textContent?.trim()).toBe('Volver al centro de ayuda');
-    expect(back?.getAttribute('href')).not.toContain('article');
+    // The way back to the help center is the shell's back link, not one inside the page.
+    expect(host().querySelector('.help-center > a')).toBeNull();
     const hero = host().querySelector('article.guide app-help-hero')!;
     expect(hero.querySelector('h1')?.textContent).toContain('Cómo buscar y recorrer publicaciones');
     expect(hero.querySelector('.pill')?.textContent?.trim()).toBe('Comunidad');
