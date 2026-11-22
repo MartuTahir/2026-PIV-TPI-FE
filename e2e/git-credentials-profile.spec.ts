@@ -53,10 +53,8 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await page.keyboard.press('Escape');
     await expect(drawer).not.toBeVisible();
 
-    await page
-      .getByRole('checkbox', { name: 'Seleccionar Notebook personal' })
-      .check({ force: true });
-    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check({ force: true });
+    await page.getByRole('checkbox', { name: 'Seleccionar Notebook personal' }).check();
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check();
     await expect(page.getByText('2 seleccionadas')).toBeVisible();
     await page.getByRole('button', { name: 'Revocar seleccionadas' }).click();
     const confirm = page.getByRole('alertdialog');
@@ -95,8 +93,8 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await expect(page.locator('generic-table tbody tr')).toHaveCount(9);
 
     // Groups are made from the selection bar: «Agrupar» creates one and moves the rows into it.
-    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check({ force: true });
-    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 5' }).check({ force: true });
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check();
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 5' }).check();
     await expect(page.getByText('2 seleccionadas')).toBeVisible();
     await page.getByRole('button', { name: 'Agrupar' }).click();
     // The kit popover panel and the assign panel inside it share the name: use the inner one.
@@ -127,7 +125,7 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await expect(page.getByRole('row', { name: /Equipo 4/ })).toContainText('Nuevo grupo');
 
     // An existing group from the same popover.
-    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 6' }).check({ force: true });
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 6' }).check();
     await page.getByRole('button', { name: 'Agrupar' }).click();
     await page
       .getByRole('dialog', { name: 'Mover a un grupo' })

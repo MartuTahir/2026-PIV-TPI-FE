@@ -4,6 +4,10 @@ The suites need three different servers, so they run in three groups. Every spec
 asserts the Spanish copy: `playwright.config.ts` sets the browser locale to
 `es-AR`, because the app boots in the browser's language when it supports it.
 
+That locale is global: a new spec that asserts English (or the fallback language)
+runs in Spanish too unless it overrides it with `test.use({ locale: 'en-US' })`
+at the top of its `describe`.
+
 | Group                                   | Servers                                                                                            | Command                                                                    |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Most specs                              | `ng serve` (4200) and `npm run mock:auth` (8001); the runner starts both when they are not running | `npx playwright test --grep-invert "calibration\|grading-plan"`            |

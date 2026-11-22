@@ -145,12 +145,9 @@ async function openStyleRow(page: Page, width: number, height: number): Promise<
   await page.locator('app-rubric-style-criteria .criterion').first().waitFor({ timeout: 30_000 });
 }
 
-/** Geometry of the cards and of every scroll container inside the code blocks. */
-const measure = async (page: Page) => {
-  // The code font swaps in late on a busy machine and changes every snippet's width: measure after.
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.waitForTimeout(100);
-  return page.evaluate(() => {
+/** Geometry of the cards and of every scroll container inside the code blocks, read once. */
+const snapshot = (page: Page) =>
+  page.evaluate(() => {
     const panel = document.querySelector('app-rubric-style-criteria')!;
     const cards = [...panel.querySelectorAll('.criterion')].map(card => {
       const box = card.getBoundingClientRect();
@@ -188,6 +185,28 @@ const measure = async (page: Page) => {
       pageOverflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
+
+/**
+ * Geometry once the layout has settled. The code font swaps in late on a busy machine and changes
+ * every snippet's width, so read until two consecutive snapshots match instead of sleeping.
+ */
+const measure = async (page: Page) => {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let previous = '';
+  let settled: Awaited<ReturnType<typeof snapshot>> | undefined;
+  await expect
+    .poll(
+      async () => {
+        settled = await snapshot(page);
+        const current = JSON.stringify(settled);
+        const stable = current === previous;
+        previous = current;
+        return stable;
+      },
+      { message: 'the Style row layout settles', intervals: [100, 100, 250, 500] },
+    )
+    .toBe(true);
+  return settled!;
 };
 
 test.describe('the Style row of the rubric tab', () => {
