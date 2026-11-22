@@ -16,6 +16,8 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -953,6 +955,100 @@ describe('GraphEditorPageComponent creation entry points', () => {
       ).toContain('Sección');
     },
   );
+
+  it('opens ResourceWizard in edit mode for file/link/video/text nodes and keeps navigateNodeEdit for repos and challenges', () => {
+    const contents = signal<CourseContent[]>([
+      {
+        id: 'content-pdf',
+        courseCohortId: 'course-1',
+        courseSectionId: 'sec-1',
+        type: 'FILE',
+        title: 'Apunte PDF',
+        externalUrl: null,
+        fileName: 'apunte.pdf',
+        contentType: 'application/pdf',
+        size: 1024,
+        status: 'READY',
+        createdDatetime: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'content-repo',
+        courseCohortId: 'course-1',
+        courseSectionId: 'sec-1',
+        type: 'GITHUB_REPO',
+        title: 'Repo TP',
+        externalUrl: 'https://github.com/utn/tp',
+        fileName: null,
+        contentType: null,
+        size: null,
+        status: 'READY',
+        createdDatetime: '2026-01-01T00:00:00Z',
+      },
+    ]);
+    TestBed.overrideProvider(CourseContentService, {
+      useValue: {
+        listContents: () => ({
+          value: contents,
+          error: signal(null),
+          isLoading: signal(false),
+          reload: vi.fn(),
+        }),
+        getContent: vi.fn((id: string) => of(contents().find(c => c.id === id))),
+      },
+    });
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1'
+          ? {
+              ...section,
+              courseSectionId: 'sec-1',
+              activities: [
+                ...section.activities.map(activity =>
+                  activity.id === 'D' ? { ...activity, contentId: 'content-pdf' } : activity,
+                ),
+                {
+                  id: 'R',
+                  name: 'Repo TP',
+                  type: 'theory' as const,
+                  isMandatory: true,
+                  positionX: 0,
+                  positionY: 0,
+                  contentId: 'content-repo',
+                },
+              ],
+            }
+          : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.nodeAction({ id: 'D', action: 'edit' });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.resourceWizardUnitId()).toBe('u1');
+    expect(page.resourceWizardEdit()).toMatchObject({
+      contentId: 'content-pdf',
+      kind: 'file',
+      title: 'Apunte PDF',
+    });
+
+    page.closeResourceWizard();
+    page.nodeAction({ id: 'R', action: 'edit' });
+    expect(page.resourceWizardUnitId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'content', 'R', 'edit'],
+      expect.any(Object),
+    );
+
+    navigate.mockClear();
+    page.nodeAction({ id: 'B', action: 'edit' });
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'challenge', 'B', 'edit'],
+      expect.any(Object),
+    );
+  });
 
   it('opens the shared ResourceWizard host instead of navigating to content/new when creating a resource', () => {
     const { page, view, sectionsSignal } = mount({});

@@ -52,6 +52,7 @@ import { injectCourseName } from '../../data-access/course-name';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { contentPreviewKindOf } from '../../../courses/data-access/content-preview';
+import { indexingOf, teacherNoticeOf } from '../../../courses/data-access/course-content-indexing';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { isHtmlPage } from '../../../courses/data-access/html-page';
@@ -78,6 +79,7 @@ import {
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
 import type {
+  Activity,
   CatalogRelationType,
   PrerequisiteMode,
   RuleGroup,
@@ -111,6 +113,7 @@ import {
   type EditorRelationFilter,
 } from '../../domain/graph-editor-projection';
 import {
+  canBePrerequisite,
   describePrerequisiteRejection,
   prerequisitePolicy,
   type PrerequisiteRejection,
@@ -142,8 +145,13 @@ import {
 } from '../../ui/labels';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
-import type { ResourceEditTarget } from '../../ui/resource-wizard/resource-wizard.edit';
-import type { WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
+import {
+  availabilityOfWindow,
+  previousNodeIn,
+  requirementOfIds,
+  type ResourceEditTarget,
+} from '../../ui/resource-wizard/resource-wizard.edit';
+import type { ResourceKind, WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -1184,8 +1192,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (request.action !== 'edit' && request.action !== 'change') this.openContextualPanel();
     if (request.action === 'rule') {
       this.openRules('node', node.id);
-    } else if (request.action === 'edit' || request.action === 'change') {
-      this.navigateNodeEdit(node, request.action === 'change');
+    } else if (request.action === 'edit') {
+      this.editNodeFromGraph(node);
+    } else if (request.action === 'change') {
+      this.navigateNodeEdit(node, true);
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
@@ -1196,6 +1206,86 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.moveSectionError.set('');
       this.moveDialogOpen.set(true);
     } else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
+  }
+
+  /**
+   * Mirrors the simple view (`RoadmapSectionNodesComponent.edit`): a reading node linked to a
+   * file, link, video or text resource opens `ResourceWizard` in edit mode; repositories,
+   * challenges and other nodes keep `navigateNodeEdit`.
+   */
+  private editNodeFromGraph(node: EditorNode): void {
+    const activity = this.activities().get(node.id);
+    const content = activity ? this.resourceContentOf(activity) : undefined;
+    if (activity && content && content.type !== 'GITHUB_REPO') {
+      this.openResourceEdit(node, activity, content);
+      return;
+    }
+    if (activity?.type === 'theory' && activity.contentId && this.cohortContents.isLoading()) {
+      // error-toast-exempt: falls back to the node edit page if the lookup fails
+      this.contentService.getContent(activity.contentId).subscribe({
+        next: fetched => {
+          if (fetched.type !== 'GITHUB_REPO') this.openResourceEdit(node, activity, fetched);
+          else this.navigateNodeEdit(node, false);
+        },
+        error: () => this.navigateNodeEdit(node, false),
+      });
+      return;
+    }
+    this.navigateNodeEdit(node, false);
+  }
+
+  private resourceContentOf(activity: Activity): CourseContent | undefined {
+    if (activity.type !== 'theory') return undefined;
+    if (activity.contentId) return this.cohortContentsById().get(activity.contentId);
+    if (!activity.resourceUrl) return undefined;
+    return this.readyCohortContents().find(
+      content =>
+        content.type !== 'FILE' &&
+        content.type !== 'HTML_INTERACTIVE' &&
+        content.type !== 'GITHUB_REPO' &&
+        content.externalUrl === activity.resourceUrl,
+    );
+  }
+
+  private openResourceEdit(node: EditorNode, activity: Activity, content: CourseContent): void {
+    const unit = this.store.sectionById(node.unitId);
+    if (!unit) return;
+    const richContentFormat =
+      content.type === 'HTML_INTERACTIVE'
+        ? 'interactive'
+        : isHtmlPage(content)
+          ? 'html'
+          : contentPreviewKindOf(content) === 'markdown'
+            ? 'markdown'
+            : undefined;
+    const kind: ResourceKind = richContentFormat
+      ? 'text'
+      : content.type === 'LINK'
+        ? 'link'
+        : content.type === 'VIDEO_EXTERNAL'
+          ? 'video'
+          : 'file';
+    const indexingKind =
+      content.type === 'VIDEO_EXTERNAL' ? 'VIDEO' : content.type === 'LINK' ? 'LINK' : 'FILE';
+    const previous = previousNodeIn(unit.activities, activity.id, canBePrerequisite);
+    this.creationTrigger =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.openResourceWizard(node.unitId, {
+      rowKey: activity.id,
+      contentId: content.id,
+      kind,
+      title: content.title,
+      description: '',
+      url: content.externalUrl ?? '',
+      textFormat: richContentFormat ?? 'markdown',
+      node: activity,
+      availability: availabilityOfWindow(activity.availableFrom, activity.availableUntil),
+      requirement: requirementOfIds(
+        prerequisitesOf(this.store.connections(), activity.id),
+        previous?.id,
+      ),
+      indexingNotice: teacherNoticeOf(indexingOf(content), { kind: indexingKind }),
+    });
   }
 
   private navigateNodeEdit(node: EditorNode, change: boolean): void {
