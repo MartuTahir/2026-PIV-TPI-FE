@@ -68,8 +68,8 @@ export type RetestItemStage =
   | 'SETTLED';
 
 /**
- * Where a whole batch stands, in the order the professor lives it: the attempts run, the AI may wait for an
- * authorization and then score, the grades are reviewed and confirmed.
+ * Where a whole batch stands, in the order the professor lives it: the attempts run, the AI scores the ones that need
+ * it (it starts by itself), the grades are reviewed and confirmed.
  */
 export type RetestBatchPhase = 'RUNNING' | 'AWAITING_AI' | 'AI_RUNNING' | 'READY' | 'CONFIRMED';
 
@@ -112,10 +112,6 @@ export interface CreateRetestRequest {
   readonly attemptIds?: readonly string[];
   /** Optional: when it is empty the backend writes "Revision N published". */
   readonly reason?: string;
-  /** Ignored by the backend, which decides by itself; no screen sends it anymore. */
-  readonly llmPolicy?: RetestLlmPolicy;
-  /** Ignored by the backend, which decides by itself; no screen sends it anymore. */
-  readonly rubricMode?: RetestRubricMode;
 }
 
 /**
@@ -270,9 +266,10 @@ export const canRetry = (item: RetestItem): boolean =>
     item.reasonCode === 'AI_UNAVAILABLE');
 
 /**
- * Tells whether the batch is waiting for the professor to authorize the spend of the AI evaluator.
+ * Tells whether some attempt of the batch still waits for the AI evaluator to score it. Nothing is asked of the
+ * professor: asking for the batch already authorized the spend, the AI starts by itself.
  * @param batch the batch
- * @returns true when at least one attempt waits for that authorization
+ * @returns true when at least one attempt waits for the AI
  */
 export const awaitsAiAuthorization = (batch: RetestBatch): boolean =>
   (batch.summary?.awaitingAi ?? 0) > 0;
@@ -289,7 +286,8 @@ export const canConfirm = (batch: RetestBatch): boolean =>
   batch.confirmedAt == null && batch.summary?.finished === true && !awaitsAiAuthorization(batch);
 
 /**
- * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI reinference is.
+ * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI is about to score
+ * or is scoring them.
  *
  * `confirmed_at` can arrive absent instead of null (the backend omits null header fields), so the check is
  * loose on purpose.
@@ -298,7 +296,7 @@ export const canConfirm = (batch: RetestBatch): boolean =>
  */
 export const isInProgress = (batch: RetestBatch): boolean => {
   const phase = phaseOf(batch);
-  return phase === 'RUNNING' || phase === 'AI_RUNNING';
+  return phase === 'RUNNING' || phase === 'AWAITING_AI' || phase === 'AI_RUNNING';
 };
 
 /**

@@ -43433,13 +43433,8 @@
       "studentNumber": "Legajo {{ number }}"
     },
     "options": {
-      "reasonLabel": "Motivo de la reevaluación",
-      "reasonHelp": "Queda registrado en el lote y en cada revisión de nota. Hasta 2000 caracteres.",
-      "reasonRequired": "Escribí el motivo para poder pedir la reevaluación.",
-      "rubricLabel": "Calificar con la rúbrica actual del desafío",
-      "rubricHelp": "Por defecto cada intento conserva la rúbrica con la que empezó. Activalo solo si cambiaste la rúbrica y querés aplicarla a estos intentos.",
-      "reinferLabel": "Volver a pedirle la nota a la IA si cambió lo que ve",
-      "reinferHelp": "Solo para intentos con plan de calificación. Si los resultados de los tests cambiaron, los criterios de IA se puntúan de nuevo. No gasta nada hasta que autorices las llamadas que te muestra el lote. Si lo apagás, la IA conserva las notas que dio con los tests anteriores."
+      "reasonLabel": "Motivo (opcional)",
+      "reasonHelp": "Queda registrado en el lote y en cada revisión de nota. Si lo dejás vacío se completa con la versión publicada. Hasta 2000 caracteres."
     },
     "request": {
       "submit": "Reevaluar intentos",
@@ -43516,7 +43511,7 @@
         "GRADED": "Con su primera nota"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Espera tu autorización",
+        "AWAITING_AUTHORIZATION": "Espera a la IA",
         "RUNNING": "La IA está puntuando",
         "READY": "Puntuado de nuevo",
         "UNAVAILABLE": "No se pudo puntuar"
@@ -43527,7 +43522,7 @@
       "updatedLive": "Actualizado a las {{ time }}. Se actualiza solo, no hace falta recargar.",
       "updatedAt": "Actualizado a las {{ time }}.",
       "pendingGrade": "Esperando el resultado…",
-      "awaitingAiGrade": "Espera la autorización de IA",
+      "awaitingAiGrade": "Espera a la IA",
       "progress": {
         "label": "Intentos que ya terminaron",
         "value": "{{ done }} de {{ total }}"
@@ -43546,11 +43541,11 @@
         },
         "AI_RUNNING": {
           "label": "La IA está puntuando",
-          "detail": "Los tests ya corrieron; la IA está puntuando los criterios que autorizaste. Todavía no cambió ninguna nota."
+          "detail": "Los tests ya corrieron; la IA está puntuando los criterios que lo necesitan. Todavía no cambió ninguna nota."
         },
         "AWAITING_AI": {
-          "label": "Falta tu autorización para usar la IA",
-          "detail": "Los tests ya corrieron. Autorizá las llamadas a la IA para terminar el lote; hasta entonces no se puede confirmar."
+          "label": "La IA va a puntuar",
+          "detail": "Los tests ya corrieron. La IA va a puntuar los criterios que lo necesitan: no hace falta que hagas nada. Todavía no cambió ninguna nota."
         },
         "READY": {
           "label": "Listo para confirmar",
@@ -43567,26 +43562,12 @@
         "RUNNING": "Corriendo los tests",
         "AI_RUNNING": "La IA está puntuando",
         "FIRST_RUNNING": "Corrigiendo (primera nota)",
-        "AWAITING_AI": "Espera tu autorización de IA",
+        "AWAITING_AI": "Espera a la IA",
         "READY": "Lista para confirmar",
         "FIRST_GRADED": "Recibió su primera nota",
         "FAILED": "Falló",
         "SKIPPED": "No se corrigió"
       }
-    },
-    "ai": {
-      "title": "Falta tu autorización para usar la IA",
-      "body": "Los resultados de los tests cambiaron, así que hay que puntuar de nuevo los criterios de IA de {{ attempts }}. Son {{ calls }} en total y gastan cupo de IA del curso. Hasta que lo autorices no se confirma ninguna nota del lote.",
-      "attempts": "{{ count }} intentos",
-      "attemptsOne": "1 intento",
-      "calls": "{{ count }} llamadas",
-      "callsOne": "1 llamada",
-      "authorize": "Autorizar {{ count }} llamadas",
-      "authorizeOne": "Autorizar 1 llamada",
-      "authorizing": "Autorizando…",
-      "awaiting": "La IA espera tu autorización para volver a puntuar.",
-      "failed": "No pudimos autorizar el gasto. Probá de nuevo.",
-      "running": "La IA está puntuando los intentos autorizados. Esta pantalla se actualiza sola."
     },
     "confirm": {
       "button": "Confirmar y aplicar las notas",
@@ -43609,7 +43590,7 @@
       "submit": "Aplicar las notas",
       "submitting": "Aplicando…",
       "failed": "No pudimos confirmar el lote. Revisá el estado y probá de nuevo.",
-      "notReady": "Todavía no se puede confirmar: hay intentos corriendo o esperando la autorización de la IA.",
+      "notReady": "Todavía no se puede confirmar: hay intentos corriendo o esperando a la IA.",
       "nothing": "No hay notas nuevas para aplicar."
     },
     "gradeReview": {
@@ -43650,7 +43631,7 @@
       "batch": {
         "RUNNING": "Hay una reevaluación en curso: terminaron {{ done }} de {{ total }} intentos. Ninguna nota cambia hasta que la confirmes.",
         "AI_RUNNING": "La IA está puntuando los intentos de la reevaluación. Ninguna nota cambia hasta que la confirmes.",
-        "AWAITING_AI": "La reevaluación espera tu autorización para usar la IA.",
+        "AWAITING_AI": "La IA va a puntuar la reevaluación. Ninguna nota cambia hasta que la confirmes.",
         "READY": "La reevaluación terminó. Revisá las notas y confirmalas."
       }
     },
@@ -43677,6 +43658,16 @@
       "requesting": "Pidiendo la recorrección…",
       "detail": "Ver detalle",
       "continue": "Continuar"
+    },
+    "plan": {
+      "title": "Qué va a hacer el sistema",
+      "outdated": "La versión {{ revision }} está publicada y tiene {{ attempts }} corregidas con una versión anterior.",
+      "sandbox": "En el sandbox se vuelven a correr: {{ attempts }}.",
+      "ai": "La IA puede tener que puntuar de nuevo {{ attempts }}, hasta {{ calls }}. Pedir la recorrección autoriza ese gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} llamadas",
+      "callsOne": "1 llamada"
     }
   },
   "calibrationFlow": {

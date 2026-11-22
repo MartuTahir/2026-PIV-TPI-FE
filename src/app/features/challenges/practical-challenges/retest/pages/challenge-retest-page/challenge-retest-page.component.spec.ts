@@ -120,8 +120,7 @@ const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
 /** The protected members the specs drive, as the template does. */
 interface PageInternals {
   readonly reason: { set(value: string): void };
-  readonly reinfer: { set(value: boolean): void };
-  readonly rubricCurrent: { set(value: boolean): void };
+  readonly planText: () => string;
   readonly selected: () => ReadonlySet<string>;
   readonly excluded: { set(value: ReadonlySet<string>): void };
   readonly batch: { set(value: RetestBatch | null): void; (): RetestBatch | null };
@@ -129,7 +128,6 @@ interface PageInternals {
   readonly pollFailed: () => boolean;
   readonly loadFailed: () => boolean;
   readonly candidates: () => readonly RetestCandidate[];
-  readonly reasonError: () => string;
   readonly confirmResult: () => string;
   readonly selectedCount: () => string;
   readonly liveStatus: () => string;
@@ -138,7 +136,6 @@ interface PageInternals {
   selectOutdated(): void;
   clearSelection(): void;
   request(): void;
-  authorizeAi(): void;
   retryItem(attemptId: string): void;
   confirm(): void;
   openFromList(batchId: string): void;
@@ -153,7 +150,7 @@ describe('ChallengeRetestPageComponent', () => {
     batches: ReturnType<typeof vi.fn>;
     request: ReturnType<typeof vi.fn>;
     batch: ReturnType<typeof vi.fn>;
-    authorizeAi: ReturnType<typeof vi.fn>;
+    plan: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
     gradeReview: ReturnType<typeof vi.fn>;
@@ -208,7 +205,16 @@ describe('ChallengeRetestPageComponent', () => {
       batches: vi.fn(() => of({ batches: [] })),
       request: vi.fn(() => of(batch({ summary: null }))),
       batch: vi.fn(() => of(batch())),
-      authorizeAi: vi.fn(() => of(batch())),
+      plan: vi.fn(() =>
+        of({
+          publishedRevision: 3,
+          outdated: 2,
+          sandboxOnly: 1,
+          mayNeedAi: 1,
+          maxAiCalls: 2,
+          skippedByReason: {},
+        }),
+      ),
       retry: vi.fn(() => of(batch())),
       confirm: vi.fn(() => of(batch({ confirmedAt: '2026-10-30T13:00:00Z' }))),
       gradeReview: vi.fn(),
@@ -264,13 +270,9 @@ describe('ChallengeRetestPageComponent', () => {
     expect(page.candidates().length).toBe(4);
   });
 
-  it('selects only the eligible attempts graded with older tests, and the older rubric ones when the current rubric applies', () => {
+  it('selects only the eligible attempts graded with an older version of the tests or of the rubric', () => {
     create();
 
-    page.selectOutdated();
-    expect([...page.selected()]).toEqual(['a1']);
-
-    page.rubricCurrent.set(true);
     page.selectOutdated();
     expect([...page.selected()].sort()).toEqual(['a1', 'a2']);
 
@@ -279,30 +281,31 @@ describe('ChallengeRetestPageComponent', () => {
   });
 
   it('counts the selection in the singular and in the plural', () => {
+    service.candidates.mockReturnValueOnce(
+      of({ candidates: [candidate('a1', { outdated: true })] }),
+    );
     create();
     page.selectOutdated();
     expect(page.selectedCount()).toBe('1 elegido');
 
-    page.rubricCurrent.set(true);
+    page.loadCandidates();
     page.selectOutdated();
     expect(page.selectedCount()).toBe('2 elegidos');
   });
 
-  it('does not ask for a batch without a reason', () => {
+  it('asks for a batch without a reason, which is optional', () => {
     create();
 
     page.request();
 
-    expect(service.request).not.toHaveBeenCalled();
-    expect(page.reasonError()).not.toBe('');
+    const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
+    expect(body.reason).toBeUndefined();
   });
 
-  it('asks for the chosen attempts with the options of the professor', () => {
+  it('asks for the chosen attempts and the reason the professor wrote', () => {
     create();
     page.selectOutdated();
     page.reason.set('  Fixed case 3  ');
-    page.reinfer.set(true);
-    page.rubricCurrent.set(true);
 
     page.request();
 
@@ -312,12 +315,7 @@ describe('ChallengeRetestPageComponent', () => {
       string,
     ];
     expect(challengeId).toBe(CHALLENGE);
-    expect(body).toEqual({
-      attemptIds: ['a1'],
-      reason: 'Fixed case 3',
-      llmPolicy: 'REINFER_CHANGED',
-      rubricMode: 'CURRENT',
-    });
+    expect(body).toEqual({ attemptIds: ['a1', 'a2'], reason: 'Fixed case 3' });
   });
 
   it('asks for every outdated attempt when none is chosen', () => {
@@ -328,19 +326,21 @@ describe('ChallengeRetestPageComponent', () => {
 
     const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
     expect(body.attemptIds).toBeUndefined();
-    expect(body.llmPolicy).toBe('REINFER_CHANGED');
-    expect(body.rubricMode).toBe('PINNED');
+    expect(Object.keys(body)).not.toContain('llmPolicy');
+    expect(Object.keys(body)).not.toContain('rubricMode');
   });
 
-  it('keeps the AI scores only when the professor turns the reinference off', () => {
+  it('shows what the system decided, with no switch and no step to authorize the AI', () => {
     create();
-    page.reason.set('Fixed case 3');
-    page.reinfer.set(false);
+    fixture.detectChanges();
 
-    page.request();
-
-    const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
-    expect(body.llmPolicy).toBe('KEEP');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(service.plan).toHaveBeenCalledWith(CHALLENGE);
+    expect(page.planText()).toContain('versión 3');
+    expect(page.planText()).toContain('sandbox');
+    expect(page.planText()).toContain('2 llamadas');
+    expect(root.querySelectorAll('generic-switch').length).toBe(0);
+    expect(root.textContent).not.toContain('Autorizar');
   });
 
   it('reuses the idempotency key for the same intention and takes a new one when it changes', () => {
@@ -495,15 +495,6 @@ describe('ChallengeRetestPageComponent', () => {
 
     expect(text()).toContain('33.89');
     expect(text()).not.toContain('Esperando el resultado');
-  });
-
-  it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
-    create();
-    page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));
-
-    page.authorizeAi();
-
-    expect(service.authorizeAi).toHaveBeenCalledWith(CHALLENGE, 'batch-1');
   });
 
   it('tells a read-only teacher that acting on the batch is up to a professor of the cohort', () => {
@@ -723,7 +714,7 @@ describe('ChallengeRetestPageComponent', () => {
     expect(page.liveStatus()).toContain('La IA está puntuando');
 
     page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }));
-    expect(page.liveStatus()).toContain('Falta tu autorización para usar la IA');
+    expect(page.liveStatus()).toContain('La IA va a puntuar');
 
     page.batch.set(batch());
     expect(page.liveStatus()).toContain('Listo para confirmar');

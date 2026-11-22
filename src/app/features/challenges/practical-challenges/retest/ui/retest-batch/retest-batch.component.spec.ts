@@ -130,26 +130,26 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Sin resultado');
   });
 
-  it('writes the AI spend in the singular when one attempt takes one call', () => {
-    const text = render(
-      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
-    );
-
-    expect(text).toContain('1 intento');
-    expect(text).toContain('1 llamada');
-    expect(text).toContain('Autorizar 1 llamada');
-    expect(text).not.toContain('1 intentos');
-    expect(text).not.toContain('1 llamadas');
-  });
-
-  it('writes the AI spend in the plural when several attempts take several calls', () => {
+  it('does not ask the professor to authorize anything while the AI is about to score', () => {
     const text = render(
       wireOpenBatch({ summary: summary({ awaitingAi: 3, aiCalls: 4, finished: false }) }),
     );
 
-    expect(text).toContain('3 intentos');
-    expect(text).toContain('4 llamadas');
-    expect(text).toContain('Autorizar 4 llamadas');
+    expect(text).toContain('La IA va a puntuar');
+    expect(text).not.toContain('Autorizar');
+    expect(text).not.toContain('autorización');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="warning"]'),
+    ).toBeNull();
+  });
+
+  it('shows the AI step only when some attempt needs the AI', () => {
+    expect(render(wireOpenBatch())).not.toContain('Puntúa la IA');
+
+    const withAi = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+    expect(withAi).toContain('Puntúa la IA');
   });
 
   it('names the exclude checkbox and the retry button with the student and the attempt of the row', () => {
@@ -178,16 +178,6 @@ describe('RetestBatchComponent', () => {
       'Volver a correr el intento de Ana Pérez, Intento 2 de 2',
     );
     expect(element.textContent).toContain('Ana Pérez · Intento 2 de 2');
-  });
-
-  it('announces the AI authorization request in a live region', () => {
-    const text = render(
-      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
-    );
-    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
-
-    expect(region?.textContent).toContain('Falta tu autorización');
-    expect(text).toContain('Autorizar 1 llamada');
   });
 
   it('shows the name, legajo and attempt of each item instead of its ids', () => {

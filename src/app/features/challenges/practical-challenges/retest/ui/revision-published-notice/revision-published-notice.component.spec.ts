@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { RetestBatch, RetestPlan } from '../../data-access/challenge-retest.models';
@@ -23,8 +23,8 @@ describe('RevisionPublishedNoticeComponent', () => {
   let fixture: ComponentFixture<RevisionPublishedNoticeComponent>;
   let readPlan: ReturnType<typeof vi.fn>;
   let request: ReturnType<typeof vi.fn>;
-  let done: ReturnType<typeof vi.fn>;
-  let navigate: ReturnType<typeof vi.fn>;
+  let done: Mock<() => void>;
+  let navigate: MockInstance<Router['navigate']>;
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => root().textContent ?? '';
@@ -36,8 +36,8 @@ describe('RevisionPublishedNoticeComponent', () => {
   function render(): void {
     fixture = TestBed.createComponent(RevisionPublishedNoticeComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
-    done = vi.fn();
-    fixture.componentInstance.done.subscribe(done);
+    done = vi.fn<() => void>();
+    fixture.componentInstance.done.subscribe(() => done());
     fixture.detectChanges();
     fixture.detectChanges();
   }
@@ -52,8 +52,7 @@ describe('RevisionPublishedNoticeComponent', () => {
         { provide: ChallengeRetestService, useValue: { plan: readPlan, request } },
       ],
     });
-    navigate = vi.fn().mockResolvedValue(true);
-    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   it('tells the revision, how many attempts are behind and what the system will do', () => {

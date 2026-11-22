@@ -43433,13 +43433,8 @@
       "studentNumber": "Student number {{ number }}"
     },
     "options": {
-      "reasonLabel": "Reason for the retest",
-      "reasonHelp": "It is stored in the batch and in every grade revision. Up to 2000 characters.",
-      "reasonRequired": "Write the reason to ask for the retest.",
-      "rubricLabel": "Grade with the current rubric of the challenge",
-      "rubricHelp": "By default each attempt keeps the rubric it started with. Turn it on only if you changed the rubric and want it applied to these attempts.",
-      "reinferLabel": "Ask the AI for the grade again if what it sees changed",
-      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. Nothing is spent until you authorize the calls the batch shows you. If you turn it off, the AI keeps the scores it gave with the previous tests."
+      "reasonLabel": "Reason (optional)",
+      "reasonHelp": "It is recorded in the batch and in each grade revision. If you leave it empty it is filled with the published version. Up to 2000 characters."
     },
     "request": {
       "submit": "Retest attempts",
@@ -43516,7 +43511,7 @@
         "GRADED": "Has its first grade"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Waits for your authorization",
+        "AWAITING_AUTHORIZATION": "Waiting for the AI",
         "RUNNING": "The AI is scoring",
         "READY": "Scored again",
         "UNAVAILABLE": "Could not be scored"
@@ -43527,7 +43522,7 @@
       "updatedLive": "Updated at {{ time }}. It refreshes by itself, no need to reload.",
       "updatedAt": "Updated at {{ time }}.",
       "pendingGrade": "Waiting for the result…",
-      "awaitingAiGrade": "Waits for the AI authorization",
+      "awaitingAiGrade": "Waiting for the AI",
       "progress": {
         "label": "Attempts already finished",
         "value": "{{ done }} of {{ total }}"
@@ -43546,11 +43541,11 @@
         },
         "AI_RUNNING": {
           "label": "The AI is scoring",
-          "detail": "The tests already ran; the AI is scoring the criteria you authorized. No grade has changed yet."
+          "detail": "The tests already ran; the AI is scoring the criteria that need it. No grade has changed yet."
         },
         "AWAITING_AI": {
-          "label": "Your authorization to use the AI is missing",
-          "detail": "The tests already ran. Authorize the AI calls to finish the batch; until then it cannot be confirmed."
+          "label": "The AI is about to score",
+          "detail": "The tests already ran. The AI will score the criteria that need it: you do not have to do anything. No grade has changed yet."
         },
         "READY": {
           "label": "Ready to confirm",
@@ -43567,26 +43562,12 @@
         "RUNNING": "Running the tests",
         "AI_RUNNING": "The AI is scoring",
         "FIRST_RUNNING": "Grading (first grade)",
-        "AWAITING_AI": "Waits for your AI authorization",
+        "AWAITING_AI": "Waiting for the AI",
         "READY": "Ready to confirm",
         "FIRST_GRADED": "Got its first grade",
         "FAILED": "Failed",
         "SKIPPED": "Not graded again"
       }
-    },
-    "ai": {
-      "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "attempts": "{{ count }} attempts",
-      "attemptsOne": "1 attempt",
-      "calls": "{{ count }} calls",
-      "callsOne": "1 call",
-      "authorize": "Authorize {{ count }} calls",
-      "authorizeOne": "Authorize 1 call",
-      "authorizing": "Authorizing…",
-      "awaiting": "The AI waits for your authorization to score again.",
-      "failed": "We could not authorize the spend. Try again.",
-      "running": "The AI is scoring the authorized attempts. This screen updates by itself."
     },
     "confirm": {
       "button": "Confirm and apply the grades",
@@ -43609,7 +43590,7 @@
       "submit": "Apply the grades",
       "submitting": "Applying…",
       "failed": "We could not confirm the batch. Check its state and try again.",
-      "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
+      "notReady": "It cannot be confirmed yet: some attempts are running or waiting for the AI.",
       "nothing": "There are no new grades to apply."
     },
     "gradeReview": {
@@ -43650,7 +43631,7 @@
       "batch": {
         "RUNNING": "A retest is in progress: {{ done }} of {{ total }} attempts finished. No grade changes until you confirm it.",
         "AI_RUNNING": "The AI is scoring the attempts of the retest. No grade changes until you confirm it.",
-        "AWAITING_AI": "The retest waits for your authorization to use the AI.",
+        "AWAITING_AI": "The AI is about to score the regrade. No grade changes until you confirm it.",
         "READY": "The retest finished. Review the grades and confirm them."
       }
     },
@@ -43677,6 +43658,16 @@
       "requesting": "Asking for the regrade…",
       "detail": "See details",
       "continue": "Continue"
+    },
+    "plan": {
+      "title": "What the system will do",
+      "outdated": "Version {{ revision }} is published and {{ attempts }} were graded with an earlier version.",
+      "sandbox": "Run again in the sandbox: {{ attempts }}.",
+      "ai": "The AI may have to score again {{ attempts }}, up to {{ calls }}. Asking for the regrade authorizes that spend.",
+      "attempts": "{{ count }} submissions",
+      "attemptsOne": "1 submission",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call"
     }
   },
   "calibrationFlow": {

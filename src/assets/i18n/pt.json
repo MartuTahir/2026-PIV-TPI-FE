@@ -43433,13 +43433,8 @@
       "studentNumber": "Matrícula {{ number }}"
     },
     "options": {
-      "reasonLabel": "Motivo da reavaliação",
-      "reasonHelp": "Fica registrado no lote e em cada revisão de nota. Até 2000 caracteres.",
-      "reasonRequired": "Escreva o motivo para pedir a reavaliação.",
-      "rubricLabel": "Avaliar com a rubrica atual do desafio",
-      "rubricHelp": "Por padrão cada tentativa mantém a rubrica com a qual começou. Ative só se você mudou a rubrica e quer aplicá-la a estas tentativas.",
-      "reinferLabel": "Pedir de novo a nota à IA se o que ela vê mudou",
-      "reinferHelp": "Somente para tentativas com plano de avaliação. Se os resultados dos testes mudaram, os critérios de IA são pontuados de novo. Nada é gasto até você autorizar as chamadas que o lote mostra. Se desativar, a IA mantém as notas que deu com os testes anteriores."
+      "reasonLabel": "Motivo (opcional)",
+      "reasonHelp": "Fica registrado no lote e em cada revisão de nota. Se você deixar vazio, é preenchido com a versão publicada. Até 2000 caracteres."
     },
     "request": {
       "submit": "Reavaliar tentativas",
@@ -43484,7 +43479,7 @@
         "failed": "Falharam",
         "skipped": "Não corrigidas",
         "firstGraded": "Primeira nota",
-        "awaitingAi": "Esperam a IA"
+        "awaitingAi": "Aguardam a IA"
       },
       "column": {
         "student": "Aluno",
@@ -43516,7 +43511,7 @@
         "GRADED": "Com a primeira nota"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Espera sua autorização",
+        "AWAITING_AUTHORIZATION": "Aguardando a IA",
         "RUNNING": "A IA está pontuando",
         "READY": "Pontuada de novo",
         "UNAVAILABLE": "Não pôde ser pontuada"
@@ -43527,7 +43522,7 @@
       "updatedLive": "Atualizado às {{ time }}. Atualiza sozinho, não precisa recarregar.",
       "updatedAt": "Atualizado às {{ time }}.",
       "pendingGrade": "Aguardando o resultado…",
-      "awaitingAiGrade": "Aguarda a autorização de IA",
+      "awaitingAiGrade": "Aguardando a IA",
       "progress": {
         "label": "Tentativas já concluídas",
         "value": "{{ done }} de {{ total }}"
@@ -43546,11 +43541,11 @@
         },
         "AI_RUNNING": {
           "label": "A IA está pontuando",
-          "detail": "Os testes já rodaram; a IA está pontuando os critérios que você autorizou. Nenhuma nota mudou ainda."
+          "detail": "Os testes já rodaram; a IA está pontuando os critérios que precisam. Nenhuma nota mudou ainda."
         },
         "AWAITING_AI": {
-          "label": "Falta sua autorização para usar a IA",
-          "detail": "Os testes já rodaram. Autorize as chamadas à IA para concluir o lote; até lá ele não pode ser confirmado."
+          "label": "A IA vai pontuar",
+          "detail": "Os testes já rodaram. A IA vai pontuar os critérios que precisam: você não precisa fazer nada. Nenhuma nota mudou ainda."
         },
         "READY": {
           "label": "Pronto para confirmar",
@@ -43567,26 +43562,12 @@
         "RUNNING": "Rodando os testes",
         "AI_RUNNING": "A IA está pontuando",
         "FIRST_RUNNING": "Avaliando (primeira nota)",
-        "AWAITING_AI": "Aguarda sua autorização de IA",
+        "AWAITING_AI": "Aguardando a IA",
         "READY": "Pronta para confirmar",
         "FIRST_GRADED": "Recebeu sua primeira nota",
         "FAILED": "Falhou",
         "SKIPPED": "Não foi reavaliada"
       }
-    },
-    "ai": {
-      "title": "Falta sua autorização para usar a IA",
-      "body": "Os resultados dos testes mudaram, então os critérios de IA de {{ attempts }} precisam ser pontuados de novo. São {{ calls }} no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
-      "attempts": "{{ count }} tentativas",
-      "attemptsOne": "1 tentativa",
-      "calls": "{{ count }} chamadas",
-      "callsOne": "1 chamada",
-      "authorize": "Autorizar {{ count }} chamadas",
-      "authorizeOne": "Autorizar 1 chamada",
-      "authorizing": "Autorizando…",
-      "awaiting": "A IA espera sua autorização para pontuar de novo.",
-      "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
-      "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
     },
     "confirm": {
       "button": "Confirmar e aplicar as notas",
@@ -43609,7 +43590,7 @@
       "submit": "Aplicar as notas",
       "submitting": "Aplicando…",
       "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
-      "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
+      "notReady": "Ainda não pode ser confirmado: há tentativas rodando ou aguardando a IA.",
       "nothing": "Não há notas novas para aplicar."
     },
     "gradeReview": {
@@ -43650,7 +43631,7 @@
       "batch": {
         "RUNNING": "Há uma reavaliação em andamento: {{ done }} de {{ total }} tentativas concluídas. Nenhuma nota muda até você confirmá-la.",
         "AI_RUNNING": "A IA está pontuando as tentativas da reavaliação. Nenhuma nota muda até você confirmá-la.",
-        "AWAITING_AI": "A reavaliação aguarda sua autorização para usar a IA.",
+        "AWAITING_AI": "A IA vai pontuar a reavaliação. Nenhuma nota muda até você confirmar.",
         "READY": "A reavaliação terminou. Revise as notas e confirme-as."
       }
     },
@@ -43677,6 +43658,16 @@
       "requesting": "Pedindo a recorreção…",
       "detail": "Ver detalhes",
       "continue": "Continuar"
+    },
+    "plan": {
+      "title": "O que o sistema vai fazer",
+      "outdated": "A versão {{ revision }} está publicada e {{ attempts }} foram corrigidas com uma versão anterior.",
+      "sandbox": "Rodam de novo no sandbox: {{ attempts }}.",
+      "ai": "A IA pode ter que pontuar de novo {{ attempts }}, até {{ calls }}. Pedir a recorreção autoriza esse gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada"
     }
   },
   "calibrationFlow": {

@@ -25,7 +25,6 @@ import {
   RetestChange,
   RetestItem,
   RetestItemStage,
-  awaitsAiAuthorization,
   canConfirm,
   canRetry,
   phaseOf,
@@ -79,7 +78,7 @@ const PHASE_TONES: Readonly<Record<RetestBatchPhase, 'info' | 'success' | 'warni
 
 /**
  * What a retest batch decided so far: the summary the professor decides on, the attempts with their previous and
- * proposed grade, the AI spend that waits for an authorization and the confirmation.
+ * proposed grade, and the confirmation. The AI scores by itself where it is needed: nothing waits for an authorization.
  *
  * Presentational: it shows the batch and reports what the professor does. Nothing is applied from here; the page
  * owns the calls and the confirmation modal.
@@ -166,20 +165,6 @@ const PHASE_TONES: Readonly<Record<RetestBatchPhase, 'info' | 'success' | 'warni
           [value]="counts.skipped"
         />
       </div>
-
-      @if (needsAiAuthorization()) {
-        <generic-callout tone="warning" [title]="'challengeRetest.ai.title' | t" [live]="true">
-          {{ 'challengeRetest.ai.body' | t: { attempts: aiAttemptsText(), calls: aiCallsText() } }}
-          <generic-button
-            action
-            variant="gold"
-            [disabled]="authorizing()"
-            (click)="authorize.emit()"
-          >
-            {{ authorizing() ? ('challengeRetest.ai.authorizing' | t) : aiAuthorizeText() }}
-          </generic-button>
-        </generic-callout>
-      }
     }
 
     <generic-table
@@ -304,9 +289,6 @@ export class RetestBatchComponent {
   /** The attempts the professor leaves out of the confirmation. */
   readonly excludedIds = input<ReadonlySet<string>>(new Set<string>());
 
-  /** Whether the spend of the AI evaluator is being authorized. */
-  readonly authorizing = input(false);
-
   /** Whether the batch is being confirmed. */
   readonly confirming = input(false);
 
@@ -318,9 +300,6 @@ export class RetestBatchComponent {
 
   /** Whether the last read failed; the page keeps trying and the batch shown is the last one read. */
   readonly pollFailed = input(false);
-
-  /** The professor authorizes the spend of the AI evaluator. */
-  readonly authorize = output<void>();
 
   /** The professor sends a failed attempt back to the queue. */
   readonly retry = output<string>();
@@ -334,11 +313,18 @@ export class RetestBatchComponent {
   protected readonly summary = computed(() => this.batch().summary);
   protected readonly phase = computed(() => phaseOf(this.batch()));
   protected readonly progress = computed(() => progressOf(this.batch()));
-  protected readonly needsAiAuthorization = computed(() => awaitsAiAuthorization(this.batch()));
   protected readonly confirmable = computed(() => canConfirm(this.batch()));
 
-  /** Whether the AI evaluator takes part in this batch, which adds its own step. */
-  private readonly withAi = computed(() => this.batch().llmPolicy === 'REINFER_CHANGED');
+  /**
+   * Whether the AI evaluator takes part in this batch, which adds its own step: only when some attempt needs it
+   * (the system decides that, there is no switch).
+   */
+  private readonly withAi = computed(
+    () =>
+      (this.summary()?.awaitingAi ?? 0) > 0 ||
+      (this.summary()?.aiCalls ?? 0) > 0 ||
+      (this.batch().items ?? []).some(item => item.aiState != null),
+  );
 
   /** The steps of a batch, in the order the professor lives them. */
   protected readonly steps = computed<GenericStep[]>(() => {
@@ -423,21 +409,6 @@ export class RetestBatchComponent {
       ? this.i18n.t('challengeRetest.batch.updatedAt', { time })
       : this.i18n.t('challengeRetest.batch.updatedLive', { time });
   });
-
-  /** Attempts that wait for the AI authorization, in words with their singular ("1 intento"). */
-  protected readonly aiAttemptsText = computed(() =>
-    this.countedAi('attempts', this.summary()?.awaitingAi ?? 0),
-  );
-
-  /** Calls to the AI evaluator, in words with their singular ("1 llamada"). */
-  protected readonly aiCallsText = computed(() =>
-    this.countedAi('calls', this.summary()?.aiCalls ?? 0),
-  );
-
-  /** Label of the authorize button, in words with the singular of its one call. */
-  protected readonly aiAuthorizeText = computed(() =>
-    this.countedAi('authorize', this.summary()?.aiCalls ?? 0),
-  );
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     const columns: GenericTableColumn[] = [
@@ -568,17 +539,6 @@ export class RetestBatchComponent {
    */
   protected tone(change: string): 'success' | 'danger' | 'neutral' | 'primary' {
     return CHANGE_TONES[change as RetestChange] ?? 'neutral';
-  }
-
-  /**
-   * A count of the AI callout in words, with its singular when the count is one.
-   * @param key the key under `challengeRetest.ai`, which has a `*One` sibling
-   * @param count the amount
-   * @returns the translated text
-   */
-  private countedAi(key: 'attempts' | 'calls' | 'authorize', count: number): string {
-    this.i18n.lang();
-    return this.i18n.t(`challengeRetest.ai.${key}${count === 1 ? 'One' : ''}`, { count });
   }
 
   /**

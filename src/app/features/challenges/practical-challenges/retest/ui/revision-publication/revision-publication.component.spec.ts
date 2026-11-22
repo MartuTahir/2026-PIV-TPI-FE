@@ -1,18 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { ChallengesService } from '../../../../data-access/challenges.service';
 import { RevisionPublicationComponent } from './revision-publication.component';
 
 describe('RevisionPublicationComponent', () => {
   let fixture: ComponentFixture<RevisionPublicationComponent>;
   let freezePublication: ReturnType<typeof vi.fn>;
-  let finished: ReturnType<typeof vi.fn>;
+  let finished: Mock<() => void>;
   let plan: ReturnType<typeof vi.fn>;
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -20,8 +18,8 @@ describe('RevisionPublicationComponent', () => {
   function render(): void {
     fixture = TestBed.createComponent(RevisionPublicationComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
-    finished = vi.fn();
-    fixture.componentInstance.finished.subscribe(finished);
+    finished = vi.fn<() => void>();
+    fixture.componentInstance.finished.subscribe(() => finished());
     fixture.detectChanges();
   }
 

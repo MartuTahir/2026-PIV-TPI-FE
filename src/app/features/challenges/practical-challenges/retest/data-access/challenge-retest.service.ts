@@ -132,7 +132,7 @@ export class ChallengeRetestService {
   /**
    * Asks for a batch. A repeated call with the same key and body answers with the batch already created.
    * @param challengeId challenge identifier
-   * @param request the attempts, the reason and what to do with the AI scores and the rubric
+   * @param request the attempts to take (all the outdated ones when none) and an optional reason
    * @param idempotencyKey key of this intention, reused when the professor retries the same request
    * @returns the batch that was queued, without its summary yet
    */
@@ -213,22 +213,6 @@ export class ChallengeRetestService {
     return this.httpService
       .post<RetestBatch, Record<string, never>>(
         `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
-        {},
-        { context: this.ownErrors() },
-      )
-      .pipe(map(normalizeRetestBatch));
-  }
-
-  /**
-   * Authorizes the spend of the AI evaluator for the attempts whose AI criteria must be scored again.
-   * @param challengeId challenge identifier
-   * @param batchId batch identifier
-   * @returns the batch with the state of each reinference
-   */
-  authorizeAi(challengeId: string, batchId: string): Observable<RetestBatch> {
-    return this.httpService
-      .post<RetestBatch, Record<string, never>>(
-        `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/authorize-ai`,
         {},
         { context: this.ownErrors() },
       )

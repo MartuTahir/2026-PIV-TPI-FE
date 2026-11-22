@@ -75,8 +75,6 @@ describe('challenge retest wire contract (snake_case)', () => {
         {
           attemptIds: ['attempt-1'],
           reason: 'Fixed case 3',
-          llmPolicy: 'REINFER_CHANGED',
-          rubricMode: 'CURRENT',
         },
         'key-1',
       ),
@@ -88,8 +86,6 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(request.request.body).toEqual({
       attempt_ids: ['attempt-1'],
       reason: 'Fixed case 3',
-      llm_policy: 'REINFER_CHANGED',
-      rubric_mode: 'CURRENT',
     });
     request.flush({
       batch_id: 'batch-1',
@@ -226,17 +222,6 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(batch.items?.[0].submittedAt).toBe('2026-10-20T10:00:00Z');
   });
 
-  it('authorizes the AI spend with an empty body on its own route', async () => {
-    const pending = firstValueFrom(service.authorizeAi('challenge-1', 'batch-1'));
-
-    const request = http.expectOne(`${BASE}/retest-batches/batch-1/authorize-ai`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
-    request.flush({ batch_id: 'batch-1', summary: null, items: null });
-
-    expect((await pending).batchId).toBe('batch-1');
-  });
-
   it('confirms with the excluded attempts in snake_case', async () => {
     const pending = firstValueFrom(
       service.confirm('challenge-1', 'batch-1', { excludedAttemptIds: ['attempt-2'] }),
@@ -322,14 +307,12 @@ describe('challenge retest wire contract (snake_case)', () => {
     });
 
     const { challenges } = await pending;
-    expect(challenges[0]).toMatchObject({
-      challengeId: 'c1',
-      publishedRevision: 2,
-      openBatchId: 'b1',
-      openBatchPhase: 'RUNNING',
-      done: 3,
-      total: 10,
-    });
+    expect(challenges[0].challengeId).toBe('c1');
+    expect(challenges[0].publishedRevision).toBe(2);
+    expect(challenges[0].openBatchId).toBe('b1');
+    expect(challenges[0].openBatchPhase).toBe('RUNNING');
+    expect(challenges[0].done).toBe(3);
+    expect(challenges[0].total).toBe(10);
     expect(challenges[1].openBatchId).toBeNull();
     expect(challenges[1].openBatchPhase).toBeNull();
     expect(challenges[1].publishedRevision).toBeNull();
