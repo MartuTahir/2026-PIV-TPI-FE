@@ -70,7 +70,11 @@ import {
   parameterExportFilename,
   toExportRows,
 } from '../../data-access/parameter-export';
-import { ParameterCatalogSort, ParametersService } from '../../data-access/parameters.service';
+import {
+  ParameterCatalogPage,
+  ParameterCatalogSort,
+  ParametersService,
+} from '../../data-access/parameters.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
@@ -339,7 +343,8 @@ export class ParameterCatalogPageComponent {
 
   /** The search sent to the Backoffice: the trimmed text, once it has enough letters. */
   readonly searchTerm = computed(() => {
-    const text = this.searchQuery().trim();
+    // The Backoffice refuses a search over SEARCH_MAX_LENGTH: a longer paste searches its start.
+    const text = this.searchQuery().trim().slice(0, SEARCH_MAX_LENGTH);
     return text.length >= SEARCH_MIN_LENGTH ? text : undefined;
   });
 
@@ -386,13 +391,59 @@ export class ParameterCatalogPageComponent {
     };
   });
 
-  /** The parameters of the page on screen; none while it loads or when it failed. */
-  readonly pageParameters = computed<GlobalParameter[]>(
-    () => valueOr(this.catalogResource, undefined)?.items ?? [],
+  /**
+   * The last page that arrived, kept while the next one loads: a new query empties the resource, and
+   * swapping the table and the pager for the skeleton at every page, letter or sort would drop the
+   * focus of the button pressed and the arrow of the header. A failure drops it, so the error shows.
+   */
+  readonly lastPage = linkedSignal<
+    { value: ParameterCatalogPage | undefined; failed: boolean },
+    ParameterCatalogPage | undefined
+  >({
+    source: () => ({
+      value: valueOr(this.catalogResource, undefined),
+      failed: this.catalogResource.error() !== undefined,
+    }),
+    computation: (next, previous) => (next.failed ? undefined : (next.value ?? previous?.value)),
+  });
+
+  /** Whether the first page is still on its way: nothing to show yet. */
+  readonly firstLoad = computed(
+    () =>
+      this.catalogResource.isLoading() &&
+      this.catalogResource.error() === undefined &&
+      this.lastPage() === undefined,
   );
 
+  /** The parameters of the page on screen; none before the first one or when it failed. */
+  readonly pageParameters = computed<GlobalParameter[]>(() => this.lastPage()?.items ?? []);
+
   /** Parameters of the tab that match the filters, across every page. */
-  readonly total = computed(() => valueOr(this.catalogResource, undefined)?.total ?? 0);
+  readonly total = computed(() => this.lastPage()?.total ?? 0);
+
+  /** The header arrow of the order the Backoffice applied: `code` stands for the key. */
+  readonly tableSortKey = computed(() => {
+    const sort = this.sort();
+    return sort === undefined ? '' : sort.column === 'name' ? 'name' : 'code';
+  });
+
+  /** Direction of that arrow. */
+  readonly tableSortDir = computed(() => this.sort()?.direction ?? 'asc');
+
+  /**
+   * A page past the last one (the only row of the last page was deleted or restored away, or the
+   * tab shrank meanwhile) comes back empty with rows left: it moves to the last page that has them.
+   */
+  private readonly clampPage = effect(() => {
+    const page = this.catalogResource.hasValue() ? this.catalogResource.value() : undefined;
+    if (page === undefined || page.items.length > 0 || page.total === 0) {
+      return;
+    }
+    const last = Math.max(0, Math.ceil(page.total / this.pageSize()) - 1);
+    if (untracked(() => this.page()) > last) {
+      untracked(() => this.page.set(last));
+    }
+  });
 
   /**
    * Whether the tab may have something to download. The file holds the whole tab whatever the
@@ -400,7 +451,7 @@ export class ParameterCatalogPageComponent {
    */
   readonly canExport = computed(
     () =>
-      this.catalogResource.hasValue() &&
+      this.lastPage() !== undefined &&
       (this.total() > 0 || this.searchTerm() !== undefined || this.statusFilter() !== 'ACTIVE'),
   );
 
@@ -1174,6 +1225,9 @@ export class ParameterCatalogPageComponent {
  * is in nearly every name and description, so it would narrow nothing.
  */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** Longest search the Backoffice takes (`q` of the catalog). */
+export const SEARCH_MAX_LENGTH = 200;
 
 /** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
 function keyNumber(key: string): number {

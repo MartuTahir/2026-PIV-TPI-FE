@@ -65,11 +65,11 @@
 
   <div class="table-area">
     <p class="tpi-sr-only" role="status">
-      @if (catalogResource.isLoading() && !catalogResource.hasValue()) {
+      @if (firstLoad()) {
         {{ 'admin.backoffice.parameters.catalog.loading' | t }}
       }
     </p>
-    @if (catalogResource.isLoading() && !catalogResource.hasValue()) {
+    @if (firstLoad()) {
       <div class="loading-state" aria-busy="true">
         <generic-skeleton variant="text" [lines]="pageSize()" />
       </div>
@@ -95,6 +95,10 @@
         [pageSize]="rows().length || 1"
         [searchable]="false"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
+        [attr.aria-busy]="catalogResource.isLoading() ? 'true' : null"
+        manualSort
+        [sortKey]="tableSortKey()"
+        [sortDir]="tableSortDir()"
         (sortChange)="setSort($event)"
       >
         <!-- A PAR-/SYS- code is a reference the ADMIN uses; a dynamic key is the technical id of

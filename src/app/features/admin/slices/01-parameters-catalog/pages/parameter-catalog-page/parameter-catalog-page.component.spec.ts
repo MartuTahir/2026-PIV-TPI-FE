@@ -57,6 +57,8 @@ interface FakeResource<T> {
   hasValue: () => boolean;
   setValue: (value: T) => void;
   setError: (error: unknown) => void;
+  /** As `httpResource` with a new query: loading, and no value until the answer comes. */
+  startQuery: () => void;
 }
 
 function stubResource<T>(state: {
@@ -95,6 +97,10 @@ function stubResource<T>(state: {
     },
     setError: (error: unknown): void => {
       resourceError.set(error);
+    },
+    startQuery: (): void => {
+      resourceValue.set(undefined);
+      resourceLoading.set(true);
     },
   };
   return fake;
@@ -954,6 +960,72 @@ describe('ParameterCatalogPageComponent', () => {
 
     expect(element().querySelector('.loading-state')).toBeNull();
     expect(rowKeys()).toContain('PAR-01');
+  });
+
+  it('keeps the table, its pager and the focus while another page, sort or search loads', async () => {
+    await createFixture();
+    const table = element().querySelector('generic-table');
+    const pager = element().querySelector('generic-pagination');
+
+    // A new query empties a real httpResource until its answer comes.
+    resource.startQuery();
+    fixture.detectChanges();
+
+    expect(element().querySelector('.loading-state')).toBeNull();
+    expect(element().querySelector('generic-table')).toBe(table);
+    expect(element().querySelector('generic-pagination')).toBe(pager);
+    expect(rowKeys()).toContain('PAR-01');
+    expect(table?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('drops the kept page when the next read fails, so the error shows', async () => {
+    await createFixture();
+
+    resource.startQuery();
+    resource.setError(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('.error-state')).not.toBeNull();
+  });
+
+  it('lets the Backoffice order the rows and shows its order in the header', async () => {
+    await createFixture();
+    const table = fixture.componentInstance.tableRef();
+
+    fixture.componentInstance.sort.set({ column: 'name', direction: 'desc' });
+    fixture.detectChanges();
+
+    expect(table?.manualSort()).toBe(true);
+    expect(table?.sortKey()).toBe('name');
+    expect(table?.sortDir()).toBe('desc');
+
+    fixture.componentInstance.sort.set({ column: 'key', direction: 'asc' });
+    fixture.detectChanges();
+
+    expect(table?.sortKey()).toBe('code');
+  });
+
+  it('moves back to the last page that has rows when the one on screen came back empty', async () => {
+    await createFixture();
+    const component = fixture.componentInstance;
+
+    // As after deleting the only row of the last page: the page asked is past the end.
+    component.page.set(7);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(Math.ceil(component.total() / component.pageSize()) - 1);
+    expect(rowKeys().length).toBeGreaterThan(0);
+  });
+
+  it('sends at most 200 letters of a pasted search, the most the Backoffice takes', async () => {
+    await createFixture();
+
+    fixture.componentInstance.searchQuery.set('x'.repeat(250));
+    fixture.detectChanges();
+
+    expect(catalogQuery().search).toHaveLength(200);
   });
 
   it('should show the value of a parameter whose value has several parts', async () => {
