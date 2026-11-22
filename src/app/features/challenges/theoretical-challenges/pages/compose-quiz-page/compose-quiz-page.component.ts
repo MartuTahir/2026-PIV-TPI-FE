@@ -959,8 +959,38 @@ export class ComposeQuizPageComponent {
   );
   /** The categories chosen for the question being written into the bank; none is fine. */
   readonly bankCategoryIds = signal<number[]>([]);
+  /** The category the panel's question went into: a subcategory chosen shows its parent above. */
+  private readonly stagedPick = computed(() =>
+    this.courseCategories().find(category => category.id === this.bankCategoryIds()[0]),
+  );
   /** The category of the question written in the «Agregar preguntas» panel: one, or none. */
-  readonly stagedCategory = computed(() => String(this.bankCategoryIds()[0] ?? ''));
+  readonly stagedCategory = computed(() => {
+    const pick = this.stagedPick();
+    if (pick && hasParent(pick)) return String(pick.parentId);
+    return String(this.bankCategoryIds()[0] ?? '');
+  });
+  /** The subcategory chosen under that category, or none. */
+  readonly stagedSubcategory = computed(() => {
+    const pick = this.stagedPick();
+    return pick && hasParent(pick) ? String(pick.id) : '';
+  });
+  /** «Sin subcategoría» and the subcategories of the category chosen; none if it has none. */
+  readonly stagedSubcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.stagedCategory();
+    const children = this.courseCategories()
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: '', label: this.i18n.t('myQuiz.wizard.panel.noSubcategory') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+  /** A subcategory of the panel's select, or back to its category alone (an empty value). */
+  setStagedSubcategory(value: string): void {
+    this.setStagedCategory(value || this.stagedCategory());
+  }
   readonly stagedCategoryOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [

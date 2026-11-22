@@ -8141,6 +8141,8 @@
         "category": "Categoría (opcional)",
         "noCategory": "Sin categoría",
         "noCategoriesHint": "Todavía no tenés categorías. Podés crear una acá, sin salir del formulario.",
+        "subcategory": "Subcategoría (opcional)",
+        "noSubcategory": "Sin subcategoría",
         "origin": {
           "write": "Escribir",
           "bank": "Banco",

@@ -3532,6 +3532,28 @@ describe('ComposeQuizPageComponent', () => {
     beforeEach(() => courseCategories.set([sql, theory, java]));
     afterEach(() => courseCategories.set([]));
 
+    it('offers the subcategories of the category picked in the panel and keeps the parent shown', async () => {
+      await start();
+
+      page.setStagedCategory('9');
+      expect(page.stagedSubcategoryOptions()).toEqual([]);
+
+      page.setStagedCategory('7');
+      expect(page.stagedSubcategoryOptions().map(option => option.label)).toEqual([
+        'Sin subcategoría',
+        'Teoría',
+      ]);
+
+      page.setStagedSubcategory('8');
+      expect(page.bankCategoryIds()).toEqual([8]);
+      expect(page.stagedCategory()).toBe('7');
+      expect(page.stagedSubcategory()).toBe('8');
+
+      page.setStagedSubcategory('');
+      expect(page.bankCategoryIds()).toEqual([7]);
+      expect(page.stagedSubcategory()).toBe('');
+    });
+
     it("asks the bank for the course with the category: the categories are the course's", async () => {
       await start();
 
