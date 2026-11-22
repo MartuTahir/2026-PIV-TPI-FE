@@ -12182,7 +12182,6 @@
     },
     "attempt": {
       "resultTabs": {
-        "reward": "Reward",
         "review": "Review"
       },
       "monitoring": {
@@ -12319,7 +12318,6 @@
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
-        "viewAnswers": "See my answers",
         "viewSummary": "See summary",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -32844,18 +32842,9 @@
       }
     },
     "result": "Result",
-    "yourGrade": "Your grade:",
-    "correctOne": "{{ correct }} of {{ total }} question correct ({{ percent }}%)",
-    "correctMany": "{{ correct }} of {{ total }} questions correct ({{ percent }}%)",
     "gradeOutOf": "/ {{ scale }}",
-    "verdict": {
-      "passed": "Passed",
-      "failed": "Failed"
-    },
     "attempt": {
       "title": "Your attempt",
-      "number": "Attempt no.: {{ number }}",
-      "deliveredAt": "Submission date: {{ date }}",
       "kpi": {
         "time": "Time",
         "attempt": "Attempt",
@@ -32880,7 +32869,6 @@
         "noCoins": "No coins",
         "noItems": "No items consumed"
       },
-      "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
         "hm": "{{ hours }} h {{ minutes }} min",

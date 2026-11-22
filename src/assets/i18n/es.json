@@ -12182,7 +12182,6 @@
     },
     "attempt": {
       "resultTabs": {
-        "reward": "Recompensa",
         "review": "Revisión"
       },
       "monitoring": {
@@ -12319,7 +12318,6 @@
         "noAnswersText": "El intento se cerró sin ninguna respuesta, así que no hay nada para corregir.",
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El plazo de corrección terminó y el intento se cerró sin nota.",
-        "viewAnswers": "Ver mis respuestas",
         "viewSummary": "Ver resumen",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
@@ -32844,18 +32842,9 @@
       }
     },
     "result": "Resultado",
-    "yourGrade": "Tu nota:",
-    "correctOne": "{{ correct }} de {{ total }} pregunta correcta ({{ percent }}%)",
-    "correctMany": "{{ correct }} de {{ total }} preguntas correctas ({{ percent }}%)",
     "gradeOutOf": "/ {{ scale }}",
-    "verdict": {
-      "passed": "Aprobado",
-      "failed": "Desaprobado"
-    },
     "attempt": {
       "title": "Tu intento",
-      "number": "Nº de intento: {{ number }}",
-      "deliveredAt": "Fecha de entrega: {{ date }}",
       "kpi": {
         "time": "Tiempo",
         "attempt": "Intento",
@@ -32880,7 +32869,6 @@
         "noCoins": "Sin monedas",
         "noItems": "Sin ítems consumidos"
       },
-      "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
         "hm": "{{ hours }} h {{ minutes }} min",
