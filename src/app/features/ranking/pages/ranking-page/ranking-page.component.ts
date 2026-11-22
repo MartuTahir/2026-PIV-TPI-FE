@@ -765,7 +765,7 @@ export class RankingPageComponent {
               ),
               exhaustMap(() =>
                 (roadmapId
-                  ? this.data.getRoadmapRanking(roadmapId, group, id)
+                  ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id })
                   : this.data.getRanking(id, group)
                 ).pipe(
                   catchError((error: unknown) => {

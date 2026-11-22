@@ -50,7 +50,7 @@ export const AVATAR_DANCES = [
 ] as const;
 
 export type AvatarDanceId = (typeof AVATAR_DANCES)[number]['id'];
-/** Retained for old saved characters, but no longer offered as gestures. */
+/** Hidden in the selector. Saved avatars with these IDs use the default dance. */
 const RETIRED_DANCES: readonly AvatarDanceId[] = [
   'six-seven',
   'belgrano-pirata',

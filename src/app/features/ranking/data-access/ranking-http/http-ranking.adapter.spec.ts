@@ -204,6 +204,29 @@ describe('HttpRankingAdapter', () => {
     expect(view.identityIncomplete).toBe(false);
   });
 
+  it('combines a roadmap query with the cohort used for the staff roster', async () => {
+    const pending = firstValueFrom(
+      adapter.getRoadmapRanking('roadmap-123', ' group-7 ', {
+        courseCohortId: COURSE,
+        query: { page: 2, size: 20, sort: 'xp,desc', q: ' Ana ', zone: 'p10' },
+      }),
+    );
+    const url = new URLSearchParams({
+      group_id: 'group-7',
+      page: '2',
+      size: '20',
+      sort: 'xp,desc',
+      q: 'Ana',
+      zone: 'p10',
+    });
+    http
+      .expectOne(`${environment.apiUrl}/roadmap/roadmaps/roadmap-123/ranking?${url.toString()}`)
+      .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    expect((await pending).role).toBe('TEACHER');
+  });
+
   it.each([
     ['the participants', 503, 200],
     ['the enrolments', 200, 503],

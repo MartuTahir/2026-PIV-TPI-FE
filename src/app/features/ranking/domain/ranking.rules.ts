@@ -40,7 +40,7 @@ type PromotionData = Pick<
   'rankingState' | 'zone' | 'lostLives' | 'mandatoryPassedPct'
 > &
   Partial<Pick<RankingRow, 'mandatoryTotal'>>;
-type RiskData = Pick<RankingRow, 'rankingState' | 'zone' | 'mandatoryPassedPct'>;
+type RiskData = Pick<RankingRow, 'rankingState' | 'zone' | 'mandatoryPassedPct' | 'mandatoryTotal'>;
 
 /** Conditions that must be met before a student can occupy a P90 place. */
 export function meetsPromotionRequirements(
@@ -69,12 +69,16 @@ export function isCandidatePromotion(
 }
 
 /**
- * Regularity risk (RF-RNK-06): P10 **and** did not pass all the exercises
- * (approximated with mandatory passed < 100 %).
+ * A positive threshold keeps P10 by place when there are no mandatory challenges.
+ * Otherwise the percentage must be strictly below the configured threshold.
  */
 export function inRiskRegularity(row: RiskData, rules: RankingRules = defaultRules): boolean {
   if (row.rankingState) return row.rankingState === 'risk';
-  return row.zone === 'p10' && row.mandatoryPassedPct < rules.riskPct;
+  return (
+    row.zone === 'p10' &&
+    rules.riskPct > 0 &&
+    (row.mandatoryTotal === 0 || row.mandatoryPassedPct < rules.riskPct)
+  );
 }
 
 /** XP or Score between a row and the position right above it (the next one to reach). */

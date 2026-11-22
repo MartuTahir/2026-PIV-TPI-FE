@@ -1,6 +1,20 @@
 import { Observable } from 'rxjs';
 import { RankingView } from './ranking.models';
 
+/** Query understood by the roadmap ranking endpoint. */
+export interface RankingQuery {
+  page: number;
+  size: number;
+  sort?: string;
+  q?: string;
+  zone?: 'p90' | 'p10' | 'none';
+}
+
+export interface RoadmapRankingOptions {
+  courseCohortId?: string;
+  query?: RankingQuery;
+}
+
 /** What the detail reads of the student's Accounting account. */
 export interface RankingAccount {
   maxLives: number | null;
@@ -45,7 +59,7 @@ export abstract class RankingDataPort {
   abstract getRoadmapRanking(
     roadmapId: string,
     groupId?: string | null,
-    courseCohortId?: string,
+    options?: RoadmapRankingOptions,
   ): Observable<RankingView>;
 
   /**

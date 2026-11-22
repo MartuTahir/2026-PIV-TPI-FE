@@ -21,6 +21,7 @@ import {
   RankingDataPort,
   RankingFailure,
   RankingLoadError,
+  RoadmapRankingOptions,
 } from '../ranking-data.port';
 import { RankingGroupMembers, RankingView, StaffRankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
@@ -140,17 +141,27 @@ export class HttpRankingAdapter extends RankingDataPort {
   override getRoadmapRanking(
     roadmapId: string,
     groupId?: string | null,
-    courseCohortId?: string,
+    options?: RoadmapRankingOptions,
   ): Observable<RankingView> {
     const trimmed = groupId?.trim();
-    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
+    const params = new URLSearchParams();
+    if (trimmed) params.set('group_id', trimmed);
+    const query = options?.query;
+    if (query) {
+      params.set('page', String(query.page));
+      params.set('size', String(query.size));
+      if (query.sort) params.set('sort', query.sort);
+      if (query.q?.trim()) params.set('q', query.q.trim());
+      if (query.zone) params.set('zone', query.zone);
+    }
+    const suffix = params.size ? `?${params.toString()}` : '';
     return this.http
       .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${query}`,
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${suffix}`,
         quiet(),
       )
       .pipe(
-        switchMap(response => this.mapWithRoster(response, courseCohortId)),
+        switchMap(response => this.mapWithRoster(response, options?.courseCohortId)),
         catchError((error: unknown) =>
           throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
         ),
