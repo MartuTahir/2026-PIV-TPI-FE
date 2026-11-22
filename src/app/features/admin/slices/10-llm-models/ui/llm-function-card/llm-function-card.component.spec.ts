@@ -88,6 +88,7 @@ describe('LlmFunctionCardComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             removeCoursePolicy,
+            calibratedCourses: () => of(0),
             coursePoliciesResource: () => ({
               value: () => testData.courseExceptions,
               hasValue: () => true,

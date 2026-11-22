@@ -40,7 +40,7 @@ describe('TokenEstimateComponent', () => {
       'skill_rigor',
       'other',
     ]);
-    expect(component.lines()[2].label).toBe('other');
+    expect(component.lines()[2].label).toBe('common.unknownValue');
     expect(host.textContent).toContain('courses.calibration.context.estimate.cases');
     expect(host.textContent).toContain('courses.calibration.context.estimate.skill');
     expect(host.textContent).toContain('courses.calibration.context.estimate.warning');

@@ -921,6 +921,13 @@
           flush
         >
           <div class="ai-body">
+            @if (aiReviewTarget(); as target) {
+              <app-ai-grade-review-action
+                [courseId]="target.courseId"
+                [attemptId]="target.attemptId"
+                (resolved)="aiEvaluation.reload()"
+              />
+            }
             @if (aiEvaluationScoreText(); as score) {
               <div class="ai-meta">
                 <span class="ai-score-label">
@@ -956,7 +963,7 @@
                 </generic-button>
               </generic-callout>
             } @else if (aiEvaluationData(); as evaluation) {
-              <app-ai-evaluation [evaluation]="evaluation" />
+              <app-ai-evaluation [evaluation]="evaluation" [staffView]="isTeacher" />
             } @else {
               <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
             }

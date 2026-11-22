@@ -6,26 +6,19 @@ import { HttpGenericService, SafeResource, safeResource } from '../../../core/ht
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
 import {
-  ActivationPreview,
   ActiveCalibration,
-  BaseGoldenSetVersion,
   CalibrationRun,
-  ChallengeAssignment,
-  ChallengeOverlay,
   failureAnswer,
   GoldenSetCaseInput,
   GoldenSetCaseSummary,
   GoldenSetDetail,
   GoldenSetVersion,
-  GoverningCalibration,
   HistoryPage,
   ImportBatch,
   Page,
-  PendingEvaluation,
   RubricDimension,
   RubricVersion,
   RunMetrics,
-  StabilityGroup,
   PersonalKeyFunding,
 } from './calibration.models';
 import { ImportFormat, ImportRow } from './golden-set-import';
@@ -296,25 +289,6 @@ export class CourseGoldenSetsService {
   }
 
   /**
-   * Published platform versions the course may copy with `copyFromBase`.
-   * @param courseId course cohort, or undefined to stay idle
-   * @param options `QUIET_WIRE` when the screen shows a failed read itself
-   */
-  baseVersionsResource(
-    courseId: () => string | undefined,
-    options: WireOptions = WIRE,
-  ): CalibrationResource<Page<BaseGoldenSetVersion>> {
-    return safe(
-      this.http.resource<Page<BaseGoldenSetVersion>>(() => {
-        const id = courseId();
-        return id
-          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: options.context }
-          : undefined;
-      }),
-    );
-  }
-
-  /**
    * A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). Every
    * Golden Set write below is explained by the screen that sends it, so none is toasted.
    */
@@ -322,18 +296,6 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets`,
       { name },
-      idempotent(idempotencyKey, QUIET_WIRE),
-    );
-  }
-
-  copyFromBase(
-    courseId: string,
-    baseVersionId: string,
-    idempotencyKey?: string,
-  ): Observable<GoldenSetVersion> {
-    return this.http.post<GoldenSetVersion>(
-      `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
-      null,
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
@@ -405,29 +367,10 @@ export class CourseGoldenSetsService {
   }
 }
 
-/** Course calibration: stability groups, the active calibration and the two-step activation. */
+/** Course calibration: the runs of the course and the active calibration. */
 @Injectable({ providedIn: 'root' })
 export class CourseCalibrationRunsService {
   private readonly http = inject(HttpGenericService);
-
-  /**
-   * One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated.
-   *
-   * @param options `QUIET_WIRE` when the screen shows a failed read itself
-   */
-  groupsResource(
-    courseId: () => string | undefined,
-    options: WireOptions = WIRE,
-  ): CalibrationResource<Page<StabilityGroup>> {
-    return safe(
-      this.http.resource<Page<StabilityGroup>>(() => {
-        const id = courseId();
-        return id
-          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: options.context }
-          : undefined;
-      }),
-    );
-  }
 
   /**
    * Every run of the course, newest first, one zero-based page at a time.
@@ -532,127 +475,15 @@ export class CourseCalibrationRunsService {
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
-
-  /** Step 1: which challenges migrate. The token is single use and expires in 10 minutes. */
-  preview(courseId: string, runId: string): Observable<ActivationPreview> {
-    return this.http.post<ActivationPreview>(
-      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate-preview`,
-      null,
-      QUIET_WIRE,
-    );
-  }
-
-  /** Step 2: confirm with the preview token and the migrable challenges chosen. */
-  activate(
-    courseId: string,
-    runId: string,
-    previewToken: string,
-    challengeIds: readonly string[],
-  ): Observable<ActiveCalibration> {
-    return this.http.post<ActiveCalibration>(
-      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate`,
-      { preview_token: previewToken, challenge_ids: challengeIds },
-      QUIET_WIRE,
-    );
-  }
 }
 
 /**
- * A challenge's own calibration, or the course's one it inherits. The challenge calibration panel,
- * the only caller of its reads and writes but `runResource`, explains every failure itself, so
- * they go with `QUIET_WIRE`.
+ * The runs of the course and of its challenges, read by the calibration run page and the launch
+ * screen; the failures are explained by those screens, so the read goes with `QUIET_WIRE`.
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeCalibrationService {
   private readonly http = inject(HttpGenericService);
-
-  private challengePath(courseId: string, challengeId: string): string {
-    return `${coursePath(courseId)}/challenge-calibrations/${encodeURIComponent(challengeId)}`;
-  }
-
-  governingResource(
-    ids: () => { courseId: string; challengeId: string } | undefined,
-  ): CalibrationResource<GoverningCalibration> {
-    return safe(
-      this.http.resource<GoverningCalibration>(() => {
-        const value = ids();
-        return value
-          ? {
-              url: `${this.challengePath(value.courseId, value.challengeId)}/governing`,
-              context: QUIET_WIRE.context,
-            }
-          : undefined;
-      }),
-    );
-  }
-
-  /** The draft starts from the course's active calibration; an existing draft comes back as is. */
-  createDraft(
-    courseId: string,
-    challengeId: string,
-    baselineRunId: string,
-  ): Observable<ChallengeOverlay> {
-    return this.http.post<ChallengeOverlay>(
-      `${coursePath(courseId)}/challenge-calibrations`,
-      { challenge_id: challengeId, baseline_run_id: baselineRunId },
-      QUIET_WIRE,
-    );
-  }
-
-  /** The current draft; a 409 `CALIBRATION_CHALLENGE_NOT_ELIGIBLE` means there is none. */
-  draftResource(
-    ids: () => { courseId: string; challengeId: string } | undefined,
-  ): CalibrationResource<ChallengeOverlay> {
-    return safe(
-      this.http.resource<ChallengeOverlay>(() => {
-        const value = ids();
-        return value
-          ? {
-              url: `${this.challengePath(value.courseId, value.challengeId)}/reviews`,
-              context: QUIET_WIRE.context,
-            }
-          : undefined;
-      }),
-    );
-  }
-
-  /** Today only the Golden Set can be replaced; skills or weights answer 422. */
-  useGoldenSet(
-    courseId: string,
-    challengeId: string,
-    goldenSetVersionId: string,
-  ): Observable<ChallengeOverlay> {
-    return this.http.put<ChallengeOverlay>(
-      `${this.challengePath(courseId, challengeId)}/draft`,
-      { golden_set_version_id: goldenSetVersionId },
-      QUIET_WIRE,
-    );
-  }
-
-  rebase(
-    courseId: string,
-    challengeId: string,
-    baselineRunId: string,
-    expectedRevision: number,
-  ): Observable<ChallengeOverlay> {
-    return this.http.post<ChallengeOverlay>(
-      `${this.challengePath(courseId, challengeId)}/rebase`,
-      { baseline_run_id: baselineRunId, expected_revision: expectedRevision },
-      QUIET_WIRE,
-    );
-  }
-
-  start(
-    courseId: string,
-    challengeId: string,
-    idempotencyKey?: string,
-  ): Observable<CalibrationRun> {
-    return this.http.post<CalibrationRun>(
-      `${this.challengePath(courseId, challengeId)}/runs`,
-      null,
-      idempotent(idempotencyKey, QUIET_WIRE),
-    );
-  }
 
   /**
    * A run of the course or one of its challenges (they share the course list).
@@ -671,60 +502,6 @@ export class ChallengeCalibrationService {
               url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}`,
               context: options.context,
             }
-          : undefined;
-      }),
-    );
-  }
-
-  activate(courseId: string, challengeId: string, runId: string): Observable<GoverningCalibration> {
-    return this.http.post<GoverningCalibration>(
-      `${this.challengePath(courseId, challengeId)}/activation`,
-      { run_id: runId },
-      QUIET_WIRE,
-    );
-  }
-
-  /** Back to the course's calibration. */
-  inherit(courseId: string, challengeId: string): Observable<GoverningCalibration> {
-    return this.http.delete<GoverningCalibration>(
-      `${this.challengePath(courseId, challengeId)}/activation`,
-      QUIET_WIRE,
-    );
-  }
-}
-
-/**
- * Which run grades each challenge of the course, and the attempts still waiting for one. The
- * assignments page shows a failed read of either list itself, so neither is toasted.
- */
-@Injectable({ providedIn: 'root' })
-export class CourseEvaluationStatusService {
-  private readonly http = inject(HttpGenericService);
-
-  assignmentsResource(
-    courseId: () => string | undefined,
-  ): CalibrationResource<Page<ChallengeAssignment>> {
-    return safe(
-      this.http.resource<Page<ChallengeAssignment>>(() => {
-        const id = courseId();
-        return id
-          ? {
-              url: `${coursePath(id)}/challenge-calibration-assignments`,
-              context: QUIET_WIRE.context,
-            }
-          : undefined;
-      }),
-    );
-  }
-
-  pendingResource(
-    courseId: () => string | undefined,
-  ): CalibrationResource<Page<PendingEvaluation>> {
-    return safe(
-      this.http.resource<Page<PendingEvaluation>>(() => {
-        const id = courseId();
-        return id
-          ? { url: `${coursePath(id)}/pending-evaluations`, context: QUIET_WIRE.context }
           : undefined;
       }),
     );
