@@ -18,6 +18,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { TPipe } from '../../../../../../core/i18n';
 import { challengePublicationErrorKey } from '../../../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../../../data-access/challenges.service';
+import { RevisionPublishedNoticeComponent } from '../revision-published-notice/revision-published-notice.component';
 
 /** Where the publication of the new revision stands. */
 type PublicationState = 'publishing' | 'failed' | 'published';
@@ -29,8 +30,9 @@ type PublicationState = 'publishing' | 'failed' | 'published';
  * "publish" step for the professor, only this freeze of the new revision so that new attempts and the retest use it.
  * A failure never loses the save: it says so, offers to try again, and lets the professor go on without it.
  *
- * It holds the screen with a dialog while it works, which is short, and tells the parent when the professor can
- * go on through `finished`.
+ * It holds the screen with a dialog while it works, which is short. Once the revision is published the dialog tells
+ * how many submitted attempts have an older one and offers to retest them (see `tpi-revision-published-notice`);
+ * `finished` tells the parent when the professor can go on.
  */
 @Component({
   selector: 'tpi-revision-publication',
@@ -41,13 +43,17 @@ type PublicationState = 'publishing' | 'failed' | 'published';
     GenericModal,
     GenericSpinner,
     OverlayFocusDirective,
+    RevisionPublishedNoticeComponent,
     TPipe,
   ],
   template: `
     <generic-modal
       [open]="true"
       size="md"
-      [title]="'challengeRetest.publish.title' | t"
+      [title]="
+        (state() === 'published' ? 'challengeRetest.publish.done' : 'challengeRetest.publish.title')
+          | t
+      "
       [closeLabel]="'challengeRetest.publish.skip' | t"
       [dismissable]="false"
     >
@@ -57,6 +63,9 @@ type PublicationState = 'publishing' | 'failed' | 'published';
             {{ 'challengeRetest.publish.failed' | t }}
             <span class="revision-publication__reason">{{ failureReason() | t }}</span>
           </generic-callout>
+        }
+        @case ('published') {
+          <tpi-revision-published-notice [challengeId]="challengeId()" (done)="finished.emit()" />
         }
         @default {
           <generic-spinner size="sm" [label]="'challengeRetest.publish.publishing' | t" />
@@ -126,9 +135,8 @@ export class RevisionPublicationComponent implements OnInit {
     });
   }
 
-  /** The freeze succeeded: with nothing else to show the professor goes on. */
+  /** The freeze succeeded: the notice tells how many submitted attempts have an older revision. */
   private published(): void {
     this.state.set('published');
-    this.finished.emit();
   }
 }

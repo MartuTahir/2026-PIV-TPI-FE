@@ -43638,11 +43638,6 @@
     },
     "back": "Voltar ao desafio",
     "notice": {
-      "title": "Há tentativas corrigidas com versões anteriores",
-      "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
-      "bodyOne": "1 tentativa entregue foi corrigida com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-la de novo; nada muda até você confirmar.",
-      "action": "Reavaliar tentativas",
-      "open": "Reavaliar tentativas",
       "batchTitle": "Reavaliação de tentativas",
       "openBatch": "Ver a reavaliação",
       "batch": {
@@ -43657,7 +43652,24 @@
       "publishing": "Publicando a nova versão do desafio…",
       "failed": "As alterações foram salvas, mas a nova versão não pôde ser publicada.",
       "retry": "Tentar novamente",
-      "skip": "Continuar sem publicar"
+      "skip": "Continuar sem publicar",
+      "done": "Nova versão publicada"
+    },
+    "published": {
+      "title": "Entregas com uma versão anterior",
+      "headline": "Você publicou a versão {{ revision }}. Entregas corrigidas com uma versão anterior: {{ count }}.",
+      "none": "Você publicou a versão {{ revision }}. Nenhuma entrega precisa ser recorrigida.",
+      "sandbox": "Rodam de novo no sandbox: {{ attempts }}.",
+      "ai": "A IA pode ter que pontuar de novo {{ attempts }}, até {{ calls }}.",
+      "authorizes": "Pedir a recorreção autoriza esse gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada",
+      "retestNow": "Recorrigir agora",
+      "requesting": "Pedindo a recorreção…",
+      "detail": "Ver detalhes",
+      "continue": "Continuar"
     }
   },
   "calibrationFlow": {

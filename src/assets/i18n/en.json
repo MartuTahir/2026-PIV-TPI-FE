@@ -43638,11 +43638,6 @@
     },
     "back": "Back to the challenge",
     "notice": {
-      "title": "Some attempts were graded with earlier versions",
-      "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
-      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
-      "action": "Retest attempts",
-      "open": "Retest attempts",
       "batchTitle": "Retest of attempts",
       "openBatch": "See the retest",
       "batch": {
@@ -43657,7 +43652,24 @@
       "publishing": "Publishing the new version of the challenge…",
       "failed": "Your changes were saved, but the new version could not be published.",
       "retry": "Try again",
-      "skip": "Continue without publishing"
+      "skip": "Continue without publishing",
+      "done": "New version published"
+    },
+    "published": {
+      "title": "Submissions with an earlier version",
+      "headline": "You published version {{ revision }}. Submissions graded with an earlier version: {{ count }}.",
+      "none": "You published version {{ revision }}. No submission needs to be regraded.",
+      "sandbox": "Run again in the sandbox: {{ attempts }}.",
+      "ai": "The AI may have to score again {{ attempts }}, up to {{ calls }}.",
+      "authorizes": "Asking for the regrade authorizes that spend.",
+      "attempts": "{{ count }} submissions",
+      "attemptsOne": "1 submission",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "retestNow": "Regrade now",
+      "requesting": "Asking for the regrade…",
+      "detail": "See details",
+      "continue": "Continue"
     }
   },
   "calibrationFlow": {

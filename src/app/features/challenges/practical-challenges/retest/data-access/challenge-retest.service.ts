@@ -14,9 +14,11 @@ import {
   RetestBatch,
   RetestBatchesResponse,
   RetestCandidatesResponse,
+  RetestPlan,
   isInProgress,
   normalizeRetestBatch,
   normalizeRetestCandidate,
+  normalizeRetestPlan,
 } from './challenge-retest.models';
 
 /**
@@ -71,6 +73,19 @@ export class ChallengeRetestService {
         context: this.ownErrors(),
       })
       .pipe(map(response => ({ candidates: response.candidates.map(normalizeRetestCandidate) })));
+  }
+
+  /**
+   * Reads what a retest of the challenge would do now: how many attempts have an older revision, how the system
+   * will run them and the most AI calls it can make. A `404` (the feature is off or the challenge is not the
+   * caller's) is the caller's to treat as "nothing to show".
+   * @param challengeId challenge identifier
+   * @returns the plan
+   */
+  plan(challengeId: string): Observable<RetestPlan> {
+    return this.httpService
+      .get<RetestPlan>(`${retestEndpoint(challengeId)}/retest-plan`, { context: this.ownErrors() })
+      .pipe(map(normalizeRetestPlan));
   }
 
   /**

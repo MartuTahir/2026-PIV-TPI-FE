@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { ChallengesService } from '../../../../data-access/challenges.service';
 import { RevisionPublicationComponent } from './revision-publication.component';
 
@@ -11,6 +13,7 @@ describe('RevisionPublicationComponent', () => {
   let fixture: ComponentFixture<RevisionPublicationComponent>;
   let freezePublication: ReturnType<typeof vi.fn>;
   let finished: ReturnType<typeof vi.fn>;
+  let plan: ReturnType<typeof vi.fn>;
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -24,6 +27,16 @@ describe('RevisionPublicationComponent', () => {
 
   beforeEach(() => {
     freezePublication = vi.fn(() => of(undefined));
+    plan = vi.fn(() =>
+      of({
+        publishedRevision: 3,
+        outdated: 0,
+        sandboxOnly: 0,
+        mayNeedAi: 0,
+        maxAiCalls: 0,
+        skippedByReason: {},
+      }),
+    );
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -32,11 +45,21 @@ describe('RevisionPublicationComponent', () => {
     });
   });
 
-  it('freezes the revision of the challenge once and lets the professor go on', () => {
+  it('freezes the revision of the challenge once and then tells about the retest', () => {
     render();
 
     expect(freezePublication).toHaveBeenCalledTimes(1);
     expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+    expect(plan).toHaveBeenCalledWith('challenge-1');
+    expect(text()).toContain('Publicaste la versión 3');
+    expect(finished).not.toHaveBeenCalled();
+  });
+
+  it('lets the professor go on at once when the retest plan cannot be read', () => {
+    plan.mockReturnValue(throwError(() => new Error('404')));
+
+    render();
+
     expect(finished).toHaveBeenCalledTimes(1);
   });
 
@@ -72,7 +95,7 @@ describe('RevisionPublicationComponent', () => {
     fixture.detectChanges();
 
     expect(freezePublication).toHaveBeenCalledTimes(2);
-    expect(finished).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Publicaste la versión 3');
   });
 
   it('lets the professor go on without the new revision after a failure', () => {

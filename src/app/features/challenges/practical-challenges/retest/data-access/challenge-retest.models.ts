@@ -110,9 +110,31 @@ export interface RetestBatchesResponse {
 /** Body that asks for a batch. Without `attemptIds` the batch takes every eligible outdated attempt. */
 export interface CreateRetestRequest {
   readonly attemptIds?: readonly string[];
-  readonly reason: string;
-  readonly llmPolicy: RetestLlmPolicy;
-  readonly rubricMode: RetestRubricMode;
+  /** Optional: when it is empty the backend writes "Revision N published". */
+  readonly reason?: string;
+  /** Ignored by the backend, which decides by itself; no screen sends it anymore. */
+  readonly llmPolicy?: RetestLlmPolicy;
+  /** Ignored by the backend, which decides by itself; no screen sends it anymore. */
+  readonly rubricMode?: RetestRubricMode;
+}
+
+/**
+ * What a retest of the challenge would do, decided by the system before the professor asks for it. Asking for the
+ * batch authorizes the AI spend up to `maxAiCalls`.
+ */
+export interface RetestPlan {
+  /** The revision the challenge has published now, or null when it has none. */
+  readonly publishedRevision: number | null;
+  /** Submitted attempts graded with a revision older than the published one. */
+  readonly outdated: number;
+  /** Attempts that run again only in the sandbox. */
+  readonly sandboxOnly: number;
+  /** Attempts whose AI criteria may need to be scored again if the test results change. */
+  readonly mayNeedAi: number;
+  /** The most calls to the AI evaluator the batch can make. */
+  readonly maxAiCalls: number;
+  /** Attempts left out, by the reason code, as the backend counts them. */
+  readonly skippedByReason: Readonly<Record<string, number>>;
 }
 
 /** What the batch counts, so the professor sees the effect before anything changes. */
@@ -477,4 +499,18 @@ export const normalizeRetestCandidate = (candidate: RetestCandidate): RetestCand
   attemptOrdinal: candidate.attemptOrdinal ?? null,
   submittedAt: candidate.submittedAt ?? null,
   countsForGrade: candidate.countsForGrade ?? null,
+});
+
+/**
+ * Fills the fields of a retest plan that the backend omits when they are null or empty.
+ * @param plan the plan as it arrived
+ * @returns the same plan with `null`, zero or an empty map in every missing field
+ */
+export const normalizeRetestPlan = (plan: RetestPlan): RetestPlan => ({
+  publishedRevision: plan.publishedRevision ?? null,
+  outdated: plan.outdated ?? 0,
+  sandboxOnly: plan.sandboxOnly ?? 0,
+  mayNeedAi: plan.mayNeedAi ?? 0,
+  maxAiCalls: plan.maxAiCalls ?? 0,
+  skippedByReason: plan.skippedByReason ?? {},
 });
