@@ -20,23 +20,65 @@
   padding: 0;
 }
 
+/* The metadata of an answer: one row of chips that wraps on a narrow screen. */
 .grading-context {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.grading-context p {
-  margin: 0;
-}
-
-.filters {
+.filters-body {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--space-4);
 }
 
-.filters generic-select {
+.filters-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filters-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+/* One column on a phone; the version and question sit side by side with the button from 40rem. */
+.filters-main,
+.filters-more {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.filters-main generic-select,
+.filters-more generic-select,
+.filters-body generic-select {
   min-width: 0;
+}
+
+.filters-more[hidden] {
+  display: none;
+}
+
+.more-toggle {
+  justify-self: start;
+  align-self: end;
+}
+
+@media (min-width: 40rem) {
+  .filters-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .filters-more {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .actions-bar {

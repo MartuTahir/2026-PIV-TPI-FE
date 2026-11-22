@@ -32180,12 +32180,11 @@
     "notAvailable": "Esta alerta no está disponible para registrar un contacto desde esta cuenta.",
     "conflict": "La alerta no admite el contacto en su estado actual. Consultá su estado antes de volver a enviarlo.",
     "operationFailed": "No se pudo completar la solicitud de contacto. Tu mensaje sigue escrito.",
-    "uncertain": "No pudimos confirmar que el contacto se haya registrado. Actualizá el historial antes de volver a enviarlo. Tu mensaje sigue escrito.",
-    "historyRefresh": "Actualizar historial",
-    "historyLoading": "Consultando historial…",
+    "uncertain": "No pudimos confirmar que el contacto se haya registrado. Revisá los contactos guardados antes de volver a enviarlo. Tu mensaje sigue escrito.",
+    "historyRetry": "Reintentar",
     "historyEmpty": "El historial consultado no contiene contactos.",
     "historyErrorTitle": "No pudimos cargar el historial",
-    "historyError": "No pudimos consultar los contactos de esta alerta. Usá Actualizar historial para volver a consultar.",
+    "historyError": "No pudimos consultar los contactos de esta alerta. Usá Reintentar para volver a consultar.",
     "historyStale": "La consulta anterior está pendiente de actualización."
   },
   "integrityResolution": {
@@ -38618,14 +38617,19 @@
       "answerSnapshot": "Se guardó una copia del texto",
       "unknown": "Actividad registrada"
     },
+    "answer": {
+      "title": "Respuesta del alumno",
+      "last": "Última captura registrada"
+    },
     "player": {
       "label": "Reproducción de la respuesta",
-      "title": "Evolución del texto",
       "noSnapshots": "No hay capturas de texto para mostrar.",
-      "play": "Reproducir",
-      "pause": "Pausar",
-      "progress": "Avance de la respuesta",
-      "purged": "Las fotos del texto ya no se conservan: se vaciaron el {{ date }}, cuando la integridad del intento quedó resuelta."
+      "purged": "Las fotos del texto ya no se conservan: se vaciaron el {{ date }}, cuando la integridad del intento quedó resuelta.",
+      "toggle": "Ver cómo fue escribiendo",
+      "pick": "Captura a mostrar",
+      "capture": "Captura {{ n }} de {{ total }} · {{ time }}",
+      "viewing": "Estás viendo la captura {{ n }} de {{ total }}",
+      "backToLast": "Volver a la última"
     },
     "alertsTitle": "Alertas",
     "evidence": "Evidencia",
@@ -40752,10 +40756,14 @@
       "gradedBy": "Quién puso la nota",
       "count": "Mostrando {{ shown }} de {{ total }} respuestas",
       "empty": "Ninguna respuesta coincide con los filtros",
-      "clear": "Limpiar filtros"
+      "clear": "Limpiar filtros",
+      "challenge": "Desafío teórico",
+      "title": "Filtros",
+      "more": "Más filtros",
+      "moreActive": "{{ count }} filtros activos"
     },
     "title": "Rectificar respuestas",
-    "subtitle": "Revisá las respuestas abiertas y cortas ya calificadas de este desafío. Las respuestas son anónimas.",
+    "subtitle": "Las respuestas se muestran sin nombre del alumno para que la corrección sea imparcial.",
     "gradedBy": "Nota asentada por: {{ source }}",
     "sources": {
       "TEACHER": "Docente",
@@ -40764,13 +40772,15 @@
     },
     "suggestion": "Nota sugerida por IA: {{ score }}",
     "noSuggestion": "Sin sugerencia de IA",
+    "questionNumber": "Pregunta {{ number }}",
+    "versionOf": "Versión {{ number }} del contenido",
+    "answerRef": "Respuesta #{{ id }}",
     "questionTypes": {
       "OPEN_ANSWER": "Respuesta abierta",
       "SHORT_ANSWER": "Respuesta corta"
     },
-    "emptyTitle": "Sin respuestas para rectificar",
+    "emptyTitle": "Este desafío no tiene respuestas abiertas para rectificar",
     "emptyDescription": "Este desafío todavía no tiene respuestas abiertas o cortas con nota asentada.",
-    "noAttemptedVersions": "Este desafío todavía no tiene intentos realizados en este curso.",
     "saved": "La nota rectificada quedó asentada.",
     "back": "Volver a las entregas",
     "loadError": "No se pudieron cargar las respuestas. Volvé a intentar.",
@@ -40829,6 +40839,11 @@
       "notAvailable": "Las respuestas solicitadas no están disponibles para esta rectificación.",
       "conflict": "No se pudo aplicar el lote por el estado actual de las respuestas. Revisá sus estados antes de volver a enviarlo.",
       "operationFailed": "No se pudo completar la solicitud de rectificación. Revisá los resultados disponibles y las respuestas pendientes antes de continuar."
+    },
+    "noCourse": "Falta el curso: entrá desde Seguimiento de entregas",
+    "challenges": {
+      "loadError": "No pudimos cargar los desafíos",
+      "loadErrorBody": "La lista de desafíos del curso no se pudo leer. Volvé a intentar."
     }
   },
   "llmPromptApproval": {

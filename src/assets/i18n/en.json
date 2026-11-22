@@ -32180,12 +32180,11 @@
     "notAvailable": "This alert is not available for recording a contact from this account.",
     "conflict": "The alert does not accept contact in its current state. Check its status before sending again.",
     "operationFailed": "The contact request could not be completed. Your message is kept.",
-    "uncertain": "We could not confirm whether the contact was recorded. Refresh the history before sending again. Your message is kept.",
-    "historyRefresh": "Refresh history",
-    "historyLoading": "Loading history…",
+    "uncertain": "We could not confirm whether the contact was recorded. Review the saved contacts before sending again. Your message is kept.",
+    "historyRetry": "Retry",
     "historyEmpty": "The history you loaded contains no contacts.",
     "historyErrorTitle": "We could not load the history",
-    "historyError": "We could not load the contacts for this alert. Use Refresh history to try loading them again.",
+    "historyError": "We could not load the contacts for this alert. Use Retry to try loading them again.",
     "historyStale": "The previous snapshot is waiting to be refreshed."
   },
   "integrityResolution": {
@@ -38618,14 +38617,19 @@
       "answerSnapshot": "A copy of the text was saved",
       "unknown": "Recorded activity"
     },
+    "answer": {
+      "title": "Student's answer",
+      "last": "Last recorded capture"
+    },
     "player": {
       "label": "Answer playback",
-      "title": "Answer text over time",
       "noSnapshots": "There are no text snapshots to show.",
-      "play": "Play",
-      "pause": "Pause",
-      "progress": "Answer playback progress",
-      "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
+      "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved.",
+      "toggle": "See how it was written",
+      "pick": "Capture to show",
+      "capture": "Capture {{ n }} of {{ total }} · {{ time }}",
+      "viewing": "You are viewing capture {{ n }} of {{ total }}",
+      "backToLast": "Back to the last one"
     },
     "alertsTitle": "Alerts",
     "evidence": "Evidence",
@@ -40752,10 +40756,14 @@
       "gradedBy": "Who assigned the grade",
       "count": "Showing {{ shown }} of {{ total }} answers",
       "empty": "No answers match the filters",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "challenge": "Theoretical challenge",
+      "title": "Filters",
+      "more": "More filters",
+      "moreActive": "{{ count }} filters active"
     },
     "title": "Revise answers",
-    "subtitle": "Review the graded open and short answers for this challenge. Answers are anonymous.",
+    "subtitle": "Answers are shown without the student's name so that the grading is impartial.",
     "gradedBy": "Grade recorded by: {{ source }}",
     "sources": {
       "TEACHER": "Teacher",
@@ -40764,13 +40772,15 @@
     },
     "suggestion": "AI suggested grade: {{ score }}",
     "noSuggestion": "No AI suggestion",
+    "questionNumber": "Question {{ number }}",
+    "versionOf": "Content version {{ number }}",
+    "answerRef": "Answer #{{ id }}",
     "questionTypes": {
       "OPEN_ANSWER": "Open answer",
       "SHORT_ANSWER": "Short answer"
     },
-    "emptyTitle": "No answers to revise",
+    "emptyTitle": "This challenge has no open answers to rectify",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
-    "noAttemptedVersions": "This challenge has no attempts in this course yet.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",
     "loadError": "Could not load the answers. Try again.",
@@ -40829,6 +40839,11 @@
       "notAvailable": "The requested answers are not available for this rectification.",
       "conflict": "The batch could not be applied in the answers’ current state. Check their statuses before sending it again.",
       "operationFailed": "The rectification request could not be completed. Review the available results and pending answers before continuing."
+    },
+    "noCourse": "The course is missing: open this page from Submission tracking",
+    "challenges": {
+      "loadError": "We couldn't load the challenges",
+      "loadErrorBody": "The course's challenge list could not be read. Try again."
     }
   },
   "llmPromptApproval": {

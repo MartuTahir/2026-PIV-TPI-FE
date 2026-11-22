@@ -1,78 +1,109 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  OnDestroy,
-  signal,
-} from '@angular/core';
-import { GenericButton } from '@2026-p4-fe/ui';
-import { TPipe } from '../../../../core/i18n';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { GenericButton, GenericCard, GenericDisclosure, GenericSelect } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   IntegrityReviewEvent,
   IntegrityReviewSnapshot,
 } from '../data-access/integrity-review.models';
 
-/** Keyboard-operable review of the captured answer snapshots; playback never starts automatically. */
+/**
+ * The student's answer as the last capture holds it. The earlier captures stay one choice away
+ * under a disclosure, and only when they differ from each other.
+ */
 @Component({
   selector: 'app-integrity-snapshot-player',
   standalone: true,
-  imports: [GenericButton, TPipe],
+  imports: [TPipe, GenericButton, GenericCard, GenericDisclosure, GenericSelect],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="snapshot-player" [attr.aria-label]="'integrity.player.label' | t">
-      <div class="answer" aria-live="polite">
-        @if (currentText().before) {
-          <span>{{ currentText().before }}</span>
+    <generic-card padding="md">
+      <div class="snapshot-player">
+        @if (isViewingLast()) {
+          <p class="caption">{{ 'integrity.answer.last' | t }}</p>
+        } @else {
+          <p class="caption notice" role="status">
+            <span>
+              {{
+                'integrity.player.viewing' | t: { n: viewIndex() + 1, total: snapshots().length }
+              }}
+            </span>
+            <generic-button variant="ghost" size="sm" (click)="showLast()">
+              {{ 'integrity.player.backToLast' | t }}
+            </generic-button>
+          </p>
         }
-        @if (currentText().pasted) {
-          <mark>{{ currentText().pasted }}</mark>
-        }
-        @if (currentText().after) {
-          <span>{{ currentText().after }}</span>
-        }
-        @if (!currentText().full) {
-          <span>{{ 'integrity.player.noSnapshots' | t }}</span>
-        }
-      </div>
-      <div class="controls">
-        <generic-button variant="secondary" size="sm" (click)="toggle()">
-          {{ (playing() ? 'integrity.player.pause' : 'integrity.player.play') | t }}
-        </generic-button>
-        <div
-          class="progress"
-          role="slider"
-          tabindex="0"
-          [attr.aria-label]="'integrity.player.progress' | t"
-          [attr.aria-valuemin]="0"
-          [attr.aria-valuemax]="lastIndex()"
-          [attr.aria-valuenow]="index()"
-          (keydown)="onKeydown($event)"
-          (click)="seekFromPointer($event)"
-        >
-          <span class="progress-value" [style.width.%]="progress()"></span>
+        <div class="answer" aria-live="polite">
+          @if (currentText().before) {
+            <span>{{ currentText().before }}</span>
+          }
+          @if (currentText().pasted) {
+            <mark>{{ currentText().pasted }}</mark>
+          }
+          @if (currentText().after) {
+            <span>{{ currentText().after }}</span>
+          }
+          @if (!currentText().full) {
+            <span>{{ 'integrity.player.noSnapshots' | t }}</span>
+          }
         </div>
-        <span>{{ index() + 1 }} / {{ snapshots().length }}</span>
+        @if (hasHistory()) {
+          <generic-disclosure class="history" [title]="'integrity.player.toggle' | t">
+            <generic-select
+              [label]="'integrity.player.pick' | t"
+              [options]="captureOptions()"
+              [value]="selectedValue()"
+              (valueChange)="choose($event)"
+            />
+          </generic-disclosure>
+        }
       </div>
-    </section>
+    </generic-card>
   `,
   styleUrls: ['./integrity-snapshot-player.component.css'],
 })
-export class IntegritySnapshotPlayerComponent implements OnDestroy {
+export class IntegritySnapshotPlayerComponent {
+  private readonly i18n = inject<I18nPort>(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
+
   readonly snapshots = input.required<readonly IntegrityReviewSnapshot[]>();
   readonly events = input<readonly IntegrityReviewEvent[]>([]);
-  readonly index = signal(0);
-  readonly playing = signal(false);
-  private playbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Index of the capture the student chose; `null` means the last one, which is the default. */
+  private readonly selected = signal<number | null>(null);
   readonly lastIndex = computed(() => Math.max(0, this.snapshots().length - 1));
-  readonly progress = computed(() =>
-    this.lastIndex() ? (this.index() / this.lastIndex()) * 100 : 0,
+  readonly viewIndex = computed(() =>
+    Math.min(this.selected() ?? this.lastIndex(), this.lastIndex()),
   );
+  readonly isViewingLast = computed(() => this.viewIndex() === this.lastIndex());
+  readonly selectedValue = computed(() => String(this.viewIndex()));
+
+  private readonly readableSnapshots = computed(() =>
+    this.snapshots().map(item => ({ ...item, text: readableAnswer(item.text) })),
+  );
+
+  /** Earlier captures are worth a choice only when at least two of them differ. */
+  readonly hasHistory = computed(
+    () => new Set(this.readableSnapshots().map(item => item.text)).size > 1,
+  );
+
+  readonly captureOptions = computed(() => {
+    this.i18n.lang();
+    const total = this.snapshots().length;
+    return this.snapshots().map((item, index) => ({
+      value: String(index),
+      label: this.i18n.t('integrity.player.capture', {
+        n: index + 1,
+        total,
+        time: item.clientTs ? this.regionalFormat.time(item.clientTs) : '--:--',
+      }),
+    }));
+  });
+
   readonly currentText = computed(() => {
-    const snapshots = this.snapshots().map(item => ({ ...item, text: readableAnswer(item.text) }));
-    const current = snapshots[this.index()];
-    const text = current?.text ?? '';
-    const snapshot = snapshots[this.index()];
+    const snapshots = this.readableSnapshots();
+    const snapshot = snapshots[this.viewIndex()];
+    const text = snapshot?.text ?? '';
     const paste = this.events()
       .filter(
         event =>
@@ -107,53 +138,13 @@ export class IntegritySnapshotPlayerComponent implements OnDestroy {
     };
   });
 
-  toggle(): void {
-    if (!this.snapshots().length) return;
-    this.playing.update(value => !value);
-    if (!this.playing() && this.playbackTimer) clearTimeout(this.playbackTimer);
-    if (this.playing()) this.advancePlayback();
+  choose(value: string): void {
+    const index = Number(value);
+    this.selected.set(index === this.lastIndex() ? null : index);
   }
 
-  ngOnDestroy(): void {
-    if (this.playbackTimer) clearTimeout(this.playbackTimer);
-  }
-
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key === ' ') {
-      event.preventDefault();
-      this.toggle();
-    }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.playing.set(false);
-      this.index.update(value => Math.min(this.lastIndex(), value + 1));
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.playing.set(false);
-      this.index.update(value => Math.max(0, value - 1));
-    }
-  }
-
-  seekFromPointer(event: MouseEvent): void {
-    const element = event.currentTarget as HTMLElement;
-    const ratio = Math.max(
-      0,
-      Math.min(1, (event.clientX - element.getBoundingClientRect().left) / element.clientWidth),
-    );
-    this.index.set(Math.round(ratio * this.lastIndex()));
-  }
-
-  private advancePlayback(): void {
-    if (!this.playing()) return;
-    this.playbackTimer = setTimeout(() => {
-      if (!this.playing()) return;
-      if (this.index() >= this.lastIndex()) this.playing.set(false);
-      else {
-        this.index.update(value => value + 1);
-        this.advancePlayback();
-      }
-    }, 1000);
+  showLast(): void {
+    this.selected.set(null);
   }
 }
 

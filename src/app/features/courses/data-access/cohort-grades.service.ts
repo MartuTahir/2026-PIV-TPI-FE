@@ -473,6 +473,16 @@ export class CohortGradesService {
     });
   }
 
+  /**
+   * The theoretical challenges of a course, in roadmap order: the list to switch between them.
+   * A failure reaches the caller, so the page can say the list did not load.
+   */
+  theoreticalChallenges(cohortId: string): Observable<GradebookColumn[]> {
+    return this.roadmapColumns(cohortId).pipe(
+      map(columns => columns.filter(column => column.contentType === 'THEORETICAL')),
+    );
+  }
+
   /** A cohort without a roadmap answers 404: it simply has no challenge columns yet. Uncached for legacy callers. */
   private roadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
     const endpoint = GRADEBOOK_ROADMAP_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));

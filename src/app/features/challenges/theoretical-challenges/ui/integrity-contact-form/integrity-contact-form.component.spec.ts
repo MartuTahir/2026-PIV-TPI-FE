@@ -162,14 +162,16 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('textarea')!.value).toBe('Hola');
-    expect(host.textContent).toContain('Actualizá el historial antes de volver a enviarlo.');
+    expect(host.textContent).toContain(
+      'Revisá los contactos guardados antes de volver a enviarlo.',
+    );
   });
 
   it('closes the form for an alert already dismissed or confirmed', () => {
     const host = render({ flagId: 'flag-9', status: 'DISMISSED' }, false);
 
     expect(host.querySelector('textarea')).toBeNull();
-    expect(button(host, 'Actualizar historial')).not.toBeNull();
+    expect(button(host, 'Reintentar')).toBeUndefined();
     expect(host.textContent).toContain('Esta alerta ya fue descartada o confirmada');
   });
   it('shows the contact history it receives, with the date and the message of each contact', () => {
@@ -208,19 +210,25 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     expect(host.textContent).toContain('El historial consultado no contiene contactos.');
   });
 
-  it('exposes a real history action and its busy state without sending a contact', () => {
+  it('offers Reintentar only when the history read failed, and sends no contact', () => {
     const host = render();
     const refreshed = vi.fn();
     const contacted = vi.fn();
     fixture.componentInstance.historyRefreshRequested.subscribe(refreshed);
     fixture.componentInstance.contactRequested.subscribe(contacted);
-    button(host, 'Actualizar historial')!.click();
+
+    fixture.componentRef.setInput('historyStatus', 'loaded');
+    fixture.detectChanges();
+    expect(button(host, 'Reintentar')).toBeUndefined();
+
+    fixture.componentRef.setInput('historyStatus', 'error');
+    fixture.detectChanges();
+    button(host, 'Reintentar')!.click();
     expect(refreshed).toHaveBeenCalledTimes(1);
     expect(contacted).not.toHaveBeenCalled();
+
     fixture.componentRef.setInput('historyStatus', 'loading');
     fixture.detectChanges();
-    expect(button(host, 'Consultando historial')!.disabled).toBe(true);
-    button(host, 'Consultando historial')!.click();
-    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(button(host, 'Reintentar')).toBeUndefined();
   });
 });
