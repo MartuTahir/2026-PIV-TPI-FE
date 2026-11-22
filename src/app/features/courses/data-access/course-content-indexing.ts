@@ -1,7 +1,8 @@
 /**
  * What a teacher is told when the AI tutor cannot use a material yet.
  *
- * Pure rules, without Angular: the roadmap list and the replace dialog read the same answer. The texts live in the dictionaries; here only their keys are chosen.
+ * Pure rules, without Angular: the roadmap list and the resource wizard in edit mode read the same
+ * answer. The texts live in the dictionaries; here only their keys are chosen.
  */
 
 import type { SectionResource } from '../../roadmap/embeds/section-nodes/section-resource';
@@ -15,10 +16,7 @@ export interface ContentIndexing {
 }
 
 /** The part of a resource that decides which action fixes it. */
-export type IndexingResourceKind = Pick<
-  SectionResource,
-  'kind' | 'repository' | 'richContentFormat'
->;
+export type IndexingResourceKind = Pick<SectionResource, 'kind' | 'repository'>;
 
 /** What the teacher can do about a failed material. */
 export type IndexingAction =
@@ -73,8 +71,8 @@ export function indexingOf(
  * Notice for the teacher, only when the material failed: null when it is not announced
  * (`indexing` absent) or still being prepared, since a pending material needs nothing from them.
  *
- * A resource with a rich-content format gets the generic message: the backend does not announce
- * HTML or Markdown today, so this is a defensive fallback.
+ * HTML pages and Markdown files are files for Courses (it announces `text/html` and
+ * `text/markdown`), so their reason is told like any other file's.
  */
 export function teacherNoticeOf(
   indexing: ContentIndexing | null | undefined,
@@ -84,7 +82,7 @@ export function teacherNoticeOf(
 
   const code = indexing.reason ?? '';
   const reasonKey = REASON_KEY_BY_CODE[code];
-  if (resource.richContentFormat || !reasonKey) {
+  if (!reasonKey) {
     return { reasonKey: UNKNOWN_REASON_KEY, action: 'generic' };
   }
   return { reasonKey, action: actionOf(code, resource) };

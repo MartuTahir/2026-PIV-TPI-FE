@@ -79,12 +79,13 @@ describe('teacherNoticeOf', () => {
     );
   });
 
-  it('uses the generic message for a rich content page, even with a known code', () => {
-    const page: IndexingResourceKind = { kind: 'FILE', richContentFormat: 'html' };
-    expect(teacherNoticeOf(failed('INVALID_FILE'), page)).toEqual({
-      reasonKey: 'roadmapNodes.indexing.reason.unknown',
-      action: 'generic',
+  it('tells the reason of a rich content page like any other file', () => {
+    const page = { kind: 'FILE', richContentFormat: 'html' } as const;
+    expect(teacherNoticeOf(failed('SIZE_LIMIT_EXCEEDED'), page)).toEqual({
+      reasonKey: 'roadmapNodes.indexing.reason.sizeLimitExceeded',
+      action: 'reupload',
     });
+    expect(teacherNoticeOf(failed('EMBEDDING_UNAVAILABLE'), page)?.action).toBe('contactSupport');
   });
 
   it('tells the teacher nothing while the material is being prepared', () => {
