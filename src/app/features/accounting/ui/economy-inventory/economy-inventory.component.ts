@@ -757,7 +757,8 @@ export class EconomyInventoryComponent {
   protected remove(instanceId: string): void {
     if (this.reservedUnits().has(instanceId) || !slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
-    this.stashMove.set({ direction: 'out' });
+    const item = this.unitItems().get(instanceId);
+    this.stashMove.set({ direction: 'out', art: item?.art });
     this.commit(removeUnit(this.layout(), instanceId));
   }
 
@@ -919,7 +920,7 @@ export class EconomyInventoryComponent {
     if (target?.row === slot.row && target.index === slot.index) {
       this.target.set(freeSlotFrom(next, slot));
     }
-    this.stashMove.set({ direction: 'in' });
+    this.stashMove.set({ direction: 'in', art: entry.item.art });
     this.commit(next);
   }
 
