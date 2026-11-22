@@ -154,38 +154,72 @@ describe('MonacoDiffEditorComponent', () => {
   });
 
   describe('diff line colors', () => {
-    /** The colors the specification asks for, as the browser resolves them. */
-    const ADDED = ['var(--vpcr-diff-added)', 'rgb(0, 107, 19)'];
-    const REMOVED = ['var(--vpcr-diff-removed)', 'rgb(204, 0, 0)'];
-
     /** The rows Monaco paints inside the diff editor, with the classes of the library. */
-    function diffRows(host: HTMLElement): { inserted: HTMLElement; deleted: HTMLElement } {
+    function diffRows(host: HTMLElement): {
+      inserted: HTMLElement;
+      deleted: HTMLElement;
+      insertedChar: HTMLElement;
+      deletedChar: HTMLElement;
+    } {
       const editor = host.ownerDocument.createElement('div');
       editor.className = 'monaco-diff-editor';
       const inserted = host.ownerDocument.createElement('div');
       inserted.className = 'line-insert';
+      const insertedChar = host.ownerDocument.createElement('span');
+      insertedChar.className = 'char-insert';
+      inserted.append(insertedChar);
       const deleted = host.ownerDocument.createElement('div');
       deleted.className = 'line-delete';
+      const deletedChar = host.ownerDocument.createElement('span');
+      deletedChar.className = 'char-delete';
+      deleted.append(deletedChar);
       editor.append(inserted, deleted);
       host.append(editor);
-      return { inserted, deleted };
+      return { inserted, deleted, insertedChar, deletedChar };
     }
+
+    it('maps the diff colors to the ui kit tokens instead of literals', async () => {
+      const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
+      fixture.detectChanges();
+      await monacoReady();
+
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe(
+        'var(--badge-success-bg)',
+      );
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe(
+        'var(--badge-danger-bg)',
+      );
+    });
 
     it('paints the whole added and removed line, not only the gutter', async () => {
       const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
       fixture.detectChanges();
       await monacoReady();
 
-      const host = fixture.nativeElement as HTMLElement;
-      const rows = diffRows(host);
+      const rows = diffRows(fixture.nativeElement as HTMLElement);
 
-      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe('#006b13');
-      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe('#c00');
-      expect(ADDED).toContain(getComputedStyle(rows.inserted).backgroundColor);
-      expect(REMOVED).toContain(getComputedStyle(rows.deleted).backgroundColor);
+      expect(getComputedStyle(rows.inserted).backgroundColor).toContain('vpcr-diff-added');
+      expect(getComputedStyle(rows.deleted).backgroundColor).toContain('vpcr-diff-removed');
     });
 
-    it('keeps the text readable in the light theme', async () => {
+    it('shows the line tint on the characters instead of the Monaco background', async () => {
+      const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
+      fixture.detectChanges();
+      await monacoReady();
+
+      const rows = diffRows(fixture.nativeElement as HTMLElement);
+
+      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(
+        getComputedStyle(rows.insertedChar).backgroundColor,
+      );
+      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(
+        getComputedStyle(rows.deletedChar).backgroundColor,
+      );
+    });
+
+    it('leaves the light theme to the kit token, without its own value', async () => {
       document.documentElement.setAttribute('data-theme', 'light');
 
       const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
@@ -193,10 +227,13 @@ describe('MonacoDiffEditorComponent', () => {
       await monacoReady();
 
       const host = fixture.nativeElement as HTMLElement;
-      diffRows(host);
 
-      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe('#e6ffed');
-      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe('#ffeef0');
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe(
+        'var(--badge-success-bg)',
+      );
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe(
+        'var(--badge-danger-bg)',
+      );
     });
   });
 });
