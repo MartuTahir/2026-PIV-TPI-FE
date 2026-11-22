@@ -62,6 +62,11 @@ export class CasinoService {
     });
   }
 
+  /** One-shot paged list of rooms for progressive counts on the course picker. */
+  listRooms(courseId: string, staff: boolean, size = 50): Observable<SpringPagedModel<CasinoRoom>> {
+    return this.http.get(`${roomsUrl(courseId, staff)}?page=0&size=${size}`, QUIET());
+  }
+
   room(
     courseId: () => string | undefined,
     roomId: () => string | undefined,

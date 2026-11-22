@@ -75,6 +75,10 @@ describe('validateCards', () => {
     [null, 'required'],
     [0, 'min'],
     [-3, 'min'],
+    [0.5, 'min'],
+    [100.01, 'max'],
+    [150, 'max'],
+    [33.333, 'decimals'],
   ];
   for (const [points, code] of invalidPoints) {
     it(`rejects the points ${String(points)} with ${code}`, () => {
@@ -86,7 +90,9 @@ describe('validateCards', () => {
     expect(validateCards([card({ points: 1 })], AVAILABLE_TYPES)['u1']).toEqual({});
   });
 
-  it('accepts decimal points', () => {
+  it('accepts a weight of 100 and up to 2 decimals', () => {
+    expect(validateCards([card({ points: 100 })], AVAILABLE_TYPES)['u1']).toEqual({});
+    expect(validateCards([card({ points: 33.34 })], AVAILABLE_TYPES)['u1']).toEqual({});
     expect(validateCards([card({ points: 2.5 })], AVAILABLE_TYPES)['u1']).toEqual({});
   });
 

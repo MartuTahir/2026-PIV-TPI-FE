@@ -16,6 +16,7 @@ import {
   GenericIconButton,
   GenericInput,
   GenericMenuItem,
+  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
@@ -26,7 +27,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
-import { effectivePercentage } from '../../data-access/totals/grading-totals';
+import { MAX_WEIGHT } from '../../data-access/totals/grading-totals';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
@@ -62,7 +63,12 @@ const ERROR_KEYS: {
     duplicate: 'idDuplicate',
     retired: 'idRetired',
   },
-  points: { required: 'pointsRequired', min: 'pointsMin' },
+  points: {
+    required: 'pointsRequired',
+    min: 'pointsMin',
+    max: 'pointsMax',
+    decimals: 'pointsDecimals',
+  },
   scoring: { required: 'scoringRequired', invalid: 'scoringInvalid' },
   typeId: { unavailable: 'typeUnavailable' },
 };
@@ -84,6 +90,7 @@ const ERROR_KEYS: {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericProgress,
     GenericSelect,
     GenericTitle,
     HelpHintComponent,
@@ -122,13 +129,30 @@ export class TestCardComponent {
 
   private readonly touchedFields = signal<Set<string>>(new Set());
   readonly classNotice = signal('');
+  /**
+   * Set when a card is opened while its header shows an error badge. The fields of the body are
+   * rebuilt on every opening and forget what was touched, so without it the badge would count
+   * errors the opened card does not show.
+   */
+  private readonly errorsRevealed = signal(false);
+
+  /** Whether every field shows its errors, touched or not: after a save attempt or a reveal. */
+  readonly showAllErrors = computed(() => this.allTouched() || this.errorsRevealed());
 
   markTouched(field: string): void {
     this.touchedFields.update(s => new Set(s).add(field));
   }
 
   isTouched(field: string): boolean {
-    return this.allTouched() || this.touchedFields().has(field);
+    return this.showAllErrors() || this.touchedFields().has(field);
+  }
+
+  /** Opens or closes the card; opening one with an error badge shows the errors it counted. */
+  protected onToggle(): void {
+    if (this.card().collapsed && this.errorCount() > 0) {
+      this.errorsRevealed.set(true);
+    }
+    this.toggleCollapsed.emit();
   }
 
   readonly patch = output<TestCardPatch>();
@@ -146,7 +170,7 @@ export class TestCardComponent {
     const target = event.target as HTMLElement | null;
     if (!target?.closest('.test-card-header')) return;
     if (target.closest('button, a, input, select, textarea, [role="menu"]')) return;
-    this.toggleCollapsed.emit();
+    this.onToggle();
   }
 
   readonly bodyId = computed(() => `test-card-${this.card().uid}-body`);
@@ -213,20 +237,32 @@ export class TestCardComponent {
     });
   });
 
+  /** Simple name of the chosen class ("FooTest"), or "Sin clase"; the full name is in the field. */
   readonly classNameText = computed(() => {
     this.i18n.lang();
-    return this.card().className || this.i18n.t('autoGrading.cardUi.noClass');
+    const className = this.card().className;
+    if (className === '') {
+      return this.i18n.t('autoGrading.cardUi.noClass');
+    }
+    const separator = this.selectorKind() === 'vitest' ? '/' : '.';
+    return className.slice(className.lastIndexOf(separator) + 1) || className;
   });
 
-  /** "Componente: web" when the chosen class belongs to a composition component; empty otherwise. */
-  readonly componentText = computed(() => {
+  /** Component that holds the chosen class ("api"), when it belongs to a composition component. */
+  readonly componentText = computed(
+    () =>
+      this.classes().find(testClass => testClass.name === this.card().className)?.component ?? '',
+  );
+
+  /** What the chosen scoring mode does, said under the select. */
+  readonly scoringHint = computed(() => {
     this.i18n.lang();
-    const component = this.classes().find(
-      testClass => testClass.name === this.card().className,
-    )?.component;
-    return component === undefined
-      ? ''
-      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
+    const scoring = this.card().scoring;
+    return scoring === 'all_or_nothing'
+      ? this.i18n.t('autoGrading.cardUi.scoringHintAllOrNothing')
+      : scoring === 'proportional'
+        ? this.i18n.t('autoGrading.cardUi.scoringHintProportional')
+        : '';
   });
 
   readonly typeText = computed(() => {
@@ -236,32 +272,17 @@ export class TestCardComponent {
       : this.typeLabel();
   });
 
-  /** Sum of the weights of all the tests, to say what share of it this test is worth. */
-  readonly totalWeight = input(0);
+  /** Largest weight the field accepts: all of the grade. */
+  readonly maxWeight = MAX_WEIGHT;
 
-  /** What the test will be worth once the Sandbox normalizes the weights, e.g. `≈ 33,33 %`. */
-  readonly percentageText = computed(() => {
-    const lang = this.i18n.lang();
-    const percentage = effectivePercentage(this.card().points, this.totalWeight());
-    if (percentage === null) {
-      return '';
-    }
-    const p = new Intl.NumberFormat(lang, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(percentage);
-    return this.i18n.t('autoGrading.cardUi.percentage', { p });
-  });
-
+  /** Collapsed summary of the weight, e.g. `Peso 40 %`. */
   readonly pointsText = computed(() => {
     this.i18n.lang();
     const rawPoints = this.card().points;
     if (rawPoints === null) {
       return this.i18n.t('autoGrading.cards.pointsUnset');
     }
-    const weight = this.i18n.t('autoGrading.cardUi.weight', { n: Number(rawPoints.toFixed(2)) });
-    const percentage = this.percentageText();
-    return percentage ? `${weight} · ${percentage}` : weight;
+    return this.i18n.t('autoGrading.cardUi.weight', { n: Number(rawPoints.toFixed(2)) });
   });
 
   readonly scoringText = computed(() => {

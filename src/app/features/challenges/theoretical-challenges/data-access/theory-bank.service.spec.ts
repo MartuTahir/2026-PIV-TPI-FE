@@ -262,6 +262,17 @@ describe('TheoryBankService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('reloads the list after a delete, unless a bulk action asks to do it once at the end', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const reload = vi.spyOn(service, 'reload');
+
+    service.deleteItem(42).subscribe();
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    service.deleteItem(43, false).subscribe();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('resets filters and page to default values', () => {
     const service = TestBed.inject(TheoryBankService);
     service.filterByType('TRUE_FALSE');

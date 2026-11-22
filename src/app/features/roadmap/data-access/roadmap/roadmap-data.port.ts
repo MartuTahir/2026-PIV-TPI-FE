@@ -128,6 +128,19 @@ export abstract class RoadmapDataPort {
     sortOrder?: number,
     rule?: RuleGroup,
   ): Observable<Activity>;
+  /** Recreates a challenge from an authorized source node while cloning a course roadmap. */
+  cloneChallengeActivity(
+    destinationCohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
+    void sourceCohortId;
+    void sourceNodeId;
+    return this.addActivity(destinationCohortId, sectionId, dto, sortOrder);
+  }
   abstract updateActivity(
     courseCohortId: string,
     sectionId: string,

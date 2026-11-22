@@ -67,6 +67,20 @@ export const MIN_REGISTRATION_ALERT_DAYS = 1;
 /** Highest alert delay a cohort may configure. */
 export const MAX_REGISTRATION_ALERT_DAYS = 60;
 
+/** Days of the week a cohort can hold classes, in week order, as tpi-course stores them. */
+export const CLASS_DAYS = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+] as const;
+
+/** One day of the week of `settings.classDays` (ISO name, upper case). */
+export type ClassDay = (typeof CLASS_DAYS)[number];
+
 /** General external link configured for a course (e.g. Discord, Drive, WhatsApp). */
 export interface CourseGeneralLink {
   id: string;
@@ -88,6 +102,8 @@ export interface CohortSettings {
   modality: CohortModality | '';
   startTime: string;
   endTime: string;
+  /** Days of the week with class, in week order. Empty when the cohort has none loaded. */
+  classDays: ClassDay[];
   classroom: string;
   enrollmentStartDate: string;
   enrollmentDeadline: string;
@@ -188,6 +204,12 @@ export function readCohortSettings(
       .map(t => t.trim())
       .filter(Boolean);
   }
+  const rawClassDays = settings?.['classDays'];
+  const storedClassDays = Array.isArray(rawClassDays)
+    ? rawClassDays.map(day => String(day).trim().toUpperCase())
+    : [];
+  // Week order, whatever order was stored; anything that is not a day of the week is ignored.
+  const classDays = CLASS_DAYS.filter(day => storedClassDays.includes(day));
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   const integerOrNull = (
@@ -233,6 +255,7 @@ export function readCohortSettings(
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
     startTime: text('startTime'),
     endTime: text('endTime'),
+    classDays,
     classroom: text('classroom'),
     enrollmentStartDate: text('enrollmentStartDate'),
     enrollmentDeadline: text('enrollmentDeadline'),

@@ -39,7 +39,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
    - `OPEN_ANSWER`: an optional `rubric` with the grading criteria.
 8. **Practical challenges** (`type`: `PRACTICAL`): `statement`, `language` and `technologies` are required. Allowed catalog values:
    - `language`: `JAVA`, `JAVASCRIPT`, `TYPESCRIPT`, `SQL` or `CSHARP`. Accepted aliases: `JS`, `TS` and `C#`.
-   - `frontend`: `none`, `angular`, `typescript`, `javascript` or `static`. A frontend other than `none` is only allowed with `language` `JAVA` or `CSHARP`; otherwise use `none`.
+   - `frontend`: `none`, `angular`, `typescript` or `javascript`. A frontend other than `none` is only allowed with `language` `JAVA` or `CSHARP`; otherwise use `none`.
    - `persistence`: `none` or `h2`.
    - `stack`: `spring-boot`, `spring-boot-jpa-h2`, `aspnet-core` or `aspnet-core-efcore-sqlite`. Optional: if you are not sure which one to use, omit it.
    - `technologies`: lower case catalog ids: `java`, `javascript`, `typescript`, `sql-query`, `csharp`, `angular` and `h2`.
@@ -60,7 +60,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
 15. **Unit, section, and challenge names**: at least 3 characters.
 16. **Quiz questions** (`options`): between 2 and 10 options, at least one with `"correct": true`. The same applies to `MULTIPLE_CHOICE` in theoretical challenges.
 17. **Maximum counts**: 30 units, 100 sections, 500 materials, 100 challenges and 1000 questions in total. The file does not exceed 512 KB.
-18. **Publication**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON.
+18. **Publication and life recovery**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON. Do not generate challenges or nodes with `livesPolicy: "RECOVERY"`: the platform creates and manages life recovery automatically.
 19. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
 
 ## Course description

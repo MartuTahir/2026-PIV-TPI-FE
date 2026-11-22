@@ -141,7 +141,7 @@ export interface ImportPracticalChallenge extends ImportChallengeBase {
   readonly technologies: readonly string[];
   /** Stack id: spring-boot, spring-boot-jpa-h2, aspnet-core or aspnet-core-efcore-sqlite. Optional. */
   readonly stack?: string;
-  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT, JAVASCRIPT or STATIC. Null means none. */
+  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT or JAVASCRIPT. Null means none. */
   readonly frontend?: string | null;
   /** Upper case after parsing: NONE or H2. Null means none. */
   readonly persistence?: string | null;
@@ -247,7 +247,8 @@ export type CourseImportIssueCode =
   | 'OUT_OF_RANGE'
   | 'MISSING_QUESTIONS'
   | 'MISSING_CORRECT_OPTION'
-  | 'INCOMPATIBLE_PRACTICAL_SETUP';
+  | 'INCOMPATIBLE_PRACTICAL_SETUP'
+  | 'RECOVERY_SYSTEM_MANAGED';
 
 /**
  * One problem found in the document. `path` is what the teacher wrote: the original keys and

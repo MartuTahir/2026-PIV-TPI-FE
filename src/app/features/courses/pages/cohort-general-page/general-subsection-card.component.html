@@ -14,6 +14,8 @@
     flush
     density="compact"
     chevron="start"
+    [accent]="accentColor() ? (accentColor() | visionColor) : null"
+    [accentHeader]="presentation().displayStyle === 'BANNER'"
     [title]="subsection().title"
     [open]="expanded()"
     (openChange)="setExpanded($event)"

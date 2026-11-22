@@ -9,7 +9,8 @@
 }
 
 .hint,
-.muted {
+.muted,
+.preview-note-muted {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -25,14 +26,20 @@
 }
 
 /* ui-kit#270: the table of the mock, drawn here until GenericTable covers it. */
+.breakdown,
+.preview-figures,
+.component,
+.facts {
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
 .breakdown {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .panel-head {
@@ -50,11 +57,6 @@
   scroll-margin-top: 5.5rem;
 }
 
-.table:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: -2px;
-}
-
 .w-weight {
   width: 7rem;
 }
@@ -65,22 +67,6 @@
 
 .w-contrib {
   width: 11rem;
-}
-
-.w-xp {
-  width: 6.5rem;
-}
-
-.xp-cell,
-.xp-value {
-  color: var(--tpi-warning);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.xp-missing {
-  color: var(--tpi-text-secondary);
-  font-weight: 600;
 }
 
 .table th {
@@ -136,13 +122,8 @@
   text-align: right;
 }
 
-.sort-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: auto;
-  min-height: 0;
-  padding: 0;
+.sort-button,
+.row-toggle {
   border: 0;
   background: none;
   color: inherit;
@@ -150,9 +131,13 @@
   cursor: pointer;
 }
 
-.sort-button:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 2px;
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
 }
 
 /* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
@@ -221,14 +206,10 @@
   min-height: 1.875rem;
   margin: -5px -6px;
   padding: 5px 6px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
+.sort-button:focus-visible,
 .row-toggle:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
   outline-offset: 2px;
@@ -350,7 +331,91 @@
 
 .criterion-preview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 17.5rem);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.criterion-preview:not(:has(.preview-figures)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.preview-text,
+.preview-aside {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.preview-figures {
+  display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.preview-figure-slider {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.preview-figure-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.preview-figure-input {
+  justify-self: end;
+  width: 9rem;
+  max-width: 100%;
+}
+
+.preview-strip-label,
+.evidence-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.preview-student-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.preview-student-toggle-text {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.preview-student-toggle-btn.is-active {
+  color: var(--tpi-primary);
+}
+
+.preview-context {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.preview-context-block {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.preview-context-block h5 {
+  margin: 0;
+}
+
+@media (width <= 768px) {
+  .criterion-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .criterion-actions {
@@ -362,6 +427,64 @@
 
 .criterion-preview p {
   margin: 0;
+}
+
+.preview-heading {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* What the student reads. While the row is edited it is framed as a live preview of that reading. */
+.student-view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.student-view.is-preview {
+  padding: var(--space-3);
+  border: 1px dashed var(--tpi-primary);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.student-preview-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.student-preview-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/* The figures of the table row, so the preview reads like the row the student sees. */
+.student-preview-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.student-figure {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.student-figure-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.preview-of {
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
 }
 
 .eval-detail.is-pass {
@@ -377,13 +500,6 @@
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.evidence-title {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
 }
 
 .lines {
@@ -415,9 +531,6 @@
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .component-head {
@@ -457,8 +570,22 @@
   min-width: 0;
 }
 
+.preview-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.comment-code {
+  justify-self: start;
+}
+
+/* Keeps the line breaks the teacher typed in the explanation. */
 .line-text {
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .location {
@@ -472,9 +599,6 @@
 .facts {
   width: 100%;
   padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .table .foot-total {
@@ -514,4 +638,98 @@
 
 .language-note {
   color: var(--tpi-text-secondary);
+}
+
+.rectified-origin {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  margin-inline-end: var(--space-1);
+}
+
+.rectification-notice {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.rectification-footer {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+.rectification-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.final-grade {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}
+
+.mini.is-editable {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Expands pointer hit area vertically without changing the 4px bar height. */
+.mini.is-editable::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+.mini-thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--tpi-primary);
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.score.fail .mini-thumb {
+  border-color: var(--tpi-danger);
+}
+
+.mini.is-editable:hover .mini-thumb,
+.mini.is-editable:focus-visible .mini-thumb,
+.mini.is-editable.is-dragging .mini-thumb {
+  opacity: 1;
+}
+
+.mini.is-editable.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mini.is-editable.is-disabled .mini-thumb {
+  display: none;
+}
+
+.table:focus-visible,
+.sort-button:focus-visible,
+.row-toggle:focus-visible,
+.mini.is-editable:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+.table:focus-visible {
+  outline-offset: -2px;
+}
+
+.mini.is-editable:focus-visible {
+  outline-offset: 4px;
 }

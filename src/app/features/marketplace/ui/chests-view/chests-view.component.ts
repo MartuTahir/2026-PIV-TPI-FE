@@ -253,7 +253,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       <section class="picker-view" [attr.aria-label]="'marketplace.chests.student.title' | t">
         <div class="grid">
           @for (chest of chests(); track chest.chestId) {
-            <app-chest-card [chest]="chest" (selected)="chestSelected.emit($event)" />
+            <app-chest-card
+              [chest]="chest"
+              [balance]="balance()"
+              (selected)="chestSelected.emit($event)"
+            />
           }
         </div>
         <ng-content />

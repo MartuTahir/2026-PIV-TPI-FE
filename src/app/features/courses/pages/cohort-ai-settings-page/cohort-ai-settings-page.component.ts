@@ -3,9 +3,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   LlmScope,
   MINE_SCOPE,
@@ -19,7 +19,6 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
-import { StudentKeyPolicySectionComponent } from '../../ui/student-key-policy-section/student-key-policy-section.component';
 
 /** Course models and personal providers for the teacher; administrators manage platform models. */
 @Component({
@@ -34,7 +33,6 @@ import { StudentKeyPolicySectionComponent } from '../../ui/student-key-policy-se
     EvaluatorChangeNoticeHostComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
-    StudentKeyPolicySectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',
@@ -46,7 +44,7 @@ import { StudentKeyPolicySectionComponent } from '../../ui/student-key-policy-se
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   readonly section: 'models' | 'providers' =
@@ -83,8 +81,11 @@ export class CohortAiSettingsPageComponent {
     );
   });
 
-  /** An ADMIN changes the platform models of the course; a teacher only reads them. */
-  readonly isAdmin = computed(() => this.auth.currentUser()?.role === 'ADMIN');
+  /**
+   * An ADMIN changes the platform models of the course; a teacher only reads them. Read from the
+   * token roles: the user of AuthService keeps the legacy lowercase role ('admin').
+   */
+  readonly isAdmin = computed(() => this.tokenStore.roles().includes('ADMIN'));
 
   private readonly cohortId = computed(() => this.facade.cohort()?.id);
 
@@ -93,7 +94,7 @@ export class CohortAiSettingsPageComponent {
     return id ? { kind: 'course', courseId: id } : null;
   });
 
-  /** "Ir a Modelos LLM" from the removal of a key in use: the models page of the course. */
+  /** "Ir a Funciones" from the removal of a key in use: the models page of the course. */
   goToModels(): void {
     const id = this.cohortId();
     if (id) {

@@ -34,7 +34,8 @@ export type CoursesHelpTopicId =
   | 'streakChanges'
   | 'streakDailyGoal'
   | 'streakDailyStreak'
-  | 'streakChallengeStreak';
+  | 'streakChallengeStreak'
+  | 'streakTimezone';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -350,5 +351,10 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakChallengeStreak.step3',
     ],
     staffKey: 'courses.help.streakChallengeStreak.staff',
+  },
+  streakTimezone: {
+    id: 'streakTimezone',
+    titleKey: 'courses.help.streakTimezone.title',
+    stepKeys: ['courses.help.streakTimezone.step1', 'courses.help.streakTimezone.step2'],
   },
 };

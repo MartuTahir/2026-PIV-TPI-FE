@@ -77,7 +77,7 @@ export function findAvailableClassesWithFreeMethods(
 
 /**
  * Calculates even point distribution for newly created classes so that remaining points
- * up to 100 are distributed equally, with each new test receiving at least 1 point.
+ * up to 100 are distributed equally in cents (so the total is exactly 100), with each new test receiving at least 1 point.
  *
  * @param currentTotalPoints current sum of points across all cards
  * @param pickedCount number of classes selected to create
@@ -90,13 +90,15 @@ export function calculateEvenClassPoints(
   if (pickedCount <= 0) {
     return [];
   }
-  const remaining = Math.max(0, 100 - currentTotalPoints);
-  const base = Math.max(1, Math.floor(remaining / pickedCount));
-  const rest = remaining >= pickedCount ? remaining - base * pickedCount : 0;
-
-  const points: number[] = [];
-  for (let i = 0; i < pickedCount; i++) {
-    points.push(base + (i < rest ? 1 : 0));
+  // Work in cents so the new tests complete exactly 100 (66.67 used + 1 new -> 33.33).
+  const remainingCents = Math.max(0, 10000 - Math.round(currentTotalPoints * 100));
+  if (remainingCents < pickedCount * 100) {
+    return Array.from({ length: pickedCount }, () => 1);
   }
-  return points;
+  const baseCents = Math.floor(remainingCents / pickedCount);
+  const extraCents = remainingCents - baseCents * pickedCount;
+  return Array.from(
+    { length: pickedCount },
+    (_, index) => (baseCents + (index < extraCents ? 1 : 0)) / 100,
+  );
 }

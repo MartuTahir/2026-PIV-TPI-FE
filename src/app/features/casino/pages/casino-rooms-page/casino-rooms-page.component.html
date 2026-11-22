@@ -5,6 +5,9 @@
       courseName() ??
       ((staff() ? 'casino.rooms.subtitleStaff' : 'casino.rooms.subtitleStudent') | t)
     "
+    backLink="/game-rooms"
+    [backLabel]="'casino.rooms.back' | t"
+    [backPrefix]="'casino.rooms.backPrefix' | t"
   >
     @if (staff() && !denied()) {
       <a actions genericButton variant="primary" size="sm" [routerLink]="newRoomLink()">
@@ -121,7 +124,13 @@
           >
             @for (room of page.content; track room.roomId) {
               <li>
-                <app-casino-room-card [room]="room" [link]="roomLink(room)" />
+                <app-casino-room-card
+                  [room]="room"
+                  [link]="roomLink(room)"
+                  [playLink]="staff() ? null : playRoomLink(room)"
+                  [editLink]="staff() ? editRoomLink(room) : null"
+                  [staff]="staff()"
+                />
               </li>
             }
           </ul>

@@ -21,7 +21,7 @@
           </p>
           @if (usernameOf(provider.id)) {
             <generic-button
-              [block]="framed()"
+              [block]="true"
               [variant]="framed() ? 'ghost' : 'secondary'"
               [size]="framed() ? 'md' : 'sm'"
               [destructive]="framed()"
@@ -33,7 +33,7 @@
             </generic-button>
           } @else {
             <generic-button
-              [block]="framed()"
+              [block]="true"
               variant="primary"
               [size]="framed() ? 'md' : 'sm'"
               [disabled]="busyProvider() !== null"

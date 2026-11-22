@@ -278,6 +278,11 @@ export class ChallengeListPageComponent {
   readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
+  /** The challenge being published waits for its bug-fixing or refactoring baseline (#2951). */
+  readonly validatingBaseline = computed(() => {
+    const id = this.publishingChallengeId();
+    return !!id && this.service.baselinesWaiting().has(id);
+  });
   /** Draft waiting for the teacher to confirm its publication. */
   readonly publishCandidate = signal<Challenge | null>(null);
   readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);

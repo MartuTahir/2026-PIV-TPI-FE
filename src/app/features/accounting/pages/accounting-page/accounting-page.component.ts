@@ -38,6 +38,7 @@ import {
   customWindow,
   hasChallengeMovements,
   isMovementResourceFilter,
+  isUnchanged,
   itemsToWalletMovements,
   joinWalletTransactions,
   mergeMovements,
@@ -70,6 +71,7 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { AccountingService } from '../../data-access/accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
@@ -77,10 +79,15 @@ import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
+  EMPTY_ORDER_INDEX,
   MovementItemService,
   orderReadFailed,
   toMovementItem,
 } from '../../data-access/movement-item';
+import type { MarketOrderIndex } from '../../data-access/movement-item';
+import { aiCreditsAvailable } from '../../data-access/ai-credits-balance';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
+import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { isBagRow, type BagRow } from '../../data-access/equip-layout';
@@ -99,6 +106,18 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+
+/**
+ * Course with the most coins, or `undefined` when none has any.
+ * @param balances balances of the student's courses
+ */
+export function richestCourseId(
+  balances: readonly { courseId: string; coins: number }[],
+): string | undefined {
+  let richest: { courseId: string; coins: number } | undefined;
+  for (const course of balances) if (course.coins > (richest?.coins ?? 0)) richest = course;
+  return richest?.courseId;
+}
 
 /**
  * Movements requested per page, the maximum both history endpoints accept (a larger size is a
@@ -195,6 +214,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 })
 export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
+  /** Balances of every course, to open the one with coins when no course was used yet. */
+  private readonly balances = inject(AccountingService).userAccounting;
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
   private readonly movementChallenges = inject(MovementChallengeService);
@@ -248,6 +269,8 @@ export class AccountingPageComponent {
   );
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
+  /** The wallet itself, the only view with the summary strip. */
+  private readonly isWallet = computed(() => this.view() === 'wallet');
   /** Section the switch marks: the full list of movements counts as the wallet. */
   protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
@@ -481,17 +504,26 @@ export class AccountingPageComponent {
   /**
    * The course named by the URL; without one (or if it disappeared), the course opened last (so
    * Billetera, opened from inside a course, shows that course), then the one last seen in the tab,
-   * and only then the first one.
+   * then the one with the most coins, and only then the first one. With several courses and none
+   * of those, it waits for the balances (`choosingCourse`) instead of settling on the first one,
+   * which the URL would then keep.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return (
+    const preferred =
       courses.find(c => c.courseId === this.courseParam()) ??
       courses.find(c => c.courseId === lastAccessedCourseId()) ??
-      courses.find(c => c.courseId === this.rememberedCourse()) ??
-      courses[0]
-    );
+      courses.find(c => c.courseId === this.rememberedCourse());
+    if (preferred || courses.length < 2) return preferred ?? courses[0];
+    if (this.balances.isLoading()) return undefined;
+    const richest = richestCourseId(valueOr(this.balances, undefined)?.courses ?? []);
+    return courses.find(c => c.courseId === richest) ?? courses[0];
   });
+
+  /** The page waits for the balances to pick the course (see `selected`). */
+  protected readonly choosingCourse = computed(
+    () => !this.selected() && this.data.courses().length > 0,
+  );
 
   /**
    * The same in the global page when every course of the student is archived. A course that is
@@ -519,6 +551,19 @@ export class AccountingPageComponent {
   >({
     source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
     computation: () => null,
+  });
+
+  /**
+   * The drawer with the movements of the items, opened from the header of the inventory. It closes
+   * when the course or the view changes: one page draws the three views, so a drawer left open
+   * would otherwise come back open when the student returns to the backpack.
+   */
+  protected readonly ledgerOpen = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    boolean
+  >({
+    source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
+    computation: () => false,
   });
 
   /** Why the list of courses could not be read, explained without the backend message. */
@@ -599,10 +644,10 @@ export class AccountingPageComponent {
     return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
   });
   /**
-   * The own chest orders of the course, from Mercado: Accounting pays a chest as a purchase, so
-   * only Mercado tells them apart. Without it the chests read as purchases.
+   * The own orders of the course, from Mercado: Accounting pays a chest and a pack of AI credits
+   * as a purchase, so only Mercado tells them apart. Without it they read as purchases.
    */
-  private readonly chestOrdersResource = this.movementItems.chestOrdersResource(() =>
+  private readonly marketOrdersResource = this.movementItems.marketOrdersResource(() =>
     this.hasDirectPurchases() ? this.activeCourseId() : undefined,
   );
 
@@ -616,9 +661,30 @@ export class AccountingPageComponent {
         entry => entry.movementType === 'ACQUIRED',
       ),
   );
-  private readonly chestOrders = computed(
-    (): ReadonlySet<string> => valueOr(this.chestOrdersResource, undefined) ?? new Set(),
+  private readonly marketOrders = computed(
+    (): MarketOrderIndex => valueOr(this.marketOrdersResource, undefined) ?? EMPTY_ORDER_INDEX,
   );
+  private readonly chestOrders = computed(() => this.marketOrders().chests);
+  private readonly aiCreditOrders = computed(() => this.marketOrders().aiCredits);
+
+  /**
+   * The student's AI credits, from LLM, read only for the wallet: they are LLM's, not Accounting's,
+   * like the XP is Roadmap's. Only the V1 summary, the same read as "Mis créditos de IA", so both
+   * figures match (tpi-llm#531). The read is quiet and a failure only leaves the credits out.
+   */
+  private readonly aiCreditsSummary = inject(CourseAiCreditsService).myCreditsResource(() =>
+    this.isWallet() ? this.activeCourseId() : undefined,
+  );
+  /** Credits the student can use now, formatted, or null when LLM gives no figure to trust. */
+  protected readonly aiCredits = computed(() => {
+    const available = aiCreditsAvailable(valueOr(this.aiCreditsSummary, undefined));
+    return available === null ? null : formatCreditDecimal(available, this.i18n.locale());
+  });
+  /** "Mis créditos de IA" of the course on screen, where LLM explains the figure. */
+  protected readonly aiCreditsLink = computed(() => {
+    const courseId = this.activeCourseId();
+    return courseId ? ['/courses', courseId, 'my-ai-credits'] : null;
+  });
 
   /** Each item names where it came from: a purchase, an auction, a goal or a chest. */
   protected readonly itemLedger = computed(() =>
@@ -708,6 +774,7 @@ export class AccountingPageComponent {
       ),
       (key, params) => this.label(key, params),
       this.chestOrders(),
+      this.aiCreditOrders(),
     ),
   );
   /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
@@ -716,7 +783,11 @@ export class AccountingPageComponent {
       this.movements(),
       (key, params) => this.label(key, params),
       this.chestOrders(),
-    ).slice(0, RECENT_COUNT),
+      this.aiCreditOrders(),
+    )
+      // A transaction that changed nothing (a grade correction worth 0) is noise here; the full list keeps it.
+      .filter(movement => !isUnchanged(movement))
+      .slice(0, RECENT_COUNT),
   );
   /** Latest auctions won, newest first. */
   protected readonly recentAuctions = computed(() =>

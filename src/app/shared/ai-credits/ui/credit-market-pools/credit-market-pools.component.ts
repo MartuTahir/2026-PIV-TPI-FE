@@ -1,46 +1,47 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
+  GenericCard,
   GenericCallout,
+  GenericEmptyState,
+  GenericInput,
   GenericPagination,
   GenericSectionCard,
   GenericSkeleton,
-  GenericTable,
-  GenericTableCell,
-  type GenericTableColumn,
-  type GenericTableRow,
+  GenericStat,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
-import type { CreditAmount } from '../../data-access/ai-credit.models';
+import { PAGE_SIZE } from '../../../../core/pagination';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { formatCreditDecimal } from '../../data-access/ai-credit-format';
-import type { CourseCreditFinances } from '../../data-access/credit-economy-v2.models';
 import {
-  type CreditMarketPoolDetail,
-  creditMarketPoolKindKey,
-  creditMarketPoolStateKey,
-  marketOfferReference,
+  exceedsDistributable,
+  multiplyCredits,
+  wholeCredits,
+} from '../../data-access/credit-distribution';
+import type {
+  CreditMarketPoolDetail,
+  CreditMarketPoolRow,
 } from '../../data-access/credit-market-pool.models';
-import { CreditAmountComponent } from '../credit-amount/credit-amount.component';
-
-/** One pool as the table lists it: formatted figures, never recomputed. */
-interface PoolRow extends GenericTableRow {
-  id: string;
-  offer: string;
-  kindKey: string;
-  stateKey: string;
-  open: boolean;
-  packageCredits: string;
-  packagesAvailable: string;
-  available: string;
-  reserved: string;
-  restricted: string;
-  delivered: string;
-  replenishableKey: string;
-}
 
 /** A page of the pools the host is asked to read: the first pool and how many per page. */
 export interface CreditMarketPoolsPage {
@@ -48,30 +49,89 @@ export interface CreditMarketPoolsPage {
   limit: number;
 }
 
+/** "Ampliar cupo" as the teacher confirmed it: a delta of packages on the version read. */
+export interface CreditPoolReplenishRequest {
+  readonly poolId: string;
+  readonly offerId: string;
+  readonly additionalPackages: number;
+  readonly expectedVersion: number;
+  /** `additionalPackages × packageCredits`, for the host's confirmation message. */
+  readonly addedCredits: string;
+}
+
+/** The outcome of a replenishment the host tells back, so the card can close or say why not. */
+export interface CreditPoolReplenishOutcome {
+  readonly poolId: string;
+  /** Translated failure; empty when the replenishment was applied. */
+  readonly error: string;
+  /** Distinguishes two equal outcomes in a row. */
+  readonly at: number;
+}
+
+/** Pools per page: a grid of cards (ui-standardization §3). */
+export const MARKET_POOL_CARDS_PAGE_SIZE = PAGE_SIZE.cards;
+
+/** Most packages one replenishment adds (`MarketPoolReplenishmentRequest`). */
+const MAX_PACKAGES = 100_000;
+
+/** Status of a pool that is not open, in the shared family map (ui-standardization §12). */
+const STATE_BADGES: Readonly<
+  Record<string, { tone: 'gold' | 'neutral'; appearance: 'soft' | 'outline' }>
+> = {
+  CLOSING: { tone: 'gold', appearance: 'soft' },
+  CLOSED: { tone: 'neutral', appearance: 'outline' },
+};
+
+/** One pool card: formatted figures, computed only as the guide defines them. */
+interface PoolCard {
+  readonly id: string;
+  readonly offerId: string;
+  readonly version: number;
+  readonly packageCredits: string | null;
+  readonly title: string;
+  readonly available: string;
+  /** "/ 200.000" beside the available credits. */
+  readonly of: string;
+  /** Total quota: `allocated + delivered` (what is committed now plus what was sold). */
+  readonly capacity: string;
+  /** Share of the total quota still available, 0 to 100. */
+  readonly percent: number;
+  /** Packages sold: `delivered ÷ package_credits`. */
+  readonly sold: string;
+  readonly badge: { key: string; tone: 'gold' | 'neutral'; appearance: 'soft' | 'outline' } | null;
+  readonly replenishable: boolean;
+}
+
 /**
- * Read-only position of the cohort's capacity reserved for Market B8 offers. The cohort figures
- * come from the economy position already read (`finances`): the capacity committed to Market and
- * what is free for new allocations are the values llm-service authorizes, never a subtraction made
- * here, since allocations and other commitments count too. Each pool keeps its own states apart:
- * available to sell, reserved for purchases in progress, restricted and delivered history.
+ * "Paquetes en Mercado" of the course credits screen: one card per Market pool with its package,
+ * its total quota and what is still available, the packages sold, and "Ampliar cupo" for a teacher
+ * who can write. The pool comes without the name of its Market offer, so a card is named after its
+ * package; Market is not read for it.
  *
- * Creating, restocking, closing or changing a pool belongs to Market's own flow: nothing here
- * acts on a pool. Whether a pool admits a restock is only told, as llm-service says it. Offers are
- * named by their Market id until their commercial name is integrated.
+ * - The quota grows with a small form inside the card (no modal): packages to add, checked live
+ *   against `distributable_credits`. The host sends the command and tells the outcome back.
+ * - Server pagination of 12 cards; one view only (cards), since the pools are browsed, not
+ *   compared (ui-standardization §2).
+ * - A pool is created in Market ("Crear paquete en Mercado"), never here.
  */
 @Component({
   selector: 'app-credit-market-pools',
   imports: [
     TPipe,
+    RouterLink,
+    AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericCard,
     GenericCallout,
+    GenericEmptyState,
+    GenericInput,
     GenericPagination,
     GenericSectionCard,
     GenericSkeleton,
-    GenericTable,
-    GenericTableCell,
-    CreditAmountComponent,
+    GenericStat,
   ],
   templateUrl: './credit-market-pools.component.html',
   styleUrl: './credit-market-pools.component.css',
@@ -79,17 +139,30 @@ export interface CreditMarketPoolsPage {
 })
 export class CreditMarketPoolsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
-  /** The cohort position of the credit economy V2, as the service sent it. */
-  readonly finances = input.required<CourseCreditFinances>();
-  /** The per-pool detail; pending while llm-service exposes no teacher read of the pools. */
+  /** The pools page read by the host. */
   readonly detail = input<CreditMarketPoolDetail>({ kind: 'pending' });
+  /** Whether the teacher can write in the course: only then "Ampliar cupo" and "Crear paquete". */
+  readonly canWrite = input(false);
+  /** Route of Market's "publish offer" for this course; null hides the link. */
+  readonly createLink = input<readonly string[] | null>(null);
+  /** `distributable_credits` as sent; null while unknown (never blocks). */
+  readonly distributable = input<string | null>(null);
+  /** Pool whose replenishment the host is sending. */
+  readonly replenishing = input<string | null>(null);
+  /** Outcome of the last replenishment the host sent. */
+  readonly outcome = input<CreditPoolReplenishOutcome | null>(null);
+
   /** Read the pools again after a failure that may pass. */
   readonly retry = output<void>();
   /** Read another page of the pools. */
   readonly pageChange = output<CreditMarketPoolsPage>();
+  /** Send a replenishment the teacher submitted. */
+  readonly replenish = output<CreditPoolReplenishRequest>();
 
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  protected readonly skeletons = Array.from({ length: MARKET_POOL_CARDS_PAGE_SIZE }, (_, i) => i);
 
   /** The ready page, or null in every other state. */
   readonly page = computed(() => {
@@ -100,69 +173,175 @@ export class CreditMarketPoolsComponent {
     const page = this.page();
     return page && page.limit > 0 ? Math.floor(page.offset / page.limit) : 0;
   });
+  /** Pager only past one page, or to come back from a page left out of range. */
+  readonly showPager = computed(() => {
+    const page = this.page();
+    return !!page && (page.total > page.limit || page.offset > 0);
+  });
 
-  readonly rows = computed<PoolRow[]>(() => {
+  readonly cards = computed<PoolCard[]>(() => {
     const page = this.page();
     if (!page) return [];
-    const locale = this.i18n.locale();
-    const credits = (value: string): string => formatCreditDecimal(value, locale);
-    return page.pools.map(pool => {
-      const reference = marketOfferReference(pool.offerId);
-      return {
-        id: pool.poolId,
-        offer: reference
-          ? this.i18n.t('aiCredits.economy.marketPools.offer', { id: reference })
-          : this.i18n.t('aiCredits.economy.marketPools.offerUnknown'),
-        kindKey: creditMarketPoolKindKey(pool.kind),
-        stateKey: creditMarketPoolStateKey(pool.state),
-        open: pool.state === 'OPEN',
-        packageCredits:
-          pool.packageCredits === null
-            ? this.i18n.t('aiCredits.economy.marketPools.noPackage')
-            : credits(pool.packageCredits),
-        packagesAvailable: credits(pool.packagesAvailable),
-        available: credits(pool.available),
-        reserved: credits(pool.reserved),
-        restricted: credits(pool.restricted),
-        delivered: credits(pool.delivered),
-        replenishableKey: pool.replenishable
-          ? 'aiCredits.economy.marketPools.replenishable.yes'
-          : 'aiCredits.economy.marketPools.replenishable.no',
-      };
-    });
-  });
-
-  readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t('aiCredits.economy.marketPools.columns.' + key);
-    const number = (key: string): GenericTableColumn => ({
-      key,
-      header: header(key),
-      align: 'right',
-    });
-    return [
-      { key: 'offer', header: header('offer') },
-      { key: 'kind', header: header('kind'), priority: 'secondary' },
-      { key: 'state', header: header('state') },
-      number('packageCredits'),
-      number('packagesAvailable'),
-      number('available'),
-      number('reserved'),
-      number('restricted'),
-      number('delivered'),
-      { key: 'replenishable', header: header('replenishable'), priority: 'secondary' },
-    ];
+    return page.pools.map(pool => this.card(pool));
   });
 
-  /** A cohort figure as the credit amount component takes it: the exact string, untouched. */
-  amount(key: 'total' | 'market' | 'distributable'): CreditAmount {
-    const value = this.finances()[key];
-    return { credits: value, exactCredits: value };
+  /** Pool whose "Ampliar cupo" form is open; one at a time. */
+  readonly openPool = signal<string | null>(null);
+  /** Packages typed in the open form. */
+  readonly packages = signal('');
+  /** The open form was submitted once: an empty field is said from then on. */
+  readonly submitted = signal(false);
+  /** Packages typed and not sent: leaving would drop them, so the page asks first. */
+  readonly dirty = computed(() => this.openPool() !== null && this.packages().trim() !== '');
+
+  /** Error of the field of the open form, said as it is typed. */
+  readonly packagesError = computed(() => {
+    const card = this.cards().find(c => c.id === this.openPool());
+    if (!card) return '';
+    const typed = this.packages().trim();
+    if (!typed) return this.submitted() ? this.t('packagesRequired') : '';
+    const count = wholeCredits(typed);
+    if (count === null || count < 1n || count > BigInt(MAX_PACKAGES))
+      return this.t('packagesInvalid', { max: this.format(String(MAX_PACKAGES)) });
+    if (!card.packageCredits) return '';
+    return exceedsDistributable(card.packageCredits, Number(count), this.distributable())
+      ? this.t('packagesExceeds', {
+          total: this.format(multiplyCredits(card.packageCredits, typed) ?? ''),
+          available: this.format(this.distributable() ?? ''),
+        })
+      : '';
+  });
+  /** What the typed packages add, while they are valid. */
+  readonly packagesHint = computed(() => {
+    const card = this.cards().find(c => c.id === this.openPool());
+    const added = card?.packageCredits
+      ? multiplyCredits(card.packageCredits, this.packages().trim())
+      : null;
+    return added && !this.packagesError() && wholeCredits(this.packages()) !== 0n
+      ? this.t('packagesHint', { total: this.format(added) })
+      : '';
+  });
+  /** Failure the host told for the open form. */
+  readonly formError = signal('');
+
+  constructor() {
+    // The host tells how the replenishment ended: applied closes the form, a failure stays in it.
+    effect(() => {
+      const outcome = this.outcome();
+      if (!outcome) return;
+      untracked(() => {
+        if (outcome.poolId !== this.openPool()) return;
+        if (outcome.error) this.formError.set(outcome.error);
+        else this.close(outcome.poolId);
+      });
+    });
+    // A pool that leaves the page (another page, closed meanwhile) closes its form.
+    effect(() => {
+      const open = this.openPool();
+      if (open && !this.cards().some(card => card.id === open)) untracked(() => this.reset());
+    });
   }
 
-  /** Asks the host for another page; a new page size starts at the first pool. */
-  goTo(index: number, limit: number): void {
-    this.pageChange.emit({ offset: Math.max(0, index) * limit, limit });
+  /** Opens "Ampliar cupo" of a pool, with the field ready to type. */
+  openReplenish(poolId: string): void {
+    if (!this.canWrite() || this.replenishing()) return;
+    this.reset();
+    this.openPool.set(poolId);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLInputElement>(`[data-pool-packages="${poolId}"] input`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Closes the form and gives the focus back to its "Ampliar cupo". */
+  close(poolId: string): void {
+    if (this.replenishing() === poolId) return;
+    this.reset();
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-pool-action="${poolId}"] button`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Sends a valid replenishment; an invalid one shows its error and keeps the focus there. */
+  submit(card: PoolCard): void {
+    if (this.replenishing()) return;
+    this.submitted.set(true);
+    this.formError.set('');
+    const typed = this.packages().trim();
+    const added = card.packageCredits ? multiplyCredits(card.packageCredits, typed) : null;
+    if (this.packagesError() || !typed || !added) {
+      this.host.nativeElement
+        .querySelector<HTMLInputElement>(`[data-pool-packages="${card.id}"] input`)
+        ?.focus();
+      return;
+    }
+    this.replenish.emit({
+      poolId: card.id,
+      offerId: card.offerId,
+      additionalPackages: Number(typed),
+      expectedVersion: card.version,
+      addedCredits: added,
+    });
+  }
+
+  /** Asks the host for another page and takes the focus to the top of the list. */
+  goTo(index: number): void {
+    const page = this.page();
+    if (!page) return;
+    this.pageChange.emit({ offset: Math.max(0, index) * page.limit, limit: page.limit });
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.pools')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.i18n.t('aiCredits.marketPools.' + key, params);
+  }
+
+  private reset(): void {
+    this.openPool.set(null);
+    this.packages.set('');
+    this.submitted.set(false);
+    this.formError.set('');
+  }
+
+  private format(value: string): string {
+    return formatCreditDecimal(value, this.i18n.locale());
+  }
+
+  private card(pool: CreditMarketPoolRow): PoolCard {
+    const allocated = wholeCredits(pool.allocated) ?? 0n;
+    const delivered = wholeCredits(pool.delivered) ?? 0n;
+    const available = wholeCredits(pool.available) ?? 0n;
+    const packageCredits = wholeCredits(pool.packageCredits);
+    const capacity = allocated + delivered;
+    const badge = STATE_BADGES[pool.state];
+    return {
+      id: pool.poolId,
+      offerId: pool.offerId,
+      version: pool.version,
+      packageCredits: pool.packageCredits,
+      title: pool.packageCredits
+        ? this.t('packageTitle', { credits: this.format(pool.packageCredits) })
+        : this.t('packageUnknown'),
+      available: this.format(pool.available),
+      of: '/ ' + this.format(capacity.toString()),
+      capacity: this.format(capacity.toString()),
+      percent: capacity > 0n ? Number((available * 100n) / capacity) : 0,
+      sold:
+        packageCredits && packageCredits > 0n
+          ? this.t('soldValue', { count: this.format((delivered / packageCredits).toString()) })
+          : '—',
+      badge: badge ? { key: `aiCredits.marketPools.state.${pool.state}`, ...badge } : null,
+      replenishable: pool.replenishable && !!pool.packageCredits,
+    };
   }
 }

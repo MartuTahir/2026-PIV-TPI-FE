@@ -62,6 +62,8 @@ describe('ChallengeListPageComponent', () => {
   const withdraw = vi.fn<(id: string) => Observable<void>>();
   const updateChallenge =
     vi.fn<(id: string, payload: UpdateChallengeRequest) => Observable<unknown>>();
+  /** Challenges whose publication waits for their baseline (#2951). */
+  const baselinesWaiting = signal<ReadonlySet<string>>(new Set());
   const updateChallengeStatus =
     vi.fn<(id: string, status: Challenge['status']) => Observable<Challenge>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
@@ -135,6 +137,7 @@ describe('ChallengeListPageComponent', () => {
           useValue: {
             updateChallenge,
             updateChallengeStatus,
+            baselinesWaiting,
             getCatalogResource: (
               filters: () => ChallengeQueryFilters,
             ): {
@@ -1168,6 +1171,24 @@ describe('ChallengeListPageComponent', () => {
       pending.next({ ...createdChallenge, status: 'PUBLISHED' });
       pending.complete();
       expect(page.publishingChallengeId()).toBeNull();
+    });
+
+    // Review of PR 2952: the wait for the baseline reads as a validation in the catalog too.
+    it('says the challenge is being validated while its publication waits for the baseline', () => {
+      const pending = new Subject<Challenge>();
+      updateChallengeStatus.mockReturnValue(pending);
+
+      page.publishChallenge(createdChallenge);
+      expect(page.validatingBaseline()).toBe(false);
+      baselinesWaiting.set(new Set(['another-challenge']));
+      expect(page.validatingBaseline()).toBe(false);
+      baselinesWaiting.set(new Set(['challenge-1']));
+      expect(page.validatingBaseline()).toBe(true);
+
+      baselinesWaiting.set(new Set());
+      pending.next({ ...createdChallenge, status: 'PUBLISHED' });
+      pending.complete();
+      expect(page.validatingBaseline()).toBe(false);
     });
 
     it('keeps the draft and explains a rejected publication', () => {

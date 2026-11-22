@@ -336,4 +336,53 @@ describe('QuizBankPanelComponent', () => {
       'No se pudieron traer las preguntas del filtro',
     );
   });
+
+  describe('as the «Banco» tab of the «Agregar preguntas» panel (Figma 2.11c)', () => {
+    const other: TheoryItemSummary = {
+      ...summary,
+      itemVersionId: 11,
+      categories: [{ id: 7, name: 'Signals' }],
+    };
+
+    beforeEach(() => {
+      set('picker', true);
+      set('rows', [
+        row(),
+        row({ summary: other }),
+        row({ summary: { ...summary, itemVersionId: 12 }, added: true }),
+      ]);
+      set('total', 19);
+    });
+
+    it('shows «Seleccionar todas», the bank total and «Tipo · Categoría», without adding by itself', () => {
+      expect(element.textContent).toContain('Seleccionar todas');
+      expect(element.textContent).toContain('19 preguntas en el banco');
+      expect(element.textContent).toContain('Opción múltiple · Signals');
+      expect(buttonByText('Agregar')).toBeUndefined();
+      expect(element.querySelector('.add-checked-button')).toBeNull();
+    });
+
+    it('leaves «Crear pregunta» and «Crear categoría» out, the panel only picks', () => {
+      expect(buttonByText('Crear pregunta')).toBeUndefined();
+      expect(buttonByText('Crear categoría')).toBeUndefined();
+      expect(element.querySelector('.panel-actions')).toBeNull();
+    });
+
+    it('ticks every row of the page that is not in the quiz yet', () => {
+      const checked = vi.fn();
+      panel.checkChange.subscribe(checked);
+      set('rows', [
+        row({ checked: true }),
+        row({ summary: other }),
+        row({ summary: { ...summary, itemVersionId: 12 }, added: true }),
+      ]);
+
+      const selectAll = fixture.debugElement.query(By.css('.picker-bar generic-checkbox'));
+      selectAll.triggerEventHandler('checkedChange', true);
+
+      expect(
+        checked.mock.calls.map(call => (call[0] as { item: TheoryItemSummary }).item.itemVersionId),
+      ).toEqual([11]);
+    });
+  });
 });

@@ -148,6 +148,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly form = createChallengeDraftForm();
   readonly createdChallenge = signal<Challenge | null>(null);
   private createdContext: ChallengeAuthoringContext | null = null;
+  /**
+   * Whether the Motor draft was created with the IDE tutorial mark. Practical gets exactly that value, even on a retry,
+   * so the two sides never disagree.
+   */
+  private createdIdeTutorial = false;
   readonly preparingPractical = signal(false);
   readonly practicalType = this.form.practicalType;
   readonly programmingLanguage = this.form.programmingLanguage;
@@ -161,6 +166,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly selection = this.form.selection;
   /** Modality the resolved technologies offer instead of the current one, until the author confirms. */
   readonly pendingType = this.form.pendingType;
+  /** The IDE tutorial switch of the definition card; never offered while editing (the mark is set at creation). */
+  readonly ideTutorialChosen = this.form.ideTutorialChosen;
+  readonly offersIdeTutorial = computed(() => this.form.offersIdeTutorial() && !this.isEditing());
   readonly creatableTypes = this.form.creatableTypes;
   readonly confirmTypeReplacement = this.form.confirmTypeReplacement;
   readonly cancelTypeReplacement = this.form.cancelTypeReplacement;
@@ -1039,6 +1047,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         next: createdChallenge => {
           this.createdDestination.set(destination);
           this.createdContext = context;
+          this.createdIdeTutorial = payload.ideTutorial === true;
           this.createdChallenge.set(createdChallenge);
           if (createdChallenge.type === 'PRACTICAL') this.unpreparedDraftId = createdChallenge.id;
           this.continueCreatedChallenge(createdChallenge);
@@ -1151,6 +1160,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         destination.cohortId,
         ...this.form.creationArguments(practicalType),
         this.form.composition(),
+        // Only when marked, so a normal creation calls the service exactly as it always did.
+        ...(this.createdIdeTutorial ? ([true] as const) : ([] as const)),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1173,6 +1184,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           if (error instanceof WriteHttpError && error.status === 422) {
             this.archiveUnpreparedDraft();
             this.createdChallenge.set(null);
+            this.createdIdeTutorial = false;
             this.createdDestination.set(undefined);
             this.createdContext = null;
           }

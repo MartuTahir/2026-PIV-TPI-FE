@@ -9,7 +9,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { BankSort, TheoryItemSummary } from '../../data-access/theory-bank.models';
 
@@ -299,5 +299,94 @@ describe('TheoryBankTableComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedKey()).toBe('7');
+  });
+
+  describe('selecting rows for a bulk action', () => {
+    const render = (selectable: boolean, checkedIds: number[] = []): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryBankTableComponent);
+      fixture.componentRef.setInput('items', [item(), item({ itemId: 8, statement: 'Otra' })]);
+      fixture.componentRef.setInput('selectable', selectable);
+      fixture.componentRef.setInput('checkedIds', checkedIds);
+      fixture.detectChanges();
+      tableFixture = fixture;
+      return fixture.nativeElement as HTMLElement;
+    };
+    let tableFixture: ComponentFixture<TheoryBankTableComponent>;
+    const boxes = (host: HTMLElement, where: string): HTMLInputElement[] =>
+      Array.from(host.querySelectorAll<HTMLInputElement>(`${where} input[type="checkbox"]`));
+
+    it('has no checkbox column unless the page asks for it', () => {
+      const host = render(false);
+
+      expect(boxes(host, 'table').length).toBe(0);
+    });
+
+    it('adds a checkbox to every row and one to the header to take the whole page', () => {
+      const host = render(true);
+
+      expect(boxes(host, 'tbody').length).toBe(2);
+      expect(boxes(host, 'thead').length).toBe(1);
+    });
+
+    it('locks every checkbox while the page says an action is running', () => {
+      const host = render(true);
+      expect(boxes(host, 'tbody').every(box => !box.disabled)).toBe(true);
+
+      tableFixture.componentRef.setInput('selectionLocked', true);
+      tableFixture.detectChanges();
+
+      expect(boxes(host, 'tbody').every(box => box.disabled)).toBe(true);
+
+      tableFixture.componentRef.setInput('selectionLocked', false);
+      tableFixture.detectChanges();
+
+      expect(boxes(host, 'tbody').every(box => !box.disabled)).toBe(true);
+    });
+
+    it('shows as ticked the questions the page says are selected', () => {
+      const host = render(true, [8]);
+
+      expect(boxes(host, 'tbody').map(box => box.checked)).toEqual([false, true]);
+    });
+
+    it('tells the page the ids of the ticked rows of this page', () => {
+      const host = render(true);
+      const emitted: number[][] = [];
+      tableFixture.componentInstance.selectionChange.subscribe(ids => emitted.push(ids));
+
+      boxes(host, 'tbody')[1].click();
+      tableFixture.detectChanges();
+
+      expect(emitted.at(-1)).toEqual([8]);
+    });
+
+    it('does not open the question when its checkbox is used', () => {
+      const host = render(true);
+      const opened: TheoryItemSummary[] = [];
+      tableFixture.componentInstance.rowClick.subscribe(value => opened.push(value));
+
+      boxes(host, 'tbody')[0].click();
+
+      expect(opened).toEqual([]);
+    });
+
+    it('names each checkbox after its question, and the header one after the page', () => {
+      const host = render(true);
+      const label = (box: HTMLInputElement): string =>
+        box.getAttribute('aria-label') ??
+        box.closest('label')?.textContent?.trim() ??
+        host.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() ??
+        '';
+
+      expect(label(boxes(host, 'tbody')[0])).toBe('Seleccionar: ¿Capital de Francia?');
+      expect(label(boxes(host, 'thead')[0])).toBe('Seleccionar todas las preguntas de esta página');
+    });
+
+    it('announces how many are selected', () => {
+      render(true);
+
+      expect(tableFixture.componentInstance.selectionAnnouncement(1)).toBe('1 seleccionada');
+      expect(tableFixture.componentInstance.selectionAnnouncement(3)).toBe('3 seleccionadas');
+    });
   });
 });

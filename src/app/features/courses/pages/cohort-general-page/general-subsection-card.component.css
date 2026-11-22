@@ -12,8 +12,8 @@
   /* The chosen color; without one (removed with the cross) the designs tint with a neutral. */
   --subsection-tint: var(--section-accent, var(--tpi-text));
 
-  /* As on a section: light needs about twice the tint dark does to read on its background. */
-  --tint-banner: 45%;
+  /* As on a section: light needs about twice the tint dark does to read on its background. The
+     featured banner is drawn by the kit disclosure (`accentHeader`), at its own strength. */
   --tint-body: 26%;
   --tint-node: 38%;
 
@@ -35,7 +35,6 @@
 }
 
 :host-context([data-theme='dark']) .subsection-card {
-  --tint-banner: 16%;
   --tint-body: 8%;
   --tint-node: 14%;
 }
@@ -152,14 +151,15 @@
   padding-block: var(--space-2);
 }
 
-/* The painted subsection carries the color on the whole block and on the rows of its nodes. */
-.subsection-card.painted {
+/* The painted subsection carries its own color on the whole block and on the rows of its nodes.
+   Without a chosen color it stays transparent, on the background of the theme. */
+.subsection-card.has-accent.painted {
   padding-inline-end: var(--space-3);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--subsection-tint) var(--tint-body), var(--tpi-bg));
 }
 
-.subsection-card.painted app-section-resources-container {
+.subsection-card.has-accent.painted app-section-resources-container {
   --tpi-surface: color-mix(in srgb, var(--subsection-tint) var(--tint-node), var(--tpi-bg));
 }
 

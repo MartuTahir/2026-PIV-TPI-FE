@@ -28,24 +28,18 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  withoutOrganizationPrefix,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { navigationForRole, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { RegionalFormatService } from '../../../../core/format';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../core/organization/organization-route.util';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -100,18 +94,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 }
 
 /**
- * The section of the professor's market on screen, as the course switcher reopens it in another
- * course: the list of the section, since an offer, auction, goal or chest belongs to one course.
- */
-function staffMarketSection(url: string): string {
-  // Without the `/o/:slug` prefix: an organization whose slug is "market" must not pass for the section.
-  const segments = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0]).split('/');
-  const section = segments[segments.indexOf('market') + 1];
-  // `edit/:offerId` is a catalog screen with no list of its own.
-  return section && section !== 'edit' ? `market/${section}` : 'market';
-}
-
-/**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
@@ -131,7 +113,6 @@ function staffMarketSection(url: string): string {
     GenericPageLoading,
     ErrorStateComponent,
     CourseAgentChatComponent,
-    CourseSwitcherComponent,
     TPipe,
   ],
   template: `
@@ -218,26 +199,14 @@ function staffMarketSection(url: string): string {
           }
         }
 
-        <main
+        <!-- Not a <main>: MainLayoutComponent already supplies the single page <main> landmark. -->
+        <div
           class="cohort-main-body"
           id="cohort-main-content"
           tabindex="-1"
           [class.has-agent-chat]="showAgentChat()"
         >
           <div class="cohort-inner-content">
-            @if (switcherSection(); as section) {
-              <!-- Only once the courses are known, so it never jumps from text to a dropdown. -->
-              @if (!switcherCohorts.isLoading()) {
-                <div class="course-switcher-row">
-                  <app-course-switcher
-                    [courses]="switcherCourses()"
-                    [courseId]="currentCohort.id"
-                    [currentName]="switcherName()"
-                    (courseChange)="switchCourse($event, section)"
-                  />
-                </div>
-              }
-            }
             @if (isArchived()) {
               <generic-callout
                 class="cohort-banner"
@@ -258,7 +227,7 @@ function staffMarketSection(url: string): string {
             <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
-        </main>
+        </div>
 
         @if (showAgentChat()) {
           <app-course-agent-chat [cohortId]="currentCohort.id" />
@@ -288,11 +257,6 @@ function staffMarketSection(url: string): string {
       display: block;
       min-height: 100vh;
       color: var(--tpi-text);
-    }
-
-    .course-switcher-row {
-      display: flex;
-      margin-bottom: var(--space-3);
     }
 
     .cohort-layout-wrapper {
@@ -487,38 +451,6 @@ export class CohortLayoutPageComponent {
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
-  /**
-   * The professor's market (route data `staffCourseSwitcher`) keeps the course header and tabs and
-   * adds the switcher, which lists only the courses the person teaches or manages.
-   */
-  protected readonly switcherSection = computed(() =>
-    this.sectionData('staffCourseSwitcher') === true ? staffMarketSection(this.url()) : undefined,
-  );
-  /** The active courses of the person, read only while a switcher is on screen. */
-  protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
-    () => !!this.switcherSection(),
-  );
-  private readonly regionalFormat = inject(RegionalFormatService);
-  /** The courses of the switcher, named apart when two share a subject (as the crumbs do). */
-  protected readonly switcherCourses = computed((): SwitchableCourse[] =>
-    courseSwitcherNames(
-      this.i18n,
-      this.regionalFormat,
-      (this.switcherCohorts.value()?.content ?? [])
-        // A cohort without `professorRole` is one the person only studies in.
-        .filter(cohort => !!cohort.professorRole)
-        .map(cohort => ({
-          courseId: cohort.id,
-          courseName: cohortDisplayName(cohort),
-          startDate: cohort.startDate,
-          endDate: cohort.endDate,
-        })),
-    ),
-  );
-  protected readonly switcherName = computed(() => {
-    const current = this.cohort();
-    return current ? cohortDisplayName(current) : '';
-  });
   /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
   readonly questionBankOpen = computed(() =>
     /^\/courses\/[^/]+\/question-bank\/?$/.test(
@@ -715,14 +647,6 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
-  }
-
-  /** The same global section, of another course of the person. */
-  protected switchCourse(courseId: string, section: string): void {
-    const path = `/courses/${encodeURIComponent(courseId)}/${section}`;
-    void this.router.navigateByUrl(
-      scopeOrganizationPath(organizationPathPrefix(this.router.url), path),
-    );
   }
 
   /** Retries the failed membership check without restarting the session or auto-retrying. */

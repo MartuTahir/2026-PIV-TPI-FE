@@ -19,7 +19,7 @@
             : 'autoGrading.cards.actions.collapse'
           ) | t: { name: card().name }
         "
-        (click)="toggleCollapsed.emit()"
+        (click)="onToggle()"
       >
         <generic-icon name="chevron" [size]="16" />
       </button>
@@ -37,7 +37,12 @@
           </generic-title>
           <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
           @if (componentText(); as component) {
-            <span class="test-card-component" data-testid="component-name">{{ component }}</span>
+            <span class="test-card-component" data-testid="component-name">· {{ component }}</span>
+          }
+          @if (typeText(); as type) {
+            <generic-badge tone="neutral" appearance="outline" size="sm" data-testid="card-type">
+              {{ type }}
+            </generic-badge>
           }
         </div>
         <!-- Expanded, the weight and its percentage live in the field, so the summary line is only for the collapsed card. -->
@@ -54,6 +59,17 @@
       </div>
 
       <div class="test-card-actions">
+        @if (!card().collapsed) {
+          <span class="test-card-weight" data-testid="card-weight">{{ pointsText() }}</span>
+          <generic-progress
+            class="test-card-weight-bar"
+            size="sm"
+            tone="primary"
+            [value]="card().points ?? 0"
+            [max]="100"
+            [ariaLabel]="pointsText()"
+          />
+        }
         <generic-dropdown
           align="right"
           [iconOnly]="true"
@@ -98,7 +114,7 @@
             [selectsMethods]="selectsMethods()"
             [className]="card().className"
             [classServerError]="classServerError()"
-            [allTouched]="allTouched()"
+            [allTouched]="showAllErrors()"
             (classNameChange)="onClassChange($event)"
           />
           <div class="field-weight">
@@ -112,19 +128,18 @@
               [error]="pointsError()"
               [required]="true"
               [min]="1"
+              [max]="maxWeight"
               [step]="0.01"
               (valueChange)="onPointsChange($event)"
               (focusout)="markTouched('points')"
             />
-            @if (percentageText(); as percentage) {
-              <p class="points-percentage" data-testid="points-percentage">{{ percentage }}</p>
-            }
           </div>
           <div class="field-with-help field-scoring">
             <generic-select
               [label]="'autoGrading.cards.fields.scoring' | t"
               [options]="scoringOptions()"
               [value]="card().scoring"
+              [hint]="scoringHint()"
               [error]="scoringError()"
               [required]="true"
               (valueChange)="onScoringChange($event)"
@@ -153,7 +168,7 @@
             [className]="card().className"
             [methods]="card().methods"
             [methodsServerError]="methodsServerError()"
-            [allTouched]="allTouched()"
+            [allTouched]="showAllErrors()"
             [classNotice]="classNotice()"
             [otherCards]="otherCards()"
             [usedMethodsByOther]="usedMethodsByOther()"

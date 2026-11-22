@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { GenericBadge, GenericButton, GenericCard, GenericItemIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentView } from '../../data-access/chest.models';
 import {
@@ -53,11 +53,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
         }
 
         <generic-button
-          variant="primary"
+          [variant]="isBlocked() ? 'secondary' : 'primary'"
           [disabled]="isBlocked()"
-          [ariaLabel]="'marketplace.chests.student.pickAria' | t: { name: chest().name }"
+          [ariaLabel]="ctaAriaLabel()"
         >
-          {{ 'marketplace.chests.student.pick' | t }}
+          {{ ctaLabel() }}
         </generic-button>
       </div>
     </generic-card>
@@ -66,8 +66,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly chest = input.required<ChestStudentView>();
   readonly disabled = input(false);
+  /** Student's available coins in the course; when below the chest price, the card shows the blocked state. */
+  readonly balance = input<number | null | undefined>(undefined);
   readonly selected = output<ChestStudentView>();
 
   protected readonly icon = computed(() => chestIconOf(this.chest()));
@@ -79,7 +83,31 @@ export class ChestCardComponent {
     const limit = this.chest().purchaseLimit;
     return limit != null && limit.remainingInPeriod <= 0;
   });
-  protected readonly isBlocked = computed(() => this.disabled() || this.isLimitExhausted());
+  protected readonly isInsufficientBalance = computed(() => {
+    const b = this.balance();
+    return typeof b === 'number' && b < this.chest().coinPrice;
+  });
+  protected readonly isBlocked = computed(
+    () => this.disabled() || this.isLimitExhausted() || this.isInsufficientBalance(),
+  );
+  protected readonly ctaLabel = computed(() => {
+    this.i18n.lang();
+    if (this.isInsufficientBalance() && !this.isLimitExhausted()) {
+      return this.i18n.t('marketplace.shop.insufficientBalance');
+    }
+    return this.i18n.t('marketplace.chests.student.pick');
+  });
+  protected readonly ctaAriaLabel = computed(() => {
+    this.i18n.lang();
+    const name = this.chest().name;
+    if (this.isInsufficientBalance() && !this.isLimitExhausted()) {
+      return this.i18n.t('marketplace.shop.blockedAria', {
+        name,
+        reason: this.ctaLabel(),
+      });
+    }
+    return this.i18n.t('marketplace.chests.student.pickAria', { name });
+  });
 
   /** Click anywhere on the card, or on its button: picks it while nothing blocks it. */
   protected onCard(): void {

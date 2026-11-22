@@ -46,7 +46,6 @@ import { AttendanceManualPageComponent } from './pages/attendance/attendance-man
 import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
 import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
 import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
-import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
@@ -244,6 +243,20 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
+  it('mounts the student keys tab under the AI area, for the course professor', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/student-keys',
+    );
+    if (!route?.loadComponent) throw new Error('student keys is not lazy loaded');
+    const { CohortAiStudentKeysPageComponent } =
+      await import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component');
+
+    expect(route.canActivate).toEqual([cohortProfessorGuard]);
+    expect(route.data?.['section']).toBe('student-keys');
+    expect(await route.loadComponent()).toBe(CohortAiStudentKeysPageComponent);
+    expect(es.t('courses.routes.studentKeys.title')).toBe('Keys de alumnos');
+  });
+
   it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const progress = children.find(child => child.path === 'progress');
@@ -420,9 +433,7 @@ describe('COURSES_ROUTES', () => {
       'ranking',
     ]);
     expect(screens.get('')?.pathMatch).toBe('full');
-    expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
-      AttendanceStartPageComponent,
-    );
+    expect(screens.get('')?.redirectTo).toBe('history');
     expect((await screens.get('manual')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceManualPageComponent,
     );
@@ -1042,5 +1053,58 @@ describe('course section shortcuts of the shell menu', () => {
       expect(route.canActivate?.length).toBe(1);
       expect(route.children).toEqual([]);
     }
+  });
+
+  it('rejects professor auction/goal action segments on student market detail routes so students hit the professor redirect (R16)', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const studentMarket = children.find(
+      route =>
+        route.path === 'market' && route.children?.some(c => c.path === 'auctions/:auctionId'),
+    );
+    const auctionDetail = studentMarket?.children?.find(c => c.path === 'auctions/:auctionId');
+    const goalDetail = studentMarket?.children?.find(c => c.path === 'goals/:goalId');
+
+    const matchAuction = auctionDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    const matchGoal = goalDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    expect(matchAuction).toBeDefined();
+    expect(matchGoal).toBeDefined();
+
+    const seg = (path: string): { path: string } => ({ path });
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('new')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('edit')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('11111111-2222-4333-8444-555555555555')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(true);
+
+    expect(
+      matchGoal?.(
+        goalDetail!,
+        [seg('goals'), seg('publish')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('new')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('42')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(true);
   });
 });

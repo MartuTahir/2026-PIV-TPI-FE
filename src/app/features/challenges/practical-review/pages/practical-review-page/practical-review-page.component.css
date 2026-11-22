@@ -11,6 +11,12 @@
   color: var(--tpi-text);
 }
 
+/* A status bar with nothing to say renders no box: drop it, or its grid gap stays as empty space. */
+.review > app-pending-correction-bar:empty,
+.review > app-ai-grading-status:empty {
+  display: none;
+}
+
 .review-panel:not([hidden]) {
   display: grid;
   gap: var(--space-4);
@@ -135,6 +141,11 @@ generic-tabs,
   min-width: 0;
 }
 
+/* The tabs belong to the header above them: keep them closer than the page gap. */
+.review > generic-tabs {
+  margin-top: calc(var(--space-2) - var(--page-gap));
+}
+
 .title-row generic-title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -186,11 +197,19 @@ app-review-metrics {
   display: block;
 }
 
+/* One line of facts: each label sits beside its value, and the facts wrap as a whole. */
 .delivery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
   margin: 0;
+}
+
+.delivery > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .delivery dt {
@@ -199,8 +218,14 @@ app-review-metrics {
 }
 
 .delivery dd {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   font-weight: 700;
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .mono {

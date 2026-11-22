@@ -23,6 +23,8 @@ export interface AdminCourseCreditPool {
   committedOutsideAllocations: CreditAmount;
   available: CreditAmount;
   distributableCredits: string;
+  /** Whether Market can sell credit packages of this course (additive); absent means unknown. */
+  marketSalesEnabled?: boolean;
 }
 
 /** One reviewed absolute replacement; never retargeted when the selected cohort changes. */

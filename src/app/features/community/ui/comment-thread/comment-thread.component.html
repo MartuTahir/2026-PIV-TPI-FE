@@ -4,7 +4,12 @@
     @if (visibleComments().length > 0) {
       <ul class="comment-list" [attr.aria-label]="'community.thread.comments.listLabel' | t">
         @for (comment of visibleComments(); track comment.id) {
-          <li class="comment" [id]="'comment-' + comment.id" tabindex="-1">
+          <li
+            class="comment"
+            [id]="'comment-' + comment.id"
+            [class.is-revealed]="revealedId() === 'comment-' + comment.id"
+            tabindex="-1"
+          >
             <div class="comment-head">
               <app-community-author
                 class="comment-author"

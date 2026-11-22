@@ -515,10 +515,95 @@ describe('CohortGeneralPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({
-        queryParams: { action: null, sectionId: null },
+        queryParams: { action: null, sectionId: null, recoveryReview: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       }),
+    );
+  });
+
+  it('reviews the pending recoveries when it comes from an import report, and consumes the intent', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ recoveryReview: '1' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of([job as RecoveryJob]));
+    TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
+
+    TestBed.inject(RecoveryStore).jobsSettled.set(true);
+
+    const fromImport = TestBed.createComponent(CohortGeneralPageComponent);
+    fromImport.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { action: null, sectionId: null, recoveryReview: null },
+        replaceUrl: true,
+      }),
+    );
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ recoveryJobId: 'job-1' }) as unknown,
+      }),
+    );
+  });
+
+  it('waits for the first read of the jobs before reviewing, so the import intent is not lost', () => {
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ recoveryReview: '1' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const store = TestBed.inject(RecoveryStore);
+    store.jobsSettled.set(false);
+    store.jobs.set([]);
+
+    const early = TestBed.createComponent(CohortGeneralPageComponent);
+    early.detectChanges();
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.anything(),
+    );
+
+    // The read lands: the review still opens.
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    store.jobs.set([job as RecoveryJob]);
+    store.jobsSettled.set(true);
+    early.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ recoveryJobId: 'job-1' }) as unknown,
+      }),
+    );
+  });
+
+  it('does not open the recovery review without the import intent', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const job = {
+      id: 'job-1',
+      sectionId: 'section-1',
+      status: 'READY_FOR_REVIEW',
+      modality: 'THEORETICAL',
+    };
+    TestBed.inject(RecoveryStore).jobs.set([job as RecoveryJob]);
+
+    TestBed.inject(RecoveryStore).jobsSettled.set(true);
+
+    const plain = TestBed.createComponent(CohortGeneralPageComponent);
+    plain.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/courses', mockCohort.id, 'general', 'challenge', 'new'],
+      expect.anything(),
     );
   });
 
@@ -1070,7 +1155,7 @@ describe('CohortGeneralPageComponent', () => {
     );
   });
 
-  it('keeps the section description visible while its details are collapsed', () => {
+  it('shows the section description only once the unit is open', () => {
     sectionsService.sectionItems.set([
       {
         ...sectionsService.section,
@@ -1089,15 +1174,16 @@ describe('CohortGeneralPageComponent', () => {
     const disclosure = compiled.querySelector<HTMLElement>(
       'app-general-section-card generic-disclosure',
     );
+    const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+      .componentInstance as GeneralSectionCardComponent;
 
     expect(disclosure).toBeTruthy();
-    expect(
-      (
-        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
-          .componentInstance as GeneralSectionCardComponent
-      ).sectionExpanded(),
-    ).toBe(false);
+    expect(card.sectionExpanded()).toBe(false);
     expect(disclosure?.textContent).toContain('Unidad 1');
+    expect(disclosure?.textContent).not.toContain('Fundamentos');
+
+    card.sectionExpanded.set(true);
+    fixture.detectChanges();
     expect(disclosure?.textContent).toContain('Fundamentos');
   });
 
@@ -1105,6 +1191,12 @@ describe('CohortGeneralPageComponent', () => {
     sectionsService.sectionItems.set([
       { ...sectionsService.section, description: '<p>Descripción enriquecida</p>' },
     ]);
+    fixture.detectChanges();
+    // The description opens the unit body, so the unit has to be open.
+    (
+      fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+        .componentInstance as GeneralSectionCardComponent
+    ).sectionExpanded.set(true);
     fixture.detectChanges();
 
     const description = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
@@ -2330,6 +2422,8 @@ describe('CohortGeneralPageComponent', () => {
       vi.spyOn(TestBed.inject(RecoveryService), 'listJobs').mockReturnValue(of(jobs));
       // Without a cohort open the store does not read; the jobs it already holds are the ones left.
       TestBed.inject(RecoveryStore).jobs.set(jobs);
+
+      TestBed.inject(RecoveryStore).jobsSettled.set(true);
 
       fixture.componentInstance.onResumedImportFinished();
       fixture.detectChanges();

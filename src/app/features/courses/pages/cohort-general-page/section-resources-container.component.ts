@@ -371,6 +371,9 @@ export class SectionResourcesContainerComponent {
     }
     const progressNode = this.progressNodesById().get(node.id);
     const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
+    if (node.livesPolicy === 'RECOVERY' && reason === 'lives_available') {
+      return this.i18n.t('unitNodeList.recoveryWaiting');
+    }
     // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.
     if (reason === 'prerequisite_pending' || reason === 'unit_prerequisite_pending') {
       const missing = progressNode?.missing ?? progressNode?.unitMissing;

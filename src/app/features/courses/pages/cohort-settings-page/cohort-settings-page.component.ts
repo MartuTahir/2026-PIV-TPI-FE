@@ -73,7 +73,10 @@ import {
   GitLinkResult,
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import {
+  CohortSettingsFormComponent,
+  type CohortSettingsSection,
+} from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortStreakSettingsPanelComponent } from './cohort-streak-settings-panel.component';
 import {
   CourseCohortFormModalComponent,
@@ -238,6 +241,7 @@ function deleteCohortErrorKey(status: number): string {
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
+          [initialSection]="initialSection"
           (dirtyChange)="formDirty.set($event)"
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
@@ -475,6 +479,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
 
   readonly cohort = this.facade.cohort;
+  /** The section the address asks to open (`#integrations` from the course import), if any. */
+  protected readonly initialSection: CohortSettingsSection | null =
+    this.route.snapshot.fragment === 'integrations' ? 'integrations' : null;
   /** External groups of the cohort, read to summarize the integrations while closed. */
   private readonly groupsResource = this.externalGroups.watch(
     computed(() => this.cohort()?.id ?? ''),
@@ -1109,7 +1116,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           // A toast, because the page is left right away: a callout here would never be seen.
           this.toast.success(
             this.i18n.t('courses.list.courseDeletedTitle'),
-            this.i18n.t('courses.list.draftDeactivated', { name: current.courseBaseName }),
+            this.i18n.t('courses.list.draftDeactivated', { name: cohortDisplayName(current) }),
           );
           void this.router.navigate(['/courses']);
         },

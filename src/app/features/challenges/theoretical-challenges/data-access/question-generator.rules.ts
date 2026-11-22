@@ -82,9 +82,9 @@ export type DifficultyCount = DifficultyPercent;
 
 /**
  * How a type spreads among the difficulties: drawn at random ("Aleatorio"), all in one level, or
- * as the professor sets it. Media is reached only through the custom split.
+ * as the professor sets it.
  */
-export type TypeDifficultyMode = 'RANDOM' | 'EASY' | 'HARD' | 'CUSTOM';
+export type TypeDifficultyMode = 'RANDOM' | 'EASY' | 'MEDIUM' | 'HARD' | 'CUSTOM';
 
 /** What the professor chose for one type. */
 export interface TypeDifficultyPlan {
@@ -340,6 +340,8 @@ export const difficultyOfPlan = (
   switch (plan?.mode) {
     case 'EASY':
       return { easy: count, medium: 0, hard: 0 };
+    case 'MEDIUM':
+      return { easy: 0, medium: count, hard: 0 };
     case 'HARD':
       return { easy: 0, medium: 0, hard: count };
     case 'CUSTOM':
@@ -733,6 +735,8 @@ const planOfRow = ({
   if (!choices?.length) {
     if (easy === count) {
       mode = 'EASY';
+    } else if (medium === count) {
+      mode = 'MEDIUM';
     } else if (hard === count) {
       mode = 'HARD';
     } else if (easy === even.easy && medium === even.medium && hard === even.hard) {

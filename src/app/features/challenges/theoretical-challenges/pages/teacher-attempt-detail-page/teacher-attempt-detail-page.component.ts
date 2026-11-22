@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -54,6 +55,10 @@ import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-co
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
+import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { SUGGESTION_POLL_LIMIT_MS, SUGGESTION_POLL_MS } from '../../data-access/suggestion-poll';
+import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   type SuggestionView,
   canAcceptSuggestion,
@@ -186,6 +191,8 @@ interface QuestionSuggestion {
   readonly suspect: boolean;
   /** The points «Usar» types, in the scale of the questionnaire; null when there is none to use. */
   readonly points: string | null;
+  /** The answer already has a grade, so its key terms can no longer change what it was given. */
+  readonly settled: boolean;
 }
 
 /**
@@ -214,6 +221,7 @@ interface QuestionSuggestion {
     GenericPageLoading,
     GenericTextarea,
     CorrectionSuggestionComponent,
+    KeyTermsPanelComponent,
     StatementViewComponent,
     TPipe,
   ],
@@ -524,6 +532,25 @@ interface QuestionSuggestion {
                             [max]="scaleLabel(scaled(question.pointsPossible))"
                             [suspect]="suggestion.suspect"
                           />
+                          <!-- The key terms of the question, for every answer of it (llm 4.109.0). -->
+                          @let correctionId = question.correctionId;
+                          @if (correctionId && canEdit() && !suggestion.settled) {
+                            <app-key-terms-panel
+                              [view]="suggestion.view"
+                              [waitEnded]="suggestionWaitEnded()"
+                              [open]="keyTerms.openFor() === correctionId"
+                              [loading]="keyTerms.loading()"
+                              [terms]="keyTerms.editorTerms()"
+                              [own]="keyTerms.own()"
+                              [saving]="keyTerms.saving()"
+                              [error]="keyTerms.error()"
+                              [confirmation]="keyTerms.confirmationOf(correctionId)"
+                              [disabled]="saving()"
+                              (opened)="keyTerms.open(correctionId, suggestion.view)"
+                              (closed)="keyTerms.close()"
+                              (saved)="keyTerms.save(correctionId, $event)"
+                            />
+                          }
                         </section>
                       }
 
@@ -1177,6 +1204,29 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    */
   private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
+  /** The key terms of the question being adjusted (llm 4.109.0); a save reads that queue again. */
+  protected readonly keyTerms = new KeyTermsAdjustment(() => {
+    // A new save starts the wait again, also after the limit of a previous one.
+    this.suggestionPollRound.update(round => round + 1);
+    this.courseQueue.reload();
+  });
+
+  private readonly injector = inject(Injector);
+
+  /**
+   * Whether the suggestion of some question is on its way, e.g. after the key terms were adjusted
+   * and the pending answers are corrected again: the queue is read until it arrives.
+   */
+  private readonly suggestionRunning = computed(() =>
+    [...this.suggestions().values()].some(each => each.view.kind === 'requested'),
+  );
+
+  /** The wait for a suggestion on its way reached its limit: the key terms button opens again. */
+  protected readonly suggestionWaitEnded = signal(false);
+
+  /** Bumped when key terms are saved, to wait for the new suggestion from zero. */
+  private readonly suggestionPollRound = signal(0);
+
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
   readonly studentId = input<string>();
@@ -1414,6 +1464,30 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    // A suggestion on its way arrives later: read the queue until it does, up to a limit. A failed
+    // read stops it, and the professor can still reload the page.
+    effect(onCleanup => {
+      this.suggestionPollRound();
+      this.suggestionWaitEnded.set(false);
+      if (!this.suggestionRunning() || this.courseQueue.error()) return;
+      const startedAt = Date.now();
+      const stop = pollEvery(
+        () => {
+          if (Date.now() - startedAt >= SUGGESTION_POLL_LIMIT_MS) {
+            stop();
+            this.suggestionWaitEnded.set(true);
+            return;
+          }
+          this.courseQueue.reload();
+        },
+        {
+          intervalMs: SUGGESTION_POLL_MS,
+          isBusy: () => this.courseQueue.isLoading(),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
     // The same page serves every attempt of the student: what was typed for one is not for the next.
     effect(() => {
       this.attemptId();
@@ -1708,7 +1782,12 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         view.kind === 'rubric' && canAcceptSuggestion(view) && !isAlreadySettled(answer)
           ? view.points
           : null;
-      byQuestion.set(question.itemVersionId, { view, suspect, points });
+      byQuestion.set(question.itemVersionId, {
+        view,
+        suspect,
+        points,
+        settled: isAlreadySettled(answer),
+      });
     }
     return byQuestion;
   });

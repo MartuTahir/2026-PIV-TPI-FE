@@ -52,6 +52,14 @@ export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>
   AI_TUTOR_USAGE: 'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
 };
 
+/**
+ * Metrics the builder no longer offers. The backend still names them in the templates already
+ * saved and in the exports it already made, so they stay in `ReportMetric` and keep their label,
+ * but the form never lists them as a choice and never keeps them selected, even when an older
+ * catalog still sends them.
+ */
+export const RETIRED_METRICS: readonly ReportMetric[] = ['AI_TUTOR_USAGE'];
+
 /** UI label of every risk level; it lives with the shared report contracts. */
 export { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 

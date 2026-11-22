@@ -19,8 +19,10 @@ export interface BackofficeSection {
 
 export interface BackofficeGroup {
   id: string;
-  /** Translation key of the group's name. */
+  /** Translation key of the group's name in the sidebar. */
   labelKey: string;
+  /** Optional page heading key when the screen title expands the sidebar label (e.g. AI). */
+  titleKey?: string;
   icon: NavIconName;
   sections: BackofficeSection[];
 }
@@ -86,6 +88,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
   {
     id: 'ai',
     labelKey: 'admin.backoffice.groups.ai',
+    titleKey: 'admin.backoffice.groups.aiTitle',
     icon: 'bot',
     sections: [
       {
@@ -107,6 +110,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/llm/golden-set',
         match: '/admin/llm/golden-set',
         capability: 'viewAiCalibration',
+      },
+      {
+        id: 'student-keys',
+        labelKey: `${NAV}.studentKeys`,
+        route: '/admin/llm/student-keys',
+        capability: 'viewAiModels',
       },
     ],
   },

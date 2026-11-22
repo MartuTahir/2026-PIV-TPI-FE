@@ -34,6 +34,8 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Changed
 
+- Desktop launch: the pairing code request (`POST .../pairing-codes`) and the macOS installer command (`GET .../install-command`) send the active language (`lang=es|en|pt`), so the one-line launcher and the installer speak the language of the page; changing the language reads the installer command again. The backend PR is #666.
+- Reviewer launch command: the macOS tab no longer shows the Docker Desktop and XQuartz setup (the launcher has no macOS branch any more); it says the reviewer mode is not available from a Mac terminal. The Linux note says Linux needs Docker Engine, not Docker Desktop.
 - Practical challenges: the manual `docker run` command of the desktop app reserves 512 MB for the container and caps it at 2 GB (`--memory-reservation=512m --memory=2g --memory-swap=2g`) instead of a hard 1536 MB limit, matching the flags of the course launch script.
 
 ### Fixed

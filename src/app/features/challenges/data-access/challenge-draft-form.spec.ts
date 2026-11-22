@@ -102,6 +102,42 @@ describe('createChallengeDraftForm with the real selection store', () => {
     http.verify();
   });
 
+  describe('the IDE tutorial mark', () => {
+    const request = (): ReturnType<typeof form.createRequest> => form.createRequest(false);
+
+    it('is off by default and a normal request carries no mark', () => {
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+    });
+
+    it('goes into the Motor request for a practical workspace challenge', () => {
+      form.ideTutorialChosen.set(true);
+      expect(form.offersIdeTutorial()).toBe(true);
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped, not just hidden, when the type becomes theoretical', () => {
+      form.ideTutorialChosen.set(true);
+      form.type.set('THEORETICAL');
+
+      expect(form.offersIdeTutorial()).toBe(false);
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+      // and it comes back with the choice if the author goes back to practical
+      form.type.set('PRACTICAL');
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped for an inline modality, which opens no IDE', () => {
+      form.ideTutorialChosen.set(true);
+      for (const inline of ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']) {
+        form.practicalType.set(inline);
+        expect(form.offersIdeTutorial()).toBe(false);
+        expect(Object.keys(request())).not.toContain('ideTutorial');
+      }
+    });
+  });
+
   it('never changes a chosen modality when technologies are ticked in any order', () => {
     for (const sequence of [
       ['csharp'],

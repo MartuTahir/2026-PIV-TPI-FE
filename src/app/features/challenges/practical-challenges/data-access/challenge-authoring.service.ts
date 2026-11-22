@@ -491,6 +491,9 @@ export class ChallengeAuthoringService {
    *        execution function of that answer; the service resolves them again and refuses fields
    *        that disagree with them. It also carries the web stack the professor chose for the
    *        backend, sent as `stack_id` only when one was chosen.
+   * @param ideTutorial true when the Motor challenge was created with `ide_tutorial`: the same mark goes to
+   *        Practical so the desktop opens the guided IDE. It must match what Motor was given (Motor is the
+   *        side that guarantees no rewards), so the caller passes the value it created the draft with.
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -502,6 +505,7 @@ export class ChallengeAuthoringService {
     language?: string,
     frontendKind?: string,
     composition?: ChallengeComposition,
+    ideTutorial = false,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>(
@@ -512,6 +516,7 @@ export class ChallengeAuthoringService {
         courseId,
         type,
         ...(courseCohortId ? { courseCohortId } : {}),
+        ...(ideTutorial ? { ideTutorial: true } : {}),
         ...(language ? { language } : {}),
         ...(selectedFrontend && selectedFrontend !== 'NONE'
           ? { frontendKind: selectedFrontend }

@@ -24,8 +24,6 @@ export class QuizReviewStepComponent {
   readonly navigationLabel = input.required<string>();
   /** The question order the student gets (HU100). */
   readonly randomOrderLabel = input.required<string>();
-  /** Whether the student sees the correction when finished. */
-  readonly showCorrectionLabel = input.required<string>();
   /** The sum of the points over the full score, such as `100,00 / 100,00`. */
   readonly scoreLabel = input.required<string>();
   /** The detail of each open question, by its key. */

@@ -165,6 +165,13 @@ describe('WalletMovementsComponent', () => {
     expect(summary()).toContain('−1 vida');
   });
 
+  it('marks a movement worth 0 as "Sin cambios" and only that one', () => {
+    show([coin('a', 0, 'Corrección'), coin('b', 20, 'Quiz')]);
+
+    expect(host.querySelectorAll('.row .unchanged').length).toBe(1);
+    expect(host.querySelector('.row .unchanged')?.textContent?.trim()).toBe('Sin cambios');
+  });
+
   it('writes a plain zero, not "−-0", when nothing was spent', () => {
     show([coin('a', 20, 'Quiz')]);
 

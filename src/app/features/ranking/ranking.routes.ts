@@ -14,7 +14,11 @@ export const RANKING_ROUTES: Routes = [
     children: [
       { path: '', canActivate: [toLastCourse('ranking')], component: RankingPageComponent },
       // NAV-10: a course's ranking lives inside the course now; old links land there.
-      { path: ':courseId', redirectTo: '/courses/:courseId/ranking' },
+      {
+        path: ':courseId',
+        redirectTo: ({ params }) =>
+          `/courses/${encodeURIComponent(params['courseId'] as string)}/ranking`,
+      },
     ],
   },
 ];

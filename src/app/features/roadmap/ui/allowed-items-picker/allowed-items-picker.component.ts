@@ -93,7 +93,11 @@ function isAllowedItemType(value: string): value is AllowedItemType {
   templateUrl: './allowed-items-picker.component.html',
   styleUrl: './allowed-items-picker.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.fill]': 'fill()', '[class.no-effect]': '!showEffect()' },
+  host: {
+    '[class.fill]': 'fill()',
+    '[class.no-effect]': '!showEffect()',
+    '[class.cards]': "layout() === 'cards'",
+  },
 })
 export class AllowedItemsPickerComponent {
   private readonly i18n = inject(I18nPort);
@@ -112,6 +116,11 @@ export class AllowedItemsPickerComponent {
   readonly fill = input(false);
   /** Whether each row says what the item does; a compact panel leaves it to the type. */
   readonly showEffect = input(true);
+  /**
+   * `table` lists the items in rows with column titles; `cards` shows them as a grid of cards
+   * (name over type) with the ticked count beside «select all», as the new challenge wizard does.
+   */
+  readonly layout = input<'table' | 'cards'>('table');
   /** Effects the node allows. */
   readonly selected = model<ItemEffect[]>([]);
   /**
@@ -218,11 +227,24 @@ export class AllowedItemsPickerComponent {
     return visible.length > 0 && visible.every(effect => selected.includes(effect));
   });
 
+  /** Items ticked out of every item listed, before the filters: «3 of 3 allowed». */
+  readonly allowedCount = computed(() => {
+    this.i18n.lang();
+    const rows = this.rows();
+    const selected = this.selected();
+    return this.i18n.t('entityEditor.itemList.allowedCount', {
+      count: rows.filter(row => selected.includes(row.effect)).length,
+      total: rows.length,
+    });
+  });
+
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    // Without its visible label (cards), «Todos» says what it filters: «Todos los tipos».
+    const all = this.layout() === 'cards' ? 'entityEditor.itemList.allTypes' : null;
     return (['ALL', ...ALLOWED_ITEM_TYPES] as const).map(value => ({
       value,
-      label: this.i18n.t(`entityEditor.itemList.types.${value}`),
+      label: this.i18n.t(value === 'ALL' && all ? all : `entityEditor.itemList.types.${value}`),
     }));
   });
 

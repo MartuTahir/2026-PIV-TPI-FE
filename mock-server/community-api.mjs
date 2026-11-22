@@ -1233,6 +1233,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
           role: 'STUDENT',
           status: 'ACTIVE',
           is_active: true,
+          casino_enabled: true,
         },
       ],
       total_elements: 1,
@@ -1273,6 +1274,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       is_active: true,
       short_description: 'Comisión 2K6 - 2026',
       ai_enabled: true,
+      casino_enabled: true,
     });
   });
 

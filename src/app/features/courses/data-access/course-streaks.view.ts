@@ -1,7 +1,15 @@
+import { PLATFORM_TIME_ZONE } from '../../../core/format';
 import { CohortStreakSettings, CourseStreakProgress, StreakReward } from './course-streaks.models';
 
 export const STREAK_GROUPS = ['dailyGoal', 'dailyStreak', 'challengeStreak'] as const;
 export const MAX_STREAK_LENGTH = 100;
+/**
+ * Highest XP or coin bonus. The challenge engine adds up to three bonuses in one attempt and
+ * keeps the coins of an attempt in a NUMERIC(10,2) column, so three of these must still fit.
+ */
+export const MAX_STREAK_REWARD = 10_000_000;
+/** Highest XP boost step or ceiling, in percent. */
+export const MAX_STREAK_BOOST_PERCENT = 1_000;
 export type StreakSettingsGroup = (typeof STREAK_GROUPS)[number];
 export type StreakNumericField =
   | 'targetChallenges'
@@ -46,13 +54,26 @@ export function streakFieldMinimum(field: StreakNumericField): number {
   return POSITIVE_FIELDS.includes(field) ? 1 : 0;
 }
 
-export function streakFieldMaximum(field: StreakNumericField): number | undefined {
-  return POSITIVE_FIELDS.includes(field) ? MAX_STREAK_LENGTH : undefined;
+const REWARD_FIELDS: readonly StreakNumericField[] = ['bonusXp', 'bonusCoins'];
+
+export function streakFieldMaximum(field: StreakNumericField): number {
+  if (POSITIVE_FIELDS.includes(field)) return MAX_STREAK_LENGTH;
+  return REWARD_FIELDS.includes(field) ? MAX_STREAK_REWARD : MAX_STREAK_BOOST_PERCENT;
 }
 
-/** Keep empty numeric inputs empty until validation, rather than silently converting them to zero. */
+/** The message of a value above the maximum of its field. */
+function maximumErrorKey(field: StreakNumericField): string {
+  if (POSITIVE_FIELDS.includes(field)) return 'courses.streaks.validation.maximum';
+  return REWARD_FIELDS.includes(field)
+    ? 'courses.streaks.validation.maximumReward'
+    : 'courses.streaks.validation.maximumPercent';
+}
+
+/**
+ * Keep empty numeric inputs empty until validation, rather than silently converting them to zero.
+ * The time zone is not part of the draft: it is always the one of the platform.
+ */
 export interface StreakSettingsDraft {
-  timezone: string;
   dayRule: string;
   groups: Record<
     StreakSettingsGroup,
@@ -70,7 +91,6 @@ export function streakSettingsDraft(settings: CohortStreakSettings): StreakSetti
     return { enabled: settings[group].enabled, values };
   };
   return {
-    timezone: settings.timezone,
     dayRule: settings.dailyStreak.dayRule,
     groups: {
       dailyGoal: groupDraft('dailyGoal'),
@@ -80,20 +100,9 @@ export function streakSettingsDraft(settings: CohortStreakSettings): StreakSetti
   };
 }
 
-export function isIanaTimezone(value: string): boolean {
-  if (!value || /^[+-]/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** Error keys are field paths, matching the camelCase backend validation fields. */
 export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!isIanaTimezone(draft.timezone)) errors['timezone'] = 'courses.streaks.validation.timezone';
   if (draft.dayRule !== 'ANY_PASSED' && draft.dayRule !== 'DAILY_GOAL') {
     errors['dailyStreak.dayRule'] = 'courses.streaks.validation.dayRule';
   }
@@ -101,28 +110,30 @@ export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string,
     for (const field of STREAK_FIELDS[group]) {
       const raw = draft.groups[group].values[field] ?? '';
       const normalized = raw.trim();
+      const digits = /^\d+$/.test(normalized);
       const number = Number(normalized);
       const minimum = streakFieldMinimum(field);
-      const maximum = draft.groups[group].enabled ? streakFieldMaximum(field) : undefined;
-      if (
-        !/^\d+$/.test(normalized) ||
-        !Number.isSafeInteger(number) ||
-        number < minimum ||
-        (maximum !== undefined && number > maximum)
-      ) {
+      // A disabled group keeps a streak length saved above the editable maximum; bonuses and
+      // percentages are capped either way, because they are sent and stored all the same.
+      const capped = draft.groups[group].enabled || !POSITIVE_FIELDS.includes(field);
+      // Checked before the safe-integer rule, so a very long number reads as "too high".
+      if (digits && capped && number > streakFieldMaximum(field)) {
+        errors[`${group}.${field}`] = maximumErrorKey(field);
+      } else if (!digits || !Number.isSafeInteger(number) || number < minimum) {
         errors[`${group}.${field}`] =
-          maximum !== undefined && number > maximum
-            ? 'courses.streaks.validation.maximum'
-            : minimum === 1
-              ? 'courses.streaks.validation.positive'
-              : 'courses.streaks.validation.nonNegative';
+          minimum === 1
+            ? 'courses.streaks.validation.positive'
+            : 'courses.streaks.validation.nonNegative';
       }
     }
   }
   return errors;
 }
 
-/** A complete PUT body is produced only after every field, including disabled groups, is valid. */
+/**
+ * A complete PUT body is produced only after every field, including disabled groups, is valid.
+ * The zone is the one of the platform, whatever zone the cohort had saved.
+ */
 export function streakSettingsPayload(draft: StreakSettingsDraft): CohortStreakSettings | null {
   if (Object.keys(streakSettingsErrors(draft)).length) return null;
   const value = (group: StreakSettingsGroup, field: StreakNumericField): number =>
@@ -133,7 +144,7 @@ export function streakSettingsPayload(draft: StreakSettingsDraft): CohortStreakS
     bonusCoins: value(group, 'bonusCoins'),
   });
   return {
-    timezone: draft.timezone,
+    timezone: PLATFORM_TIME_ZONE,
     dailyGoal: { ...reward('dailyGoal'), targetChallenges: value('dailyGoal', 'targetChallenges') },
     dailyStreak: {
       ...reward('dailyStreak'),

@@ -13,10 +13,10 @@ export const STUDENT_KEY_PRACTICE_MODES: readonly StudentKeyPracticeMode[] = [
   'STUDENT_ONLY',
 ];
 
-/** The two functions a course pins a model for: the Socratic tutor and Ask/Agent. */
-export type StudentKeyFunction = 'tutor' | 'code_agent';
+/** The only function a course pins an assisted model for: Ask and Agent. */
+export type StudentKeyFunction = 'code_agent';
 
-export const STUDENT_KEY_FUNCTIONS: readonly StudentKeyFunction[] = ['tutor', 'code_agent'];
+export const STUDENT_KEY_FUNCTIONS: readonly StudentKeyFunction[] = ['code_agent'];
 
 /** A model the course already uses for the students' keys of a provider and function. */
 export interface StudentKeyPolicyModel {
@@ -64,6 +64,10 @@ export interface StudentKeyPolicy {
   readonly admittedProviders: readonly string[];
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;
+  /** Whether the organization offers student keys at all; a course cannot use them when it is off. */
+  readonly organizationEnabled: boolean;
+  /** `CODE_AGENT_OFF` when the organization's code agent is off, so nothing can be turned on. */
+  readonly organizationLockedReason: 'CODE_AGENT_OFF' | null;
   /** State of each level with the saved policy; the section shows it whatever the mode. */
   readonly effective: readonly StudentKeyEffectiveLevel[];
 }
@@ -117,4 +121,50 @@ export interface StudentKeyTotals {
   readonly total: number;
   readonly withoutKey: number;
   readonly failing: number;
+}
+
+/** A well-known OpenAI-compatible provider the teacher can add with one click. */
+export interface StudentKeyCatalogKnown {
+  readonly knownId: string;
+  readonly label: string;
+  readonly baseUrl: string;
+}
+
+/** A catalog provider of the organization or of the course; only the course ones are removable. */
+export interface StudentKeyCatalogProvider {
+  readonly id: string;
+  readonly provider: string;
+  readonly label: string;
+  readonly baseUrl: string;
+  readonly knownId: string | null;
+  readonly scope: 'ORGANIZATION' | 'COURSE';
+  readonly removable: boolean;
+}
+
+/** A model the teacher added to the catalog of this course. */
+export interface StudentKeyCatalogModel {
+  readonly deploymentId: string;
+  readonly provider: string;
+  readonly modelId: string;
+  readonly retentionClass?: RetentionClass;
+  readonly acceptedForAssistedLevels?: boolean;
+}
+
+/** `GET /llm/courses/{courseId}/student-key-catalog`. */
+export interface StudentKeyCatalog {
+  readonly teachersCanAdd: boolean;
+  readonly known: readonly StudentKeyCatalogKnown[];
+  readonly providers: readonly StudentKeyCatalogProvider[];
+  readonly models: readonly StudentKeyCatalogModel[];
+}
+
+/** Body of the provider POST: a known id, or a name with its own URL. */
+export type StudentKeyCatalogProviderRequest =
+  { readonly knownId: string } | { readonly label: string; readonly baseUrl: string };
+
+/** Body of the model POST. */
+export interface StudentKeyCatalogModelRequest {
+  readonly provider: string;
+  readonly modelId: string;
+  readonly acceptRetention: boolean;
 }

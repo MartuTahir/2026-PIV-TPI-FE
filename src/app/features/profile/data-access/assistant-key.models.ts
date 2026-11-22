@@ -47,6 +47,13 @@ export interface AssistantKeyOverview {
   readonly admittedProviders: readonly AssistantKeyProvider[];
   readonly consentVersion: string;
   readonly keys: readonly AssistantKeyItem[];
+  /** Whether the organization still offers student keys; a missing value is read as `true`. */
+  readonly studentKeysEnabled?: boolean;
+  /**
+   * Client side, set only when the courses were read in several chunks: the course ids of the
+   * chunk that admits each provider, which is the scope its save and test must send.
+   */
+  readonly courseScopes?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** `POST .../connection-test` answer when the provider accepts the key. */

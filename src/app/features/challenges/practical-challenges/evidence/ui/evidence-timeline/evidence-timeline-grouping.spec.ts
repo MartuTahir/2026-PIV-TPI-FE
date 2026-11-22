@@ -113,7 +113,7 @@ const ids = (entries: ReturnType<typeof groupTimeline>): string[] =>
 
 describe('groupTimeline', () => {
   it('shows a closed turn as its request, with what the turn did', () => {
-    const entries = groupTimeline(agentTurn(), new Set());
+    const entries = groupTimeline(agentTurn());
 
     expect(ids(entries)).toEqual(['req', 'run']);
     expect(entries[0].turn).toEqual({
@@ -128,8 +128,8 @@ describe('groupTimeline', () => {
     expect(entries[1].turn).toBeNull();
   });
 
-  it('opens a turn under its request and makes one row of each action of the agent', () => {
-    const entries = groupTimeline(agentTurn(), new Set([TURN]));
+  it('opens the turn of a revealed event under its request and makes one row of each action', () => {
+    const entries = groupTimeline(agentTurn(), 'resp1');
 
     expect(ids(entries)).toEqual([
       'req',
@@ -164,28 +164,29 @@ describe('groupTimeline', () => {
         ? { ...item, preview: { ...item.preview, detail: 'REJECTED' } as TimelinePreview }
         : item,
     );
-    expect(ids(groupTimeline(items, new Set()))).toContain('changed');
+    expect(ids(groupTimeline(items))).toContain('changed');
 
     const late = agentTurn().map(item =>
       item.eventId === 'changed' ? { ...item, serverTs: '2026-11-15T23:15:40Z' } : item,
     );
-    expect(ids(groupTimeline(late, new Set()))).toContain('changed');
+    expect(ids(groupTimeline(late))).toContain('changed');
   });
 
   it('never hides a flag evidence: it keeps its own row and its turn opens', () => {
-    const entries = groupTimeline(agentTurn(), new Set([TURN]), 'changed');
+    const entries = groupTimeline(agentTurn(), 'changed');
 
     expect(ids(entries)).toContain('changed');
-    const edit = entries.find(entry => entry.item.eventId === 'edit');
-    expect(edit?.folded.map(item => item.eventId)).not.toContain('changed');
+    expect(entries.flatMap(entry => entry.folded).map(item => item.eventId)).not.toContain(
+      'changed',
+    );
 
-    const folded = groupTimeline(agentTurn(), new Set(), 'pty');
+    const folded = groupTimeline(agentTurn(), 'pty');
     expect(ids(folded)).toContain('pty');
     expect(ids(folded)).toContain('edit');
   });
 
   it('opens the turn of a folded reveal through the row that holds it', () => {
-    const entries = groupTimeline(agentTurn(), new Set(), 'proposed');
+    const entries = groupTimeline(agentTurn(), 'proposed');
 
     expect(ids(entries)).toContain('proposed');
     expect(entries[0].turn?.expanded).toBe(true);
@@ -197,7 +198,7 @@ describe('groupTimeline', () => {
       event('b', 'PTY_COMMAND', '10:01', { subject: 'ls', launchedBy: 'STUDENT' }),
       event('c', 'AI_REQUEST', '10:02'),
     ];
-    const entries = groupTimeline(items, new Set());
+    const entries = groupTimeline(items);
 
     expect(ids(entries)).toEqual(['a', 'b', 'c']);
     expect(entries.every(entry => entry.action === null && entry.turn === null)).toBe(true);
@@ -205,7 +206,7 @@ describe('groupTimeline', () => {
 
   it('shows an agent edit whose tool call is not loaded in the row of its proposal', () => {
     const items = agentTurn().filter(item => item.eventId !== 'edit');
-    const entries = groupTimeline(items, new Set([TURN]));
+    const entries = groupTimeline(items, 'proposed');
     const edit = entries.find(entry => entry.item.eventId === 'proposed');
 
     expect(edit?.action).toBe('agentEdit');
@@ -215,6 +216,43 @@ describe('groupTimeline', () => {
   it('does not make a turn header of a turn with a single row', () => {
     const items = [event('req', 'AI_REQUEST', '10:00', { turnId: 'lonely' })];
 
-    expect(groupTimeline(items, new Set())[0].turn).toBeNull();
+    expect(groupTimeline(items)[0].turn).toBeNull();
+  });
+
+  it('keeps every turn in the row of its request, whatever was opened before', () => {
+    const entries = groupTimeline(agentTurn());
+
+    expect(entries[0].item.eventId).toBe('req');
+    expect(entries[0].turn?.expanded).toBe(false);
+    expect(entries.filter(entry => entry.depth === 1)).toEqual([]);
+  });
+
+  it('folds a request without a turn and its own answer into one row', () => {
+    const items = [
+      event('q1', 'AI_REQUEST', '10:00'),
+      event('a1', 'AI_RESPONSE', '10:01'),
+      event('q2', 'AI_REQUEST', '10:02'),
+    ];
+    const entries = groupTimeline(items);
+
+    expect(ids(entries)).toEqual(['q1', 'q2']);
+    expect(entries[0].folded.map(item => item.eventId)).toEqual(['a1']);
+  });
+
+  it('never folds an answer into a request that another request followed', () => {
+    const items = [
+      event('q1', 'AI_REQUEST', '10:00'),
+      event('q2', 'AI_REQUEST', '10:01'),
+      event('a2', 'AI_RESPONSE', '10:02'),
+      event('t1', 'AI_REQUEST', '10:03', { turnId: 'agent' }),
+      event('stray', 'AI_RESPONSE', '10:04'),
+    ];
+    const entries = groupTimeline(items);
+
+    expect(entries.find(entry => entry.item.eventId === 'q1')?.folded).toEqual([]);
+    expect(entries.find(entry => entry.item.eventId === 'q2')?.folded.map(i => i.eventId)).toEqual([
+      'a2',
+    ]);
+    expect(ids(entries)).toContain('stray');
   });
 });

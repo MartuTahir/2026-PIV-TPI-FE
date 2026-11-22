@@ -422,6 +422,14 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         min-height: 0;
       }
 
+      /* The review of an attempt and its evidence (process, panels side by side, the chart of the code)
+         read better wider than the reading width: most of the screen, never narrower than the usual
+         width. The whole review takes it, so the width does not jump when the telemetry opens. */
+      .content:has(app-practical-review-page),
+      .content:has(app-evidence-panel-page) {
+        max-width: max(1600px, 92%);
+      }
+
       /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
          bar of actions run to the edges. Only the width: the wizard manages its own height. */
       .content:has(app-challenge-node-create-page) {

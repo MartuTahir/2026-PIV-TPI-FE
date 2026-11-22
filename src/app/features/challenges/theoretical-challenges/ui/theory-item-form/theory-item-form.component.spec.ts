@@ -672,6 +672,93 @@ describe('TheoryItemFormComponent', () => {
     });
   });
 
+  describe('the ways a multiple choice question is graded', () => {
+    const legacyItem = (mode: 'ALL_OR_NOTHING' | 'PARTIAL_WRONG_CANCELS'): TheoryItem => ({
+      itemId: 6,
+      itemVersionId: 60,
+      versionNumber: 1,
+      statement: '¿Cuáles son lenguajes compilados?',
+      type: 'MULTIPLE_CHOICE',
+      authorId: 'teacher-1',
+      totalVersions: 1,
+      createdAt: '2026-10-01T10:00:00Z',
+      payload: { options: ['A', 'B', 'C', 'D'], multipleAnswers: true },
+      criterion: { correctIndexes: [0, 2], scoring: { mode } },
+    });
+
+    const labels = (component: TheoryItemFormComponent): string[] =>
+      component.mcModeOptions().map(option => option.label);
+
+    it('offers two ways to a new question: one correct, or several with a score per option', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+
+      expect(component.mcModeOptions().map(option => option.value)).toEqual(['SINGLE', 'WEIGHTED']);
+      expect(labels(component)).toEqual(['Una sola correcta', 'Varias correctas']);
+    });
+
+    it('sends "Varias correctas" as the weighted mode, with its weights', () => {
+      const { component } = render('MULTIPLE_CHOICE');
+      component.setMcKind('WEIGHTED');
+      component.toggleMcCorrectOption(1);
+
+      const criterion = component.buildRequest().criterion as {
+        weights: number[];
+        scoring: { mode: string };
+      };
+      expect(criterion.scoring.mode).toBe('WEIGHTED');
+      expect(criterion.weights.slice(0, 2)).toEqual([50, 50]);
+    });
+
+    it.each(['ALL_OR_NOTHING', 'PARTIAL_WRONG_CANCELS'] as const)(
+      'opens an older %s question with a third option for its old mode, selected',
+      mode => {
+        const { component } = render('MULTIPLE_CHOICE', legacyItem(mode));
+
+        expect(component.mcModeOptions().map(option => option.value)).toEqual([
+          'SINGLE',
+          'MULTIPLE',
+          'WEIGHTED',
+        ]);
+        expect(labels(component)).toEqual([
+          'Una sola correcta',
+          'Varias correctas (modo anterior)',
+          'Varias correctas',
+        ]);
+        expect(component.mcKind()).toBe('MULTIPLE');
+        expect(component.mcMode()).toBe(mode);
+      },
+    );
+
+    it.each(['ALL_OR_NOTHING', 'PARTIAL_WRONG_CANCELS'] as const)(
+      'saves an older %s question as it was',
+      mode => {
+        const { component } = render('MULTIPLE_CHOICE', legacyItem(mode));
+
+        expect(component.buildRequest().criterion).toMatchObject({
+          correctIndexes: [0, 2],
+          scoring: { mode },
+        });
+      },
+    );
+
+    it('keeps the partial score toggle of an older question, and its option', () => {
+      const { component } = render('MULTIPLE_CHOICE', legacyItem('PARTIAL_WRONG_CANCELS'));
+
+      component.setMcPartial(false);
+
+      expect(component.mcMode()).toBe('ALL_OR_NOTHING');
+      expect(component.mcModeOptions().map(option => option.value)).toContain('MULTIPLE');
+    });
+
+    it('drops the old mode from the options once an older question is switched away', () => {
+      const { component } = render('MULTIPLE_CHOICE', legacyItem('ALL_OR_NOTHING'));
+
+      component.setMcKind('SINGLE');
+
+      expect(component.mcModeOptions().map(option => option.value)).toEqual(['SINGLE', 'WEIGHTED']);
+    });
+  });
+
   describe('code the student reads to answer', () => {
     const codeItem: TheoryItem = {
       itemId: 9,

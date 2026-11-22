@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import {
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import type { PendingCorrection as QueueAnswer } from '../../data-access/manual-correction.models';
+import { KeyTermsEditorComponent } from '../../ui/key-terms-editor/key-terms-editor.component';
 import {
   TeacherAttemptDetailPageComponent,
   studentNameOf,
@@ -149,6 +151,27 @@ const suggested = (
   },
   ...overrides,
 });
+
+/** An answer of the queue whose suggestion found no material to compare it with (HU91). */
+const withoutMaterial = (
+  correctionId: string,
+  overrides: Partial<QueueAnswer> = {},
+): QueueAnswer => {
+  const base = suggested(correctionId, 0);
+  return {
+    ...base,
+    suggestion: {
+      ...base.suggestion!,
+      correct: false,
+      suggestedPoints: null,
+      reviewReason: 'NO_SUPPORT',
+      correctionPath: 'NO_AI',
+      aiOutcome: 'NOT_APPLIED',
+      justification: null,
+    },
+    ...overrides,
+  };
+};
 
 describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const cohortValue = signal<{ id: string } | null>({ id: 'cohort-1' });
@@ -871,6 +894,146 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(text()).not.toContain('Evaluación de la IA');
       expect(host().querySelector('app-correction-suggestion')).toBeNull();
       expect(hasButton('Usar la justificación de la IA')).toBe(false);
+    });
+
+    describe('the key terms of the question (llm 4.109.0)', () => {
+      const KEY_TERMS_URL = '/api/theoretical-challenge/corrections/c-1/key-terms';
+      const editor = (): KeyTermsEditorComponent | undefined =>
+        fixture.debugElement.query(By.directive(KeyTermsEditorComponent))?.componentInstance as
+          KeyTermsEditorComponent | undefined;
+
+      it('offers them under a suggestion without material, reads them only once opened', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        await open();
+
+        expect(hasButton('Ajustar términos clave')).toBe(true);
+        http.expectNone(KEY_TERMS_URL);
+
+        click('Ajustar términos clave');
+        TestBed.tick();
+        http
+          .expectOne(request => request.method === 'GET' && request.url === KEY_TERMS_URL)
+          .flush({ content_item_id: 7, key_terms: [], revision: 0, requested: 0 });
+        await settled();
+        fixture.detectChanges();
+
+        expect(editor()?.initial()).toEqual([]);
+        http.match(() => true);
+      });
+
+      it('saves them for every answer of the question and reads the queue again', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        await open();
+        click('Ajustar términos clave');
+        TestBed.tick();
+        http
+          .expectOne(request => request.method === 'GET' && request.url === KEY_TERMS_URL)
+          .flush({ content_item_id: 7, key_terms: [], revision: 0, requested: 0 });
+        await settled();
+        fixture.detectChanges();
+
+        editor()?.saved.emit([{ term: 'polimorfismo', synonyms: ['polimórfico'] }]);
+        const save = http.expectOne(
+          request => request.method === 'PUT' && request.url === KEY_TERMS_URL,
+        );
+        expect(save.request.body).toEqual({
+          key_terms: [{ term: 'polimorfismo', synonyms: ['polimórfico'] }],
+        });
+        save.flush({
+          content_item_id: 7,
+          key_terms: [{ term: 'polimorfismo', synonyms: ['polimórfico'] }],
+          revision: 1,
+          requested: 2,
+        });
+        await settled();
+        fixture.detectChanges();
+
+        expect(queueReload).toHaveBeenCalled();
+        expect(text()).toContain('2 entregas pendientes se vuelven a corregir');
+        expect(editor()).toBeUndefined();
+        http.match(() => true);
+      });
+
+      describe('while a suggestion is on its way', () => {
+        const onItsWay = (correctionId: string): QueueAnswer => {
+          const base = suggested(correctionId, 0);
+          return { ...base, suggestion: { ...base.suggestion!, status: 'REQUESTED' } };
+        };
+        const keyTermsButton = (): HTMLButtonElement | null =>
+          host().querySelector<HTMLButtonElement>('[data-key-terms-open] button');
+
+        it('shows the button waiting, reads the queue every 5 s and stops once it arrives', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            expect(keyTermsButton()?.disabled).toBe(true);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).not.toBeNull();
+            vi.advanceTimersByTime(5_000);
+            expect(queueReload).toHaveBeenCalledTimes(1);
+
+            queueAnswers.set([withoutMaterial('c-1')]);
+            fixture.detectChanges();
+            vi.advanceTimersByTime(20_000);
+
+            expect(queueReload).toHaveBeenCalledTimes(1);
+            expect(keyTermsButton()?.disabled).toBe(false);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('stops reading after 3 minutes and lets the professor adjust the terms again', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            vi.advanceTimersByTime(180_000);
+            fixture.detectChanges();
+            const calls = queueReload.mock.calls.length;
+            vi.advanceTimersByTime(60_000);
+
+            expect(queueReload.mock.calls.length).toBe(calls);
+            expect(keyTermsButton()?.disabled).toBe(false);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+      });
+
+      it('offers them whatever the suggestion, also one of the AI', async () => {
+        queueAnswers.set([suggested('c-1', 45)]);
+        await open();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(true);
+      });
+
+      it('offers none for an answer that already has a grade', async () => {
+        queueAnswers.set([withoutMaterial('c-1', { currentScore: 30 })]);
+        await open();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(false);
+      });
+
+      it('offers none to who can only read the course', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        canWriteValue.set(false);
+        create();
+        fixture.componentRef.setInput('attemptId', 'att-1');
+        fixture.componentRef.setInput('cohortId', 'cohort-1');
+        fixture.detectChanges();
+        await answerPending();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(false);
+      });
     });
 
     it('puts the AI justification in the field for the student only when asked, never in the reason', async () => {

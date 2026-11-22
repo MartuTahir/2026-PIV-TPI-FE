@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
+  GenericItemIcon,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 
 import type {
   MovementResource,
@@ -16,11 +23,23 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
  * One row with the lives and the XP of the student in one course. Both double as the filter of the
  * movements: the cell of the active filter is marked and its action clears it. The coins have a
  * card of their own, above this row. The XP is Roadmap's and the lives are Accounting's, but the
- * student reads them together, so they share the row and the list they filter.
+ * student reads them together, so they share the row and the list they filter. The AI credits
+ * are LLM's: their cell shows only when LLM gave a figure, and leads to "Mis créditos de IA"
+ * instead of filtering, because they never reach these movements (only the coins they cost do).
+ * That link is an `<a genericButton>`, so the rules that place the filter buttons name it too.
  */
 @Component({
   selector: 'app-economy-stats',
-  imports: [TPipe, GenericButton, GenericIcon, GenericItemIcon, GenericProgress, HelpHintComponent],
+  imports: [
+    TPipe,
+    RouterLink,
+    GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericItemIcon,
+    GenericProgress,
+    HelpHintComponent,
+  ],
   template: `
     <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
       <article class="res lives" [class.active]="active() === 'lives'">
@@ -91,6 +110,27 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           </div>
         }
       </article>
+
+      @if (aiCredits(); as credits) {
+        <article class="res ai">
+          <span class="res-ico" aria-hidden="true">
+            <generic-item-icon kind="ai-token" [size]="26" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.aiCredits' | t }}</h3>
+            </div>
+            @if (aiCreditsLink(); as link) {
+              <a genericButton variant="ghost" size="sm" [routerLink]="link">
+                {{ 'accounting.stats.aiCreditsDetail' | t }}
+              </a>
+            }
+          </div>
+          <div>
+            <p class="res-num">{{ credits }}</p>
+          </div>
+        </article>
+      }
     </section>
   `,
   styleUrl: './economy-stats.component.css',
@@ -100,6 +140,10 @@ export class EconomyStatsComponent {
   readonly course = input.required<CourseAccounting>();
   /** Resource the movements are filtered by, so its cell is marked. */
   readonly active = input<MovementResourceFilter>('all');
+  /** AI credits the student can use, already formatted, from LLM; null leaves the cell out. */
+  readonly aiCredits = input<string | null>(null);
+  /** Route of "Mis créditos de IA" for the course; null leaves the link out. */
+  readonly aiCreditsLink = input<readonly string[] | null>(null);
 
   /** Emitted with the resource to filter the movements by, or `all` to clear the filter. */
   readonly filter = output<MovementResourceFilter>();

@@ -40,6 +40,19 @@ describe('RubricWeightSliderComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('90,91');
   });
 
+  it('draws the compact track only when the size is sm', () => {
+    const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+    fixture.componentRef.setInput('label', 'Correctness');
+    fixture.componentRef.setInput('value', 50);
+    fixture.detectChanges();
+    const track = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.track');
+    expect(track()?.classList.contains('track-sm')).toBe(false);
+    fixture.componentRef.setInput('size', 'sm');
+    fixture.detectChanges();
+    expect(track()?.classList.contains('track-sm')).toBe(true);
+  });
+
   it('exposes the weight as an accessible slider with the name shown once', () => {
     const { root } = create(50);
     const track = root.querySelector('[role="slider"]');

@@ -1,4 +1,11 @@
 <div class="suitcase-body" [class.horizontal]="horizontal()">
+  @if (!horizontal()) {
+    <!-- Which equipped items a challenge uses, beside the title of the panel. -->
+    <div class="title-row panel-title">
+      <h2 class="panel-heading">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
+      <app-help-hint [topic]="help.itemUse" />
+    </div>
+  }
   <header class="pack-head">
     <app-item-viewer-3d
       class="pack-art"
@@ -11,11 +18,14 @@
       <app-accounting-backpack [backpack]="backpack()" [emblem]="plateText()" [label]="label()" />
     </app-item-viewer-3d>
     <div class="pack-meta">
-      <div class="title-row">
-        <h2 class="pack-title">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
-        <!-- Which equipped items a challenge uses, beside the title. -->
-        <app-help-hint [topic]="help.itemUse" />
-      </div>
+      @if (horizontal()) {
+        <div class="title-row">
+          <h2 class="pack-title">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
+          <app-help-hint [topic]="help.itemUse" />
+        </div>
+      } @else {
+        <p class="pack-title">{{ 'accounting.backpack.label' | t }}</p>
+      }
       <div class="title-row">
         <span class="slot-meter" aria-hidden="true">
           @for (n of marks(); track n) {
@@ -32,9 +42,17 @@
     @for (row of rows(); track row.row) {
       <div class="compartment" [class.equipped]="row.filled">
         <div class="comp-label">
-          <generic-badge [tone]="row.section.tone" [appearance]="row.section.appearance" size="sm">
-            {{ row.section.labelKey | t }}
-          </generic-badge>
+          @if (horizontal()) {
+            <generic-badge
+              [tone]="row.section.tone"
+              [appearance]="row.section.appearance"
+              size="sm"
+            >
+              {{ row.section.labelKey | t }}
+            </generic-badge>
+          } @else {
+            <h3 class="comp-name">{{ row.section.labelKey | t }}</h3>
+          }
           <small>{{ row.section.hintKey | t }}</small>
         </div>
         <div class="slots">
@@ -59,6 +77,7 @@
                 >
                   <div
                     class="drag"
+                    [class.large-tile]="!horizontal()"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{
@@ -92,8 +111,9 @@
                   [removeLabel]="'kit.slotRemove' | t"
                   [state]="cell.state"
                   [label]="cell.label"
+                  [readonly]="idle()"
                   (placed)="placed.emit({ row: row.row, index: $index })"
-                  (click)="chosen.emit({ row: row.row, index: $index })"
+                  (click)="idle() || chosen.emit({ row: row.row, index: $index })"
                 />
               }
             </div>
