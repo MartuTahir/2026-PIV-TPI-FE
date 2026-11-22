@@ -41,6 +41,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import { CourseImportOrchestrator } from '../../data-access/course-import/course-import.orchestrator';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
@@ -284,6 +285,10 @@ describe('CourseListPageComponent', () => {
     getItem: ReturnType<typeof vi.fn>;
     createItem: ReturnType<typeof vi.fn>;
   };
+  let questionCategories: {
+    listForCourse: ReturnType<typeof vi.fn>;
+    createForCourse: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let permissions: { can: ReturnType<typeof vi.fn> };
   let roadmap: {
@@ -308,6 +313,10 @@ describe('CourseListPageComponent', () => {
       fetchAll: vi.fn(() => of([])),
       getItem: vi.fn(),
       createItem: vi.fn(),
+    };
+    questionCategories = {
+      listForCourse: vi.fn(() => of([])),
+      createForCourse: vi.fn(),
     };
     permissions = { can: vi.fn(() => false) };
     const emptyRoadmap = {
@@ -335,6 +344,7 @@ describe('CourseListPageComponent', () => {
         { provide: RoadmapDataPort, useValue: roadmap },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: TheoryBankService, useValue: questionBank },
+        { provide: ItemCategoryService, useValue: questionCategories },
         { provide: AuthService, useValue: authService },
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
@@ -1736,6 +1746,10 @@ describe('CourseListPageComponent pending survey', () => {
         { provide: RoadmapDataPort, useValue: {} },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: TheoryBankService, useValue: { fetchAll: vi.fn(() => of([])) } },
+        {
+          provide: ItemCategoryService,
+          useValue: { listForCourse: vi.fn(() => of([])), createForCourse: vi.fn() },
+        },
         { provide: AuthService, useValue: auth },
         { provide: AccountingService, useValue: new AccountingServiceStub() },
         { provide: ExternalGroupsService, useValue: quietGroups() },
