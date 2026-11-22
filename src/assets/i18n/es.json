@@ -159,7 +159,7 @@
     },
     "scope": {
       "one": "Esta configuración se aplicará al recurso que estás agregando.",
-      "many": "Esta configuración se aplicará a los {{ count }} recursos que estás agregando."
+      "many": "Cada uno de los {{ count }} recursos que estás agregando tiene su propia configuración."
     },
     "availability": {
       "question": "¿Cuándo lo pueden ver?",
