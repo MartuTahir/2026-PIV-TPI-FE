@@ -9,6 +9,7 @@ import type { WorldInteractionTarget } from '../domain/world-interaction';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
+import { worldModelUrls } from './world-asset-preload';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 import { disposeModelSkeletons } from './model-resources';
 import { NodeBarriers, type BarrierTarget } from './node-barriers';
@@ -2665,6 +2666,12 @@ export class World3dService {
     this.accentLight2.position.set(15, 12, 10);
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
+
+    // Ask for every model of the island at once: the build below still awaits them in order,
+    // but each one is then already downloading instead of starting when the previous one ends.
+    // The zombie field lays grass where the other biomes lay water.
+    const groundTiles = this.biome === 'zombie' ? [TILE_GRASS] : [TILE_GRASS, TILE_WATER];
+    this.assets.preload(worldModelUrls(layout, groundTiles));
 
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);

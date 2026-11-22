@@ -62,6 +62,18 @@ export class AssetCacheService {
     return pending;
   }
 
+  /**
+   * Starts downloading and parsing every model of `urls` at once, without waiting for them. The
+   * later `load` calls join the request already in flight, so a build that awaits its models one
+   * by one no longer downloads them one by one. Failures and cancellations are left to those
+   * calls: a model that failed here is simply asked for again by whoever needs it.
+   */
+  preload(urls: Iterable<string>): void {
+    for (const url of urls) {
+      this.loadGltf(this.normalizeUrl(url)).catch(() => undefined);
+    }
+  }
+
   async load(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
