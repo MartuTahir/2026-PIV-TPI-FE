@@ -44487,6 +44487,10 @@
     "toast": {
       "added": "«{{ name }}» was added to the section."
     },
+    "draftRestored": {
+      "message": "We restored your unsaved draft.",
+      "discard": "Start over"
+    },
     "node": {
       "title": "Challenge source and icon",
       "preview": "Node preview",

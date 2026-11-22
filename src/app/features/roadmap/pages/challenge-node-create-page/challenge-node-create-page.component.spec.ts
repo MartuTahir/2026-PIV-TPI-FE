@@ -14,6 +14,7 @@ import {
   GenericCallout,
   GenericSectionCard,
   GenericSegmented,
+  ToastService as UiToastService,
 } from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -620,6 +621,14 @@ async function answerCourse(): Promise<void> {
   fixture.detectChanges();
   expect(page.aiPermission()).not.toBe('checking');
 }
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  sessionStorage.clear();
+});
 
 describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   const node: Activity = {
@@ -6015,5 +6024,302 @@ describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
     expect(store.addActivityAt).not.toHaveBeenCalled();
     page.existingId.set('another-challenge');
     expect(page.existingLinkedNode()).toBeUndefined();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — draft persistence and reload recovery (R2-5)', () => {
+  beforeEach(async () => {
+    await createPage();
+  });
+
+  afterEach(() => {
+    TestBed.inject(UiToastService).clear();
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  function mountFreshReload(): ChallengeNodeCreatePageComponent {
+    const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    reloaded.componentRef.setInput('cohortId', COHORT_ID);
+    reloaded.componentRef.setInput('sectionId', SECTION_ID);
+    reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
+    reloaded.componentRef.setInput('returnUrl', RETURN_URL);
+    reloaded.detectChanges();
+    return reloaded.componentInstance;
+  }
+
+  it('auto-saves steps 1 to 3 in sessionStorage without leaving step 1 for the practical editor', () => {
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+
+    page.form.title.set('Árboles AVL');
+    page.form.description.set('Implementá rotaciones simples y dobles.');
+    page.setBasicsType('THEORETICAL');
+    page.setIconKey('generic_gem');
+    page.next();
+    expect(page.step()).toBe('rules');
+
+    page.form.difficulty.set('ADVANCED');
+    page.form.approvalThreshold.set('75');
+    page.form.retries.set('2');
+    page.setLivesMode('NONE');
+    fixture.detectChanges();
+
+    const afterRules = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(afterRules['title']).toBe('Árboles AVL');
+    expect(afterRules['description']).toBe('Implementá rotaciones simples y dobles.');
+    expect(afterRules['type']).toBe('THEORETICAL');
+    expect(afterRules['iconKey']).toBe('generic_gem');
+    expect(afterRules['difficulty']).toBe('ADVANCED');
+    expect(afterRules['approvalThreshold']).toBe('75');
+    expect(afterRules['retries']).toBe('0');
+    expect(afterRules['livesMode']).toBe('NONE');
+    expect(afterRules['step']).toBe('rules');
+    expect(afterRules['reached']).toBe(1);
+
+    page.next();
+    expect(page.step()).toBe('course');
+    page.setPrerequisitesOn('some');
+    page.isMandatory.set(false);
+    page.setPublishVisible(false);
+    fixture.detectChanges();
+
+    const afterCourse = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(afterCourse['step']).toBe('course');
+    expect(afterCourse['reached']).toBe(2);
+    expect(afterCourse['prerequisitesWanted']).toBe(true);
+    expect(afterCourse['isMandatory']).toBe(false);
+    expect(afterCourse['publishVisible']).toBe(false);
+  });
+
+  it('restores steps 1–3, metadata and active step on normal reload with a neutral «Empezar de cero» toast', () => {
+    page.form.title.set('Grafos dirigidos');
+    page.form.description.set('Recorrido BFS y DFS.');
+    page.setBasicsType('PRACTICAL');
+    page.setIconKey('generic_gem');
+    page.setExamMode(true);
+    page.next();
+    page.form.difficulty.set('BASIC');
+    page.form.approvalThreshold.set('70');
+    page.next();
+    page.setPrerequisitesOn('some');
+    page.isMandatory.set(false);
+    page.setPublishVisible(false);
+    fixture.detectChanges();
+    fixture.destroy();
+
+    const restored = mountFreshReload();
+
+    expect(restored.step()).toBe('course');
+    expect(restored.steps().find(step => step.id === 'course')?.locked).toBe(false);
+    expect(restored.form.title()).toBe('Grafos dirigidos');
+    expect(restored.form.description()).toBe('Recorrido BFS y DFS.');
+    expect(restored.form.type()).toBe('PRACTICAL');
+    expect(restored.iconKey()).toBe('generic_gem');
+    expect(restored.examMode()).toBe(true);
+    expect(restored.form.difficulty()).toBe('BASIC');
+    expect(restored.form.approvalThreshold()).toBe('70');
+    expect(restored.prerequisitesWanted()).toBe(true);
+    expect(restored.prerequisitesOn()).toBe(true);
+    expect(restored.isMandatory()).toBe(false);
+    expect(restored.publishVisible()).toBe(false);
+    expect(restored.hasUnsavedChanges()).toBe(true);
+
+    const toasts = TestBed.inject(UiToastService).toasts();
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0]).toMatchObject({
+      tone: 'neutral',
+      message: 'Recuperamos tu borrador sin guardar.',
+      action: { label: 'Empezar de cero' },
+    });
+  });
+
+  it('clears sessionStorage and resets the form when activating «Empezar de cero»', () => {
+    page.form.title.set('Borrador previo');
+    page.form.description.set('Consigna guardada.');
+    page.setBasicsType('THEORETICAL');
+    page.setIconKey('generic_gem');
+    page.next();
+    page.form.difficulty.set('ADVANCED');
+    page.next();
+    page.setPrerequisitesOn('some');
+    fixture.detectChanges();
+    fixture.destroy();
+
+    const restored = mountFreshReload();
+    const uiToast = TestBed.inject(UiToastService);
+    const notice = uiToast.toasts()[0];
+    expect(notice).toBeDefined();
+
+    notice?.action?.handler();
+    TestBed.tick();
+
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(restored.step()).toBe('challenge');
+    expect(restored.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+    expect(restored.form.title()).toBe('');
+    expect(restored.form.description()).toBe('');
+    expect(restored.basicsType()).toBe('');
+    expect(restored.isDefaultIcon()).toBe(true);
+    expect(restored.form.difficulty()).toBe('MEDIUM');
+    expect(restored.prerequisitesWanted()).toBe(false);
+    expect(restored.hasUnsavedChanges()).toBe(false);
+    expect(uiToast.toasts()).toEqual([]);
+  });
+
+  it('checks practical generation when a practical draft with a saved challenge is restored on reload', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const restored = mountFreshReload();
+
+    expect(restored.step()).toBe('challenge');
+    expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
+    expect(restored.practicalGeneration()).toBe('ready');
+    expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+  });
+
+  it('does not show the restored-draft toast when returning from the practical editor with resume=content', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('review');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+  });
+
+  it('does not restore or auto-save in edit mode or guided recovery without resume=content', () => {
+    const existingDraft = JSON.stringify({
+      title: 'Borrador ajeno',
+      description: '',
+      type: 'THEORETICAL',
+      difficulty: 'MEDIUM',
+      retries: '0',
+      approvalThreshold: '60',
+      settings: page.form.settings(),
+      practicalType: page.form.practicalType(),
+      aiEvaluator: false,
+      technologies: [],
+      executionFunction: null,
+      iconKey: page.iconKey(),
+      hasWindow: true,
+      availableFrom: page.availableFrom(),
+      availableUntil: page.availableUntil(),
+      isMandatory: true,
+      publishVisible: true,
+      livesMode: 'STANDARD',
+      prerequisiteIds: [],
+      prerequisiteMode: 'AND',
+      lastItemEffects: [],
+      reached: 1,
+      step: 'rules',
+      progress: {
+        challenge: null,
+        practicalReady: false,
+        nodeId: null,
+        contentSaved: false,
+        published: false,
+      },
+    });
+
+    sessionStorage.setItem(DRAFT_KEY, existingDraft);
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'node-edit',
+            name: 'Original',
+            type: 'theoretical-challenge',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    const editFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    editFixture.componentRef.setInput('cohortId', COHORT_ID);
+    editFixture.componentRef.setInput('sectionId', SECTION_ID);
+    editFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    editFixture.componentRef.setInput('nodeId', 'node-edit');
+    editFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    editFixture.detectChanges();
+
+    expect(editFixture.componentInstance.step()).toBe('challenge');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    editFixture.componentInstance.form.title.set('Nuevo título editado');
+    editFixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBe(existingDraft);
+    editFixture.destroy();
+
+    const recoveryKey = `challenge-node-create:${COHORT_ID}:${UNIT_ID}:recovery-job-1`;
+    sessionStorage.setItem(recoveryKey, existingDraft);
+    const guidedFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guidedFixture.componentRef.setInput('cohortId', COHORT_ID);
+    guidedFixture.componentRef.setInput('sectionId', SECTION_ID);
+    guidedFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guidedFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    guidedFixture.componentRef.setInput('recoveryOnly', '1');
+    guidedFixture.componentRef.setInput('recoveryGenerate', '1');
+    guidedFixture.componentRef.setInput('recoveryType', 'THEORETICAL');
+    guidedFixture.componentRef.setInput('recoveryJobId', 'job-1');
+    guidedFixture.detectChanges();
+
+    expect(guidedFixture.componentInstance.step()).toBe('content');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    guidedFixture.componentInstance.form.title.set('Cambio en recuperación');
+    guidedFixture.detectChanges();
+    expect(sessionStorage.getItem(recoveryKey)).toBe(existingDraft);
+  });
+
+  it('fires onBeforeUnload when only description, type, icon or exam mode was edited without a title', () => {
+    const checkBeforeUnload = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(event);
+      return event.defaultPrevented;
+    };
+
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(checkBeforeUnload()).toBe(false);
+
+    page.form.description.set('Solo consigna');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.form.description.set('');
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setBasicsType('THEORETICAL');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.form.type.set('' as never);
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setIconKey('generic_gem');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.setIconKey('generic_star');
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setExamMode(true);
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
   });
 });

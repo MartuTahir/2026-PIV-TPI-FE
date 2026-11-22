@@ -44556,6 +44556,10 @@
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
     },
+    "draftRestored": {
+      "message": "Recuperamos seu rascunho não salvo.",
+      "discard": "Começar do zero"
+    },
     "node": {
       "title": "Origem do desafio e ícone",
       "preview": "Prévia do nó",

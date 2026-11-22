@@ -44487,6 +44487,10 @@
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
     },
+    "draftRestored": {
+      "message": "Recuperamos tu borrador sin guardar.",
+      "discard": "Empezar de cero"
+    },
     "node": {
       "title": "Origen del desafío e ícono",
       "preview": "Vista previa del nodo",
