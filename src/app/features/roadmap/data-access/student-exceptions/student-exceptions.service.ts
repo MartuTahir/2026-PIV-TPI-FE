@@ -18,7 +18,8 @@ const ROADMAP_API_PREFIX = '/roadmap';
 /**
  * Per-student exceptions of a roadmap node: a professor reopens a node for one student (own
  * closing instant, total attempts, note) without touching the rest of the cohort. Every call goes
- * through the gateway. The backend answers with the bare objects, not an envelope.
+ * through the gateway. Roadmap wraps every successful body in `{ data }` (its ApiEnvelopeAdvice),
+ * except the 204 of a removal.
  */
 @Injectable({ providedIn: 'root' })
 export class StudentExceptionsService {
@@ -30,9 +31,11 @@ export class StudentExceptionsService {
    * @returns the exceptions; the caller shows a failure itself, so the global toast stays silent
    */
   listStudentExceptions(nodeId: string): Observable<StudentException[]> {
-    return this.http.get<StudentException[]>(exceptionsPath(nodeId), {
-      context: skipErrorToast(),
-    });
+    return this.http
+      .get<ApiResponse<StudentException[]>>(exceptionsPath(nodeId), {
+        context: skipErrorToast(),
+      })
+      .pipe(map(response => response.data ?? []));
   }
 
   /**
@@ -47,11 +50,13 @@ export class StudentExceptionsService {
     studentId: string,
     body: StudentExceptionRequest,
   ): Observable<StudentException> {
-    return this.http.put<StudentException, StudentExceptionRequest>(
-      exceptionPath(nodeId, studentId),
-      body,
-      { context: skipErrorToast() },
-    );
+    return this.http
+      .put<ApiResponse<StudentException>, StudentExceptionRequest>(
+        exceptionPath(nodeId, studentId),
+        body,
+        { context: skipErrorToast() },
+      )
+      .pipe(map(response => response.data));
   }
 
   /**

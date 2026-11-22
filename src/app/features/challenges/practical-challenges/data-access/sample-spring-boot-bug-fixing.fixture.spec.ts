@@ -299,6 +299,12 @@ describe('Spring Boot sample over a draft that grades a frontend', () => {
     expect(pointsOf(grading).reduce((sum, points) => sum + points, 0)).toBe(100);
     expect(pointsOf(grading)).toEqual([20, 30, 50]);
     expect(mapOf(grading)).toBe('suite_to_component: boundary: api rules: api frontend: web');
+    // Every suite shows the student only its score, the frontend one too, as the backend seed writes them.
+    expect([...grading.matchAll(/^\s+visibility:\s*(\S+)\s*$/gm)].map(match => match[1])).toEqual([
+      'score',
+      'score',
+      'score',
+    ]);
   });
 
   // The JavaScript template seeds web-starter.test.js next to bug-fix.test.js: one suite selecting both made the

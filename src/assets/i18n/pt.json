@@ -8141,6 +8141,8 @@
         "category": "Categoria (opcional)",
         "noCategory": "Sem categoria",
         "noCategoriesHint": "Você ainda não tem categorias. Pode criar uma aqui, sem sair do formulário.",
+        "subcategory": "Subcategoria (opcional)",
+        "noSubcategory": "Sem subcategoria",
         "origin": {
           "write": "Escrever",
           "bank": "Banco",
@@ -8571,16 +8573,11 @@
     },
     "draw": {
       "label": "Sortear perguntas por aluno",
-      "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe.",
+      "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe. Se houver perguntas abertas, cada aluno recebe pelo menos uma, e todas as entregas ficam pendentes até você corrigi-las.",
       "helpLabel": "Mais informações",
       "helpSplit": "Os pontos do questionário são divididos em partes iguais entre as perguntas que cada aluno recebe.",
       "helpAll": "Se ele recebe todas, ninguém tem perguntas diferentes: só muda a ordem.",
       "unsupportedHelp": "Este questionário tem perguntas fixas junto com sorteadas, ou vários grupos de sorteio. Foi criado fora do compositor e aqui o sorteio não pode ser ativado nem alterado.",
-      "openNotice": "Há perguntas abertas que não podem entrar no sorteio.",
-      "openHelp": "O professor corrige as abertas. Se uma estivesse no sorteio, um aluno que não a recebeu ficaria esperando uma correção que não existe. Por enquanto só são aceitas as de correção automática.",
-      "openNotAllowed": "As perguntas abertas ({{ positions }}) não podem entrar no sorteio. Remova-as do questionário.",
-      "removeOpen": "Remover as abertas",
-      "excluded": "Remova-a para sortear",
       "each": "Cada aluno recebe",
       "of": "de {{ total }} perguntas",
       "fewer": "Uma pergunta a menos por aluno",
@@ -20284,6 +20281,8 @@
       },
       "export": {
         "csv": "Exportar CSV",
+        "exporting": "Preparando CSV…",
+        "failed": "Não foi possível preparar o CSV. Tente novamente.",
         "position": "Posição",
         "lastName": "Sobrenome",
         "firstName": "Nome"
@@ -23062,7 +23061,7 @@
       "challenges": "Desafios"
     },
     "nav": {
-      "reviewQueue": "Entregas a revisar",
+      "submissions": "Entregas",
       "aria": "Navegação do curso",
       "scrollStart": "Ver abas anteriores",
       "scrollEnd": "Ver mais abas",
@@ -23195,7 +23194,7 @@
       },
       "gradesSubmissions": {
         "title": "Entregas",
-        "description": "Os desafios do curso com quantos alunos entregaram, foram aprovados ou aguardam correção."
+        "description": "Os desafios do curso com quantos alunos entregaram e foram aprovados."
       },
       "groups": {
         "title": "Grupos",
@@ -25731,7 +25730,6 @@
         "clearAll": "Limpar tudo",
         "challenge": "Desafio",
         "allChallenges": "Todos os desafios",
-        "submissions": "Ver entregas",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -27128,6 +27126,20 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "appealed": {
+        "show": "Ver desafios com recursos ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar os recursos",
+          "description": "Tente novamente em alguns instantes."
+        }
+      },
+      "flagged": {
+        "show": "Ver desafios com alertas ({{ count }})",
+        "error": {
+          "title": "Não foi possível carregar as entregas a revisar",
+          "description": "Tente novamente em alguns instantes."
+        }
       }
     },
     "term": {
@@ -40852,7 +40864,7 @@
     },
     "emptyTitle": "Sem respostas para retificar",
     "emptyDescription": "Este desafio ainda não tem respostas abertas ou curtas com nota registrada.",
-    "noAttemptedVersions": "Nenhuma versão do questionário tem tentativas neste curso.",
+    "noAttemptedVersions": "Este desafio ainda não tem tentativas realizadas neste curso.",
     "saved": "A nota retificada foi registrada.",
     "back": "Voltar às entregas",
     "loadError": "Não foi possível carregar as respostas. Tente novamente.",

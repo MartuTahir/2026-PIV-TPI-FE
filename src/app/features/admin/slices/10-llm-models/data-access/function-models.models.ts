@@ -115,9 +115,6 @@ function statusOf(error: unknown): number | null {
 /** The Tutor and the Code agent take a principal and up to this many backups. */
 export const MAX_BACKUPS = 2;
 
-/** A provider holds at most this many registered models (409 `model_limit` otherwise). */
-export const MAX_MODELS_PER_PROVIDER = 3;
-
 /**
  * A model the selectors offer, registered or only discovered. `ref` identifies it before it has a
  * deployment id: `credentialId|modelId`.

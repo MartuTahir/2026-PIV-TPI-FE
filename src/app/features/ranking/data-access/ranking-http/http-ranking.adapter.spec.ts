@@ -93,6 +93,80 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('sends staff paging, sorting, search, zone and group filters to Roadmap', async () => {
+    const pending = firstValueFrom(
+      adapter.getRanking(COURSE, 'group-7', {
+        page: 2,
+        size: 20,
+        sort: 'xp,desc',
+        q: 'Sosa',
+        zone: 'p90',
+      }),
+    );
+
+    const request = http.expectOne(
+      `${URL}?group_id=group-7&page=2&size=20&sort=xp%2Cdesc&q=Sosa&zone=p90`,
+    );
+    request.flush(
+      envelope({
+        role: 'STAFF',
+        rows: [],
+        cutoffs: { p90: 2, p10: 18 },
+        total_enrolled: 30,
+        page: 2,
+        size: 20,
+        total_elements: 7,
+        total_pages: 1,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      page: { page: 2, size: 20, totalElements: 7, totalPages: 1 },
+    });
+  });
+
+  it('fetches every staff page sequentially when an action needs the full ranking', async () => {
+    const pending = firstValueFrom(
+      adapter.getRanking(COURSE, null, { page: 0, size: 1, sort: 'pos,asc', allPages: true }),
+    );
+    http.expectOne(`${URL}?page=0&size=1&sort=pos%2Casc`).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'u1' })],
+        cutoffs: null,
+        total_enrolled: 2,
+        page: 0,
+        size: 1,
+        total_elements: 2,
+        total_pages: 2,
+      }),
+    );
+    const secondPage = http.expectOne(`${URL}?page=1&size=1&sort=pos%2Casc`);
+    secondPage.flush(
+      envelope({
+        role: 'STAFF',
+        rows: [{ ...wireRow(2, { student_id: 'u2' }), cut: 'p90', gap_before: true }],
+        cutoffs: null,
+        total_enrolled: 2,
+        page: 1,
+        size: 1,
+        total_elements: 2,
+        total_pages: 2,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    http.expectOne(req => req.url.endsWith('/users/profile/u1')).flush(null);
+    http.expectOne(req => req.url.endsWith('/users/profile/u2')).flush(null);
+
+    const view = (await pending) as StaffRankingView;
+    expect(view.rows.map(row => row.studentId)).toEqual(['u1', 'u2']);
+    expect(view.rows[1]).toMatchObject({ cut: 'p90', gapBefore: true });
+  });
+
   it('reads the new XP and SCORE cutoff payloads through the HTTP case converter', async () => {
     const ownRow = wireRow(1, { student_id: ME });
     const base = {
@@ -173,6 +247,41 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     expect((await withoutGroup).role).toBe('STUDENT');
+  });
+
+  it('reads the roster of the course once while the table changes, and again after a failure', async () => {
+    const staff = envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 });
+    const roster = (): void => {
+      http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
+      http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    };
+
+    const first = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    roster();
+    await first;
+
+    const second = firstValueFrom(adapter.getRanking(COURSE, null, { page: 1, size: 20 }));
+    http.expectOne(req => req.url.startsWith(URL)).flush(staff);
+    await second;
+    http.expectNone(STUDENTS_URL);
+    http.expectNone(ENROLLMENTS_URL);
+  });
+
+  it('does not keep a roster that could not be read', async () => {
+    const staff = envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 });
+
+    const first = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    await first;
+
+    const second = firstValueFrom(adapter.getRanking(COURSE));
+    http.expectOne(URL).flush(staff);
+    http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    await second;
   });
 
   it('builds who is in each group from the participants it already reads', async () => {

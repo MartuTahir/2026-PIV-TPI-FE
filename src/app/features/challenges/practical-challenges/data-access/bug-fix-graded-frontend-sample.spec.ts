@@ -105,6 +105,16 @@ describe('fitSampleToComposition', () => {
       expect(grading).not.toContain('helpers.ts');
     });
 
+    it('shows the student only the score of the frontend suite, like the suites of the sample', () => {
+      const grading = gradingOf(fitSampleToComposition(DRAFT, sample));
+      const frontendSuite = grading.slice(grading.indexOf('- id: frontend'));
+
+      expect(frontendSuite).toMatch(/^ {4}visibility: score$/m);
+      expect(frontendSuite.indexOf('visibility: score')).toBeLessThan(
+        frontendSuite.indexOf('select:'),
+      );
+    });
+
     // Issue 2026-P4-BE/tpi-practical-challenge#656: without the map the Sandbox reads the Vitest file
     // of the frontend suite with the Java syntax of java21-junit and refuses the draft.
     it('maps every suite to the component whose folder holds its tests', () => {

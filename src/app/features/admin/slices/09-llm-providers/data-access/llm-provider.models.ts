@@ -42,7 +42,7 @@ export interface ProviderProtocol {
 /** Model type: the Embeddings function only accepts `embedding` models, the rest only `chat`. */
 export type ModelKind = 'chat' | 'embedding' | 'moderation';
 
-/** A model registered for a provider (up to 3 per provider). */
+/** A model registered for a provider. */
 export interface ProviderModel extends ModelLimitsFields {
   readonly id: string;
   readonly modelId: string;

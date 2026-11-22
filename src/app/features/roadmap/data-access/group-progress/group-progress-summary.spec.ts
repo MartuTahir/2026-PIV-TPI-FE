@@ -22,6 +22,28 @@ describe('summarizeGroupProgress', () => {
     });
   });
 
+  it('uses group-wide aggregates instead of calculating from only the requested page', () => {
+    const progress: GroupProgress = {
+      group: { id: 'g-1', name: '2W1' },
+      totalStudents: 240,
+      averageProgress: 62,
+      averageXp: 1150,
+      studentsWithoutProgress: 4,
+      students: [{ studentId: 's-1', xpTotal: 0, completedNodes: 0, totalNodes: 5 }],
+      page: 0,
+      size: 1,
+      totalElements: 240,
+      totalPages: 240,
+    };
+
+    expect(summarizeGroupProgress(progress)).toMatchObject({
+      totalStudents: 240,
+      averageProgress: 62,
+      averageXp: 1150,
+      studentsWithoutProgress: 4,
+    });
+  });
+
   it('excludes students with totalNodes === 0 from the average progress calculation', () => {
     const progress: GroupProgress = {
       group: { id: 'g-1', name: '2W1' },
