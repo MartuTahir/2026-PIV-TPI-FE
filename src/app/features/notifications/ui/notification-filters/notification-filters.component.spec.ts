@@ -73,6 +73,19 @@ describe('NotificationFiltersComponent', () => {
     return [...root.querySelectorAll<HTMLButtonElement>('.filters-tab')];
   }
 
+  /** The date fields live in the popover panel, which is only rendered once opened. */
+  interface DateInternals {
+    setFrom(value: string): void;
+    setTo(value: string): void;
+    fromDraft(): string;
+    toDraft(): string;
+    invalidRange(): boolean;
+  }
+
+  function dates(): DateInternals {
+    return fixture.componentInstance as unknown as DateInternals;
+  }
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -142,9 +155,30 @@ describe('NotificationFiltersComponent', () => {
     expect(tabs().some(tab => tab.classList.contains('is-on'))).toBe(false);
   });
 
-  it('puts No leídas beside the tabs on the history page', () => {
+  it('keeps No leídas beside the mark-all action', () => {
     create('full');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No leídas');
+  });
+
+  it('asks to mark every notice as read', () => {
+    create('full');
+    let calls = 0;
+    fixture.componentInstance.markAllRead.subscribe(() => (calls += 1));
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.filters-mark-all')?.click();
+
+    expect(calls).toBe(1);
+  });
+
+  it('disables the mark-all action when there is nothing unread', () => {
+    create('full');
+    fixture.componentRef.setInput('markAllDisabled', true);
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.filters-mark-all button',
+    );
+    expect(button?.disabled).toBe(true);
   });
 
   it('toggles unread-only', () => {
@@ -158,8 +192,8 @@ describe('NotificationFiltersComponent', () => {
   it('sends the date range and does not send an inverted one', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, to: '2026-10-10' });
 
-    fire(GenericInput, 'valueChange', '2026-10-01', 0);
-    fire(GenericInput, 'valueChange', '2026-10-20', 0);
+    dates().setFrom('2026-10-01');
+    dates().setFrom('2026-10-20');
 
     expect(emitted).toEqual([
       { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: '2026-10-10' },
@@ -169,24 +203,24 @@ describe('NotificationFiltersComponent', () => {
   it('explains an inverted range', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-20', to: '2026-10-10' });
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(dates().invalidRange()).toBe(true);
   });
 
   it('shows invalid range error interactively and emits when corrected without losing draft', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, to: '2026-10-10' });
 
     // User enters a 'from' date that is after 'to'
-    fire(GenericInput, 'valueChange', '2026-10-20', 0);
+    dates().setFrom('2026-10-20');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(dates().invalidRange()).toBe(true);
     expect(emitted).toEqual([]);
 
     // User adjusts 'to' to be after 'from'
-    fire(GenericInput, 'valueChange', '2026-10-25', 1);
+    dates().setTo('2026-10-25');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Rango inválido');
+    expect(dates().invalidRange()).toBe(false);
     expect(emitted).toEqual([
       { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-20', to: '2026-10-25' },
     ]);
@@ -197,25 +231,25 @@ describe('NotificationFiltersComponent', () => {
     vi.setSystemTime(new Date(2026, 10, 3, 22, 30));
     create('full');
 
-    expect((child(GenericInput, 0).componentInstance as GenericInput).value()).toBe('');
-    expect((child(GenericInput, 1).componentInstance as GenericInput).value()).toBe('2026-11-03');
+    expect(dates().fromDraft()).toBe('');
+    expect(dates().toDraft()).toBe('2026-11-03');
     expect(emitted).toEqual([]);
 
     // "Desde" alone keeps the whole history up to now: today is not sent as the end.
-    fire(GenericInput, 'valueChange', '2026-10-01', 0);
+    dates().setFrom('2026-10-01');
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
 
     // A "Desde" after the "Hasta" on screen is an inverted range, as with any other end.
-    fire(GenericInput, 'valueChange', '2026-11-10', 0);
+    dates().setFrom('2026-11-10');
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(dates().invalidRange()).toBe(true);
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
   });
 
   it('allows filtering by only "to" date when "from" is empty', () => {
     create('full');
 
-    fire(GenericInput, 'valueChange', '2026-10-20', 1);
+    dates().setTo('2026-10-20');
 
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: null, to: '2026-10-20' }]);
   });

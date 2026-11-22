@@ -16323,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Search parameter",
-            "placeholder": "Search by key, name or description"
+            "placeholder": "Search by key, name or description",
+            "tooShort": "Type at least 2 letters to search."
           },
           "filter": {
             "statusLabel": "Parameter status",
@@ -19971,7 +19972,8 @@
       "filters": {
         "from": "From",
         "to": "To",
-        "searchPlaceholder": "Search by course or indicator…",
+        "searchPlaceholder": "Search by course…",
+        "searchUnavailable": "Search needs the list of courses, which could not be loaded: every course is shown. Reload the page to try again.",
         "searchLabel": "Search summary",
         "clearSearch": "Clear search",
         "viewMode": "Display mode",
@@ -26912,7 +26914,7 @@
         "attemptsTotal": "{{ total }} in total",
         "attemptsFreeOf": "{{ used }} of {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "All used",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Opens with no lives; passing it recovers one",
         "lives": "Lives",
@@ -32474,6 +32476,7 @@
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "We could not load the question. Open it from the bank again or retry.",
       "updated": "Question saved as v{{ number }}",
+      "copiesKeepVersion": "Quizzes that already use it keep their version.",
       "discardFailed": "The question could not be retired",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch.",
@@ -32487,9 +32490,9 @@
     },
     "impact": {
       "title": "Confirm the recalculation",
-      "attention": "Some grades may go down",
-      "warning": "This recalculates {{ count }} submissions; some grades may go down.",
-      "warningOne": "This recalculates 1 submission; some grades may go down.",
+      "attention": "Some grades may change",
+      "warning": "This recalculates {{ count }} submissions; some grades may change.",
+      "warningOne": "This recalculates 1 submission; some grades may change.",
       "requeued": "{{ count }} answers go back to your grading queue.",
       "requeuedOne": "1 answer goes back to your grading queue.",
       "contentsTitle": "Affected contents",
@@ -32500,7 +32503,7 @@
       "reasonLabel": "Reason for the change (optional)",
       "reasonHint": "It is recorded with the recalculation.",
       "confirm": "Recalculate and save",
-      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may go down.",
+      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may change.",
       "questionsTitle": "Questions that recalculate",
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
@@ -34608,16 +34611,16 @@
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
-        "files": "There are unsaved changes in the files: {{ files }}.",
+        "files": "There are unsaved changes in the challenge: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
-        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "both": "There are unsaved changes in the challenge ({{ files }}) and in the rubric ({{ rubric }}).",
         "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
-        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "files": "Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
-        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
@@ -36410,9 +36413,8 @@
     "totals": {
       "weights": "Total weight: {{ p }} %",
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
-      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
-      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
-      "adjustWeights": "Adjust to 100 keeping proportions",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing. Fix them or use “Split evenly”.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much. Fix them or use “Split evenly”.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -36711,7 +36713,6 @@
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
         "split": "Weights distributed equally.",
-        "adjust": "Weights adjusted to 100.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },
@@ -40679,7 +40680,8 @@
         "difficulty": "Difficulty",
         "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
         "ideTutorial": "IDE tutorial challenge",
-        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student."
+        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student.",
+        "ideTutorialRulesNotice": "The tutorial uses no AI, retries, pass mark, items, time limit, experience or coins: they are switched off and need no setup."
       },
       "dateTime": {
         "weekdays": {
@@ -43151,6 +43153,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Pending appeal",
+      "one": "One answer of this attempt has an unresolved appeal.",
+      "many": "{{ count }} answers of this attempt have an unresolved appeal.",
+      "link": "Go to Appeals"
+    },
     "title": "Attempt delivery",
     "back": "Grades",
     "backToTracking": "Submission tracking",

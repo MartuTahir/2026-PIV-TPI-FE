@@ -16323,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Pesquisar parâmetro",
-            "placeholder": "Pesquise por chave, nome ou descrição"
+            "placeholder": "Pesquise por chave, nome ou descrição",
+            "tooShort": "Escreva pelo menos 2 letras para pesquisar."
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
           "technicalKey": "Chave técnica de",
@@ -19971,7 +19972,8 @@
       "filters": {
         "from": "De",
         "to": "Até",
-        "searchPlaceholder": "Pesquisar por curso ou indicador…",
+        "searchPlaceholder": "Pesquisar por curso…",
+        "searchUnavailable": "A pesquisa precisa da lista de cursos, que não pôde ser carregada: todos os cursos são mostrados. Recarregue a página para tentar novamente.",
         "searchLabel": "Pesquisar no resumo",
         "clearSearch": "Limpar pesquisa",
         "viewMode": "Modo de visualização",
@@ -26953,7 +26955,7 @@
         "attemptsTotal": "{{ total }} no total",
         "attemptsFreeOf": "{{ used }} de {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "Já usou todas",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Abre sem vidas; ao aprovar recupera uma vida",
         "lives": "Vidas",
@@ -32455,6 +32457,7 @@
       "notFound": "A pergunta não existe ou não é sua.",
       "loadFailed": "Não foi possível carregar a pergunta. Abra-a novamente pelo banco ou tente outra vez.",
       "updated": "Pergunta salva como v{{ number }}",
+      "copiesKeepVersion": "Os questionários que já a usam mantêm sua versão.",
       "discardFailed": "Não foi possível remover a pergunta",
       "copyOf": "Cópia de uma pergunta existente: altere o que precisar antes de criá-la.",
       "copyFailed": "Não conseguimos carregar a pergunta a duplicar. Você pode criá-la do zero.",
@@ -32468,9 +32471,9 @@
     },
     "impact": {
       "title": "Confirmar recálculo",
-      "attention": "Algumas notas podem cair",
-      "warning": "Isso recalcula {{ count }} entregas; algumas notas podem cair.",
-      "warningOne": "Isso recalcula 1 entrega; algumas notas podem cair.",
+      "attention": "Algumas notas podem mudar",
+      "warning": "Isso recalcula {{ count }} entregas; algumas notas podem mudar.",
+      "warningOne": "Isso recalcula 1 entrega; algumas notas podem mudar.",
       "requeued": "{{ count }} respostas voltam para a sua fila de correção.",
       "requeuedOne": "1 resposta volta para a sua fila de correção.",
       "contentsTitle": "Conteúdo afetado",
@@ -32481,7 +32484,7 @@
       "reasonLabel": "Motivo da mudança (opcional)",
       "reasonHint": "Fica registrado junto com o recálculo.",
       "confirm": "Recalcular e salvar",
-      "warningMany": "Estas alterações recalculam entregas de {{ questions }} perguntas; algumas notas podem cair.",
+      "warningMany": "Estas alterações recalculam entregas de {{ questions }} perguntas; algumas notas podem mudar.",
       "questionsTitle": "Perguntas que recalculam",
       "question": "Pergunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
@@ -34738,16 +34741,16 @@
     "unsavedLeave": {
       "title": "Sair sem salvar as alterações?",
       "message": {
-        "files": "Existem alterações não salvas nos arquivos: {{ files }}.",
+        "files": "Existem alterações não salvas no desafio: {{ files }}.",
         "rubric": "Existem alterações não salvas na rubrica: {{ rubric }}.",
-        "both": "Existem alterações não salvas nos arquivos ({{ files }}) e na rubrica ({{ rubric }}).",
+        "both": "Existem alterações não salvas no desafio ({{ files }}) e na rubrica ({{ rubric }}).",
         "budget": "Há uma alteração não salva no orçamento de turnos do assistente.",
         "saving": "Há um salvamento em andamento que ainda não foi concluído."
       },
       "warning": {
-        "files": "Os arquivos mantêm um rascunho local neste navegador, mas não são salvos no desafio.",
+        "files": "Suas alterações mantêm um rascunho local neste navegador, mas não são salvas no desafio.",
         "rubric": "A rubrica não é salva sozinha: se você sair agora, suas alterações são perdidas.",
-        "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Os arquivos mantêm um rascunho local neste navegador, mas não estão salvos no desafio.",
+        "both": "A rubrica não é salva sozinha e suas alterações são perdidas se você sair. Suas alterações mantêm um rascunho local neste navegador, mas não estão salvas no desafio.",
         "budget": "O orçamento não é salvo sozinho: se você sair agora, a alteração é perdida.",
         "saving": "Se sair agora, o salvamento pode não ser concluído."
       },
@@ -36528,9 +36531,8 @@
     "totals": {
       "weights": "Peso total: {{ p }} %",
       "weightsHint": "Cada peso é a porcentagem da nota que o teste vale, e todos juntos precisam somar 100 %.",
-      "weightsMissing": "Os pesos somam {{ total }} %: faltam {{ amount }} %.",
-      "weightsOver": "Os pesos somam {{ total }} %: sobram {{ amount }} %.",
-      "adjustWeights": "Ajustar para 100 mantendo as proporções",
+      "weightsMissing": "Os pesos somam {{ total }} %: faltam {{ amount }} %. Corrija-os ou use «Repartir em partes iguais».",
+      "weightsOver": "Os pesos somam {{ total }} %: sobram {{ amount }} %. Corrija-os ou use «Repartir em partes iguais».",
       "tooManyMethods": "Há mais de 500 métodos no total. Remova métodos de algum teste.",
       "tooManyClasses": "Há mais de 500 classes no total. Remova algum teste.",
       "tooManyTests": "Há mais de 100 testes. Remova os que sobrarem.",
@@ -36829,7 +36831,6 @@
         "imported": "Importação concluída (novos: {{ added }}, atualizados: {{ updated }}).",
         "created": "Foram criados {{ count }} testes.",
         "split": "Pesos distribuídos igualmente.",
-        "adjust": "Pesos ajustados para 100.",
         "button": "Desfazer",
         "pendingCount": "({{ count }} aguardando)"
       },
@@ -40797,7 +40798,8 @@
         "difficulty": "Dificuldade",
         "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível.",
         "ideTutorial": "Desafio tutorial do IDE",
-        "ideTutorialHint": "Não dá experiência nem moedas. É informativo, como tutorial para o aluno."
+        "ideTutorialHint": "Não dá experiência nem moedas. É informativo, como tutorial para o aluno.",
+        "ideTutorialRulesNotice": "O tutorial não usa IA, tentativas, nota de aprovação, itens, tempo limite, experiência nem moedas: ficam desligados e não precisam de configuração."
       },
       "dateTime": {
         "weekdays": {
@@ -43151,6 +43153,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Recurso pendente",
+      "one": "Uma resposta desta tentativa tem um recurso não resolvido.",
+      "many": "{{ count }} respostas desta tentativa têm um recurso não resolvido.",
+      "link": "Ir para Recursos"
+    },
     "title": "Entrega da tentativa",
     "back": "Notas",
     "backToTracking": "Acompanhamento das entregas",
