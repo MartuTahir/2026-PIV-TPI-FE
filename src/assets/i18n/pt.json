@@ -672,6 +672,7 @@
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Esse destino está inativo e não pode ser atribuído. Ative-o ou escolha outro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "Não há um destino de execução ativo para corrigir este desafio. Avise um administrador para que ative um.",
       "COMMUNITY_READ_ONLY": "Esta comunidade está arquivada e só pode ser lida. Você não pode publicar, comentar nem votar; se precisar participar, consulte um docente.",
+      "COMMUNITY_FORUM_ARCHIVED": "Este fórum está arquivado e só pode ser lido: não é possível publicar, responder, comentar, votar, editar nem excluir.",
       "COMMUNITY_SELF_VOTE": "Você não pode votar em seu próprio conteúdo. Vote nas postagens ou comentários de outras pessoas.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "O arquivo é maior que o permitido. Escolha um mais leve ou comprima-o e carregue-o novamente.",
       "COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED": "Esse tipo de arquivo não pode ser anexado. Escolha um arquivo em um formato compatível e carregue-o novamente.",

@@ -2122,6 +2122,7 @@ describe('CommunityPageComponent', () => {
       [failure(500), 'community.thread.deleteConfirm.error'],
     ])('keeps the post and says why when the delete fails (%#)', (error, key) => {
       communityService.deletePost.mockReturnValue(throwError(() => error));
+      [failure(409, 'https://x/errors/forum-archived'), 'errors.byCode.COMMUNITY_FORUM_ARCHIVED'],
       const feedRemove = vi.spyOn(component.feed, 'removePost').mockImplementation(() => undefined);
       const discoveryRemove = vi
         .spyOn(component.discovery, 'removePost')
