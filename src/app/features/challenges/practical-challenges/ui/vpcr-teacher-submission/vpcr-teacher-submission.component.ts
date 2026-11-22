@@ -69,7 +69,7 @@ import {
             <p class="muted">
               {{ gradeSourceLabel(grade.source) | t }}
               @if (grade.gradedAt) {
-                Â· {{ 'vpcr.autoGrade.gradedAt' | t }}: {{ grade.gradedAt | date: 'medium' }}
+                · {{ 'vpcr.autoGrade.gradedAt' | t }}: {{ grade.gradedAt | date: 'medium' }}
               }
             </p>
           </generic-callout>

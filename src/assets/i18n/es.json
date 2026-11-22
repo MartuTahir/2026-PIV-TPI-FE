@@ -28831,11 +28831,13 @@
       "title": "¿Salir sin guardar los cambios?",
       "message": {
         "statement": "La consigna tiene cambios sin guardar.",
-        "saving": "Hay un guardado en curso que todavía no terminó."
+        "saving": "Hay un guardado en curso que todavía no terminó.",
+        "review": "El contenido de la revisión VPCR tiene cambios sin guardar."
       },
       "warning": {
         "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
-        "saving": "Si salís ahora, puede que el guardado no se complete."
+        "saving": "Si salís ahora, puede que el guardado no se complete.",
+        "review": "El contenido de la revisión no se guarda solo: si salís ahora, se pierden sus cambios. Se conserva un borrador local en este navegador."
       },
       "stay": "Seguir editando",
       "confirm": "Salir sin guardar"
@@ -47988,7 +47990,7 @@
       "filesRequired": "Agregá al menos un archivo.",
       "filesLimit": "Podés agregar hasta 10 archivos.",
       "invalidPath": "La ruta debe ser relativa, segura y terminar con una extensión compatible con el lenguaje seleccionado.",
-      "invalidFileExtension": "Sin soporte para el formato indicado en el archivo. Solo se admite {code language seleccionado}.",
+      "invalidFileExtension": "Sin soporte para el formato indicado en el archivo.",
       "duplicatePath": "No puede haber dos archivos con la misma ruta.",
       "fileContentRequired": "El archivo necesita contenido original o modificado.",
       "fileBytes": "Un archivo supera el tamaño máximo de 128 KiB.",
@@ -48063,10 +48065,6 @@
       "anchorAdded": "Ancla agregada al hallazgo.",
       "exampleLoaded": "Ejemplo inicial cargado. Revisalo y generá la vista previa.",
       "fixProblems": "Corregí los puntos indicados y volvé a intentar.",
-      "unsavedTitle": "Cambios sin guardar",
-      "unsavedMessage": "Si salís ahora, perdés los cambios que no guardaste.",
-      "leave": "Salir sin guardar",
-      "stay": "Seguir editando",
       "saveDraft": "Guardar borrador",
       "removeFile": "Quitar archivo",
       "exampleTitle": "Revisión de código: descuentos",

@@ -28831,11 +28831,13 @@
       "title": "Leave without saving the changes?",
       "message": {
         "statement": "The statement has unsaved changes.",
-        "saving": "A save is still in progress."
+        "saving": "A save is still in progress.",
+        "review": "The VPCR authoring content has unsaved changes."
       },
       "warning": {
         "statement": "The statement is not saved on its own: if you leave now, its changes are lost. The files keep a local draft in this browser.",
-        "saving": "If you leave now, the save may not complete."
+        "saving": "If you leave now, the save may not complete.",
+        "review": "The review content is not saved on its own: if you leave now, its changes are lost. A local draft is kept in this browser."
       },
       "stay": "Keep editing",
       "confirm": "Leave without saving"
@@ -47988,7 +47990,7 @@
       "filesRequired": "Add at least one file.",
       "filesLimit": "You can add up to 10 files.",
       "invalidPath": "The path must be relative, safe and end in an extension supported by the selected language.",
-      "invalidFileExtension": "Format not supported for the file's extension. Only {code language selected} is accepted.",
+      "invalidFileExtension": "Format not supported for the file extension.",
       "duplicatePath": "Two files cannot share the same path.",
       "fileContentRequired": "The file needs original or modified content.",
       "fileBytes": "A file exceeds the 128 KiB limit.",
@@ -48063,10 +48065,6 @@
       "anchorAdded": "Anchor added to the finding.",
       "exampleLoaded": "Initial example loaded. Review it and generate the preview.",
       "fixProblems": "Fix the listed points and try again.",
-      "unsavedTitle": "Unsaved changes",
-      "unsavedMessage": "If you leave now, you will lose the changes you did not save.",
-      "leave": "Leave without saving",
-      "stay": "Keep editing",
       "saveDraft": "Save draft",
       "removeFile": "Remove file",
       "exampleTitle": "Code review: discounts",

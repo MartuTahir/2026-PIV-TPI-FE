@@ -28831,11 +28831,13 @@
       "title": "Sair sem salvar as alterações?",
       "message": {
         "statement": "O enunciado tem alterações não salvas.",
-        "saving": "Há um salvamento em andamento que ainda não foi concluído."
+        "saving": "Há um salvamento em andamento que ainda não foi concluído.",
+        "review": "O conteúdo da revisão VPCR tem alterações não salvas."
       },
       "warning": {
         "statement": "O enunciado não é salvo sozinho: se você sair agora, as alterações serão perdidas. Os arquivos mantêm um rascunho local neste navegador.",
-        "saving": "Se sair agora, o salvamento pode não ser concluído."
+        "saving": "Se sair agora, o salvamento pode não ser concluído.",
+        "review": "O conteúdo da revisão não é salvo sozinho: se você sair agora, as alterações serão perdidas. Um rascunho local é mantido neste navegador."
       },
       "stay": "Continuar editando",
       "confirm": "Sair sem salvar"
@@ -48009,7 +48011,8 @@
       "commentsRequired": "Add at least one comment before submitting.",
       "summaryLimit": "The summary exceeds the character limit.",
       "anchorRequired": "Pick a range and a finding for the anchor.",
-      "anchorFileRequired": "The anchor and the finding must belong to the same file."
+      "anchorFileRequired": "The anchor and the finding must belong to the same file.",
+      "invalidFileExtension": "Formato não suportado para a extensão do arquivo."
     },
     "authoring": {
       "title": "Create Virtual Peer Code Review",
@@ -48071,10 +48074,6 @@
       "exampleFinding2Title": "Os testes não cobrem o limite inclusivo do mínimo",
       "exampleFinding2Explanation": "Os testes cobrem valores abaixo e acima do mínimo, mas não o valor exato.",
       "fixProblems": "Fix the listed points and try again.",
-      "unsavedTitle": "Unsaved changes",
-      "unsavedMessage": "If you leave now, you will lose the changes you did not save.",
-      "leave": "Leave without saving",
-      "stay": "Keep editing",
       "saveDraft": "Save draft",
       "removeFile": "Remove file"
     }
