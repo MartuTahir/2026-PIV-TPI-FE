@@ -82,12 +82,16 @@ describe('TestTotalsComponent', () => {
 
   it('says how much is over when the weights add up to more than 100 (51 + 50)', () => {
     render([card(1, 51), card(2, 50)]);
-    expect(sumError()).toBe('Los pesos suman 101 %: sobra 1 %. Corregilos o usá «Repartir en partes iguales».');
+    expect(sumError()).toBe(
+      'Los pesos suman 101 %: sobra 1 %. Corregilos o usá «Repartir en partes iguales».',
+    );
   });
 
   it('says how much is missing when the weights add up to less than 100', () => {
     render([card(1, 60), card(2, 35)]);
-    expect(sumError()).toBe('Los pesos suman 95 %: faltan 5 %. Corregilos o usá «Repartir en partes iguales».');
+    expect(sumError()).toBe(
+      'Los pesos suman 95 %: faltan 5 %. Corregilos o usá «Repartir en partes iguales».',
+    );
   });
 
   it('shows no sum error when they add up to 100, to 99.99, or there are no tests', () => {
@@ -391,7 +395,9 @@ describe('TestTotalsComponent', () => {
     it('shows the sum error and only offers the even split, with no "adjust" action', () => {
       render([card(1, 3), card(2, 2), card(3, 1)]);
 
-      expect(sumError()).toBe('Los pesos suman 6 %: faltan 94 %. Corregilos o usá «Repartir en partes iguales».');
+      expect(sumError()).toBe(
+        'Los pesos suman 6 %: faltan 94 %. Corregilos o usá «Repartir en partes iguales».',
+      );
       expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
       expect(host.textContent).not.toContain('Ajustar a 100');
       expect(splitButton()?.textContent?.trim()).toBe('Repartir en partes iguales');
