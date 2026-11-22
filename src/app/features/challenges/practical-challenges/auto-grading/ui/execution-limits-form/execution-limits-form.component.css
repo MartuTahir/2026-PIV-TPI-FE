@@ -38,7 +38,7 @@
 .execution-limits-form-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 5px; /* ui-review: UI-003; the kit field gap, --space-1 is 1px less. */
   min-width: 0;
 }
 
@@ -112,9 +112,9 @@
 }
 
 /*
- * ui-review: UI-004; the kit segmented is 2px shorter than its fields. Here it sits beside the
- * select and the "Otro" inputs, so it takes the field height and every control lines up.
- */
+ * The kit segmented is shorter than its fields. Here it sits beside the select and the "Otro"
+ * inputs, so it takes the field height and every control lines up, until the kit offers it
+ * (ui-kit#619). */
 generic-segmented ::ng-deep .tpi-seg {
   /* The kit defines --control-height only inside its form controls: the same 38px, mirrored. */
   --control-height: 38px;
@@ -123,7 +123,9 @@ generic-segmented ::ng-deep .tpi-seg {
   align-items: stretch;
 }
 
-/* Its options carry their own fixed height: they fill the taller box, so the selected one is whole. */
+/*
+ * Its options carry their own fixed height: they fill the taller box, so the selected one is
+ * whole (ui-kit#619). */
 generic-segmented ::ng-deep .tpi-seg > button {
   height: auto;
 }

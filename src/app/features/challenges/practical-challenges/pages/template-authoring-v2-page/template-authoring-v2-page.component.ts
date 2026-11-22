@@ -1647,6 +1647,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                 >
                   {{ 'common.actions.cancel' | t }}
                 </generic-button>
+                <!-- ui-review: UI-035; the only primary of the save modal, its own region. -->
                 <generic-button variant="primary" size="md" type="submit" [disabled]="saving()">
                   {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.send') | t }}
                 </generic-button>

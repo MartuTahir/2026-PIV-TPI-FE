@@ -99,7 +99,7 @@
   pointer-events: none;
 }
 
-/* A tag with an explanation takes the pointer, so its tooltip opens on hover. */
+/* ui-review: UI-004; a tag with an explanation takes the pointer, so its tooltip opens on hover. */
 :host ::ng-deep .monaco-line-mark-label.has-detail {
   pointer-events: auto;
   cursor: help;

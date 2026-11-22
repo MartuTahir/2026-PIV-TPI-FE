@@ -27,6 +27,7 @@
  * that gap, so its segmented sits level with the amount field beside it.
  */
 .mode {
+  /* ui-review: UI-003; 5px is the kit field gap, --space-1 (4px) would leave it 1px off. */
   gap: 5px;
 }
 
@@ -61,7 +62,9 @@
   font-size: var(--fs-small);
 }
 
-/* ui-review: UI-004; the segmented takes the field height, level with the amount beside it. */
+/*
+ * The segmented takes the field height, level with the amount beside it, until the kit offers it
+ * (ui-kit#619). */
 generic-segmented ::ng-deep .tpi-seg {
   /* The kit defines --control-height only inside its form controls: the same 38px, mirrored. */
   --control-height: 38px;
@@ -70,7 +73,9 @@ generic-segmented ::ng-deep .tpi-seg {
   align-items: stretch;
 }
 
-/* Its options carry their own fixed height: they fill the taller box, so the selected one is whole. */
+/*
+ * Its options carry their own fixed height: they fill the taller box, so the selected one is
+ * whole (ui-kit#619). */
 generic-segmented ::ng-deep .tpi-seg > button {
   height: auto;
 }

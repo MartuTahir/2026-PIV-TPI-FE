@@ -63,6 +63,7 @@
   text-decoration: line-through;
 }
 
+/* ui-review: UI-004; the risk mark is our own node, rendered inside the kit tree rows. */
 :host ::ng-deep .worktree-risk {
   flex: none;
   margin-inline-start: var(--space-1);
@@ -72,10 +73,12 @@
   vertical-align: middle;
 }
 
+/* ui-review: UI-004; the risk mark is our own node, rendered inside the kit tree rows. */
 :host ::ng-deep .worktree-risk-critical {
   color: var(--tpi-danger);
 }
 
+/* ui-review: UI-004; the risk mark is our own node, rendered inside the kit tree rows. */
 :host ::ng-deep .worktree-risk-caution {
   color: var(--tpi-warning);
 }
