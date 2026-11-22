@@ -126,7 +126,7 @@ export class ResourceBatchState {
     this.activeId.set(this.entries()[0].id);
   }
 
-  /** The state of the resource in the editor. Its steps and common settings are the batch's. */
+  /** The state of the resource in the editor. Its steps are the batch's; its settings are its own. */
   get state(): ResourceWizardState {
     return this.active().state;
   }

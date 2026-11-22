@@ -25117,6 +25117,8 @@
       "title": "Muelle del archipiélago",
       "subtitle": "Elegí una sección para ver sus materiales o entrá al curso.",
       "editAvatar": "Editar personaje",
+      "muteMusic": "Silenciar música",
+      "unmuteMusic": "Activar música",
       "close": "Cerrar",
       "ready": "Listo",
       "todAria": "Momento del día en el muelle",
@@ -29914,6 +29916,8 @@
       "title": "Bailes",
       "open": "Abrir los bailes",
       "help": "Mantené B, elegí con el mouse y soltá para bailar",
+      "helpClick": "Elegí un baile y hacé clic · Esc cancela",
+      "pick": "Elegí un baile",
       "wheel": "Rueda de bailes",
       "none": "Soltá para cancelar",
       "page": "{{ page }} / {{ pages }}",
@@ -36165,7 +36169,10 @@
         "enabled": "Sonidos habilitados",
         "loadFailed": "No pudimos leer tus preferencias de sonido, así que no sabemos cómo las tenés guardadas.",
         "disabled": "Sonidos silenciados",
-        "switchLabel": "Alternar alertas sonoras de notificaciones"
+        "switchLabel": "Alternar alertas sonoras de notificaciones",
+        "volumeLabel": "Volumen",
+        "volumeValue": "{{ value }} %",
+        "volumeHint": "Vale para todos los sonidos de notificaciones y del chat, solo en este dispositivo."
       },
       "chatSound": {
         "eyebrow": "Audio del chat",

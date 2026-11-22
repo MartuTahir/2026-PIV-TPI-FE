@@ -319,6 +319,31 @@ export const COURSES_ROUTES: Routes = [
             m => m.SubsectionCreatePageComponent,
           ),
       },
+      // «Nueva sección»: the same page, for a top-level section.
+      {
+        path: 'general/section/new',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('courses.sectionForm.titles.newSection'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        data: { kind: 'section' },
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      // «Editar sección» / «Editar subsección»: the editor of the drawer, as a page.
+      {
+        path: 'general/sections/:sectionId/edit',
+        title: titleOf('courses.sectionForm.titles.editSection'),
+        canActivate: [cohortProfessorGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/section-edit-page/section-edit-page.component').then(
+            m => m.SectionEditPageComponent,
+          ),
+      },
       {
         path: 'general/subsection/new',
         canMatch: [permissionGuard('editRoadmap')],

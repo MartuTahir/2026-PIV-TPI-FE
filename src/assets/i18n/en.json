@@ -162,7 +162,7 @@
     },
     "scope": {
       "one": "This setting applies to the resource you are adding.",
-      "many": "Each of the {{ count }} resources you are adding has its own settings."
+      "many": "Each of the {{ count }} resources you are adding has its own setting."
     },
     "availability": {
       "question": "When can they see it?",
@@ -25117,6 +25117,8 @@
       "title": "Archipelago harbor",
       "subtitle": "Pick a section to see its materials or enter the course.",
       "editAvatar": "Edit character",
+      "muteMusic": "Mute music",
+      "unmuteMusic": "Turn music on",
       "close": "Close",
       "ready": "Done",
       "todAria": "Time of day at the harbor",
@@ -29914,6 +29916,8 @@
       "title": "Dances",
       "open": "Open the dances",
       "help": "Hold B, pick with the mouse and release to dance",
+      "helpClick": "Pick a dance and click · Esc cancels",
+      "pick": "Pick a dance",
       "wheel": "Dance wheel",
       "none": "Release to cancel",
       "page": "{{ page }} / {{ pages }}",
@@ -36165,7 +36169,10 @@
         "enabled": "Sounds enabled",
         "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
-        "switchLabel": "Toggle notification sound alerts"
+        "switchLabel": "Toggle notification sound alerts",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Applies to every notification and chat sound, on this device only."
       },
       "chatSound": {
         "eyebrow": "Chat audio",

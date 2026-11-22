@@ -101,6 +101,32 @@ export function gateReturnUrl(url: string): string | undefined {
   return AUTH_FLOW_STEPS.has(lastSegment) ? undefined : url;
 }
 
+/** Screens of the sign-in and account-gate flows: pages a person passes through, not a place to stay. */
+const PRE_SESSION_PAGES: ReadonlySet<string> = new Set([
+  'login',
+  'verify-code',
+  'forgot-password',
+  'resend-activation',
+  'activate',
+  'reset',
+  'secondary-email',
+  'account-pending',
+  'change-password',
+  'accept-terms',
+  'staff-invitation',
+  'invitation',
+]);
+
+/**
+ * Whether `url` is a sign-in or account-gate screen. A person who lands elsewhere right after
+ * leaving one of them has no app screen to stay on, so a refused destination sends them home.
+ */
+export function isPreSessionPage(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  const lastSegment = path.split('/').filter(Boolean).pop() ?? '';
+  return PRE_SESSION_PAGES.has(lastSegment);
+}
+
 /** Keeps a return destination in the platform namespace after a platform sign-in. */
 export function safeAuthReturnUrl(
   router: Pick<Router, 'url'>,

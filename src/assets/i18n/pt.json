@@ -25121,6 +25121,8 @@
       "title": "Cais do Arquipélago",
       "subtitle": "Escolha uma seção para ver seus materiais ou entre no curso.",
       "editAvatar": "Editar personagem",
+      "muteMusic": "Silenciar música",
+      "unmuteMusic": "Ativar música",
       "close": "Fechar",
       "ready": "Pronto",
       "todAria": "Hora do dia no cais",
@@ -29895,6 +29897,8 @@
       "title": "Danças",
       "open": "Abrir as danças",
       "help": "Segure B, escolha com o mouse e solte para dançar",
+      "helpClick": "Escolha uma dança e clique · Esc cancela",
+      "pick": "Escolha uma dança",
       "wheel": "Roda de danças",
       "none": "Solte para cancelar",
       "page": "{{ page }} / {{ pages }}",
@@ -36283,7 +36287,10 @@
         "enabled": "Sons ativados",
         "loadFailed": "Não foi possível ler suas preferências de som, então não sabemos como você as salvou.",
         "disabled": "Sons silenciados",
-        "switchLabel": "Alternar alertas sonoros de notificação"
+        "switchLabel": "Alternar alertas sonoros de notificação",
+        "volumeLabel": "Volume",
+        "volumeValue": "{{ value }}%",
+        "volumeHint": "Vale para todos os sons de notificações e do chat, só neste dispositivo."
       },
       "chatSound": {
         "eyebrow": "Áudio do chat",

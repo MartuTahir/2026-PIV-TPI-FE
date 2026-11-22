@@ -14,7 +14,9 @@ import {
   Observable,
   catchError,
   concatMap,
+  defaultIfEmpty,
   finalize,
+  forkJoin,
   from,
   map,
   of,
@@ -70,6 +72,7 @@ import {
   RESOURCE_TITLE_MAX_LENGTH,
   RESOURCE_TITLE_MIN_LENGTH,
   availabilityWindow,
+  resourceRowKey,
   textSourceOf,
   withFinalStop,
   withoutFinalStop,
@@ -198,14 +201,26 @@ export class ResourceWizardHostComponent implements OnInit {
       );
     },
     discard: contentId => {
-      // error-toast-exempt: removing a staged upload is best effort; failure only leaves unused content behind.
-      this.contents.deleteContent(contentId, { quiet: true }).subscribe({ error: () => undefined });
+      const removal = this.deleteQuietly(contentId);
+      if (this.leavingRemovals) this.leavingRemovals.push(removal);
+      else removal.subscribe();
     },
     describe: error => this.contentReasonOf(error),
   };
 
   /** Content published by a try whose node failed, by resource id: the retry reuses it. */
   private readonly published = new Map<number, PublishedResource>();
+  /** While leaving, the upload removals to wait for before the list is read again. */
+  private leavingRemovals: Observable<void>[] | null = null;
+  /**
+   * Rows of content this wizard still holds for a retry. Courses lists it as a resource without
+   * node, but it is the same resource the wizard shows in green: the panel must not show it twice.
+   */
+  private readonly heldRowKeys = signal<ReadonlySet<string>>(new Set());
+  protected readonly panelRows = computed(() => {
+    const held = this.heldRowKeys();
+    return this.unitRows().filter(row => !held.has(row.id));
+  });
 
   /**
    * Adds the resources of the batch, one by one and in order. Each one is created after the one
@@ -231,9 +246,13 @@ export class ResourceWizardHostComponent implements OnInit {
     const sectionId = this.courseSectionId() || undefined;
     const total = items.length;
     let created = 0;
+    // A resource taken out of the batch after a failed try no longer needs what it published.
+    const submitted = new Set(items.map(item => item.id));
+    const removed = [...this.published.keys()].filter(id => !submitted.has(id));
 
-    from(items)
+    this.discardAll(removed)
       .pipe(
+        switchMap(() => from(items)),
         concatMap(item =>
           this.addItem(unit.id, cohortId, sectionId, item).pipe(
             tap(() => {
@@ -606,9 +625,20 @@ export class ResourceWizardHostComponent implements OnInit {
 
   protected confirmLeave(): void {
     this.leaveConfirmation.set(false);
+    const removals: Observable<void>[] = [];
+    this.leavingRemovals = removals;
     this.wizard()?.discardUploads();
-    for (const id of [...this.published.keys()]) this.discardPublished(id);
-    this.closed.emit();
+    this.leavingRemovals = null;
+    removals.push(this.discardAll([...this.published.keys()]));
+    const listShowsThem = this.heldRowKeys().size > 0;
+    this.busy.set(true);
+    // The list is read after the removals: read before, it would still show what was discarded.
+    forkJoin(removals)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe(() => {
+        if (listShowsThem) this.progressed.emit();
+        this.closed.emit();
+      });
   }
 
   /** One resource: its content (uploaded, or published now), then its node. */
@@ -621,22 +651,29 @@ export class ResourceWizardHostComponent implements OnInit {
     const key = fingerprintOf(item.draft);
     const cached = this.published.get(item.id);
     const reuse = cached?.key === key ? cached : null;
-    if (cached && !reuse) this.discardPublished(item.id);
 
     let content$: Observable<PublishedResource>;
     if (reuse) {
       content$ = of(reuse);
     } else if (item.file) {
-      content$ = this.uploadedContent(item, item.file);
+      const file = item.file;
+      content$ = this.discardAll(cached ? [item.id] : []).pipe(
+        switchMap(() => this.uploadedContent(item, file)),
+      );
     } else {
-      content$ = this.publish(cohortId, item.draft, sectionId, key).pipe(
+      // What the changed resource published before goes first, so the list never shows both.
+      content$ = this.discardAll(cached ? [item.id] : []).pipe(
+        switchMap(() => this.publish(cohortId, item.draft, sectionId, key)),
         tap(published => this.published.set(item.id, published)),
       );
     }
     return content$.pipe(
       switchMap(published =>
         this.addNode(unitId, item, published).pipe(
-          catchError((error: unknown) => throwError(() => new NodeStageError(error))),
+          catchError((error: unknown) => {
+            this.heldRowKeys.update(keys => new Set(keys).add(resourceRowKey(published.contentId)));
+            return throwError(() => new NodeStageError(error));
+          }),
         ),
       ),
     );
@@ -762,15 +799,24 @@ export class ResourceWizardHostComponent implements OnInit {
     });
   }
 
-  /** Deletes the content a try published and will not use; a failure leaves it as it is. */
-  private discardPublished(id: number): void {
-    const published = this.published.get(id);
-    this.published.delete(id);
-    if (!published) return;
-    // error-toast-exempt: this stale cached content is unused; failed cleanup only leaves an orphaned record.
-    this.contents.deleteContent(published.contentId, { quiet: true }).subscribe({
-      error: () => undefined,
+  /** Deletes the content these tries published and will not use, and ends when all of it is done. */
+  private discardAll(ids: readonly number[]): Observable<void> {
+    const removals = ids.flatMap(id => {
+      const published = this.published.get(id);
+      this.published.delete(id);
+      return published ? [this.deleteQuietly(published.contentId)] : [];
     });
+    return removals.length === 0 ? of(undefined) : forkJoin(removals).pipe(map(() => undefined));
+  }
+
+  /** Deletes content nobody uses. It always ends: a failure only leaves that record behind. */
+  private deleteQuietly(contentId: string): Observable<void> {
+    return this.contents.deleteContent(contentId, { quiet: true }).pipe(
+      map(() => undefined),
+      defaultIfEmpty(undefined),
+      // error-toast-exempt: removing unused content is best effort; failure only leaves an orphaned record.
+      catchError(() => of(undefined)),
+    );
   }
 }
 
