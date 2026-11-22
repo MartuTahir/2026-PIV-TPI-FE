@@ -43651,6 +43651,13 @@
         "AWAITING_AI": "The retest waits for your authorization to use the AI.",
         "READY": "The retest finished. Review the grades and confirm them."
       }
+    },
+    "publish": {
+      "title": "Publishing the new version",
+      "publishing": "Publishing the new version of the challenge…",
+      "failed": "Your changes were saved, but the new version could not be published.",
+      "retry": "Try again",
+      "skip": "Continue without publishing"
     }
   },
   "calibrationFlow": {

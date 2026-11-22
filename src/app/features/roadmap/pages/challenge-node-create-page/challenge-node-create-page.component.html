@@ -2249,3 +2249,7 @@
     <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
   </generic-confirm-modal>
 }
+
+@if (publishingRevisionOf(); as challengeId) {
+  <tpi-revision-publication [challengeId]="challengeId" (finished)="leaveEditedNode()" />
+}

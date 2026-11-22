@@ -43651,6 +43651,13 @@
         "AWAITING_AI": "A reavaliação aguarda sua autorização para usar a IA.",
         "READY": "A reavaliação terminou. Revise as notas e confirme-as."
       }
+    },
+    "publish": {
+      "title": "Publicando a nova versão",
+      "publishing": "Publicando a nova versão do desafio…",
+      "failed": "As alterações foram salvas, mas a nova versão não pôde ser publicada.",
+      "retry": "Tentar novamente",
+      "skip": "Continuar sem publicar"
     }
   },
   "calibrationFlow": {

@@ -146,6 +146,8 @@ class ChallengesServiceStub {
     (id: string, payload: UpdateChallengeRequest, options?: RequestOptions) => Observable<Challenge>
   >(() => of(this.result));
 
+  readonly freezePublication = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+
   getCatalogResource(): ResourceStub<ChallengeResponse> {
     return this.ownChallenges;
   }
@@ -525,6 +527,107 @@ describe('ChallengeCreatePageComponent', () => {
       ).not.toBeNull();
       expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
+    });
+
+    describe('publishing the new revision when the edit ends', () => {
+      function editAs(over: Partial<Challenge>): void {
+        serviceStub.opening.value.set({ opensAt: null });
+        loadChallenge(null);
+        serviceStub.catalog.value.set({ ...mockCreatedChallenge, ...over });
+        fixture.detectChanges();
+        component.title.set('Updated title');
+      }
+
+      it('freezes the revision of a published practical challenge once, then leaves', async () => {
+        editAs({ type: 'PRACTICAL', status: 'PUBLISHED' });
+
+        component.onSubmit();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(serviceStub.freezePublication).toHaveBeenCalledTimes(1);
+        expect(serviceStub.freezePublication).toHaveBeenCalledWith(mockCreatedChallenge.id);
+        expect(navigate).toHaveBeenCalledWith(['/challenges', mockCreatedChallenge.id]);
+      });
+
+      it('holds the way out until the revision is published', async () => {
+        const pending = new Subject<void>();
+        serviceStub.freezePublication.mockReturnValue(pending);
+        editAs({ type: 'PRACTICAL', status: 'PUBLISHED' });
+
+        component.onSubmit();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(navigate).not.toHaveBeenCalled();
+
+        pending.next();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(navigate).toHaveBeenCalledWith(['/challenges', mockCreatedChallenge.id]);
+      });
+
+      it('does not freeze a practical challenge that is not published yet', async () => {
+        editAs({ type: 'PRACTICAL', status: 'DRAFT' });
+
+        component.onSubmit();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(serviceStub.freezePublication).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(['/challenges', mockCreatedChallenge.id]);
+      });
+
+      it('does not freeze a theoretical challenge', async () => {
+        editAs({ type: 'THEORETICAL', status: 'PUBLISHED' });
+
+        component.onSubmit();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(serviceStub.freezePublication).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(['/challenges', mockCreatedChallenge.id]);
+      });
+
+      it('does not freeze when the save goes on to the content editor', async () => {
+        editAs({ type: 'PRACTICAL', status: 'PUBLISHED' });
+
+        component.submitEdit(true);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(serviceStub.freezePublication).not.toHaveBeenCalled();
+        expect(navigate.mock.calls[0]?.[0]).toEqual([
+          '/challenges',
+          'practical',
+          'edit',
+          mockCreatedChallenge.id,
+        ]);
+      });
+
+      it('keeps the save and offers to try again when the freeze fails', async () => {
+        serviceStub.freezePublication.mockReturnValueOnce(throwError(() => new Error('boom')));
+        editAs({ type: 'PRACTICAL', status: 'PUBLISHED' });
+
+        component.onSubmit();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.textContent).toContain('la versión nueva no se pudo publicar');
+        expect(root.textContent).toContain('Reintentar');
+        expect(navigate).not.toHaveBeenCalled();
+
+        const retry = [...root.querySelectorAll('tpi-revision-publication button')].find(button =>
+          button.textContent?.includes('Reintentar'),
+        ) as HTMLButtonElement | undefined;
+        retry?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(serviceStub.freezePublication).toHaveBeenCalledTimes(2);
+        expect(navigate).toHaveBeenCalledWith(['/challenges', mockCreatedChallenge.id]);
+      });
     });
 
     it('saves other changes resending the loaded expired deadline untouched', () => {

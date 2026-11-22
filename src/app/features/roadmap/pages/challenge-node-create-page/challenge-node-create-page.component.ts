@@ -92,6 +92,7 @@ import { TeachingOptionsService } from '../../../challenges/data-access/teaching
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import { RevisionPublicationComponent } from '../../../challenges/practical-challenges/retest/ui/revision-publication/revision-publication.component';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
 import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -493,6 +494,7 @@ const NOTHING_SAVED: Progress = {
     ChallengeRulesStepComponent,
     ComposeQuizPageComponent,
     ExistingChallengeDrawerComponent,
+    RevisionPublicationComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -926,6 +928,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }));
   });
   readonly existingId = signal('');
+  /** The published practical challenge whose new revision is being published after its edit; empty when none. */
+  protected readonly publishingRevisionOf = signal('');
   private readonly needsLoadedChallenge = computed(
     () => !!this.nodeId() || this.source() === 'existing',
   );
@@ -4018,8 +4022,36 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .finally(() => this.saving.set(false));
   }
 
+  /**
+   * Whether the edit that just ended changed a practical challenge that was already published: its new revision
+   * is frozen then, so new attempts and the retest of the submitted ones use it. There is no publish step for the
+   * professor: the challenge is published since it was created.
+   */
+  private editedPublishedPractical(): boolean {
+    const catalog = this.editCatalog.value();
+    const id = this.existingId();
+    return (
+      !!id &&
+      this.source() !== 'replacement' &&
+      this.node()?.challengeId === id &&
+      catalog?.id === id &&
+      catalog.type === 'PRACTICAL' &&
+      catalog.status === 'PUBLISHED'
+    );
+  }
+
   private finishEditedNode(): void {
     this.leaveConfirmed = true;
+    if (this.editedPublishedPractical()) {
+      this.publishingRevisionOf.set(this.existingId());
+      return;
+    }
+    this.leaveEditedNode();
+  }
+
+  /** Leaves the editor once the new revision is published, or when there is none to publish. */
+  protected leaveEditedNode(): void {
+    this.publishingRevisionOf.set('');
     const tree = this.router.parseUrl(this.exitUrl());
     tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
     void this.router.navigateByUrl(tree).finally(() => this.saving.set(false));

@@ -300,4 +300,7 @@
       <p>{{ 'challengeForm.unsavedLeave.warning' | t }}</p>
     </generic-confirm-modal>
   }
+  @if (publishingRevisionOf(); as challengeId) {
+    <tpi-revision-publication [challengeId]="challengeId" (finished)="leaveEdited(challengeId)" />
+  }
 </section>

@@ -97,6 +97,7 @@ import {
   returnsToNode,
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
+import { RevisionPublicationComponent } from '../../practical-challenges/retest/ui/revision-publication/revision-publication.component';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
@@ -117,6 +118,7 @@ import { challengeAuthoringDestination } from '../../utils/challenge-authoring-d
     GenericIcon,
     GenericSkeleton,
     TeachingDestinationPickerComponent,
+    RevisionPublicationComponent,
   ],
   providers: [TechnologySelectionStore],
   templateUrl: './challenge-create-page.component.html',
@@ -1248,6 +1250,38 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.onSubmit();
   }
 
+  /** Whether the edit that was just saved goes on to the content editor, which is where it really ends. */
+  private continuesToContent(): boolean {
+    const practical = this.type() === 'PRACTICAL';
+    const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
+    const evaluatorKnown = !this.evaluatorPlanUnknown();
+    return (
+      practical && (this.continueToContent() || (aiOffered && evaluatorKnown && this.aiEvaluator()))
+    );
+  }
+
+  /**
+   * Whether the saved edit ends here on a practical challenge that was already published: its new revision is
+   * frozen then. There is no publish step for the professor, the challenge is published since it was created.
+   */
+  private endsOnPublishedPractical(): boolean {
+    const catalog = this.catalogResource.value();
+    return (
+      catalog?.type === 'PRACTICAL' && catalog.status === 'PUBLISHED' && !this.continuesToContent()
+    );
+  }
+
+  /** The practical challenge whose new revision is being published after its edit; empty when none. */
+  protected readonly publishingRevisionOf = signal('');
+
+  /** Leaves once the edit is saved and, for a published practical challenge, its new revision is published. */
+  protected leaveEdited(id: string): void {
+    this.publishingRevisionOf.set('');
+    void this.afterEditNavigation(id).finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
   /**
    * Where an edit goes once saved. Continuing, or choosing the AI Evaluator while editing, opens the
    * content editor with the same course context (the plan keeps the AI criteria written there).
@@ -1258,9 +1292,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const practical = this.type() === 'PRACTICAL';
     const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
     const evaluatorKnown = !this.evaluatorPlanUnknown();
-    const toContent = this.continueToContent();
+    const toContent = this.continuesToContent();
     this.continueToContent.set(false);
-    if (practical && (toContent || (aiOffered && evaluatorKnown && this.aiEvaluator()))) {
+    if (toContent) {
       const cohortId = this.aiCohortId();
       return this.router.navigate(['/challenges', 'practical', 'edit', id], {
         queryParams: {
@@ -1306,9 +1340,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       next: () => {
         this.submitting.set(false);
         this.leaveConfirmed = true;
-        void this.afterEditNavigation(id).finally(() => {
-          this.leaveConfirmed = false;
-        });
+        if (this.endsOnPublishedPractical()) {
+          this.publishingRevisionOf.set(id);
+          return;
+        }
+        this.leaveEdited(id);
       },
       error: (err: unknown) => {
         this.submitting.set(false);
