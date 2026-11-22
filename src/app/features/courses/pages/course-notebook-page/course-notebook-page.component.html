@@ -185,11 +185,20 @@
     (saved)="saveNote($event)"
   />
 
-  <app-notebook-source-text-modal
-    [(open)]="textOpen"
-    [text]="textRead()"
-    [loading]="textLoading()"
-    [failed]="textFailed()"
+  <app-notebook-source-viewer-modal
+    [open]="viewer.open()"
+    (openChange)="viewerOpenChange($event)"
+    [name]="viewer.title()"
+    [body]="viewer.body()"
+    [loading]="viewer.loading()"
+    [failed]="viewer.failed()"
+    [link]="viewer.link()"
+    [downloadable]="viewer.downloadable()"
+    [canOpenInNewTab]="viewer.courseFileId() !== null"
+    [busy]="viewer.busy()"
+    (retry)="viewer.reload()"
+    (download)="viewer.downloadOriginal()"
+    (openInNewTab)="viewer.openCourseFileInNewTab()"
   />
 
   <generic-modal

@@ -61,6 +61,11 @@ export interface NotebookSource {
    * none, and a backend that does not send it yet leaves it out.
    */
   readonly url?: string | null;
+  /**
+   * An own file whose original the backend keeps (`GET .../sources/{id}/file`). A backend before it
+   * leaves it out, and a file added before it has none: then only the text read from it is shown.
+   */
+  readonly hasOriginal?: boolean;
 }
 
 /**

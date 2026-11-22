@@ -189,6 +189,17 @@ export class NotebookService {
     );
   }
 
+  /**
+   * The original of an own file, as it was added (`GET .../sources/{id}/file`): a PDF to show, or
+   * another format to download. 404 when the backend did not keep it.
+   */
+  sourceFile(cohortId: string, sourceId: string): Observable<Blob> {
+    return this.http.getBlob(
+      `${notebookPath(cohortId)}/sources/${encodeURIComponent(sourceId)}/file`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
   /** Replaces an own note; a new text or format sends it to be read again. */
   updateNote(
     cohortId: string,

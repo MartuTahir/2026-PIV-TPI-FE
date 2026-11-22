@@ -27693,15 +27693,23 @@
           "failingNotice": "While you answer with your key, the notebook cannot reply. We never switch keys for you."
         }
       },
-      "sourceText": {
-        "title": "Own source",
-        "subtitle": "Text read from the file, read-only",
-        "loading": "Loading the text…",
-        "notice": "This is the text read from the file, the one the agent uses: it is not the original file, and it leaves out code blocks and very short fragments.",
+      "viewer": {
+        "title": "Preview · {{ name }}",
+        "close": "Close",
+        "loading": "Loading the preview…",
+        "failed": "We could not open the preview. Try again.",
         "page": "Page {{ number }}",
         "empty": "There is no text read from this source yet.",
-        "failed": "We could not open the text of the source. Try again.",
-        "close": "Close"
+        "notice": {
+          "notOriginal": "This source was added before we kept original files: you see the text we read from it, without formatting, images or code blocks.",
+          "otherFormat": "The browser cannot show this format: you see the text we read from the file. You can download the original.",
+          "link": "This is the text we read from the page, not the site. To see it as it is, open the original link."
+        },
+        "externalOnly": "This link cannot be shown here. Open it on its site.",
+        "noViewer": "This material cannot be shown here.",
+        "openLink": "Open original link",
+        "download": "Download original",
+        "newTab": "Open in a new tab"
       }
     },
     "indexing": {

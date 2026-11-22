@@ -27693,15 +27693,23 @@
           "failingNotice": "Mientras respondas con tu key, el cuaderno no va a poder contestar. Nunca cambiamos de key por vos."
         }
       },
-      "sourceText": {
-        "title": "Fuente propia",
-        "subtitle": "Texto leído del archivo, solo lectura",
-        "loading": "Cargando el texto…",
-        "notice": "Es el texto que se leyó del archivo y usa el agente: no es el archivo original, y no incluye los bloques de código ni los fragmentos muy cortos.",
+      "viewer": {
+        "title": "Vista previa · {{ name }}",
+        "close": "Cerrar",
+        "loading": "Cargando la vista previa…",
+        "failed": "No pudimos abrir la vista previa. Probá de nuevo.",
         "page": "Página {{ number }}",
-        "empty": "No hay texto leído de esta fuente todavía.",
-        "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
-        "close": "Cerrar"
+        "empty": "Todavía no hay texto leído de esta fuente.",
+        "notice": {
+          "notOriginal": "Esta fuente se agregó antes de que guardáramos los archivos originales: ves el texto que leímos de él, sin formato, imágenes ni bloques de código.",
+          "otherFormat": "El navegador no puede mostrar este formato: ves el texto que leímos del archivo. Podés descargar el original.",
+          "link": "Es el texto que leímos de la página, no el sitio. Para verlo tal cual, abrí el enlace original."
+        },
+        "externalOnly": "Este enlace no se puede mostrar acá. Abrilo en su sitio.",
+        "noViewer": "Este material no se puede mostrar acá.",
+        "openLink": "Abrir enlace original",
+        "download": "Descargar original",
+        "newTab": "Abrir en pestaña nueva"
       }
     },
     "indexing": {

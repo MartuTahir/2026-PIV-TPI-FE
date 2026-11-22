@@ -26,6 +26,10 @@ class HttpStub {
     this.calls.push({ method: 'GET', url, options });
     return of({});
   }
+  getBlob(url: string, options?: RequestOptions): Observable<Blob> {
+    this.calls.push({ method: 'GET blob', url, options });
+    return of(new Blob());
+  }
   post(url: string, body: unknown, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'POST', url, body, options });
     return of({});
@@ -235,6 +239,15 @@ describe('NotebookService', () => {
     expect(http.calls[1].options?.params).toEqual({ conversation_id: 'k1' });
     expect(http.calls[2].options?.params).toBeUndefined();
     expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
+  it('reads the original of an own file as a blob, quietly', () => {
+    const { http, service } = setup();
+    service.sourceFile('c1', 's 1').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET blob /llm/courses/c1/agent/notebook/sources/s%201/file',
+    ]);
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('chooses the key with PUT .../key, quiet and traced', () => {

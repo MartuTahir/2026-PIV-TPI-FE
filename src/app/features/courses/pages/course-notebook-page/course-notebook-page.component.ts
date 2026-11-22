@@ -59,7 +59,6 @@ import {
   NotebookKeyReason,
   NotebookProfile,
   NotebookSource,
-  NotebookSourceText,
   safeExternalUrl,
   isProcessing,
 } from '../../data-access/notebook.models';
@@ -117,7 +116,8 @@ import {
   NotebookSourceEdit,
   NotebookSourceEditModalComponent,
 } from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
-import { NotebookSourceTextModalComponent } from '../../ui/course-notebook/notebook-source-text-modal/notebook-source-text-modal.component';
+import { NotebookSourceViewerModalComponent } from '../../ui/course-notebook/notebook-source-viewer-modal/notebook-source-viewer-modal.component';
+import { NotebookSourceViewer } from '../../data-access/notebook-source-viewer';
 import {
   NotebookLabelRename,
   NotebookLabelsModalComponent,
@@ -258,10 +258,11 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookSettingsDrawerComponent,
     NotebookLabelsModalComponent,
     NotebookSourceEditModalComponent,
-    NotebookSourceTextModalComponent,
+    NotebookSourceViewerModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
   ],
+  providers: [NotebookSourceViewer],
   templateUrl: './course-notebook-page.component.html',
   styleUrl: './course-notebook-page.component.css',
   // The notebook fits the window under the course header: the page itself never scrolls.
@@ -381,13 +382,8 @@ export class CourseNotebookPageComponent {
   /** The section found for each content of the course on screen, so it is looked up once. */
   private readonly materialSections = new Map<string, string>();
 
-  // Viewing an own file: the text read from it, read-only.
-  protected readonly textOpen = signal(false);
-  protected readonly textRead = signal<NotebookSourceText | null>(null);
-  protected readonly textLoading = signal(false);
-  protected readonly textFailed = signal(false);
-  /** The text being read: a new "Ver" cancels it, so a slow answer never shows another file. */
-  private textRequest: Subscription | null = null;
+  /** "Ver material" and "Ver": the source in a modal, read for it; a new one cancels the last. */
+  protected readonly viewer = inject(NotebookSourceViewer);
 
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
@@ -610,9 +606,7 @@ export class CourseNotebookPageComponent {
           this.settingsOpen.set(false);
           this.renameOpen.set(false);
           this.noteOpen.set(false);
-          this.textRequest?.unsubscribe();
-          this.textRequest = null;
-          this.textOpen.set(false);
+          this.viewer.close();
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
@@ -698,10 +692,10 @@ export class CourseNotebookPageComponent {
   }
 
   /**
-   * Opens the real material of a course source in the viewer of Cursos, which checks that the
-   * student can read it and hands a short-lived link; its way back is this notebook. The viewer
-   * only finds a file of a unit when the link says its section (a student cannot list every
-   * section at once), so the section is looked up first, as the course page links it.
+   * Shows the real material of a course source in the modal, read as the viewer of Cursos reads it
+   * (Cursos checks that the student can read it and hands a short-lived link). A file of a unit is
+   * only found in its section's list (a student cannot list every section at once), so the section
+   * is looked up first, as the course page links it.
    */
   private viewMaterial(source: NotebookSource): void {
     if (source.origin === 'own') {
@@ -712,7 +706,7 @@ export class CourseNotebookPageComponent {
     if (!contentId || this.materialBusy()) return;
     const known = this.materialSections.get(contentId);
     if (known) {
-      this.openMaterial(contentId, known);
+      this.showMaterial(source, known);
       return;
     }
     const cohortId = this.cohortId();
@@ -735,7 +729,7 @@ export class CourseNotebookPageComponent {
           if (sectionId && cohortId === this.cohortId()) {
             this.materialSections.set(contentId, sectionId);
           }
-          this.openMaterial(contentId, sectionId);
+          this.showMaterial(source, sectionId);
         },
         // Without the section the viewer would not find a file of a unit: say it here instead.
         error: () => {
@@ -745,42 +739,25 @@ export class CourseNotebookPageComponent {
       });
   }
 
-  private openMaterial(contentId: string, sectionId: string | null): void {
-    void this.router.navigate(['/courses', this.cohortId(), 'files', contentId], {
-      queryParams: { ...(sectionId ? { sectionId } : {}), returnUrl: this.router.url },
-    });
+  private showMaterial(source: NotebookSource, sectionId: string | null): void {
+    if (!source.contentId) return;
+    this.drawerOpen.set(false);
+    this.viewer.showCourse(this.cohortId(), source.contentId, sectionId, source.name);
   }
 
   /**
-   * An own link or video opens in a new tab; an own file shows the text read from it, since the
-   * backend does not keep the original.
+   * An own file shows its original PDF or the text read from it; an own link or video shows the
+   * text read (or its player) and its original address. A note opens in its own editor.
    */
   private viewOwn(source: NotebookSource): void {
-    const link = safeExternalUrl(source.url);
-    if (link) {
-      window.open(link, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (source.kind !== 'file') return;
-    this.textRequest?.unsubscribe();
-    this.textRead.set(null);
-    this.textFailed.set(false);
-    this.textLoading.set(true);
-    this.textOpen.set(true);
+    if (!safeExternalUrl(source.url) && source.kind !== 'file') return;
     this.drawerOpen.set(false);
-    this.textRequest = this.service
-      .sourceText(this.cohortId(), source.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: read => {
-          this.textRead.set(read);
-          this.textLoading.set(false);
-        },
-        error: () => {
-          this.textLoading.set(false);
-          this.textFailed.set(true);
-        },
-      });
+    this.viewer.showOwn(this.cohortId(), source);
+  }
+
+  /** The modal closed by its X, Esc, the backdrop or "Cerrar": what it kept is released. */
+  protected viewerOpenChange(open: boolean): void {
+    if (!open) this.viewer.close();
   }
 
   // ---- Adding, editing and deleting an own source ----------------------------------------
