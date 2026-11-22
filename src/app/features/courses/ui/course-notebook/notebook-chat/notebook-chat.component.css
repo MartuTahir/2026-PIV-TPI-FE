@@ -41,10 +41,9 @@
   gap: var(--space-2);
 }
 
-/* The interactions left, the credits and the own key: one line under the title and the actions. */
+/* The interactions left, the credits and the own key: in the row of the actions, before them. */
 .usage {
   display: flex;
-  flex-basis: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);

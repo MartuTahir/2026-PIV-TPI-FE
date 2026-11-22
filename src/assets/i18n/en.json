@@ -47541,11 +47541,24 @@
       "files": "Files",
       "size": "Maximum size",
       "renews": "Renew",
-      "daily": "every day at {{ time }}",
-      "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values.",
       "links": "Links and notes",
-      "ownKeyCap": "Daily cap with their key"
+      "ownKeyCap": "Daily cap with their key",
+      "renewsAt": "{{ when }} · {{ time }}",
+      "every": {
+        "daily": "Every day",
+        "monthDay": "Every day {{ day }}",
+        "lastDay": "Every month end",
+        "week": {
+          "1": "Every Monday",
+          "2": "Every Tuesday",
+          "3": "Every Wednesday",
+          "4": "Every Thursday",
+          "5": "Every Friday",
+          "6": "Every Saturday",
+          "7": "Every Sunday"
+        }
+      }
     }
   }
 }

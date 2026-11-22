@@ -197,10 +197,21 @@ describe('CohortAiNotebookPageComponent', () => {
     await render(ownKeyFixture());
     page.pickPeriod('MONTHLY');
     expect(page.draft()).toEqual(expect.objectContaining({ limit: '800', day: '1' }));
-    expect(page.nextReset()).toBe('El 1 de cada mes a las 00:00');
+    expect(page.nextReset()).toBe('Cada día 1 · 00:00 hs');
     expect(page.dayOptions()).toHaveLength(32);
     page.update('day', '30');
-    expect(page.nextReset()).toBe('El 30 de cada mes a las 00:00');
+    expect(page.nextReset()).toBe('Cada día 30 · 00:00 hs');
+    page.update('day', '0');
+    expect(page.nextReset()).toBe('Cada fin de mes · 00:00 hs');
+  });
+
+  it('says when the questions renew in the same shape for the three periods', async () => {
+    await render(ownKeyFixture());
+    expect(page.nextReset()).toBe('Cada lunes · 00:00 hs');
+    page.pickPeriod('DAILY');
+    page.update('hour', '8');
+    page.update('minute', '30');
+    expect(page.nextReset()).toBe('Todos los días · 08:30 hs');
   });
 
   it('resets to the institution and discards local changes', async () => {

@@ -4,6 +4,52 @@
     <h2 class="chat-title" [attr.title]="'courses.notebook.title' | t: { course: courseName() }">
       {{ heading() }}
     </h2>
+    <!-- Interactions are not credits: they get no coin. Credits go apart, only when they apply.
+         Same row as the actions, right before "Historial"; it wraps under them when narrow. -->
+    @let count = counter();
+    @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
+      <div class="usage">
+        @if (
+          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
+        ) {
+          <generic-badge tone="success" size="sm">
+            <generic-icon name="key" aria-hidden="true" />
+            {{ 'courses.notebook.usage.ownKey' | t }}
+          </generic-badge>
+        }
+        @if (count.kind === 'interactions') {
+          <span class="interactions">
+            {{
+              (count.lane === 'STUDENT_KEY'
+                ? 'courses.notebook.usage.dailyCap'
+                : 'courses.notebook.usage.interactions'
+              ) | t: { remaining: count.remaining, limit: count.limit }
+            }}
+          </span>
+          @if (resetsLabel()) {
+            <span class="resets">
+              {{ 'courses.notebook.usage.resets' | t: { when: resetsLabel() } }}
+            </span>
+          }
+        }
+        @if (credits(); as amount) {
+          <generic-badge
+            tone="gold"
+            size="sm"
+            [explanation]="'courses.notebook.credits.help' | t"
+            [ariaLabel]="'courses.notebook.credits.amount' | t: { amount: amount }"
+          >
+            <generic-icon name="coin" aria-hidden="true" />
+            {{ 'courses.notebook.credits.amount' | t: { amount: amount } }}
+          </generic-badge>
+        }
+        @if (keyNotice() === 'noKey' && keysLink()) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+            {{ 'courses.notebook.key.addOwn' | t }}
+          </a>
+        }
+      </div>
+    }
     <div class="head-controls">
       <generic-button
         variant="secondary"
@@ -66,51 +112,6 @@
         </button>
       }
     </div>
-    <!-- Interactions are not credits: they get no coin. Credits go apart, only when they apply. -->
-    @let count = counter();
-    @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
-      <div class="usage">
-        @if (
-          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
-        ) {
-          <generic-badge tone="success" size="sm">
-            <generic-icon name="key" aria-hidden="true" />
-            {{ 'courses.notebook.usage.ownKey' | t }}
-          </generic-badge>
-        }
-        @if (count.kind === 'interactions') {
-          <span class="interactions">
-            {{
-              (count.lane === 'STUDENT_KEY'
-                ? 'courses.notebook.usage.dailyCap'
-                : 'courses.notebook.usage.interactions'
-              ) | t: { remaining: count.remaining, limit: count.limit }
-            }}
-          </span>
-          @if (resetsLabel()) {
-            <span class="resets">
-              {{ 'courses.notebook.usage.resets' | t: { when: resetsLabel() } }}
-            </span>
-          }
-        }
-        @if (credits(); as amount) {
-          <generic-badge
-            tone="gold"
-            size="sm"
-            [explanation]="'courses.notebook.credits.help' | t"
-            [ariaLabel]="'courses.notebook.credits.amount' | t: { amount: amount }"
-          >
-            <generic-icon name="coin" aria-hidden="true" />
-            {{ 'courses.notebook.credits.amount' | t: { amount: amount } }}
-          </generic-badge>
-        }
-        @if (keyNotice() === 'noKey' && keysLink()) {
-          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
-            {{ 'courses.notebook.key.addOwn' | t }}
-          </a>
-        }
-      </div>
-    }
   </header>
 
   @if (keyNotice() === 'providerMismatch') {

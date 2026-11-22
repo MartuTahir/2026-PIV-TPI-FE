@@ -363,15 +363,21 @@ export class CohortAiNotebookPageComponent {
     return this.i18n.t('courseNotebookSettings.hintReference', { value, max });
   }
 
-  /** "lunes 08:30", "mañana 08:30", "el día 15 a las 08:30". */
+  /**
+   * When the questions renew, in one short shape for the three periods: "Todos los días · 00:00
+   * hs", "Cada lunes · 00:00 hs", "Cada día 15 · 00:00 hs" or "Cada fin de mes · 00:00 hs".
+   */
   protected nextReset(): string {
     const draft = this.draft();
     if (!draft) return '';
     const time = `${draft.hour.padStart(2, '0')}:${draft.minute.padStart(2, '0')}`;
-    if (draft.period === 'DAILY')
-      return this.i18n.t('courseNotebookSettings.preview.daily', { time });
-    const day = this.dayOptions().find(option => option.value === draft.day)?.label ?? '';
-    return this.i18n.t('courseNotebookSettings.preview.onDay', { day, time });
+    const every = 'courseNotebookSettings.preview.every';
+    let when: string;
+    if (draft.period === 'DAILY') when = this.i18n.t(`${every}.daily`);
+    else if (draft.period === 'WEEKLY') when = this.i18n.t(`${every}.week.${draft.day}`);
+    else if (draft.day === '0') when = this.i18n.t(`${every}.lastDay`);
+    else when = this.i18n.t(`${every}.monthDay`, { day: draft.day });
+    return this.i18n.t('courseNotebookSettings.preview.renewsAt', { when, time });
   }
 
   canLeave(): boolean | Promise<boolean> {

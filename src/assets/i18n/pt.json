@@ -47541,11 +47541,24 @@
       "files": "Arquivos",
       "size": "Tamanho máximo",
       "renews": "Renovam",
-      "daily": "todos os dias às {{ time }}",
-      "onDay": "{{ day }} às {{ time }}",
       "foot": "O que você não mudar segue os valores da instituição.",
       "links": "Links e notas",
-      "ownKeyCap": "Limite diário com a key dele"
+      "ownKeyCap": "Limite diário com a key dele",
+      "renewsAt": "{{ when }} · {{ time }}",
+      "every": {
+        "daily": "Todos os dias",
+        "monthDay": "Todo dia {{ day }}",
+        "lastDay": "Todo fim de mês",
+        "week": {
+          "1": "Toda segunda-feira",
+          "2": "Toda terça-feira",
+          "3": "Toda quarta-feira",
+          "4": "Toda quinta-feira",
+          "5": "Toda sexta-feira",
+          "6": "Todo sábado",
+          "7": "Todo domingo"
+        }
+      }
     }
   }
 }
