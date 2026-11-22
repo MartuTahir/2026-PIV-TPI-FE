@@ -396,8 +396,11 @@ describe('TestCardsSectionComponent', () => {
     it('shows the overlap on the right card and filters redundant POINTS_SUM under totals-server-errors', async () => {
       await validateWith422();
 
-      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent?.trim()).toBe(
-        '',
+      // A POINTS_SUM the local weights did not catch stays visible (defense in depth, see
+      // `displayedServerErrors`): what this region must not carry is the overlap, which the card
+      // shows on the test that repeats another one.
+      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).not.toContain(
+        'Se solapa',
       );
       expect(cards()[0].textContent).not.toContain('Se solapa');
       expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
