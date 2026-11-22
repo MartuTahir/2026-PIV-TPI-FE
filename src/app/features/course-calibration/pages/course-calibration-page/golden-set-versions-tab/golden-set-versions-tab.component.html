@@ -4,10 +4,7 @@
   [attr.aria-busy]="goldenSets.isLoading()"
 >
   <span class="tpi-sr-only" role="status">
-    @if (
-      (goldenSets.isLoading() && !goldenSets.value()) ||
-      (baseVersions.isLoading() && !baseVersions.value())
-    ) {
+    @if (goldenSets.isLoading() && !goldenSets.value()) {
       {{ 'courses.calibration.loading' | t }}
     }
   </span>
@@ -56,17 +53,6 @@
       <!-- ui-review: actions depend on each row's state; GenericTable.actions is the same for every row -->
       <ng-template genericTableCell="actions" let-row>
         <span class="row-actions">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [ariaLabel]="
-              'courses.calibration.goldenSet.openAria'
-                | t: { name: row['name'], version: row['version'] }
-            "
-            (click)="openVersion($any(row['id']))"
-          >
-            {{ 'courses.calibration.open' | t }}
-          </generic-button>
           @if (canWrite() && row['state'] === 'PUBLISHED') {
             <generic-button
               variant="ghost"
@@ -117,40 +103,6 @@
     <h3 id="golden-set-create-title">{{ 'courses.calibration.goldenSet.createTitle' | t }}</h3>
 
     <div class="options">
-      <div class="option">
-        <h4>{{ 'courses.calibration.goldenSet.copyTitle' | t }}</h4>
-        <p class="muted">{{ 'courses.calibration.goldenSet.copyIntro' | t }}</p>
-        @if (baseVersions.isLoading() && !baseVersions.value()) {
-          <generic-skeleton variant="text" [lines]="2" />
-        } @else if (baseVersions.error() && baseOptions().length === 0) {
-          <generic-callout
-            tone="danger"
-            density="compact"
-            [title]="'courses.calibration.goldenSet.baseLoadError.title' | t"
-          >
-            <p>{{ 'courses.calibration.goldenSet.baseLoadError.body' | t }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="baseVersions.reload()">
-              {{ 'courses.calibration.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else if (baseOptions().length === 0) {
-          <p class="muted">{{ 'courses.calibration.goldenSet.noBase' | t }}</p>
-        } @else {
-          <generic-select
-            [label]="'courses.calibration.goldenSet.base' | t"
-            [options]="baseOptions()"
-            [(value)]="baseId"
-          />
-          <div class="actions">
-            <generic-button variant="primary" [disabled]="busy() || !baseId()" (click)="copyBase()">
-              {{
-                (busy() ? 'courses.calibration.creating' : 'courses.calibration.goldenSet.copy') | t
-              }}
-            </generic-button>
-          </div>
-        }
-      </div>
-
       <div class="option">
         <h4>{{ 'courses.calibration.goldenSet.emptyTitle' | t }}</h4>
         <p class="muted">{{ 'courses.calibration.goldenSet.emptyIntro' | t }}</p>

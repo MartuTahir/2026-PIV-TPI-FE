@@ -96,18 +96,26 @@ describe('CatalogOfferComponent', () => {
   });
 
   describe('price', () => {
-    // TODO(ui-kit): GenericOfferCard prints the price as a bare number, so the professor's card
-    // loses the thousands grouping the shop row keeps. It needs a formatted-price input.
+    // TODO(ui-kit): GenericOfferCard prints the price as a bare number, so the professor's list
+    // row loses the thousands grouping the shop card keeps. It needs a formatted-price input.
     it('shows the price in the cards and the list view', () => {
-      expect(renderPriced(350, 'cards').querySelector('.price')?.textContent).toContain('350');
+      expect(renderPriced(350, 'cards').querySelector('.price .tpi-num')?.textContent).toContain(
+        '350',
+      );
       expect(renderPriced(350, 'list').querySelector('.tpi-offer-price')?.textContent).toContain(
         '350',
+      );
+    });
+
+    it('groups the cards price by thousands, like the student card', () => {
+      expect(renderPriced(2000000, 'cards').querySelector('.price .tpi-num')?.textContent).toBe(
+        '2.000.000',
       );
     });
   });
 
   describe('cards view (professor)', () => {
-    it("draws the student's shop card with the offer facts", () => {
+    it('draws the student shop card in manage mode with the offer facts', () => {
       const root = render();
 
       expect(root.querySelector('app-shop-card')).not.toBeNull();
@@ -133,14 +141,14 @@ describe('CatalogOfferComponent', () => {
       expect(bought).toEqual([]);
     });
 
-    it('puts the actions together in the footer: edit and the ⋮ menu', () => {
-      const cta = render().querySelector('.cta');
+    it('projects the actions into the card footer: edit and the ⋮ menu', () => {
+      const cta = render().querySelector('app-shop-card .cta');
 
       expect(cta?.textContent).toContain('Editar');
       expect(cta?.querySelector('generic-dropdown')).not.toBeNull();
     });
 
-    it('keeps a long name whole in the heading', () => {
+    it('shows a long name whole, in the heading', () => {
       const name = 'W'.repeat(150);
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput('offer', {
@@ -161,7 +169,7 @@ describe('CatalogOfferComponent', () => {
         ['INACTIVE', 'Pausada'],
         ['EXPIRED', 'Vencida'],
       ] as const) {
-        const status = render(state).querySelectorAll('.badges generic-badge')[1];
+        const status = render(state).querySelector('.state');
 
         expect(status?.textContent?.trim()).toBe(label);
       }
@@ -178,6 +186,8 @@ describe('CatalogOfferComponent', () => {
       const root = render('ACTIVE', { view: 'list' });
 
       expect(root.querySelector('app-market-item-card')).toBeNull();
+      expect(root.querySelector('app-shop-card')).toBeNull();
+      expect(root.querySelector('generic-offer-card')).not.toBeNull();
       expect(root.querySelector('.tpi-offer-list')).not.toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');

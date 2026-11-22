@@ -18,6 +18,10 @@
         [tone]="run.status === 'notPassed' || run.status === 'serverFailed' ? 'warning' : 'info'"
       >
         {{ 'calibrationFlow.history.explain.' + run.status | t }}
+        @if (run.status === 'notPassed' || run.status === 'serverFailed') {
+          <br />
+          <strong>{{ 'calibrationFlow.history.previousStaysActive' | t }}</strong>
+        }
       </generic-callout>
 
       @if (metricsError()) {
@@ -126,7 +130,10 @@
                     <strong>{{ pointsOrPending(attempt.maxError) }}</strong>
                   </span>
                 </span>
-                @if (attempt.rows.length || attempt.byCriterion.length) {
+                @if (attempt.effect; as effect) {
+                  <app-effect-summary [effect]="effect" />
+                }
+                @if (attempt.rows.length || attempt.byCriterion.length || attempt.team) {
                   <generic-disclosure [title]="'calibrationFlow.history.attemptDetail' | t" flush>
                     @if (attempt.rows.length) {
                       <generic-table
@@ -143,7 +150,7 @@
                           </generic-badge>
                         </ng-template>
                       </generic-table>
-                    } @else {
+                    } @else if (attempt.byCriterion.length) {
                       <ul class="attempt-criteria">
                         @for (item of attempt.byCriterion; track item.key) {
                           <li>
@@ -153,6 +160,9 @@
                         }
                       </ul>
                       <p class="hint">{{ 'calibrationFlow.history.onlyByCriterion' | t }}</p>
+                    }
+                    @if (attempt.team; as team) {
+                      <app-team-cases [team]="team" />
                     }
                   </generic-disclosure>
                 }
@@ -184,26 +194,13 @@
       <generic-button variant="ghost" [disabled]="launchingEdits()" (click)="requestOpen(false)">
         {{ 'calibrationFlow.common.close' | t }}
       </generic-button>
-      @if (run.status === 'passed' && canActivate()) {
-        <generic-button variant="primary" [disabled]="launchingEdits()" (click)="activate.emit()">
-          {{ 'calibrationFlow.history.activate' | t }}
-        </generic-button>
-      }
       @if (editable() && (editing() || acceptedCount() === 0)) {
-        <generic-button
-          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
-          [disabled]="!editReady()"
-          (click)="openEditor()"
-        >
+        <generic-button variant="primary" [disabled]="!editReady()" (click)="openEditor()">
           {{ 'calibrationFlow.scoreEditor.modify' | t }}
         </generic-button>
       }
       @if (editable() && !editing() && acceptedCount() > 0) {
-        <generic-button
-          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
-          [disabled]="launchingEdits()"
-          (click)="launchAccepted()"
-        >
+        <generic-button variant="primary" [disabled]="launchingEdits()" (click)="launchAccepted()">
           {{
             (launchingEdits()
               ? 'calibrationFlow.scoreEditor.launching'
@@ -221,7 +218,7 @@
     @if (editable() && editNote()) {
       <p class="hint not-yet">{{ editNote() }}</p>
     }
-    @if (run.status === 'passed' && !canActivate() && activateNote()) {
+    @if (run.status === 'passed' && activateNote()) {
       <p class="hint not-yet">{{ activateNote() }}</p>
     }
   }

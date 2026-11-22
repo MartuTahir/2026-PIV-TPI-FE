@@ -5811,7 +5811,12 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.publishVisible.set(false);
   });
 
-  it('lays out one card, with the exam switch at the foot of the prerequisites (Figma 2.7b)', () => {
+  const examSwitch = (host: HTMLElement): (HTMLElement & { label?: string }) | undefined =>
+    Array.from(host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch')).find(
+      element => element.label === 'Modo examen',
+    );
+
+  it('lays out one card with the prerequisites, and the exam switch is not in this step', () => {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
     page.next();
@@ -5825,22 +5830,33 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(disclosure).toBeTruthy();
     // «Sin prerrequisitos» by default: folded and out of reach.
     expect(box!.hasAttribute('inert')).toBe(true);
-    const exam = Array.from(
-      host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch'),
-    ).find(element => element.label === 'Modo examen');
-    expect(exam).toBeDefined();
-    // Outside the inert box: an exam needs no prerequisite, so it is reachable without any.
-    expect(exam!.closest('.cn-exam-row')).not.toBeNull();
-    expect(box!.contains(exam!)).toBe(false);
-    expect(exam!.closest('[inert]')).toBeNull();
-    page.setExamMode(true);
-    expect(page.prerequisitesOn()).toBe(false);
-    expect(page.examOn()).toBe(true);
-    expect(host.querySelector('.cn-course-checks generic-switch')).toBeNull();
+    expect(examSwitch(host)).toBeUndefined();
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
     expect(box!.hasAttribute('inert')).toBe(false);
     expect(disclosure!.querySelector('app-prerequisite-finder')).not.toBeNull();
+  });
+
+  it('puts the exam switch in the first step; an exam takes no life, no items and no free attempts', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.form.retries.set('2');
+    fixture.detectChanges();
+    expect(page.step()).toBe('challenge');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(examSwitch(host)).toBeDefined();
+
+    page.setExamMode(true);
+    expect(page.examOn()).toBe(true);
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+    expect(page.form.retries()).toBe('0');
+  });
+
+  it('drops the free attempts when «No consume vida» is chosen', () => {
+    page.form.retries.set('2');
+    page.setLivesMode('NONE');
+    expect(page.form.retries()).toBe('0');
   });
 });
 

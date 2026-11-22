@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings/system-settings.models';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
@@ -11,6 +12,25 @@ import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
 import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { GoalFormComponent } from './goal-form.component';
+
+/**
+ * `dd/MM/yyyy HH:mm` the form writes for an instant: in the zone the app writes dates in
+ * (SYS-02), not in the one of the machine that runs the spec. The picker keeps the local time of
+ * the machine, so the instants below are built from local time and only their text changes zone.
+ */
+function platformText(instant: Date): string {
+  const parts = new Intl.DateTimeFormat('es-AR', {
+    timeZone: DEFAULT_SYSTEM_SETTINGS.timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const part = (type: string): string => parts.find(entry => entry.type === type)?.value ?? '';
+  return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
+}
 
 /** The manage row tpi-market sends for an offer, before `mapOffer`. */
 function rawOf(offer: CourseCatalogManageOffer): Record<string, unknown> {
@@ -947,7 +967,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(closesAt)).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026 12:00.',
+            `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
         );
       });
 
@@ -959,7 +979,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026 12:00.',
+            `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
         );
       });
 
@@ -976,7 +996,9 @@ describe('GoalFormComponent', () => {
         const closesAt = inputLabelled('Fecha y hora de cierre');
         typeInto(closesAt, '2026-12-18T12:02');
         clickButton('Publicar meta');
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:00.');
+        expect(descriptionOf(closesAt)).toContain(
+          `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
+        );
 
         // A minute later, editing another field re-runs the validation on the new clock.
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
@@ -985,7 +1007,9 @@ describe('GoalFormComponent', () => {
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
           '2026-12-18T12:01',
         );
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:01.');
+        expect(descriptionOf(closesAt)).toContain(
+          `La fecha máxima es ${platformText(new Date('2026-12-18T12:01'))}.`,
+        );
       });
     });
 

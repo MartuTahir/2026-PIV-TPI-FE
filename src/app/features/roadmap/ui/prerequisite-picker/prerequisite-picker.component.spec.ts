@@ -253,6 +253,54 @@ describe('PrerequisitePickerComponent', () => {
     expect(rowOf('Unidad 1').textContent).not.toContain('3 elementos');
   });
 
+  it('says a closed section with one element hides "1 elemento", not "1 elementos"', () => {
+    open();
+
+    pointerClick(foldOf('Unidad 2'));
+    fixture!.detectChanges();
+
+    expect(rowOf('Unidad 2').textContent).toContain('1 elemento');
+    expect(rowOf('Unidad 2').textContent).not.toContain('1 elementos');
+  });
+
+  it('keeps a section the teacher opened when the host rebuilds the tree', () => {
+    create(SECTIONS);
+    fixture!.componentRef.setInput('startCollapsed', true);
+    fixture!.detectChanges();
+    pointerClick(foldOf('Unidad 1'));
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+
+    // A store update hands a new array with the same content: the fold must not reset.
+    fixture!.componentRef.setInput('sections', structuredClone(SECTIONS));
+    fixture!.detectChanges();
+
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+    expect(rows().some(row => row.textContent?.includes('Nodo A'))).toBe(true);
+    expect(foldOf('Unidad 2').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps a section open while a search narrows the tree and widens it again', () => {
+    create(SECTIONS);
+    fixture!.componentRef.setInput('startCollapsed', true);
+    fixture!.detectChanges();
+    pointerClick(foldOf('Unidad 1'));
+    fixture!.detectChanges();
+
+    // The finder filters on every keystroke: only Unidad 1 with Nodo B is left.
+    const narrowed: PrerequisiteSection[] = [
+      { ...SECTIONS[0], nodes: [SECTIONS[0].nodes[1]], sections: [] },
+    ];
+    fixture!.componentRef.setInput('sections', narrowed);
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+    expect(rows().some(row => row.textContent?.includes('Nodo B'))).toBe(true);
+
+    fixture!.componentRef.setInput('sections', SECTIONS);
+    fixture!.detectChanges();
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('drops the pick on Esc', () => {
     open(['a']);
     let cleared = 0;

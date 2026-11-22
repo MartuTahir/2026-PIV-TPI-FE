@@ -28,6 +28,7 @@ import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
+import { ShopOffer } from './shop-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
@@ -167,16 +168,15 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
     </ng-template>
 
     @if (!shop() && view() === 'cards') {
-      <!-- The professor's cards: the student's shop card in manage mode, so both stores share one
-           design; it adds the status chip and sales, and projects the manage actions. -->
+      <!-- The professor's cards are the student's shop card in manage mode: same look, no purchase,
+           with the manage actions (edit, and a menu for pause/activate) in its footer. -->
       <app-shop-card [manage]="true" [shop]="manageShop()">
-        <div actions class="manage-actions"><ng-container [ngTemplateOutlet]="actions" /></div>
+        <ng-container actions [ngTemplateOutlet]="actions" />
       </app-shop-card>
     } @else if (!shop()) {
-      <!-- The professor's list: the kit's offer row, with the offer's facts and the manage actions
-           (edit, and a menu for pause/activate). -->
+      <!-- The professor's list: the kit's offer row with the offer's facts and the manage actions. -->
       <generic-offer-card
-        [view]="view()"
+        view="list"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"
@@ -393,14 +393,6 @@ export class CatalogOfferComponent {
     return lackWords(this.i18n, this.lack());
   });
 
-  /** The offer as the shop card takes it: the professor buys nothing, so nothing blocks it. */
-  protected readonly manageShop = computed(() => ({
-    view: this.offer(),
-    lack: 0,
-    soldOut: false,
-    unavailable: false,
-  }));
-
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 
   /** The pause/activate entry of the ⋮ menu, named for what pressing it does right now. */
@@ -408,6 +400,19 @@ export class CatalogOfferComponent {
     this.i18n.lang();
     return [{ id: 'toggle', label: this.i18n.t(this.toggleText()) }];
   });
+
+  /**
+   * The professor's offer in the shape the shop card takes. In manage mode nothing blocks the card,
+   * so `courseClosed`, `maxLivesReached` and `livesRoom` are intentionally not passed.
+   */
+  protected readonly manageShop = computed(
+    (): Pick<ShopOffer, 'view' | 'lack' | 'soldOut' | 'unavailable'> => ({
+      view: this.offer(),
+      lack: 0,
+      soldOut: false,
+      unavailable: false,
+    }),
+  );
 
   /** Stock and sales as one line under the price, urgent when the stock is. */
   protected readonly manageFacts = computed((): GenericOfferFact[] => [

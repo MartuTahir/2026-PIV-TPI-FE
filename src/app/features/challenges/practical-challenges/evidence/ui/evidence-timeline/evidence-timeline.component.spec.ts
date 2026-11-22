@@ -79,6 +79,11 @@ describe('EvidenceTimelineComponent', () => {
   const render = (items: readonly TimelineItem[]): void => {
     fixture.componentRef.setInput('items', items);
     fixture.detectChanges();
+    const element = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
+      ?.nativeElement as HTMLElement | undefined;
+    if (element && typeof element.scrollTo !== 'function') {
+      element.scrollTo = vi.fn();
+    }
   };
 
   /** Paints the virtual rows: the viewport only renders them once it has a height. */

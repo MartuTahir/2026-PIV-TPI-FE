@@ -5,7 +5,11 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ANTHROPIC_CARD, GROQ_CARD, ONNX_CARD } from '../../data-access/llm-provider.fixture';
-import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+import {
+  ProviderCard,
+  ProviderModel,
+  ProviderTestState,
+} from '../../data-access/llm-provider.models';
 import { LlmProviderDetailDrawerComponent } from './llm-provider-detail-drawer.component';
 
 describe('LlmProviderDetailDrawerComponent', () => {
@@ -195,6 +199,63 @@ describe('LlmProviderDetailDrawerComponent', () => {
       const host = render(GROQ_CARD);
 
       expect(host.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
+    });
+  });
+
+  describe('limits', () => {
+    const rows = (host: HTMLElement): HTMLElement[] =>
+      Array.from(host.querySelectorAll('[aria-labelledby="provider-detail-limits"] li'));
+    const withLimits = (limits: Partial<ProviderModel>): ProviderCard => ({
+      ...GROQ_CARD,
+      models: [
+        {
+          id: 'd1',
+          modelId: 'deepseek-v4.1-flash',
+          kind: 'chat',
+          ...limits,
+        },
+      ],
+    });
+
+    it('showsProviderLimitsWithTextAndNoButton', () => {
+      const host = render(withLimits({ limitsCertified: true, limitsSource: 'PROVIDER' }), {
+        canManageLimits: true,
+      });
+
+      expect(rows(host)[0].textContent).toContain('Límites del proveedor ✓');
+      expect(rows(host)[0].querySelector('generic-button')).toBeNull();
+    });
+
+    it('showsManualLimitsAndOffersToRemoveThem', () => {
+      const host = render(withLimits({ limitsCertified: true, limitsSource: 'MANUAL' }), {
+        canManageLimits: true,
+      });
+      const emitted: string[] = [];
+      fixture.componentInstance.clearLimits.subscribe(model => emitted.push(model.id));
+
+      expect(rows(host)[0].textContent).toContain('Cargados a mano por un admin');
+      rows(host)[0].querySelector<HTMLElement>('generic-button button')?.click();
+
+      expect(emitted).toEqual(['d1']);
+    });
+
+    it('withoutLimitsSaysItCannotCalibrateAndOffersToLoadThem', () => {
+      const host = render(withLimits({}), { canManageLimits: true });
+      const emitted: string[] = [];
+      fixture.componentInstance.loadLimits.subscribe(model => emitted.push(model.id));
+
+      expect(rows(host)[0].textContent).toContain('Sin límites certificados');
+      expect(rows(host)[0].querySelector('generic-icon')).not.toBeNull();
+      rows(host)[0].querySelector<HTMLElement>('generic-button button')?.click();
+
+      expect(emitted).toEqual(['d1']);
+    });
+
+    it('aNonAdminSeesTheStateButNoButtons', () => {
+      const host = render(withLimits({}));
+
+      expect(rows(host)[0].textContent).toContain('Sin límites certificados');
+      expect(rows(host)[0].querySelector('generic-button')).toBeNull();
     });
   });
 
