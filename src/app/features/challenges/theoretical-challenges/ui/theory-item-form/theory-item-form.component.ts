@@ -832,8 +832,8 @@ export class TheoryItemFormComponent {
 
   /**
    * Whether reading the course failed, so it is not known if it has AI. An open answer then says so
-   * where the switch goes, with a way to read the course again. The host does not save a new open
-   * question meanwhile: it would be created without the AI correction even in a course that has it.
+   * where the switch goes, with a way to read the course again. Saving is never blocked: the open
+   * question is created without the AI correction and graded by key terms.
    */
   readonly courseAiUnconfirmed = input(false);
 

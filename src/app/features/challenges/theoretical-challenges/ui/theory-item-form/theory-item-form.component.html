@@ -465,8 +465,8 @@
             />
           } @else if (courseAiUnconfirmed()) {
             <!--
-              The course could not be read: whether it has AI is unknown. Said where the switch goes,
-              so a new question is not created without the AI correction by mistake.
+              The course could not be read: whether it has AI is unknown. Said where the switch goes:
+              the question is still saved, without the AI correction, and graded by key terms.
             -->
             <generic-callout
               tone="warning"
