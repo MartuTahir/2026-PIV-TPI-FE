@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,7 @@ import type { Activity, Section } from '../../data-access/roadmap/roadmap.models
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ResourceWizardHostComponent } from './resource-wizard-host.component';
 import type { BatchItemSubmission } from './resource-wizard.batch';
+import { ResourceWizardComponent } from './resource-wizard.component';
 import {
   draftOfTarget,
   type ResourceEditTarget,
@@ -214,6 +216,38 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     expect(finished).not.toHaveBeenCalled();
     expect(handle(fixture).errorMessage()).not.toBe('');
     expect(saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('says the name is taken, not that someone saved first, when the roadmap refuses a repeated name', () => {
+    saveNodeEdit.mockImplementationOnce(
+      (
+        _sectionId: string,
+        _current: unknown,
+        _dto: unknown,
+        _changes: unknown,
+        _ok: () => void,
+        error: (cause: unknown) => void,
+      ) =>
+        error(
+          Object.assign(new Error('Ya existe un elemento con ese nombre'), {
+            status: 409,
+            backendCode: 'ROADMAP_NODE_DUPLICATE_NAME',
+          }),
+        ),
+    );
+    const fixture = create(target());
+    fixture.detectChanges();
+
+    handle(fixture).onSubmitted([editedItem({ title: 'Guía repetida' })]);
+    fixture.detectChanges();
+
+    expect(handle(fixture).errorMessage()).toBe('resourceWizard.errors.titleDuplicate');
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    expect(wizard.state.serverError()).toEqual({
+      field: 'title',
+      message: 'resourceWizard.errors.titleDuplicate',
+    });
   });
 
   it('keeps the wizard open with the typed text when someone saved first (412)', () => {

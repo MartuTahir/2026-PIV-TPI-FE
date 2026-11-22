@@ -608,24 +608,14 @@
             <span>{{ scopeText() }}</span>
           </div>
 
-          <div class="bulk-toolbar" [attr.aria-label]="'resourceWizard.bulk.label' | t">
-            <span>{{ 'resourceWizard.bulk.applyTo' | t }}</span>
-            <generic-button
-              variant="ghost"
+          <div class="bulk-toolbar">
+            <generic-segmented
               size="sm"
-              [class.selected]="bulkTargetMode() === 'all'"
-              (click)="setBulkTargetMode('all')"
-            >
-              {{ 'resourceWizard.bulk.all' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [class.selected]="bulkTargetMode() === 'selected'"
-              (click)="setBulkTargetMode('selected')"
-            >
-              {{ 'resourceWizard.bulk.selected' | t }}
-            </generic-button>
+              [label]="'resourceWizard.bulk.applyTo' | t"
+              [options]="bulkTargetOptions()"
+              [value]="bulkTargetMode()"
+              (valueChange)="setBulkTargetMode($event)"
+            />
           </div>
           <div
             class="resource-settings-list"
@@ -635,7 +625,8 @@
               <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
                 <generic-checkbox
                   [label]="entryName(entry)"
-                  [checked]="bulkSelection().includes(entry.id)"
+                  [checked]="isBulkTarget(entry.id)"
+                  [disabled]="bulkTargetMode() === 'all'"
                   (checkedChange)="toggleBulkSelection(entry.id, $event)"
                 />
                 <div class="inline-options" role="radiogroup">
@@ -645,7 +636,7 @@
                       size="sm"
                       type="button"
                       [class.selected]="entry.state.availability().kind === choice.value"
-                      (click)="selectResource(entry.id); setAvailabilityKind(choice.value)"
+                      (click)="pickRowAvailability(entry.id, choice.value)"
                     >
                       {{ choice.title }}
                     </generic-button>
@@ -655,15 +646,23 @@
             }
           </div>
 
-          <generic-button
-            variant="ghost"
-            size="sm"
-            type="button"
-            [disabled]="bulkTargets().size === 0"
-            (click)="applyAvailabilityToSelected()"
-          >
-            {{ 'resourceWizard.bulk.applySelected' | t }}
-          </generic-button>
+          <div class="bulk-apply">
+            <p class="hint">{{ bulkSourceText() }}</p>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="bulkTargets().size === 0"
+              (click)="applyAvailabilityToSelected()"
+            >
+              {{ bulkApplyLabel() }}
+            </generic-button>
+            <p class="bulk-applied" role="status">
+              @if (bulkApplied()?.step === 2) {
+                {{ bulkApplied()?.text }}
+              }
+            </p>
+          </div>
 
           <!-- «Siempre» has no dates at all. «Desde una fecha» shows only Desde; «Durante un período» both. -->
           @if (state.availability().kind !== 'always') {
@@ -723,24 +722,14 @@
             <span>{{ scopeText() }}</span>
           </div>
 
-          <div class="bulk-toolbar" [attr.aria-label]="'resourceWizard.bulk.label' | t">
-            <span>{{ 'resourceWizard.bulk.applyTo' | t }}</span>
-            <generic-button
-              variant="ghost"
+          <div class="bulk-toolbar">
+            <generic-segmented
               size="sm"
-              [class.selected]="bulkTargetMode() === 'all'"
-              (click)="setBulkTargetMode('all')"
-            >
-              {{ 'resourceWizard.bulk.all' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [class.selected]="bulkTargetMode() === 'selected'"
-              (click)="setBulkTargetMode('selected')"
-            >
-              {{ 'resourceWizard.bulk.selected' | t }}
-            </generic-button>
+              [label]="'resourceWizard.bulk.applyTo' | t"
+              [options]="bulkTargetOptions()"
+              [value]="bulkTargetMode()"
+              (valueChange)="setBulkTargetMode($event)"
+            />
           </div>
           <div
             class="resource-settings-list"
@@ -750,7 +739,8 @@
               <div class="resource-settings-row" [class.active]="entry.id === batch.active().id">
                 <generic-checkbox
                   [label]="entryName(entry)"
-                  [checked]="bulkSelection().includes(entry.id)"
+                  [checked]="isBulkTarget(entry.id)"
+                  [disabled]="bulkTargetMode() === 'all'"
                   (checkedChange)="toggleBulkSelection(entry.id, $event)"
                 />
                 <div class="inline-options" role="radiogroup">
@@ -760,7 +750,7 @@
                       size="sm"
                       type="button"
                       [class.selected]="entry.state.requirement().kind === choice.value"
-                      (click)="selectResource(entry.id); setRequirementKind(choice.value)"
+                      (click)="pickRowRequirement(entry.id, choice.value)"
                     >
                       {{ choice.title }}
                     </generic-button>
@@ -805,15 +795,23 @@
             }
           </div>
 
-          <generic-button
-            variant="ghost"
-            size="sm"
-            type="button"
-            [disabled]="bulkTargets().size === 0"
-            (click)="applyRequirementToSelected()"
-          >
-            {{ 'resourceWizard.bulk.applySelected' | t }}
-          </generic-button>
+          <div class="bulk-apply">
+            <p class="hint">{{ bulkSourceText() }}</p>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="bulkTargets().size === 0"
+              (click)="applyRequirementToSelected()"
+            >
+              {{ bulkApplyLabel() }}
+            </generic-button>
+            <p class="bulk-applied" role="status">
+              @if (bulkApplied()?.step === 3) {
+                {{ bulkApplied()?.text }}
+              }
+            </p>
+          </div>
         </div>
 
         <ng-container *ngTemplateOutlet="resultPanel" />

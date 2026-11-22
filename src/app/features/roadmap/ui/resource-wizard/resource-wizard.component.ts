@@ -208,7 +208,17 @@ export class ResourceWizardComponent {
   readonly deleteRequested = output<void>();
 
   /** The resources of the alta. Public so the parent and the specs can read them. */
-  readonly batch = new ResourceBatchState(() => this.uploadPort());
+  readonly batch = new ResourceBatchState(
+    () => this.uploadPort(),
+    () => this.unitTitles(),
+  );
+  /** Titles already in the unit; in edit mode, without the resource being edited. */
+  private readonly unitTitles = computed(() => {
+    const editedKey = this.editSeed()?.rowKey ?? null;
+    return this.panelRows()
+      .filter(row => row.id !== editedKey)
+      .map(row => row.title);
+  });
   /** Resources targeted by the optional bulk-apply action in steps 2 and 3. */
   protected readonly bulkSelection = signal<readonly number[]>([]);
   protected readonly bulkTargetMode = signal<'all' | 'selected'>('selected');
@@ -486,16 +496,15 @@ export class ResourceWizardComponent {
   });
 
   /**
-   * The new resources as the panel shows them while they are being written. Each one follows the
-   * one before it in the batch, and the first one follows the last resource of the unit.
+   * The new resources as the panel shows them while they are being written, each one with its own
+   * availability and requirement: what the alta will create. Each one follows the one before it in
+   * the batch, and the first one follows the last resource of the unit.
    */
   protected readonly newPanelRows = computed<WizardPanelRow[]>(() => {
     this.i18n.lang();
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     const untitled = t('resourceWizard.panel.untitled');
-    const availability = this.state.availability();
-    const requirement = this.state.requirement();
     const entries = this.batch.items();
     return entries.map((entry, index) => {
       const draft = entry.state.draft();
@@ -507,9 +516,9 @@ export class ResourceWizardComponent {
         id: String(entry.id),
         title: draft.title.trim() || untitled,
         icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
-        availability: availabilityLabel(availability, t),
+        availability: availabilityLabel(entry.state.availability(), t),
         requirement: requirementLabel(
-          requirement,
+          entry.state.requirement(),
           previous ? { title: previous } : null,
           id => this.titleOfPicked(id),
           t,
@@ -593,6 +602,7 @@ export class ResourceWizardComponent {
 
   private missingText(part: MissingPart): string {
     if (part === 'invalid') return this.i18n.t('resourceWizard.batch.invalid');
+    if (part === 'duplicate') return this.i18n.t('resourceWizard.batch.duplicate');
     const what = this.i18n.t(`resourceWizard.batch.what.${part}`);
     return this.i18n.t('resourceWizard.batch.missing', { what });
   }
@@ -722,6 +732,7 @@ export class ResourceWizardComponent {
     this.i18n.lang();
     const reason = this.issueFor('title');
     if (reason === 'missing') return this.i18n.t('resourceWizard.errors.titleMissing');
+    if (reason === 'duplicate') return this.i18n.t('resourceWizard.errors.titleDuplicate');
     if (reason === 'length') {
       return this.i18n.t('resourceWizard.errors.titleLength', {
         min: RESOURCE_TITLE_MIN_LENGTH,
@@ -779,15 +790,41 @@ export class ResourceWizardComponent {
     focusFirstInvalid(this.host.nativeElement, this.injector);
   }
 
-  protected setAvailabilityKind(value: string): void {
+  /**
+   * An option picked on a row. On a checked row (or any row in «Todos») every resource in the scope
+   * moves to that option, each one keeping its own dates; on an unchecked row only that one does.
+   * The row becomes the one in the editor either way.
+   */
+  protected pickRowAvailability(id: number, value: string): void {
     const kind = this.availabilityChoices().find(choice => choice.value === value)?.value;
-    if (kind) this.state.setAvailability({ kind });
+    if (!kind) return;
+    this.selectResource(id);
+    for (const entry of this.rowScope(id)) entry.state.setAvailability({ kind });
+  }
+
+  /** Same as `pickRowAvailability`, for the requirement; each resource keeps its own picks. */
+  protected pickRowRequirement(id: number, value: string): void {
+    const kind = this.requirementChoices().find(choice => choice.value === value)?.value;
+    if (!kind) return;
+    this.selectResource(id);
+    for (const entry of this.rowScope(id)) entry.state.setRequirementKind(kind);
+  }
+
+  /** The resources a row's option reaches: the bulk scope when the row is in it, else the row. */
+  private rowScope(id: number): BatchEntry[] {
+    const items = this.batch.items();
+    if (!this.isBulkTarget(id)) return items.filter(entry => entry.id === id);
+    const targets = this.bulkTargets();
+    return items.filter(entry => targets.has(entry.id));
   }
 
   protected toggleBulkSelection(id: number, checked: boolean): void {
+    // In «Todos» the checkboxes only show the scope; they never change the manual selection.
+    if (this.bulkTargetMode() === 'all') return;
     this.bulkSelection.update(ids =>
       checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter(item => item !== id),
     );
+    this.bulkApplied.set(null);
   }
 
   protected applyAvailabilityToSelected(): void {
@@ -797,6 +834,7 @@ export class ResourceWizardComponent {
     for (const entry of this.batch.items()) {
       if (selected.has(entry.id)) entry.state.availability.set({ ...current });
     }
+    this.announceBulkApplied(2, selected.size);
   }
 
   protected applyRequirementToSelected(): void {
@@ -807,11 +845,57 @@ export class ResourceWizardComponent {
       if (selected.has(entry.id))
         entry.state.requirement.set({ ...current, picked: [...current.picked] });
     }
+    this.announceBulkApplied(3, selected.size);
   }
 
-  protected setBulkTargetMode(mode: 'all' | 'selected'): void {
-    this.bulkTargetMode.set(mode);
-    if (mode === 'all') this.bulkSelection.set(this.batch.items().map(entry => entry.id));
+  /**
+   * Changes only the scope of the bulk action. The manual selection is kept untouched, so going
+   * back to «Seleccionados» restores exactly the resources the teacher had checked.
+   */
+  protected setBulkTargetMode(value: string): void {
+    if (value !== 'all' && value !== 'selected') return;
+    this.bulkTargetMode.set(value);
+    this.bulkApplied.set(null);
+  }
+
+  /** Whether a row's checkbox shows as checked: in «Todos» every resource is reached. */
+  protected isBulkTarget(id: number): boolean {
+    return this.bulkTargetMode() === 'all' || this.bulkSelection().includes(id);
+  }
+
+  protected readonly bulkTargetOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'selected', label: this.i18n.t('resourceWizard.bulk.selected') },
+      { value: 'all', label: this.i18n.t('resourceWizard.bulk.all') },
+    ];
+  });
+
+  /** The resource whose settings the bulk action copies: the one in the editor. */
+  protected readonly bulkSourceText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('resourceWizard.bulk.source', { name: this.entryName(this.batch.active()) });
+  });
+
+  /** Label of the apply button, with how many resources it reaches. */
+  protected readonly bulkApplyLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.bulkTargets().size;
+    return this.bulkTargetMode() === 'all'
+      ? this.i18n.t('resourceWizard.bulk.applyAll', { count })
+      : this.i18n.t('resourceWizard.bulk.applySelected', { count });
+  });
+
+  /** Result of the last bulk action, announced next to its button on the step it was done. */
+  protected readonly bulkApplied = signal<{ readonly step: 2 | 3; readonly text: string } | null>(
+    null,
+  );
+
+  private announceBulkApplied(step: 2 | 3, count: number): void {
+    this.bulkApplied.set({
+      step,
+      text: this.i18n.t('resourceWizard.bulk.applied', { count, total: this.batch.count() }),
+    });
   }
 
   /** The resources the bulk action reaches; ids of removed resources are left out. */
@@ -823,11 +907,6 @@ export class ResourceWizardComponent {
         : this.bulkSelection().filter(id => present.includes(id)),
     );
   });
-
-  protected setRequirementKind(value: string): void {
-    const kind = this.requirementChoices().find(choice => choice.value === value)?.value;
-    if (kind) this.state.setRequirementKind(kind);
-  }
 
   /**
    * Arrows move between the options of a radio group and select the one reached, as the radio

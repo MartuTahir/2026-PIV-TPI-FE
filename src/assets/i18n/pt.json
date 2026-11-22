@@ -61,11 +61,13 @@
     },
     "bulk": {
       "resources": "Recursos",
-      "label": "Aplicar configuração",
-      "applyTo": "Aplicar configuração a:",
+      "applyTo": "Aplicar configuração a",
       "all": "Todos",
       "selected": "Selecionados",
-      "applySelected": "Aplicar esta configuração aos selecionados"
+      "source": "A configuração de «{{ name }}», o recurso que você está editando, é copiada.",
+      "applySelected": "Aplicar aos selecionados ({{ count }})",
+      "applyAll": "Aplicar a todos ({{ count }})",
+      "applied": "Configuração aplicada a {{ count }} de {{ total }} recursos."
     },
     "errors": {
       "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
@@ -73,6 +75,7 @@
       "kindMissing": "Escolha que tipo de recurso é.",
       "titleMissing": "Escreva um título: é o que os alunos veem.",
       "titleLength": "O título deve ter entre {{ min }} e {{ max }} caracteres.",
+      "titleDuplicate": "Já existe um recurso com este nome na unidade. Escolha outro.",
       "descriptionLength": "A descrição não pode ter mais de {{ max }} caracteres.",
       "urlLength": "O endereço não pode ter mais de {{ max }} caracteres.",
       "fieldRefused": "O roadmap não aceita este dado. Revise e tente de novo.",
@@ -159,7 +162,7 @@
     },
     "scope": {
       "one": "Esta configuração será aplicada ao recurso que você está adicionando.",
-      "many": "Esta configuração será aplicada aos {{ count }} recursos que você está adicionando."
+      "many": "Cada um dos {{ count }} recursos que você está adicionando tem sua própria configuração."
     },
     "availability": {
       "question": "Quando eles podem vê-lo?",
@@ -253,6 +256,7 @@
         "content": "conteúdo"
       },
       "invalid": "Revise o conteúdo",
+      "duplicate": "Nome repetido",
       "stillUploading": "Há arquivos sendo enviados. Você pode adicionar quando terminarem.",
       "readyCount": "{{ ready }} de {{ total }} recursos prontos",
       "readyOne": "{{ ready }} de 1 recurso pronto"
