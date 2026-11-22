@@ -37,10 +37,14 @@ describe('SectionEditPageComponent', () => {
   let fixture: ComponentFixture<SectionEditPageComponent>;
   let navigateByUrl: ReturnType<typeof vi.fn>;
   const syncSections = vi.fn();
+  const ensureOpen = vi.fn();
+  const open = vi.fn();
   const roadmaps = signal<unknown[]>([]);
 
   beforeEach(async () => {
     syncSections.mockReset();
+    ensureOpen.mockReset();
+    open.mockReset();
     roadmaps.set([]);
     await TestBed.configureTestingModule({
       imports: [SectionEditPageComponent],
@@ -49,7 +53,7 @@ describe('SectionEditPageComponent', () => {
         provideRouter([]),
         {
           provide: RoadmapStore,
-          useValue: { roadmapStatus: signal('ready'), ensureOpen: vi.fn(), syncSections },
+          useValue: { roadmapStatus: signal('ready'), ensureOpen, open, syncSections },
         },
         { provide: CohortContextFacade, useValue: { canWrite: signal(true) } },
         {
@@ -100,7 +104,16 @@ describe('SectionEditPageComponent', () => {
 
     fixture.componentInstance.onSaved();
 
-    expect(syncSections).toHaveBeenCalledWith(expect.objectContaining({ quiet: true }));
+    expect(syncSections).toHaveBeenCalledWith(
+      expect.objectContaining({ quiet: true, includeSecondary: true }),
+    );
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('opens the secondary roadmap when roadmapId is provided', () => {
+    fixture.componentRef.setInput('roadmapId', 'rm-2');
+    fixture.detectChanges();
+
+    expect(open).toHaveBeenCalledWith(COHORT_ID, 'rm-2');
   });
 });

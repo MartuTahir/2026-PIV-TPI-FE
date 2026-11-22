@@ -76,6 +76,8 @@ export class SectionEditPageComponent {
   /** Route `:cohortId` and `:sectionId`. */
   readonly cohortId = input.required<string>();
   readonly sectionId = input.required<string>();
+  /** Optional secondary roadmap id when opened from a non-primary roadmap. */
+  readonly roadmapId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
 
@@ -144,10 +146,14 @@ export class SectionEditPageComponent {
   });
 
   constructor() {
-    // This route has its own store: open the course so the unit and its rules are there.
+    // This route has its own store: open the course (or secondary roadmap) so the unit and its rules are there.
     effect(() => {
       const cohortId = this.cohortId();
-      untracked(() => this.store.ensureOpen(cohortId));
+      const roadmapId = this.roadmapId();
+      untracked(() => {
+        if (roadmapId) this.store.open(cohortId, roadmapId);
+        else this.store.ensureOpen(cohortId);
+      });
     });
     // The shell scrolls inside: the page starts at its top, and again once it has loaded.
     effect(() => {
@@ -173,7 +179,12 @@ export class SectionEditPageComponent {
 
   /** Saved: course section names are mirrored into the roadmap units, so sync them, then go back. */
   onSaved(): void {
-    this.store.syncSections({ quiet: true, onOk: () => this.leave(), onError: () => this.leave() });
+    this.store.syncSections({
+      quiet: true,
+      includeSecondary: true,
+      onOk: () => this.leave(),
+      onError: () => this.leave(),
+    });
   }
 
   leave(): void {

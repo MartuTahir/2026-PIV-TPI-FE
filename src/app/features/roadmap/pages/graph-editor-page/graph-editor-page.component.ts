@@ -57,7 +57,10 @@ import type { CourseContent } from '../../../courses/data-access/course-content.
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { isHtmlPage } from '../../../courses/data-access/html-page';
 import { SectionsService } from '../../../courses/data-access/sections.service';
-import type { SectionResponse } from '../../../courses/data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  type SectionResponse,
+} from '../../../courses/data-access/section.models';
 import { contentIconName } from '../../../courses/ui/section-resource-list/section-resource-list.component';
 import { RepositorySelectionDrawerComponent } from '../../../courses/pages/repository-selection-page/repository-selection-drawer.component';
 import {
@@ -1402,10 +1405,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
 
-  closeEditDialog(kind: 'biome' | 'rename' | 'zone' | 'move'): void {
+  closeEditDialog(kind: 'biome' | 'zone' | 'move'): void {
     if (this.sectionActionBusy() || this.zoneSaving() || this.moveSectionBusy()) return;
     if (kind === 'biome') this.biomeDialogOpen.set(false);
-    else if (kind === 'rename') this.renamingSectionId.set(null);
     else if (kind === 'zone') this.zoneFormOpen.set(false);
     else this.moveDialogOpen.set(false);
     const origin = this.dialogOrigin;
@@ -1414,8 +1416,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   readonly sectionActionBusy = signal(false);
-  readonly renamingSectionId = signal<string | null>(null);
-  readonly sectionNameDraft = signal('');
+  /** OWN-roadmap unit being edited in `SectionFormModalComponent` (mirrors simple view). */
+  readonly ownSectionEditing = signal<SectionResponse | null>(null);
   readonly deletingSectionId = signal<string | null>(null);
   readonly sectionMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
@@ -1475,6 +1477,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.openSectionRules(section.id);
       return;
     }
+    if (request.action === 'rename') {
+      this.editSectionFromGraph(section);
+      return;
+    }
     if (section.courseSectionId) {
       this.managedSectionAction(section, request.action);
       return;
@@ -1484,11 +1490,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.captureDialogOrigin();
         this.zoneName.set('');
         this.zoneFormOpen.set(true);
-        break;
-      case 'rename':
-        this.captureDialogOrigin();
-        this.sectionNameDraft.set(section.name);
-        this.renamingSectionId.set(section.id);
         break;
       case 'delete':
         this.deletingSectionId.set(section.id);
@@ -1564,7 +1565,74 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
-  readonly managedEditing = signal<SectionResponse | null>(null);
+  /**
+   * Mirrors the simple view (`CohortGeneralPageComponent`): Courses-managed sections navigate to
+   * `SectionEditPage`, while OWN-roadmap units edit in `SectionFormModalComponent`.
+   */
+  private editSectionFromGraph(section: Section): void {
+    const cohortId = this.courseCohortId();
+    if (!cohortId) return;
+    if (section.courseSectionId) {
+      void this.router.navigate(
+        ['/courses', cohortId, 'general', 'sections', section.courseSectionId, 'edit'],
+        {
+          queryParams: {
+            returnUrl: this.router.url,
+            ...(this.store.roadmapId() ? { roadmapId: this.store.roadmapId() } : {}),
+          },
+        },
+      );
+      return;
+    }
+    this.managedError.set('');
+    this.ownSectionEditing.set({
+      id: section.id,
+      courseCohortId: cohortId,
+      title: section.name,
+      description: '',
+      orderIndex: section.order,
+      ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+      isVisible: section.visible !== false,
+      isActive: true,
+      activeActivityCount: section.activities.length,
+      settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+      createdAt: '',
+      updatedAt: '',
+    });
+  }
+
+  /** Saves an OWN-roadmap section edit from `SectionFormModalComponent` (mirrors simple view). */
+  saveOwnSectionEdit(value: SectionFormValue): void {
+    const target = this.ownSectionEditing();
+    const section = target ? this.store.sectionById(target.id) : undefined;
+    if (!target || !section || this.sectionActionBusy()) return;
+    this.sectionActionBusy.set(true);
+    this.managedError.set('');
+    const finish = (): void => {
+      this.ownSectionEditing.set(null);
+      this.sectionActionComplete(section.id);
+    };
+    this.store.editSection(
+      section.id,
+      {
+        name: value.title,
+        description: value.description,
+        xpThreshold: section.xpThreshold,
+        biome: section.biome,
+      },
+      () => {
+        if (value.isVisible !== (section.visible !== false)) {
+          this.store.updateSectionVisibility(section.id, value.isVisible, finish, () =>
+            this.sectionActionFailed(),
+          );
+          return;
+        }
+        finish();
+      },
+      () => this.sectionActionFailed(),
+    );
+  }
+
   readonly managedDeleting = signal<SectionResponse | null>(null);
   readonly managedParent = signal<SectionResponse | null>(null);
   readonly managedError = signal('');
@@ -1666,10 +1734,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.sectionActionFailed();
           return;
         }
-        if (action === 'rename' || action === 'delete' || action === 'add') {
+        if (action === 'delete' || action === 'add') {
           this.sectionActionBusy.set(false);
-          if (action === 'rename') this.managedEditing.set(target);
-          else if (action === 'delete') this.managedDeleting.set(target);
+          if (action === 'delete') this.managedDeleting.set(target);
           else this.managedParent.set(target);
           return;
         }
@@ -1729,35 +1796,28 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   saveManagedSection(value: SectionFormValue): void {
-    const target = this.managedEditing();
     const parent = this.managedParent();
     const id = this.selectedUnitId();
-    if ((!target && !parent) || !id || this.sectionActionBusy()) return;
+    if (!parent || !id || this.sectionActionBusy()) return;
     this.sectionActionBusy.set(true);
     this.managedError.set('');
-    const request = target
-      ? this.coursesSections.updateSection(target.id, {
-          title: value.title,
-          description: value.description,
-          isVisible: value.isVisible,
-        })
-      : this.coursesSections.createSection(this.courseCohortId(), {
-          title: value.title,
-          description: value.description,
-          isVisible: value.isVisible,
-          parentSectionId: parent?.id,
-        });
-    request.subscribe({
-      next: () => {
-        this.managedEditing.set(null);
-        this.managedParent.set(null);
-        this.managedActionComplete(id);
-      },
-      error: () => {
-        this.sectionActionBusy.set(false);
-        this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
-      },
-    });
+    this.coursesSections
+      .createSection(this.courseCohortId(), {
+        title: value.title,
+        description: value.description,
+        isVisible: value.isVisible,
+        parentSectionId: parent.id,
+      })
+      .subscribe({
+        next: () => {
+          this.managedParent.set(null);
+          this.managedActionComplete(id);
+        },
+        error: () => {
+          this.sectionActionBusy.set(false);
+          this.managedError.set(this.i18n.t('graphEditor.sectionActions.failed'));
+        },
+      });
   }
 
   deleteManagedSection(): void {
@@ -1788,21 +1848,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
-  saveSectionName(): void {
-    const section = this.store.sectionById(this.renamingSectionId() ?? '');
-    const name = this.sectionNameDraft().trim();
-    if (!section || name.length < 3 || name.length > 80 || this.sectionActionBusy()) return;
-    this.sectionActionBusy.set(true);
-    this.store.editSection(
-      section.id,
-      { name, xpThreshold: section.xpThreshold, biome: section.biome },
-      () => {
-        this.sectionActionComplete(section.id, 'rename');
-      },
-      () => this.sectionActionFailed(),
-    );
-  }
-
   deleteSection(): void {
     const id = this.deletingSectionId();
     if (!id || this.sectionActionBusy()) return;
@@ -1818,7 +1863,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  private sectionActionComplete(id: string, dialog?: 'biome' | 'rename'): void {
+  private sectionActionComplete(id: string, dialog?: 'biome'): void {
     this.store.reloadConfirmed(
       () => {
         this.sectionActionBusy.set(false);

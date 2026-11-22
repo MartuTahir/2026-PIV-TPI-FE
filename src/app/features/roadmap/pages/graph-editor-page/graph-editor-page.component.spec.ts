@@ -956,6 +956,48 @@ describe('GraphEditorPageComponent creation entry points', () => {
     },
   );
 
+  it('navigates to SectionEditPage when editing a Courses-managed section and opens SectionFormModal for an OWN-roadmap section', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.sectionAction({ id: 'u1', action: 'rename' });
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'edit'],
+      {
+        queryParams: {
+          returnUrl: router.url,
+          roadmapId: 'primary',
+        },
+      },
+    );
+
+    TestBed.resetTestingModule();
+    const own = mount({ roadmap: 'secondary' });
+    const ownStore = TestBed.inject(RoadmapStore);
+
+    own.page.sectionAction({ id: 'u1', action: 'rename' });
+    own.view.detectChanges();
+
+    expect(own.page.ownSectionEditing()?.id).toBe('u1');
+    expect(
+      (own.view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
+    ).not.toBeNull();
+    own.page.saveOwnSectionEdit({ title: 'Renamed', description: 'Desc', isVisible: true });
+    expect(ownStore.editSection).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ name: 'Renamed', description: 'Desc' }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
   it('navigates to RepositorySelectionPage for a Courses section and opens the drawer for an OWN-roadmap unit', () => {
     const { page, sectionsSignal } = mount({});
     sectionsSignal.update(sections =>

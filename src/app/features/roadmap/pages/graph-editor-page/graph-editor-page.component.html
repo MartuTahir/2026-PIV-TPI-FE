@@ -728,42 +728,6 @@
 </generic-modal>
 
 <generic-modal
-  [open]="!!renamingSectionId()"
-  [dismissable]="!sectionActionBusy()"
-  [title]="'graphEditor.dialogs.rename' | t"
-  [closeLabel]="'common.actions.cancel' | t"
-  (openChange)="!$event && closeEditDialog('rename')"
->
-  <generic-input
-    [label]="'graphEditor.sectionActions.rename' | t"
-    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
-    [value]="sectionNameDraft()"
-    (valueChange)="sectionNameDraft.set($event)"
-  />
-  <div footer>
-    <generic-button
-      variant="ghost"
-      [disabled]="sectionActionBusy()"
-      (click)="closeEditDialog('rename')"
-    >
-      {{ 'common.actions.cancel' | t }}
-    </generic-button>
-    <!-- ui-review: one primary per modal footer -->
-    <generic-button
-      variant="primary"
-      [disabled]="
-        sectionActionBusy() ||
-        sectionNameDraft().trim().length < 3 ||
-        sectionNameDraft().trim().length > 80
-      "
-      (click)="saveSectionName()"
-    >
-      {{ 'graphEditor.sectionActions.save' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
   [open]="zoneFormOpen()"
   [dismissable]="!zoneSaving()"
   [title]="'graphEditor.dialogs.newZone' | t"
@@ -869,15 +833,15 @@
   (cancelled)="deletingSectionId.set(null)"
 />
 
-@if (managedEditing(); as section) {
+@if (ownSectionEditing(); as section) {
   <app-section-form-modal
     mode="edit"
     [entityKind]="section.parentSectionId ? 'subsection' : 'section'"
     [section]="section"
     [submitting]="sectionActionBusy()"
     [requestError]="managedError()"
-    (submitted)="saveManagedSection($event)"
-    (cancelled)="managedEditing.set(null)"
+    (submitted)="saveOwnSectionEdit($event)"
+    (cancelled)="ownSectionEditing.set(null)"
   />
 }
 @if (managedCreating()) {
