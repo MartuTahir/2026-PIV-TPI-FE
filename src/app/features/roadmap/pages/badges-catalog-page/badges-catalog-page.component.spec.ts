@@ -253,15 +253,12 @@ describe('BadgesCatalogPageComponent', () => {
       expect(label('.catalog-stats')).toBe('Ayuda: Estadísticas de las insignias');
     });
 
-    it('has a link back to the course, which the teacher does not need', async () => {
+    it('delegates the back link to the shell instead of rendering a duplicate inside the page', async () => {
       await setup([SAMPLE_BADGE], 'STUDENT');
       await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
       harness.detectChanges();
 
-      const back = harness.routeNativeElement!.querySelector('a.back');
-
-      expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
-      expect(back?.textContent).toContain('Curso');
+      expect(harness.routeNativeElement!.querySelector('a.back')).toBeNull();
     });
 
     it('a teacher without the badge catalogue (the GESTOR pack) sends no request', async () => {

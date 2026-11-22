@@ -1,8 +1,12 @@
+<generic-title id="student-home-greeting" [level]="1">
+  {{ greeting() }}
+</generic-title>
+
 <app-pending-survey-notice [survey]="surveyNotice()" />
 
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
-    <generic-title id="student-courses-title" [level]="1">
+    <generic-title id="student-courses-title" [level]="2">
       {{ 'homeSummary.student.coursesTitle' | t }}
     </generic-title>
   </header>
@@ -33,8 +37,11 @@
       <ul
         #track
         class="track"
+        [class.fade-start]="!atStart()"
+        [class.fade-end]="!atEnd()"
         [attr.aria-label]="'homeSummary.student.courses.region' | t"
         (scroll)="updateEdges()"
+        (wheel)="onTrackWheel($event)"
       >
         @for (course of courses(); track course.id) {
           <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos").
@@ -151,7 +158,7 @@
                 [labels]="gradesLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('grades')"
-                (resizeRequested)="resizeWidget('grades')"
+                (sizeChange)="resizeWidget('grades', $event)"
                 (removed)="removeWidget('grades')"
               />
             }
@@ -159,11 +166,12 @@
               <generic-attendance-widget
                 [size]="widget.size"
                 [title]="titleOf('attendance')"
+                [showAction]="false"
                 [items]="attendance()"
                 [loading]="attendanceLoading()"
                 [labels]="attendanceLabels()"
                 [widgetLabels]="widgetLabels()"
-                (resizeRequested)="resizeWidget('attendance')"
+                (sizeChange)="resizeWidget('attendance', $event)"
                 (removed)="removeWidget('attendance')"
               />
             }
@@ -177,7 +185,7 @@
                 [labels]="surveysLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('surveys')"
-                (resizeRequested)="resizeWidget('surveys')"
+                (sizeChange)="resizeWidget('surveys', $event)"
                 (removed)="removeWidget('surveys')"
               />
             }
@@ -191,7 +199,7 @@
                 [labels]="backpackLabels()"
                 [widgetLabels]="widgetLabels()"
                 (actionClicked)="openWidgetPage('backpack')"
-                (resizeRequested)="resizeWidget('backpack')"
+                (sizeChange)="resizeWidget('backpack', $event)"
                 (removed)="removeWidget('backpack')"
               />
             }
@@ -226,6 +234,7 @@
       <generic-attendance-widget
         [size]="size"
         [title]="option.title"
+        [showAction]="false"
         [items]="samples().attendance"
         [labels]="attendanceLabels()"
       />

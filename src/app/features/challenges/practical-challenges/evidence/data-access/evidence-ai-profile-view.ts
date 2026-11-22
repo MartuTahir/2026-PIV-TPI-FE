@@ -5,14 +5,6 @@ import { AiProfileIndicators } from './evidence-ai-usage-profile';
 /** How a key metric reads at a glance: good, worth a look, critical, or not measurable. */
 export type MetricState = 'good' | 'warning' | 'critical' | 'neutral';
 
-/** The semantic tone of the kit that paints each state (never the accent). */
-export const METRIC_TONES: Readonly<Record<MetricState, Tone>> = {
-  good: 'success',
-  warning: 'gold',
-  critical: 'danger',
-  neutral: 'neutral',
-};
-
 /** Thresholds, as whole percents of the share that reads as good or as worth a look. */
 const GOOD_PERCENT = 60;
 const WARNING_PERCENT = 30;
@@ -170,77 +162,4 @@ export function changeParts(indicators: AiProfileIndicators | null | undefined):
     breakdownPart('changes', 'rejected', changes?.rejected, 'primary'),
     breakdownPart('changes', 'reverted', changes?.reverted, 'gold'),
   ];
-}
-
-/** A row of the collapsed detail; `percent` rows are ratios from 0 to 1. */
-export interface DetailRow {
-  readonly key: string;
-  readonly value: number;
-  readonly percent: boolean;
-}
-
-export interface DetailGroup {
-  readonly key: string;
-  readonly rows: DetailRow[];
-}
-
-function detailRow(key: string, value: number | null | undefined, percent = false): DetailRow {
-  return { key, value: count(value), percent };
-}
-
-/**
- * The indicators the tiles and the bars do not show, in groups. A row whose value is 0 or missing
- * is left out, and so is a group left without rows.
- */
-export function detailGroups(indicators: AiProfileIndicators | null | undefined): DetailGroup[] {
-  if (!indicators) return [];
-  const quality = indicators.promptQuality;
-  const iteration = indicators.iteration;
-  const limits = indicators.limits;
-  const groups: DetailGroup[] = [
-    {
-      key: 'beforeAsking',
-      rows: [detailRow('priorActivity', indicators.turnsWithPriorOwnActivityRatio, true)],
-    },
-    {
-      key: 'quality',
-      rows: [
-        detailRow('avgChars', quality?.avgChars),
-        detailRow('withError', quality?.withErrorOrTraceRatio, true),
-        detailRow('withCodeReference', quality?.withCodeReferenceRatio, true),
-        detailRow('withContext', quality?.withContextRatio, true),
-        detailRow('planLike', quality?.planLikePrompts),
-      ],
-    },
-    {
-      key: 'iteration',
-      rows: [
-        detailRow('cycles', iteration?.cycles),
-        detailRow('reAsks', iteration?.reAsks),
-        detailRow('withoutFollowup', iteration?.answersWithoutFollowup),
-      ],
-    },
-    {
-      key: 'ownership',
-      rows: [
-        detailRow('similarity', indicators.ownership?.finalCodeAiSimilarity, true),
-        detailRow('editedAfter', indicators.ownership?.agentChanges?.editedAfter),
-      ],
-    },
-    {
-      key: 'verification',
-      rows: [detailRow('testsImproved', indicators.verification?.testsImprovedAfterOwnEdits)],
-    },
-    {
-      key: 'limits',
-      rows: [
-        detailRow('policyDenials', limits?.policyDenials),
-        detailRow('solutionRequests', limits?.solutionRequests),
-        detailRow('guardActions', limits?.guardActions),
-      ],
-    },
-  ];
-  return groups
-    .map(group => ({ ...group, rows: group.rows.filter(entry => entry.value > 0) }))
-    .filter(group => group.rows.length > 0);
 }

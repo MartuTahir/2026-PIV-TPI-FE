@@ -25,16 +25,8 @@ const SUBFILTERS: Readonly<
   ai: [
     named('aiRequests', ['AI_REQUEST']),
     named('aiResponses', ['AI_RESPONSE']),
-    named('aiTools', ['AI_TOOL_CALL']),
-    named('agentEdits', [
-      'AGENT_EDIT_PROPOSED',
-      'AGENT_EDIT_RESOLVED',
-      'AGENT_EDIT_APPLIED',
-      'AGENT_EDIT_REVERTED',
-    ]),
     named('aiTurns', ['AI_TURN_FINISHED']),
     named('aiBlocked', ['AI_REJECTED', 'AI_POLICY_DENIED']),
-    named('aiSettings', ['IDE_AI_SETTINGS_CHANGED']),
   ],
   terminal: [
     named('terminalCommands', ['PTY_COMMAND']),
@@ -46,8 +38,22 @@ const SUBFILTERS: Readonly<
 };
 
 /**
+ * Types of the `other` category not offered as a subfilter: bookkeeping of the session (the server started
+ * it, the connection changed, consent was recorded) and the environment the team reported. They stay in the
+ * list; they are just not worth a filter of their own. The tools and the agent edits of the tutor are not
+ * offered either: they read inside the conversation of each turn.
+ */
+const NOT_OFFERED: ReadonlySet<string> = new Set([
+  'ENV_REPORTED',
+  'SESSION_STARTED',
+  'SESSION_STATE_CHANGED',
+  'SESSION_CONSENT_RECORDED',
+]);
+
+/**
  * The subfilters of a category that select at least one type recorded in the attempt, so an option never
- * empties the list by itself. The `other` category offers one per recorded type.
+ * empties the list by itself. The `other` category offers one per recorded type, but for the bookkeeping
+ * ones in {@link NOT_OFFERED}.
  * @param category the active trail category
  * @param recorded the types recorded in the attempt
  * @returns the subfilters in display order
@@ -58,7 +64,7 @@ export function timelineSubfilters(
 ): readonly TimelineSubfilter[] {
   if (category === 'other') {
     return [...new Set(recorded)]
-      .filter(type => evidenceTrailCategory(type) === 'other')
+      .filter(type => evidenceTrailCategory(type) === 'other' && !NOT_OFFERED.has(type))
       .sort()
       .map(type => ({ key: type, types: [type], byType: true }));
   }

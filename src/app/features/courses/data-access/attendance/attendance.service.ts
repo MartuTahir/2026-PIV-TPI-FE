@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { InjectionToken, Injectable, inject } from '@angular/core';
 
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -39,6 +39,16 @@ import {
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
+
+/**
+ * Whether the backend can keep the QR of a class fixed. TODO(attendance-static-qr): turn it on once
+ * `setStaticQr` is connected to the tpi-course endpoint; until then «Dejar QR fijo» only says that
+ * it is coming, so the screen never claims a fixed code that keeps rotating.
+ */
+export const STATIC_QR_AVAILABLE = new InjectionToken<boolean>('STATIC_QR_AVAILABLE', {
+  providedIn: 'root',
+  factory: (): boolean => false,
+});
 
 /** Data-access boundary of the attendance module. */
 @Injectable({ providedIn: 'root' })
@@ -113,6 +123,34 @@ export class AttendanceService {
           return response?.content ?? [];
         }),
       );
+  }
+
+  /**
+   * Classes of a cohort on a given day (`YYYY-MM-DD`), as a resource for the screens that show
+   * them. Quiet: the caller shows its own failure.
+   */
+  classesOfDayResource(
+    cohortId: () => string | undefined,
+    date: () => string,
+  ): HttpResourceRef<AttendanceClass[] | undefined> {
+    return this.http.resource<AttendanceClass[]>(
+      () => {
+        const id = cohortId();
+        return id
+          ? {
+              url: `${this.cohortUrl(id)}/classes?date=${encodeURIComponent(date())}&size=100`,
+              context: quiet(),
+            }
+          : undefined;
+      },
+      {
+        parse: (raw: unknown) => {
+          const response = raw as AttendanceClassPageResponse | AttendanceClass[] | null;
+          if (Array.isArray(response)) return response;
+          return response?.content ?? [];
+        },
+      },
+    );
   }
 
   /** Paginated classes of a cohort, optionally filtered by date (`YYYY-MM-DD`). */
@@ -254,6 +292,20 @@ export class AttendanceService {
    */
   qrToken(classId: string): Observable<AttendanceQrToken> {
     return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`, { context: quiet() });
+  }
+
+  /**
+   * Leaves the QR of an open class fixed (`true`) or makes it rotate again (`false`).
+   *
+   * TODO(attendance-static-qr): connect it to the backend once tpi-course defines the endpoint
+   * (in progress). Until then nothing is sent: the choice only lives on the professor's screen, the
+   * code keeps rotating and a reload forgets it. When the backend lands, also read the saved
+   * choice from the class detail instead of starting every class with a rotating code.
+   */
+  setStaticQr(classId: string, enabled: boolean): Observable<void> {
+    void classId;
+    void enabled;
+    return of(undefined);
   }
 
   /**

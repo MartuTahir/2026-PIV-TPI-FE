@@ -955,13 +955,13 @@ describe('ReportConfigFormComponent', () => {
     });
 
     it('render_backendNoteInEnglish_showsTheSpanishReasonInstead', () => {
-      // GIVEN the note the backend sends today for the AI tutor metric
+      // GIVEN an English note from the backend for a metric its source never supplies
       fixture.componentRef.setInput('metrics', [
         {
-          metric: 'AI_TUTOR_USAGE',
-          sourceTeam: 'T03',
+          metric: 'SURVEY_RESPONSES',
+          sourceTeam: 'T02',
           availability: 'NOT_PROVIDED',
-          note: 'The T03 contract (challenge-engine-kafka-events v1) does not carry usoTutorIa or cantidadConsultasIa.',
+          note: 'The T02 contract (course-events v1) does not carry the survey responses.',
         },
       ]);
 
@@ -969,16 +969,67 @@ describe('ReportConfigFormComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(groupReasonOf('Uso del tutor IA')).toBe(
-        'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+      expect(groupReasonOf('Respuestas de encuesta')).toBe(
+        'El módulo de Cursos no informa este dato.',
       );
-      expect(renderedText()).not.toMatch(/\bT03\b|contract|usoTutorIa/);
+      expect(renderedText()).not.toMatch(/\bT02\b|contract|course-events/);
+    });
+
+    it('render_retiredMetricStillInTheCatalog_hasNoCheckboxAndNoReason', () => {
+      // GIVEN a catalog that still lists the AI tutor metric the builder retired
+      fixture.componentRef.setInput('metrics', [
+        ...CATALOG,
+        { metric: 'AI_TUTOR_USAGE', sourceTeam: 'T03', availability: 'NOT_PROVIDED', note: null },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN neither a checkbox nor a group of unavailable metrics shows up for it
+      expect(renderedText()).not.toContain('Uso del tutor IA');
+      expect(reasonHeadings()).toEqual([]);
+    });
+
+    it('render_retiredMetricMarkedAvailable_isNeverOffered', () => {
+      // GIVEN
+      fixture.componentRef.setInput('metrics', [
+        ...CATALOG,
+        { metric: 'AI_TUTOR_USAGE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN the others stay and only the retired one is left out
+      expect(renderedText()).not.toContain('Uso del tutor IA');
+      expect(renderedText()).toContain('Tasa de aprobación');
+      expect(renderedText()).toContain('Alumnos activos');
+    });
+
+    it('preset_withARetiredMetric_dropsItFromTheSelectionAndFromTheReportItSends', () => {
+      // GIVEN a saved template that still names the retired metric next to a valid one
+      fixture.componentRef.setInput('preset', {
+        metrics: ['APPROVAL_RATE', 'AI_TUTOR_USAGE'],
+        groupBy: [],
+        riskLevels: [],
+      });
+      fixture.detectChanges();
+
+      // WHEN
+      component.from.set('2026-09-01');
+      component.to.set('2026-09-30');
+      component.submit();
+
+      // THEN it is not selected, not counted and not sent; the valid one is untouched
+      expect(component.selectedMetrics()).toEqual(['APPROVAL_RATE']);
+      expect(emitted.length).toBe(1);
+      expect(emitted[0].metrics).toEqual(['APPROVAL_RATE']);
     });
 
     it('render_unavailableMetrics_groupsThemByReasonWithTheAwaitingOnesFirst', () => {
       // GIVEN metrics of three sources, the one that is never supplied listed first
       fixture.componentRef.setInput('metrics', [
-        { metric: 'AI_TUTOR_USAGE', sourceTeam: 'T03', availability: 'NOT_PROVIDED', note: null },
+        { metric: 'XP_EARNED', sourceTeam: 'T03', availability: 'NOT_PROVIDED', note: null },
         AWAITING,
         { ...AWAITING, metric: 'SURVEY_RESPONSES' },
         {
@@ -996,7 +1047,7 @@ describe('ReportConfigFormComponent', () => {
       expect(reasonHeadings()).toEqual([
         'Se habilita cuando se complete la integración con el módulo de Cursos.',
         'Se habilita cuando se complete la integración con el módulo de Prácticos.',
-        'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+        'El módulo de Desafíos no informa este dato.',
       ]);
       expect(groupReasonOf('Respuestas de encuesta')).toBe(groupReasonOf('CSAT: % satisfechos'));
     });

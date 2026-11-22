@@ -89,6 +89,11 @@ export class ArcadeFinishSignComponent {
    * grade, no score and no way to the answers.
    */
   readonly correctionVisible = input(true);
+  /**
+   * The submitted answers can be read even with the correction withheld (an attempt that did not
+   * pass): the sign then shows the grade and the way to the answers, without the score.
+   */
+  readonly answersVisible = input(false);
   readonly detail = output<void>();
   readonly back = output<void>();
 

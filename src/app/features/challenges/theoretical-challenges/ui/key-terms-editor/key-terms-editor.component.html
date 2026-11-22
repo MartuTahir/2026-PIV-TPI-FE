@@ -3,97 +3,158 @@
     {{
       (own() ? 'manualCorrection.keyTerms.ownHint' : 'manualCorrection.keyTerms.suggestedHint') | t
     }}
+    {{ 'manualCorrection.keyTerms.plusHint' | t }}
   </p>
 
   @if (terms().length === 0) {
     <p class="hint">{{ 'manualCorrection.keyTerms.empty' | t }}</p>
-  } @else {
-    <ul class="terms" [attr.aria-label]="'manualCorrection.keyTerms.listLabel' | t">
-      @for (term of terms(); track term.term; let index = $index) {
-        <li class="term">
-          <div class="term-head">
-            <generic-badge tone="primary" appearance="soft" size="md">
-              {{ term.term }}
-            </generic-badge>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="saving()"
-              [ariaLabel]="'manualCorrection.keyTerms.removeTermLabel' | t: { term: term.term }"
-              (click)="removeTerm(index)"
-            >
-              {{ 'manualCorrection.keyTerms.remove' | t }}
-            </generic-button>
-          </div>
-          @if (term.synonyms.length > 0) {
-            <ul
-              class="synonyms"
-              [attr.aria-label]="'manualCorrection.keyTerms.synonymsLabel' | t: { term: term.term }"
-            >
-              @for (synonym of term.synonyms; track synonym) {
-                <li class="synonym">
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    {{ synonym }}
-                  </generic-badge>
-                  <generic-button
-                    variant="link"
-                    size="sm"
-                    [disabled]="saving()"
-                    [ariaLabel]="
-                      'manualCorrection.keyTerms.removeSynonymLabel'
-                        | t: { synonym, term: term.term }
-                    "
-                    (click)="removeSynonym(index, synonym)"
-                  >
-                    {{ 'manualCorrection.keyTerms.remove' | t }}
-                  </generic-button>
-                </li>
-              }
-            </ul>
-          }
-          <div class="add-row">
-            <generic-input
-              [label]="'manualCorrection.keyTerms.synonymLabel' | t: { term: term.term }"
-              [placeholder]="'manualCorrection.keyTerms.synonymPlaceholder' | t"
-              [maxlength]="maxLength"
-              [disabled]="saving()"
-              [value]="newSynonyms()[index] ?? ''"
-              (valueChange)="typeSynonym(index, $event)"
-              (keydown.enter)="addSynonym(index)"
-            />
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="saving() || !(newSynonyms()[index] ?? '').trim()"
-              (click)="addSynonym(index)"
-            >
-              {{ 'manualCorrection.keyTerms.addSynonym' | t }}
-            </generic-button>
-          </div>
-        </li>
-      }
-    </ul>
   }
 
-  <div class="add-row">
-    <generic-input
-      [label]="'manualCorrection.keyTerms.termLabel' | t"
-      [placeholder]="'manualCorrection.keyTerms.termPlaceholder' | t"
-      [maxlength]="maxLength"
-      [hint]="atTermLimit() ? ('manualCorrection.keyTerms.limit' | t) : ''"
-      [disabled]="saving() || atTermLimit()"
-      [value]="newTerm()"
-      (valueChange)="newTerm.set($event)"
-      (keydown.enter)="addTerm()"
-    />
-    <generic-button
-      variant="secondary"
-      size="sm"
-      [disabled]="saving() || atTermLimit() || !newTerm().trim()"
-      (click)="addTerm()"
-    >
-      {{ 'manualCorrection.keyTerms.addTerm' | t }}
-    </generic-button>
+  @for (group of groups(); track group.key) {
+    <section class="group">
+      <h4 class="group-label">{{ group.labelKey | t }}</h4>
+      <ul class="flow">
+        @for (item of group.items; track item.index) {
+          <li class="item">
+            <span class="chip" [attr.data-state]="item.state">
+              <generic-badge tone="primary" appearance="soft" size="md">
+                {{ item.term }}
+              </generic-badge>
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [disabled]="saving()"
+                [ariaLabel]="'manualCorrection.keyTerms.removeTermLabel' | t: { term: item.term }"
+                (click)="removeTerm(item.index)"
+              >
+                <generic-icon name="close" [size]="12" />
+              </generic-button>
+            </span>
+
+            @for (synonym of item.synonyms; track synonym) {
+              <span class="chip" data-state="synonym">
+                <generic-badge tone="neutral" appearance="outline" size="sm">
+                  {{ synonym }}
+                </generic-badge>
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [disabled]="saving()"
+                  [ariaLabel]="
+                    'manualCorrection.keyTerms.removeSynonymLabel' | t: { synonym, term: item.term }
+                  "
+                  (click)="removeSynonym(item.index, synonym)"
+                >
+                  <generic-icon name="close" [size]="12" />
+                </generic-button>
+              </span>
+            }
+
+            @if (addingSynonymAt() === item.index) {
+              <span class="adding">
+                <generic-input
+                  data-new-synonym
+                  [inline]="true"
+                  [labelHidden]="true"
+                  [chars]="28"
+                  [label]="'manualCorrection.keyTerms.synonymLabel' | t: { term: item.term }"
+                  [placeholder]="'manualCorrection.keyTerms.synonymPlaceholder' | t"
+                  [maxlength]="maxLength"
+                  [disabled]="saving()"
+                  [value]="newSynonyms()[item.index] ?? ''"
+                  (valueChange)="typeSynonym(item.index, $event)"
+                  (keydown.enter)="addSynonym(item.index)"
+                  (keydown.escape)="closeAdding(); $event.stopPropagation()"
+                />
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="saving() || !(newSynonyms()[item.index] ?? '').trim()"
+                  [ariaLabel]="'manualCorrection.keyTerms.addSynonymLabel' | t: { term: item.term }"
+                  (click)="addSynonym(item.index)"
+                >
+                  {{ 'manualCorrection.keyTerms.confirmAdd' | t }}
+                </generic-button>
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="'manualCorrection.keyTerms.stopAdding' | t"
+                  (click)="closeAdding()"
+                >
+                  <generic-icon name="close" [size]="12" />
+                </generic-button>
+              </span>
+            } @else if (item.synonyms.length < maxSynonyms) {
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [disabled]="saving()"
+                [ariaLabel]="'manualCorrection.keyTerms.addSynonymLabel' | t: { term: item.term }"
+                (click)="openSynonym(item.index)"
+              >
+                <generic-icon name="plus" [size]="12" />
+              </generic-button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <div class="add-term">
+    @if (addingTerm()) {
+      <span class="adding">
+        <generic-input
+          data-new-term
+          [inline]="true"
+          [labelHidden]="true"
+          [chars]="20"
+          [label]="'manualCorrection.keyTerms.termLabel' | t"
+          [placeholder]="'manualCorrection.keyTerms.termPlaceholder' | t"
+          [maxlength]="maxLength"
+          [disabled]="saving() || atTermLimit()"
+          [value]="newTerm()"
+          (valueChange)="newTerm.set($event)"
+          (keydown.enter)="addTerm()"
+          (keydown.escape)="closeAdding(); $event.stopPropagation()"
+        />
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="saving() || atTermLimit() || !newTerm().trim()"
+          [ariaLabel]="'manualCorrection.keyTerms.addTermLabel' | t"
+          (click)="addTerm()"
+        >
+          {{ 'manualCorrection.keyTerms.confirmAdd' | t }}
+        </generic-button>
+        <generic-button
+          variant="quiet"
+          size="sm"
+          [iconOnly]="true"
+          [ariaLabel]="'manualCorrection.keyTerms.stopAdding' | t"
+          (click)="closeAdding()"
+        >
+          <generic-icon name="close" [size]="12" />
+        </generic-button>
+      </span>
+    } @else {
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="saving() || atTermLimit()"
+        (click)="openTerm()"
+      >
+        <generic-icon name="plus" [size]="12" />
+        {{ 'manualCorrection.keyTerms.addTerm' | t }}
+      </generic-button>
+    }
+    @if (atTermLimit()) {
+      <p class="hint">{{ 'manualCorrection.keyTerms.limit' | t }}</p>
+    }
   </div>
 
   @if (error()) {

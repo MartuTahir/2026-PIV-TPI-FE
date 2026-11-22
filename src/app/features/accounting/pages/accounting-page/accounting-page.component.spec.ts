@@ -45,6 +45,8 @@ import type {
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { AccountingPageComponent, richestCourseId } from './accounting-page.component';
 import { AccountingService } from '../../data-access/accounting.service';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
+import type { StudentCreditSummary } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -183,6 +185,8 @@ interface Options {
   balances?: { courseId: string; coins: number }[];
   /** State of the balances read. */
   balancesState?: State;
+  /** AI credits LLM reports as available (V1 text); LLM gives no figure when unset. */
+  aiCredits?: string;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -200,6 +204,8 @@ interface Asked {
   items: () => AccountingHistoryQuery | undefined;
   /** The XP history takes no window: Roadmap cannot narrow it by date. */
   xp: () => XpHistoryQuery | undefined;
+  /** Cohort whose AI credits the page asks LLM for, if any. */
+  aiCredits: () => string | undefined;
 }
 
 interface Opened {
@@ -312,6 +318,23 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           ): HttpResourceRef<BackendXpHistoryPage | undefined> => {
             asked.xp = query;
             return xp;
+          },
+        },
+      },
+      {
+        provide: CourseAiCreditsService,
+        useValue: {
+          myCreditsResource: (
+            cohortId: Asked['aiCredits'],
+          ): HttpResourceRef<StudentCreditSummary | undefined> => {
+            asked.aiCredits = cohortId;
+            return stubResource(
+              options.aiCredits === undefined
+                ? undefined
+                : ({
+                    balance: { available: { credits: options.aiCredits } },
+                  } as unknown as StudentCreditSummary),
+            );
           },
         },
       },
@@ -680,18 +703,44 @@ describe('AccountingPageComponent', () => {
       );
     });
 
-    it('marks the section it shows, with real links that navigate', async () => {
-      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBeNull();
+    it('marks the wallet section it shows, with real links that navigate to the backpack', async () => {
+      const { harness, host } = await open(`/accounting?course=${second.courseId}`);
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBeNull();
 
-      sectionLink(host, 'Billetera')?.click();
+      sectionLink(host, 'Mochila')?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
       expect(url).toContain(`course=${second.courseId}`);
-      expect(url).not.toContain('inventory');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(url).toContain('inventory');
+    });
+
+    it('swaps the section tabs of the backpack for the button of the item movements', async () => {
+      const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(sectionLink(host, 'Mochila')).toBeFalsy();
+      expect(
+        Array.from(host.querySelectorAll('generic-button button')).some(
+          button => button.textContent?.trim() === 'Movimientos de ítems',
+        ),
+      ).toBe(true);
+    });
+
+    it('does not bring the movements drawer back open when the student returns to the backpack', async () => {
+      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      const drawerHead = (): Element | null => document.querySelector('.tpi-drawer-head');
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(drawerHead()).not.toBeNull();
+
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.fixture.whenStable();
+
+      expect(drawerHead()).toBeNull();
     });
 
     it('goes back to the resources from the full list of movements', async () => {
@@ -1184,15 +1233,21 @@ describe('AccountingPageComponent', () => {
 
     it('does not carry the way back to the course the page fell back to', async () => {
       const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
-      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+      const { harness, host } = await open(
+        `/accounting/inventory?course=unknown-course&returnTo=${back}`,
+      );
 
-      // The global section tab and the ledger link must not carry an address for another course.
-      const inventoryTab = Array.from(
-        host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a'),
-      ).find(anchor => anchor.textContent?.includes('Mochila'));
-      expect(inventoryTab?.getAttribute('href')).not.toContain('returnTo');
+      // The backpack has no section tabs: the link of the movements drawer must not carry an
+      // address for another course.
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      // Not settled: once the page rewrites `?course=` to the one it fell back to, the address
+      // names that course and its own way back is the one it keeps.
+      harness.detectChanges();
       expect(
-        host.querySelector('app-item-ledger .see-more')?.getAttribute('href') ?? '',
+        document.querySelector('.ledger-drawer .tpi-drawer-foot a')?.getAttribute('href') ?? '',
       ).not.toContain('returnTo');
     });
 
@@ -1950,5 +2005,37 @@ describe('AccountingPageComponent', () => {
       again.flush(attemptsPage('att-1', 'Quiz de SQL'));
       http.verify();
     });
+  });
+
+  // The AI credits are LLM's: the wallet only shows the figure it reports (tpi-llm#531).
+  describe('AI credits of LLM', () => {
+    it('reads them for the course on screen and links the cell to its "Mis créditos de IA"', async () => {
+      const [course] = COURSES_FIXTURE;
+      const { host, asked } = await open(`/accounting?course=${course.courseId}`, {
+        aiCredits: '37400',
+      });
+
+      expect(asked.aiCredits()).toBe(course.courseId);
+      const cell = host.querySelector('app-economy-stats .res.ai');
+      expect(cell?.textContent).toContain('37.400');
+      expect(cell?.querySelector('a')?.getAttribute('href')).toBe(
+        `/courses/${course.courseId}/my-ai-credits`,
+      );
+    });
+
+    it('leaves the cell out when LLM gives no figure', async () => {
+      const { host } = await open('/accounting');
+
+      expect(host.querySelector('app-economy-stats')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats .res.ai')).toBeNull();
+    });
+
+    for (const url of ['/accounting/movements', '/accounting/inventory']) {
+      it(`never asks LLM outside the wallet (${url})`, async () => {
+        const { asked } = await open(url, { aiCredits: '37400' });
+
+        expect(asked.aiCredits()).toBeUndefined();
+      });
+    }
   });
 });

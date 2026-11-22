@@ -217,6 +217,7 @@ export class ResourceWizardComponent {
   protected readonly bulkSelection = signal<readonly number[]>([]);
   protected readonly bulkTargetMode = signal<'all' | 'selected'>('selected');
   private readonly resultRows = viewChild<ElementRef<HTMLElement>>('resultRows');
+  private readonly requirementPicker = viewChild<ElementRef<HTMLElement>>('requirementPicker');
   /** Key of the seed already applied, so a seed is not applied twice. */
   private seededFor: string | null = null;
   /** What the edit started from: leaving with nothing changed does not ask. */
@@ -237,6 +238,12 @@ export class ResourceWizardComponent {
       const rows = this.resultRows();
       if (rows)
         queueMicrotask(() => (rows.nativeElement.scrollTop = rows.nativeElement.scrollHeight));
+    });
+    effect(() => {
+      const picker = this.requirementPicker();
+      if (picker) {
+        queueMicrotask(() => picker.nativeElement.scrollIntoView?.({ block: 'nearest' }));
+      }
     });
   }
 

@@ -40,7 +40,11 @@ export const MANAGE_COURSE_ROUTES: Routes = [
         path: 'publish',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-        data: { editorTitleKey: 'marketplace.manage.publishStoreTitle', editorKind: 'item' },
+        data: {
+          editorTitleKey: 'marketplace.manage.publishStoreTitle',
+          editorKind: 'item',
+          returnTo: '',
+        },
         loadComponent: () =>
           import('./pages/publish-offer-page/publish-offer-page.component').then(
             m => m.PublishOfferPageComponent,
@@ -56,6 +60,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'chest',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
@@ -70,6 +75,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'auction',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/auction-form-page/auction-form-page.component').then(
@@ -84,6 +90,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'goal',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/publish-goal-page/publish-goal-page.component').then(
@@ -94,7 +101,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
         path: 'edit/:offerId',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-        data: { editorTitleKey: 'marketplace.manage.editTitle' },
+        data: { editorTitleKey: 'marketplace.manage.editTitle', returnTo: '' },
         loadComponent: () =>
           import('./pages/edit-offer-page/edit-offer-page.component').then(
             m => m.EditOfferPageComponent,
@@ -131,20 +138,27 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/auctions-manage-page/auctions-manage-page.component').then(
             m => m.AuctionsManagePageComponent,
           ),
-      },
-      {
-        path: 'new',
-        title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./pages/auction-form-page/auction-form-page.component').then(
-            m => m.AuctionFormPageComponent,
-          ),
+        children: [
+          {
+            path: 'new',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
+            canDeactivate: [unsavedChangesGuard],
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.form.createTitle',
+              editorKind: 'auction',
+              embedded: true,
+              returnTo: 'auctions',
+            },
+            loadComponent: () =>
+              import('./pages/auction-form-page/auction-form-page.component').then(
+                m => m.AuctionFormPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: ':auctionId',
@@ -177,20 +191,27 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/course-goals-manage-page/course-goals-manage-page.component').then(
             m => m.CourseGoalsManagePageComponent,
           ),
-      },
-      {
-        path: 'publish',
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
-        loadComponent: () =>
-          import('./pages/publish-goal-page/publish-goal-page.component').then(
-            m => m.PublishGoalPageComponent,
-          ),
+        children: [
+          {
+            path: 'publish',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.createTitle',
+              editorKind: 'goal',
+              embedded: true,
+              returnTo: 'goals',
+            },
+            loadComponent: () =>
+              import('./pages/publish-goal-page/publish-goal-page.component').then(
+                m => m.PublishGoalPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: ':goalId',
@@ -223,25 +244,32 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/chests-manage-page/chests-manage-page.component').then(
             m => m.ChestsManagePageComponent,
           ),
-      },
-      {
-        path: 'new',
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
-        loadComponent: () =>
-          import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
-            m => m.ChestPublishManagePageComponent,
-          ),
-      },
-      {
-        path: 'publish',
-        redirectTo: 'new',
-        pathMatch: 'full',
+        children: [
+          {
+            path: 'new',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.createTitle',
+              editorKind: 'chest',
+              embedded: true,
+              returnTo: 'chests',
+            },
+            loadComponent: () =>
+              import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
+                m => m.ChestPublishManagePageComponent,
+              ),
+          },
+          {
+            path: 'publish',
+            redirectTo: 'new',
+            pathMatch: 'full',
+          },
+        ],
       },
       {
         path: ':chestId',

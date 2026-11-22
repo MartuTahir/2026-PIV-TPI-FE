@@ -1,10 +1,12 @@
 @if (current(); as course) {
   <div class="course-pill">
+    <!-- ui-kit#550: Remove [appCompactPillCoins] and switch to [compactCoins]="true" once @2026-p4-fe/ui > 0.21.0 releases. -->
     <generic-course-pill
       [courseName]="course.name"
       [level]="level()"
       [lives]="lives()"
       [coins]="coins()"
+      [appCompactPillCoins]="coins()"
       [expanded]="open()"
       controls="course-pill-menu"
       [locale]="i18n.locale()"

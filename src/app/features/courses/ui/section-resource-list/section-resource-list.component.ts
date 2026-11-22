@@ -88,6 +88,7 @@ export interface ResourceEntry {
             <li
               [id]="'course-resource-' + row.key"
               tabindex="-1"
+              [class.resource-blocked]="info?.state === 'blocked'"
               [class.dep-focus]="resourceRoles().get(row.key) === 'focus'"
               [class.dep-prerequisite]="resourceRoles().get(row.key) === 'prerequisite'"
               [class.dep-dimmed]="resourceRoles().get(row.key) === 'dimmed'"
@@ -268,13 +269,10 @@ export interface ResourceEntry {
       padding: 0;
       list-style: none;
     }
-    li.dep-focus,
+    ul:has(.dep-prerequisite) li.dep-focus:not(.resource-blocked),
     li[data-jump='true'] {
       border-radius: var(--radius-control);
-      background: var(--bg-surface-alt);
-      box-shadow:
-        var(--space-1) 0 0 var(--bg-surface-alt),
-        calc(-1 * var(--space-1)) 0 0 var(--bg-surface-alt);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
     }
     li.dep-prerequisite {
       border-radius: var(--radius-control);
@@ -289,7 +287,9 @@ export interface ResourceEntry {
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: var(--space-3);
-      padding-block: var(--space-3);
+      padding: var(--space-3);
+      border-radius: var(--radius-control);
+      transition: background-color 140ms var(--ease-out);
     }
     li + li {
       border-block-start: var(--border-width) solid var(--border-subtle);
@@ -297,6 +297,14 @@ export interface ResourceEntry {
     .resource-icon {
       display: grid;
       place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-control);
+      background: var(--tpi-primary);
+      color: var(--bg-surface);
+    }
+    .resource-blocked .resource-icon {
+      background: var(--tpi-border);
       color: var(--tpi-text-secondary);
     }
     .resource-side {
