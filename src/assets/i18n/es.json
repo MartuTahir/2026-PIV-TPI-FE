@@ -34608,9 +34608,9 @@
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",
       "message": {
-        "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
+        "files": "Hay cambios sin guardar en el desafío: {{ files }}.",
         "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
-        "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "both": "Hay cambios sin guardar en el desafío ({{ files }}) y en la rúbrica ({{ rubric }}).",
         "budget": "Hay un cambio sin guardar en el presupuesto de turnos del asistente.",
         "saving": "Hay un guardado en curso que todavía no terminó."
       },

@@ -831,6 +831,27 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(ids).toContain('execution-limits-timeout-custom-error');
     });
 
+    it('marks the custom input invalid only while its error shows', () => {
+      const host = setupMin();
+      const invalidOf = (id: string): string | null =>
+        host
+          .querySelector<HTMLInputElement>(`[data-testid="${id}-custom"] input`)!
+          .getAttribute('aria-invalid');
+
+      expect(invalidOf('timeout')).not.toBe('true');
+      expect(invalidOf('memory')).not.toBe('true');
+
+      typeMin(host, 'timeout-custom', '10');
+      typeMin(host, 'memory-custom', '100');
+      expect(invalidOf('timeout')).toBe('true');
+      expect(invalidOf('memory')).toBe('true');
+
+      typeMin(host, 'timeout-custom', '45');
+      typeMin(host, 'memory-custom', '512');
+      expect(invalidOf('timeout')).not.toBe('true');
+      expect(invalidOf('memory')).not.toBe('true');
+    });
+
     it('shows the notice that saved limits were raised only when asked to', () => {
       const host = setupMin();
       expect(host.querySelector('[data-testid="limits-raised-notice"]')).toBeNull();
