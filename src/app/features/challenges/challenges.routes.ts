@@ -34,6 +34,10 @@ export const CHALLENGES_ROUTES: Routes = [
             m => m.ChallengeCreatePageComponent,
           ),
       },
+      // The library and the marketplace no longer exist. Kept so links opened before the
+      // removal do not fall into `:challengeId`.
+      { path: 'library', pathMatch: 'full', redirectTo: '/courses' },
+      { path: 'marketplace', pathMatch: 'full', redirectTo: '/courses' },
       {
         // Read-only staff preview (#302): no attempt, no lives, no items.
         path: ':challengeId/preview',

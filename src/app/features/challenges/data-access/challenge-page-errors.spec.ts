@@ -60,11 +60,11 @@ describe('challenge page errors', () => {
   });
 
   it('distinguishes an offline response from an unknown failure', () => {
-    expect(challengeLoadErrorKey(new HttpErrorResponse({ status: 0 }), 'challengeLibrary')).toBe(
-      'challengeLibrary.errors.network',
+    expect(challengeLoadErrorKey(new HttpErrorResponse({ status: 0 }), 'myQuizzes')).toBe(
+      'myQuizzes.errors.network',
     );
-    expect(challengeLoadErrorKey(new Error('Unknown failure'), 'challengeLibrary')).toBe(
-      'challengeLibrary.errors.generic',
+    expect(challengeLoadErrorKey(new Error('Unknown failure'), 'myQuizzes')).toBe(
+      'myQuizzes.errors.generic',
     );
   });
 

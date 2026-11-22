@@ -38,10 +38,19 @@ describe('CHALLENGES_ROUTES titles', () => {
     expect(detail?.component).toBe(ChallengeDetailPageComponent);
   });
 
-  it('serves no screen on the bare /challenges address', () => {
+  it('sends the catalog, library and marketplace addresses to the courses', () => {
+    for (const path of ['', 'library', 'marketplace']) {
+      const route = ROUTES.find(candidate => candidate.path === path && candidate.redirectTo);
+
+      expect(route?.redirectTo).toBe('/courses');
+      expect(route?.pathMatch).toBe('full');
+    }
+  });
+
+  it('serves no screen on the bare /challenges address, the library or the marketplace', () => {
     const bare = ROUTES.filter(
       route =>
-        (route.path ?? '') === '' &&
+        ['', 'library', 'marketplace'].includes(route.path ?? '') &&
         route.pathMatch === 'full' &&
         (route.component ?? route.loadComponent),
     );
