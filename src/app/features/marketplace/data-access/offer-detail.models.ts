@@ -3,7 +3,8 @@ import { I18nPort } from '../../../core/i18n';
 import type { StoredItemIcon } from './item-icon';
 
 /** Item types offered by the Market base templates. */
-export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
+export type OfferItemType =
+  'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS' | 'ROBOT_SKIN';
 
 /** Which challenges a SHIELD protects. */
 export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
@@ -41,6 +42,8 @@ export interface StorefrontOffer extends StoredItemIcon {
   readonly courseId: string;
   readonly templateId: string;
   readonly itemType: OfferItemType;
+  /** ROBOT_SKIN only: which skin the offer sells. */
+  readonly robotSkinId?: string | null;
   readonly name: string;
   readonly description?: string | null;
   readonly coinPrice: number;
