@@ -142,6 +142,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const mockIsLoading = signal(false);
   const mockError = signal<unknown>(undefined);
   const reloadSpy = vi.fn();
+  const reloadTotalSpy = vi.fn();
   const wallet = signal<CourseWallet | null | undefined>(undefined);
   const accountState = signal<BackendAccountState | undefined>(undefined);
 
@@ -150,6 +151,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
     reload: reloadSpy,
+    reloadTotal: reloadTotalSpy,
   });
 
   function element(): HTMLElement {
@@ -233,6 +235,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     reloadAccount.mockClear();
     walletFlightSpy = vi.fn();
     reloadSpy.mockReset();
+    reloadTotalSpy.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
@@ -1425,22 +1428,38 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       vi.useFakeTimers();
       const page = pollingPage();
       reloadSpy.mockClear();
+      reloadTotalSpy.mockClear();
 
+      // One catalog page and one total per type filter (all, shield, XP, coins, life, AI credits).
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
-      expect(reloadSpy).toHaveBeenCalled();
-      const callsAfterFirstTick = reloadSpy.mock.calls.length;
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(6);
 
-      // While busy (loading), tick is skipped
       mockIsLoading.set(true);
       page.detectChanges();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
-      expect(reloadSpy).toHaveBeenCalledTimes(callsAfterFirstTick);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(6);
 
-      // Once not loading, next tick reloads again
       mockIsLoading.set(false);
       page.detectChanges();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
-      expect(reloadSpy.mock.calls.length).toBeGreaterThan(callsAfterFirstTick);
+      expect(reloadSpy).toHaveBeenCalledTimes(2);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(12);
+    });
+
+    it('keeps the offers on screen, without skeletons, while a background read runs', () => {
+      mockValue.set([OFFER]);
+      const page = pollingPage();
+      const shown = (): number =>
+        elementOf(page).querySelectorAll('app-shop-card, app-shop-offer-card').length;
+      expect(shown()).toBeGreaterThan(0);
+
+      mockIsLoading.set(true);
+      page.detectChanges();
+
+      expect(shown()).toBeGreaterThan(0);
+      expect(elementOf(page).querySelector('.offers-area generic-skeleton')).toBeNull();
     });
   });
 });
