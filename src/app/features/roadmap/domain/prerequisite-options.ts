@@ -230,8 +230,9 @@ function savedElementsOf(
 }
 
 /**
- * The offer of an owner that may require nothing (a life-recovery node): only what it has saved,
- * blocked, so an old prerequisite can still be named and taken out but nothing new is picked.
+ * The offer of an owner that may require nothing (a life-recovery node): only what it has saved.
+ * Saved elements stay selectable, so an old prerequisite can still be taken out; only a section kept
+ * just to hold a saved node comes blocked, so nothing new is picked.
  */
 function savedOnlyOptions(
   sections: readonly Section[],

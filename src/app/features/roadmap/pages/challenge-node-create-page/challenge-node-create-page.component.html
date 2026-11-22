@@ -748,6 +748,14 @@
                       </p>
                     }
                     @if (recoveryOnly() !== '1') {
+                      @if (recoveryDropsMinXp()) {
+                        <p class="cn-prereq-line" role="status">
+                          {{
+                            'challengeNodeCreate.course.recoveryDropsMinXp'
+                              | t: { xp: savedMinXp() ?? 0 }
+                          }}
+                        </p>
+                      }
                       @if (!prerequisitesShown()) {
                         <p class="cn-prereq-line">
                           {{ 'challengeNodeCreate.course.recoveryNoPrerequisites' | t }}
@@ -896,6 +904,14 @@
                       stack
                     >
                       <div class="cn-stack cn-fill">
+                        @if (recoveryDropsMinXp()) {
+                          <p class="cn-rule-empty" role="status">
+                            {{
+                              'challengeNodeCreate.course.recoveryDropsMinXp'
+                                | t: { xp: savedMinXp() ?? 0 }
+                            }}
+                          </p>
+                        }
                         @if (!prerequisitesShown()) {
                           <!-- A life-recovery node opens as soon as lives run out: it requires nothing. -->
                           <p class="cn-rule-empty">

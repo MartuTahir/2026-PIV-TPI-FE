@@ -192,6 +192,11 @@ describe('requirementCanvasOf', () => {
     expect(requirementItemsOf(canvas!)[0].reasons).toContain('recoveryOwner');
     expect(canvas!.units.every(item => !item.eligible)).toBe(true);
     expect(canvas!.units[0].nodeNames).toEqual(['Nodo a', 'Nodo r']);
+    // A picker offers it no minimum XP and no groups: its rule is only emptied.
+    expect(canvas!.ownerMayRequire).toBe(false);
+    expect(
+      requirementCanvasOf([unit('u1', [node('a'), node('b')])], 'node', 'a')!.ownerMayRequire,
+    ).toBe(true);
   });
 
   it('keeps a saved prerequisite that is a recovery node, so it can be taken out', () => {

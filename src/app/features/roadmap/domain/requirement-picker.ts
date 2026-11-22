@@ -65,6 +65,11 @@ export interface RequirementCanvas {
   readonly units: readonly RequirementUnit[];
   /** Owner unit, when the owner is a node. */
   readonly ownerUnitId?: string;
+  /**
+   * Whether the owner may require anything. `false` for a life-recovery node: its rule can only be
+   * emptied, so a picker offers no minimum XP and no groups. Left out, it may.
+   */
+  readonly ownerMayRequire?: boolean;
 }
 
 /**
@@ -166,6 +171,7 @@ export function requirementCanvasOf(
   return {
     ownerName: ownerNode.name,
     ownerUnitId: ownerUnit.id,
+    ownerMayRequire: mayRequire,
     units: all.map((section, order) => {
       const nodes = section.activities.filter(isEditableActivity).filter(shown);
       const verdict = validate({ kind: 'node', id: ownerId }, { kind: 'section', id: section.id });

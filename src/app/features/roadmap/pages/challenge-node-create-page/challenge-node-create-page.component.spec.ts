@@ -1663,6 +1663,18 @@ describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node'
     expect(page.ruleMarked()).toEqual([]);
     expect(page.ruleDraft().op).toBe('AND');
   });
+
+  it('says a saved minimum XP goes when the node is saved as a recovery one', async () => {
+    await edit({ ...recovery, rule: { op: 'AND', minXp: 200, operands: [] } });
+
+    // The wizard has no field for it: it is said, not dropped silently.
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(page.recoveryDropsMinXp()).toBe(true);
+    expect(page.savedMinXp()).toBe(200);
+
+    page.setLivesMode('STANDARD');
+    expect(page.recoveryDropsMinXp()).toBe(false);
+  });
 });
 
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {

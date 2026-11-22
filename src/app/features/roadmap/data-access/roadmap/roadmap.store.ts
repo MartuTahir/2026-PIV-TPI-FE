@@ -1535,42 +1535,9 @@ export class RoadmapStore {
         });
       else this.updateAvailability(id, true, saveRules, onError);
     };
-    const failed = options.onInlineError ?? onError;
-    const saveNode = (onNodeError: (err: unknown) => void = failed): void =>
-      this.editActivity(sectionId, id, dto, saveAvailability, onNodeError, {
-        inlineError: options.inlineError,
-      });
-    // A recovery node requires nothing, so its rules are never saved after it. When the teacher
-    // took out the prerequisites it still had saved, they are cleared first: the roadmap refuses to
-    // turn a node that still requires something into a recovery one.
-    const saved = savedNodeRuleOf(current, this.connections());
-    const clearsSavedRule =
-      dto.livesPolicy === 'RECOVERY' &&
-      changes.ruleIds?.length === 0 &&
-      (saved.operands.length > 0 || saved.minXp !== undefined);
-    const courseCohortId = this.courseCohortId();
-    if (!clearsSavedRule || !courseCohortId) return saveNode();
-    // The two requests are not one: if the node then fails to save, its rule is put back, so a
-    // failed save leaves the node as it was. Neither step says «rules saved» on its own.
-    const restoreSavedRule = (err: unknown): void => {
-      this.port.updateRuleTree(courseCohortId, id, saved).subscribe({
-        next: () => {
-          this.reload();
-          failed(err);
-        },
-        error: () => {
-          this.reload();
-          this.feedback.error(this.i18n.t('roadmapStore.recoveryRuleNotRestored'));
-          failed(err);
-        },
-      });
-    };
-    this.port.updateRules(courseCohortId, id, changes.ruleMode ?? 'AND', []).subscribe({
-      next: () => saveNode(restoreSavedRule),
-      error: err => {
-        this.reportFailure(err, 'roadmapStore.rulesFailed', { inlineError: options.inlineError });
-        failed(err);
-      },
+    // A recovery node's rules are cleared by editActivity itself, before the node is saved.
+    this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+      inlineError: options.inlineError,
     });
   }
 
@@ -1604,6 +1571,11 @@ export class RoadmapStore {
     // node is saved with the new profile.
     const cleanup =
       dto.livesPolicy === 'RECOVERY' && this.recoveryCleanupNeeded(activityId, before);
+    // Every rule the cleanup is about to change, as it is now: if the node is then not saved, they
+    // are put back, so a failed save leaves the roadmap as it was.
+    const touched = cleanup ? this.recoveryRulesSnapshot(activityId, before) : [];
+    const failWithRestore = (err: unknown): void =>
+      this.restoreRules(courseCohortId, touched, () => onError(err));
     const update = (): void => {
       this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
         next: saved => {
@@ -1620,13 +1592,14 @@ export class RoadmapStore {
         error: err => {
           if (isContentLinkFailure(err)) {
             // The rest of the edit is stored: show it. The form stays open to pick the material again.
+            // The node is saved as a recovery one, so the rules it cleared are not put back.
             this.reload();
             this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
             onError(err);
             return;
           }
           this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
-          onError(err);
+          failWithRestore(err);
         },
       });
     };
@@ -1635,9 +1608,59 @@ export class RoadmapStore {
       return;
     }
     this.clearRecoveryRules(activityId, update, err => {
-      this.reload();
       this.feedback.error(this.message(err, 'roadmapStore.recoveryRulesFailed'));
-      onError(err);
+      // Some of the clears may have gone through: they are put back too.
+      failWithRestore(err);
+    });
+  }
+
+  /**
+   * The rules a recovery cleanup changes, as they are now: the node's own one and those of the
+   * other nodes that require it, each with its tree or its flat rule.
+   */
+  private recoveryRulesSnapshot(
+    activityId: string,
+    before: Activity | undefined,
+  ): { nodeId: string; rule: RuleGroup }[] {
+    const snapshot: { nodeId: string; rule: RuleGroup }[] = [];
+    if (before)
+      snapshot.push({ nodeId: activityId, rule: savedNodeRuleOf(before, this.connections()) });
+    for (const other of withSubsections(this.sections()).flatMap(section => section.activities)) {
+      if (other.id === activityId) continue;
+      const rule = combinedRuleOf(other);
+      const flat = prerequisitesOf(this.connections(), other.id);
+      const inTree = !!rule && ruleLeaves(rule).includes(activityId);
+      if (!inTree && !flat.includes(activityId)) continue;
+      snapshot.push({ nodeId: other.id, rule: savedNodeRuleOf(other, this.connections()) });
+    }
+    return snapshot;
+  }
+
+  /**
+   * Puts back the rules a failed recovery save had already changed, then runs `done`. When they
+   * cannot be put back, says so: the teacher has to add them again.
+   */
+  private restoreRules(
+    courseCohortId: string,
+    rules: readonly { nodeId: string; rule: RuleGroup }[],
+    done: () => void,
+  ): void {
+    if (rules.length === 0) {
+      done();
+      return;
+    }
+    forkJoin(
+      rules.map(({ nodeId, rule }) => this.port.updateRuleTree(courseCohortId, nodeId, rule)),
+    ).subscribe({
+      next: () => {
+        this.reload();
+        done();
+      },
+      error: () => {
+        this.reload();
+        this.feedback.error(this.i18n.t('roadmapStore.recoveryRuleNotRestored'));
+        done();
+      },
     });
   }
 

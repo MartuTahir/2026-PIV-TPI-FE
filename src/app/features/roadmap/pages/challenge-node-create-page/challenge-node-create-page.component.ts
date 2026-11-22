@@ -1539,6 +1539,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisitesShown = computed(
     () => this.prerequisitesAllowed() || this.prerequisitesRemovable(),
   );
+  /** Minimum XP the saved rule of the node asks for; the wizard has no field for it. */
+  readonly savedMinXp = signal<number | undefined>(undefined);
+  /**
+   * A saved node turning into (or already) a recovery one loses the minimum XP its rule asked for:
+   * the wizard shows no field for it, so it says so instead of dropping it silently.
+   */
+  readonly recoveryDropsMinXp = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.savedMinXp() !== undefined,
+  );
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -2868,6 +2877,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+        this.savedMinXp.set(rule.minXp);
         this.initialNodeEdit.set(this.nodeEditState());
         this.initialChallengeEdit.set(null);
       });

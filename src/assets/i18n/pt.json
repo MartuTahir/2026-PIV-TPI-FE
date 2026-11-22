@@ -44369,6 +44369,7 @@
       "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
       "recoveryNoPrerequisites": "Um desafio de recuperação de vida não tem pré-requisitos: ele abre assim que o aluno fica sem vidas.",
       "recoveryRemovePrerequisites": "Um desafio de recuperação de vida não pode ter pré-requisitos: remova os que ele ainda tem para poder salvá-lo.",
+      "recoveryDropsMinXp": "Ao salvá-lo como desafio de recuperação, o mínimo de {{ xp }} XP que ele exigia é removido: uma recuperação não tem requisitos.",
       "examMode": "Modo prova",
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
