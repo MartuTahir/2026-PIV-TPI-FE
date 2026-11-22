@@ -111,6 +111,17 @@ function isMissingRoadmap(err: unknown): boolean {
   return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
 }
 
+/** Why a roadmap read was refused (403): only an enrolment refusal is named as such. */
+export type RoadmapDenial = 'not-enrolled' | 'other';
+
+/** `RoadmapErrorCode.ROADMAP_STUDENT_NOT_ENROLLED` of the backend. */
+const STUDENT_NOT_ENROLLED = 'ROADMAP_STUDENT_NOT_ENROLLED';
+
+function denialOf(err: unknown): RoadmapDenial | null {
+  if (statusOf(err) !== 403) return null;
+  return codeOf(err) === STUDENT_NOT_ENROLLED ? 'not-enrolled' : 'other';
+}
+
 function statusOf(err: unknown): number | undefined {
   return typeof err === 'object' &&
     err !== null &&
@@ -376,6 +387,13 @@ export class RoadmapStore {
   // can build it from the template. Any other failure keeps it false.
   private readonly _roadmapMissing = signal(false);
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
+  // Why the backend answered 403 for the open course, or null. 'not-enrolled' only for
+  // ROADMAP_STUDENT_NOT_ENROLLED; any other 403 (a commission that is not the student's,
+  // ROADMAP_GROUP_NOT_MEMBER, among them) is 'other', so no screen claims a cause it cannot know.
+  // The status stays 'error' so every other screen keeps its behavior; the student map reads it
+  // to say so instead of asking to check the connection, which a retry never fixes.
+  private readonly _roadmapDenied = signal<RoadmapDenial | null>(null);
+  readonly roadmapDenied = this._roadmapDenied.asReadonly();
   // How the read of the open course ended, so a screen tells "still loading" from "it failed":
   // without it, a failure other than 404 looked the same as a read still in flight.
   // 'group-required': the student is in several groups and has to pick one first (HU-44).
@@ -642,6 +660,7 @@ export class RoadmapStore {
       this._groupSelection.set(null);
       this._roadmap.set(null);
       this._roadmapMissing.set(false);
+      this._roadmapDenied.set(null);
       this._materials.set({});
       this._materialsStatus.set('idle');
       this._sectionSync.set({ status: 'idle' });
@@ -677,6 +696,7 @@ export class RoadmapStore {
     this._groupSelection.set(roadmap.groupSelection ?? null);
     this._roadmap.set(roadmap);
     this._roadmapMissing.set(false);
+    this._roadmapDenied.set(null);
     this._roadmapStatus.set('ready');
     this.selection?.select(courseCohortId, roadmapId);
   }
@@ -746,8 +766,8 @@ export class RoadmapStore {
         );
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
+        this._roadmapDenied.set(null);
         this._roadmapStatus.set('ready');
-        this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
         options.onOk?.();
@@ -873,6 +893,7 @@ export class RoadmapStore {
           this._groupSelection.set(r.groupSelection ?? null);
           this._roadmap.set(r);
           this._roadmapMissing.set(false);
+          this._roadmapDenied.set(null);
           this._roadmapStatus.set('ready');
           this.pendingReloadFailure = undefined;
           onConfirmed?.();
@@ -889,10 +910,12 @@ export class RoadmapStore {
           if (choices) {
             this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
             this._roadmapMissing.set(false);
+            this._roadmapDenied.set(null);
             this._roadmapStatus.set('group-required');
             return;
           }
           this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapDenied.set(denialOf(err));
           this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });
