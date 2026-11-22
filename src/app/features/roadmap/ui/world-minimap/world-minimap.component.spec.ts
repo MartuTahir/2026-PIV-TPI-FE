@@ -52,7 +52,8 @@ describe('collapsible world minimap', () => {
     const host = fixture.nativeElement as HTMLElement;
     const button = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('.radar-toggle')!;
     const toggle = (): void => {
-      button().click();
+      if (button().hidden) host.querySelector<HTMLButtonElement>('.radar-collapse')!.click();
+      else button().click();
       fixture.detectChanges();
       TestBed.tick();
     };
@@ -91,6 +92,7 @@ describe('collapsible world minimap', () => {
     viewport.focus();
     viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
+    TestBed.tick();
     expect(button().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(button());
   });
@@ -109,5 +111,54 @@ describe('collapsible world minimap', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     vi.advanceTimersByTime(300);
     expect(read.mock.calls.length).toBeGreaterThan(pausedCalls);
+  });
+
+  it('puts the collapse action inside the open panel and returns focus to its launcher', () => {
+    const { fixture, button, toggle } = mount();
+    toggle();
+    expect(button().hidden).toBe(true);
+    const collapse = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '#world-minimap-panel .radar-collapse',
+    );
+    expect(collapse).not.toBeNull();
+    collapse!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(button().hidden).toBe(false);
+    expect(document.activeElement).toBe(button());
+  });
+
+  it('toggles with M without requiring a hold and ignores key repeats', () => {
+    const { fixture, button } = mount();
+    const key = (type: string, repeat = false): void => {
+      document.body.dispatchEvent(new KeyboardEvent(type, { key: 'm', repeat, bubbles: true }));
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+    expect(button().querySelector('kbd')?.textContent).toBe('M');
+    key('keydown');
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    key('keydown', true);
+    key('keyup');
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    key('keydown');
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('leaves text entry and modified M shortcuts alone', () => {
+    const { fixture, button } = mount();
+    const input = document.createElement('input');
+    document.body.append(input);
+    try {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true }),
+      );
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(button().getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      input.remove();
+    }
   });
 });

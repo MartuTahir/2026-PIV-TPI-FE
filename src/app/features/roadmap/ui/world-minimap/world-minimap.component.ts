@@ -31,6 +31,8 @@ export class WorldMinimapComponent implements AfterViewInit {
   readonly readFrame = input.required<() => WorldMinimapSnapshot | null>();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('map');
   private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
+  private readonly collapseButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('collapseButton');
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly zone = inject(NgZone);
@@ -57,9 +59,34 @@ export class WorldMinimapComponent implements AfterViewInit {
       if (document.hidden) this.stop();
       else this.start();
     };
+    const shortcut = (event: KeyboardEvent): void => {
+      if (
+        event.key.toLowerCase() !== 'm' ||
+        event.repeat ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.isComposing ||
+        document.hidden
+      )
+        return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          'input, textarea, select, [role="textbox"], [role="dialog"], [contenteditable]:not([contenteditable="false"])',
+        )
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggle();
+    };
     document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('keydown', shortcut);
     this.destroy.onDestroy(() => {
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('keydown', shortcut);
       this.stop();
       this.renderer?.dispose();
       this.renderer = null;
@@ -68,7 +95,14 @@ export class WorldMinimapComponent implements AfterViewInit {
 
   protected toggle(): void {
     this.expanded.update(value => !value);
-    if (this.expanded()) afterNextRender(() => this.start(), { injector: this.injector });
+    if (this.expanded())
+      afterNextRender(
+        () => {
+          this.start();
+          if (this.expanded()) this.collapseButton().nativeElement.focus();
+        },
+        { injector: this.injector },
+      );
     else this.stop();
   }
 
@@ -78,7 +112,12 @@ export class WorldMinimapComponent implements AfterViewInit {
     event.stopPropagation();
     this.expanded.set(false);
     this.stop();
-    this.toggleButton().nativeElement.focus();
+    afterNextRender(
+      () => {
+        if (!this.expanded()) this.toggleButton().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private start(): void {

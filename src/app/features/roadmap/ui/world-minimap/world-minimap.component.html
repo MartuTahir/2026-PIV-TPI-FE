@@ -3,14 +3,17 @@
   type="button"
   genericIconButton
   class="radar-toggle"
+  [hidden]="expanded()"
   [attr.aria-label]="(expanded() ? 'worldMinimap.close' : 'worldMinimap.open') | t"
-  [attr.title]="(expanded() ? 'worldMinimap.close' : 'worldMinimap.open') | t"
+  [attr.title]="((expanded() ? 'worldMinimap.close' : 'worldMinimap.open') | t) + ' (M)'"
+  aria-keyshortcuts="M"
   [attr.aria-expanded]="expanded()"
   aria-controls="world-minimap-panel"
   (click)="toggle()"
   (keydown.escape)="close($event)"
 >
   <generic-icon [name]="expanded() ? 'close' : 'map'" [size]="22" />
+  <kbd class="radar-key" aria-hidden="true">M</kbd>
 </button>
 <section
   id="world-minimap-panel"
@@ -21,7 +24,23 @@
   (keydown.escape)="close($event)"
 >
   <header class="radar-header">
-    <strong>{{ 'worldMinimap.title' | t }}</strong>
+    <div class="radar-heading">
+      <button
+        #collapseButton
+        type="button"
+        genericIconButton
+        size="sm"
+        class="radar-collapse"
+        [attr.aria-label]="'worldMinimap.close' | t"
+        [attr.title]="('worldMinimap.close' | t) + ' (M)'"
+        aria-keyshortcuts="M"
+        (click)="close($event)"
+      >
+        <generic-icon name="minus" [size]="14" />
+        <kbd class="radar-key" aria-hidden="true">M</kbd>
+      </button>
+      <strong>{{ 'worldMinimap.title' | t }}</strong>
+    </div>
     <span class="radar-north" aria-hidden="true">N</span>
     <div class="radar-controls">
       <button

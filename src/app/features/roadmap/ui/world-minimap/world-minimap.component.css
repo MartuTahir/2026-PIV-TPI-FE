@@ -1,28 +1,56 @@
 :host {
   position: absolute;
-  right: var(--space-3);
-  top: var(--hex-panel-top);
+  left: var(--space-4);
+  bottom: var(--space-4);
   z-index: 10;
   width: clamp(19rem, 27vw, 26rem);
   max-width: calc(100% - var(--space-6));
-  max-height: calc(100% - var(--hex-panel-top) - var(--space-3));
+  max-height: calc(100% - var(--hex-panel-top) - var(--space-4));
   font-family: var(--font-ui);
   font-size: var(--fs-small);
   color: var(--tpi-text);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  justify-items: end;
-  gap: var(--space-2);
+  grid-template-rows: minmax(0, 1fr);
+  justify-items: start;
   pointer-events: none;
 }
 
 .radar-toggle {
-  width: calc(var(--space-6) * 2);
-  height: calc(var(--space-6) * 2);
+  position: relative;
+  width: var(--world-hud-button-size, 3.5rem);
+  height: var(--world-hud-button-size, 3.5rem);
   border-radius: var(--radius-pill);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
   pointer-events: auto;
+}
+
+.radar-collapse {
+  position: relative;
+}
+
+.radar-key {
+  position: absolute;
+  inset-block-end: calc(var(--space-1) * -1);
+  inset-inline-end: calc(var(--space-1) * -1);
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-sm, 0.25rem);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.radar-toggle[hidden] {
+  display: none;
+}
+
+.radar-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .radar {
