@@ -37843,6 +37843,7 @@
         "summary": {
           "title": "Review the following fields:"
         },
+        "savingInProgress": "Wait until the current edit finishes saving.",
         "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
         "successPost": "Post updated successfully.",
         "successAnswer": "Answer updated successfully.",

@@ -696,7 +696,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   startEditAnswer(answer: ThreadAnswer): void {
     if (this.isUpdatingComment()) {
-      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
+      this.showPageToast('info', this.i18n.t('community.thread.edit.savingInProgress'));
       return;
     }
     const otherEditDirty = this.isAnswerEditDirty() || this.isCommentEditDirty();
@@ -771,7 +771,11 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
    */
   startEditComment(comment: PostComment): void {
     if (this.editingCommentId() === comment.id) return;
-    if (this.isCommentEditDirty() || this.isAnswerEditDirty() || this.isUpdatingAnswer()) {
+    if (this.isUpdatingAnswer()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.savingInProgress'));
+      return;
+    }
+    if (this.isCommentEditDirty() || this.isAnswerEditDirty()) {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
@@ -1751,6 +1755,10 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         return {
           ...p,
           attachments: p.attachments.filter(a => a.id !== deletedId),
+          comments: p.comments?.map(c => ({
+            ...c,
+            attachments: c.attachments?.filter(a => a.id !== deletedId),
+          })),
         };
       });
       this.answers.update(answers =>

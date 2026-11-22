@@ -37843,6 +37843,7 @@
         "summary": {
           "title": "Revisa los siguientes campos:"
         },
+        "savingInProgress": "Esperá a que termine de guardarse la edición actual.",
         "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
         "successPost": "Publicación actualizada correctamente.",
         "successAnswer": "Respuesta actualizada correctamente.",

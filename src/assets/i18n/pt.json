@@ -37961,6 +37961,7 @@
         "summary": {
           "title": "Revise os seguintes campos:"
         },
+        "savingInProgress": "Aguarde até que a edição atual termine de ser salva.",
         "unsavedWarning": "Você tem alterações não salvas na edição atual. Salve ou cancele antes de editar outro conteúdo.",
         "successPost": "Postagem atualizada com sucesso.",
         "successAnswer": "Resposta atualizada corretamente.",

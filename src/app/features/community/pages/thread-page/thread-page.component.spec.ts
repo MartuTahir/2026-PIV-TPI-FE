@@ -204,6 +204,8 @@ describe('ThreadPageComponent', () => {
     'community.thread.edit.errors.reasonLength': 'El motivo no puede superar los 500 caracteres.',
     'community.thread.edit.errors.validationFailed': 'Revisá los datos ingresados en la edición.',
     'community.thread.edit.summary.title': 'Revisa los siguientes campos:',
+    'community.thread.edit.savingInProgress':
+      'Esperá a que termine de guardarse la edición actual.',
     'community.thread.edit.unsavedWarning':
       'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
     'community.thread.edit.successPost': 'Publicación actualizada correctamente.',
@@ -4709,6 +4711,66 @@ describe('ThreadPageComponent', () => {
         expect(toastService.error).toHaveBeenCalledWith(message);
         expect(component.editingCommentId()).toBe('post-mine');
         expect(component.commentEditDraft()).toBe('Texto nuevo');
+        expect(component.isUpdatingComment()).toBe(false);
+      });
+
+      it('explains a 409 for a comment hidden while it was being edited', async () => {
+        communityService.updateComment = vi.fn().mockReturnValue(
+          throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://api.example.com/errors/conflict',
+                  title: 'Conflict',
+                  status: 409,
+                  detail: 'Hidden',
+                  instance: '/comments/post-mine',
+                  requestId: 'req-hidden',
+                },
+                'conflict',
+              ),
+          ),
+        );
+        const host = await load();
+        chooseFromMenu(host, 'post-mine', 'Editar');
+        component.commentEditDraft.set('Texto nuevo');
+        component.post.update(p =>
+          p
+            ? {
+                ...p,
+                comments: p.comments.map(c =>
+                  c.id === 'post-mine' ? { ...c, isHidden: true } : c,
+                ),
+              }
+            : p,
+        );
+
+        component.submitEditComment();
+
+        expect(toastService.error).toHaveBeenCalledWith('community.thread.errors.hidden');
+        expect(component.editingCommentId()).toBe('post-mine');
+        expect(component.isUpdatingComment()).toBe(false);
+      });
+
+      it('removes a deleted attachment from a comment of the question', async () => {
+        const attachment = {
+          id: 'att-comment',
+          fileName: 'captura.png',
+          contentType: 'image/png',
+          sizeBytes: 10,
+        } as unknown as NonNullable<PostComment['attachments']>[number];
+        await load({
+          ...thread,
+          comments: [
+            { ...comment('post-mine', 'user-author', null), attachments: [attachment] },
+            comment('post-theirs', 'user-other', null),
+          ],
+        });
+
+        component.onDeleteAttachment(attachment);
+
+        expect(communityService.deleteAttachment).toHaveBeenCalledWith('att-comment');
+        expect(component.post()?.comments?.[0].attachments).toEqual([]);
       });
 
       it('explains a network failure with the generic edit error', async () => {
@@ -4761,6 +4823,9 @@ describe('ThreadPageComponent', () => {
 
         expect(component.editingCommentId()).toBe('');
         expect(component.editingAnswerId()).toBe('answer-1');
+        expect(toastService.info).toHaveBeenCalledWith(
+          'Esperá a que termine de guardarse la edición actual.',
+        );
       });
 
       it('does not open an answer edit while a comment is being saved', async () => {
@@ -4772,6 +4837,9 @@ describe('ThreadPageComponent', () => {
 
         expect(component.editingAnswerId()).toBeNull();
         expect(component.editingCommentId()).toBe('post-mine');
+        expect(toastService.info).toHaveBeenCalledWith(
+          'Esperá a que termine de guardarse la edición actual.',
+        );
       });
 
       it('drops the edit when the comment is gone after the thread reloads', async () => {
