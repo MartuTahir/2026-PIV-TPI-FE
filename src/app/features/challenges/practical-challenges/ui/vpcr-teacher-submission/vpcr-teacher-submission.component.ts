@@ -54,7 +54,7 @@ import {
       <section class="submission">
         <header class="head">
           <div class="actions">
-            <generic-badge tone="success">{{ review.status ?? 'SUBMITTED' }}</generic-badge>
+            <generic-badge tone="success">{{ 'vpcr.submissionStatusSubmitted' | t }}</generic-badge>
             <generic-badge tone="primary">{{ decisionLabel(review.decision) | t }}</generic-badge>
           </div>
           @if (review.submittedAt) {

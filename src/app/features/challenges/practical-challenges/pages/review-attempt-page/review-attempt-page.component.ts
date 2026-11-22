@@ -592,6 +592,8 @@ export class ReviewAttemptPageComponent {
       this.checkedDraftKey.set(key);
       if (result.kind === 'draft') {
         if (result.value.contentVersionId !== this.content()?.contentVersionId) {
+          // Another version: the draft is dropped rather than kept under a key nobody reads.
+          clearVpcrStudentDraft(key);
           this.localDraftMessage.set('vpcr.localDraft.invalid');
           return;
         }

@@ -48012,7 +48012,11 @@
       "commentsRequired": "Add at least one comment before submitting.",
       "summaryLimit": "The summary exceeds the character limit.",
       "anchorRequired": "Pick a range and a finding for the anchor.",
-      "anchorFileRequired": "The anchor and the finding must belong to the same file."
+      "anchorFileRequired": "The anchor and the finding must belong to the same file.",
+      "prNumberInvalid": "The pull request number must be a positive whole number.",
+      "titleRequired": "Add a title for the challenge.",
+      "statementRequired": "Write the challenge statement.",
+      "findingIncomplete": "Every finding needs a title, a file and at least one anchor."
     },
     "authoring": {
       "title": "Create Virtual Peer Code Review",
@@ -48075,7 +48079,11 @@
       "exampleFinding1Title": "The exact minimum subtotal is incorrectly excluded",
       "exampleFinding1Explanation": "The minimum is inclusive, but this comparison omits a subtotal of exactly 100.00.",
       "exampleFinding2Title": "Tests do not cover the inclusive minimum limit",
-      "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value."
-    }
+      "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value.",
+      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again."
+    },
+    "diffLineAdded": "Added",
+    "diffLineRemoved": "Removed",
+    "submissionStatusSubmitted": "Submitted"
   }
 }

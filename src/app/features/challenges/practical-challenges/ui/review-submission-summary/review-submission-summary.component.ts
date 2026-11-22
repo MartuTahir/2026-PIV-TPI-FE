@@ -21,7 +21,7 @@ import {
       <header class="page-header">
         <h1>{{ 'vpcr.submittedReview' | t }}</h1>
         <div class="actions">
-          <generic-badge tone="success">{{ data().status ?? 'SUBMITTED' }}</generic-badge>
+          <generic-badge tone="success">{{ 'vpcr.submissionStatusSubmitted' | t }}</generic-badge>
           <generic-badge tone="primary">{{ decisionLabel(data().decision) | t }}</generic-badge>
         </div>
       </header>

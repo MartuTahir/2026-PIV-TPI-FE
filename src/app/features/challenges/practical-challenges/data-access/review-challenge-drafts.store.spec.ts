@@ -33,7 +33,7 @@ const studentDraft: VpcrStudentDraft = {
   decision: 'REQUEST_CHANGES',
   summary: 'Please address the finding.',
   activeFile: 'src/Main.java',
-  updatedAt: '2026-11-16T00:00:00.000Z',
+  updatedAt: new Date().toISOString(),
 };
 
 const authoringDraft: VpcrAuthoringDraft = {
@@ -78,7 +78,7 @@ const authoringDraft: VpcrAuthoringDraft = {
     startLine: 1,
     endLine: 1,
   },
-  updatedAt: '2026-11-16T00:00:00.000Z',
+  updatedAt: new Date().toISOString(),
 };
 
 describe('VPCR local draft storage', () => {

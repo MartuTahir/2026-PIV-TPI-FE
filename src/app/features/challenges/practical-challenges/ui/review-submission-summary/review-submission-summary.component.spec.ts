@@ -56,7 +56,7 @@ describe('ReviewSubmissionSummaryComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
     expect(component.data()).toEqual(submission);
-    expect(text).toContain('SUBMITTED');
+    expect(text).toContain('Enviada');
     expect(text).toContain('Solo comentar');
     expect(text).toContain('Enviado:');
     expect(text).toContain('Looks good overall');

@@ -48012,7 +48012,11 @@
       "summaryLimit": "The summary exceeds the character limit.",
       "anchorRequired": "Pick a range and a finding for the anchor.",
       "anchorFileRequired": "The anchor and the finding must belong to the same file.",
-      "invalidFileExtension": "Formato não suportado para a extensão do arquivo."
+      "invalidFileExtension": "Formato não suportado para a extensão do arquivo.",
+      "prNumberInvalid": "The pull request number must be a positive whole number.",
+      "titleRequired": "Add a title for the challenge.",
+      "statementRequired": "Write the challenge statement.",
+      "findingIncomplete": "Every finding needs a title, a file and at least one anchor."
     },
     "authoring": {
       "title": "Create Virtual Peer Code Review",
@@ -48075,7 +48079,11 @@
       "exampleFinding2Explanation": "Os testes cobrem valores abaixo e acima do mínimo, mas não o valor exato.",
       "fixProblems": "Fix the listed points and try again.",
       "saveDraft": "Save draft",
-      "removeFile": "Remove file"
-    }
+      "removeFile": "Remove file",
+      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again."
+    },
+    "diffLineAdded": "Added",
+    "diffLineRemoved": "Removed",
+    "submissionStatusSubmitted": "Submitted"
   }
 }

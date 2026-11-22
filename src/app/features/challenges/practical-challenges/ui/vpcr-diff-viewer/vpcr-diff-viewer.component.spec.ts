@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { VpcrDiffFile } from '../../data-access/review-challenge.models';
 import { VpcrDiffViewerComponent } from './vpcr-diff-viewer.component';
 
@@ -86,7 +86,53 @@ describe('VpcrDiffViewerComponent', () => {
     expect(call('signOf', 'ADD')).toBe('+');
     expect(call('signOf', 'DEL')).toBe('-');
     expect(call('signOf', 'CTX')).toBe(' ');
+    expect(call('kindKey', 'ADD')).toBe('vpcr.diffLineAdded');
+    expect(call('kindKey', 'DEL')).toBe('vpcr.diffLineRemoved');
+    expect(call('kindKey', 'CTX')).toBeNull();
     expect(call('statusKey', 'ADDED')).toBe('vpcr.fileStatusAdded');
     expect(call('statusTone', 'DELETED')).toBe('danger');
+  });
+});
+
+describe('VpcrDiffViewerComponent focus', () => {
+  let fixture: ComponentFixture<VpcrDiffViewerComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [VpcrDiffViewerComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(VpcrDiffViewerComponent);
+    fixture.componentRef.setInput('files', [file]);
+    fixture.detectChanges();
+  });
+
+  const buttons = (): HTMLButtonElement[] =>
+    Array.from(fixture.nativeElement.querySelectorAll('button.line'));
+
+  it('offers the whole diff as one Tab stop and walks it with the arrow keys', () => {
+    expect(buttons()).toHaveLength(3);
+    const stops = buttons().filter(button => button.getAttribute('tabindex') === '0');
+    expect(stops).toHaveLength(1);
+
+    stops[0].focus();
+    fixture.detectChanges();
+    stops[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+
+    const after = buttons().filter(button => button.getAttribute('tabindex') === '0');
+    expect(after).toHaveLength(1);
+    expect(after[0]).not.toBe(stops[0]);
+    expect(document.activeElement).toBe(after[0]);
+  });
+
+  it('says what the colour of the line says, for a screen reader', () => {
+    const [deleted, added] = buttons();
+
+    expect(deleted.textContent).toContain('Eliminada');
+    expect(added.textContent).toContain('Agregada');
+    // The sign stays out of the name: the word carries the meaning.
+    expect(deleted.querySelector('[aria-hidden="true"]')?.textContent).toBe('-');
   });
 });

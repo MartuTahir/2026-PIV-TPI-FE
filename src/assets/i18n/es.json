@@ -48012,7 +48012,11 @@
       "commentsRequired": "Agregá al menos un comentario antes de enviar.",
       "summaryLimit": "El resumen supera el máximo de caracteres.",
       "anchorRequired": "Elegí un rango y un hallazgo para el ancla.",
-      "anchorFileRequired": "El ancla y el hallazgo tienen que pertenecer al mismo archivo."
+      "anchorFileRequired": "El ancla y el hallazgo tienen que pertenecer al mismo archivo.",
+      "prNumberInvalid": "El número de pull request tiene que ser un número entero positivo.",
+      "titleRequired": "Poné un título para el desafío.",
+      "statementRequired": "Escribí la consigna del desafío.",
+      "findingIncomplete": "Cada hallazgo necesita título, archivo y al menos un ancla."
     },
     "authoring": {
       "title": "Crear Revisión de Código entre Pares",
@@ -48075,7 +48079,11 @@
       "exampleFinding1Title": "Se excluye incorrectamente el subtotal mínimo exacto",
       "exampleFinding1Explanation": "El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.",
       "exampleFinding2Title": "Las pruebas no cubren el límite inclusivo del mínimo",
-      "exampleFinding2Explanation": "Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto."
-    }
+      "exampleFinding2Explanation": "Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto.",
+      "readyAfterSave": "Se guardó el borrador, pero hay cambios nuevos sin guardar. Revisalos y volvé a marcarlo listo."
+    },
+    "diffLineAdded": "Agregada",
+    "diffLineRemoved": "Eliminada",
+    "submissionStatusSubmitted": "Enviada"
   }
 }

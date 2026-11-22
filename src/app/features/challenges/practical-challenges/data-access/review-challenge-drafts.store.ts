@@ -63,6 +63,9 @@ export type VpcrDraftReadResult<T> =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'unavailable' };
 
+/** A local draft older than this is not offered anymore: it belongs to a session long gone. */
+const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const vpcrStudentDraftKey = (attemptId: string, contentVersionId: string): string =>
   `vpcr:attempt:${attemptId}:${contentVersionId}`;
 
@@ -95,7 +98,7 @@ export function clearVpcrAuthoringDraft(key: string): boolean {
   return clearDraft(key);
 }
 
-function readDraft<T>(
+function readDraft<T extends { readonly updatedAt: string }>(
   key: string,
   isDraft: (value: unknown) => value is T,
 ): VpcrDraftReadResult<T> {
@@ -116,7 +119,14 @@ function readDraft<T>(
     return discardInvalidDraft(key);
   }
 
-  return isDraft(value) ? { kind: 'draft', value } : discardInvalidDraft(key);
+  if (!isDraft(value)) return discardInvalidDraft(key);
+  // An expired draft is dropped with the same message as an unreadable one: it would offer
+  // edits nobody is waiting for, and it only grows the storage until a save is refused.
+  const written = Date.parse(value.updatedAt);
+  if (!Number.isFinite(written) || Date.now() - written > DRAFT_TTL_MS) {
+    return discardInvalidDraft(key);
+  }
+  return { kind: 'draft', value };
 }
 
 function discardInvalidDraft<T>(key: string): VpcrDraftReadResult<T> {

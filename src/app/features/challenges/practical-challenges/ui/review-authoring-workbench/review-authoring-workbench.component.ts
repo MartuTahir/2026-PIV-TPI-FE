@@ -1018,6 +1018,9 @@ export class ReviewAuthoringWorkbenchComponent {
       const result = readVpcrAuthoringDraft(key);
       if (result.kind === 'draft') {
         if (result.value.contentVersionId !== (response?.contentVersionId ?? null)) {
+          // It can never be restored for this version, so it is dropped instead of staying in
+          // the storage under a key nobody reads again.
+          clearVpcrAuthoringDraft(key);
           this.localDraftMessage.set('vpcr.localDraft.invalid');
           return;
         }
